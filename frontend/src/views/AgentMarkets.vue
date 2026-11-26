@@ -126,7 +126,7 @@ onBeforeUnmount(() => { generation++ })
 </script>
 
 <style scoped>
-.market-page { max-width:1240px; margin:0 auto; color:var(--app-text); min-width:0; }
+.market-page { max-width:var(--app-content-width); width:100%; margin:0 auto; color:var(--app-text); min-width:0; }
 .market-header { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; margin-bottom:22px; }
 .market-header h2 { display:flex; align-items:center; gap:12px; margin:0; font-size:26px; }
 .market-header p { margin:10px 0 0; color:var(--app-text-secondary); font-size:13px; line-height:1.8; }

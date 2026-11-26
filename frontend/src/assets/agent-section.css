@@ -26,7 +26,7 @@
 #app .is-agent-workspace .msg-empty .welcome-eyebrow { color: #507bbf; }
 #app .is-agent-workspace .msg-empty .welcome-prompt { background: #fff; border-color: #dce6f6; box-shadow: 0 5px 20px #2b65df08; }
 #app .is-agent-workspace .msg-empty .welcome-prompt .prompt-icon { background:var(--app-surface-muted); color:var(--app-text-secondary); }
-#app .is-agent-section:not(.is-agent-workspace):not(.is-trace-workspace) .layout-content > * { max-width: 1380px; margin-inline: auto; }
+#app .is-agent-section:not(.is-agent-workspace):not(.is-trace-workspace) .layout-content > * { max-width: var(--app-content-width); width: 100%; margin-inline: auto; }
 #app .is-agent-section .layout-content :is(.memory-page, .mcp-page, .skills-page) { background: transparent; border: 0; box-shadow: none; padding: 0; }
 #app .is-agent-section .layout-content :is(.memory-page, .mcp-page, .skills-page)::before { content: none; }
 #app .is-agent-section :is(.memory-page, .mcp-page, .skills-page, .action-page, .model-config-page) > header { margin-bottom: 26px; padding-bottom: 20px; border-bottom: 1px solid #e2e9f4; }

@@ -519,11 +519,11 @@ const handleDrawerChange = (value) => {
 .chat-heading { min-width: 0; }
 .chat-heading p { margin: 3px 0 0; font-size: 11px; color: #64748b; }
 .chat-workspace { height: 100%; min-height: 0; overflow: hidden; border: 1px solid var(--app-border); border-radius: 18px; background: white; }
-.chat-workspace .chat-body { padding: 24px clamp(16px, 3vw, 48px) 12px; }
-.chat-workspace :deep(.msg-list), .chat-workspace :deep(.agent-actions) { max-width: 820px; margin-inline: auto; width: 100%; }
-.chat-workspace :deep(.composer) { padding: 12px clamp(16px, 3vw, 48px) 16px; }
-.chat-workspace :deep(.composer > *) { max-width: 820px; margin-inline: auto; }
-.chat-workspace :deep(.slash-menu) { max-width: min(820px, calc(100% - 32px)); }
+.chat-workspace .chat-body { padding: 20px clamp(16px, 2.4vw, 36px) 12px; }
+.chat-workspace :deep(.msg-list), .chat-workspace :deep(.agent-actions) { max-width: min(1160px, 100%); margin-inline: auto; width: 100%; }
+.chat-workspace :deep(.composer) { padding: 12px clamp(16px, 2.4vw, 36px) 16px; }
+.chat-workspace :deep(.composer > *) { max-width: min(1160px, 100%); margin-inline: auto; }
+.chat-workspace :deep(.slash-menu) { max-width: min(1160px, calc(100% - 32px)); }
 .chat-workspace :deep(.chat-sidebar) { width: 236px; }
 .chat-workspace :deep(.chat-sidebar.collapsed) { width: 42px; }
 .chat-layout :deep(.workspace-context){flex:0 0 340px;width:340px;min-width:0}

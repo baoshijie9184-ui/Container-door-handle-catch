@@ -62,8 +62,8 @@
   --app-space-lg: 16px;
   --app-space-xl: 24px;
   --app-space-2xl: 32px;
-  --app-content-width: 1480px;
-  --app-page-gutter: clamp(18px, 2.4vw, 32px);
+  --app-content-width: 100%;
+  --app-page-gutter: clamp(16px, 1.8vw, 28px);
   --app-control-height: 36px;
   --app-font-title: 24px;
   --app-font-section: 16px;

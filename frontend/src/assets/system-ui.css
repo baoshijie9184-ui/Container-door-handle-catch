@@ -115,7 +115,7 @@ button:not(:disabled):active { transform: scale(.985); }
 #app .stats-bar-icon { width:36px; height:36px; border-radius:8px; background:var(--app-surface-muted); color:var(--app-text-secondary); }
 #app .stats-bar-value { font-size:24px; font-weight:650; letter-spacing:-.025em; font-variant-numeric:tabular-nums; }
 #app .stats-bar-label { color: var(--app-text-muted); font-size: 13px; margin-top: 4px; }
-#app .layout-content :is(.form-page, .detail-page) { max-width: 1150px; }
+#app .layout-content :is(.form-page, .detail-page) { max-width: var(--app-content-width); }
 #app .detail-page .stats-bar-value { font-size: 20px; line-height: 1.5; overflow-wrap: anywhere; }
 #app .detail-page :is(.profile-value, .emp-value, .profile-remark p) { overflow-wrap: anywhere; min-width: 0; }
 #app .detail-page .panel-header { flex-wrap: wrap; gap: 10px; }
@@ -128,7 +128,7 @@ button:not(:disabled):active { transform: scale(.985); }
 #app .operations-page .audit-filters .el-input { flex: 1 1 200px; max-width: 360px; }
 #app .operations-page .audit-filters .el-button + .el-button { margin-left: 0; }
 #app .audit-table { border: 1px solid var(--app-border); border-radius: 12px; background: white; }
-#app .model-upload-container > .upload-card { max-width: 1000px; margin: 22px auto; }
+#app .model-upload-container > .upload-card { max-width: var(--app-content-width); margin: 0; }
 #app .identity-page .preview-toolbar h3 { margin: 0; color: var(--app-text); font-size: 16px; font-weight: 650; }
 #app .identity-page .identity-query-label { display: block; margin: 20px 0 8px; color: var(--app-text-secondary); font-size: 13px; font-weight: 550; }
 #app .identity-page .identity-preview-note { font-size: 12px; line-height: 1.8; color: var(--app-text-secondary); }
@@ -216,7 +216,7 @@ button:not(:disabled):active { transform: scale(.985); }
 #app .identity-page .identity-overview { gap: 14px; margin-block: 22px; }
 #app .identity-page .identity-overview > div { background: white; box-shadow: none; border-color: var(--app-border); }
 #app .identity-page :is(.identity-heading h2, .identity-overview strong) { overflow-wrap: anywhere; }
-#app .layout-content :is(.form-page, .model-upload-container) .el-form { max-width: 960px; }
+#app .layout-content :is(.form-page, .model-upload-container) .el-form { max-width: 100%; }
 #app .layout-content .form-page .el-form-item__label { height: auto; line-height: 1.7; margin-bottom: 8px; }
 #app .layout-content .form-page .el-input-number { width: 100%; }
 .form-section-heading { display: flex; align-items: flex-start; gap: 11px; padding-bottom: 20px; margin-bottom: 22px; border-bottom: 1px solid var(--app-border); }

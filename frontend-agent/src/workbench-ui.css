@@ -2,7 +2,7 @@
 .agent-shell .workbench-message,.agent-shell .a2ui-surface,.agent-shell .a2ui-surface input,.agent-shell .a2ui-surface button,.agent-shell .a2ui-surface table { font-family:inherit; }
 .agent-shell .agent-header { background:rgba(255,255,255,.96); }
 .agent-shell .bubble-list { padding-top:32px; padding-bottom:30px; }
-.agent-shell .chat-welcome { max-width:820px; text-align:left; align-items:flex-start; }
+.agent-shell .chat-welcome { max-width:min(1160px, 100%); text-align:left; align-items:flex-start; }
 .agent-shell .welcome-symbol { border:1px solid #dce6fc; background:#eff5ff; color:var(--workbench-accent); box-shadow:0 8px 28px #2463eb0a; }
 .agent-shell .welcome-eyebrow { display:none; }
 .agent-shell .chat-welcome h2 { font-size:clamp(25px,3vw,34px); letter-spacing:-.045em; color:var(--workbench-ink); }

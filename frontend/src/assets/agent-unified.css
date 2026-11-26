@@ -233,7 +233,7 @@
 #app .is-agent-section .agent-rail-link.selected { color: var(--app-primary); background: var(--app-primary-soft); box-shadow: none; }
 #app .is-agent-section .layout-header { background: white; }
 #app .is-agent-section .layout-content { background: var(--app-bg); }
-#app .is-agent-section :is(.memory-page, .mcp-page, .skills-page, .action-page, .model-config-page, .market-page) { max-width: 1380px; margin-inline: auto; }
+#app .is-agent-section :is(.memory-page, .mcp-page, .skills-page, .action-page, .model-config-page, .market-page) { max-width: var(--app-content-width); width: 100%; margin-inline: auto; }
 #app .is-agent-section :is(.memory-page, .mcp-page, .skills-page, .action-page, .model-config-page, .market-page) > header { padding-bottom: 20px; margin-bottom: 22px; border-bottom: 1px solid var(--app-border); gap: 16px; }
 #app .is-agent-section :is(.memory-page, .mcp-page, .skills-page, .action-page, .model-config-page, .market-page) h2 { font-size: 26px; font-weight: 700; color: var(--app-text); letter-spacing: -.025em; }
 #app .is-agent-section :is(.source-panel, .memory-settings, .memory-list, .memory-audit, .memory-lifecycle-history, .mcp-card, .server-card, .version-panel, .config-editor, .market-item) { border-color: var(--app-border); background: white; box-shadow: none; border-radius: 12px; }
