@@ -8,8 +8,8 @@
           {{ applicationId ? '选用此批次' : '派发检测任务' }}
         </el-button>
         <router-link v-if="!awaitingDispatch && row.formalVerificationTaskId" :to="assignedTrace(row.formalVerificationTaskId)">查看已派任务</router-link>
-        <router-link v-else-if="!awaitingDispatch && row.taskType !== 'SINGLE' && ['WAITING_CHECK','VERIFYING'].includes(row.listPhase)"
-          class="next-action" :to="{ path: '/inspection/tasks/verification', query: { keyword: row.taskId } }">前往校验</router-link>
+        <router-link v-else-if="row.taskType !== 'SINGLE' && (['WAITING_CHECK','VERIFYING','FOLLOW_UP'].includes(row.listPhase) || ['COMPLETED','PARTIAL_FAILED'].includes(row.modelStatus) || Number(row.processedImages) > 0)"
+          class="next-action" :to="{ path: '/inspection/tasks/verification', query: { keyword: row.taskId } }">前往结果审核</router-link>
         <small v-if="dispatchReason" class="action-note">{{ dispatchReason }}</small>
       </template>
       <template v-else>

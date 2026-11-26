@@ -169,7 +169,8 @@ public class FolderTaskBoard {
         if (awaitingDispatch) {
             if (!actor.supervisor()) throw new BusinessException(403,"仅主管可查看待派文件夹");
             where += " AND "+BusinessDetectionTasks.filter("t.")+"""
-                 AND t.status NOT IN ('UPLOADING','CANCELLED') AND t.total_images>0
+                 AND t.status NOT IN ('UPLOADING','CANCELLED','QUEUED','DETECTING','RUNNING','COMPLETED','PARTIAL_FAILED')
+                 AND COALESCE(t.processed_images,0)=0 AND t.total_images>0
                  AND t.source_oss_prefix LIKE 'detection/%/'
                  AND NOT EXISTS (SELECT 1 FROM detection_task f WHERE f.task_type='OSS_FOLDER'
                      AND f.status <> 'CANCELLED' AND BINARY f.source_oss_prefix=BINARY t.source_oss_prefix)

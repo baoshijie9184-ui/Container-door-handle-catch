@@ -302,6 +302,8 @@ function previewTaskId(row){return Number(row.canReadTask) ? row.taskId : row.my
 function dispatchUnavailable(row){
   if(row.taskType==='SINGLE')return '单图检测'
   if(Number(row.uploadPending))return '等待上传确认'
+  if(['COMPLETED','PARTIAL_FAILED'].includes(row.modelStatus) || Number(row.processedImages)>0)return '已完成检测，请进入结果审核'
+  if(['QUEUED','DETECTING','RUNNING'].includes(row.modelStatus))return '模型检测进行中'
   if(!isOssFolder(row))return '未关联可派发的原图目录'
   if(applicationId.value && !application.value)return '请先读取检测申请'
   if(application.value && row.totalImages>application.value.imageCount)return '超过申请的图片数量'
