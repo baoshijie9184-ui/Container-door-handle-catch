@@ -200,8 +200,8 @@ const navGroups = [
     label: '我的申请',
     icon: DocumentAdd,
     items: [
-      { path: '/upload', label: '发起检测申请', desc: '上传图片批次并申请检测', inspectorOnly: true },
-      { path: '/inspection/uploads/mine', label: '我的检测申请', desc: '查看本人上传批次与申请进度', inspectorOnly: true },
+      { path: '/inspection/my-applications', label: '图片上传申请', desc: '填写申请表单并跟踪主管审批进度', inspectorOnly: true },
+      { path: '/upload', label: '上传图片批次', desc: '上传原图文件夹到 OSS', inspectorOnly: true },
       { path: '/quality/reports', label: '质检报告提交', desc: '编写个人草稿并提交主管审批', inspectorOnly: true },
       { path: '/agent/model-quotas', label: '模型额度申请', desc: '查看个人模型额度并申请追加', inspectorOnly: true }
     ]
@@ -213,6 +213,7 @@ const navGroups = [
     items: [
       { path: '/upload', label: '上传图片', desc: '批量上传原图', supervisorOnly: true },
       { path: '/inspection/tasks', label: '我的任务', desc: '受派检测和人工校验', inspectorOnly: true },
+      { path: '/inspection/uploads/mine', label: '我的上传记录', desc: '查看本人上传的图片批次', inspectorOnly: true },
       { path: '/inspection/tasks/detection', label: '检测任务列表', desc: '检测派单与模型进度', supervisorOnly: true },
       { path: '/inspection/tasks/verification', label: '校验任务列表', desc: '分派校验与核对检测结果', supervisorOnly: true },
       { path: '/inspection/workbench', label: '单图检测与对比', desc: '单张图片与双模型对比' },
