@@ -99,7 +99,7 @@
         <el-table-column v-if="!uploadsOnly && taskList!=='detection'" label="人工校验" min-width="145"><template #default="{row}">
           <TaskBoardStage :row="row" verification />
         </template></el-table-column>
-        <el-table-column label="操作" min-width="245"><template #default="{row}">
+        <el-table-column label="操作" width="265"><template #default="{row}">
           <TaskBoardActions v-bind="rowActions(row)" @start="start" @assign="openAssign" @dispatch="openNew" @recheck="startRecheck" />
         </template></el-table-column>
       </el-table>
@@ -465,22 +465,23 @@ onBeforeUnmount(()=>{clearInterval(timer);read++;folderRead++})
 }
 .board-toolbar {
   display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap;
-  gap:10px 16px; padding:12px 15px; border-bottom:1px solid var(--app-border);
+  gap:10px 16px; padding:12px 16px; border-bottom:1px solid var(--app-border);
 }
-.phases { display:flex; flex-wrap:wrap; gap:3px; }
+.phases { display:flex; flex-wrap:wrap; gap:4px; }
 .phases button {
-  min-height:36px; padding:0 10px; border:0; border-radius:6px; cursor:pointer;
-  background:transparent; color:var(--app-text-secondary); font:inherit; font-size:13px;
+  min-height:36px; padding:0 12px; border:0; border-radius:6px; cursor:pointer;
+  background:transparent; color:var(--app-text-secondary); font:inherit; font-size:14px;
 }
 .phases button:hover { background:var(--app-surface-muted); color:var(--app-primary); }
 .phases button[aria-pressed=true] { background:var(--app-primary-soft); color:var(--app-primary); font-weight:650; }
-.task-search { display:flex; flex:0 1 284px; gap:8px; max-width:100%; margin-left:auto; }
+.task-search { display:flex; flex:0 1 320px; gap:8px; max-width:100%; }
+.phases + .task-search { margin-left:auto; }
 .task-search :deep(.el-input) { min-width:0; }
-.task-search:has(input[aria-label="上传人工号"]) { flex-basis:450px; }
+.task-search:has(input[aria-label="上传人工号"]) { flex-basis:480px; }
 .task-search :deep(.el-button) { flex:none; }
 .board-error {
   display:flex; align-items:center; flex-wrap:wrap; gap:8px; padding:10px 16px;
-  background:var(--app-warning-soft); color:var(--app-warning); font-size:13px; overflow-wrap:anywhere;
+  background:var(--app-warning-soft); color:var(--app-warning); font-size:14px; overflow-wrap:anywhere;
 }
 .board-error span { flex:1 1 145px; }
 .board-empty { display:grid; justify-items:center; gap:6px; padding:28px 16px; color:var(--app-text-secondary); text-align:center; }
@@ -489,15 +490,15 @@ onBeforeUnmount(()=>{clearInterval(timer);read++;folderRead++})
 .board-empty p { margin:0; }
 .board-empty a { display:inline-flex; align-items:center; min-height:40px; color:var(--app-primary); text-decoration:none; }
 
-.board-table :deep(th.el-table__cell) { background:var(--app-surface-muted); font-size:12px; }
-.board-table :deep(td.el-table__cell) { padding:10px 0; }
+.board-table :deep(th.el-table__cell) { background:var(--app-surface-muted); font-size:14px; }
+.board-table :deep(td.el-table__cell) { padding:9px 0; }
 .board-table :deep(.el-table__cell .cell) { padding-inline:14px; }
-.board-panel small { color:var(--app-text-secondary); font-size:12px; line-height:1.55; }
+.board-panel small { color:var(--app-text-secondary); font-size:13.5px; line-height:1.5; }
 .board-table small { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.folder-name { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.folder-name { display:block; font-size:15px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .folder-metadata {
-  display:flex; align-items:center; gap:0 12px; flex-wrap:wrap; margin-top:1px;
-  color:var(--app-text-secondary); font-size:12px;
+  display:flex; align-items:center; gap:0 12px; flex-wrap:wrap; margin-top:3px;
+  color:var(--app-text-secondary); font-size:13.5px;
 }
 .card-task-date { display:block; }
 .person-label { color:var(--app-text-secondary); }

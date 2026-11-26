@@ -89,31 +89,31 @@
         <template #empty>
           <CollectionEmptyState :loading="loading" :error="listError" :filtered="listLoaded ? Object.keys(appliedFilters).length>0 : !!hasSearch" empty-title="暂无检测模型" :empty-description="isSupervisor?'可使用上方上传入口登记模型，发布后供检测任务选择。':'当前账号可查看已登记模型，需要新增时请联系主管。'" @retry="retryModelList" @reset="resetSearch" />
         </template>
-        <el-table-column label="模型与版本" min-width="155"><template #default="{row}"><div class="model-record-cell"><strong>{{ row.modelName||'模型名称未记录' }}</strong><small>v{{ row.version||'未记录' }} · ID {{ row.modelId }}</small><span v-if="modelDefault(row.isDefault)==='是'" class="model-default-marker"><AppIcon name="CircleCheck" :size="13" />默认模型</span></div></template></el-table-column>
-        <el-table-column label="状态" width="96">
+        <el-table-column label="模型与版本" min-width="190"><template #default="{row}"><div class="model-record-cell"><strong>{{ row.modelName||'模型名称未记录' }}</strong><small>v{{ row.version||'未记录' }} · ID {{ row.modelId }}</small><span v-if="modelDefault(row.isDefault)==='是'" class="model-default-marker"><AppIcon name="CircleCheck" :size="14" />默认模型</span></div></template></el-table-column>
+        <el-table-column label="状态" width="108">
           <template #default="{ row }">
             <StatusBadge domain="model" :code="row.status" :label="statusLabelMap[row.status]" />
           </template>
         </el-table-column>
-        <el-table-column label="基础校验" width="128">
+        <el-table-column label="基础校验" width="158">
           <template #default="{ row }">
             <StatusBadge domain="modelValidation" :code="row.validationStatus" />
           </template>
         </el-table-column>
-        <el-table-column label="评估资料" min-width="120">
+        <el-table-column label="评估资料" min-width="148">
           <template #default="{ row }">
             <div class="model-record-cell"><StatusBadge domain="modelEvaluation" :code="row.mlopsStatus" /><small>mAP {{ formatMetric(row.mapScore) }}</small></div>
           </template>
         </el-table-column>
-        <el-table-column label="漏检率 / 速度" min-width="120"><template #default="{row}"><div class="model-record-cell" :title="modelNoDetection(row).description"><strong>未检出 {{ modelNoDetection(row).value }}</strong><small>实测 {{ modelFps(row.inferenceFps) }}</small></div></template></el-table-column>
-        <el-table-column label="训练资料" min-width="120"><template #default="{row}"><div class="model-record-cell"><strong>{{ modelTrainingImages(row.trainingImageCount) }}</strong><small>{{ modelTime(row.trainingCompletedAt) }}</small></div></template></el-table-column>
-        <el-table-column label="策略与使用" min-width="115">
+        <el-table-column label="漏检率 / 速度" min-width="138"><template #default="{row}"><div class="model-record-cell" :title="modelNoDetection(row).description"><strong>未检出 {{ modelNoDetection(row).value }}</strong><small>实测 {{ modelFps(row.inferenceFps) }}</small></div></template></el-table-column>
+        <el-table-column label="训练资料" min-width="124"><template #default="{row}"><div class="model-record-cell"><strong>{{ modelTrainingImages(row.trainingImageCount) }}</strong><small>{{ modelTime(row.trainingCompletedAt) }}</small></div></template></el-table-column>
+        <el-table-column label="策略与使用" min-width="124">
           <template #default="{ row }">
             <div class="model-record-cell"><strong>{{ modelStrategy(row) }}</strong><small>已用 {{ modelUsage(row.usageCount) }} 次</small></div>
           </template>
         </el-table-column>
-        <el-table-column v-if="userStore.capabilities?.changeHistory" label="最近修改" min-width="125"><template #default="{row}"><ResourceMutationSummary :latest="latestChanges[String(row.modelId)]" :revision="resourceVersion(row,{model:true})" resource-type="DETECTION_MODEL" :resource-id="row.modelId" domain="DETECTION_MODEL" /></template></el-table-column>
-        <el-table-column label="操作" fixed="right" :width="isSupervisor?176:80">
+        <el-table-column v-if="userStore.capabilities?.changeHistory" label="最近修改" min-width="135"><template #default="{row}"><ResourceMutationSummary :latest="latestChanges[String(row.modelId)]" :revision="resourceVersion(row,{model:true})" resource-type="DETECTION_MODEL" :resource-id="row.modelId" domain="DETECTION_MODEL" /></template></el-table-column>
+        <el-table-column label="操作" fixed="right" :width="isSupervisor?232:96">
           <template #default="{ row }">
             <div class="operation-buttons">
               <el-button size="small" text type="primary" :aria-label="'查看模型 '+row.modelId+' 详情'" @click="handleViewDetails(row)"><AppIcon name="Search" :size="14" />详情</el-button>
@@ -753,10 +753,10 @@ async function rereadModelChanges(){
   line-height: 1.6;
   word-break: break-all;
 }
-.model-record-cell{display:grid;gap:5px;line-height:1.8;min-width:0;padding:4px 0}.model-record-cell strong{font-size:13px;font-weight:550;color:var(--app-text);overflow-wrap:anywhere}.model-record-cell small{font-size:11px;color:var(--app-text-secondary);overflow-wrap:anywhere}.model-default-marker{display:inline-flex;align-items:center;gap:5px;width:fit-content;color:var(--app-primary);font-size:11px}.model-delete-menu{display:inline-flex;align-items:center;gap:7px;color:var(--app-danger)}.model-list-note{font-size:12px;line-height:1.9;color:var(--app-text-secondary);margin:12px 0 16px;overflow-wrap:anywhere}.table-panel>.model-list-note{padding:0 20px}.model-list-note>.el-icon{color:var(--app-primary);vertical-align:middle;margin-right:5px}.model-command-context{padding:12px 14px;background:var(--app-primary-soft);border-radius:8px;color:var(--app-text);font-size:13px;line-height:1.85;overflow-wrap:anywhere}.detail-header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:24px 0 12px;flex-wrap:wrap}.detail-header h3{display:flex;align-items:center;gap:8px;margin:0}.detail-header h3>.el-icon{color:var(--app-primary)}.operation-buttons{display:flex;align-items:center;flex-wrap:wrap;gap:6px}.operation-buttons>.el-button{margin-left:0}.default-model-name{overflow-wrap:anywhere;line-height:1.6}.default-model-meta{align-items:center;font-size:12px;line-height:1.85}.default-model-meta>span{min-width:0;overflow-wrap:anywhere}@media(max-width:700px){.default-model-banner{flex-direction:column;align-items:stretch;padding:16px}.default-model-meta{justify-content:flex-start;gap:8px 14px}.default-model-name{font-size:18px}}
-.model-filter-form { grid-template-columns:repeat(4,minmax(0,1fr)); }
-.model-filter-form .management-filter-actions { grid-column:1/-1; justify-content:flex-end; }
-@media(max-width:900px) { .model-filter-form { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+.model-record-cell{display:grid;gap:3px;line-height:1.5;min-width:0;padding:2px 0}.model-record-cell strong{font-size:15px;font-weight:600;color:var(--app-text);overflow-wrap:anywhere}.model-record-cell small{font-size:13.5px;color:var(--app-text-secondary);overflow-wrap:anywhere}.model-default-marker{display:inline-flex;align-items:center;gap:5px;width:fit-content;color:var(--app-primary);font-size:13px;font-weight:550}.model-delete-menu{display:inline-flex;align-items:center;gap:7px;color:var(--app-danger)}.model-list-note{font-size:14px;line-height:1.6;color:var(--app-text-secondary);margin:10px 0 14px;overflow-wrap:anywhere}.table-panel>.model-list-note{padding:0 20px}.model-list-note>.el-icon{color:var(--app-primary);vertical-align:middle;margin-right:5px}.model-command-context{padding:12px 14px;background:var(--app-primary-soft);border-radius:8px;color:var(--app-text);font-size:14px;line-height:1.6;overflow-wrap:anywhere}.detail-header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:20px 0 12px;flex-wrap:wrap}.detail-header h3{display:flex;align-items:center;gap:8px;margin:0}.detail-header h3>.el-icon{color:var(--app-primary)}.operation-buttons{display:flex;align-items:center;flex-wrap:nowrap;gap:6px}.operation-buttons>.el-button{margin-left:0}.default-model-name{font-size:17px;overflow-wrap:anywhere;line-height:1.5}.default-model-meta{align-items:center;font-size:14px;line-height:1.6}.default-model-meta>span{min-width:0;overflow-wrap:anywhere}@media(max-width:700px){.default-model-banner{flex-direction:column;align-items:stretch;padding:16px}.default-model-meta{justify-content:flex-start;gap:8px 14px}.default-model-name{font-size:17px}}
+.model-filter-form { grid-template-columns:repeat(4,minmax(0,1fr)) auto; }
+.model-filter-form .management-filter-actions { grid-column:auto; justify-content:flex-end; }
+@media(max-width:1180px) { .model-filter-form { grid-template-columns:repeat(2,minmax(0,1fr)); } .model-filter-form .management-filter-actions { grid-column:1/-1; justify-content:flex-end; } }
 @media(max-width:600px) { .model-filter-form { grid-template-columns:minmax(0,1fr); } }
 </style>
 

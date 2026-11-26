@@ -63,23 +63,24 @@
             </template>
           </CollectionEmptyState>
         </template>
-        <el-table-column label="报告与状态" min-width="265">
+        <el-table-column label="报告与状态" min-width="340">
           <template #default="{ row }">
             <div class="report-list-identity">
               <button type="button" :disabled="busy" @click="openDetail(row.reportId)">{{ row.title || '未命名报告' }}</button>
               <div class="report-list-status">
                 <StatusBadge domain="report" :code="row.status" :label="states[row.status]" />
                 <small>版本 {{ knownCount(row.version) ?? '未记录' }}</small>
+                <span class="report-meta-sep">·</span>
+                <small>编写 {{ row.ownerUsername || '未记录' }}</small>
+                <details><summary>报告编号</summary><code>{{ row.reportId }}</code></details>
               </div>
-              <span>编写账号 {{ row.ownerUsername || '未记录' }}</span>
-              <details><summary>报告编号</summary><code>{{ row.reportId }}</code></details>
             </div>
           </template>
         </el-table-column>
-        <el-table-column label="依据任务" min-width="205"><template #default="{ row }"><router-link v-if="row.taskId" class="report-task-link" :to="{ path:'/inspection/history', query:{ keyword:row.taskId } }" :title="row.taskId">{{ row.taskId }}</router-link><span v-else>未记录</span></template></el-table-column>
-        <el-table-column label="最近更新" min-width="175"><template #default="{ row }"><span class="report-list-time">{{ reportTime(row.updatedAt) }}</span></template></el-table-column>
+        <el-table-column label="依据任务" min-width="190"><template #default="{ row }"><router-link v-if="row.taskId" class="report-task-link" :to="{ path:'/inspection/history', query:{ keyword:row.taskId } }" :title="row.taskId">{{ row.taskId }}</router-link><span v-else>未记录</span></template></el-table-column>
+        <el-table-column label="最近更新" width="195"><template #default="{ row }"><span class="report-list-time">{{ reportTime(row.updatedAt) }}</span></template></el-table-column>
         <el-table-column v-if="userStore.capabilities?.changeHistory" label="最近修改" min-width="205"><template #default="{row}"><ResourceMutationSummary :latest="latestChanges[String(row.reportId)]" :revision="row.version" resource-type="QUALITY_REPORT" :resource-id="row.reportId" domain="QUALITY_REPORT" /></template></el-table-column>
-        <el-table-column label="操作" fixed="right" width="100"><template #default="{ row }"><el-button size="small" :disabled="busy" @click="openDetail(row.reportId)"><AppIcon name="Search" :size="16" />查看</el-button></template></el-table-column>
+        <el-table-column label="操作" fixed="right" width="112"><template #default="{ row }"><el-button size="small" :disabled="busy" @click="openDetail(row.reportId)"><AppIcon name="Search" :size="15" />查看</el-button></template></el-table-column>
       </el-table>
       <div v-if="error && records.length" class="report-list-retry"><el-button size="small" :loading="loading" @click="retryList"><AppIcon name="Refresh" :size="15" />重试上次读取</el-button></div>
       <div v-if="total!==null && (total>20 || page>1)" class="page-footer"><el-pagination :current-page="page" :page-size="20" :total="total" layout="prev, pager, next" :disabled="loading || !!error" @current-change="loadAppliedPage" /></div>
@@ -508,17 +509,18 @@ onBeforeUnmount(()=>{detailGeneration++;loadGeneration++;events.value=[];eventsE
 .report-scroll-dialog h3 { display:flex; align-items:center; gap:8px; margin-top:20px; color:var(--app-text); font-size:16px; }
 .report-scroll-dialog h3 .el-icon { color:var(--app-primary); }
 .detail-heading { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; }
-.report-list-identity { display:grid; justify-items:start; gap:6px; padding:6px 0; min-width:0; }
-.report-list-identity > button { max-width:100%; padding:0; border:0; background:none; color:var(--app-text); font:inherit; font-size:14px; font-weight:600; text-align:left; line-height:1.65; overflow-wrap:anywhere; cursor:pointer; transition:color 160ms ease; }
+.report-list-identity { display:grid; justify-items:start; gap:5px; padding:2px 0; min-width:0; }
+.report-list-identity > button { max-width:100%; padding:0; border:0; background:none; color:var(--app-text); font:inherit; font-size:15px; font-weight:600; text-align:left; line-height:1.45; overflow-wrap:anywhere; cursor:pointer; transition:color 160ms ease; }
 .report-list-identity > button:hover { color:var(--app-primary); }
 .report-list-identity > button:disabled { color:var(--app-text-secondary); cursor:wait; }
-.report-list-identity > span,.report-list-identity details { max-width:100%; color:var(--app-text-secondary); font-size:12px; line-height:1.7; }
+.report-list-identity > span,.report-list-identity details { max-width:100%; color:var(--app-text-secondary); font-size:13.5px; line-height:1.45; }
 .report-list-identity summary { width:fit-content; cursor:pointer; }
-.report-list-identity code { display:block; padding-top:5px; font-size:12px; overflow-wrap:anywhere; }
-.report-list-status { display:flex; align-items:center; flex-wrap:wrap; gap:4px 8px; }
-.report-list-status small { color:var(--app-text-secondary); font-size:12px; }
-.report-list-time { color:var(--app-text-secondary); font-size:12px; font-variant-numeric:tabular-nums; }
-.report-task-link { color:var(--app-primary); text-decoration:underline; text-underline-offset:3px; font-size:12px; overflow-wrap:anywhere; }
+.report-list-identity code { display:block; padding-top:4px; font-size:13px; overflow-wrap:anywhere; }
+.report-list-status { display:flex; align-items:center; flex-wrap:wrap; gap:4px 10px; }
+.report-list-status small { color:var(--app-text-secondary); font-size:13.5px; }
+.report-meta-sep { color:var(--app-border-strong); font-size:13px; }
+.report-list-time { color:var(--app-text-secondary); font-size:14px; font-variant-numeric:tabular-nums; }
+.report-task-link { color:var(--app-primary); text-decoration:underline; text-underline-offset:3px; font-size:14px; overflow-wrap:anywhere; }
 .report-list-retry { margin-top:14px; }
 :is(.report-list-identity button,.report-list-identity summary,.report-task-link,.report-delivery summary):focus-visible { outline:2px solid var(--app-primary); outline-offset:4px; border-radius:3px; }
 .report-dialog-note { display:flex; align-items:flex-start; gap:8px; margin:0 0 20px; color:var(--app-text-secondary); font-size:12px; line-height:1.85; }

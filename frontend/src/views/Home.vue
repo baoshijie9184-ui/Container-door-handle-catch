@@ -85,6 +85,7 @@
     </details>
     <!-- ── 顶部 Hero + 运行态势（主管视图聚焦全局，员工视图聚焦个人待办） ── -->
     <section v-if="isSupervisor" class="hero-grid" aria-label="任务与资源概览">
+      <div class="hero-left-stack">
       <div class="hero-panel app-panel command-panel">
         <h2 class="app-panel-title">任务与资源</h2>
 
@@ -120,6 +121,34 @@
             <span class="hl-label">人员在岗率</span>
           </router-link>
         </div>
+      </div>
+
+      <div class="workflow-summaries in-hero-stack">
+        <section class="workflow-summary app-panel">
+          <h3>{{ workUnitSummary?.scope === 'DEPARTMENT' ? '部门工作单元概览' : '我的工作单元概览' }}</h3>
+          <p>仅含当前工作单元。</p>
+          <div v-if="workUnitSummary" class="hero-telemetry">
+            <span v-if="workUnitSummary.scope === 'DEPARTMENT'" class="metric-chip">待分配 {{ formatNumber(workUnitSummary.counts.WAITING) }}</span>
+            <span class="metric-chip">已分配 {{ formatNumber(workUnitSummary.counts.ASSIGNED) }}</span>
+            <span class="metric-chip">处理中 {{ formatNumber(workUnitSummary.counts.PROCESSING) }}</span>
+            <span class="metric-chip">已提交待审核 {{ formatNumber(workUnitSummary.counts.SUBMITTED) }}</span>
+          </div>
+          <p v-else>工作单元数据尚未加载成功。</p>
+          <p v-if="workUnitSummary && failedSections.includes('工作单元')" role="status">本次刷新失败，保留上次统计，请刷新核对。</p>
+        </section>
+        <section class="workflow-summary app-panel">
+          <h3>{{ duplicateSummary?.scope === 'DEPARTMENT' ? '部门重复图片复查' : '我的重复图片复查' }}</h3>
+          <p v-if="duplicateSummary?.activeCount === 0">暂无未完成的复查工单。</p>
+          <div v-else-if="duplicateSummary" class="hero-telemetry">
+            <span v-if="duplicateSummary.scope === 'DEPARTMENT'" class="metric-chip">待分配 {{ formatNumber(duplicateSummary.counts.OPEN) }}</span>
+            <span class="metric-chip">待对比 {{ formatNumber(duplicateSummary.counts.ASSIGNED) }}</span>
+            <span class="metric-chip">对比中 {{ formatNumber(duplicateSummary.counts.COMPARING) }}</span>
+            <span class="metric-chip">待审批 {{ formatNumber(duplicateSummary.counts.PENDING_APPROVAL) }}</span>
+          </div>
+          <p v-else>复查工单数据尚未加载成功。</p>
+          <p v-if="duplicateSummary && failedSections.includes('复查工单')" role="status">本次刷新失败，保留上次统计，请刷新核对。</p>
+        </section>
+      </div>
       </div>
 
       <div class="status-panel app-panel">
@@ -180,7 +209,7 @@
       </div>
     </section>
 
-    <div class="workflow-summaries">
+    <div v-if="!isSupervisor" class="workflow-summaries">
     <section class="workflow-summary app-panel">
       <h3>{{ workUnitSummary?.scope === 'DEPARTMENT' ? '部门工作单元概览' : '我的工作单元概览' }}</h3>
       <p>仅含当前工作单元。</p>
@@ -1080,30 +1109,30 @@ useResourceChanges({refresh:()=>refreshAll()})
 
 <style scoped>
 .dashboard-hero { display:flex; align-items:center; justify-content:space-between; gap:16px; }
-.dashboard-hero h1 { margin:0; color:var(--app-text); font-size:clamp(22px,1.8vw,27px); font-weight:650; line-height:1.28; letter-spacing:-.03em; }
+.dashboard-hero h1 { margin:0; color:var(--app-text); font-size:clamp(25px,1.9vw,29px); font-weight:650; line-height:1.28; letter-spacing:-.025em; }
 .shared-directories { display:flex; flex-wrap:wrap; gap:8px; }
-.shared-directories a { display:inline-flex; align-items:center; gap:6px; padding:7px 12px; border:1px solid var(--app-border-strong); border-radius:8px; background:white; color:var(--app-text-secondary); font-size:13px; }
+.shared-directories a { display:inline-flex; align-items:center; gap:6px; padding:8px 13px; border:1px solid var(--app-border-strong); border-radius:8px; background:white; color:var(--app-text-secondary); font-size:14px; }
 .shared-directories a:hover, .shared-directories a:focus-visible { color:var(--app-primary); border-color:var(--app-border-focus); }
-.action-deck { display:grid; grid-template-columns:minmax(210px,.62fr) minmax(0,1.65fr); gap:14px; }
-.action-deck > .focus-action { display:flex; flex-direction:column; min-width:0; min-height:132px; padding:16px 20px; border-radius:var(--app-radius-lg); text-decoration:none; }
+.action-deck { display:grid; grid-template-columns:minmax(220px,.56fr) minmax(0,1.75fr); gap:14px; }
+.action-deck > .focus-action { display:flex; flex-direction:column; min-width:0; min-height:132px; padding:18px 22px; border-radius:var(--app-radius-lg); text-decoration:none; }
 button.focus-action { border:0;cursor:pointer;text-align:left;font:inherit }
 .application-list { list-style:none;padding:0 6px 0 0;margin:0;max-height:330px;overflow-y:auto }
-.application-list li { display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 12px;padding:9px 0;border-bottom:1px solid var(--app-border) }
-.application-list li>div { min-width:0;overflow-wrap:anywhere;font-size:14px }.application-list small { display:block;margin-top:3px;font-size:13px;color:var(--app-text-secondary) }
-.application-list li a { display:inline-flex;align-items:center;min-height:34px;font-size:13px;color:var(--app-primary);font-weight:600;flex-shrink:0 }
+.application-list li { display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 12px;padding:10px 0;border-bottom:1px solid var(--app-border) }
+.application-list li>div { min-width:0;overflow-wrap:anywhere;font-size:15px }.application-list small { display:block;margin-top:3px;font-size:13.5px;color:var(--app-text-secondary) }
+.application-list li a { display:inline-flex;align-items:center;min-height:34px;font-size:14px;color:var(--app-primary);font-weight:600;flex-shrink:0 }
 .application-row-actions { display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px; }
 .application-row-actions :deep(.el-button) { min-height:34px; }
-.application-notice { margin:0 0 8px;font-size:13px;color:var(--app-text-secondary); }
+.application-notice { margin:0 0 8px;font-size:14px;color:var(--app-text-secondary); }
 .work-entry { min-width:0;display:grid;align-content:center;background:var(--app-surface,#fff);border:1px solid var(--app-border);border-radius:var(--app-radius-lg) }
-.work-entry :deep(.inspection-flow) { border:0;padding:12px 16px 6px }.work-entry :deep(.flow-steps a){padding:5px 4px;gap:6px}
-.work-tools { display:flex;flex-wrap:wrap;gap:6px 20px;margin:5px 16px 0;padding:9px 3px;border-top:1px solid var(--app-border) }
-.work-tools a { display:inline-flex;align-items:center;gap:5px;color:var(--app-text-secondary);text-decoration:none;font-size:13px }.work-tools a:hover{color:var(--app-primary);text-decoration:underline}
+.work-entry :deep(.inspection-flow) { border:0;padding:12px 16px 8px }.work-entry :deep(.flow-steps a){padding:9px 11px;gap:8px}
+.work-tools { display:flex;flex-wrap:wrap;gap:6px 22px;margin:4px 16px 0;padding:10px 3px;border-top:1px solid var(--app-border) }
+.work-tools a { display:inline-flex;align-items:center;gap:6px;color:var(--app-text-secondary);text-decoration:none;font-size:14px;font-weight:500 }.work-tools a:hover{color:var(--app-primary);text-decoration:underline}
 .focus-action { position:relative; isolation:isolate; overflow:hidden; align-items:flex-start; justify-content:space-between; gap:8px; background:var(--app-primary-deep); color:white; }
 .focus-action::before { content:''; position:absolute; z-index:-1; inset:0; background:linear-gradient(95deg,#132e51 11%,#163d69ef 42%,#204d7e55 100%),url('../assets/images/container-lock.webp') 73% 58% / cover; background-color:var(--app-primary-deep); background-blend-mode:normal,luminosity; }
-.focus-stat { font-size:14px; font-weight:550; }
-.focus-stat > span { display:flex; align-items:baseline; gap:6px; font-size:13px; }
-.focus-stat strong { font-size:clamp(28px,2.4vw,36px); font-variant-numeric:tabular-nums; font-weight:650; letter-spacing:-.04em; line-height:1.2; }
-.focus-cta { display:inline-flex; align-items:center; gap:10px; min-height:32px; padding:4px 12px; border-radius:6px; background:white; color:var(--app-primary-deep); font-size:13px; font-weight:600; }
+.focus-stat { font-size:15px; font-weight:600; }
+.focus-stat > span { display:flex; align-items:baseline; gap:6px; font-size:14px; }
+.focus-stat strong { font-size:clamp(30px,2.5vw,38px); font-variant-numeric:tabular-nums; font-weight:700; letter-spacing:-.04em; line-height:1.2; }
+.focus-cta { display:inline-flex; align-items:center; gap:10px; min-height:34px; padding:4px 13px; border-radius:6px; background:white; color:var(--app-primary-deep); font-size:14px; font-weight:600; }
 .focus-action:hover .focus-cta { background:var(--app-primary-soft); }
 .dashboard-loading-strip {min-height:100px}
 .dashboard-overview { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; gap:16px; }
@@ -1131,8 +1160,8 @@ button.focus-action { border:0;cursor:pointer;text-align:left;font:inherit }
 .home-page .hero-highlights > a:first-child { border-left:0; }
 .home-page .hl-header { margin-bottom:12px; }
 .home-page .hl-icon { width:28px; height:28px; border-radius:7px; background:var(--app-surface-muted); color:var(--app-text-secondary); }
-.home-page .hl-label { line-height:1.55; font-size:13px; }
-.home-page .hl-trend { color:var(--app-text-muted); background:transparent; font-weight:400; font-size:12px; }
+.home-page .hl-label { line-height:1.5; font-size:14px; }
+.home-page .hl-trend { color:var(--app-text-muted); background:transparent; font-weight:500; font-size:13.5px; }
 
 /* ═══════════════════════════════════════════════════════
    Home Dashboard — 仪表板样式
@@ -1149,8 +1178,21 @@ button.focus-action { border:0;cursor:pointer;text-align:left;font:inherit }
 
 .hero-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.6fr) minmax(340px, 0.95fr);
+  grid-template-columns: minmax(0, 1.55fr) minmax(340px, 0.95fr);
   gap: 16px;
+  align-items: stretch;
+}
+
+.hero-left-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.workflow-summaries.in-hero-stack {
+  margin: 0;
+  flex: 1;
 }
 
 .hero-panel, .status-panel {
@@ -1331,18 +1373,18 @@ button.highlight-card { text-align:left; font:inherit; color:inherit; cursor:poi
 .si-title {
   font-weight: 700;
   color: var(--app-text);
-  font-size: 14px;
+  font-size: 15px;
 }
 .si-title em {
   font-style: normal;
   font-weight: 800;
-  font-size: 16px;
+  font-size: 17px;
   margin: 0 2px;
 }
 
 .si-desc {
-  margin-top: 3px;
-  font-size: 13px;
+  margin-top: 4px;
+  font-size: 13.5px;
   color: var(--app-text-muted);
 }
 .si-metric { color: var(--app-text-secondary); }
@@ -1369,7 +1411,8 @@ button.highlight-card { text-align:left; font:inherit; color:inherit; cursor:poi
 .content-grid {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
-  gap: 18px;
+  gap: 16px;
+  align-items: start;
 }
 
 .chart-card-full   { grid-column: span 12; }
@@ -1416,8 +1459,7 @@ button.highlight-card { text-align:left; font:inherit; color:inherit; cursor:poi
 
 .quick-stats {
   display: grid;
-  gap: 14px;
-  min-height: 320px;
+  gap: 12px;
   align-content: start;
 }
 
@@ -1425,8 +1467,8 @@ button.highlight-card { text-align:left; font:inherit; color:inherit; cursor:poi
   display: flex;
   align-items: center;
   gap: 14px;
-  padding: 16px;
-  border-radius: 14px;
+  padding: 16px 18px;
+  border-radius: 12px;
   background: var(--app-surface);
   border: 1px solid rgba(37, 99, 235, 0.08);
   cursor: pointer;
@@ -1460,15 +1502,15 @@ button.highlight-card { text-align:left; font:inherit; color:inherit; cursor:poi
 }
 
 .qs-value {
-  font-size: 22px;
+  font-size: 25px;
   font-weight: 800;
   color: var(--app-text);
   line-height: 1.2;
 }
 
 .qs-label {
-  margin-top: 3px;
-  font-size: 13px;
+  margin-top: 4px;
+  font-size: 14px;
   color: var(--app-text-muted);
 }
 
@@ -1526,20 +1568,20 @@ button.highlight-card { text-align:left; font:inherit; color:inherit; cursor:poi
 
 .summary-name {
   font-weight: 700;
-  font-size: 14px;
+  font-size: 15px;
   color: var(--app-text);
 }
 
 .summary-meta {
-  margin-top: 2px;
+  margin-top: 3px;
   color: var(--app-text-secondary);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .summary-meta-second {
   margin-top: 2px;
   color: var(--app-text-muted);
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .sm-value-block {
