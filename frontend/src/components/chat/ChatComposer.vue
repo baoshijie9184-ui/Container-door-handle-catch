@@ -57,13 +57,13 @@
             <span v-else class="voice-spinner" aria-hidden="true"></span>
           </button>
         </div>
-        <div class="composer-preferences" role="group" aria-label="模型与审批">
-          <select class="composer-model" aria-label="使用模型" :title="composerModelTitle(resources,modelLocked,loading)" :value="resources.modelId" :disabled="!resources.ready||resources.busy||modelLocked||loading" @change="selectModel"><option value="">{{ composerDefaultModel(resources) }}</option><option v-if="selectedModelMissing(resources)" :value="resources.modelId" disabled>{{ resources.modelId }}（已不可用）</option><option v-for="model in resources.models" :key="model.id" :value="model.id">{{ modelLabel(model) }}</option></select>
+        <div class="composer-preferences" :data-locked="runLocked ? 'true' : undefined" role="group" aria-label="模型与审批">
+          <select class="composer-model" aria-label="使用模型" :title="runLocked ? '智能体正在调用中，当前不可修改模型' : composerModelTitle(resources,modelLocked,loading)" :value="resources.modelId" :disabled="!resources.ready||resources.busy||runLocked" @change="selectModel"><option value="">{{ composerDefaultModel(resources) }}</option><option v-if="selectedModelMissing(resources)" :value="resources.modelId" disabled>{{ resources.modelId }}（已不可用）</option><option v-for="model in resources.models" :key="model.id" :value="model.id">{{ modelLabel(model) }}</option></select>
           <div v-if="showApprovalMode" class="composer-approval-mode">
             <AppIcon name="Lock" :size="15" />
-            <select aria-label="审批模式" :aria-describedby="approvalModeHintId" :title="approvalModeHint"
+            <select aria-label="审批模式" :aria-describedby="approvalModeHintId" :title="runLocked ? '智能体正在调用中，当前不可修改审批权限' : approvalModeHint"
               :value="approvalMode.ready ? approvalMode.mode : ''"
-              :disabled="!approvalMode.ready || approvalMode.loading || resources.busy || modelLocked || loading"
+              :disabled="!approvalMode.ready || approvalMode.loading || resources.busy || runLocked"
               @change="selectApprovalMode">
               <option v-if="!approvalMode.ready" value="">{{ approvalMode.loading ? '读取审批模式…' : '审批模式未核对' }}</option>
               <option v-for="option in APPROVAL_MODES" :key="option.value" :value="option.value">{{ option.label }}</option>
@@ -147,8 +147,13 @@ const blocksSend=()=>resources.value.busy||approvalMode.value?.unverified===true
 watch(draft,value=>{draftRevision++;resourceClient.draft(value)},{flush:'sync'})
 watch(()=>props.sessionId,id=>resourceClient.open(id),{immediate:true})
 async function uploadFiles(event){const files=Array.from(event.target.files||[]);event.target.value='';try{await resourceClient.upload(files)}catch(error){resourceClient.publish({error:error.message})}}
-async function selectModel(event){try{await resourceClient.select(event.target.value)}catch{/* Keep the server-confirmed selection. */}finally{event.target.value=resources.value.modelId}}
+const runLocked = computed(() => Boolean(props.loading || props.modelLocked || (props.run && props.run.phase && props.run.phase !== 'IDLE')))
+async function selectModel(event){
+  if(runLocked.value){event.target.value=resources.value.modelId;return}
+  try{await resourceClient.select(event.target.value)}catch{/* Keep the server-confirmed selection. */}finally{event.target.value=resources.value.modelId}
+}
 async function selectApprovalMode(event){
+  if(runLocked.value){event.target.value=approvalMode.value?.ready?approvalMode.value.mode:'';return}
   try{await resourceClient.selectApprovalMode(event.target.value)}catch{/* The server-confirmed mode or the readback status stays visible. */}
   finally{event.target.value=approvalMode.value?.ready?approvalMode.value.mode:''}
 }
