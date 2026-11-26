@@ -92,7 +92,9 @@ class AgentConfirmationLocalMysqlTest {
     private static HttpHeaders login(RestTemplate client,String base,String username) {
         var response=client.postForEntity(base+"/api/auth/login",Map.of("username",username,"password",EcsMysqlFixture.value("loginPassword")),Map.class);
         assertThat(response.getBody().get("code")).isEqualTo(200);var headers=new HttpHeaders();
-        headers.set(HttpHeaders.COOKIE,String.join("; ",response.getHeaders().get(HttpHeaders.SET_COOKIE).stream().map(cookie->cookie.split(";",2)[0]).toList()));
+        var setCookies=response.getHeaders().get(HttpHeaders.SET_COOKIE);
+        headers.set(HttpHeaders.COOKIE,String.join("; ",setCookies.stream().map(cookie->cookie.split(";",2)[0]).toList()));
+        setCookies.stream().map(cookie->cookie.split(";",2)[0]).filter(pair->pair.startsWith("XSRF-TOKEN=")).map(pair->pair.substring("XSRF-TOKEN=".length())).findFirst().ifPresent(token->headers.set("X-XSRF-TOKEN",token));
         headers.set("X-Agent-Action","confirm");headers.set(HttpHeaders.ORIGIN,EcsMysqlFixture.value("backendOrigin"));return headers;
     }
     private static Map<?,?> get(RestTemplate client,String base,HttpHeaders headers,String id) {return client.exchange(base+"/api/agent/actions/"+id,HttpMethod.GET,new HttpEntity<>(headers),Map.class).getBody();}

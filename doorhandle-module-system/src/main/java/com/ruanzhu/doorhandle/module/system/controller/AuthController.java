@@ -35,6 +35,8 @@ import java.util.Map;
 public class AuthController {
     public static final String AUTH_COOKIE_NAME = "DOOR_HANDLE_TOKEN";
     public static final String REFRESH_COOKIE_NAME = "DOOR_HANDLE_REFRESH_TOKEN";
+    public static final String XSRF_COOKIE_NAME = AuthCookieNames.XSRF_COOKIE_NAME;
+    public static final String XSRF_HEADER_NAME = AuthCookieNames.XSRF_HEADER_NAME;
 
     private final AuthService authService;
     private final LoginRateLimiter loginRateLimiter;
@@ -96,7 +98,9 @@ public class AuthController {
                 result.header(HttpHeaders.SET_COOKIE,cookie(AuthCookieNames.SELECTOR,context,cookieLifetime(response.getRefreshExpiresAt(),refreshExpirationSeconds),"/").toString());
             }
             return result.header(HttpHeaders.SET_COOKIE,buildAuthCookie(context,token,cookieLifetime(response.getAccessExpiresAt(),jwtExpirationSeconds)).toString())
-                    .header(HttpHeaders.SET_COOKIE,buildRefreshCookie(context,refreshToken,cookieLifetime(response.getRefreshExpiresAt(),refreshExpirationSeconds)).toString()).body(Result.success(response));
+                    .header(HttpHeaders.SET_COOKIE,buildRefreshCookie(context,refreshToken,cookieLifetime(response.getRefreshExpiresAt(),refreshExpirationSeconds)).toString())
+                    .header(HttpHeaders.SET_COOKIE,buildXsrfCookie(AuthCookieNames.generateXsrfToken(),xsrfCookieLifetime(response.getRefreshExpiresAt())).toString())
+                    .body(Result.success(response));
         } catch (Exception e) {
             // 登录失败，记录尝试
             loginRateLimiter.recordFailedAttempt(clientIp);
@@ -112,9 +116,12 @@ public class AuthController {
         String access = response.getToken();
         String refresh = response.getRefreshToken();
         response.setToken(null); response.setRefreshToken(null);
+        String existingXsrf = AuthCookieNames.xsrfCookie(request);
+        String xsrfToken = existingXsrf != null ? existingXsrf : AuthCookieNames.generateXsrfToken();
         return ResponseEntity.ok()
                 .header(HttpHeaders.SET_COOKIE, buildAuthCookie(context,access, cookieLifetime(response.getAccessExpiresAt(),jwtExpirationSeconds)).toString())
                 .header(HttpHeaders.SET_COOKIE, buildRefreshCookie(context,refresh, cookieLifetime(response.getRefreshExpiresAt(),refreshExpirationSeconds)).toString())
+                .header(HttpHeaders.SET_COOKIE, buildXsrfCookie(xsrfToken, xsrfCookieLifetime(response.getRefreshExpiresAt())).toString())
                 .body(Result.success(response));
     }
 
@@ -132,13 +139,29 @@ public class AuthController {
         return ResponseEntity.ok()
                 .header(HttpHeaders.SET_COOKIE, buildAuthCookie(context,"", 0L).toString())
                 .header(HttpHeaders.SET_COOKIE, buildRefreshCookie(context,"", 0L).toString())
+                .header(HttpHeaders.SET_COOKIE, buildXsrfCookie("", 0L).toString())
                 .body(Result.success(null));
     }
     /** Source compatibility for callers of the original cookie-only controller method. */
     public ResponseEntity<Result<Void>> logout(){authService.logout(null,null,null);return clearedCookies(null);}
 
     @GetMapping("/check")
+    public ResponseEntity<Result<Map<String, Object>>> checkAuth(HttpServletRequest request) {
+        Result<Map<String, Object>> result = buildCheckAuthResult();
+        ResponseEntity.BodyBuilder builder = ResponseEntity.ok();
+        if (AuthCookieNames.xsrfCookie(request) == null) {
+            builder.header(HttpHeaders.SET_COOKIE,
+                    buildXsrfCookie(AuthCookieNames.generateXsrfToken(), xsrfCookieLifetime(null)).toString());
+        }
+        return builder.body(result);
+    }
+
+    /** Source compatibility for direct unit-test callers of the original no-arg method. */
     public Result<Map<String, Object>> checkAuth() {
+        return buildCheckAuthResult();
+    }
+
+    private Result<Map<String, Object>> buildCheckAuthResult() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         String username = authentication.getName();
 
@@ -201,6 +224,22 @@ public class AuthController {
         return buildRefreshCookie(null,token,maxAgeSeconds);
     }
     private ResponseCookie buildRefreshCookie(String context,String token,Long maxAgeSeconds){return cookie(context==null?REFRESH_COOKIE_NAME:AuthCookieNames.refresh(context),token,maxAgeSeconds,"/api/auth");}
+
+    private ResponseCookie buildXsrfCookie(String token, Long maxAgeSeconds) {
+        return ResponseCookie.from(AuthCookieNames.XSRF_COOKIE_NAME, token == null ? "" : token)
+                .httpOnly(false)
+                .secure(Boolean.TRUE.equals(cookieSecure))
+                .path("/")
+                .maxAge(maxAgeSeconds == null ? 0L : maxAgeSeconds)
+                .sameSite("Lax")
+                .build();
+    }
+
+    private Long xsrfCookieLifetime(java.time.Instant expiresAt) {
+        Long fallback = refreshExpirationSeconds != null ? refreshExpirationSeconds : jwtExpirationSeconds;
+        Long lifetime = cookieLifetime(expiresAt, fallback);
+        return lifetime != null ? lifetime : 86400L;
+    }
 
     private String extractRefreshToken(HttpServletRequest request) {
         if(sessionProperties.isEnabled()){String selected=AuthCookieNames.selected(request);if(selected!=null)return AuthCookieNames.value(request,AuthCookieNames.refresh(selected));}

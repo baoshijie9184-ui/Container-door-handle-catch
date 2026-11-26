@@ -10,6 +10,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import com.ruanzhu.doorhandle.module.system.service.LoginSessionService;
 import com.ruanzhu.doorhandle.module.system.service.AccountContextChangedException;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -25,6 +26,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.Arrays;
 import java.util.List;
 
@@ -35,8 +38,15 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private final UserDetailsService userDetailsService;
     private final ObjectMapper objectMapper;
     private final LoginSessionService sessions;
+    // 默认 false 以保持非 Spring 直接 new 构造的历史单测零破坏；Spring 容器启动时通过 @Value 自动注入为 true。
+    private boolean csrfDoubleSubmitEnabled = false;
     public JwtAuthenticationFilter(JwtUtil jwt,UserDetailsService users,ObjectMapper json){this(jwt,users,json,null);}
     @Autowired public JwtAuthenticationFilter(JwtUtil jwt,UserDetailsService users,ObjectMapper json,LoginSessionService sessions){this.jwtUtil=jwt;this.userDetailsService=users;this.objectMapper=json;this.sessions=sessions;}
+
+    @Autowired
+    public void setCsrfDoubleSubmitEnabled(@Value("${app.security.csrf-double-submit.enabled:true}") boolean csrfDoubleSubmitEnabled) {
+        this.csrfDoubleSubmitEnabled = csrfDoubleSubmitEnabled;
+    }
 
     // 白名单接口不做 JWT 校验（与 SecurityConfig 中 permitAll 的路径保持一致）。
     private final List<String> whiteList = Arrays.asList(
@@ -55,6 +65,15 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         if(sessions!=null&&!List.of("GET","HEAD","OPTIONS").contains(request.getMethod())&&!trustedOrigin(request)){
             response.setStatus(403);response.setContentType(MediaType.APPLICATION_JSON_VALUE);
             response.getWriter().write(objectMapper.writeValueAsString(Result.error(403,"请求来源不受信任")));return;
+        }
+        if (csrfDoubleSubmitEnabled && isCookieAuthenticatedWrite(request) && !validCsrfDoubleSubmit(request)) {
+            log.warn("CSRF 双提交令牌校验失败: method={} path={}", request.getMethod(), requestPath);
+            response.setStatus(HttpStatus.FORBIDDEN.value());
+            response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+            response.setCharacterEncoding(StandardCharsets.UTF_8.name());
+            response.getWriter().write(objectMapper.writeValueAsString(
+                    Result.error(HttpStatus.FORBIDDEN.value(), "CSRF 令牌校验失败，请刷新页面后重试")));
+            return;
         }
         if (isWhitelisted(requestPath)) {
             log.debug("白名单路径，跳过 JWT 校验: {}", requestPath);
@@ -168,6 +187,35 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         }
         int port=request.getServerPort();String expected=request.getScheme()+"://"+request.getServerName()+(("https".equals(request.getScheme())&&port==443)||("http".equals(request.getScheme())&&port==80)?"":":"+port);
         return expected.equals(supplied);
+    }
+
+    private boolean isCookieAuthenticatedWrite(HttpServletRequest request) {
+        String method = request.getMethod();
+        if (method == null || List.of("GET", "HEAD", "OPTIONS").contains(method)) {
+            return false;
+        }
+        String servletPath = request.getServletPath();
+        String effectivePath = (servletPath != null && !servletPath.isEmpty()) ? servletPath : request.getRequestURI();
+        if ("/api/auth/login".equals(effectivePath)) {
+            return false;
+        }
+        Cookie[] cookies = request.getCookies();
+        if (cookies == null) {
+            return false;
+        }
+        return Arrays.stream(cookies).anyMatch(cookie -> AuthCookieNames.authentication(cookie.getName()));
+    }
+
+    private boolean validCsrfDoubleSubmit(HttpServletRequest request) {
+        String cookieToken = AuthCookieNames.xsrfCookie(request);
+        String headerToken = AuthCookieNames.xsrfHeader(request);
+        if (!AuthCookieNames.validXsrfToken(cookieToken) || !AuthCookieNames.validXsrfToken(headerToken)) {
+            return false;
+        }
+        return MessageDigest.isEqual(
+                cookieToken.getBytes(StandardCharsets.UTF_8),
+                headerToken.getBytes(StandardCharsets.UTF_8)
+        );
     }
 
     private String resolveToken(HttpServletRequest request) {

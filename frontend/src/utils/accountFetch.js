@@ -1,5 +1,6 @@
 import { accountSession, accountSignal, contextError } from './accountContext'
 import { createUiRequestId } from './requestIdentity'
+import { XSRF_HEADER_NAME, readXsrfToken } from './xsrfToken'
 
 const nativeFetch = (...args) => globalThis.fetch(...args)
 export async function accountFetch(input, options = {}, operationStamp) {
@@ -17,6 +18,8 @@ export async function accountFetch(input, options = {}, operationStamp) {
     let requestId
     if (typeof options.body === 'string') { try { requestId = JSON.parse(options.body)?.requestId } catch { /* Multipart/raw bodies use a header. */ } }
     if (!headers.has('X-Request-ID')) headers.set('X-Request-ID', requestId || createUiRequestId())
+    const xsrfToken = readXsrfToken()
+    if (xsrfToken && !headers.has(XSRF_HEADER_NAME)) headers.set(XSRF_HEADER_NAME, xsrfToken)
   }
   const response = await nativeFetch(input, { ...options, headers, credentials: 'include',
     signal: auth ? options.signal : accountSignal(options.signal, stamp.signal) })

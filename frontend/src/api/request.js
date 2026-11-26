@@ -2,10 +2,13 @@ import axios from 'axios'
 import { accountSession, accountSignal, contextError } from '../utils/accountContext'
 import { createUiRequestId } from '../utils/requestIdentity'
 import { decimalVersion } from '../utils/mutationVersion'
+import { XSRF_COOKIE_NAME, XSRF_HEADER_NAME, readXsrfToken } from '../utils/xsrfToken'
 
 axios.defaults.baseURL = import.meta.env.VITE_API_URL || ''
 axios.defaults.timeout = 15000
 axios.defaults.withCredentials = true
+axios.defaults.xsrfCookieName = XSRF_COOKIE_NAME
+axios.defaults.xsrfHeaderName = XSRF_HEADER_NAME
 const authEndpoint = url => /^\/api\/auth\/(check|login|logout|refresh)(?:\?|$)/.test(url || '')
 axios.interceptors.request.use(config => {
   if (config.url && !config.url.startsWith('/')) config.url = '/' + config.url
@@ -28,6 +31,14 @@ axios.interceptors.request.use(config => {
     if (version !== null) {
       config.headers['X-Expected-Version'] ??= version
       config.headers['If-Match'] ??= '"' + version + '"'
+    }
+    const xsrfToken = readXsrfToken()
+    const hasXsrf = typeof config.headers.has === 'function'
+      ? config.headers.has(XSRF_HEADER_NAME)
+      : Boolean(config.headers[XSRF_HEADER_NAME] || config.headers[XSRF_HEADER_NAME.toLowerCase()])
+    if (xsrfToken && !hasXsrf) {
+      if (typeof config.headers.set === 'function') config.headers.set(XSRF_HEADER_NAME, xsrfToken)
+      else config.headers[XSRF_HEADER_NAME] = xsrfToken
     }
   }
   return config

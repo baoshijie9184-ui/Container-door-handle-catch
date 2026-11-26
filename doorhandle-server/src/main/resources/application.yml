@@ -176,6 +176,8 @@ app:
     task-time-zone: ${APP_QUALITY_AUTOMATION_TASK_TIME_ZONE:UTC}
   security:
     cookie-secure: ${APP_COOKIE_SECURE:false}
+    csrf-double-submit:
+      enabled: ${APP_SECURITY_CSRF_DOUBLE_SUBMIT_ENABLED:true}
   redis:
     enabled: ${APP_REDIS_ENABLED:false}
     key-prefix: ${APP_REDIS_KEY_PREFIX:doorhandlecatch}

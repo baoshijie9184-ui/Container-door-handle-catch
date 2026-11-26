@@ -7,9 +7,11 @@ const versionModule = import(moduleUrl(readFrontendFile('src','utils','mutationV
   "'./requestIdentity'", JSON.stringify(moduleUrl(readFrontendFile('src','utils','requestIdentity.js'))))))
 const diffModule = import(moduleUrl(readFrontendFile('src','utils','changeHistory.js')))
 const cacheModule = import(moduleUrl(readFrontendFile('src','utils','accountTaskCache.js')))
+const xsrfUrl = moduleUrl(readFrontendFile('src','utils','xsrfToken.js'))
 const fetchModule = import(moduleUrl(readFrontendFile('src','utils','accountFetch.js')
   .replace("'./accountContext'",JSON.stringify(moduleUrl(readFrontendFile('src','utils','accountContext.js'))))
-  .replace("'./requestIdentity'",JSON.stringify(moduleUrl(readFrontendFile('src','utils','requestIdentity.js'))))))
+  .replace("'./requestIdentity'",JSON.stringify(moduleUrl(readFrontendFile('src','utils','requestIdentity.js'))))
+  .replace("'./xsrfToken'",JSON.stringify(xsrfUrl))))
 const user = (accountContext='context-a', overrides={}) => ({authenticated:true,userId:'21',username:'supervisor-a',role:'SUPERVISOR',
   accountContext,capabilities:{sessionTracking:true,realtime:true,changeHistory:true},...overrides})
 const flush = async () => { for(let i=0;i<12;i++)await Promise.resolve() }
@@ -321,7 +323,7 @@ test('actual Axios and fetch protected GET/HEAD carry the captured context while
   const versionUrl=moduleUrl(readFrontendFile('src','utils','mutationVersion.js').replace("'./requestIdentity'",JSON.stringify(identityUrl)))
   const source=readFrontendFile('src','api','request.js').replace("import axios from 'axios'",'const axios=globalThis['+JSON.stringify(key)+']')
     .replace("'../utils/accountContext'",JSON.stringify(moduleUrl(readFrontendFile('src','utils','accountContext.js'))))
-    .replace("'../utils/requestIdentity'",JSON.stringify(identityUrl)).replace("'../utils/mutationVersion'",JSON.stringify(versionUrl)).replaceAll('import.meta.env','({})')
+    .replace("'../utils/requestIdentity'",JSON.stringify(identityUrl)).replace("'../utils/mutationVersion'",JSON.stringify(versionUrl)).replace("'../utils/xsrfToken'",JSON.stringify(xsrfUrl)).replaceAll('import.meta.env','({})')
   globalThis.fetch=async(input,options)=>{fetchCalls.push({input,options});return new Response('{}',{status:200})}
   try{
     accountSession.accept(user());const {default:request}=await import(moduleUrl(source))
