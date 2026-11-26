@@ -134,7 +134,7 @@
             </div>
           </template>
 
-          <el-table-column label="任务编号" min-width="180">
+          <el-table-column label="任务编号" min-width="196">
             <template #default="{ row }">
               <div class="cell-stack">
                 <strong class="code-text">{{ row.dispatchId }}</strong>
@@ -148,7 +148,7 @@
             </template>
           </el-table-column>
 
-          <el-table-column label="任务标题" min-width="190">
+          <el-table-column label="任务标题" min-width="172">
             <template #default="{ row }">
               <div class="cell-stack">
                 <strong class="title-text" :title="row.title">{{ row.title }}</strong>
@@ -157,7 +157,7 @@
             </template>
           </el-table-column>
 
-          <el-table-column label="负责员工" min-width="170">
+          <el-table-column label="负责员工" min-width="172">
             <template #default="{ row }">
               <div class="cell-stack">
                 <strong class="primary-line">
@@ -168,7 +168,7 @@
             </template>
           </el-table-column>
 
-          <el-table-column label="关联设备" min-width="185">
+          <el-table-column label="关联设备" min-width="168">
             <template #default="{ row }">
               <div class="cell-stack">
                 <strong class="primary-line">
@@ -179,7 +179,7 @@
             </template>
           </el-table-column>
 
-          <el-table-column v-if="isCollection" label="采集目标张数" width="148">
+          <el-table-column v-if="isCollection" label="目标张数" width="106">
             <template #default="{ row }">
               <div class="cell-stack">
                 <strong class="metric-text">{{ row.targetCount ?? '—' }} <span class="metric-unit">张</span></strong>
@@ -187,13 +187,13 @@
             </template>
           </el-table-column>
 
-          <el-table-column v-else label="故障现象与维修内容" min-width="220">
+          <el-table-column v-else label="故障与维修内容" min-width="180">
             <template #default="{ row }">
               <p class="fault-summary" :title="row.faultSummary">{{ row.faultSummary || '—' }}</p>
             </template>
           </el-table-column>
 
-          <el-table-column label="优先级" width="104">
+          <el-table-column label="优先级" width="92">
             <template #default="{ row }">
               <el-tag :type="priorityTagType(row.priority)" effect="light" size="small">
                 {{ priorityLabel(row.priority) }}
@@ -201,13 +201,13 @@
             </template>
           </el-table-column>
 
-          <el-table-column label="计划完成日期" width="142">
+          <el-table-column label="计划完成" width="124">
             <template #default="{ row }">
               <span class="date-text">{{ row.dueDate || '未指定' }}</span>
             </template>
           </el-table-column>
 
-          <el-table-column label="状态" width="116">
+          <el-table-column label="状态" width="98">
             <template #default="{ row }">
               <el-tag :type="statusTagType(row.status)" effect="light" size="small">
                 {{ statusLabel(row.status) }}
@@ -215,7 +215,7 @@
             </template>
           </el-table-column>
 
-          <el-table-column label="派发人 / 时间" min-width="172">
+          <el-table-column label="派发人 / 时间" min-width="156">
             <template #default="{ row }">
               <div class="cell-stack">
                 <span class="primary-line">{{ row.dispatchedByUsername || '—' }}</span>
@@ -224,7 +224,7 @@
             </template>
           </el-table-column>
 
-          <el-table-column label="操作" width="256" fixed="right">
+          <el-table-column label="操作" width="232" fixed="right">
             <template #default="{ row }">
               <div class="row-actions">
                 <template v-if="row.status === 'ASSIGNED'">
