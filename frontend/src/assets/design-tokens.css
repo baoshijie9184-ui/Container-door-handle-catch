@@ -62,13 +62,13 @@
   --app-space-lg: 16px;
   --app-space-xl: 24px;
   --app-space-2xl: 32px;
-  --app-content-width: 1440px;
-  --app-page-gutter: clamp(20px, 3vw, 44px);
+  --app-content-width: 1480px;
+  --app-page-gutter: clamp(18px, 2.4vw, 32px);
   --app-control-height: 36px;
-  --app-font-title: 28px;
+  --app-font-title: 24px;
   --app-font-section: 16px;
   --app-font-body: 14px;
-  --app-font-caption: 12px;
+  --app-font-caption: 13px;
   --app-font: "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
   --el-color-primary: var(--app-primary);
   --el-color-success: var(--app-success);
