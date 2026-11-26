@@ -48,7 +48,7 @@
       <button type="button" class="sidebar-finder" aria-label="查找功能" title="查找功能" @click="finder.open()">
         <AppIcon name="Search" :size="17" /><span v-if="!collapsed">查找功能</span><kbd v-if="!collapsed">{{ finderShortcut }}</kbd>
       </button>
-      <WorkspaceNavigation :groups="sidebarNavGroups" home-group="inspection" :active="activeMenu" :collapsed="collapsed" />
+      <WorkspaceNavigation :groups="sidebarNavGroups" :home-group="isSupervisor ? 'approval' : 'applications'" :active="activeMenu" :collapsed="collapsed" />
 
       <ChatAssistantLauncher v-if="!isMobile" :compact="collapsed" @open="handleOpenAssistant" />
     </aside>
@@ -56,7 +56,7 @@
     <el-drawer v-model="mobileNavVisible" title="工作空间导航" direction="ltr" size="min(310px, 88vw)" class="mobile-system-navigation">
       <div class="mobile-nav-scope"><AppIcon name="User" />{{ accountPresentation.role }} · {{ accountPresentation.scope }}</div>
       <button type="button" class="sidebar-finder drawer-assistant" @click="mobileNavVisible=false;handleOpenAssistant()"><AppIcon name="ChatDotRound" />打开侧边助手</button>
-      <WorkspaceNavigation id="mobile-system-menu" :groups="sidebarNavGroups" home-group="inspection" :active="activeMenu" :collapsed="false" @navigate="mobileNavVisible = false" />
+      <WorkspaceNavigation id="mobile-system-menu" :groups="sidebarNavGroups" :home-group="isSupervisor ? 'approval' : 'applications'" :active="activeMenu" :collapsed="false" @navigate="mobileNavVisible = false" />
     </el-drawer>
 
     <div class="layout-main">
@@ -133,7 +133,10 @@ import {
   Picture,
   Search,
   ChatDotRound,
-  Operation
+  Operation,
+  Checked,
+  DocumentAdd,
+  DocumentChecked
 } from '@element-plus/icons-vue'
 
 const finder = ref(null)
@@ -169,6 +172,8 @@ const showBackTop = ref(false)
 const isAgentChatRoute = computed(() => route.path === '/agent/chat')
 const isAgentSection = computed(() => route.path.startsWith('/agent/'))
 
+const isSupervisor = computed(() => ['SUPERVISOR', 'ADMIN'].includes(userStore.role))
+
 const navGroups = [
   {
     key: 'overview',
@@ -180,19 +185,38 @@ const navGroups = [
     ]
   },
   {
+    key: 'approval',
+    label: '审批中心',
+    icon: Checked,
+    items: [
+      { path: '/inspection/uploads/dispatch', label: '检测申请审批', desc: '审批员工检测申请并派发任务', supervisorOnly: true },
+      { path: '/inspection/applications', label: '检测申请记录', desc: '查看已派发与驳回的检测申请', supervisorOnly: true },
+      { path: '/quality/reports', label: '质检报告审批', desc: '审批员工提交的质检报告', supervisorOnly: true },
+      { path: '/agent/model-quotas', label: '模型额度审批', desc: '审批员工提交的模型额度申请', supervisorOnly: true }
+    ]
+  },
+  {
+    key: 'applications',
+    label: '我的申请',
+    icon: DocumentAdd,
+    items: [
+      { path: '/upload', label: '发起检测申请', desc: '上传图片批次并申请检测', inspectorOnly: true },
+      { path: '/inspection/uploads/mine', label: '我的检测申请', desc: '查看本人上传批次与申请进度', inspectorOnly: true },
+      { path: '/quality/reports', label: '质检报告提交', desc: '编写个人草稿并提交主管审批', inspectorOnly: true },
+      { path: '/agent/model-quotas', label: '模型额度申请', desc: '查看个人模型额度并申请追加', inspectorOnly: true }
+    ]
+  },
+  {
     key: 'inspection',
     label: '检测业务',
     icon: Picture,
     items: [
-      { path: '/upload', label: '上传图片', desc: '批量上传原图' },
-      { path: '/inspection/uploads/mine', label: '我的上传记录', desc: '查看本人上传的图片批次' },
-      { path: '/inspection/uploads/all', label: '全部上传记录', desc: '按员工工号查找上传记录' },
+      { path: '/upload', label: '上传图片', desc: '批量上传原图', supervisorOnly: true },
       { path: '/inspection/tasks', label: '我的任务', desc: '受派检测和人工校验', inspectorOnly: true },
-      { path: '/inspection/uploads/dispatch', label: '待派检测', desc: '选择文件夹派发检测任务', supervisorOnly: true },
       { path: '/inspection/tasks/detection', label: '检测任务列表', desc: '检测派单与模型进度', supervisorOnly: true },
       { path: '/inspection/tasks/verification', label: '校验任务列表', desc: '分派校验与核对检测结果', supervisorOnly: true },
-      { path: '/inspection/history', label: '检测记录', desc: '历史结果与报告' },
-      { path: '/inspection/workbench', label: '单图检测与对比', desc: '单张图片与双模型对比' }
+      { path: '/inspection/workbench', label: '单图检测与对比', desc: '单张图片与双模型对比' },
+      { path: '/inspection/history', label: '检测记录', desc: '历史结果与明细', inspectorOnly: true }
     ]
   },
   {
@@ -200,8 +224,8 @@ const navGroups = [
     label: '质检追溯',
     icon: Search,
     items: [
-      { path: '/quality/reports', label: '报告与审批', employeeLabel: '我的质检报告', desc: '个人草稿与主管审批' },
-      { path: '/quality/digests', label: '质检日报', desc: '定时统计与报告交付', supervisorOnly:true },
+      { path: '/inspection/history', label: '检测记录', desc: '历史结果与明细', supervisorOnly: true },
+      { path: '/inspection/uploads/all', label: '全部上传记录', desc: '按员工工号查找上传记录', supervisorOnly: true },
       { path: '/quality/work-order-trace', label: '工单追溯', desc: '按工单回溯检测链路' },
       { path: '/quality/batch-trace', label: '批次追溯', desc: '按批次追溯质量结果' }
     ]
@@ -212,7 +236,7 @@ const navGroups = [
     icon: Tickets,
     items: [
       { path: '/models', label: '模型管理', employeeLabel: '检测模型目录', desc: '图像检测模型及其版本' },
-      { path: '/models/upload', label: '上传模型', desc: '导入新模型版本', supervisorOnly:true }
+      { path: '/models/upload', label: '上传模型', desc: '导入新模型版本', supervisorOnly: true }
     ]
   },
   {
@@ -223,15 +247,23 @@ const navGroups = [
       { path: '/devices', label: '设备管理', employeeLabel: '设备目录', desc: '采集与检测设备' },
       { path: '/device-records', label: '设备使用记录', desc: '设备调用与维护记录' },
       { path: '/employees', label: '人员管理', employeeLabel: '人员目录', desc: '采集、检测、维修人员' },
-      { path: '/organization', label: '账号与组织', desc: '个人身份与账号关联' },
-      { path: '/operations/identity', label: '任务账号关联', desc: '历史身份核对与迁移', supervisorOnly:true },
-      { path: '/operations/audit', label: '操作审计', desc: '业务变更与交付记录' }
+      { path: '/organization', label: '账号与组织', desc: '个人身份与账号关联' }
+    ]
+  },
+  {
+    key: 'governance',
+    label: '审计与日报',
+    icon: DocumentChecked,
+    items: [
+      { path: '/operations/audit', label: '操作审计', desc: '业务变更与交付记录' },
+      { path: '/operations/identity', label: '任务账号关联', desc: '历史身份核对与迁移', supervisorOnly: true },
+      { path: '/quality/digests', label: '质检日报', desc: '定时统计与报告交付', supervisorOnly: true }
     ]
   },
   {
     key: 'agent',
     label: '智能助手',
-    icon: Operation,
+    icon: ChatDotRound,
     items: [
       { path: '/agent/chat', label: '对话', icon: 'ChatDotRound', desc: '与智能助手对话' },
       { path: '/agent/actions', label: '待确认', icon: 'CircleCheck', desc: '处理助手操作确认' },
@@ -241,14 +273,14 @@ const navGroups = [
       { path: '/agent/model-quotas', label: '模型与额度', icon: 'Cpu', advanced: true, desc: '可用模型、个人额度与申请审批' },
       { path: '/agent/trace', label: '执行追溯', icon: 'DataAnalysis', advanced: true, desc: '查看调用过程与关联结果' },
       { path: '/agent/markets', label: '资源市场', icon: 'Compass', advanced: true, desc: '发现 Agent、MCP 与 Skill' },
-      { path: '/agent/model-budgets', label: '企业额度', icon: 'Tickets', advanced: true, desc: '企业用量与供应商核对', supervisorOnly:true },
-      { path: '/agent/model-config', label: '模型配置', icon: 'Setting', advanced: true, desc: '版本策略与连接凭证', supervisorOnly:true }
+      { path: '/agent/model-budgets', label: '企业额度', icon: 'Tickets', advanced: true, desc: '企业用量与供应商核对', supervisorOnly: true },
+      { path: '/agent/model-config', label: '模型配置', icon: 'Setting', advanced: true, desc: '版本策略与连接凭证', supervisorOnly: true }
     ]
   }
 ]
 
 const visibleNavGroups = computed(()=>{
-  const supervisor=['SUPERVISOR','ADMIN'].includes(userStore.role)
+  const supervisor = isSupervisor.value
   return navGroups.map(group=>({...group,items:group.items
     .filter(item=>supervisor ? !item.inspectorOnly : !item.supervisorOnly)
     .filter(item=>hasCapability(router.resolve(item.path).meta.requiresCapability))
