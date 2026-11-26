@@ -136,12 +136,9 @@
           <label class="upload-history-filter" for="upload-history-status"><span>处理阶段</span>
             <el-select id="upload-history-status" v-model="statusFilter" aria-label="全部状态" placeholder="全部状态" clearable>
               <el-option label="全部状态" value="" />
-              <el-option label="上传中" value="UPLOADING" />
-              <el-option label="已上传" value="UPLOADED" />
-              <el-option label="已排队" value="QUEUED" />
+              <el-option label="未检测" value="UPLOADED" />
               <el-option label="检测中" value="DETECTING" />
-              <el-option label="已完成" value="COMPLETED" />
-              <el-option label="失败" value="FAILED" />
+              <el-option label="检测完成" value="COMPLETED" />
             </el-select>
           </label>
           <label class="upload-history-filter" for="upload-history-date"><span>最近更新日期</span>
