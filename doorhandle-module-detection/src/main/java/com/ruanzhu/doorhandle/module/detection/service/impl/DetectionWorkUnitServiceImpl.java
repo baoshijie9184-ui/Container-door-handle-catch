@@ -3,6 +3,7 @@ package com.ruanzhu.doorhandle.module.detection.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ruanzhu.doorhandle.common.BusinessException;
+import com.ruanzhu.doorhandle.contracts.agent.AgentUserDirectory;
 import com.ruanzhu.doorhandle.contracts.security.BusinessUserDirectory;
 import com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionApplicationHistory;
 import com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionWorkUnitApplyRequest;
@@ -33,6 +34,12 @@ public class DetectionWorkUnitServiceImpl implements DetectionWorkUnitService {
     private final DetectionWorkUnitImageMapper imageMapper;
     private final BusinessUserDirectory users;
     private final DetectionWorkUnitAudit audit;
+    private AgentUserDirectory inspectors;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setInspectors(AgentUserDirectory inspectors) {
+        this.inspectors = inspectors;
+    }
 
     @Override @Transactional
     public DetectionWorkUnit apply(DetectionWorkUnitApplyRequest request) {
@@ -182,7 +189,19 @@ public class DetectionWorkUnitServiceImpl implements DetectionWorkUnitService {
         DetectionWorkUnit unit = find(workUnitId);
         if (!"WAITING".equals(unit.getStatus())) throw new IllegalStateException("仅待分配工作单元可以派发");
         checkVersion(unit, request.getExpectedVersion());
-        unit.setAssigneeUserId(request.getAssigneeUserId()); unit.setStatus("ASSIGNED"); unit.setAssignedAt(LocalDateTime.now());
+        String assignee = request.getAssigneeUserId() == null ? "" : request.getAssigneeUserId().trim();
+        if (assignee.isEmpty()) {
+            throw new BusinessException(400, "被派发检测员工不能为空");
+        }
+        if (inspectors != null) {
+            try {
+                var verified = inspectors.lockInspector(inspectors.inspector(assignee));
+                assignee = verified.username();
+            } catch (IllegalArgumentException | SecurityException invalid) {
+                throw new BusinessException(400, "检测任务仅可派发给在岗检测员工：" + invalid.getMessage());
+            }
+        }
+        unit.setAssigneeUserId(assignee); unit.setStatus("ASSIGNED"); unit.setAssignedAt(LocalDateTime.now());
         unit.setRemark(request.getRemark()); unit.setUpdatedAt(LocalDateTime.now());
         saveTransition(unit, request.getExpectedVersion(), "WAITING"); return unit;
     }

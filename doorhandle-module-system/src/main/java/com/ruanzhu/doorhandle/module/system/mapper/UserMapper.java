@@ -8,8 +8,16 @@ import org.apache.ibatis.annotations.Select;
 
 @Mapper
 public interface UserMapper extends BaseMapper<User> {
-    @Select("SELECT username FROM users WHERE UPPER(role) IN ('INSPECTOR','OPERATOR') "
-            + "AND LOCATE(#{keyword}, username) > 0 ORDER BY username LIMIT 50")
+    @Select("SELECT u.username FROM users u "
+            + "INNER JOIN employee e ON e.id = u.employee_id "
+            + "WHERE u.enabled = 1 AND UPPER(u.role) IN ('INSPECTOR','OPERATOR') "
+            + "AND e.status = 'ACTIVE' AND e.employee_type = 'DETECTION' "
+            + "AND (#{keyword} = '' "
+            + "  OR LOCATE(LOWER(#{keyword}), LOWER(u.username)) > 0 "
+            + "  OR LOCATE(LOWER(#{keyword}), LOWER(COALESCE(e.employee_number, ''))) > 0 "
+            + "  OR LOCATE(LOWER(#{keyword}), LOWER(COALESCE(e.name, ''))) > 0 "
+            + "  OR LOCATE(LOWER(#{keyword}), LOWER(COALESCE(e.department, ''))) > 0) "
+            + "ORDER BY COALESCE(e.employee_number, u.username), u.username LIMIT 50")
     java.util.List<String> findQualityAssignees(@Param("keyword") String keyword);
 
     @Select("SELECT * FROM users WHERE username = #{username}")

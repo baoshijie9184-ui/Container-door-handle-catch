@@ -1,18 +1,29 @@
 package com.ruanzhu.doorhandle.module.system.api;
 
 import com.ruanzhu.doorhandle.contracts.agent.*;
+import com.ruanzhu.doorhandle.contracts.organization.EmployeeDirectoryApi;
+import com.ruanzhu.doorhandle.module.system.mapper.AccountEmployeeBindingMapper;
 import com.ruanzhu.doorhandle.module.system.mapper.UserMapper;
 import org.springframework.stereotype.Service;
+import java.util.List;
+import java.util.Objects;
 
 @Service
 public class AgentUserDirectoryImpl implements AgentUserDirectory {
     private final UserMapper users;
     private com.ruanzhu.doorhandle.module.system.service.LoginEligibilityService eligibility;
     private com.ruanzhu.doorhandle.module.system.security.LoginSessionProperties sessions;
+    private AccountEmployeeBindingMapper bindings;
+    private EmployeeDirectoryApi employees;
     public AgentUserDirectoryImpl(UserMapper users) { this.users = users; }
     @org.springframework.beans.factory.annotation.Autowired
     public void eligibility(com.ruanzhu.doorhandle.module.system.service.LoginEligibilityService value,
             com.ruanzhu.doorhandle.module.system.security.LoginSessionProperties properties){eligibility=value;sessions=properties;}
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void personnel(AccountEmployeeBindingMapper bindings, EmployeeDirectoryApi employees) {
+        this.bindings = bindings;
+        this.employees = employees;
+    }
     private String currentRole(com.ruanzhu.doorhandle.module.system.entity.User user,boolean lock){
         try{return (lock?eligibility.lockCurrent(user.getId(),user.getUsername()):eligibility.requireCurrent(user.getId(),user.getUsername())).role();}
         catch(org.springframework.security.core.AuthenticationException denied){throw new SecurityException("账号不具备当前岗位资格",denied);}
@@ -50,12 +61,39 @@ public class AgentUserDirectoryImpl implements AgentUserDirectory {
         return expected;
     }
     private Inspector describe(com.ruanzhu.doorhandle.module.system.entity.User user){
+        boolean lock = org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive();
         if(sessions!=null&&sessions.isEnabled()){
-            if(!"INSPECTOR".equals(currentRole(user,org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive())))throw new IllegalArgumentException("责任人不具备检测岗位资格");
+            if(!"INSPECTOR".equals(currentRole(user,lock)))throw new IllegalArgumentException("责任人不具备检测岗位资格");
             // A legacy account may be an inspector only through its explicit eligibility mapping.
             var account=BusinessAccountSnapshot.describe(user);
             return new Inspector(account.userId(),account.username(),account.revision());
         }
-        return InspectorAccountSnapshot.describe(user);
+        var snapshot = InspectorAccountSnapshot.describe(user);
+        if (bindings != null && employees != null) {
+            if (!Boolean.TRUE.equals(user.getEnabled())) {
+                throw new IllegalArgumentException("责任人账号未启用或已停用");
+            }
+            var binding = lock ? bindings.selectLockedById(user.getId()) : bindings.selectById(user.getId());
+            if (binding == null || binding.getEmployeeId() == null) {
+                throw new IllegalArgumentException("责任人账号未绑定在岗检测员工");
+            }
+            EmployeeDirectoryApi.EmployeeIdentity employee;
+            if (lock) {
+                try {
+                    employee = employees.lock(binding.getEmployeeId());
+                } catch (com.ruanzhu.doorhandle.common.BusinessException unavailable) {
+                    if (unavailable.getCode() != 404) throw unavailable;
+                    employee = null;
+                }
+            } else {
+                employee = employees.findAll(List.of(binding.getEmployeeId())).stream()
+                        .filter(e -> Objects.equals(e.id(), binding.getEmployeeId()))
+                        .findFirst().orElse(null);
+            }
+            if (employee == null || !"ACTIVE".equals(employee.status()) || !"DETECTION".equals(employee.employeeType())) {
+                throw new IllegalArgumentException("责任人必须是在岗检测员工（DETECTION/ACTIVE）");
+            }
+        }
+        return snapshot;
     }
 }

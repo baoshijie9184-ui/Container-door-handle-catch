@@ -221,6 +221,15 @@ const navGroups = [
     ]
   },
   {
+    key: 'fieldDispatch',
+    label: '产线派单',
+    icon: Operation,
+    items: [
+      { path: '/operations/collection-dispatch', label: '采集派发任务', desc: '向在岗采集人员派发产线采图任务', supervisorOnly: true },
+      { path: '/operations/maintenance-dispatch', label: '设备维修派发', desc: '向在岗设备维修人员派发维修工单', supervisorOnly: true }
+    ]
+  },
+  {
     key: 'quality',
     label: '质检追溯',
     icon: Search,

@@ -222,6 +222,18 @@ const routes = [
       {path:'agent/model-config',name:'agentModelConfig',component:()=>import('../views/AgentModelConfig.vue'),meta:{title:'Agent 模型配置',requiresAuth:true,supervisorOnly:true,requiresCapability:'agentModelConfig'}},
       {path:'operations/identity',name:'detectionIdentity',component:()=>import('../views/DetectionIdentity.vue'),meta:{title:'任务账号关联',requiresAuth:true,supervisorOnly:true,requiresCapability:'detectionIdentity'}},
       {path:'operations/audit',name:'operationsAudit',component:()=>import('../views/OperationsAudit.vue'),meta:{title:'操作审计',requiresAuth:true}},
+      {
+        path: 'operations/collection-dispatch',
+        name: 'collectionDispatch',
+        component: () => import('../views/operations/FieldDispatchBoard.vue'),
+        meta: { title: '采集派发任务', requiresAuth: true, supervisorOnly: true, dispatchType: 'COLLECTION' }
+      },
+      {
+        path: 'operations/maintenance-dispatch',
+        name: 'maintenanceDispatch',
+        component: () => import('../views/operations/FieldDispatchBoard.vue'),
+        meta: { title: '设备维修派发', requiresAuth: true, supervisorOnly: true, dispatchType: 'MAINTENANCE' }
+      },
       {path:'agent/memory',name:'agentMemory',component:()=>import('../views/AgentMemory.vue'),meta:{title:'个人记忆',requiresAuth:true}},
       { path:'agent/mcp',name:'agentMcp',component:()=>import('../views/AgentMcp.vue'),meta:{title:'MCP 工具',requiresAuth:true,icon:'Operation'} },
       {

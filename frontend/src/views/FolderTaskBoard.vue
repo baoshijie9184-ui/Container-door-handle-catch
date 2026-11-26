@@ -160,9 +160,10 @@
             <el-alert v-if="folderError" type="error" :title="folderError" :closable="false"/>
           </div>
         </el-form-item>
-        <el-form-item label="检测员工工号">
+        <el-form-item label="检测员工（工号 / 姓名）">
           <strong v-if="applicationId">{{ application?.applicantUserId }}</strong>
-          <QualityAssigneePicker v-else v-model="recipient.username" v-model:user-id="recipient.userId" v-model:revision="recipient.revision" account-label="检测员工工号" :disabled="busy"/>
+          <QualityAssigneePicker v-else v-model="recipient.username" v-model:user-id="recipient.userId" v-model:revision="recipient.revision" account-label="检测员工（工号 / 姓名）" :disabled="busy"/>
+          <p v-if="!applicationId" class="dispatch-duty-note">仅可派发给在岗检测员工，支持输入工号或姓名查找</p>
         </el-form-item>
         <el-alert v-if="saveError" type="error" :title="saveError" :closable="false"/>
       </el-form>
@@ -529,6 +530,7 @@ onBeforeUnmount(()=>{clearInterval(timer);read++;folderRead++})
 .folder-children span,.picked-folder-metadata { font-size:12px; }
 .picked-folder-metadata summary { color:var(--app-primary); cursor:pointer; }
 .picked-folder-metadata dd { margin:3px 0; overflow-wrap:anywhere; }
+.dispatch-duty-note { margin:8px 0 0; color:var(--app-text-secondary); font-size:14px; line-height:1.55; }
 .board-heading a:focus-visible,.upload-scopes a:focus-visible,.phases button:focus-visible,.board-empty a:focus-visible {
   outline:2px solid var(--app-primary); outline-offset:2px;
 }

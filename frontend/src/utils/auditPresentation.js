@@ -19,7 +19,10 @@ const actions = {
   DETECTION_RESULT_REJECTED: '主管驳回检测结果（需重检）',
   assignQualityTask: '主管分派人工校验核对',
   reviewTask: '员工提交人工校验核对结论',
-  QUALITY_VERIFICATION_APPROVED: '主管终审通过校验核对'
+  QUALITY_VERIFICATION_APPROVED: '主管终审通过校验核对',
+  FIELD_COLLECTION_DISPATCHED: '主管派发采集任务',
+  FIELD_MAINTENANCE_DISPATCHED: '主管派发设备维修任务',
+  FIELD_DISPATCH_STATUS_UPDATED: '主管更新现场派发任务状态'
 }
 export const auditActionLabel = value => actions[value] || value || '动作未记录'
 export const auditScopeLabel = value => ({ENTERPRISE:'企业业务',PRIVATE:'本人私有'})[value] || '范围未记录'
