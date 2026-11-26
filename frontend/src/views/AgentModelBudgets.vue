@@ -3,10 +3,12 @@
     <PageHero title="企业模型额度" icon="DataAnalysis" description="供应商余额以核对时点为准。本站用量仅含已接入的 AgentScope 请求。"><template #actions><el-button @click="$router.push('/agent/model-quotas')">LLM模型管理</el-button><el-button :loading="loading" @click="load">刷新</el-button><el-button type="primary" @click="configure(null)"><AppIcon name="Plus" :size="16" />登记企业额度</el-button></template></PageHero>
     <el-alert v-if="error && rows.length" :title="error" type="warning" :closable="false" />
     <el-alert v-if="budgetChanged" title="模型额度已有新记录 当前登记或核对内容已保留" type="warning" :closable="false"><el-button text :disabled="busy" @click="readLatestBudgets">核对最新额度</el-button></el-alert>
+    <LlmUsageOverviewChart v-if="rows.length" :items="visualItems" unit="Tokens" />
     <section class="operation-cards" aria-label="各模型额度">
       <article v-for="row in rows" :key="row.model_id" class="operation-card">
         <h3>{{ row.model_id }}</h3>
         <el-tag :type="warning(row.alert)?'warning':'info'">{{ labels[row.alert]||row.alert }}</el-tag>
+        <LlmQuotaBar label="企业额度消耗进度" :limit="row.total_tokens" :spent="row.usage?.reportedTokens" :reserved="row.reserved_tokens" :available="row.total_tokens === null ? null : Math.max(0, Number(row.total_tokens) - Number(row.usage?.reportedTokens || 0) - Number(row.reserved_tokens || 0))" :warning-percent="Number(row.warning_percent || 80)" unit="Tokens" />
         <div class="operation-metrics">
           <div><strong>{{ row.providerObservation ? count(row.providerObservation.remaining_tokens) : '尚未核对' }}</strong><span>供应商剩余 · 上次核对值</span></div>
           <div><strong>{{ row.total_tokens === null ? '未设上限' : count(row.total_tokens) }}</strong><span>企业登记总额度 Tokens</span></div>
@@ -35,7 +37,7 @@
   </div>
 </template>
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { captureAccountRequest } from '../api/request'
 const request=captureAccountRequest()
 import { useAccountOperationScope } from '../composables/useAccountOperationScope'
@@ -49,9 +51,12 @@ import { knownCount } from '../utils/countPresentation'
 import { enterpriseAvailableValue } from '../utils/modelQuotaPresentation'
 import { beijingDateTime } from '../utils/beijingTime'
 import AppIcon from '../components/AppIcon.vue'
+import LlmQuotaBar from '../components/LlmQuotaBar.vue'
+import LlmUsageOverviewChart from '../components/LlmUsageOverviewChart.vue'
 import CollectionEmptyState from '../components/CollectionEmptyState.vue'
 import '../assets/quality-operations.css'
 const rows=ref([]),models=ref([]),loading=ref(false),error=ref(''),busy=ref(false),formError=ref(''),policyVisible=ref(false),observationVisible=ref(false),selected=ref(null),expiry=ref(''),observedAt=ref(''),historyVisible=ref(false),observations=ref(null),historyError=ref('')
+const visualItems=computed(()=>rows.value.map(row=>({name:row.model_id,limit:row.total_tokens,spent:row.usage?.reportedTokens??0,reserved:row.reserved_tokens??0,available:row.total_tokens===null?null:Math.max(0,Number(row.total_tokens)-Number(row.usage?.reportedTokens||0)-Number(row.reserved_tokens||0))})))
 const user=useUserStore()
 const {latest:budgetChanges}=useLatestChanges(rows,'LLM_MODEL','MODEL_BUDGET','model_id')
 const {changed:budgetChanged}=useResourceChanges({domains:['MODEL_BUDGET'],isEditing:()=>busy.value||policyVisible.value||observationVisible.value,refresh:load})

@@ -37,6 +37,7 @@
           <el-tag v-if="!supervisor" :type="quotaStatus(model).tone">{{ quotaStatus(model).label }}</el-tag>
           <el-alert v-if="enterpriseQuotaBlock(model)" class="llm-enterprise-block" :title="enterpriseQuotaBlock(model)" type="warning" :closable="false" />
           <template v-if="!supervisor">
+          <LlmQuotaBar label="个人额度进度" :limit="model.totalTokens" :spent="model.spentTokens" :reserved="model.reservedTokens" :available="model.availableTokens" unit="Tokens" />
           <div class="operation-metrics">
             <div><strong>{{ personalQuotaValue(model, 'totalTokens') }}</strong><span>个人总额度</span></div>
             <div><strong>{{ personalQuotaValue(model, 'availableTokens') }}</strong><span>个人可用额度</span></div>
@@ -130,6 +131,7 @@ import { operationData, operationError, utcDisplay } from '../utils/qualityOpera
 import { createUiRequestId } from '../utils/requestIdentity'
 import { canApplyForQuota, enterpriseQuotaBlock, personalQuotaValue, quotaApplicationLabels, quotaApplicationTones, quotaCount, quotaNumber, quotaStatus, readQuotaApplications, readQuotaModels } from '../utils/modelQuotaPresentation'
 import AppIcon from '../components/AppIcon.vue'
+import LlmQuotaBar from '../components/LlmQuotaBar.vue'
 import ProviderBudgetPanel from '../components/ProviderBudgetPanel.vue'
 const nativeBudgets = ref(false)
 import CollectionEmptyState from '../components/CollectionEmptyState.vue'

@@ -41,7 +41,9 @@
           </details>
           <p v-else-if="group.registeredNames.length" class="shared-models">{{ group.registeredNames.join('、') }}</p>
           <div v-if="supervisor" class="balance-row"><span>厂家账面可用</span><b>{{ field(group.pool,'available','待登记') }}</b></div>
+          <LlmQuotaBar v-if="supervisor && group.pool" label="厂家总预算进度" :limit="group.pool.limit" :spent="group.pool.spent" :opening-used="group.pool.openingUsed" :reserved="group.pool.reserved" :available="group.pool.available" :unit="group.unit" />
           <div class="balance-row"><span>{{ employee ? '员工限额' : '我的限额' }}</span><b>{{ field(group.member,'limit','未分配') }}</b></div>
+          <LlmQuotaBar v-if="group.member" :label="employee ? '员工个人限额进度' : '我的限额进度'" :limit="group.member.limit" :spent="group.member.spent" :reserved="group.member.reserved" :available="group.member.available" :unit="group.unit" />
           <dl v-if="group.member"><div><dt>已用</dt><dd>{{ field(group.member,'spent') }}</dd></div>
             <div><dt>预留</dt><dd>{{ field(group.member,'reserved') }}</dd></div>
             <div><dt>可用</dt><dd>{{ field(group.member,'available') }}</dd></div></dl>
@@ -93,6 +95,7 @@
 import { computed,onMounted,onBeforeUnmount,ref } from 'vue'
 import AppIcon from './AppIcon.vue'
 import BailianBudgetTable from './BailianBudgetTable.vue'
+import LlmQuotaBar from './LlmQuotaBar.vue'
 import { captureAccountRequest } from '../api/request'
 import { useAccountOperationScope } from '../composables/useAccountOperationScope'
 import { operationData,operationError,utcDisplay } from '../utils/qualityOperations'
