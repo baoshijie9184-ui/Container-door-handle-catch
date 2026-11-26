@@ -267,12 +267,27 @@ const navGroups = [
     items: [
       { path: '/agent/chat', label: '对话', icon: 'ChatDotRound', desc: '与智能助手对话' },
       { path: '/agent/actions', label: '待确认', icon: 'CircleCheck', desc: '处理助手操作确认' },
+      { path: '/agent/trace', label: '执行追溯', icon: 'DataAnalysis', advanced: true, desc: '查看调用过程与关联结果' },
+      { path: '/agent/memory', label: '个人记忆', icon: 'User', advanced: true, desc: '本人记忆与保存设置' }
+    ]
+  },
+  {
+    key: 'agentCapabilities',
+    label: '助手能力',
+    icon: Operation,
+    advanced: true,
+    items: [
       { path: '/agent/skills', label: '技能管理', icon: 'Collection', advanced: true, desc: '经验提炼、安装与审核发布' },
       { path: '/agent/mcp', label: 'MCP 工具', icon: 'Connection', advanced: true, desc: '安装和管理本人 Fetch 工具' },
-      { path: '/agent/memory', label: '个人记忆', icon: 'User', advanced: true, desc: '本人记忆与保存设置' },
-      { path: '/agent/model-quotas', label: '模型与额度', icon: 'Cpu', advanced: true, desc: '可用模型、个人额度与申请审批' },
-      { path: '/agent/trace', label: '执行追溯', icon: 'DataAnalysis', advanced: true, desc: '查看调用过程与关联结果' },
-      { path: '/agent/markets', label: '资源市场', icon: 'Compass', advanced: true, desc: '发现 Agent、MCP 与 Skill' },
+      { path: '/agent/markets', label: '资源市场', icon: 'Compass', advanced: true, desc: '发现 Agent、MCP 与 Skill' }
+    ]
+  },
+  {
+    key: 'agentModels',
+    label: '模型与额度配置',
+    icon: Tickets,
+    advanced: true,
+    items: [
       { path: '/agent/model-budgets', label: '企业额度', icon: 'Tickets', advanced: true, desc: '企业用量与供应商核对', supervisorOnly: true },
       { path: '/agent/model-config', label: '模型配置', icon: 'Setting', advanced: true, desc: '版本策略与连接凭证', supervisorOnly: true }
     ]
@@ -287,12 +302,22 @@ const visibleNavGroups = computed(()=>{
     .map(item=>!supervisor && item.employeeLabel ? {...item,label:item.employeeLabel} : item)
   })).filter(group=>group.items.length)
 })
-const sidebarNavGroups = computed(() => visibleNavGroups.value.map(group => group.key === 'agent'
-  ? { ...group, items: group.items.filter(item => !item.advanced) }
-  : group))
-const agentItems = computed(() => visibleNavGroups.value.find(group => group.key === 'agent')?.items || [])
+const sidebarNavGroups = computed(() => visibleNavGroups.value
+  .filter(group => !group.advanced)
+  .map(group => group.key === 'agent'
+    ? { ...group, items: group.items.filter(item => !item.advanced) }
+    : group))
+const agentItems = computed(() => visibleNavGroups.value
+  .filter(group => ['agent', 'agentCapabilities', 'agentModels'].includes(group.key))
+  .flatMap(group => group.items))
 const agentNavigation = computed(() => agentItems.value.filter(item => !item.advanced))
-const agentManagement = computed(() => agentItems.value.filter(item => item.advanced))
+const agentManagement = computed(() => {
+  const quotaItem = visibleNavGroups.value
+    .flatMap(group => group.items)
+    .find(item => item.path === '/agent/model-quotas')
+  const advanced = agentItems.value.filter(item => item.advanced)
+  return quotaItem ? [{ ...quotaItem, icon: 'Cpu' }, ...advanced] : advanced
+})
 const agentManagementActive = computed(() => agentManagement.value.some(item => item.path === route.path))
 function openAgentManagement(path) {
   if (agentManagement.value.some(item => item.path === path)) router.push(path)
