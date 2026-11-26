@@ -6,7 +6,7 @@
 .quality-flow-hint {
   margin-inline-start: 10px;
   color: var(--app-text-secondary);
-  font-size: 12px;
+  font-size: 14px;
   line-height: 1.6;
   overflow-wrap: anywhere;
 }
@@ -26,6 +26,7 @@
 }
 
 html {
+  font-size: var(--app-font-body);
   -webkit-text-size-adjust: 100%;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -162,7 +163,7 @@ select {
   align-items: center;
   gap: 8px;
   color: var(--app-primary);
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -176,19 +177,19 @@ select {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 30px;
+  min-height: 32px;
   padding: 5px 12px;
   border-radius: var(--app-radius-full);
   background: var(--app-surface-blueprint);
   border: 1px solid rgba(37, 99, 235, 0.12);
   color: var(--app-steel);
-  font-size: 13.5px;
+  font-size: 14.5px;
   font-weight: 650;
 }
 
 .app-panel-title {
   margin: 0;
-  font-size: 18px;
+  font-size: var(--app-font-section);
   font-weight: 700;
   color: var(--app-text);
   letter-spacing: -0.01em;
@@ -197,7 +198,7 @@ select {
 .app-panel-subtitle {
   margin: 4px 0 0;
   color: var(--app-text-secondary);
-  font-size: 14px;
+  font-size: var(--app-font-caption);
   line-height: 1.5;
 }
 
@@ -231,11 +232,11 @@ select {
 
 .page-hero-title {
   margin: 0;
-  font-size: 28px;
+  font-size: var(--app-font-title);
   font-weight: 800;
   color: var(--app-text);
   letter-spacing: -0.02em;
-  line-height: 1.2;
+  line-height: 1.25;
 }
 
 .page-hero-text {
@@ -243,7 +244,7 @@ select {
   max-width: 640px;
   color: var(--app-text-secondary);
   line-height: 1.7;
-  font-size: 14px;
+  font-size: 15.5px;
 }
 
 .page-hero-label {
@@ -253,7 +254,7 @@ select {
   border-radius: var(--app-radius-full);
   background: var(--app-primary-soft);
   color: var(--app-primary);
-  font-size: 11px;
+  font-size: 13.5px;
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -316,7 +317,7 @@ select {
 }
 
 .stats-bar-value {
-  font-size: 26px;
+  font-size: 28px;
   font-weight: 800;
   color: var(--app-text);
   line-height: 1.1;
@@ -325,7 +326,7 @@ select {
 
 .stats-bar-label {
   margin-top: 2px;
-  font-size: 13px;
+  font-size: 14.5px;
   color: var(--app-text-secondary);
 }
 
@@ -472,6 +473,7 @@ select {
   --el-table-header-bg-color: #f7f9fc;
   --el-table-row-hover-bg-color: #f0f7ff;
   color: var(--app-text-secondary);
+  font-size: 16px;
   border-radius: 14px;
   overflow: hidden;
 }
@@ -479,14 +481,15 @@ select {
 .el-table th.el-table__cell {
   color: var(--app-steel);
   font-weight: 800;
-  font-size: 12px;
-  letter-spacing: 0.045em;
-  text-transform: uppercase;
+  font-size: 15.5px;
+  letter-spacing: 0.02em;
+  text-transform: none;
   background: #f7f9fc;
   border-bottom: 2px solid var(--app-border-strong);
 }
 
 .el-table td.el-table__cell {
+  font-size: 16px;
   border-bottom: 1px solid var(--app-border);
 }
 
@@ -536,7 +539,8 @@ select {
 .el-tag {
   border-radius: 6px;
   font-weight: 600;
-  font-size: 12px;
+  font-size: 14px;
+  white-space: nowrap;
 }
 
 .el-tabs__nav-wrap::after {
@@ -574,7 +578,7 @@ select {
 
 .el-empty__description {
   color: var(--app-text-muted);
-  font-size: 14px;
+  font-size: 15px;
 }
 
 /* 对话框 */
@@ -725,7 +729,7 @@ select {
   }
 
   .page-hero-title {
-    font-size: 22px;
+    font-size: 24px;
   }
 
   .stats-bar {

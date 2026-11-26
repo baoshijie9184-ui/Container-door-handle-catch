@@ -81,8 +81,8 @@ const canOperateQuality = computed(() => props.supervisor || (props.row.qualityM
 .row-actions { display:flex; align-items:center; flex-wrap:wrap; gap:4px 12px; }
 .row-actions :is(a,button) { white-space:normal; }
 .row-actions a,.row-actions > button:not(.el-button) {
-  display:inline-flex; align-items:center; min-height:32px; padding:0; color:var(--app-primary);
-  background:none; border:0; font:inherit; font-size:13px; text-decoration:none; cursor:pointer;
+  display:inline-flex; align-items:center; min-height:34px; padding:0; color:var(--app-primary);
+  background:none; border:0; font:inherit; font-size:15px; text-decoration:none; cursor:pointer;
 }
 .row-actions a:hover,.row-actions > button:not(.el-button):hover { text-decoration:underline; }
 .row-actions a.next-action {
@@ -91,8 +91,8 @@ const canOperateQuality = computed(() => props.supervisor || (props.row.qualityM
 }
 .row-actions a.next-action:hover { border-color:var(--app-primary); text-decoration:none; }
 .row-actions :is(a,button):focus-visible { outline:2px solid var(--app-primary); outline-offset:2px; }
-.row-actions :deep(.el-button) { min-height:32px; margin:0; }
-.action-note { flex-basis:100%; color:var(--app-text-secondary); font-size:12px; }
+.row-actions :deep(.el-button) { min-height:34px; margin:0; }
+.action-note { flex-basis:100%; color:var(--app-text-secondary); font-size:14px; }
 @media (pointer:coarse), (max-width:600px) {
   .row-actions a,.row-actions > button:not(.el-button),.row-actions :deep(.el-button) { min-height:44px; }
 }

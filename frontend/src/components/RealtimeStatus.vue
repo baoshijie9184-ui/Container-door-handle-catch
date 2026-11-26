@@ -7,4 +7,4 @@ const { connection } = useResourceChanges()
 const label = computed(() => ({ connected:'实时同步', connecting:'正在连接', reconnecting:'连接中断，正在重连', unavailable:'实时通知不可用，每 30 秒刷新', polling:'每 30 秒刷新', closed:'实时通知未连接' })[connection.value])
 const verify = () => useUserStore().checkAuth().then(() => { realtimeHub().retry(); window.dispatchEvent(new Event('focus')) })
 </script>
-<style scoped>.collaboration-status{display:flex;align-items:center;flex-wrap:wrap;gap:7px;color:var(--app-text-secondary);font-size:12px;line-height:1.7}.collaboration-status button{border:0;background:transparent;color:var(--app-primary);font:inherit;cursor:pointer}.collaboration-status button:focus-visible{outline:2px solid var(--app-primary);outline-offset:3px}</style>
+<style scoped>.collaboration-status{display:flex;align-items:center;flex-wrap:wrap;gap:7px;color:var(--app-text-secondary);font-size:14px;line-height:1.6}.collaboration-status button{border:0;background:transparent;color:var(--app-primary);font:inherit;cursor:pointer}.collaboration-status button:focus-visible{outline:2px solid var(--app-primary);outline-offset:3px}</style>

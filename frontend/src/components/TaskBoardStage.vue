@@ -37,6 +37,6 @@ const stageLabel = computed(() => employee.value ? `${status.value}（${employee
 .task-stage :deep(.business-status) { white-space:normal; }
 .task-stage :deep(.business-status span) { overflow-wrap:anywhere; }
 .stage-employee-number { display:inline-block; white-space:nowrap; }
-.task-stage small { color:var(--app-text-secondary); font-size:12px; line-height:1.5; }
+.task-stage small { color:var(--app-text-secondary); font-size:14px; line-height:1.5; }
 .task-stage progress { width:min(100%, 126px); height:6px; margin-top:2px; accent-color:var(--app-primary); }
 </style>

@@ -179,7 +179,7 @@
             </template>
           </el-table-column>
 
-          <el-table-column v-if="isCollection" label="采集目标张数" width="136">
+          <el-table-column v-if="isCollection" label="采集目标张数" width="148">
             <template #default="{ row }">
               <div class="cell-stack">
                 <strong class="metric-text">{{ row.targetCount ?? '—' }} <span class="metric-unit">张</span></strong>
@@ -193,7 +193,7 @@
             </template>
           </el-table-column>
 
-          <el-table-column label="优先级" width="94">
+          <el-table-column label="优先级" width="104">
             <template #default="{ row }">
               <el-tag :type="priorityTagType(row.priority)" effect="light" size="small">
                 {{ priorityLabel(row.priority) }}
@@ -201,13 +201,13 @@
             </template>
           </el-table-column>
 
-          <el-table-column label="计划完成日期" width="130">
+          <el-table-column label="计划完成日期" width="142">
             <template #default="{ row }">
               <span class="date-text">{{ row.dueDate || '未指定' }}</span>
             </template>
           </el-table-column>
 
-          <el-table-column label="状态" width="104">
+          <el-table-column label="状态" width="116">
             <template #default="{ row }">
               <el-tag :type="statusTagType(row.status)" effect="light" size="small">
                 {{ statusLabel(row.status) }}
@@ -215,7 +215,7 @@
             </template>
           </el-table-column>
 
-          <el-table-column label="派发人 / 时间" min-width="165">
+          <el-table-column label="派发人 / 时间" min-width="172">
             <template #default="{ row }">
               <div class="cell-stack">
                 <span class="primary-line">{{ row.dispatchedByUsername || '—' }}</span>
@@ -224,7 +224,7 @@
             </template>
           </el-table-column>
 
-          <el-table-column label="操作" width="224" fixed="right">
+          <el-table-column label="操作" width="256" fixed="right">
             <template #default="{ row }">
               <div class="row-actions">
                 <template v-if="row.status === 'ASSIGNED'">
@@ -955,7 +955,7 @@ onBeforeUnmount(() => {
   width: 100%;
   min-width: 0;
   color: var(--app-text);
-  font-size: 15px;
+  font-size: 16px;
 }
 
 .dispatch-header {
@@ -1007,7 +1007,7 @@ onBeforeUnmount(() => {
 
 .dispatch-title-row h1 {
   margin: 0;
-  font-size: clamp(22px, 2vw, 27px);
+  font-size: clamp(25px, 2.1vw, 29px);
   font-weight: 700;
   line-height: 1.25;
   color: var(--app-text);
@@ -1017,9 +1017,9 @@ onBeforeUnmount(() => {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 11px;
+  padding: 4px 12px;
   border-radius: 999px;
-  font-size: 13.5px;
+  font-size: 14.5px;
   font-weight: 600;
   line-height: 1.4;
   white-space: nowrap;
@@ -1039,7 +1039,7 @@ onBeforeUnmount(() => {
 
 .dispatch-subtitle {
   margin: 6px 0 0;
-  font-size: 14px;
+  font-size: 15.5px;
   line-height: 1.55;
   color: var(--app-text-secondary);
 }
@@ -1116,7 +1116,7 @@ onBeforeUnmount(() => {
 }
 
 .kpi-value {
-  font-size: 24px;
+  font-size: 27px;
   font-weight: 700;
   line-height: 1.2;
   color: var(--app-text);
@@ -1125,7 +1125,7 @@ onBeforeUnmount(() => {
 
 .kpi-label {
   margin-top: 4px;
-  font-size: 14px;
+  font-size: 15.5px;
   color: var(--app-text-secondary);
 }
 
@@ -1159,14 +1159,14 @@ onBeforeUnmount(() => {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 36px;
-  padding: 0 12px;
+  min-height: 38px;
+  padding: 0 13px;
   border: 0;
   border-radius: 8px;
   background: transparent;
   color: var(--app-text-secondary);
   font: inherit;
-  font-size: 14px;
+  font-size: 15.5px;
   font-weight: 500;
   cursor: pointer;
   transition: background var(--app-transition-fast), color var(--app-transition-fast);
@@ -1184,10 +1184,10 @@ onBeforeUnmount(() => {
 }
 
 .status-tab-count {
-  padding: 0 6px;
+  padding: 0 7px;
   border-radius: 999px;
   background: rgba(15, 23, 42, 0.06);
-  font-size: 12.5px;
+  font-size: 14px;
   line-height: 1.5;
   font-variant-numeric: tabular-nums;
 }
@@ -1221,7 +1221,7 @@ onBeforeUnmount(() => {
   padding: 11px 16px;
   background: var(--app-danger-soft);
   color: var(--app-danger);
-  font-size: 14px;
+  font-size: 15px;
   border-bottom: 1px solid var(--app-border);
 }
 
@@ -1241,13 +1241,13 @@ onBeforeUnmount(() => {
 .dispatch-table :deep(th.el-table__cell) {
   background: var(--app-surface-muted);
   color: var(--app-text-secondary);
-  font-size: 14px;
+  font-size: 15.5px;
   font-weight: 600;
 }
 
 .dispatch-table :deep(td.el-table__cell) {
   padding: 11px 0;
-  font-size: 14.5px;
+  font-size: 15.5px;
   color: var(--app-text);
 }
 
@@ -1263,14 +1263,14 @@ onBeforeUnmount(() => {
 
 .code-text {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 650;
   color: var(--app-primary-deep);
   white-space: nowrap;
 }
 
 .title-text {
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
   color: var(--app-text);
   overflow: hidden;
@@ -1279,7 +1279,7 @@ onBeforeUnmount(() => {
 }
 
 .primary-line {
-  font-size: 14.5px;
+  font-size: 15.5px;
   font-weight: 550;
   color: var(--app-text);
   overflow: hidden;
@@ -1288,7 +1288,7 @@ onBeforeUnmount(() => {
 }
 
 .muted-line {
-  font-size: 13.5px;
+  font-size: 14.5px;
   color: var(--app-text-secondary);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1296,21 +1296,21 @@ onBeforeUnmount(() => {
 }
 
 .metric-text {
-  font-size: 16px;
+  font-size: 17.5px;
   font-weight: 700;
   color: var(--app-primary-deep);
   font-variant-numeric: tabular-nums;
 }
 
 .metric-unit {
-  font-size: 13.5px;
+  font-size: 14.5px;
   font-weight: 500;
   color: var(--app-text-secondary);
 }
 
 .fault-summary {
   margin: 0;
-  font-size: 14px;
+  font-size: 15px;
   line-height: 1.5;
   color: var(--app-text);
   display: -webkit-box;
@@ -1320,7 +1320,7 @@ onBeforeUnmount(() => {
 }
 
 .date-text {
-  font-size: 14px;
+  font-size: 15px;
   color: var(--app-text-secondary);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -1338,7 +1338,7 @@ onBeforeUnmount(() => {
 }
 
 .terminal-text {
-  font-size: 13.5px;
+  font-size: 14.5px;
   color: var(--app-text-muted);
   white-space: nowrap;
 }
@@ -1353,7 +1353,7 @@ onBeforeUnmount(() => {
 
 .empty-block p {
   margin: 0;
-  font-size: 15px;
+  font-size: 16px;
 }
 
 .panel-footer {
@@ -1362,7 +1362,7 @@ onBeforeUnmount(() => {
   justify-content: space-between;
   padding: 11px 16px;
   border-top: 1px solid var(--app-border);
-  font-size: 14px;
+  font-size: 15px;
   color: var(--app-text-secondary);
 }
 
@@ -1373,7 +1373,7 @@ onBeforeUnmount(() => {
   padding: 10px 14px;
   margin-bottom: 16px;
   border-radius: 8px;
-  font-size: 14px;
+  font-size: 15px;
   line-height: 1.5;
 }
 
@@ -1390,7 +1390,7 @@ onBeforeUnmount(() => {
 }
 
 .dispatch-form :deep(.el-form-item__label) {
-  font-size: 14.5px;
+  font-size: 15.5px;
   font-weight: 600;
   color: var(--app-text);
 }
@@ -1407,7 +1407,7 @@ onBeforeUnmount(() => {
 
 .field-hint {
   margin: 6px 0 0;
-  font-size: 13.5px;
+  font-size: 14.5px;
   line-height: 1.5;
   color: var(--app-text-secondary);
 }
@@ -1426,7 +1426,7 @@ onBeforeUnmount(() => {
   gap: 8px;
   min-width: 0;
   overflow: hidden;
-  font-size: 14px;
+  font-size: 15.5px;
 }
 
 .select-option-main strong {
@@ -1437,7 +1437,7 @@ onBeforeUnmount(() => {
 
 .option-station {
   color: var(--app-text-muted);
-  font-size: 13px;
+  font-size: 14px;
   white-space: nowrap;
 }
 
@@ -1447,7 +1447,7 @@ onBeforeUnmount(() => {
   border-radius: 999px;
   background: var(--app-primary-soft);
   color: var(--app-primary-deep);
-  font-size: 12px;
+  font-size: 13.5px;
   line-height: 1.5;
   white-space: nowrap;
 }
@@ -1456,7 +1456,7 @@ onBeforeUnmount(() => {
   flex: none;
   padding: 2px 8px;
   border-radius: 999px;
-  font-size: 12px;
+  font-size: 13.5px;
   line-height: 1.5;
   white-space: nowrap;
 }
