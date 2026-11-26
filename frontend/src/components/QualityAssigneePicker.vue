@@ -181,20 +181,20 @@ onBeforeUnmount(() => {
 }
 .assignee-option-code {
   color: var(--app-text, #181b23);
-  font-size: 15.5px;
+  font-size: 17.5px;
   font-weight: 600;
   white-space: nowrap;
 }
 .assignee-option-name {
   color: var(--app-text, #181b23);
-  font-size: 15.5px;
+  font-size: 17.5px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .assignee-option-account {
   color: var(--app-text-muted, #687080);
-  font-size: 14.5px;
+  font-size: 16px;
   white-space: nowrap;
 }
 .assignee-option-dept {
@@ -203,7 +203,7 @@ onBeforeUnmount(() => {
   border-radius: 999px;
   background: var(--app-primary-soft, #eef3ff);
   color: var(--app-primary-deep, #16345c);
-  font-size: 13.5px;
+  font-size: 15px;
   line-height: 1.5;
   white-space: nowrap;
 }
@@ -212,14 +212,14 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 6px;
   color: #215cc0;
-  font-size: 14.5px;
+  font-size: 16px;
   margin-top: 6px;
   overflow-wrap: anywhere;
 }
 .assignee-error {
   display: block;
   color: #b91c1c;
-  font-size: 14.5px;
+  font-size: 16px;
   margin-top: 6px;
 }
 </style>

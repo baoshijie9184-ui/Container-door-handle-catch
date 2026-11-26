@@ -90,12 +90,12 @@
           <CollectionEmptyState :loading="loading" :error="listError" :filtered="listLoaded ? Object.keys(appliedFilters).length>0 : !!hasSearch" empty-title="暂无检测模型" :empty-description="isSupervisor?'可使用上方上传入口登记模型，发布后供检测任务选择。':'当前账号可查看已登记模型，需要新增时请联系主管。'" @retry="retryModelList" @reset="resetSearch" />
         </template>
         <el-table-column label="模型与版本" min-width="190"><template #default="{row}"><div class="model-record-cell"><strong>{{ row.modelName||'模型名称未记录' }}</strong><small>v{{ row.version||'未记录' }} · ID {{ row.modelId }}</small><span v-if="modelDefault(row.isDefault)==='是'" class="model-default-marker"><AppIcon name="CircleCheck" :size="14" />默认模型</span></div></template></el-table-column>
-        <el-table-column label="状态" width="120">
+        <el-table-column label="状态" width="132">
           <template #default="{ row }">
             <StatusBadge domain="model" :code="row.status" :label="statusLabelMap[row.status]" />
           </template>
         </el-table-column>
-        <el-table-column label="基础校验" width="172">
+        <el-table-column label="基础校验" width="184">
           <template #default="{ row }">
             <StatusBadge domain="modelValidation" :code="row.validationStatus" />
           </template>
@@ -113,7 +113,7 @@
           </template>
         </el-table-column>
         <el-table-column v-if="userStore.capabilities?.changeHistory" label="最近修改" min-width="145"><template #default="{row}"><ResourceMutationSummary :latest="latestChanges[String(row.modelId)]" :revision="resourceVersion(row,{model:true})" resource-type="DETECTION_MODEL" :resource-id="row.modelId" domain="DETECTION_MODEL" /></template></el-table-column>
-        <el-table-column label="操作" fixed="right" :width="isSupervisor?260:108">
+        <el-table-column label="操作" fixed="right" :width="isSupervisor?292:120">
           <template #default="{ row }">
             <div class="operation-buttons">
               <el-button size="small" text type="primary" :aria-label="'查看模型 '+row.modelId+' 详情'" @click="handleViewDetails(row)"><AppIcon name="Search" :size="14" />详情</el-button>
@@ -657,13 +657,13 @@ async function rereadModelChanges(){
 
 .upload-tip {
   color: #64748b;
-  font-size: 14.5px;
+  font-size: 16px;
 }
 
 .selected-file {
   margin-top: 8px;
   color: #0f766e;
-  font-size: 15.5px;
+  font-size: 17px;
   font-weight: 600;
 }
 
@@ -680,19 +680,19 @@ async function rereadModelChanges(){
 }
 
 .default-model-label {
-  font-size: 14px;
+  font-size: 15.5px;
   color: var(--app-primary);
 }
 
 .default-model-name {
   margin-top: 6px;
-  font-size: 20px;
+  font-size: 22px;
   font-weight: 700;
   color: #0f172a;
 }
 
 .default-model-version {
-  font-size: 16.5px;
+  font-size: 18px;
   color: #475569;
   font-weight: 600;
 }
@@ -703,7 +703,7 @@ async function rereadModelChanges(){
   justify-content: flex-end;
   gap: 14px;
   color: #334155;
-  font-size: 15px;
+  font-size: 16.5px;
 }
 
 .detail-section {
@@ -712,7 +712,7 @@ async function rereadModelChanges(){
 
 .detail-header h3 {
   margin: 0 0 12px;
-  font-size: 18px;
+  font-size: 20px;
   color: #0f172a;
 }
 
@@ -730,12 +730,12 @@ async function rereadModelChanges(){
 }
 
 .detail-label {
-  font-size: 14px;
+  font-size: 15.5px;
   color: #64748b;
 }
 
 .detail-value {
-  font-size: 15.5px;
+  font-size: 17px;
   color: #0f172a;
   font-weight: 600;
 }
@@ -753,7 +753,7 @@ async function rereadModelChanges(){
   line-height: 1.6;
   word-break: break-all;
 }
-.model-record-cell{display:grid;gap:3px;line-height:1.5;min-width:0;padding:2px 0}.model-record-cell strong{font-size:16px;font-weight:600;color:var(--app-text);overflow-wrap:anywhere}.model-record-cell small{font-size:14.5px;color:var(--app-text-secondary);overflow-wrap:anywhere}.model-default-marker{display:inline-flex;align-items:center;gap:5px;width:fit-content;color:var(--app-primary);font-size:14px;font-weight:550}.model-delete-menu{display:inline-flex;align-items:center;gap:7px;color:var(--app-danger)}.model-list-note{font-size:15px;line-height:1.6;color:var(--app-text-secondary);margin:10px 0 14px;overflow-wrap:anywhere}.table-panel>.model-list-note{padding:0 20px}.model-list-note>.el-icon{color:var(--app-primary);vertical-align:middle;margin-right:5px}.model-command-context{padding:12px 14px;background:var(--app-primary-soft);border-radius:8px;color:var(--app-text);font-size:15px;line-height:1.6;overflow-wrap:anywhere}.detail-header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:20px 0 12px;flex-wrap:wrap}.detail-header h3{display:flex;align-items:center;gap:8px;margin:0}.detail-header h3>.el-icon{color:var(--app-primary)}.operation-buttons{display:flex;align-items:center;flex-wrap:nowrap;gap:6px}.operation-buttons>.el-button{margin-left:0}.default-model-name{font-size:19.5px;overflow-wrap:anywhere;line-height:1.5}.default-model-meta{align-items:center;font-size:15px;line-height:1.6}.default-model-meta>span{min-width:0;overflow-wrap:anywhere}@media(max-width:700px){.default-model-banner{flex-direction:column;align-items:stretch;padding:16px}.default-model-meta{justify-content:flex-start;gap:8px 14px}.default-model-name{font-size:18.5px}}
+.model-record-cell{display:grid;gap:3px;line-height:1.5;min-width:0;padding:2px 0}.model-record-cell strong{font-size:17.5px;font-weight:600;color:var(--app-text);overflow-wrap:anywhere}.model-record-cell small{font-size:16px;color:var(--app-text-secondary);overflow-wrap:anywhere}.model-default-marker{display:inline-flex;align-items:center;gap:5px;width:fit-content;color:var(--app-primary);font-size:15.5px;font-weight:550}.model-delete-menu{display:inline-flex;align-items:center;gap:7px;color:var(--app-danger)}.model-list-note{font-size:16.5px;line-height:1.6;color:var(--app-text-secondary);margin:10px 0 14px;overflow-wrap:anywhere}.table-panel>.model-list-note{padding:0 20px}.model-list-note>.el-icon{color:var(--app-primary);vertical-align:middle;margin-right:5px}.model-command-context{padding:12px 14px;background:var(--app-primary-soft);border-radius:8px;color:var(--app-text);font-size:16.5px;line-height:1.6;overflow-wrap:anywhere}.detail-header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:20px 0 12px;flex-wrap:wrap}.detail-header h3{display:flex;align-items:center;gap:8px;margin:0}.detail-header h3>.el-icon{color:var(--app-primary)}.operation-buttons{display:flex;align-items:center;flex-wrap:nowrap;gap:6px}.operation-buttons>.el-button{margin-left:0}.default-model-name{font-size:21.5px;overflow-wrap:anywhere;line-height:1.5}.default-model-meta{align-items:center;font-size:16.5px;line-height:1.6}.default-model-meta>span{min-width:0;overflow-wrap:anywhere}@media(max-width:700px){.default-model-banner{flex-direction:column;align-items:stretch;padding:16px}.default-model-meta{justify-content:flex-start;gap:8px 14px}.default-model-name{font-size:20px}}
 .model-filter-form { grid-template-columns:repeat(4,minmax(0,1fr)) auto; }
 .model-filter-form .management-filter-actions { grid-column:auto; justify-content:flex-end; }
 @media(max-width:1180px) { .model-filter-form { grid-template-columns:repeat(2,minmax(0,1fr)); } .model-filter-form .management-filter-actions { grid-column:1/-1; justify-content:flex-end; } }
@@ -766,6 +766,6 @@ async function rereadModelChanges(){
 .model-maintenance-dialog .el-dialog__body { min-height:0; max-height:65vh; max-height:65dvh; overflow:auto; overscroll-behavior:contain; }
 .model-maintenance-dialog .el-dialog__footer,.model-maintenance-dialog .dialog-footer { display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:8px; }
 .model-maintenance-dialog .el-dialog__footer .el-button + .el-button { margin-left:0; }
-.model-maintenance-dialog summary { cursor:pointer; font-size:14.5px; line-height:1.8; color:var(--app-primary); margin-bottom:12px; }
+.model-maintenance-dialog summary { cursor:pointer; font-size:16px; line-height:1.8; color:var(--app-primary); margin-bottom:12px; }
 .model-maintenance-dialog summary:focus-visible { outline:2px solid var(--app-primary); outline-offset:3px; }
 </style>

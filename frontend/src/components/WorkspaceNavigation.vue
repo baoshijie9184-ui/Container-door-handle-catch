@@ -28,15 +28,15 @@ watch(() => [props.active, props.collapsed, activeGroup.value, mountedGroups.has
 </script>
 <style scoped>
 .nav-menu { width: 100%; border: 0; background: transparent; }
-.nav-menu :deep(.el-menu-item),.nav-menu :deep(.el-sub-menu__title) { position:relative; height:46px; line-height:46px; border-radius:8px; margin:2px 0; font-size:16px; font-weight:500; color:var(--nav-label, var(--app-text-secondary)); white-space:nowrap; transition:background var(--app-transition-fast),color var(--app-transition-fast); }
-.nav-menu :deep(.el-menu-item .el-icon),.nav-menu :deep(.el-sub-menu__title .el-icon) { font-size:19px; color:var(--nav-muted, var(--app-text-muted)); }
+.nav-menu :deep(.el-menu-item),.nav-menu :deep(.el-sub-menu__title) { position:relative; height:50px; line-height:50px; border-radius:8px; margin:2px 0; font-size:17.5px; font-weight:500; color:var(--nav-label, var(--app-text-secondary)); white-space:nowrap; transition:background var(--app-transition-fast),color var(--app-transition-fast); }
+.nav-menu :deep(.el-menu-item .el-icon),.nav-menu :deep(.el-sub-menu__title .el-icon) { font-size:20px; color:var(--nav-muted, var(--app-text-muted)); }
 .nav-menu :deep(.el-menu-item:hover),.nav-menu :deep(.el-sub-menu__title:hover) { background:var(--nav-hover, var(--app-surface-hover)); color:var(--nav-accent, var(--app-text)); }
 .nav-menu :deep(.el-menu-item.is-active) { background:var(--nav-selected, var(--app-primary-soft)); color:var(--nav-accent, var(--app-primary)); font-weight:650; }
 .nav-menu :deep(.el-menu-item.is-active)::before { content:''; position:absolute; width:3px; height:18px; top:50%; left:0; border-radius:0 2px 2px 0; transform:translateY(-50%); background:var(--nav-accent, var(--app-primary)); }
 .nav-menu :deep(.el-menu-item.is-active .el-icon) { color: var(--nav-accent, var(--app-primary)); }
 .nav-menu :deep(.el-sub-menu.is-active > .el-sub-menu__title),.nav-menu :deep(.el-sub-menu.is-active > .el-sub-menu__title .el-icon) { color:var(--nav-accent, var(--app-primary)); }
 .nav-menu :deep(.el-sub-menu.is-active > .el-sub-menu__title) { font-weight:650; }
-.nav-menu :deep(.el-sub-menu .el-menu-item) { min-width:0; height:42px; line-height:42px; padding-left:44px !important; padding-right:12px !important; font-size:15.5px; white-space:nowrap; }
+.nav-menu :deep(.el-sub-menu .el-menu-item) { min-width:0; height:46px; line-height:46px; padding-left:44px !important; padding-right:10px !important; font-size:17px; white-space:nowrap; }
 .nav-menu :deep(.el-sub-menu .el-menu) { background: transparent; }
 .nav-menu :deep(.el-menu-item:focus-visible),.nav-menu :deep(.el-sub-menu__title:focus-visible) { outline:2px solid var(--nav-accent, var(--app-primary)); outline-offset:-2px; }
 @media(prefers-reduced-motion:reduce) { .nav-menu :deep(.el-menu-item),.nav-menu :deep(.el-sub-menu__title) { transition:none; } }
@@ -44,8 +44,8 @@ watch(() => [props.active, props.collapsed, activeGroup.value, mountedGroups.has
 
 <style>
 .workspace-nav-popover { max-width:calc(100vw - 24px); --el-menu-bg-color:var(--app-surface,#fff); --el-menu-text-color:var(--app-text-secondary,#475569); --el-menu-active-color:var(--app-primary,#2563eb); }
-.workspace-nav-popover .el-menu--popup { min-width:216px; max-width:min(300px,calc(100vw - 32px)); padding:5px; border:1px solid var(--app-border,#e2e8f0); border-radius:9px; background:var(--app-surface,#fff); box-shadow:var(--app-shadow-md); }
-.workspace-nav-popover .el-menu-item { height:auto; min-height:42px; padding:10px 14px; border-radius:6px; font-size:15px; line-height:1.6; white-space:normal; overflow-wrap:anywhere; transition:background-color 160ms ease,color 160ms ease; }
+.workspace-nav-popover .el-menu--popup { min-width:228px; max-width:min(320px,calc(100vw - 32px)); padding:5px; border:1px solid var(--app-border,#e2e8f0); border-radius:9px; background:var(--app-surface,#fff); box-shadow:var(--app-shadow-md); }
+.workspace-nav-popover .el-menu-item { height:auto; min-height:46px; padding:10px 14px; border-radius:6px; font-size:16.5px; line-height:1.6; white-space:normal; overflow-wrap:anywhere; transition:background-color 160ms ease,color 160ms ease; }
 .workspace-nav-popover .el-menu-item.is-active { background:var(--app-primary-soft,#eff5ff); color:var(--app-primary,#2563eb); font-weight:600; }
 .workspace-nav-popover .el-menu-item:focus-visible { outline:2px solid var(--app-primary,#2563eb); outline-offset:-2px; }
 @media(prefers-reduced-motion:reduce) { .workspace-nav-popover .el-menu-item { transition:none; } }

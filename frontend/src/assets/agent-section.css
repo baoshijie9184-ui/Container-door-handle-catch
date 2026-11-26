@@ -30,29 +30,29 @@
 #app .is-agent-section .layout-content :is(.memory-page, .mcp-page, .skills-page) { background: transparent; border: 0; box-shadow: none; padding: 0; }
 #app .is-agent-section .layout-content :is(.memory-page, .mcp-page, .skills-page)::before { content: none; }
 #app .is-agent-section :is(.memory-page, .mcp-page, .skills-page, .action-page, .model-config-page) > header { margin-bottom: 26px; padding-bottom: 20px; border-bottom: 1px solid #e2e9f4; }
-#app .is-agent-section :is(.memory-page, .mcp-page, .skills-page, .action-page, .model-config-page) h2 { display: flex; gap: 14px; align-items: center; color: #172845; font-size: 28px; letter-spacing: -.035em; margin-bottom: 10px; }
-#app .is-agent-section :is(.memory-page, .mcp-page, .skills-page, .action-page, .model-config-page) > header p { font-size: 15px; color: #71809a; line-height: 1.75; }
+#app .is-agent-section :is(.memory-page, .mcp-page, .skills-page, .action-page, .model-config-page) h2 { display: flex; gap: 14px; align-items: center; color: #172845; font-size: 32px; letter-spacing: -.035em; margin-bottom: 10px; }
+#app .is-agent-section :is(.memory-page, .mcp-page, .skills-page, .action-page, .model-config-page) > header p { font-size: 16.5px; color: #71809a; line-height: 1.75; }
 #app .is-agent-section :is(.source-panel, .memory-settings, .memory-list, .memory-audit, .memory-lifecycle-history, .mcp-card) { background: #fff; border: 1px solid #e2e9f4; border-radius: 16px; padding: 22px; margin-block: 18px; box-shadow: 0 4px 16px #28457104; }
 #app .is-agent-section .link-install-panel { background: linear-gradient(120deg, #f0f5ff, #fff 75%); border-color: #d7e4ff; }
-#app .is-agent-section :is(.memory-settings, .source-panel) h3 { color: #234f9d; font-size: 18px; margin-bottom: 14px; }
+#app .is-agent-section :is(.memory-settings, .source-panel) h3 { color: #234f9d; font-size: 20px; margin-bottom: 14px; }
 #app .is-agent-section .el-table { --el-table-header-bg-color: #f0f4fb; --el-table-border-color: #edf1f7; --el-table-row-hover-bg-color: #f6f9ff; border: 1px solid #e2e9f4; border-radius: 12px; }
 #app .is-agent-section .el-button--primary:not(.is-plain):not(.is-link):not(.is-text) { --el-button-bg-color: #2b65df; --el-button-border-color: #2b65df; border-radius: 9px; box-shadow: 0 3px 8px #2563eb14; }
 #app .is-agent-section .el-alert--info { --el-alert-bg-color: #eaf2ff; --el-alert-border-color: #d8e6ff; border-radius: 12px; }
 #app .is-agent-section .market-header { margin-bottom: 24px; }
-#app .is-agent-section .market-header h2 { font-size: 30px; letter-spacing: -.04em; display: flex; align-items: center; gap: 14px; }
-#app .is-agent-section .market-header .eyebrow { color: #436bc2; font-size: 13.5px; font-weight: 650; letter-spacing: .12em; }
+#app .is-agent-section .market-header h2 { font-size: 32px; letter-spacing: -.04em; display: flex; align-items: center; gap: 14px; }
+#app .is-agent-section .market-header .eyebrow { color: #436bc2; font-size: 15px; font-weight: 650; letter-spacing: .12em; }
 #app .is-agent-section .market-intro { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 20px; padding: 18px 22px; border: 1px solid #dce6fb; border-radius: 16px; background: linear-gradient(105deg, #edf3ff, #fff); box-shadow: none; }
 #app .is-agent-section .market-intro > div { margin-right: auto; }
 #app .is-agent-section .market-intro strong { color: #2454b2; }
-#app .is-agent-section .market-intro p { width: 100%; margin: 0; font-size: 14.5px; }
-#app .is-agent-section .market-intro a { font-size: 14.5px; }
+#app .is-agent-section .market-intro p { width: 100%; margin: 0; font-size: 16px; }
+#app .is-agent-section .market-intro a { font-size: 16px; }
 #app .is-agent-section .market-filters { gap: 16px; background: #fff; padding: 16px; border: 1px solid #e3e9f3; border-radius: 14px; }
-#app .is-agent-section .type-filters button { border-color: transparent; background: #f4f6fb; font-size: 14.5px; }
+#app .is-agent-section .type-filters button { border-color: transparent; background: #f4f6fb; font-size: 16px; }
 #app .is-agent-section .type-filters button.active { background: #2b65df; color: #fff; border-color: #2b65df; box-shadow: 0 3px 8px #2563eb1a; }
 #app .is-agent-section .market-grid { gap: 20px; }
 #app .is-agent-section .market-item { border: 1px solid #e0e7f1; border-radius: 18px; padding: 24px; background: #fff; box-shadow: 0 4px 18px #243d6205; transition: transform .2s ease, border-color .2s ease, box-shadow .2s ease; }
 #app .is-agent-section .market-item:hover { border-color: #b8cff8; box-shadow: 0 10px 26px #2454b20d; transform: translateY(-3px); }
-#app .is-agent-section .market-item h3 { color: #1c2d47; font-size: 19.5px; letter-spacing: -.02em; }
+#app .is-agent-section .market-item h3 { color: #1c2d47; font-size: 21.5px; letter-spacing: -.02em; }
 #app .is-agent-section .market-symbol { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 15px; background: #eaf1ff; color: #366bd5; box-shadow: inset 0 0 0 1px #dfe9ff; }
 #app .is-agent-section .market-item:nth-child(3n+2) .market-symbol { background: #e7f5f3; color: #258b7c; box-shadow: inset 0 0 0 1px #d5eeea; }
 #app .is-agent-section .market-item:nth-child(3n) .market-symbol { background: #f1edff; color: #7a61c8; box-shadow: inset 0 0 0 1px #e6dfff; }
@@ -86,9 +86,9 @@
   #app .is-agent-section .layout-header { min-height: 54px; padding: 10px 16px; }
   #app .is-agent-section .header-actions { display: none; }
   #app .is-agent-section .layout-content { padding: 18px 14px; }
-  #app .is-agent-section :is(.memory-page, .mcp-page, .skills-page, .action-page, .model-config-page) h2 { font-size: 22px; gap: 10px; }
+  #app .is-agent-section :is(.memory-page, .mcp-page, .skills-page, .action-page, .model-config-page) h2 { font-size: 24px; gap: 10px; }
   #app .is-agent-section .market-header { flex-wrap: wrap; gap: 12px; }
-  #app .is-agent-section .market-header h2 { font-size: 24px; }
+  #app .is-agent-section .market-header h2 { font-size: 26px; }
   #app .is-agent-section .market-grid { grid-template-columns: 1fr; }
   #app .is-agent-section .market-item { padding: 20px; }
   #app .is-agent-workspace .msg-empty .empty-avatar { width: 42px; height: 42px; font-size: 24px; border-radius: 14px; }

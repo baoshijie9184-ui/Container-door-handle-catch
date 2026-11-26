@@ -3,24 +3,24 @@
 .composer-attachments .composer-attachment { display:flex; align-items:center; gap:8px; flex:0 1 248px; min-width:0; max-width:min(100%,280px); min-height:48px; padding:8px; border:1px solid var(--app-border); border-radius:10px; background:var(--app-surface); box-sizing:border-box; }
 .composer-attachments .composer-attachment > .composer-file-icon { display:grid; place-items:center; flex:0 0 30px; width:30px; height:32px; border-radius:7px; color:var(--app-primary); background:var(--app-primary-soft); }
 .composer-attachments .composer-attachment > .composer-file-copy { display:grid; flex:1; gap:4px; min-width:0; white-space:normal; overflow:hidden; }
-.composer-file-copy strong { display:block; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--app-text); font-size:14px; font-weight:550; line-height:1.5; }
-.composer-file-copy small { color:var(--app-text-secondary); font-size:13.5px; line-height:1.5; white-space:normal; }
+.composer-file-copy strong { display:block; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--app-text); font-size:15.5px; font-weight:550; line-height:1.5; }
+.composer-file-copy small { color:var(--app-text-secondary); font-size:15px; line-height:1.5; white-space:normal; }
 .composer-attachments .composer-attachment > button { display:grid; place-items:center; flex:0 0 26px; width:26px; height:28px; padding:4px; border:0; border-radius:6px; color:var(--app-text-muted); background:transparent; cursor:pointer; transition:background 150ms ease, color 150ms ease; }
 .composer-attachments .composer-attachment > button:hover:not(:disabled) { color:var(--app-text); background:var(--app-bg); }
 .composer-attachments .composer-attachment > button:disabled { cursor:default; opacity:.45; }
 .composer-attachments .composer-attachment > button:focus-visible { outline:2px solid var(--app-primary); outline-offset:2px; }
 :is(.composer,.composer-resources) .composer-attachments { max-height:160px; overflow-y:auto; overflow-x:hidden; padding:2px; scrollbar-gutter:stable; align-content:flex-start; box-sizing:border-box; }
-.composer-state-note { display:flex; align-items:flex-start; gap:6px; margin:7px 0 0; color:var(--app-text-secondary); font-size:14px; line-height:1.75; overflow-wrap:anywhere; }
+.composer-state-note { display:flex; align-items:flex-start; gap:6px; margin:7px 0 0; color:var(--app-text-secondary); font-size:15.5px; line-height:1.75; overflow-wrap:anywhere; }
 .composer-state-note[data-tone=warning] { color:var(--app-warning); }
 .composer-state-note > :is(svg,.el-icon) { flex:0 0 auto; margin-top:3px; }
 .composer-a11y-only { position:absolute; width:1px; height:1px; padding:0; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
 .composer .composer-toolbar .composer-add, .composer-resources .composer-resource-toolbar > button { flex:0 0 36px; }
 .composer-input-wrap .composer-toolbar select:disabled, .composer-resource-toolbar select:disabled { color:var(--app-text-muted); background:var(--app-surface-muted,#f1f5f9); cursor:not-allowed; opacity:.52; }
 .composer-preferences[data-locked="true"] .composer-approval-mode { opacity:.6; }
-:is(.composer,.composer-resources) .composer-upload-status { color:var(--app-text-secondary); font-size:14px; line-height:1.75; }
-:is(.composer,.composer-resources) .model-selection-feedback { display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px; font-size:14px; line-height:1.8; color:var(--app-text-secondary); margin-top:5px; overflow-wrap:anywhere; }
+:is(.composer,.composer-resources) .composer-upload-status { color:var(--app-text-secondary); font-size:15.5px; line-height:1.75; }
+:is(.composer,.composer-resources) .model-selection-feedback { display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px; font-size:15.5px; line-height:1.8; color:var(--app-text-secondary); margin-top:5px; overflow-wrap:anywhere; }
 :is(.composer,.composer-resources) .model-selection-feedback:empty { display:none; }
-:is(.composer,.composer-resources) .model-selection-feedback button { display:inline-flex; align-items:center; min-height:30px; border:0; border-radius:6px; background:var(--app-primary-soft); color:var(--app-primary); padding:4px 8px; font:inherit; cursor:pointer; transition:background-color 180ms ease,transform 180ms ease; }
+:is(.composer,.composer-resources) .model-selection-feedback button { display:inline-flex; align-items:center; min-height:32px; border:0; border-radius:6px; background:var(--app-primary-soft); color:var(--app-primary); padding:4px 8px; font:inherit; cursor:pointer; transition:background-color 180ms ease,transform 180ms ease; }
 :is(.composer,.composer-resources) .model-selection-feedback button:hover:not(:disabled) { background:#dbeafe; transform:scale(1.02); }
 :is(.composer,.composer-resources) .model-selection-feedback button:disabled { opacity:.5; cursor:wait; }
 :is(.composer,.composer-resources) .model-selection-feedback button:focus-visible,:is(.composer,.composer-resources) select[aria-label="使用模型"]:focus-visible { outline:2px solid var(--app-primary); outline-offset:2px; }
@@ -30,7 +30,7 @@
 .composer-preferences { flex:0 1 auto; gap:5px; margin-inline-start:auto; max-width:100%; }
 .composer .composer-input-wrap .composer-tools .composer-voice:not(.recording):not(.transcribing) { background:transparent; color:var(--app-text-secondary); }
 .composer .composer-input-wrap .composer-tools .composer-voice:hover:not(:disabled):not(.recording) { background:var(--app-surface-muted); }
-:is(.composer-toolbar,.composer-resource-toolbar) .composer-preferences .composer-model { flex:0 1 auto; width:clamp(105px,24cqi,202px); min-width:0; height:32px; line-height:30px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+:is(.composer-toolbar,.composer-resource-toolbar) .composer-preferences .composer-model { flex:0 1 auto; width:auto; max-width:min(340px,100%); min-width:0; min-height:38px; height:auto; line-height:1.4; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .composer-approval-mode { display:inline-flex; align-items:center; gap:1px; flex:0 0 auto; max-width:100%; color:var(--app-text-secondary); }
 .composer-approval-mode > :is(svg,.el-icon) { flex:0 0 auto; }
 :is(.composer-toolbar,.composer-resource-toolbar) .composer-approval-mode select { width:auto; max-width:100%; margin:0; }
@@ -40,7 +40,7 @@
 @container (max-width:540px) {
   .composer .composer-toolbar, .composer-resources .composer-resource-toolbar { gap:6px; max-width:100%; }
   .composer-preferences { gap:4px; flex-wrap:wrap; margin-inline-start:0; width:100%; }
-  :is(.composer-toolbar,.composer-resource-toolbar) .composer-preferences .composer-model { width:min(100%,150px); }
+  :is(.composer-toolbar,.composer-resource-toolbar) .composer-preferences .composer-model { width:min(100%,240px); max-width:100%; }
 }
 @media (max-width:620px) {
   .composer, .composer-input-wrap, .composer-toolbar { max-width:100%; min-width:0; box-sizing:border-box; }
@@ -50,6 +50,6 @@
 @media(prefers-reduced-motion:reduce) { .composer-attachments .composer-attachment > button { transition:none; } :is(.composer,.composer-resources) .model-selection-feedback button { transition:none; transform:none!important; } }
 
 .composer-guidance { display:flex; justify-content:flex-start; }
-.composer-guidance button { font:inherit; font-size:14px; padding:5px 12px; border-radius:8px; border:1px solid #c3d4ef; color:#205292; background:#f2f6ff; cursor:pointer; }
+.composer-guidance button { font:inherit; font-size:15.5px; padding:5px 12px; border-radius:8px; border:1px solid #c3d4ef; color:#205292; background:#f2f6ff; cursor:pointer; }
 .composer-guidance button:disabled { opacity:.55; cursor:default; }
 .composer-guidance button:focus-visible { outline:2px solid #2563eb; outline-offset:2px; }
