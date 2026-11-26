@@ -315,7 +315,7 @@ async function loadApplications() {
   loading.value = true
   error.value = ''
   try {
-    const res = await api.get('/api/detection/work-units/mine')
+    const res = await api.get('/api/detection/tasks/work-units/mine')
     const rows = res.data?.code === 200 && Array.isArray(res.data?.data) ? res.data.data : []
     applications.value = rows
       .filter(row => row && row.strategy !== 'OSS_FOLDER')
@@ -354,7 +354,7 @@ async function submitApplication() {
       modelVersion: form.modelVersion?.trim() || null,
       remark: form.remark.trim()
     }
-    const res = await api.post('/api/detection/work-units/apply', payload)
+    const res = await api.post('/api/detection/tasks/work-units/apply', payload)
     if (res.data?.code !== 200) {
       throw new Error(res.data?.message || '申请提交失败')
     }
@@ -383,7 +383,7 @@ async function confirmWithdraw() {
   withdrawDialog.busy = true
   withdrawDialog.error = ''
   try {
-    const res = await api.post(`/api/detection/work-units/${encodeURIComponent(withdrawDialog.row.workUnitId)}/withdraw`, {
+    const res = await api.post(`/api/detection/tasks/work-units/${encodeURIComponent(withdrawDialog.row.workUnitId)}/withdraw`, {
       expectedVersion: withdrawDialog.row.version ?? 0,
       requestId: withdrawDialog.requestId,
       reason: withdrawDialog.reason.trim() || null
