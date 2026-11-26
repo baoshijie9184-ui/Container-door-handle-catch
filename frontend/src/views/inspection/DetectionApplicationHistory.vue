@@ -46,11 +46,14 @@
             </div>
           </template>
         </el-table-column>
-        <el-table-column label="处理结果" min-width="220">
+        <el-table-column label="处理结果与审批过程" min-width="310">
           <template #default="{row}">
             <div class="history-cell">
               <StatusBadge domain="report" :code="applicationState(row).badge" :label="applicationState(row).label" />
-              <small v-if="row.decisionAccount">处理账号 {{ row.decisionAccount }}<template v-if="row.decisionAt"> · {{ formatTime(row.decisionAt) }}</template></small>
+              <div v-if="approvalChain(row).length" class="approval-chain-pills">
+                <span v-for="step in approvalChain(row)" :key="step.key" class="chain-pill" :class="step.state">{{ step.label }}</span>
+              </div>
+              <small v-if="row.decisionAccount">审批主管 {{ row.decisionAccount }}<template v-if="row.decisionAt"> · {{ formatTime(row.decisionAt) }}</template></small>
               <small v-else-if="row.decisionAt">{{ formatTime(row.decisionAt) }}</small>
               <small v-else-if="row.assignedAt">分配时间 {{ formatTime(row.assignedAt) }}</small>
               <small v-if="row.decisionReason">{{ row.decisionReason }}</small>
@@ -142,11 +145,37 @@ const states = {
   CANCELLED: { badge: 'CANCELLED', label: '已取消' }
 }
 function applicationState(row) {
-  if (row.status === 'ASSIGNED' && row.batchId && row.sourceBatchId) return { badge:'APPROVED', label:'已派单' }
+  if (row.status === 'ASSIGNED' && row.batchId && row.sourceBatchId) return { badge:'APPROVED', label:'未检测 · 已派单' }
   if (row.status === 'ASSIGNED' && row.assigneeUserId === row.applicantUserId && !row.batchId && !row.sourceBatchId) {
     return { badge:'SUBMITTED', label:'待补原图' }
   }
+  if (row.status === 'PROCESSING') return { badge:'SUBMITTED', label:'检测中' }
+  if (row.status === 'SUBMITTED') {
+    const r = String(row.decisionReason || '')
+    if (r.includes('校验核对中')) return { badge:'SUBMITTED', label:'校验核对中' }
+    return { badge:'APPROVED', label:'检测完成 · 元数据已审' }
+  }
+  if (row.status === 'COMPLETED') return { badge:'APPROVED', label:'完成校验核对' }
   return states[row.status] || { badge:'UNKNOWN', label:'状态待核对' }
+}
+
+function approvalChain(row) {
+  if (['WAITING', 'REJECTED', 'WITHDRAWN', 'CANCELLED'].includes(row.status)) return []
+  const reason = String(row.decisionReason || '')
+  let level = 1
+  if (row.status === 'PROCESSING') level = 2
+  else if (row.status === 'SUBMITTED') level = reason.includes('校验核对中') ? 4 : 3
+  else if (row.status === 'COMPLETED') level = 5
+  const steps = [
+    { key: 'apply', label: '① 申请审批与检测分配', min: 1 },
+    { key: 'meta', label: '② 检测元数据提交与审批', min: 3 },
+    { key: 'verify', label: '③ 校验核对分派', min: 4 },
+    { key: 'done', label: '④ 校验终审通过', min: 5 }
+  ]
+  return steps.map(s => ({
+    ...s,
+    state: level >= s.min ? 'done' : level + 1 === s.min ? 'active' : 'pending'
+  }))
 }
 </script>
 
@@ -154,7 +183,11 @@ function applicationState(row) {
 .application-history { min-width: 0; }
 .history-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) auto; gap: 14px; align-items: end; }
 .history-filters label { display: grid; min-width: 0; gap: 6px; color: var(--app-text-secondary); font-size: 13px; }
-.history-cell { display: grid; justify-items: start; min-width: 0; gap: 4px; padding: 6px 0; }
+.history-cell { display: grid; justify-items: start; min-width: 0; gap: 5px; padding: 4px 0; }
+.approval-chain-pills { display: flex; flex-wrap: wrap; gap: 4px 6px; margin-top: 2px; }
+.chain-pill { display: inline-flex; align-items: center; padding: 2px 7px; border-radius: 5px; font-size: 12px; line-height: 1.45; border: 1px solid var(--app-border); color: var(--app-text-muted); background: var(--app-surface-muted); }
+.chain-pill.done { color: var(--app-success); background: var(--app-success-soft); border-color: var(--el-color-success-light-8); font-weight: 550; }
+.chain-pill.active { color: var(--app-primary); background: var(--app-primary-soft); border-color: var(--app-border-focus); font-weight: 550; }
 .table-panel :is(a, code), .history-cell small { overflow-wrap: anywhere; }
 .history-cell small, .application-notice { color: var(--app-text-secondary); }
 .application-notice { margin: 0; font-size: 13px; }

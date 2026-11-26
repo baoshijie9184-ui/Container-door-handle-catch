@@ -91,6 +91,75 @@
         </el-form>
       </section>
 
+      <!-- 完成检测后提交检测元数据审批 -->
+      <section class="form-panel application-form-card" aria-labelledby="meta-submit-title">
+        <div class="collection-heading">
+          <h2 id="meta-submit-title"><AppIcon name="DocumentChecked" :size="18" />提交检测结果与检测元数据审批</h2>
+          <span>检测员工完成任务后，提交模型元数据与结果摘要供主管审批</span>
+        </div>
+
+        <el-form
+          ref="metaFormRef"
+          :model="metaForm"
+          :rules="metaRules"
+          label-position="top"
+          class="apply-form-body"
+          @submit.prevent="submitDetectionMetadata"
+        >
+          <div class="apply-form-grid">
+            <el-form-item label="已完成检测任务" prop="taskId">
+              <el-select
+                v-model="metaForm.taskId"
+                filterable
+                clearable
+                placeholder="选择本人或可见的已完成检测任务"
+                style="width: 100%"
+                :loading="completedTasksLoading"
+                @change="onSelectCompletedTask"
+              >
+                <el-option
+                  v-for="t in completedTaskOptions"
+                  :key="t.taskId"
+                  :label="t.label"
+                  :value="t.taskId"
+                />
+              </el-select>
+            </el-form-item>
+
+            <el-form-item label="检测元数据摘要（模型 / 图片数）" prop="title">
+              <el-input
+                v-model="metaForm.title"
+                maxlength="120"
+                placeholder="自动生成审批标题，也可按批次微调"
+              />
+            </el-form-item>
+          </div>
+
+          <el-form-item label="检测元数据与结果核对说明" prop="narrative">
+            <el-input
+              v-model="metaForm.narrative"
+              type="textarea"
+              :rows="3"
+              maxlength="1500"
+              show-word-limit
+              placeholder="包含检测模型版本、阈值、图片总数/成功数、主要缺陷分布及自检结论，提交后由主管审批通过进入校验归档…"
+            />
+          </el-form-item>
+
+          <el-alert v-if="metaError" :title="metaError" type="error" show-icon :closable="false" class="apply-alert" />
+          <el-alert v-if="metaSuccess" :title="metaSuccess" type="success" show-icon :closable="true" class="apply-alert" @close="metaSuccess = ''" />
+
+          <div class="apply-form-actions">
+            <span class="apply-form-hint">提交后自动进入主管 <strong>审批中心 → 质检报告与结果审批</strong></span>
+            <div class="apply-form-btns">
+              <el-button type="primary" native-type="submit" :loading="metaSubmitting" :disabled="!completedTaskOptions.length && !metaForm.taskId">
+                <AppIcon v-if="!metaSubmitting" name="DocumentChecked" :size="16" />提交检测元数据审批
+              </el-button>
+            </div>
+          </div>
+        </el-form>
+      </section>
+
       <!-- 我的申请记录 -->
       <section class="table-panel application-table-card" aria-labelledby="my-apply-list-title">
         <div class="collection-heading">
@@ -262,6 +331,88 @@ const withdrawDialog = reactive({
   requestId: ''
 })
 
+const metaFormRef = ref(null)
+const metaForm = reactive({ taskId: '', title: '', narrative: '' })
+const metaRules = {
+  taskId: [{ required: true, message: '请选择需要提交审批的已完成检测任务', trigger: 'change' }],
+  title: [{ required: true, message: '请填写检测元数据审批标题', trigger: 'blur' }],
+  narrative: [
+    { required: true, message: '请填写检测元数据与自检说明', trigger: 'blur' },
+    { min: 8, max: 1500, message: '说明需在 8–1500 字之间', trigger: 'blur' }
+  ]
+}
+const completedTasksLoading = ref(false)
+const completedTaskOptions = ref([])
+const metaSubmitting = ref(false)
+const metaError = ref('')
+const metaSuccess = ref('')
+
+async function loadCompletedTasks() {
+  completedTasksLoading.value = true
+  try {
+    const res = await api.get('/api/detection/board', { params: { page: 1, size: 30 } })
+    const items = res.data?.data?.items || []
+    completedTaskOptions.value = items
+      .filter(r => r && r.taskId && r.modelStatus === 'COMPLETED')
+      .map(r => ({
+        taskId: r.taskId,
+        model: r.model || '默认模型',
+        totalImages: r.totalImages ?? 0,
+        processedImages: r.processedImages ?? 0,
+        folder: r.folder || r.taskId,
+        label: `${r.folder || r.taskId} · ${r.taskId}（${r.processedImages ?? 0}/${r.totalImages ?? 0} 张 · ${r.model || '已检'}）`
+      }))
+  } catch {
+    // 非阻塞
+  } finally {
+    completedTasksLoading.value = false
+  }
+}
+
+function onSelectCompletedTask(taskId) {
+  const picked = completedTaskOptions.value.find(t => t.taskId === taskId)
+  if (!picked) return
+  metaForm.title = `${picked.folder} 检测结果与元数据审批`
+  metaForm.narrative = `任务编号：${picked.taskId}；检测模型版本：${picked.model}；已完成处理图片 ${picked.processedImages}/${picked.totalImages} 张；OSS 原图与检测结果元数据已核对完整，现提交主管审批通过并进入人工校验归档。`
+}
+
+async function submitDetectionMetadata() {
+  metaError.value = ''
+  metaSuccess.value = ''
+  try {
+    await metaFormRef.value?.validate()
+  } catch {
+    return
+  }
+  metaSubmitting.value = true
+  try {
+    const createReqId = crypto.randomUUID()
+    const createdRes = await api.post('/api/detection/reports', {
+      taskId: metaForm.taskId,
+      title: metaForm.title.trim(),
+      narrative: metaForm.narrative.trim(),
+      requestId: createReqId
+    })
+    const created = createdRes.data?.data || createdRes.data
+    if (!created?.reportId) throw new Error(createdRes.data?.message || '检测元数据审批单创建失败')
+    const submitReqId = crypto.randomUUID()
+    await api.post(`/api/detection/reports/${encodeURIComponent(created.reportId)}/submit`, {
+      expectedVersion: created.version ?? 1,
+      requestId: submitReqId
+    })
+    metaSuccess.value = `检测元数据审批单 ${created.reportId} 已提交，已推送至主管审批中心等待审批通过。`
+    ElMessage.success('检测结果与元数据已提交主管审批')
+    metaForm.taskId = ''
+    metaForm.title = ''
+    metaForm.narrative = ''
+    metaFormRef.value?.clearValidate()
+  } catch (e) {
+    metaError.value = e?.response?.data?.message || e?.message || '提交检测元数据审批失败，请稍后重试。'
+  } finally {
+    metaSubmitting.value = false
+  }
+}
+
 function formatTime(value) {
   return value ? beijingDateTime(value).slice(0, 16) : '—'
 }
@@ -404,6 +555,7 @@ async function confirmWithdraw() {
 onMounted(() => {
   loadModels()
   loadApplications()
+  loadCompletedTasks()
 })
 </script>
 

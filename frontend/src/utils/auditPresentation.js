@@ -5,12 +5,21 @@ const domains = { DETECTION:'检测任务', QUALITY_REPORT:'质检报告', DEVIC
 export const auditDomainOptions=Object.entries(domains).map(([value,label])=>({value,label}))
 export const auditDomainLabel = value => domains[value] || value || '业务域未记录'
 const actions = {
+  createTask: '创建原图上传批次',
+  markUploaded: '确认原图与采集元数据上传',
   DETECTION_APPLICATION_SUBMITTED: '提交检测申请',
-  DETECTION_APPLICATION_REJECTED: '驳回检测申请',
-  DETECTION_APPLICATION_WITHDRAWN: '撤回检测申请',
-  DETECTION_APPLICATION_APPROVED: '审批并绑定原图批次',
-  DETECTION_FOLDER_ASSIGNED: '派发检测任务',
-  DETECTION_FOLDER_REASSIGNED: '改派检测任务'
+  DETECTION_APPLICATION_REJECTED: '主管驳回检测申请',
+  DETECTION_APPLICATION_WITHDRAWN: '员工撤回检测申请',
+  DETECTION_APPLICATION_APPROVED: '主管审批检测申请',
+  DETECTION_FOLDER_ASSIGNED: '主管分配检测任务',
+  DETECTION_FOLDER_REASSIGNED: '主管改派检测任务',
+  DISPATCH_ENQUEUED: '员工启动模型检测',
+  DETECTION_RESULT_SUBMITTED: '员工提交检测结果与检测元数据审批',
+  DETECTION_RESULT_APPROVED: '主管审批通过检测结果与元数据',
+  DETECTION_RESULT_REJECTED: '主管驳回检测结果（需重检）',
+  assignQualityTask: '主管分派人工校验核对',
+  reviewTask: '员工提交人工校验核对结论',
+  QUALITY_VERIFICATION_APPROVED: '主管终审通过校验核对'
 }
 export const auditActionLabel = value => actions[value] || value || '动作未记录'
 export const auditScopeLabel = value => ({ENTERPRISE:'企业业务',PRIVATE:'本人私有'})[value] || '范围未记录'
