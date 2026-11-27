@@ -31,7 +31,8 @@ def main():
  subprocess.run(['docker','run','--rm','-d','--name',name,'--network','none','--tmpfs','/var/lib/mysql:rw,size=1024m','--env','MYSQL_ALLOW_EMPTY_PASSWORD=yes',image,'--innodb-buffer-pool-size=64m'],check=True,stdout=subprocess.DEVNULL)
  try:
   for _ in range(50):
-   if query('SELECT 1','mysql',False).returncode==0: break
+   ready=query('SELECT @@skip_networking','mysql',False)
+   if ready.returncode==0 and ready.stdout.strip()=='0': break
    time.sleep(1)
   else: raise RuntimeError('isolated MySQL not ready')
   query('CREATE DATABASE candidate CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci','mysql')
