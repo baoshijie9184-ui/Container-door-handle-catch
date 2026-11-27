@@ -82,7 +82,8 @@ def main():
   before=f'{key}={old[name]}'.encode();assert desired[path].splitlines().count(before)==1
   desired[path]=desired[path].replace(before,f'{key}={image}'.encode(),1)
  layout=root/'work/single-local-8080/main.local.yml'
- prior[layout]=layout.read_bytes();assert prior[layout].count(b'detection/')>=2
+ prior[layout]=layout.read_bytes()
+ assert prior[layout].count('detection/图片上传/'.encode())==2 or prior[layout].count(b'CDHC/')==2
  desired[layout]=prior[layout].replace('detection/图片上传/'.encode(),b'CDHC/')
  snapshot=backup()
  migration=root/'sql/mysql/compact/012-detection-employee-numbers.sql'
