@@ -397,3 +397,18 @@ def test_worker_pauses_unknown_partition_without_blocking_other_tasks(store, tas
     assert paused == [('created', 0)]
     assert offsets == ([1, 0] if resolve_pending else [1])
     assert resumed == ([('created', 0)] if resolve_pending else [])
+
+
+def test_optional_archive_destination_preserves_legacy_receipt_fingerprint(task):
+    from dataclasses import asdict
+    from detection_worker_receipts import task_digest, digest
+    legacy = asdict(task)
+    for field in ("event_id", "event_time", "result_prefix"):
+        legacy.pop(field)
+    expected = digest(json.dumps(legacy,ensure_ascii=False,sort_keys=True,separators=(",", ":"),allow_nan=False))
+    assert task_digest(task) == expected
+    task.result_prefix = "CDHC/员工/检测图片/DET-0001/task/run/"
+    assert task_digest(task) != expected
+    first = task_digest(task)
+    task.result_prefix = "CDHC/员工/检测图片/DET-0002/task/run/"
+    assert task_digest(task) != first

@@ -3,6 +3,7 @@ from pathlib import Path
 import gzip
 import hashlib
 import json
+import re
 import shutil
 import subprocess
 import time
@@ -36,7 +37,12 @@ def main():
    time.sleep(1)
   else: raise RuntimeError('isolated MySQL not ready')
   query('CREATE DATABASE candidate CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci','mysql')
-  with gzip.open(snapshot,'rt') as dump: query(dump.read())
+  with gzip.open(snapshot,'rt') as dump:
+   # Keep trigger bodies, but bind their execution identity to the disposable server owner.
+   # Only mysqldump DDL comment lines are rewritten; source data and the original dump stay intact.
+   ddl=''.join(re.sub(r'DEFINER=`[^`]+`@`[^`]+`','DEFINER=CURRENT_USER',line)
+               if line.startswith('/*!') else line for line in dump)
+   query(ddl)
   immutable="SELECT id,SHA2(CONCAT_WS('|',password,COALESCE(employee_id,'NULL'),role,enabled),256) FROM users ORDER BY id; CHECKSUM TABLE detection_task,detection_work_unit,audit_journal;"
   before=query(immutable)
   changed=int(query("SELECT COUNT(*) FROM employee WHERE employee_type='DETECTION' AND employee_number NOT LIKE 'DET-%'"))

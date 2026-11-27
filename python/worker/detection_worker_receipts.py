@@ -29,6 +29,9 @@ def task_digest(task):
     data = asdict(task)
     data.pop('event_id')
     data.pop('event_time')
+    # Optional destination was absent in previously persisted receipt fingerprints.
+    if data.get('result_prefix') is None:
+        data.pop('result_prefix', None)
     return digest(json.dumps(data, ensure_ascii=False, sort_keys=True, separators=(',', ':'), allow_nan=False))
 
 
