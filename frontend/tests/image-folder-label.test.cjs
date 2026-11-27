@@ -27,3 +27,9 @@ test('registered names take precedence and legacy, unnamed and shared records ha
   assert.equal(recordFolderLabel({ captureInfo:{imageFolderName:'晚班'},folderName:'旧名' }), '晚班')
   assert.equal(recordFolderLabel({ sourceOssPrefix:'detection/旧数据/夜班/Original/' }), '夜班')
 })
+
+
+test('CDHC displays the batch name without operator hierarchy', async () => {
+  const { imageFolderLabel } = await import('../src/utils/imageFolderLabel.js')
+  assert.equal(imageFolderLabel('CDHC/员工/上传图片/DET-0001/门把手_det_20261127_190828_338cd74b/images/'), '门把手')
+})

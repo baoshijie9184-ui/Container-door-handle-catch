@@ -37,6 +37,7 @@ class DetectionTaskCreatedEvent:
     )
     model_id: Optional[int] = None
     threshold: Optional[str] = None
+    result_prefix: Optional[str] = None
 
     @classmethod
     def from_dict(cls, payload: Dict[str, Any]) -> "DetectionTaskCreatedEvent":
@@ -48,6 +49,7 @@ class DetectionTaskCreatedEvent:
             dispatch_id=str(payload.get("dispatchId", "")),
             bucket_name=str(payload.get("bucketName", "")),
             source_prefix=str(payload.get("sourcePrefix", "")),
+            result_prefix=payload.get("resultPrefix"),
             original_keys=[str(item) for item in payload.get("originalKeys", [])],
             capture_info=DetectionTaskEventCaptureInfo.from_dict(payload.get("captureInfo")),
             model_id=payload.get("modelId"),

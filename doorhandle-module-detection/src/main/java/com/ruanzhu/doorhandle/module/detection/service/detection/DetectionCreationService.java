@@ -192,6 +192,7 @@ public class DetectionCreationService implements DetectionCreationApi {
             task.setCaptureDate(p.captureDate());task.setRegion(p.region());task.setCollector(p.collector());task.setDeviceName(p.deviceName());task.setImageFolderName(p.imageFolderName());
             task.setTotalImages(keys.size());task.setProcessedImages(0);task.setSuccessfulImages(0);task.setFailedImages(0);task.setSourceOssPrefix(prefix);task.setOriginalImageKeysJson(write(keys));
             task.setSessionId(approved.sessionId());task.setCreatedBy(actor.username());task.setCreatedAt(LocalDateTime.now(ZoneOffset.ofHours(8)));task.setUpdatedAt(task.getCreatedAt());
+            task.setResultOssPrefix(UploadFolders.artifact(actor.supervisor(),users.employeeNumber(actor.userId()),UploadFolders.DETECTION,taskId,task.getDispatchId()));
             tasks.insert(task);var identity=identities.getIfAvailable();if(identity!=null)identity.recordCreation(task,actor,(String)row.get("request_id"));models.recordUse(approved.model());
             if (UploadFolders.isImagePrefix(prefix)) {
                 var capture = json.convertValue(p, DetectionCaptureInfo.class);
@@ -200,7 +201,7 @@ public class DetectionCreationService implements DetectionCreationApi {
                 uploadMetadata.storeInOss(taskId, prefix);
             }
             var event=DetectionTaskCreatedEvent.builder().eventId(UUID.randomUUID().toString()).eventType("DETECTION_TASK_CREATED").eventTime(OffsetDateTime.now(ZoneOffset.ofHours(8)).toString())
-                    .taskId(taskId).dispatchId(task.getDispatchId()).bucketName(oss.getBucketName()).sourcePrefix(prefix).originalKeys(keys).modelId(approved.model().id()).threshold(approved.threshold())
+                    .taskId(taskId).dispatchId(task.getDispatchId()).bucketName(oss.getBucketName()).resultPrefix(task.getResultOssPrefix()).sourcePrefix(prefix).originalKeys(keys).modelId(approved.model().id()).threshold(approved.threshold())
                     .captureInfo(DetectionTaskEventCaptureInfo.builder().captureDate(p.captureDate()).region(p.region()).collector(p.collector()).deviceName(p.deviceName()).imageFolderName(p.imageFolderName()).build()).build();
             outbox.enqueue(event,actor,(String)row.get("request_id"));audit(actor,taskId,(String)row.get("request_id"),"CREATE_QUEUED","QUEUED");
             var receipt=new DetectionExecutionApi.Receipt((String)row.get("command_id"),"CREATE",taskId,task.getDispatchId(),"QUEUED");

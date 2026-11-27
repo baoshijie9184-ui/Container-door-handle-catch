@@ -335,6 +335,8 @@ public class FolderTaskBoard {
                        CASE WHEN %1$s THEN 1 ELSE 0 END AS canReadTask,
                        CASE WHEN %1$s THEN t.source_oss_prefix END AS prefix,
                        CASE WHEN %1$s THEN t.task_type END AS taskType,
+                       CASE WHEN %1$s THEN t.result_json_oss_key END AS detectionMetadataKey,
+                       CASE WHEN %1$s THEN JSON_EXTRACT(t.review_annotations_json,'$.archive') END AS reviewArchiveJson,
                        CASE WHEN %1$s THEN COALESCE(NULLIF(u.capture_date,''),t.capture_date) END AS captureDate,
                        CASE WHEN %1$s THEN COALESCE(NULLIF(u.region,''),t.region) END AS city,
                        CASE WHEN %1$s THEN COALESCE(NULLIF(u.collector,''),t.collector) END AS collector,
@@ -351,6 +353,11 @@ public class FolderTaskBoard {
         if (rows.isEmpty()) throw new BusinessException(404,"文件夹登记不存在或无权查看");
         populateUploaderLabels(rows);
         var row = rows.get(0);
+        Object archive = row.remove("reviewArchiveJson");
+        if (archive != null) {
+            try { row.put("reviewArchive",json.readTree(archive.toString())); }
+            catch (java.io.IOException invalid) { throw new BusinessException(409,"校验归档信息无法读取"); }
+        }
         String metadataTaskId = (String) row.remove("metadataTaskId");
         if (metadataTaskId != null) {
             var metadata = uploadMetadata.read(metadataTaskId);
@@ -403,11 +410,11 @@ public class FolderTaskBoard {
         if (!users.authenticated().supervisor()) throw new BusinessException(403,"仅主管可管理文件夹派单");
     }
     static void validatePrefix(String prefix) {
-        if(prefix==null || !prefix.startsWith("detection/") || !prefix.endsWith("/") || prefix.length()>255 ||
+        if(prefix==null || !(prefix.startsWith("detection/") || prefix.startsWith("CDHC/")) || !prefix.endsWith("/") || prefix.length()>255 ||
            prefix.chars().anyMatch(Character::isISOControl) || prefix.contains("\\") || prefix.contains("//"))
-            throw bad("请选择 detection 下的图片目录");
+            throw bad("请选择 CDHC 下的上传图片目录");
         for(String part:prefix.split("/")) {
-            if(Set.of(".","..","result","results","folder-results").contains(part.toLowerCase(Locale.ROOT))) throw bad("请选择原图目录");
+            if(Set.of(".","..","result","results","folder-results",UploadFolders.DETECTION,UploadFolders.REVIEW).contains(part.toLowerCase(Locale.ROOT))) throw bad("请选择原图目录");
         }
     }
     static boolean imageKey(String key) {

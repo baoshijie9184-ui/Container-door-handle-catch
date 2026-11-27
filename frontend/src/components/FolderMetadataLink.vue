@@ -23,8 +23,10 @@
         <summary>{{ Number(metadata.canReadTask) ? '存储信息' : '任务编号' }}</summary>
         <dl class="metadata-fields">
           <div><dt>任务编号</dt><dd><code>{{ metadata.taskId }}</code></dd></div>
-          <div v-if="Number(metadata.canReadTask)"><dt>{{ metadata.prefix?.startsWith('detection/') ? 'OSS 原图目录' : '原图存储路径' }}</dt><dd><code>{{ metadata.prefix || '未登记' }}</code></dd></div>
-          <div v-if="metadata.metadataOssKey"><dt>OSS 元数据文件</dt><dd><code>{{ metadata.metadataOssKey }}</code></dd></div>
+          <div v-if="Number(metadata.canReadTask)"><dt>{{ metadata.prefix?.startsWith('detection/') || metadata.prefix?.startsWith('CDHC/') ? 'OSS 原图目录' : '原图存储路径' }}</dt><dd><code>{{ metadata.prefix || '未登记' }}</code></dd></div>
+          <div v-if="metadata.metadataOssKey"><dt>上传元数据</dt><dd><code>{{ metadata.metadataOssKey }}</code></dd></div>
+          <div v-if="metadata.detectionMetadataKey"><dt>检测元数据</dt><dd><code>{{ metadata.detectionMetadataKey }}</code></dd></div>
+          <div v-if="metadata.reviewArchive"><dt>校验元数据</dt><dd><code>{{ metadata.reviewArchive.metadataKey }}</code></dd></div>
         </dl>
       </details>
     </template>
@@ -66,7 +68,8 @@ function exportMetadata() {
   if (!value || !Number(value.canReadTask)) return
   const captureInfo=Object.fromEntries(Object.entries({captureDate:value.captureDate,region:value.city,
     collector:value.collector,deviceName:value.device,imageFolderName:value.uploadFolder || value.folder}).filter(([, field])=>field))
-  downloadMetadata(value.metadataJson || {schemaVersion:1,captureInfo})
+  downloadMetadata({...value.metadataJson, schemaVersion:1, captureInfo, taskId:value.taskId,
+    archives:{upload:value.metadataOssKey, detection:value.detectionMetadataKey, review:value.reviewArchive}})
 }
 async function load() {
   controller?.abort()

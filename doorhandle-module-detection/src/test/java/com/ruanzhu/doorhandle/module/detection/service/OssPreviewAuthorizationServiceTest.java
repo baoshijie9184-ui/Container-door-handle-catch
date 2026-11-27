@@ -91,6 +91,16 @@ class OssPreviewAuthorizationServiceTest {
         assertDenied("models/private.onnx", auth("alice"));
     }
 
+    @Test void reviewArchiveRequiresBothTaskAccessAndExactReference() {
+        String key="CDHC/员工/质检图片/DET-0001/det_run/version/images/01.jpg";
+        var own=task("alice","[]");
+        own.setReviewAnnotationsJson("{\"archive\":{\"imageKeys\":[\""+key+"\"],\"metadataKey\":\"CDHC/员工/质检图片/DET-0001/det_run/version/metadata.json\"}}");
+        when(mapper.selectList(any())).thenReturn(List.of(own));
+        service().authorize(key,auth("alice"));
+        assertDenied(key,auth("bob"));
+        assertDenied(key+".other",auth("alice"));
+    }
+
     private void assertDenied(String key, UsernamePasswordAuthenticationToken auth) {
         assertThatThrownBy(() -> service().authorize(key, auth))
                 .isInstanceOf(BusinessException.class)

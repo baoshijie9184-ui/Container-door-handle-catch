@@ -9,6 +9,8 @@ class OssResultUploader:
         self.write_prefix = write_prefix
 
     def _put(self, key, content):
+        if not key or "\\" in key or any(part in ("", ".", "..") for part in key.split("/")):
+            raise ValueError("无效结果路径")
         if self.write_prefix and (not self.write_prefix.endswith("/") or not key.startswith(self.write_prefix)
                                   or any(part in (".", "..") for part in key.split("/"))):
             raise ValueError("结果超出已配置的 OSS 写入目录")

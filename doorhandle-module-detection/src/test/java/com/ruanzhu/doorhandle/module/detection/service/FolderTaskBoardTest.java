@@ -24,8 +24,8 @@ import static org.mockito.Mockito.*;
 
 class FolderTaskBoardTest {
     @Test void onlyImageDirectoriesCanBecomeAssignments() {
-        for(var path:new String[]{"detection/","detection/采集 01/Original/"}) FolderTaskBoard.validatePrefix(path);
-        for(var path:new String[]{"","other/","detection/../","detection/a//b/","detection/Result/","detection/folder-results/x/"})
+        for(var path:new String[]{"detection/","detection/采集 01/Original/","CDHC/员工/上传图片/DET-0001/批次/images/"}) FolderTaskBoard.validatePrefix(path);
+        for(var path:new String[]{"","other/","detection/../","detection/a//b/","detection/Result/","detection/folder-results/x/","CDHC/主管/检测图片/SUP-0001/","CDHC/员工/质检图片/DET-0001/"})
             assertThrows(BusinessException.class,()->FolderTaskBoard.validatePrefix(path));
         assertTrue(FolderTaskBoard.imageKey("图一.JPG"));
         assertFalse(FolderTaskBoard.imageKey("detection_results.json"));

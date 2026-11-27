@@ -78,6 +78,7 @@ final class DetectionTaskServiceFixture {
         Mockito.lenient().when(assignmentUsers.inspector("qa-user")).thenReturn(
                 new com.ruanzhu.doorhandle.contracts.agent.AgentUserDirectory.Inspector(2,"qa-user","a".repeat(64)));
         service.setAssignmentDirectory(assignmentUsers, actors);
+        service.setReviewArchive(Mockito.mock(com.ruanzhu.doorhandle.module.detection.service.ReviewImageArchive.class));
     }
 
     void tearDown() {

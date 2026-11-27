@@ -176,6 +176,63 @@ public class ReviewAnnotations {
         catch (Exception e) { throw new BusinessException(409,"当前无法读取模型坐标或标注图"); }
     }
 
+    public Set<String> successfulSources(DetectionTask task) {
+        try (var stream=open(task,task.getResultJsonOssKey())) {
+            byte[] bytes=stream.readNBytes(16*1024*1024+1);
+            if (bytes.length>16*1024*1024) throw new IOException("report too large");
+            var sources=new HashSet<String>();
+            for (var row:json.readTree(bytes).path("results")) {
+                String source=row.path("sourceKey").asText();
+                if (!contains(task.getOriginalImageKeysJson(),source) || !contains(task.getPreviewImageKeysJson(),row.path("previewKey").asText())
+                        || !sources.add(source)) throw new IOException("invalid result manifest");
+            }
+            if (task.getSuccessfulImages()==null || sources.size()!=task.getSuccessfulImages()) throw new IOException("result count differs");
+            return sources;
+        } catch (Exception failure) { throw new BusinessException(409,"无法核对部分成功任务的结果清单"); }
+    }
+
+    public record Exported(byte[] jpeg, long revision, List<Target> targets) {}
+
+    /** Called with a locked, authorized task by final review submission. */
+    public Exported exportImage(DetectionTask task, String sourceKey) {
+        if (!contains(task.getOriginalImageKeysJson(),sourceKey)) throw new BusinessException(409,"校验图片不属于当前任务");
+        var model=model(task,sourceKey);
+        var saved=edition(task,sourceKey);
+        var targets=saved==null?model.targets():saved.targets();
+        validate(targets,model);
+        try (var stream=open(task,sourceKey)) {
+            byte[] source=stream.readNBytes(26214401);
+            if (source.length>26214400) throw new IOException("image too large");
+            // Inspect dimensions before full decode to bound image allocations.
+            try (var input=new MemoryCacheImageInputStream(new ByteArrayInputStream(source))) {
+                var readers=ImageIO.getImageReaders(input);
+                if (!readers.hasNext()) throw new IOException("unreadable image");
+                var reader=readers.next();
+                try { reader.setInput(input,true,true);
+                    if (reader.getWidth(0)!=model.width() || reader.getHeight(0)!=model.height()) throw new IOException("image changed");
+                } finally { reader.dispose(); }
+            }
+            var original=ImageIO.read(new ByteArrayInputStream(source));
+            var image=new java.awt.image.BufferedImage(model.width(),model.height(),java.awt.image.BufferedImage.TYPE_INT_RGB);
+            var graphics=image.createGraphics();
+            try {
+                graphics.drawImage(original,0,0,null);
+                graphics.setColor(new java.awt.Color(0,125,85));
+                graphics.setStroke(new java.awt.BasicStroke(Math.max(2,model.width()/500f)));
+                graphics.setFont(new java.awt.Font(java.awt.Font.SANS_SERIF,java.awt.Font.BOLD,Math.max(12,model.width()/55)));
+                for (var target:targets) {
+                    var b=target.box();
+                    int x=b.get(0).intValue(),y=b.get(1).intValue();
+                    graphics.drawRect(x,y,(int)Math.ceil(b.get(2)-b.get(0)),(int)Math.ceil(b.get(3)-b.get(1)));
+                    graphics.drawString(target.label(),x,Math.max(graphics.getFontMetrics().getAscent(),y-4));
+                }
+            } finally { graphics.dispose(); }
+            var out=new ByteArrayOutputStream();
+            if (!ImageIO.write(image,"jpg",out)) throw new IOException("JPEG encoder unavailable");
+            return new Exported(out.toByteArray(),saved==null?0:saved.revision(),targets);
+        } catch (IOException error) { throw new BusinessException(409,"校验原图读取或生成失败，请核对图片后重试"); }
+    }
+
     private InputStream open(DetectionTask task, String key) throws IOException {
         if (key.startsWith("detection/folder-results/") && folderResults!=null && !folderResults.isBlank()) {
             String prefix="detection/folder-results/"+task.getTaskId()+"/"+task.getDispatchId()+"/";

@@ -79,7 +79,15 @@ public class DetectionUploadMetadataStore {
         var snapshot = load(taskId, true);
         if (snapshot == null || snapshot.storedInOss()) return;
         String key = UploadFolders.metadataKey(originalPrefix);
-        byte[] bytes = snapshot.contents().getBytes(StandardCharsets.UTF_8);
+        ObjectNode document;
+        try { document=(ObjectNode)json.readTree(snapshot.contents()); }
+        catch (Exception invalid) { throw new BusinessException(409,"上传元数据无法读取"); }
+        document.put("taskId",taskId).put("stage",UploadFolders.UPLOAD).put("sourcePrefix",originalPrefix);
+        if (originalPrefix.startsWith("CDHC/")) {
+            String[] parts=originalPrefix.split("/");
+            document.putObject("operator").put("role",parts[1]).put("employeeNumber",parts[3]);
+        }
+        byte[] bytes = document.toString().getBytes(StandardCharsets.UTF_8);
         try {
             oss.putObject(key, new ByteArrayInputStream(bytes), bytes.length, "application/json");
         } catch (RuntimeException failure) {
@@ -87,9 +95,9 @@ public class DetectionUploadMetadataStore {
             throw new BusinessException(503, "元数据文件暂未保存到 OSS，请重试上传确认");
         }
         jdbc.update("""
-                UPDATE runtime_state SET state_code='OSS_STORED',updated_at=UTC_TIMESTAMP(6)
+                UPDATE runtime_state SET state_code='OSS_STORED',payload_json=?,updated_at=UTC_TIMESTAMP(6)
                 WHERE namespace='DETECTION_UPLOAD_METADATA' AND owner_id=0 AND scope_key=?
-                """, taskId);
+                """, document.toString(),taskId);
     }
 
     private Snapshot load(String taskId, boolean lock) {

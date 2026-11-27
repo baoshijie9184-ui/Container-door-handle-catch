@@ -1,0 +1,5 @@
+# Source-only update; the immutable base retains the deployed model, fonts and dependencies.
+ARG WORKER_BASE_IMAGE
+FROM ${WORKER_BASE_IMAGE}
+COPY --chown=app:app python/worker/kafka_detection_worker.py python/worker/kafka_event_models.py python/worker/oss_result_uploader.py /app/
+RUN python -c 'from pathlib import Path; [compile(Path("/app", name).read_text(), name, "exec") for name in ("kafka_detection_worker.py", "kafka_event_models.py", "oss_result_uploader.py")]'

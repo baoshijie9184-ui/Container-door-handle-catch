@@ -16,7 +16,7 @@ services:
     environment:
       <<: *shared-oss
       DETECTION_OSS_PROXY: http://${REVIEW_BRIDGE_GATEWAY:?Set review gateway}:${REVIEW_OPENAI_RELAY_PORT:-17898}
-      DETECTION_OSS_WRITE_PREFIX: detection/图片上传/
+      DETECTION_OSS_WRITE_PREFIX: CDHC/
       FOLDER_SOURCE_PROXY: http://${REVIEW_BRIDGE_GATEWAY:?Set review gateway}:${REVIEW_OPENAI_RELAY_PORT:-17898}
       FOLDER_RESULTS_DIR: /var/lib/doorhandle/folder-results
     volumes:
@@ -27,7 +27,7 @@ services:
     environment:
       <<: *shared-oss
       FOLDER_RESULTS_DIR: /var/lib/doorhandle/folder-results
-      ALIYUN_OSS_WRITEPREFIX: detection/图片上传/
+      ALIYUN_OSS_WRITEPREFIX: CDHC/
       ALIYUN_OSS_PROXYHOST: ${REVIEW_BRIDGE_GATEWAY:?Set the review bridge gateway}
       ALIYUN_OSS_PROXYPORT: ${REVIEW_OPENAI_RELAY_PORT:-17898}
       ALIYUN_OSS_PREVIEW_PROXYHOST: ${REVIEW_BRIDGE_GATEWAY:?Set the review bridge gateway}

@@ -26,7 +26,7 @@ public class OssPreviewAuthorizationService {
     private final DetectionTaskAccessPolicy accessPolicy;
 
     public void authorize(String key, Authentication authentication) {
-        if (!StringUtils.hasText(key) || !key.startsWith(ALLOWED_PREFIX)) {
+        if (!StringUtils.hasText(key) || !(key.startsWith(ALLOWED_PREFIX) || key.startsWith("CDHC/"))) {
             throw denied();
         }
         accessPolicy.assertAuthenticated(authentication);
@@ -37,7 +37,8 @@ public class OssPreviewAuthorizationService {
                 .or()
                 .like(DetectionTask::getOriginalImageKeysJson, key)
                 .or()
-                .like(DetectionTask::getPreviewImageKeysJson, key));
+                .like(DetectionTask::getPreviewImageKeysJson, key)
+                .or().like(DetectionTask::getReviewAnnotationsJson, key));
 
         DetectionTask referencedTask = detectionTaskMapper.selectList(query).stream()
                 .filter(task -> accessPolicy.canAccess(task, authentication))
@@ -50,7 +51,17 @@ public class OssPreviewAuthorizationService {
     private boolean references(DetectionTask task, String key) {
         return key.equals(task.getResultJsonOssKey())
                 || readKeys(task.getOriginalImageKeysJson()).contains(key)
-                || readKeys(task.getPreviewImageKeysJson()).contains(key);
+                || readKeys(task.getPreviewImageKeysJson()).contains(key) || archiveReferences(task.getReviewAnnotationsJson(), key);
+    }
+
+    private boolean archiveReferences(String value, String key) {
+        if (value == null) return false;
+        try {
+            var archive = objectMapper.readTree(value).path("archive");
+            if (key.equals(archive.path("metadataKey").asText())) return true;
+            for (var image : archive.path("imageKeys")) if (key.equals(image.asText())) return true;
+        } catch (Exception ignored) { }
+        return false;
     }
 
     private List<String> readKeys(String json) {

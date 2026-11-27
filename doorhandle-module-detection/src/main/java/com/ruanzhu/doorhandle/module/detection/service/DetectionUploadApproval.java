@@ -17,7 +17,7 @@ public class DetectionUploadApproval {
     static final String COMPLETE = """
             t.status IN ('READY','UPLOADED')
             AND COALESCE(t.processed_images,0)=0 AND t.total_images>0
-            AND t.source_oss_prefix LIKE 'detection/%/'
+            AND (t.source_oss_prefix LIKE 'detection/%/' OR t.source_oss_prefix LIKE 'CDHC/%/')
             AND CASE WHEN JSON_VALID(t.original_image_keys_json)
                      THEN JSON_LENGTH(t.original_image_keys_json) END=t.total_images
             """;
@@ -177,7 +177,7 @@ public class DetectionUploadApproval {
         var state = jdbc.queryForList("""
                 SELECT 1 FROM detection_task
                 WHERE task_id=? AND task_type IN ('BATCH','BATCH_DIRECT')
-                AND source_oss_prefix LIKE 'detection/%/'
+                AND (source_oss_prefix LIKE 'detection/%/' OR source_oss_prefix LIKE 'CDHC/%/')
                 AND (upload_approval_status IS NOT NULL
                      OR (dispatch_id IS NULL AND started_at IS NULL AND status IN ('READY','UPLOADING','UPLOADED','FAILED')))
                 """, id);

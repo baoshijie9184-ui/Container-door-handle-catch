@@ -260,3 +260,41 @@ def test_review_writes_only_under_new_upload_root():
         with pytest.raises(ValueError):
             out.upload_json(key,{})
     assert bucket.put_object.call_count == 1
+
+
+def test_cdhc_archive_uses_actual_detector_even_with_local_results_configured(monkeypatch, tmp_path):
+    from PIL import Image
+    from kafka_detection_worker import process_folder
+    monkeypatch.delenv("ALIYUN_OSS_PREVIEW_ENDPOINT", raising=False)
+    monkeypatch.setenv("FOLDER_RESULTS_DIR", str(tmp_path))
+    monkeypatch.setenv("DETECTION_OSS_WRITE_PREFIX", "CDHC/")
+    task_id = "det_folder_" + "a" * 32
+    dispatch_id = "12345678-1234-1234-1234-123456789abc"
+    source = "CDHC/主管/上传图片/SUP-0001/batch/images/"
+    destination = f"CDHC/员工/检测图片/DET-0001/{task_id}/{dispatch_id}/"
+    task = DetectionTaskCreatedEvent("e", "DETECTION_TASK_CREATED", "", task_id, dispatch_id, "bucket", source,
+                                     original_keys=[source+"nested/01.jpg"], model_id=106, result_prefix=destination)
+    class Bucket:
+        def __init__(self): self.objects = {}
+        def get_object(self, key):
+            assert key == source+"nested/01.jpg"
+            return io.BytesIO(b"original")
+        def put_object(self, key, value): self.objects[key] = value
+    bucket = Bucket()
+    result = process_folder(task, bucket, lambda data,t: (Image.new("RGB",(4,4)),[]),106,None,None)
+    assert result.status == "COMPLETED"
+    assert result.result_json_key == destination+"metadata.json"
+    assert result.preview_keys == [destination+"images/nested/01.jpg"]
+    metadata = json.loads(bucket.objects[result.result_json_key])
+    assert metadata["operator"] == {"role":"员工","employeeNumber":"DET-0001"}
+    assert metadata["sourcePrefix"] == source
+    assert not list(tmp_path.iterdir())
+    bucket.objects.clear()
+    task.result_prefix = destination.replace(task_id,"det_folder_"+"b"*32)
+    denied = process_folder(task,bucket,lambda *args: pytest.fail("must not infer"),106,None,None)
+    assert denied.status == "FAILED"
+    assert not bucket.objects
+    task.result_prefix = destination.replace("DET-0001", "EMP-0001")
+    assert process_folder(task,bucket,lambda *args: pytest.fail("must not infer"),106,None,None).status == "FAILED"
+    task.result_prefix = None
+    assert process_folder(task,bucket,lambda *args: pytest.fail("must not infer"),106,None,None).status == "FAILED"

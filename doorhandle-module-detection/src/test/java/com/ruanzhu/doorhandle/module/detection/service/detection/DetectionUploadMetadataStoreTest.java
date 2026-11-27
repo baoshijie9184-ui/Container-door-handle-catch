@@ -36,10 +36,9 @@ class DetectionUploadMetadataStoreTest {
     @Test
     void savesTheRegisteredJsonNextToImagesAndOnlyMarksAConfirmedWrite() throws Exception {
         String taskId = "det_1";
-        String directory = "detection/图片上传/主管上传/SUP-0001/车门_det_1/Original/";
+        String directory = "CDHC/主管/上传图片/SUP-0001/车门_det_1/";
         String prefix = directory + "images/";
         String contents = "{\"schemaVersion\":1,\"notes\":\"原图资料\"}";
-        long length = contents.getBytes(StandardCharsets.UTF_8).length;
         var row = mock(ResultSet.class);
         when(row.getString("payload_json")).thenReturn(contents);
         when(row.getString("state_code")).thenReturn(null, null, "OSS_STORED");
@@ -52,16 +51,19 @@ class DetectionUploadMetadataStoreTest {
             throw new IllegalStateException("OSS unavailable");
         }).doAnswer(call -> {
             InputStream input = call.getArgument(1);
-            assertEquals(contents, new String(input.readAllBytes(), StandardCharsets.UTF_8));
+            var saved = new ObjectMapper().readTree(input.readAllBytes());
+            assertEquals("原图资料",saved.path("notes").asText());
+            assertEquals("SUP-0001",saved.at("/operator/employeeNumber").asText());
+            assertEquals(prefix,saved.path("sourcePrefix").asText());
             return null;
-        }).when(oss).putObject(eq(directory + "metadata.json"), any(InputStream.class), eq(length), eq("application/json"));
+        }).when(oss).putObject(eq(directory + "metadata.json"), any(InputStream.class), org.mockito.ArgumentMatchers.anyLong(), eq("application/json"));
 
         assertEquals(503, assertThrows(BusinessException.class, () -> store.storeInOss(taskId, prefix)).getCode());
-        verify(jdbc, never()).update(contains("OSS_STORED"), eq(taskId));
+        verify(jdbc, never()).update(contains("OSS_STORED"), any(String.class), eq(taskId));
         store.storeInOss(taskId, prefix);
         store.storeInOss(taskId, prefix);
-        verify(jdbc, times(1)).update(contains("OSS_STORED"), eq(taskId));
-        verify(oss, times(2)).putObject(eq(directory + "metadata.json"), any(InputStream.class), eq(length), eq("application/json"));
+        verify(jdbc, times(1)).update(contains("OSS_STORED"), any(String.class), eq(taskId));
+        verify(oss, times(2)).putObject(eq(directory + "metadata.json"), any(InputStream.class), org.mockito.ArgumentMatchers.anyLong(), eq("application/json"));
     }
 
     @Test

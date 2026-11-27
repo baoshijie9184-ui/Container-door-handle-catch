@@ -147,6 +147,26 @@ class LocalFolderResults:
                 Path(out.name).unlink(missing_ok=True)
 
 
+def archive_result_prefix(task):
+    """Only accept the server-issued detector destination for this exact execution."""
+    prefix = task.result_prefix
+    if prefix is None:
+        if task.source_prefix.startswith("CDHC/"):
+            raise ValueError("缺少实际检测人员的归档目录")
+        return None  # old, already queued events retain their original receipt paths
+    pattern = r"CDHC/(主管|员工)/检测图片/([\w-]{1,50})/(det_[A-Za-z0-9_]+)/([a-f0-9-]{36})/"
+    match = re.fullmatch(pattern, prefix)
+    if (not match or match[3] != task.task_id or match[4] != task.dispatch_id
+            or not match[2].startswith("SUP-" if match[1] == "主管" else "DET-")):
+        raise ValueError("检测归档目录与执行身份不符")
+    return prefix
+
+
+def archive_operator(prefix):
+    parts = prefix.split("/")
+    return {"role": parts[1], "employeeNumber": parts[3]} if prefix.startswith("CDHC/") else None
+
+
 def process_folder(task, bucket, detector, expected_model_id, heartbeat, progress):
     started = datetime.now(BUSINESS_TIMEZONE).isoformat()
     total = len(task.original_keys)
@@ -157,15 +177,18 @@ def process_folder(task, bucket, detector, expected_model_id, heartbeat, progres
     try:
         if expected_model_id is not None and task.model_id != expected_model_id:
             raise ValueError("所选模型没有部署到当前 Worker")
-        if not total or not task.source_prefix.startswith("detection/") or not task.source_prefix.endswith("/"):
+        if not total or not task.source_prefix.startswith(("detection/", "CDHC/")) or not task.source_prefix.endswith("/"):
             raise ValueError("目录清单无效")
         reader = folder_source_bucket(bucket)
-        root = os.getenv("FOLDER_RESULTS_DIR")
+        archive = archive_result_prefix(task)
+        if archive:
+            prefix = archive
+        root = None if archive else os.getenv("FOLDER_RESULTS_DIR")
         uploader = OssResultUploader(LocalFolderResults(root, prefix) if root else bucket,
                                      write_prefix=None if root else os.getenv("DETECTION_OSS_WRITE_PREFIX"))
         for index, key in enumerate(task.original_keys, 1):
             name = key.removeprefix(task.source_prefix)
-            if not key.startswith(task.source_prefix) or "/" in name or chr(92) in name or not name.lower().endswith((".jpg",".jpeg",".png",".bmp")):
+            if not key.startswith(task.source_prefix) or any(part in ("", ".", "..") for part in name.split("/")) or chr(92) in name or not name.lower().endswith((".jpg",".jpeg",".png",".bmp")):
                 raise ValueError("原图不属于已派发目录")
             if heartbeat:
                 heartbeat()
@@ -175,7 +198,7 @@ def process_folder(task, bucket, detector, expected_model_id, heartbeat, progres
                 if not data or len(data)>26214400:
                     raise ValueError("原图大小不支持")
                 image, detections = detector(data, float(task.threshold or .5))
-                preview = uploader.upload_preview_image(prefix + name, image)
+                preview = uploader.upload_preview_image(prefix + ("images/" if archive else "") + name, image)
                 previews.append(preview)
                 rows.append({"sourceKey": key, "fileName": name, "previewKey": preview, "detections": detections})
             except Exception:
@@ -185,7 +208,11 @@ def process_folder(task, bucket, detector, expected_model_id, heartbeat, progres
         statistics = build_statistics(rows, len(failures))
         evidence = build_defect_evidence(rows)
         statistics.update(totalImages=total, successfulImages=len(rows), failedImages=len(failures), defectCount=len(evidence))
-        report = uploader.upload_json(prefix+"detection_results.json", {"taskId":task.task_id,"statistics":statistics,"results":rows,"failedImages":failures})
+        report = uploader.upload_json(prefix+("metadata.json" if archive else "detection_results.json"), {
+            "schemaVersion":1,"stage":"检测图片","taskId":task.task_id,"dispatchId":task.dispatch_id,
+            "sourcePrefix":task.source_prefix,"operator":archive_operator(prefix),"modelId":task.model_id,
+            "threshold":task.threshold,"startedAt":started,"finishedAt":datetime.now(BUSINESS_TIMEZONE).isoformat(),
+            "statistics":statistics,"results":rows,"failedImages":failures})
         return build_finished_event(task, report, previews, statistics, evidence, len(rows), len(failures), started,
                                     "部分原图读取、推理或保存失败" if failures else None)
     except Exception:
@@ -388,6 +415,10 @@ def process_created_event(
     if expected_model_id is not None and task.model_id != expected_model_id:
         return build_finished_event(task, "", [], {}, [], 0, len(task.original_keys), started_at,
                                     "所选模型未部署到当前检测 Worker，请选择已部署模型")
+    try:
+        archive = archive_result_prefix(task)
+    except ValueError as error:
+        return build_finished_event(task, "", [], {}, [], 0, len(task.original_keys), started_at, str(error))
     per_image_upload_items = []
     per_image_results = []
     failures: List[str] = []
@@ -419,7 +450,7 @@ def process_created_event(
     defect_evidence = build_defect_evidence(per_image_results)
     statistics["defectCount"] = len(defect_evidence)
 
-    result_prefix = build_result_prefix(task.source_prefix)
+    result_prefix = archive or build_result_prefix(task.source_prefix)
     error_message = "; ".join(failures[:3]) if failures else None
 
     try:
@@ -427,7 +458,8 @@ def process_created_event(
             result_prefix,
             per_image_upload_items,
             {
-                "taskId": task.task_id,
+                "taskId": task.task_id, "dispatchId": task.dispatch_id,
+                "stage": "检测图片", "operator": archive_operator(result_prefix), "sourcePrefix": task.source_prefix,
                 "captureInfo": {
                     "captureDate": task.capture_info.capture_date,
                     "region": task.capture_info.region,
@@ -438,7 +470,7 @@ def process_created_event(
                 "statistics": statistics,
                 "errors": failures,
             },
-            split_layout=task.source_prefix.endswith(ORIGINAL_IMAGE_SUFFIX),
+            split_layout=bool(archive) or task.source_prefix.endswith(ORIGINAL_IMAGE_SUFFIX),
         )
         for index, preview_key in enumerate(preview_keys):
             if index < len(per_image_results):

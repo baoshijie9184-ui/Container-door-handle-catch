@@ -98,10 +98,17 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
     private com.ruanzhu.doorhandle.module.detection.service.detection.DetectionDispatchOutbox outbox;
     @org.springframework.beans.factory.annotation.Autowired(required=false)
     public void setOutbox(com.ruanzhu.doorhandle.module.detection.service.detection.DetectionDispatchOutbox value){outbox=value;}
+    private com.ruanzhu.doorhandle.module.detection.service.ReviewImageArchive reviewArchive;
+    @org.springframework.beans.factory.annotation.Autowired
+    public void setReviewArchive(com.ruanzhu.doorhandle.module.detection.service.ReviewImageArchive archive){reviewArchive=archive;}
     private void dispatch(DetectionTask task){
         dispatch(task,null,null);
     }
     private void dispatch(DetectionTask task,com.ruanzhu.doorhandle.contracts.agent.AgentActor actor,String requestId){
+        var operator = actor == null ? assignmentActors.authenticated() : assignmentActors.current(actor.userId(), actor.username());
+        task.setResultOssPrefix(UploadFolders.artifact(operator.supervisor(), assignmentActors.employeeNumber(operator.userId()),
+                UploadFolders.DETECTION, task.getTaskId(), task.getDispatchId()));
+        if(detectionTaskMapper.updateById(task)!=1)throw new BusinessException("检测归档目录保存失败");
         if(outbox!=null){
             task.setStatus("QUEUED");task.setStage("QUEUED");
             if(detectionTaskMapper.updateById(task)!=1)throw new BusinessException("检测排队状态保存失败");
@@ -831,6 +838,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         task.setReviewRemark(request == null ? null : request.getReviewRemark());
         task.setReviewer(resolveCurrentUsername());
         task.setReviewedAt(LocalDateTime.now());
+        reviewArchive.archive(task);
         task.setFlowStatus("CONFIRMED");
         task.setUpdatedAt(LocalDateTime.now());
         detectionTaskMapper.updateById(task);
@@ -998,6 +1006,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
                 .dispatchId(task.getDispatchId())
                 .bucketName(getBucketName())
                 .sourcePrefix(task.getSourceOssPrefix())
+                .resultPrefix(task.getResultOssPrefix())
                 .originalKeys(readJsonList(task.getOriginalImageKeysJson()))
                 .captureInfo(toEventCaptureInfo(task))
                 .modelId(task.getModelId())

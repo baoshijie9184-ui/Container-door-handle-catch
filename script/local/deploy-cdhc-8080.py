@@ -1,0 +1,118 @@
+"""Deploy the fixed CDHC archive candidate to the existing local 8080 stack.
+
+Receipts and private recovery inputs live in work/oss-cdhc-8080. After any new
+writer starts, recovery is a forward fix on this database, never an old writer.
+"""
+from pathlib import Path
+from urllib.request import build_opener, ProxyHandler
+from urllib.error import HTTPError
+import gzip
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import tempfile
+import time
+
+root = Path(__file__).resolve().parents[2]
+here = root / 'work/oss-cdhc-8080'
+private = here / 'private'
+compose = root / 'work/higress-otel/compose'
+schema = 'doorhandle_compact_candidate_340e254220'
+mysql = 'doorhandle-lab-340e254220'
+pins = {
+ 'backend': (root/'work/higress-otel/private/edge.env','LOCAL_BACKEND_IMAGE','backend.iid'),
+ 'nginx': (root/'work/single-local-8080/private/main-candidate.env','LOCAL_WEB_IMAGE','web.iid'),
+ 'detection-worker': (root/'work/single-local-8080/private/main-candidate.env','MAIN_DETECTION_WORKER_IMAGE','worker.iid')
+}
+def command(*args):
+ return subprocess.check_output(args,text=True,cwd=root).strip()
+def config():
+ return json.loads(command(compose,'config','--format','json'))
+def sql(query):
+ return command('docker','exec',mysql,'sh','-c','MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql --protocol=socket -uroot -BN --default-character-set=utf8mb4 "$1" -e "$2"','mysql-cli',schema,query)
+def replace(path,data):
+ with tempfile.NamedTemporaryFile(dir=path.parent,delete=False) as f:
+  f.write(data);f.flush();os.fsync(f.fileno())
+ os.chmod(f.name,0o600);os.replace(f.name,path)
+def backup():
+ target=private/f'database-before-{time.time_ns()}.sql.gz'
+ args=['docker','exec',mysql,'sh','-c','MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysqldump --protocol=socket -uroot --single-transaction --skip-lock-tables --no-tablespaces --set-gtid-purged=OFF "$1"','mysql-cli',schema]
+ with gzip.open(target,'wb') as out,subprocess.Popen(args,stdout=subprocess.PIPE) as process:
+  shutil.copyfileobj(process.stdout,out)
+  if process.wait(): raise RuntimeError('Database backup failed')
+ assert target.stat().st_size>4096
+ return {'file':target.name,'sha256':hashlib.sha256(target.read_bytes()).hexdigest()}
+def available():
+ opener=build_opener(ProxyHandler({}))
+ for attempt in range(40):
+  try:
+   for path in ('/','/agent-ui/'):
+    with opener.open('http://127.0.0.1:8080'+path,timeout=4) as response: assert response.status==200
+   try:
+    opener.open('http://127.0.0.1:8080/api/auth/check',timeout=4)
+   except HTTPError as error: assert error.code in (401,403)
+   return
+  except (OSError,AssertionError): time.sleep(1)
+ raise RuntimeError('8080 is not ready')
+
+def main():
+ revision=(here/'revision').read_text().strip()
+ assert command('git','rev-parse','HEAD')==revision
+ assert not command('git','status','--porcelain=v1')
+ checks=json.loads((here/'verification.json').read_text())
+ assert checks['revision']==revision and checks['passed'] is True
+ initial=config();assert initial['name']=='doorhandle-monolith'
+ assert schema in initial['services']['backend']['environment']['DB_URL']
+ assert initial['services']['higress']['ports'][0]['host_ip']=='127.0.0.1'
+ busy=sql("SELECT (SELECT COUNT(*) FROM agent_run WHERE active_slot IS NOT NULL)+(SELECT COUNT(*) FROM agent_connector WHERE status='INSTALLING')+(SELECT COUNT(*) FROM workflow_instance WHERE (kind='DETECTION_DISPATCH' AND status IN ('PENDING','SENDING')) OR (kind='DETECTION_WORKER' AND status IN ('RUNNING','CLAIMED','PROCESSING')))")
+ assert busy=='0','等待已有业务执行进入终态'
+ assert sql("SELECT COUNT(*) FROM detection_task WHERE status='UPLOADING' AND source_oss_prefix LIKE 'detection/%'")=='0','旧上传须先完成再切换写入目录'
+ assert sql("SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='detection_task' AND COLUMN_NAME='review_annotations_json'")=='1'
+ prior={};desired={};old={};candidate={}
+ for name,(path,key,iid) in pins.items():
+  old[name]=command('docker','inspect','doorhandle-monolith-'+name+'-1','--format','{{.Image}}')
+  assert initial['services'][name]['image']==old[name]
+  image=(here/iid).read_text().strip();assert re.fullmatch(r'sha256:[0-9a-f]{64}',image)
+  assert command('docker','image','inspect',image,'--format','{{.Id}}')==image
+  candidate[name]=image
+  prior.setdefault(path,path.read_bytes());desired.setdefault(path,prior[path])
+  before=f'{key}={old[name]}'.encode();assert desired[path].splitlines().count(before)==1
+  desired[path]=desired[path].replace(before,f'{key}={image}'.encode(),1)
+ layout=root/'work/single-local-8080/main.local.yml'
+ prior[layout]=layout.read_bytes();assert prior[layout].count(b'detection/')>=2
+ desired[layout]=prior[layout].replace('detection/图片上传/'.encode(),b'CDHC/')
+ snapshot=backup()
+ migration=root/'sql/mysql/compact/012-detection-employee-numbers.sql'
+ subprocess.run(['docker','exec','-i',mysql,'sh','-c','MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql --protocol=socket -uroot -BN --default-character-set=utf8mb4 "$1"','mysql-cli',schema],cwd=root,input=migration.read_bytes(),check=True)
+ assert sql("SELECT COUNT(*) FROM employee WHERE employee_type='DETECTION' AND employee_number NOT LIKE 'DET-%'")=='0'
+ assert sql("SELECT COUNT(*) FROM users u JOIN employee e ON e.id=u.employee_id WHERE e.employee_type='DETECTION' AND u.username LIKE 'EMP-%'")=='0'
+ snapshot['migrationSha256']=hashlib.sha256(migration.read_bytes()).hexdigest()
+ for index,(path,data) in enumerate(prior.items()): replace(private/f'configuration-before-{index}',data)
+ started=False
+ try:
+  for path,data in desired.items(): replace(path,data)
+  updated=config()
+  for name,before in initial['services'].items():
+   expected=json.loads(json.dumps(before))
+   if name in candidate: expected['image']=candidate[name]
+   if name=='backend': expected['environment']['ALIYUN_OSS_WRITEPREFIX']='CDHC/'
+   if name=='detection-worker': expected['environment']['DETECTION_OSS_WRITE_PREFIX']='CDHC/'
+   assert updated['services'][name]==expected,name
+  # No active work; update the reader/worker first so all new backend events are supported.
+  for name in ('detection-worker','backend','nginx'):
+   started=True
+   subprocess.run([compose,'up','-d','--no-build','--no-deps','--pull','never','--wait','--wait-timeout','150',name],cwd=root,check=True)
+   assert command('docker','inspect','doorhandle-monolith-'+name+'-1','--format','{{.Image}} {{.State.Health.Status}}')==candidate[name]+' healthy'
+  available()
+ except BaseException:
+  if not started:
+   for path,data in prior.items(): replace(path,data)
+  (here/'deployment-failure.json').write_text(json.dumps({'revision':revision,'writerStartAttempted':started,'backup':snapshot,'recovery':'forward-fix-on-same-database'},indent=2))
+  raise
+ receipt={'revision':revision,'status':'healthy','site':'http://127.0.0.1:8080','images':candidate,'priorImages':old,'backup':snapshot,'schemaChanged':False,'historicalKeysPreserved':True}
+ (here/'deployment.json').write_text(json.dumps(receipt,indent=2)+'\n');print(json.dumps(receipt))
+
+if __name__=='__main__': main()

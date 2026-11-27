@@ -117,6 +117,9 @@ public class DetectionTask {
     @TableField("preview_image_keys_json")
     private String previewImageKeysJson;
 
+    @TableField(value="review_annotations_json",insertStrategy=com.baomidou.mybatisplus.annotation.FieldStrategy.NEVER,updateStrategy=com.baomidou.mybatisplus.annotation.FieldStrategy.NEVER)
+    private String reviewAnnotationsJson;
+
     @TableField("statistics_json")
     private String statisticsJson;
 

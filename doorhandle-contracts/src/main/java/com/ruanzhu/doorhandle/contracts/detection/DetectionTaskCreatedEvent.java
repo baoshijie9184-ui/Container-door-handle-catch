@@ -18,6 +18,8 @@ public class DetectionTaskCreatedEvent {
     private String dispatchId;
     private String bucketName;
     private String sourcePrefix;
+    /** Server-derived destination belonging to the actual detector. */
+    private String resultPrefix;
     private List<String> originalKeys;
     private DetectionTaskEventCaptureInfo captureInfo;
     private Integer modelId;
