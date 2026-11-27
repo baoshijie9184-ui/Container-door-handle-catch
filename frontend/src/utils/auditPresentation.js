@@ -7,6 +7,10 @@ export const auditDomainLabel = value => domains[value] || value || '业务域�
 const actions = {
   createTask: '创建原图上传批次',
   markUploaded: '确认原图与采集元数据上传',
+  DETECTION_UPLOAD_COMPLETED: '完成图片批次上传',
+  DETECTION_UPLOAD_SUBMITTED: '员工提交批次使用申请',
+  DETECTION_UPLOAD_APPROVED: '主管批准图片批次使用',
+  DETECTION_UPLOAD_REJECTED: '主管退回批次使用申请',
   DETECTION_APPLICATION_SUBMITTED: '提交检测申请',
   DETECTION_APPLICATION_REJECTED: '主管驳回检测申请',
   DETECTION_APPLICATION_WITHDRAWN: '员工撤回检测申请',
