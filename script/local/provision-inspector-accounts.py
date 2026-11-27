@@ -81,6 +81,7 @@ def request(session, path, method="GET", body=None, expected=200):
 def login(username, password, role):
     session = requests.Session()
     session.trust_env = False
+    session.headers.update({"Origin": BASE, "Referer": BASE + "/", "Sec-Fetch-Site": "same-origin"})
     result = request(session, "/api/auth/login", "POST", {"username": username, "password": password})
     assert result["username"] == username and result["role"] == role
     session.headers["X-Account-Context"] = result["accountContext"]
