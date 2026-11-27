@@ -15,9 +15,11 @@ import shutil
 import subprocess
 import tempfile
 import time
+import sys
 
 root = Path(__file__).resolve().parents[2]
-here = root / 'work/oss-cdhc-8080'
+three_digits = '--three-digits' in sys.argv
+here = root / ('work/employee-three-digit-8080' if three_digits else 'work/oss-cdhc-8080')
 private = here / 'private'
 compose = root / 'work/higress-otel/compose'
 schema = 'doorhandle_compact_candidate_340e254220'
@@ -86,11 +88,18 @@ def main():
  assert prior[layout].count('detection/图片上传/'.encode())==2 or prior[layout].count(b'CDHC/')==2
  desired[layout]=prior[layout].replace('detection/图片上传/'.encode(),b'CDHC/')
  snapshot=backup()
- migration=root/'sql/mysql/compact/012-detection-employee-numbers.sql'
+ migration=root/'sql/mysql/compact'/('013-three-digit-employee-numbers.sql' if three_digits else '012-detection-employee-numbers.sql')
  subprocess.run(['docker','exec','-i',mysql,'sh','-c','MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql --protocol=socket -uroot -BN --default-character-set=utf8mb4 "$1"','mysql-cli',schema],cwd=root,input=migration.read_bytes(),check=True)
- assert sql("SELECT COUNT(*) FROM employee WHERE employee_type='DETECTION' AND employee_number NOT LIKE 'DET-%'")=='0'
+ assert sql("SELECT COUNT(*) FROM employee WHERE "+("employee_number REGEXP '^(SUP|DET|EMP|COL|MNT)-0[0-9]{3}$'" if three_digits else "employee_type='DETECTION' AND employee_number NOT LIKE 'DET-%'"))=='0'
  assert sql("SELECT COUNT(*) FROM users u JOIN employee e ON e.id=u.employee_id WHERE e.employee_type='DETECTION' AND u.username LIKE 'EMP-%'")=='0'
  snapshot['migrationSha256']=hashlib.sha256(migration.read_bytes()).hexdigest()
+ if three_digits:
+  credentials=root/'work/test-access/credentials-8080.txt'
+  contents=credentials.read_bytes()
+  replace(private/'browser-credentials-before.txt',contents)
+  for old_name,new_name in ((b'SUP-0001',b'SUP-001'),(b'DET-0001',b'DET-001')):
+   contents=contents.replace(b'_USERNAME='+old_name,b'_USERNAME='+new_name)
+  replace(credentials,contents)
  for index,(path,data) in enumerate(prior.items()): replace(private/f'configuration-before-{index}',data)
  started=False
  try:
@@ -104,6 +113,7 @@ def main():
    assert updated['services'][name]==expected,name
   # No active work; update the reader/worker first so all new backend events are supported.
   for name in ('detection-worker','backend','nginx'):
+   if initial['services'][name]==updated['services'][name]: continue
    started=True
    subprocess.run([compose,'up','-d','--no-build','--no-deps','--pull','never','--wait','--wait-timeout','150',name],cwd=root,check=True)
    assert command('docker','inspect','doorhandle-monolith-'+name+'-1','--format','{{.Image}} {{.State.Health.Status}}')==candidate[name]+' healthy'

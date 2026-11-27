@@ -22,6 +22,14 @@ CDHC/
 
 历史 `detection/` 对象和本机 `detection/folder-results/` 保留原键读取，不在此次调整中重写历史操作人、迁移或删除原件。旧任务后续发生新的检测或校验操作时，新增产物按实际操作人写入 `CDHC/`。后续若迁移旧对象，须逐条核对操作人和真实对象，复制校验后再改引用，并保留标注版本哈希与原路径兼容。
 
+## 三位工号
+
+2026-11-27 起，带前导零的四位人员序号缩短为三位，例如 `SUP-0001 → SUP-001`、`SUP-0002 → SUP-002`、`DET-0001 → DET-001`、`DET-0010 → DET-010`。不截断有效数字或较长编号。新增、编辑人员时前后端使用同样的规范化规则，登录页面示例同步更新。
+
+`013-three-digit-employee-numbers.sql` 在事务内检查重名，更新人员工号、对应登录账号、当前聊天归属和设备领用记录，并同步旧授权链仍使用的任务当前归属名称。人员和账号 ID、密码、任务结果、审计记录及已存在 OSS 对象保持关联。已有绑定证书的任务必须经过专门核对，迁移会拒绝直接改写其身份字段。新归档使用当前三位工号；历史路径不重命名，历史元数据保留当时记录。
+
+本机执行 `script/local/check-cdhc-number-migration.py --three-digits` 验证迁移，使用 `script/local/deploy-cdhc-8080.py --three-digits` 消费本轮制品部署。回执目录为 `work/employee-three-digit-8080/`，失败仍按同库前向恢复。浏览器验收通过 `DOORHANDLE_ACCEPTANCE_DIR=work/employee-three-digit-8080` 选择新回执目录。
+
 ## 本机部署与恢复
 
 后端 `ALIYUN_OSS_WRITEPREFIX` 和 Worker `DETECTION_OSS_WRITE_PREFIX` 均设为 `CDHC/`，OSS 身份必须有该目录的写权限。已有待完成的旧上传应在切换前处理完毕；已完成的历史对象继续只读。新任务即使配置本机结果卷，也必须写入 OSS；结果卷仅兼容旧事件和旧记录。

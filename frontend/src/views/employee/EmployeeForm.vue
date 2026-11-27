@@ -14,7 +14,7 @@
             <el-form-item label="姓名" prop="name"><el-input v-model="employeeForm.name" placeholder="填写业务人员姓名" maxlength="20" show-word-limit /></el-form-item>
             <el-form-item label="人员业务岗位" prop="employeeType"><el-select v-model="employeeForm.employeeType" @change="changeNumberPrefix" popper-class="business-select-popper" placeholder="选择业务岗位"><el-option v-for="item in employeeTypeOptions" :key="item.value" :label="item.label" :value="item.value" /></el-select></el-form-item>
             <el-form-item label="员工编号" prop="employeeNumber">
-              <el-input v-model="serial" placeholder="填写序号，如 0001" :disabled="!numberPrefix" :maxlength="46">
+              <el-input v-model="serial" placeholder="填写序号，如 001" :disabled="!numberPrefix" :maxlength="46">
                 <template v-if="numberPrefix" #prepend>{{ numberPrefix }}-</template>
               </el-input>
             </el-form-item>

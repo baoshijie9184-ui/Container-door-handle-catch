@@ -20,6 +20,7 @@ export function employeeNumberSuffix(number) {
 export function employeeNumberFor(type, number) {
   const prefix = employeeNumberPrefix(type)
   if (!prefix) return (number || '').trim()
-  const suffix = employeeNumberSuffix(number)
+  const serial = employeeNumberSuffix(number)
+  const suffix = /^0[0-9]{3}$/.test(serial) ? serial.slice(1) : serial
   return suffix ? prefix + '-' + suffix : ''
 }

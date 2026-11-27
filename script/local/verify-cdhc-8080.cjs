@@ -1,9 +1,11 @@
 // Existing local 8080 acceptance environment; credentials remain in ignored work/test-access.
 const path=require('path'),fs=require('fs'),crypto=require('crypto'),assert=require('assert/strict');
-const root=path.resolve(__dirname,'../..'),dir=path.join(root,'work/oss-cdhc-8080');
+const root=path.resolve(__dirname,'../..'),dir=path.resolve(root,process.env.DOORHANDLE_ACCEPTANCE_DIR||'work/oss-cdhc-8080');
+assert(dir.startsWith(path.join(root,'work')+path.sep));
 const Module=require('module'),original=Module._load;
 Module._load=function(name,...args){return original.call(this,name==='playwright'?'playwright-core':name,...args)};
-const {chromium,base,login,delay}=require(path.join(root,'work/business-flow-current/browser-base.cjs'));
+const {chromium,base,login,delay,creds}=require(path.join(root,'work/business-flow-current/browser-base.cjs'));
+const supervisorNumber=creds.SUPERVISOR_USERNAME,inspectorNumber=creds.INSPECTOR_USERNAME;
 const report={revision:fs.readFileSync(path.join(dir,'revision'),'utf8').trim(),site:base,cases:[],checks:[]};
 const persist=()=>fs.writeFileSync(path.join(dir,'business-receipt.json'),JSON.stringify(report,null,2));
 async function call(owner,url,method='GET',body,extra={}) {
@@ -37,12 +39,13 @@ async function run(){
  const browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox','--no-proxy-server']});
  try{
   const sup=await login(browser,'SUPERVISOR'),det=await login(browser,'INSPECTOR');
+  for(const owner of [sup,det])await ok(owner,'/api/chat-assistant/sessions');
   const errors=[];for(const owner of [sup,det])owner.page.on('pageerror',e=>errors.push(e.message));
-  const recipients=await ok(sup,'/api/detection/quality-assignees?keyword=DET-0001');
-  const recipient=(Array.isArray(recipients)?recipients:recipients.items).find(x=>x.username==='DET-0001');assert(recipient);
+  const recipients=await ok(sup,'/api/detection/quality-assignees?keyword='+encodeURIComponent(inspectorNumber));
+  const recipient=(Array.isArray(recipients)?recipients:recipients.items).find(x=>x.username===inspectorNumber);assert(recipient);
   for(const isSupervisor of [true,false]){
    const uploader=isSupervisor?sup:det,reviewer=isSupervisor?sup:det;
-   const record=await upload(uploader,isSupervisor?'主管':'员工',isSupervisor?'SUP-0001':'DET-0001');
+   const record=await upload(uploader,isSupervisor?'主管':'员工',isSupervisor?supervisorNumber:inspectorNumber);
    if(isSupervisor)await denied('foreign original remains private',det,'/api/oss/preview?key='+encodeURIComponent(record.originalKeys[0]));
    else{
     await denied('employee cannot approve own upload',det,'/api/detection/board/uploads/'+record.uploadTask+'/approve','POST',{expectedVersion:0});
@@ -56,13 +59,13 @@ async function run(){
    let progress;
    for(let n=0;n<100;n++){progress=await ok(det,'/api/detection/tasks/'+task);if(['COMPLETED','PARTIAL_FAILED','FAILED'].includes(progress.status))break;await delay(2000);}
    assert.equal(progress.status,'COMPLETED',JSON.stringify(progress));assert.equal(progress.successfulImages,2);
-   const result=await ok(det,'/api/detection/tasks/'+task+'/result');assert(result.resultOssPrefix.startsWith('CDHC/员工/检测图片/DET-0001/'+task+'/'));
+   const result=await ok(det,'/api/detection/tasks/'+task+'/result');assert(result.resultOssPrefix.startsWith('CDHC/员工/检测图片/'+inspectorNumber+'/'+task+'/'));
    record.detectionPrefix=result.resultOssPrefix;
    const detection=JSON.parse((await object(det,result.resultOssPrefix+'metadata.json')).toString());
-   assert.equal(detection.operator.employeeNumber,'DET-0001');assert.equal(detection.sourcePrefix,record.sourcePrefix);
+   assert.equal(detection.operator.employeeNumber,inspectorNumber);assert.equal(detection.sourcePrefix,record.sourcePrefix);
    for(const item of detection.results)assert((await object(det,item.previewKey)).length>100);
    if(!isSupervisor){
-    await ok(sup,'/api/detection/tasks/'+task+'/assignment','POST',{qualityStation:'门把手校验',assignee:'DET-0001',assigneeUserId:recipient.userId,assigneeRevision:recipient.revision,expectedAssignmentRevision:progress.assignmentRevision},await version(sup,task));
+    await ok(sup,'/api/detection/tasks/'+task+'/assignment','POST',{qualityStation:'门把手校验',assignee:inspectorNumber,assigneeUserId:recipient.userId,assigneeRevision:recipient.revision,expectedAssignmentRevision:progress.assignmentRevision},await version(sup,task));
    }
    const sourceKey=record.originalKeys[0];
    const annotation=await ok(reviewer,'/api/detection/tasks/'+task+'/annotations?withModel=true&sourceKey='+encodeURIComponent(sourceKey));
@@ -70,7 +73,7 @@ async function run(){
    const defects=result.defectCount||0;
    await ok(reviewer,'/api/detection/tasks/'+task+'/review','POST',{reviewConclusion:defects?'CONFIRMED_DEFECT':'NORMAL_RELEASE',severityLevel:'MINOR',confirmedDefectCount:defects,falsePositiveCount:0,reviewRemark:'根据原图与检测标注完成核对。'},await version(reviewer,task));
    const metadata=await ok(reviewer,'/api/detection/board/'+task+'/folder-metadata');
-   assert(metadata.reviewArchive.prefix.startsWith('CDHC/'+(isSupervisor?'主管/质检图片/SUP-0001/':'员工/质检图片/DET-0001/')+task+'/'));
+   assert(metadata.reviewArchive.prefix.startsWith('CDHC/'+(isSupervisor?'主管/质检图片/'+supervisorNumber+'/':'员工/质检图片/'+inspectorNumber+'/')+task+'/'));
    const quality=JSON.parse((await object(reviewer,metadata.reviewArchive.metadataKey)).toString());
    assert.equal(quality.taskId,task);assert.equal(quality.images.length,2);assert.equal(quality.images[0].annotationRevision,1);
    assert.deepEqual(quality.images[0].targets,annotation.model.targets);
@@ -81,6 +84,17 @@ async function run(){
    await reviewer.page.getByRole('button',{name:'详细数据',exact:true}).first().click();
    await reviewer.page.getByRole('dialog').getByText('存储信息',{exact:true}).click();
    await reviewer.page.screenshot({path:path.join(dir,(isSupervisor?'supervisor':'employee')+'-archive.png'),fullPage:true});
+  }
+  if(process.env.DOORHANDLE_ACCEPTANCE_DIR){
+   const previous=JSON.parse(fs.readFileSync(path.join(root,'work/oss-cdhc-8080/business-receipt.json')));
+   const own=previous.cases.find(row=>row.sourcePrefix.startsWith('CDHC/员工/'));
+   const history=await ok(det,'/api/detection/board/uploads?scope=mine&keyword='+own.uploadTask);
+   assert(history.items.some(row=>row.taskId===own.uploadTask),'renamed employee must retain upload history');
+   await ok(det,'/api/detection/tasks/'+own.taskId+'/result');
+   const historicalMetadata=await ok(det,'/api/detection/board/'+own.taskId+'/folder-metadata');
+   assert.equal(historicalMetadata.reviewArchive.metadataKey,own.reviewArchive.metadataKey);
+   assert((await object(det,own.reviewArchive.imageKeys[0])).length>100);
+   report.checks.push({name:'renamed employee retains original upload and review archives',passed:true});
   }
   const old=JSON.parse(fs.readFileSync(path.join(root,'work/upload-batch-approval-8080/business-receipt.json'))).folderTask;
   const oldResult=await ok(sup,'/api/detection/tasks/'+old+'/result');

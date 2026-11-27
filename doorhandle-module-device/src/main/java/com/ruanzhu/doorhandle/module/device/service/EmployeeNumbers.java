@@ -20,6 +20,7 @@ public final class EmployeeNumbers {
         if (suffix.isBlank()) {
             throw new BusinessException(400, "请填写员工编号的序号");
         }
+        if (suffix.matches("0[0-9]{3}")) suffix = suffix.substring(1);
         String result = prefix + "-" + suffix;
         if (result.codePointCount(0, result.length()) > 50) {
             throw new BusinessException(400, "员工编号最多 50 个字符");
