@@ -88,6 +88,11 @@ public class OssStorageServiceImpl implements OssStorageService {
         PutObjectRequest request = new PutObjectRequest(ossProperties.getBucketName(), objectKey, content, metadata);
         getClient().putObject(request);
     }
+    @Override public long objectSize(String objectKey) {
+        ensureWritable(objectKey);
+        try { return approvedWriteClient().getObjectMetadata(ossProperties.getBucketName(),objectKey).getContentLength(); }
+        catch(com.aliyun.oss.OSSException error){throw new BusinessException("原图尚未上传完成或暂时无法核对，请续传后重试");}
+    }
     @Override public byte[] readObject(String objectKey,long maxBytes){
         if(objectKey==null||objectKey.isBlank()||objectKey.length()>1024||objectKey.chars().anyMatch(Character::isISOControl)||maxBytes<1||maxBytes>26214400)throw new IllegalArgumentException("对象读取范围无效");
         try(var object=previews.open(objectKey,false)){

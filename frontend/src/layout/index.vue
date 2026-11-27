@@ -189,7 +189,7 @@ const navGroups = [
     label: '审批中心',
     icon: Checked,
     items: [
-      { path: '/inspection/uploads/dispatch', label: '检测申请审批', desc: '审批员工检测申请并派发任务', supervisorOnly: true },
+      { path: '/inspection/uploads/dispatch', label: '检测派单', desc: '审批图片批次并派发检测任务', supervisorOnly: true },
       { path: '/inspection/applications', label: '检测申请记录', desc: '查看已派发与驳回的检测申请', supervisorOnly: true },
       { path: '/quality/reports', label: '质检报告审批', desc: '审批员工提交的质检报告', supervisorOnly: true },
       { path: '/agent/model-quotas', label: '模型额度审批', desc: '审批员工提交的模型额度申请', supervisorOnly: true }
@@ -200,7 +200,7 @@ const navGroups = [
     label: '我的申请',
     icon: DocumentAdd,
     items: [
-      { path: '/inspection/my-applications', label: '图片上传申请', desc: '填写申请表单并跟踪主管审批进度', inspectorOnly: true },
+      { path: '/inspection/my-applications', label: '申请与结果记录', desc: '提交检测结果并查看历史申请', inspectorOnly: true },
       { path: '/upload', label: '上传图片批次', desc: '上传原图文件夹到 OSS', inspectorOnly: true },
       { path: '/quality/reports', label: '质检报告提交', desc: '编写个人草稿并提交主管审批', inspectorOnly: true },
       { path: '/agent/model-quotas', label: '模型额度申请', desc: '查看个人模型额度并申请追加', inspectorOnly: true }

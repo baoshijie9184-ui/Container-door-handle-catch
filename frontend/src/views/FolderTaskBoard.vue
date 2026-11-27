@@ -8,8 +8,7 @@
       <nav class="board-links" aria-label="相关操作">
         <router-link v-if="supervisor && (uploadsOnly || taskList)" to="/inspection/tasks"><AppIcon name="Tickets" :size="16"/>任务总表</router-link>
         <router-link v-if="!supervisor && uploadsOnly" :to="employeeScopeLink(true)"><AppIcon name="Tickets" :size="16"/>我的待办</router-link>
-        <el-button v-if="supervisor && !uploadsOnly && !verificationList" type="primary" @click="openNew()"><AppIcon name="Plus"/>新建文件夹任务</el-button>
-        <el-button v-if="showApplications" type="primary" aria-haspopup="dialog" :disabled="!applicationPanel" @click="applicationPanel?.open()">申请检测任务</el-button>
+        <router-link v-if="supervisor && !uploadsOnly && !verificationList" to="/inspection/uploads/dispatch"><AppIcon name="Plus" :size="16"/>检测派单</router-link>
       </nav>
     </header>
     <InspectionFlowNav class="board-flow" />
@@ -24,7 +23,12 @@
     <section class="board-panel" :aria-label="uploadsOnly ? '上传记录' : '任务列表'">
       <div v-if="uploadsOnly" class="upload-navigation">
         <nav class="upload-scopes" aria-label="上传记录范围">
-          <router-link v-if="supervisor" to="/inspection/uploads/dispatch">待派检测</router-link>
+          <router-link v-if="supervisor" to="/inspection/uploads/dispatch" custom v-slot="{ href, navigate }">
+            <a :href="href" :aria-current="awaitingDispatch && !reviewingUploads ? 'page' : undefined" @click="navigate">可派单批次</a>
+          </router-link>
+          <router-link v-if="supervisor && !applicationId" :to="{path:'/inspection/uploads/dispatch',query:{review:'1'}}" custom v-slot="{ href, navigate }">
+            <a :href="href" :aria-current="reviewingUploads ? 'page' : undefined" @click="navigate">待审批批次</a>
+          </router-link>
           <router-link to="/inspection/uploads/mine">我的上传</router-link>
           <router-link to="/inspection/uploads/all">全部上传</router-link>
         </nav>
@@ -83,15 +87,11 @@
         <el-table-column v-if="uploadsOnly" label="登记时间" min-width="155"><template #default="{row}">
           {{ row.registeredAt || '—' }}
         </template></el-table-column>
-        <el-table-column v-if="uploadsOnly && !awaitingDispatch" label="批次处理状态" min-width="145"><template #default="{row}">
-          <template v-if="Number(row.uploadPending)">上传待确认</template>
-          <template v-else-if="!Number(row.canReadTask)">已登记</template>
-          <template v-else>
-            <strong>{{ modelStep(row) }}</strong>
-            <small>{{ humanStep(row) }}</small>
-            <small v-if="row.totalImages != null">已处理 {{ row.processedImages ?? '—' }} / {{ row.totalImages }} 张<span v-if="row.failedImages"> · {{ row.failedImages }} 张失败</span></small>
-            <progress v-if="row.totalImages && ['QUEUED','DETECTING','RUNNING'].includes(row.modelStatus)" :value="row.processedImages" :max="row.totalImages" aria-label="模型图片处理进度"/>
-          </template>
+        <el-table-column v-if="uploadsOnly" label="可用状态" min-width="188"><template #default="{row}">
+          <strong :class="{ 'batch-available': row.usable === true }">{{ availabilityLabel(row) }}</strong>
+          <el-tooltip v-if="row.uploadApprovalStatus === 'REJECTED' && row.uploadApprovalReason" :content="row.uploadApprovalReason">
+            <small class="batch-rejection">退回原因 {{ row.uploadApprovalReason }}</small>
+          </el-tooltip>
         </template></el-table-column>
         <el-table-column v-if="!uploadsOnly" label="模型检测" min-width="148"><template #default="{row}">
           <TaskBoardStage :row="row" />
@@ -100,7 +100,7 @@
           <TaskBoardStage :row="row" verification />
         </template></el-table-column>
         <el-table-column label="操作" width="320"><template #default="{row}">
-          <TaskBoardActions v-bind="rowActions(row)" @start="start" @assign="openAssign" @dispatch="openNew" @recheck="startRecheck" />
+          <TaskBoardActions v-bind="rowActions(row)" @start="start" @assign="openAssign" @dispatch="openNew" @recheck="startRecheck" @approval="openUploadApproval" />
         </template></el-table-column>
       </el-table>
       <ul v-if="rows.length" class="board-cards" aria-label="任务与批次">
@@ -117,48 +117,25 @@
             <template v-if="uploadsOnly">
               <div><dt>上传人</dt><dd>{{ [row.creator, row.creatorName].filter(Boolean).join(' · ') || '未关联' }}</dd></div>
               <div><dt>登记时间</dt><dd>{{ row.registeredAt || '—' }}</dd></div>
-              <template v-if="!awaitingDispatch">
-                <div v-if="Number(row.uploadPending) || !Number(row.canReadTask)"><dt>批次状态</dt><dd>{{ Number(row.uploadPending) ? '上传待确认' : '已登记' }}</dd></div>
-                <template v-else>
-                  <div><dt>模型检测</dt><dd><TaskBoardStage :row="row" /></dd></div>
-                  <div><dt>人工校验</dt><dd><TaskBoardStage :row="row" verification /></dd></div>
-                </template>
-              </template>
+              <div><dt>可用状态</dt><dd :class="{ 'batch-available': row.usable === true }">{{ availabilityLabel(row) }}</dd></div>
+              <div v-if="row.uploadApprovalStatus === 'REJECTED' && row.uploadApprovalReason"><dt>退回原因</dt><dd>{{ row.uploadApprovalReason }}</dd></div>
             </template>
             <template v-else>
               <div><dt>模型检测</dt><dd><TaskBoardStage :row="row" /></dd></div>
               <div v-if="taskList!=='detection'"><dt>人工校验</dt><dd><TaskBoardStage :row="row" verification /></dd></div>
             </template>
           </dl>
-          <TaskBoardActions v-bind="rowActions(row)" class="board-card-actions" @start="start" @assign="openAssign" @dispatch="openNew" @recheck="startRecheck" />
+          <TaskBoardActions v-bind="rowActions(row)" class="board-card-actions" @start="start" @assign="openAssign" @dispatch="openNew" @recheck="startRecheck" @approval="openUploadApproval" />
         </li>
       </ul>
       </div>
       <footer><span>{{ loading ? '正在读取…' : '共 '+total+' 项' }}</span><el-pagination v-if="total>20" layout="prev, pager, next" :pager-count="5" :page-size="20" :total="total" :current-page="page" @current-change="turn"/></footer>
     </section>
-    <WorkUnitApplications v-if="showApplications" ref="applicationPanel" :key="user.accountContext" :keyword="applicationKeyword" />
     <TaskDialogs v-if="activeAction" :key="activeAction.action + ':' + activeAction.taskId" :board-request="activeAction" @dismiss="closeAction" />
-    <el-dialog v-model="dialog" :title="applicationId ? '确认申请派单' : target ? '改派检测员工' : sourceUpload ? '派发检测任务' : '新建文件夹任务'" width="min(620px, 95vw)" destroy-on-close :close-on-click-modal="false" :show-close="!busy" :close-on-press-escape="!busy">
+    <el-dialog v-model="dialog" :title="applicationId ? '确认申请派单' : target ? '改派检测员工' : '派发检测任务'" width="min(620px, 95vw)" destroy-on-close :close-on-click-modal="false" :show-close="!busy" :close-on-press-escape="!busy">
       <el-form label-position="top" @submit.prevent>
         <el-form-item v-if="sourceUpload" label="原图文件夹">
           <strong>{{ recordFolderLabel(sourceUpload) }}</strong><FolderMetadataLink :task-id="sourceUpload.taskId" />
-        </el-form-item>
-        <el-form-item v-else-if="!target" label="原图文件夹">
-          <div class="folder-field">
-            <div class="folder-status">
-              <button v-if="folder && folder!=='detection/'" type="button" @click="browse(parentFolder)">上一级</button>
-              <strong>{{ imageFolderLabel(folder) || '图片上传' }}</strong>
-              <button type="button" :aria-expanded="editingPath" @click="togglePath">{{ editingPath ? '收起路径' : '输入路径' }}</button>
-            </div>
-            <div v-if="editingPath" class="path-bar"><el-input v-model="pathInput" aria-label="OSS 目录路径" placeholder="detection/…/" @keyup.enter="browse(pathInput)"/><el-button @click="browse(pathInput)">打开目录</el-button></div>
-            <div v-loading="browsing" class="folder-children">
-              <button v-for="child in folderChoices" :key="child.path" type="button" @click="browse(child.path)"><AppIcon name="FolderOpened" :size="15"/>{{ child.label }}</button>
-              <button v-if="next" type="button" @click="browse(folder,next)">更多目录</button>
-              <span v-if="!browsing && ready">本目录{{ folderImages ? '已找到 '+folderImages+' 张图片' : '当前尚未找到图片' }}</span>
-            </div>
-            <details v-if="ready && !browsing" class="picked-folder-metadata" :key="folder"><summary>详细数据</summary><dl><dt>OSS 目录</dt><dd><code>{{ folder }}</code></dd></dl></details>
-            <el-alert v-if="folderError" type="error" :title="folderError" :closable="false"/>
-          </div>
         </el-form-item>
         <el-form-item label="检测员工（工号 / 姓名）">
           <strong v-if="applicationId">{{ application?.applicantUserId }}</strong>
@@ -168,6 +145,22 @@
         <el-alert v-if="saveError" type="error" :title="saveError" :closable="false"/>
       </el-form>
       <template #footer><el-button :disabled="busy" @click="dialog=false">取消</el-button><el-button type="primary" :loading="busy" :disabled="!canSubmit" @click="save">确认派发</el-button></template>
+    </el-dialog>
+    <el-dialog v-model="approvalDialog" :title="approvalTitle" width="min(460px, 95vw)" destroy-on-close
+      :close-on-click-modal="false" :show-close="!approvalBusy" :close-on-press-escape="!approvalBusy">
+      <el-form v-if="approval" label-position="top" @submit.prevent="saveUploadApproval">
+        <p class="approval-summary">{{ recordFolderLabel(approval.row) }} · {{ approval.row.totalImages }} 张图片</p>
+        <p v-if="approval.action === 'approve'" class="dispatch-duty-note">审批通过后，该批次可用于检测派单。</p>
+        <p v-else-if="approval.action === 'submit'" class="dispatch-duty-note">提交后由主管审批，继续使用这个图片文件夹。</p>
+        <el-form-item v-else label="退回原因" required>
+          <el-input v-model="approvalReason" type="textarea" :rows="3" maxlength="500" show-word-limit :disabled="approvalBusy"/>
+        </el-form-item>
+        <el-alert v-if="approvalError" :title="approvalError" type="error" :closable="false"/>
+        <div class="approval-actions">
+          <el-button :disabled="approvalBusy" @click="approvalDialog=false">取消</el-button>
+          <el-button type="primary" native-type="submit" :loading="approvalBusy" :disabled="approval.action === 'reject' && !approvalReason.trim()">{{ approvalTitle }}</el-button>
+        </div>
+      </el-form>
     </el-dialog>
   </main>
 </template>
@@ -182,8 +175,7 @@ import FolderMetadataLink from '@/components/FolderMetadataLink.vue'
 import QualityAssigneePicker from '@/components/QualityAssigneePicker.vue'
 import TaskBoardActions from '@/components/TaskBoardActions.vue'
 import TaskBoardStage from '@/components/TaskBoardStage.vue'
-import WorkUnitApplications from '@/components/WorkUnitApplications.vue'
-import {humanStep,modelStep} from '@/utils/taskBoardStages'
+import {availabilityLabel, uploadApprovalActions} from '@/utils/uploadAvailability'
 import {boardDialog,employeeInbox,listLocation} from '@/utils/taskBoardNavigation'
 import {needsDetectionBatch} from '@/utils/workUnitApplications'
 import {beijingDateTime} from '@/utils/beijingTime'
@@ -196,6 +188,7 @@ const router=useRouter(),route=useRoute()
 const uploadScope=computed(()=>route.meta.uploadScope)
 const awaitingDispatch=computed(()=>Boolean(route.meta.awaitingDispatch))
 const applicationId=computed(()=>supervisor.value && awaitingDispatch.value && typeof route.query.application==='string' ? route.query.application : '')
+const reviewingUploads=computed(()=>supervisor.value && awaitingDispatch.value && !applicationId.value && route.query.review==='1')
 const application=ref(null),applicationError=ref('')
 const uploadsOnly=computed(()=>Boolean(uploadScope.value))
 const boardTitle=computed(()=>supervisor.value ? '任务总表' : '我的任务')
@@ -214,15 +207,12 @@ const listPhases=computed(()=>inboxKind.value==='verification' ? {} : inboxKind.
 const phase=computed(()=>Object.hasOwn(listPhases.value,route.query.phase) ? route.query.phase : '')
 const keyword=computed(()=>typeof route.query.keyword==='string' ? route.query.keyword : '')
 const assignedTaskId=computed(()=>!uploadsOnly.value && typeof route.query.assignedTaskId==='string' ? route.query.assignedTaskId : '')
-const applicationKeyword=computed(()=>keyword.value.startsWith('WU-') ? keyword.value : '')
-const showApplications=computed(()=>user.isAuthenticated && user.role==='INSPECTOR' && !uploadsOnly.value && !assignedTaskId.value
-  && (inboxKind.value==='detection' || (!inboxKind.value && (!keyword.value || applicationKeyword.value))))
-const applicationPanel=ref(null)
 const page=computed(()=>Number.isSafeInteger(Number(route.query.page)) && Number(route.query.page)>0 ? Number(route.query.page) : 1)
 const query=ref(''),uploaderInput=ref(''),total=ref(0),rows=ref([]),loading=ref(false),error=ref('')
 const boardIcon=computed(()=>uploadsOnly.value ? 'FolderOpened' : verificationList.value || inboxKind.value==='verification' ? 'CircleCheck' : 'Tickets')
 const emptyMessage=computed(()=>{
-  if(awaitingDispatch.value)return '没有符合条件的待派文件夹。'
+  if(reviewingUploads.value)return '没有符合条件的待审批批次。'
+  if(awaitingDispatch.value)return '没有符合条件的可使用批次。'
   if(inbox.value && !keyword.value && !phase.value) {
     return { detection:'当前没有待你启动或重试的检测。', verification:'当前没有分派给你的待校验结果。' }[inboxKind.value] || '当前没有待你处理的任务。'
   }
@@ -231,26 +221,11 @@ const emptyMessage=computed(()=>{
 })
 const dialog=ref(false),target=ref(null),recipient=ref({}),busy=ref(false),saveError=ref(''),requestId=ref('')
 const sourceUpload=ref(null)
-const folder=ref('detection/'),pathInput=ref(''),children=ref([]),next=ref(null),folderImages=ref(0),folderError=ref(''),browsing=ref(false),ready=ref(false)
-const editingPath=ref(false)
-const canSubmit=computed(()=>applicationId.value ? Boolean(application.value && sourceUpload.value) :
-  Boolean(recipient.value.userId && (target.value || sourceUpload.value || (ready.value && folderImages.value && folder.value===pathInput.value))))
-const folderChoices=computed(()=>{
-  const counts=new Map()
-  const choices=children.value.map(path=>{
-    const leaf=path.slice(folder.value.length,-1)
-    const label=path.endsWith('/Original/images/') ? '图片' : (/^originals?$/i.test(leaf) ? '原图' : imageFolderLabel(path))
-    counts.set(label,(counts.get(label) || 0)+1)
-    return {path,label,leaf}
-  })
-  return choices.map(({path,label,leaf})=>{
-    if(counts.get(label)===1)return {path,label}
-    const suffix=leaf.match(/_det_(\d{8}_\d{6}_[a-f0-9]{8})$/i)
-    return {path,label:suffix ? label+' · '+suffix[1] : leaf}
-  })
-})
-const parentFolder=computed(()=>folder.value.replace(/[^/]+\/$/,''))
-let read=0,folderRead=0,timer
+const approval=ref(null),approvalDialog=ref(false),approvalReason=ref(''),approvalBusy=ref(false),approvalError=ref('')
+const approvalTitle=computed(()=>({submit:approval.value?.row.uploadApprovalStatus === 'REJECTED' ? '重新提交申请' : '提交申请',approve:'批准使用',reject:'退回申请'}[approval.value?.action] || '批次审批'))
+const canSubmit=computed(()=>applicationId.value ? Boolean(application.value && sourceUpload.value?.usable === true) :
+  Boolean(recipient.value.userId && (target.value || sourceUpload.value?.usable === true)))
+let read=0,timer
 const url='/api/detection/board'
 function data(response){if(response.data?.code!==200)throw Error(response.data?.message || '操作失败');return response.data.data}
 const message=e=>e.response?.data?.message || e.message || '操作失败，请重试'
@@ -261,7 +236,8 @@ async function load(quiet=false){
     const params={page:page.value,size:20,keyword:keyword.value,phase:phase.value}
     if(uploadsOnly.value){
       params.scope=uploadScope.value
-      if(awaitingDispatch.value)params.awaitingDispatch=true
+      if(reviewingUploads.value)params.approvalStatus='PENDING'
+      else if(awaitingDispatch.value)params.awaitingDispatch=true
       if(uploadScope.value==='team' && typeof route.query.uploader==='string')params.uploader=route.query.uploader
     } else {
       params.inbox=inbox.value
@@ -298,28 +274,23 @@ function searchColleague(){
 }
 function search(){changeFilters({keyword:query.value.trim() || undefined,assignedTaskId:undefined,uploader:uploadsOnly.value && uploadScope.value==='team' ? uploaderInput.value.trim() || undefined : undefined,page:undefined})}
 function turn(value){if(value!==page.value)changeFilters({page:value===1 ? undefined : String(value)})}
-const isOssFolder=row=>row.prefix?.startsWith('detection/') && row.prefix.endsWith('/')
 function previewTaskId(row){return Number(row.canReadTask) ? row.taskId : row.myDetectionTaskId}
 function dispatchUnavailable(row){
-  if(row.taskType==='SINGLE')return '单图检测'
-  if(Number(row.uploadPending))return '等待上传确认'
-  if(['COMPLETED','PARTIAL_FAILED'].includes(row.modelStatus) || Number(row.processedImages)>0)return '已完成检测，请进入结果审核'
-  if(['QUEUED','DETECTING','RUNNING'].includes(row.modelStatus))return '模型检测进行中'
-  if(!isOssFolder(row))return '未关联可派发的原图目录'
   if(applicationId.value && !application.value)return '请先读取检测申请'
   if(application.value && row.totalImages>application.value.imageCount)return '超过申请的图片数量'
   return ''
 }
+function approvalActions(row) {
+  return uploadApprovalActions(row, {supervisor:supervisor.value, ownUpload:uploadScope.value === 'mine' && row.creator === user.username})
+}
 function rowActions(row) {
   return {
-    row, actionLink, previewTaskId: previewTaskId(row), dispatchReason: uploadsOnly.value && supervisor.value ? dispatchUnavailable(row) : '',
+    row, actionLink, previewTaskId: previewTaskId(row), dispatchReason: uploadsOnly.value && supervisor.value && row.usable === true ? dispatchUnavailable(row) : '',
+    approvalActions: uploadsOnly.value ? approvalActions(row) : [],
+    canDispatchUpload: supervisor.value && !reviewingUploads.value && row.usable === true && !dispatchUnavailable(row),
     supervisor: supervisor.value, username: user.username, taskList: taskList.value, applicationId: applicationId.value,
-    uploadsOnly: uploadsOnly.value, awaitingDispatch: awaitingDispatch.value, busy: busy.value
+    uploadsOnly: uploadsOnly.value, awaitingDispatch: awaitingDispatch.value, busy: busy.value || approvalBusy.value
   }
-}
-function togglePath(){
-  pathInput.value=folder.value
-  editingPath.value=!editingPath.value
 }
 const activeAction=computed(()=>boardDialog(route.query,supervisor.value,uploadsOnly.value))
 const listPath=computed(()=>router.resolve(listLocation(route)).fullPath)
@@ -334,23 +305,38 @@ function closeAction(){
 watch(activeAction,(current,previous)=>{
   if(!current && previous && (uploadsOnly.value || taskList.value || route.name==='folderTaskBoard'))load(true)
 })
-function openNew({prefix='',upload=null}={}){
-  if(upload && dispatchUnavailable(upload))return
+function openNew({upload}){
+  if(upload?.usable !== true || dispatchUnavailable(upload))return
   sourceUpload.value=upload
-  editingPath.value=false
   target.value=null;recipient.value={};requestId.value=crypto.randomUUID();saveError.value='';dialog.value=true
-  if(!upload)browse(prefix)
 }
 function openAssign(row){sourceUpload.value=null;target.value=row;recipient.value={};saveError.value='';dialog.value=true}
-async function browse(value,marker){
-  const generation=++folderRead
-  const path=value.trim() ? value.trim().replace(/\/?$/,'/') : ''
-  if(!marker){pathInput.value=path;folder.value=path;children.value=[];folderImages.value=0;next.value=null}
-  browsing.value=true;ready.value=false;folderError.value=''
-  try{const result=data(await api.get(url+'/folders',{params:{prefix:path || undefined,marker}}));if(generation!==folderRead)return
-    if(!marker){folder.value=result.prefix;pathInput.value=result.prefix;editingPath.value=false}
-    children.value.push(...result.folders);next.value=result.next;folderImages.value+=result.imagesOnPage;ready.value=true
-  }catch(e){if(generation===folderRead)folderError.value=message(e)}finally{if(generation===folderRead)browsing.value=false}
+function openUploadApproval({row, action}) {
+  if (approvalBusy.value || !approvalActions(row).includes(action)) return
+  approval.value={row,action}
+  approvalReason.value=''
+  approvalError.value=''
+  approvalDialog.value=true
+}
+async function saveUploadApproval(){
+  if (approvalBusy.value || !approval.value || !approvalDialog.value) return
+  const {row,action}=approval.value
+  const reason=approvalReason.value.trim()
+  if (action === 'reject' && !reason) return
+  approvalBusy.value=true
+  approvalError.value=''
+  try {
+    data(await api.post(url+'/uploads/'+encodeURIComponent(row.taskId)+'/'+action,{
+      expectedVersion:row.uploadApprovalVersion,
+      ...(action === 'reject' ? {reason} : {})
+    }))
+    api.assert()
+    approvalDialog.value=false
+    ElMessage.success({submit:'申请已提交',approve:'批次已批准，可用于派单',reject:'申请已退回'}[action])
+    await load()
+  }catch(e){
+    if (!e.accountContextChanged && approvalDialog.value) approvalError.value=message(e)
+  }finally{approvalBusy.value=false}
 }
 async function save(){
   if(busy.value || !canSubmit.value)return
@@ -362,7 +348,7 @@ async function save(){
         uploadTaskId:sourceUpload.value.taskId,expectedVersion:application.value.version
       },{timeout:60000}))
     }else if(taskId)data(await api.post(url+'/'+taskId+'/assign',{version:target.value.assignmentVersion,recipient:recipient.value}))
-    else taskId=data(await api.post(url,{requestId:requestId.value,prefix:sourceUpload.value?.prefix ?? folder.value,recipient:recipient.value},{timeout:60000}))
+    else taskId=data(await api.post(url,{requestId:requestId.value,prefix:sourceUpload.value.prefix,recipient:recipient.value},{timeout:60000}))
     const assignedName=application.value?.applicantUserId || recipient.value.username
     dialog.value=false;ElMessage.success('检测任务已派发给 '+assignedName)
     const destination={path:'/inspection/tasks/detection',query:{keyword:taskId}}
@@ -418,13 +404,18 @@ watch(applicationId,async (id,_,onCleanup)=>{
 watch(listPath,()=>{
   if(route.name!=='folderTaskBoard' && !uploadsOnly.value && !taskList.value)return
   query.value=assignedTaskId.value || keyword.value;uploaderInput.value=uploadScope.value==='team' && typeof route.query.uploader==='string' ? route.query.uploader : ''
-  dialog.value=false;rows.value=[];total.value=0;error.value='';load()
+  dialog.value=false;approvalDialog.value=false;rows.value=[];total.value=0;error.value='';load()
 },{immediate:true})
-onMounted(()=>{timer=setInterval(()=>{if(!document.hidden&&!dialog.value&&!activeAction.value&&!busy.value&&!loading.value)load(true)},6000)})
-watch(()=>user.accountContext,()=>{read++;folderRead++;rows.value=[];total.value=0;dialog.value=false})
-onBeforeUnmount(()=>{clearInterval(timer);read++;folderRead++})
+onMounted(()=>{timer=setInterval(()=>{if(!document.hidden&&!dialog.value&&!approvalDialog.value&&!activeAction.value&&!busy.value&&!approvalBusy.value&&!loading.value)load(true)},6000)})
+watch(()=>user.accountContext,()=>{read++;rows.value=[];total.value=0;dialog.value=false;approvalDialog.value=false;approval.value=null})
+onBeforeUnmount(()=>{clearInterval(timer);read++})
 </script>
 <style scoped>
+.batch-available { color:var(--el-color-success-dark-2,#23815b); }
+.batch-rejection { display:block; max-width:230px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--app-text-secondary); }
+.approval-actions { display:flex; justify-content:flex-end; gap:8px; margin-top:24px; }
+.approval-summary { font-weight:600; line-height:1.6; }
+
 .task-board {
   display:grid; gap:14px; min-width:0; color:var(--app-text);
   container:inspection-board / inline-size;

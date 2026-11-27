@@ -6,7 +6,6 @@ import { resourceVersion, mutationHeaders, responseResourceVersion } from '../ut
 import { createUiRequestId } from '../utils/requestIdentity'
 import { ElMessage } from 'element-plus'
 import { useTaskStore } from './taskStore'
-import { usePollingStore } from './pollingStore'
 
 export const useUploadStore = defineStore('upload', () => {
   const uploadingToOss = ref(false)
@@ -28,12 +27,11 @@ export const useUploadStore = defineStore('upload', () => {
       accountSession.assert(account)
       if (response.data?.code!==200) throw new Error(response.data?.message || '上传确认尚未完成')
       const version = responseResourceVersion(response) ?? resourceVersion(task)
-      taskStore.updateTask(taskId,{version,mutationVersion:version,stage:'queued',progressPercent:40,
-        message:`已提交 ${task.uploadedFiles.length} 张原图检测`})
+      taskStore.updateTask(taskId,{version,mutationVersion:version,stage:'uploaded',status:'UPLOADED',progressPercent:100,
+        message:`已上传 ${task.uploadedFiles.length} 张原图，请查看批次可用状态`})
       taskStore.updateTask(taskId,{uploadConfirmation:null})
       taskStore.removeFileState(taskId,account)
       taskStore.saveTaskList(account,{immediate:true})
-      usePollingStore().ensurePolling()
       ElMessage.success(`上传已确认，共 ${task.uploadedFiles.length} 张原图`)
     } catch (error) {
       if (!accountSession.current(account)) return
@@ -50,6 +48,12 @@ export const useUploadStore = defineStore('upload', () => {
       taskStore.updateTask(taskId,{error,message:'尚无成功上传的原图，请续传'})
       taskStore.saveTaskList(account,{immediate:true})
       ElMessage.warning('尚无成功上传的原图，请续传')
+      return
+    }
+    if (failedCount) {
+      taskStore.updateTask(taskId,{uploadedFiles,uploadConfirmation:null,error,message:'原图尚未上传完整，请续传后确认'})
+      taskStore.saveTaskList(account,{immediate:true})
+      ElMessage.warning('部分原图上传失败，请选择同一文件夹续传')
       return
     }
     const uploadConfirmation={version,requestId:createUiRequestId()}
@@ -112,7 +116,7 @@ export const useUploadStore = defineStore('upload', () => {
 
       accountSession.assert(account)
       if (!createResponse.data || createResponse.data.code !== 200) {
-        throw new Error(createResponse.data?.message || '创建检测任务失败')
+        throw new Error(createResponse.data?.message || '创建上传批次失败')
       }
 
       const taskData = createResponse.data.data

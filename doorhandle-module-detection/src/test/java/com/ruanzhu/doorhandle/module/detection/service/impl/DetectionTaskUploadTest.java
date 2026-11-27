@@ -52,6 +52,7 @@ class DetectionTaskUploadTest {
     @Test
     void getTaskProgressRejectsTaskOwnedByAnotherUser() {
         DetectionTask task = new DetectionTask();
+        task.setTaskType("SINGLE");
         task.setTaskId("det_private");
         task.setCreatedBy("bob");
         when(fixture.detectionTaskMapper.selectOne(any())).thenReturn(task);
@@ -258,6 +259,7 @@ class DetectionTaskUploadTest {
     @Test
     void confirmUploadedRejectsObjectKeyOutsideTaskPrefix() {
         DetectionTask task = new DetectionTask();
+        task.setTaskType("SINGLE");
         task.setTaskId("det_001");
         task.setStatus("UPLOADING");
         task.setSourceOssPrefix("detection/2026/Original/");
@@ -282,6 +284,7 @@ class DetectionTaskUploadTest {
     @Test
     void confirmUploadedRejectsBlankUploadedObjectKeys() {
         DetectionTask task = new DetectionTask();
+        task.setTaskType("SINGLE");
         task.setTaskId("det_001");
         task.setStatus("UPLOADING");
         task.setSourceOssPrefix("detection/2026/Original/");
@@ -306,6 +309,7 @@ class DetectionTaskUploadTest {
     @Test
     void confirmUploadedDoesNotDispatchTaskAlreadyClaimed() {
         DetectionTask task = new DetectionTask();
+        task.setTaskType("SINGLE");
         task.setTaskId("det_uploaded");
         task.setStatus("UPLOADED");
         task.setDispatchId("dispatch-existing");
@@ -319,6 +323,7 @@ class DetectionTaskUploadTest {
     @Test
     void confirmUploadedDispatchesOnlyWhenConditionalClaimSucceeds() {
         DetectionTask task = new DetectionTask();
+        task.setTaskType("SINGLE");
         task.setId(1L);
         task.setTaskId("det_claim");
         task.setStatus("UPLOADING");
@@ -339,6 +344,7 @@ class DetectionTaskUploadTest {
     @Test
     void retryTaskResetsFailedTaskAndDispatchesAgain() {
         DetectionTask task = new DetectionTask();
+        task.setTaskType("SINGLE");
         task.setTaskId("det_retry");
         task.setStatus("FAILED");
         task.setStage("FAILED");
@@ -387,6 +393,7 @@ class DetectionTaskUploadTest {
     @Test
     void retryTaskRejectsNonActionableTask() {
         DetectionTask task = new DetectionTask();
+        task.setTaskType("SINGLE");
         task.setTaskId("det_done");
         task.setStatus("COMPLETED");
         task.setFlowStatus("RELEASED");
@@ -403,8 +410,9 @@ class DetectionTaskUploadTest {
     }
 
     @Test
-    void markUploadedStoresUploadedKeysAndDispatchesDetection() {
+    void singleImageConfirmationPreservesExistingDispatch() {
         DetectionTask task = new DetectionTask();
+        task.setTaskType("SINGLE");
         task.setTaskId("det_mark_uploaded");
         task.setStatus("UPLOADING");
         task.setStage("UPLOADING");
@@ -432,4 +440,21 @@ class DetectionTaskUploadTest {
         assertNotNull(updatedTask.getDispatchId());
         verify(fixture.detectionTaskDispatchService).dispatchTaskAsync("det_mark_uploaded");
     }
+    @Test
+    void batchConfirmationStoresAvailabilityWithoutDispatch() {
+        var task=new DetectionTask();task.setTaskId("batch-upload");task.setTaskType("BATCH");
+        task.setStatus("UPLOADING");task.setSourceOssPrefix("detection/a/");
+        task.setOriginalImageKeysJson("[\"detection/a/one.jpg\"]");task.setTotalImages(1);
+        when(fixture.detectionTaskMapper.selectOne(any())).thenReturn(task);
+        var uploaded=new DetectionUploadedFileItem();uploaded.setObjectKey("detection/a/one.jpg");
+        fixture.service.markUploaded(task.getTaskId(),List.of(uploaded));
+        assertEquals("UPLOADED",task.getStatus());
+        org.junit.jupiter.api.Assertions.assertNull(task.getDispatchId());
+        verify(fixture.detectionTaskMapper,Mockito.never()).claimUploaded(any());
+        verify(fixture.detectionTaskDispatchService,Mockito.never()).dispatchTaskAsync(any());
+        var approvals=(com.ruanzhu.doorhandle.module.detection.service.DetectionUploadApproval)
+            ReflectionTestUtils.getField(fixture.service,"uploadApproval");
+        verify(approvals).completeUpload("batch-upload",List.of("detection/a/one.jpg"),10L*1024L*1024L);
+    }
+
 }

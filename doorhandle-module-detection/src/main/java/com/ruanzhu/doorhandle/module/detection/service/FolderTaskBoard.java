@@ -42,6 +42,7 @@ public class FolderTaskBoard {
     private final com.ruanzhu.doorhandle.module.infra.service.OssStorageService uploadStorage;
     private final DetectionUploadMetadataStore uploadMetadata;
     private final DetectionWorkUnitAudit workUnitAudit;
+    private final DetectionUploadApproval uploadApproval;
     private final ObjectMapper json;
     @Value("${detection.max-images-per-batch:200}") private int maxImages;
 
@@ -99,6 +100,7 @@ public class FolderTaskBoard {
         var args = new MapSqlParameterSource(scope.parameters()).addValue("actor",actor.userId()).addValue("username",actor.username());
         String qualityAssignee = access.qualityAssigneeSql("t.",":actor",":username");
         String where = " WHERE ("+scope.predicate()+" OR w.assignee_user_id=CAST(:actor AS CHAR))";
+        if(!uploadsOnly) where += " AND (t.task_type IS NULL OR NOT ("+UPLOAD_TYPES+" AND t.status IN ('UPLOADING','UPLOADED') AND COALESCE(t.processed_images,0)=0))";
         String columns = COLUMNS+", CASE WHEN "+qualityAssignee+" THEN 1 ELSE 0 END AS qualityMine, "
                 +PHASE+" AS phase, "+LIST_PHASE+" AS listPhase";
         String filterPhase = PHASE;
@@ -158,7 +160,8 @@ public class FolderTaskBoard {
         return result;
     }
 
-    public PageRows uploads(String scope, String uploader, String keyword, String phase, boolean awaitingDispatch, int page, int size) {
+    public PageRows uploads(String scope, String uploader, String keyword, String phase, boolean awaitingDispatch,
+                            String approvalStatus, int page, int size) {
         var actor = users.authenticated();
         if (scope == null) scope = actor.supervisor() ? "team" : "mine";
         if (!Set.of("mine","team").contains(scope)) throw bad("未知上传记录范围");
@@ -168,13 +171,13 @@ public class FolderTaskBoard {
         String where = " WHERE "+UPLOAD_TYPES;
         if (awaitingDispatch) {
             if (!actor.supervisor()) throw new BusinessException(403,"仅主管可查看待派文件夹");
-            where += " AND "+BusinessDetectionTasks.filter("t.")+"""
-                 AND t.status NOT IN ('UPLOADING','CANCELLED','QUEUED','DETECTING','RUNNING','COMPLETED','PARTIAL_FAILED')
-                 AND COALESCE(t.processed_images,0)=0 AND t.total_images>0
-                 AND t.source_oss_prefix LIKE 'detection/%/'
-                 AND NOT EXISTS (SELECT 1 FROM detection_task f WHERE f.task_type='OSS_FOLDER'
-                     AND f.status <> 'CANCELLED' AND BINARY f.source_oss_prefix=BINARY t.source_oss_prefix)
-                """;
+            where += " AND (" + DetectionUploadApproval.USABLE + ")";
+        }
+        if (approvalStatus != null && !approvalStatus.isBlank()) {
+            if (!DetectionUploadApproval.STATUSES.contains(approvalStatus)) throw bad("未知批次审批状态");
+            where += " AND " + readable + " AND (" + DetectionUploadApproval.COMPLETE + ") AND NOT ("
+                    + DetectionUploadApproval.OCCUPIED + ") AND " + DetectionUploadApproval.STATUS + "=:approvalStatus";
+            args.addValue("approvalStatus", approvalStatus);
         }
         if (scope.equals("mine")) {
             where += " AND (t.created_user_id=:ownerId OR (t.created_user_id IS NULL AND BINARY t.created_by=BINARY :ownerName))";
@@ -210,7 +213,13 @@ public class FolderTaskBoard {
             +permitted+"t.source_oss_prefix END AS prefix, "+permitted+PHASE+" END AS phase, "
             +permitted+LIST_PHASE+" END AS listPhase, "+permitted+"t.status END AS modelStatus, "
             +permitted+"t.review_status END AS reviewStatus, "
-            +permitted+"t.processed_images END AS processedImages, "+permitted+"t.failed_images END AS failedImages";
+            +permitted+"t.processed_images END AS processedImages, "+permitted+"t.failed_images END AS failedImages, "
+            +permitted+"COALESCE(("+DetectionUploadApproval.USABLE+"),FALSE) END AS usable, "
+            +permitted+"("+DetectionUploadApproval.REASON+") END AS availabilityReason, "
+            +permitted+"t.upload_approval_version END AS uploadApprovalVersion, "
+            +permitted+"t.upload_approval_reason END AS uploadApprovalReason, "
+            +permitted+"CASE WHEN ("+DetectionUploadApproval.COMPLETE+") THEN "+DetectionUploadApproval.STATUS
+            +" ELSE t.upload_approval_status END END AS uploadApprovalStatus";
         if (actor.supervisor()) {
             columns += ", "+permitted+"("+FORMAL_VERIFICATION_TASK+" ORDER BY f.id DESC LIMIT 1) END AS formalVerificationTaskId";
         }
@@ -218,6 +227,7 @@ public class FolderTaskBoard {
         populateUploaderLabels(result.items());
         for (var row : result.items()) {
             if (!permittedRow(row)) row.put("folder", shortName((String) row.get("folder")));
+            else row.put("usable", DetectionUploadApproval.flag(row.get("usable")));
         }
         if (!actor.supervisor() && !result.items().isEmpty()) addMyDetectionTasks(result.items(), actor.userId());
         return result;
@@ -422,23 +432,22 @@ public class FolderTaskBoard {
         return new Folder(prefix,folders,(int)list.getObjectSummaries().stream().filter(o->imageKey(o.getKey())).count(),
             list.isTruncated()?list.getNextMarker():null);
     }
-    private List<String> manifest(String prefix) {
-        var keys=new ArrayList<String>();
-        String marker=null;
-        int pages=0;
-        do {
-            var list=objects(prefix,marker);
-            for (var item:list.getObjectSummaries()) {
-                if(!imageKey(item.getKey())) continue;
-                if(item.getSize()<=0 || item.getSize()>26_214_400) throw bad("目录包含空图片或超过 25 MB 的图片");
-                keys.add(item.getKey());
-                if(keys.size()>maxImages) throw bad("单任务最多 "+maxImages+" 张，请选择更小的图片目录");
+    private List<String> manifest(DetectionUploadApproval.Source source) {
+        try {
+            var manifest = json.readTree(source.manifest());
+            if (manifest != null && manifest.isArray() && manifest.size() == source.totalImages()
+                    && !manifest.isEmpty() && manifest.size() <= maxImages) {
+                var keys = new LinkedHashSet<String>();
+                for (var key : manifest) {
+                    if (!key.isTextual() || !key.asText().startsWith(source.prefix()) || !imageKey(key.asText())
+                            || !keys.add(key.asText())) throw bad("当前批次的原图清单无效");
+                }
+                return List.copyOf(keys);
             }
-            marker=list.isTruncated()?list.getNextMarker():null;
-            if(++pages>100) throw bad("目录过大，请选择更具体的图片目录");
-        } while(marker!=null);
-        if(keys.isEmpty()) throw bad("该目录没有直接存放的图片，请选择原图所在的子目录");
-        return keys;
+        } catch (com.fasterxml.jackson.core.JsonProcessingException invalid) {
+            throw bad("当前批次的原图清单无效");
+        }
+        throw bad("无法核对批次的完整原图清单或图片数量超过单任务上限");
     }
     private AgentUserDirectory.Inspector recipient(Recipient value) {
         if(value==null || value.username()==null || value.revision()==null) throw bad("请选择检测员工");
@@ -450,7 +459,7 @@ public class FolderTaskBoard {
         if(request==null || request.requestId()==null)throw bad("缺少派单编号");
         validatePrefix(request.prefix());
         String id="det_folder_"+request.requestId().toString().replace("-","");
-        return createFolder(id, request.prefix(), users.authenticated(), recipient(request.recipient()), maxImages);
+        return createFolder(id, request.prefix(), users.authenticated(), recipient(request.recipient()), maxImages, null);
     }
 
     @Transactional
@@ -486,33 +495,26 @@ public class FolderTaskBoard {
         }
         var employee = employees.lockInspector(employees.inspector(applicant));
         var uploads = jdbc.queryForList("""
-            SELECT task_id,source_oss_prefix FROM detection_task
+            SELECT source_oss_prefix FROM detection_task
             WHERE task_id=? AND task_type IN ('BATCH','BATCH_DIRECT')
-              AND status NOT IN ('UPLOADING','CANCELLED') AND total_images>0 FOR UPDATE
             """, request.uploadTaskId());
         if (uploads.isEmpty()) throw new BusinessException(409, "上传批次已变化或图片尚未上传完成");
         var upload = uploads.get(0);
         String prefix = (String) upload.get("source_oss_prefix");
         validatePrefix(prefix);
-        if (!jdbc.queryForList("""
-            SELECT id FROM detection_task WHERE task_type='OSS_FOLDER' AND status<>'CANCELLED'
-              AND source_oss_prefix=? AND BINARY source_oss_prefix=BINARY ? LIMIT 1 FOR UPDATE
-            """, prefix, prefix).isEmpty()) {
-            throw new BusinessException(409, "此批次已派单，请选择其他上传批次");
-        }
         int requestedCount = ((Number) application.get("image_count")).intValue();
-        createFolder(id, prefix, actor, employee, requestedCount);
+        createFolder(id, prefix, actor, employee, requestedCount, request.uploadTaskId());
         jdbc.update("""
             UPDATE detection_work_unit SET source_batch_id=?,batch_id=?,assignee_user_id=?,assigned_user_name=?,
               status='ASSIGNED',assigned_at=COALESCE(assigned_at,NOW()),version=version+1 WHERE work_unit_id=?
-            """, upload.get("task_id"), id, employee.username(), employee.username(), workUnitId);
+            """, request.uploadTaskId(), id, employee.username(), employee.username(), workUnitId);
         workUnitAudit.record(actor, "DETECTION_APPLICATION_APPROVED", workUnitId, applicationId.toString(),
                 request.expectedVersion().longValue() + 1);
         return id;
     }
 
     private String createFolder(String id, String prefix, BusinessUserDirectory.Identity actor,
-                                AgentUserDirectory.Inspector employee, int requestedCount) {
+                                AgentUserDirectory.Inspector employee, int requestedCount, String sourceId) {
         var jdbc=db.getJdbcTemplate();
         // A retry reuses the same work unit and never replaces its original manifest.
         jdbc.update("""
@@ -528,10 +530,11 @@ public class FolderTaskBoard {
                 throw new BusinessException(409,"派单编号已使用，请刷新");
             return id;
         }
-        var keys=manifest(prefix);
+        var source = uploadApproval.requireDispatchable(prefix, sourceId);
+        var keys = manifest(source);
         if (keys.size() > requestedCount) throw bad("原图批次的图片数量超过申请上限，请选择较小的批次");
         detection.registerFolder(id,prefix,keys,actor.username());
-        jdbc.update("UPDATE detection_work_unit SET image_count=? WHERE work_unit_id=?",keys.size(),id);
+        jdbc.update("UPDATE detection_work_unit SET image_count=?,source_batch_id=?,batch_id=? WHERE work_unit_id=?",keys.size(),source.taskId(),id,id);
         workUnitAudit.record(actor, "DETECTION_FOLDER_ASSIGNED", id, id, 0);
         return id;
     }

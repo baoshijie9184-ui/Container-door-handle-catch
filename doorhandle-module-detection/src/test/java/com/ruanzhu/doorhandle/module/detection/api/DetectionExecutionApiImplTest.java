@@ -59,6 +59,7 @@ class DetectionExecutionApiImplTest {
         var access=new DetectionTaskAccessPolicy();
         var storage=mock(OssStorageService.class);when(storage.getBucketName()).thenReturn("private");
         var service=new DetectionTaskServiceImpl(tasks,mock(ModelInfoMapper.class),mock(ModelService.class),storage,new OssProperties(),mock(DetectionTaskDispatchService.class),mock(DetectionNotificationPort.class),json,access);
+        org.springframework.test.util.ReflectionTestUtils.setField(service,"uploadApproval",mock(com.ruanzhu.doorhandle.module.detection.service.DetectionUploadApproval.class));
         service.setOutbox(outbox);
         api=new DetectionExecutionApiImpl(tasks,service,access,users,audit,jdbc,json);api.verifySchema();
         jdbc.update("INSERT INTO model_management(model_id,model_name,version,model_path,status,validation_status) VALUES(12,'retry-fixture-model','v1','models/retry-fixture.onnx','READY','PASSED')");

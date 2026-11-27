@@ -20,6 +20,8 @@ public interface OssStorageService {
     void putObject(String objectKey, InputStream content, long contentLength, String contentType);
     /** Internal object keys only; returns bounded bytes, never follows a caller-provided URL. */
     default byte[] readObject(String objectKey,long maxBytes){throw new UnsupportedOperationException("Bounded OSS read unavailable");}
+    /** Checks the registered upload without downloading image contents. */
+    default long objectSize(String objectKey){throw new UnsupportedOperationException("OSS object inspection unavailable");}
     record PutReceipt(String etag,String versionId,String requestId) {}
     record ApprovedObject(String status,long bytes,String sha256,String contentType,String commandId,String fileId,
                           String declaredSha256,String etag,String versionId,String requestId) {}

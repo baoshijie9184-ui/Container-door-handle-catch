@@ -41,7 +41,7 @@ const routes = [
       {
         path: 'inspection/uploads/dispatch', name: 'awaitingDetectionDispatch',
         component: () => import('../views/FolderTaskBoard.vue'),
-        meta: { title:'待派检测的文件夹', requiresAuth:true, supervisorOnly:true, uploadScope:'team', awaitingDispatch:true }
+        meta: { title:'检测派单', requiresAuth:true, supervisorOnly:true, uploadScope:'team', awaitingDispatch:true }
       },
       {
         path: 'inspection/uploads/mine', name: 'myUploadRecords',
@@ -76,7 +76,7 @@ const routes = [
       {
         path: 'inspection/my-applications', name: 'myDetectionApplications',
         component: () => import('../views/inspection/MyDetectionApplications.vue'),
-        meta: { title: '图片上传与检测申请', requiresAuth: true }
+        meta: { title: '申请与结果记录', requiresAuth: true }
       },
       {
         path: 'inspection/historical-ledger', name: 'historicalDetectionLedger',

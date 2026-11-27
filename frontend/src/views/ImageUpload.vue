@@ -87,7 +87,7 @@
                 :disabled="uploadingToOss || metadataReading || !!metadataError || !!missingCaptureFields.length || uploadAttempted"
                 :loading="uploadingToOss" @click="handleUploadBatch">
                 <el-icon v-if="!uploadingToOss"><UploadFilled /></el-icon>
-                {{ uploadingToOss ? '正在上传原图…' : '上传原图并提交检测' }}
+                {{ uploadingToOss ? '正在上传原图…' : '上传原图' }}
               </el-button>
             </div>
             <Transition name="upload-feedback"><div v-if="uploadingTask" class="upload-progress-card">
@@ -208,10 +208,10 @@
                 @click="uploadStore.retryUploadConfirmation(task.taskId)">重试上传确认</el-button>
               <router-link
                 v-if="task.stage === 'uploaded' || task.stage === 'queued' || task.stage === 'detecting' || task.stage === 'completed'"
-                :to="assignedTrace(task.taskId)"
+                :to="task.stage === 'uploaded' ? {path:'/inspection/uploads/mine',query:{keyword:task.taskId}} : assignedTrace(task.taskId)"
                 class="upload-next-link"
               >
-                <el-icon aria-hidden="true"><Right /></el-icon>{{ task.stage === 'completed' ? '查看检测结果' : '查看检测进度' }}
+                <el-icon aria-hidden="true"><Right /></el-icon>{{ task.stage === 'uploaded' ? '查看批次状态' : task.stage === 'completed' ? '查看检测结果' : '查看检测进度' }}
               </router-link>
               <el-button link size="small" :loading="removeCacheBusy===task.taskId" :disabled="uploadingToOss || !!removeCacheBusy" @click="removeCachedUploadTask(task)">
                 <el-icon><Delete /></el-icon>清除本机缓存

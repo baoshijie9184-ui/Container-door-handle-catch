@@ -143,6 +143,9 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
     private DetectionUploadMetadataStore uploadMetadata;
 
     @org.springframework.beans.factory.annotation.Autowired
+    private com.ruanzhu.doorhandle.module.detection.service.DetectionUploadApproval uploadApproval;
+
+    @org.springframework.beans.factory.annotation.Autowired
     private DetectionTraceQuery traceQuery;
 
     @Value("${detection.max-images-per-batch:200}")
@@ -206,7 +209,8 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
     @CacheEvict(cacheNames = {"detection-task", "dashboard", "model"}, allEntries = true)
     @com.ruanzhu.doorhandle.contracts.agent.BusinessMutation(domain="DETECTION",action="createTask")
     public CreateDetectionTaskResponse createTask(CreateDetectionTaskRequest request) {
-        if ("OSS_FOLDER".equalsIgnoreCase(request.getTaskType())) throw new BusinessException(400,"请从文件夹派单入口创建");
+        String taskType=StringUtils.hasText(request.getTaskType())?request.getTaskType().toUpperCase(Locale.ROOT):"BATCH";
+        if (!Set.of("BATCH","SINGLE").contains(taskType)) throw new BusinessException(400,"请从图片上传或文件夹派单入口创建");
         if (!ossStorageService.isConfigured()) {
             throw new BusinessException("OSS 未配置，暂时无法创建云端检测任务");
         }
@@ -217,6 +221,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
             throw new BusinessException("请至少选择一张图片");
         }
         validateUploadFiles(request.getFiles());
+        if("SINGLE".equals(taskType) && request.getFiles().size()!=1)throw new BusinessException(400,"单图入口仅支持一张图片");
 
         ModelInfo modelInfo = resolveModelInfo(request.getModelId());
         String taskId = buildTaskId();
@@ -316,9 +321,11 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
 
         String uploadPrefix = task.getSourceOssPrefix();
         validateUploadFiles(request.getFiles());
+        var registered=readJsonList(task.getOriginalImageKeysJson());
         List<DetectionUploadUrlItem> uploadUrls = new ArrayList<>();
         for (DetectionUploadFileRequest file : request.getFiles()) {
             String objectKey = uploadPrefix + buildObjectName(file);
+            if(!registered.contains(objectKey))throw new BusinessException(409,"续传图片必须属于登记时的原图清单");
             URL putUrl = ossStorageService.generatePutUrl(
                     objectKey,
                     file.getContentType(),
@@ -342,9 +349,19 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
     @CacheEvict(cacheNames = {"detection-task", "dashboard", "model"}, allEntries = true)
     @com.ruanzhu.doorhandle.contracts.agent.BusinessMutation(domain="DETECTION",action="confirmUploaded")
     public DetectionTaskProgressResponse confirmUploaded(String taskId, DetectionTaskUploadedRequest request) {
-        DetectionTask task = getTask(taskId);
+        DetectionTask task = getTaskForSystemLocked(taskId);
         accessPolicy.assertCanMutate(task,SecurityContextHolder.getContext().getAuthentication());
         if ("OSS_FOLDER".equals(task.getTaskType())) throw new BusinessException(409, "请由受派员工从任务列表启动检测");
+        if (Set.of("BATCH","BATCH_DIRECT").contains(task.getTaskType())) {
+            if ("UPLOADED".equals(task.getStatus())) return buildProgressResponse(task,"批次已上传，请查看可用状态");
+            if (!"UPLOADING".equals(task.getStatus())) throw new BusinessException(409,"此批次不支持重新确认上传");
+            if(request==null || request.getUploadedFiles()==null || request.getUploadedFiles().isEmpty())throw new BusinessException(400,"上传文件不能为空");
+            var keys=validateUploadedKeys(task,request.getUploadedFiles());
+            boolean usable=uploadApproval.completeUpload(taskId,keys,maxImageBytes);
+            storeUploadMetadata(task);
+            task.setStatus("UPLOADED");task.setStage("UPLOADED");task.setFlowStatus("PENDING_DETECTION");
+            return buildProgressResponse(task,usable?"批次已上传，可用于检测派单":"批次已上传，请提交使用申请");
+        }
         if (!Set.of("UPLOADING", "FAILED").contains(task.getStatus())) {
             if (AFTER_UPLOAD.contains(task.getStatus())) storeUploadMetadata(task);
             return buildProgressResponse(task, "任务已进入检测阶段");
@@ -887,6 +904,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
     public DetectionTaskProgressResponse retryTask(String taskId) {
         DetectionTask task = getTaskForSystemLocked(taskId);
         accessPolicy.assertCanRetry(task,SecurityContextHolder.getContext().getAuthentication());
+        uploadApproval.requireExistingModelRun(taskId);
         validateRetryable(task);
         return retryPreparedTask(task,null,null);
     }
@@ -901,6 +919,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         var task=detectionTaskMapper.selectOne(query);
         if(task==null)throw new SecurityException("任务不存在或无访问权限");
         accessPolicy.assertCanRetry(task,actor);
+        uploadApproval.requireExistingModelRun(taskId);
         validateRetryable(task);
         return retryPreparedTask(task,actor,requestId);
     }

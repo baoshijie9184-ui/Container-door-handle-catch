@@ -45,11 +45,11 @@ class FolderTaskBoardTest {
         var board=new FolderTaskBoard(db,mock(OssPreviewStorage.class),mock(DetectionTaskServiceImpl.class),
                 access,users,mock(EmployeeAccountNumbers.class),mock(EmployeeNumberDirectory.class),
                 mock(AgentUserDirectory.class),mock(OssStorageService.class),mock(DetectionUploadMetadataStore.class),
-                mock(DetectionWorkUnitAudit.class),new ObjectMapper());
+                mock(DetectionWorkUnitAudit.class),mock(DetectionUploadApproval.class),new ObjectMapper());
 
         board.list("WAITING_CHECK",null,null,false,false,null,"verification",null,1,20);
         board.list(null,null,null,true,false,null,null,"verification",1,20);
-        board.uploads("team",null,null,null,false,1,20);
+        board.uploads("team",null,null,null,false,null,1,20);
 
         var counts=ArgumentCaptor.forClass(String.class);
         var rows=ArgumentCaptor.forClass(String.class);

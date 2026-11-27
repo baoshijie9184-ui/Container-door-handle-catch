@@ -42,6 +42,8 @@ public class DetectionCreationService implements DetectionCreationApi {
     private final BusinessUserDirectory users;private final OperationsAuditApi audit;private final OssStorageService oss;
     private final DetectionTaskMapper tasks;private final DetectionDispatchOutbox outbox;private final ObjectProvider<DetectionIdentityService> identities;
     private final DetectionUploadMetadataStore uploadMetadata;
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.ruanzhu.doorhandle.module.detection.service.DetectionUploadApproval uploadApproval;
     private final ExecutorService executor=Executors.newSingleThreadExecutor(r->{var t=new Thread(r,"approved-detection-creation");t.setDaemon(true);return t;});
     private final AtomicBoolean busy=new AtomicBoolean();
     private final ExecutorService reviewExecutor=Executors.newSingleThreadExecutor(r->{var t=new Thread(r,"detection-transfer-review");t.setDaemon(true);return t;});
@@ -83,6 +85,7 @@ public class DetectionCreationService implements DetectionCreationApi {
         if(request.fileIds().size()+request.businessImages().size()<1||request.fileIds().size()+request.businessImages().size()>maxImages)throw new IllegalArgumentException("请提供有效数量的会话图片或已关联业务原图");
         var all=new ArrayList<WorkspaceDetectionImagesApi.Image>();if(!request.fileIds().isEmpty())all.addAll(source.describe(actor,session,request.fileIds()));if(!request.businessImages().isEmpty())all.addAll(source.describeBusiness(actor,session,request.businessImages()));var files=List.copyOf(all);
         if(files.stream().map(WorkspaceDetectionImagesApi.Image::fileId).distinct().count()!=files.size())throw new IllegalArgumentException("图片编号不能重复");
+        requireDispatchedSources(files);
         if(files.size()>maxImages||files.stream().anyMatch(file->file.bytes()<1||file.bytes()>maxImageBytes))throw new IllegalArgumentException("图片数量或大小超过检测限制");
         var model=models.select(request.modelId());
         String version=resourceVersion(session,files,model,threshold,capture);
@@ -91,9 +94,14 @@ public class DetectionCreationService implements DetectionCreationApi {
     @Override public void assertReadable(AgentActor actor,Preview approved){current(actor);var source=images.getIfAvailable();if(source==null)throw new IllegalStateException("会话文件服务未启用");source.assertUnchanged(actor,approved.sessionId(),approved.images());}
     @Override public void revalidate(AgentActor actor,Preview approved){
         assertReadable(actor,approved);
+        requireDispatchedSources(approved.images());
         if(approved.images().isEmpty()||approved.images().size()>maxImages||approved.images().stream().anyMatch(file->file.bytes()<1||file.bytes()>maxImageBytes)||!models.select(approved.model().id()).equals(approved.model())||!resourceVersion(approved.sessionId(),approved.images(),approved.model(),approved.threshold(),approved.capture()).equals(approved.resourceVersion()))throw new DetectionExecutionApi.ResourceChanged();
     }
     private record LegacyImage(String fileId,String name,String contentType,long bytes,String sha256,String previewPath){}
+    private void requireDispatchedSources(List<WorkspaceDetectionImagesApi.Image> files){
+        files.stream().filter(file->file.origin()!=null).map(file->file.origin().taskId()).distinct()
+                .forEach(id->uploadApproval.requireExistingModelRun(id));
+    }
     private String resourceVersion(String session,List<WorkspaceDetectionImagesApi.Image> files,DetectionModelSelectionApi.Model model,BigDecimal threshold,Capture capture){
         // Old approved private-image commands retain their original resource digest across the DTO extension.
         Object source=files.stream().allMatch(file->file.origin()==null)?files.stream().map(file->new LegacyImage(file.fileId(),file.name(),file.contentType(),file.bytes(),file.sha256(),file.previewPath())).toList():files;

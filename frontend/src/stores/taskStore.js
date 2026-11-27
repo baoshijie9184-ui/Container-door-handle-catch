@@ -258,7 +258,7 @@ export const useTaskStore = defineStore('task', () => {
 
   const taskTagText = (task) => {
     const map = {
-      uploading: '上传中', uploaded: '待提交', queued: '已交给模型',
+      uploading: '上传中', uploaded: '已上传', queued: '已交给模型',
       detecting: '检测中', completed: '已完成', failed: '失败'
     }
     return map[task.stage] || '未知'

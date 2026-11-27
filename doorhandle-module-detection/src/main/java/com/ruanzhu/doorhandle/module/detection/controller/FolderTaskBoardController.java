@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.*;
 @RequiredArgsConstructor
 public class FolderTaskBoardController {
     private final FolderTaskBoard board;
+    private final com.ruanzhu.doorhandle.module.detection.service.DetectionUploadApproval approval;
     @GetMapping
     public Result<FolderTaskBoard.PageRows> list(@RequestParam(required=false) String phase,@RequestParam(required=false) String keyword,
             @RequestParam(required=false) String directory, @RequestParam(defaultValue="false") boolean inbox, @RequestParam(defaultValue="false") boolean uploadsOnly,
@@ -23,9 +24,21 @@ public class FolderTaskBoardController {
     }
     @GetMapping("/uploads")
     public Result<FolderTaskBoard.PageRows> uploads(@RequestParam(required=false) String scope, @RequestParam(required=false) String uploader, @RequestParam(defaultValue="false") boolean awaitingDispatch,
-            @RequestParam(required=false) String keyword, @RequestParam(required=false) String phase,
+            @RequestParam(required=false) String keyword, @RequestParam(required=false) String phase, @RequestParam(required=false) String approvalStatus,
             @RequestParam(defaultValue="1") @Min(1) int page, @RequestParam(defaultValue="20") @Min(1) @Max(100) int size) {
-        return Result.success(board.uploads(scope,uploader,keyword,phase,awaitingDispatch,page,size));
+        return Result.success(board.uploads(scope,uploader,keyword,phase,awaitingDispatch,approvalStatus,page,size));
+    }
+    @PostMapping("/uploads/{id}/submit")
+    public Result<?> submitUpload(@PathVariable String id, @RequestBody com.ruanzhu.doorhandle.module.detection.service.DetectionUploadApproval.Decision request) {
+        return Result.success(approval.submit(id,request));
+    }
+    @PostMapping("/uploads/{id}/approve")
+    public Result<?> approveUpload(@PathVariable String id, @RequestBody com.ruanzhu.doorhandle.module.detection.service.DetectionUploadApproval.Decision request) {
+        return Result.success(approval.approve(id,request));
+    }
+    @PostMapping("/uploads/{id}/reject")
+    public Result<?> rejectUpload(@PathVariable String id, @RequestBody com.ruanzhu.doorhandle.module.detection.service.DetectionUploadApproval.Decision request) {
+        return Result.success(approval.reject(id,request));
     }
     @GetMapping("/{id}/folder-metadata")
     public Result<java.util.Map<String,Object>> folderMetadata(@PathVariable String id) {

@@ -1,0 +1,23 @@
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const { importFrontendModule } = require('./helpers/project-source.cjs')
+
+test('批次可用状态和角色操作保持一致',async()=>{
+  const {availabilityLabel,uploadApprovalActions}=await importFrontendModule('src','utils','uploadAvailability.js')
+  const row={usable:false,uploadApprovalVersion:0,availabilityReason:'DRAFT'}
+  assert.equal(availabilityLabel(row),'不可使用（待提交申请）')
+  assert.deepEqual(uploadApprovalActions(row,{supervisor:false,ownUpload:true}),['submit'])
+  assert.deepEqual(uploadApprovalActions(row,{supervisor:false,ownUpload:false}),[])
+  assert.deepEqual(uploadApprovalActions(row,{supervisor:true,ownUpload:true}),[])
+  row.availabilityReason='PENDING'
+  assert.deepEqual(uploadApprovalActions(row,{supervisor:true}),['approve','reject'])
+  assert.deepEqual(uploadApprovalActions(row,{supervisor:false,ownUpload:true}),[])
+  for(const reason of ['UPLOAD_INCOMPLETE','DISPATCHED','INELIGIBLE']) {
+    row.availabilityReason=reason
+    assert.deepEqual(uploadApprovalActions(row,{supervisor:true,ownUpload:true}),[])
+    assert.deepEqual(uploadApprovalActions(row,{supervisor:false,ownUpload:true}),[])
+  }
+  assert.equal(availabilityLabel({usable:true}),'可使用')
+  assert.equal(availabilityLabel({usable:null}),'—')
+  assert.deepEqual(uploadApprovalActions({usable:null},{supervisor:true}),[])
+})

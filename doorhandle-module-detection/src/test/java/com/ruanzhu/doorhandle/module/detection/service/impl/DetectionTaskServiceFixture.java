@@ -67,6 +67,7 @@ final class DetectionTaskServiceFixture {
                 new ObjectMapper(),
                 new DetectionTaskAccessPolicy()
         );
+        ReflectionTestUtils.setField(service, "uploadApproval", Mockito.mock(com.ruanzhu.doorhandle.module.detection.service.DetectionUploadApproval.class));
         ReflectionTestUtils.setField(service, "maxImagesPerBatch", 200);
         ReflectionTestUtils.setField(service, "maxImageBytes", 10L * 1024L * 1024L);
         var assignmentUsers = Mockito.mock(com.ruanzhu.doorhandle.contracts.agent.AgentUserDirectory.class);

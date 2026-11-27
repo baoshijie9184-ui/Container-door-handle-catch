@@ -1,6 +1,6 @@
 <template>
   <section class="page-shell my-applications-page">
-    <PageHero title="图片上传与检测申请" icon="DocumentAdd" description="填写拟上传图片的批次数量、检测策略与说明，提交给企业主管审批派单；审批通过后可直接上传原图并跟进任务。">
+    <PageHero title="申请与结果记录" icon="DocumentAdd" description="图片批次从上传记录提交使用申请；在此提交检测结果并查看历史申请。">
       <template #actions>
         <router-link to="/upload" class="hero-upload-link">
           <el-button><AppIcon name="Upload" :size="16" />去上传图片</el-button>
@@ -10,85 +10,12 @@
     </PageHero>
 
     <div class="application-workspace">
-      <!-- 申请表单 -->
       <section class="form-panel application-form-card" aria-labelledby="apply-form-title">
         <div class="collection-heading">
-          <h2 id="apply-form-title"><AppIcon name="EditPen" :size="18" />发起上传与检测申请</h2>
-          <span>提交后将推送至主管审批中心</span>
+          <h2 id="apply-form-title">图片批次使用申请</h2>
+          <span>先上传图片，再从我的上传记录提交申请。主管批准后方可派单检测。</span>
         </div>
-
-        <el-form
-          ref="formRef"
-          :model="form"
-          :rules="rules"
-          label-position="top"
-          class="apply-form-body"
-          @submit.prevent="submitApplication"
-        >
-          <div class="apply-form-grid">
-            <el-form-item label="拟上传图片数量（张）" prop="imageCount">
-              <el-input-number
-                v-model="form.imageCount"
-                :min="1"
-                :max="5000"
-                :step="10"
-                controls-position="right"
-                style="width: 100%"
-              />
-              <p class="managed-field-help">单个申请工作单元支持 1–5000 张原图，请按本次拟上传文件夹实际规模填写。</p>
-            </el-form-item>
-
-            <el-form-item label="期望检测模型（选填）" prop="modelVersion">
-              <el-select
-                v-model="form.modelVersion"
-                clearable
-                filterable
-                placeholder="默认由主管派单时指定"
-                style="width: 100%"
-                :loading="modelsLoading"
-              >
-                <el-option
-                  v-for="m in modelOptions"
-                  :key="m.value"
-                  :label="m.label"
-                  :value="m.value"
-                />
-              </el-select>
-              <p class="managed-field-help">可优先指定目标检测模型版本，留空则由主管按产线策略分配。</p>
-            </el-form-item>
-          </div>
-
-          <el-form-item label="检测策略" prop="strategy">
-            <el-radio-group v-model="form.strategy">
-              <el-radio-button label="UNDETECTED_ONLY">仅检测未检原图（推荐）</el-radio-button>
-              <el-radio-button label="ALL">全量重新检测</el-radio-button>
-            </el-radio-group>
-          </el-form-item>
-
-          <el-form-item label="申请说明与批次备注" prop="remark">
-            <el-input
-              v-model="form.remark"
-              type="textarea"
-              :rows="3"
-              maxlength="1000"
-              show-word-limit
-              placeholder="请填写本次拟上传图片的港口/工单号/批次说明、采集设备及检测用途，方便主管快速审批…"
-            />
-          </el-form-item>
-
-          <el-alert v-if="submitError" :title="submitError" type="error" show-icon :closable="false" class="apply-alert" />
-          <el-alert v-if="submitSuccess" :title="submitSuccess" type="success" show-icon :closable="true" class="apply-alert" @close="submitSuccess = ''" />
-
-          <div class="apply-form-actions">
-            <span class="apply-form-hint">当前申请工号：<strong>{{ user.username || '—' }}</strong></span>
-            <div class="apply-form-btns">
-              <el-button :disabled="submitting" @click="resetForm">重置表单</el-button>
-              <el-button type="primary" native-type="submit" :loading="submitting">
-                <AppIcon v-if="!submitting" name="Promotion" :size="16" />提交上传与检测申请
-              </el-button>
-            </div>
-          </div>
-        </el-form>
+        <router-link to="/inspection/uploads/mine" class="hero-upload-link"><el-button type="primary">查看批次并提交申请</el-button></router-link>
       </section>
 
       <!-- 完成检测后提交检测元数据审批 -->
@@ -174,7 +101,7 @@
               :loading="loading"
               :error="error"
               empty-title="暂无申请记录"
-              empty-description="在上方填写表单提交后，即可在此实时跟踪主管审批与派单进度。"
+              empty-description="旧申请记录保留在此；新的图片使用申请请到我的上传记录查看。"
               @retry="loadApplications"
             />
           </template>
@@ -291,32 +218,6 @@ import { knownCount } from '@/utils/countPresentation'
 
 const user = useUserStore()
 const api = captureAccountRequest()
-
-const formRef = ref(null)
-const form = reactive({
-  imageCount: 50,
-  strategy: 'UNDETECTED_ONLY',
-  modelVersion: '',
-  remark: ''
-})
-const rules = {
-  imageCount: [
-    { required: true, message: '请输入拟上传图片数量', trigger: 'change' },
-    { type: 'number', min: 1, max: 5000, message: '图片数量须在 1 至 5000 之间', trigger: 'change' }
-  ],
-  remark: [
-    { required: true, message: '请简要填写本次上传批次说明或检测用途', trigger: 'blur' },
-    { min: 4, max: 1000, message: '说明内容需在 4–1000 字之间', trigger: 'blur' }
-  ]
-}
-
-const submitting = ref(false)
-const submitError = ref('')
-const submitSuccess = ref('')
-const currentRequestId = ref(crypto.randomUUID())
-
-const modelsLoading = ref(false)
-const modelOptions = ref([])
 
 const loading = ref(false)
 const error = ref('')
@@ -441,27 +342,6 @@ function statusPresentation(row) {
   return { badge: 'DRAFT', label: status || '处理中' }
 }
 
-async function loadModels() {
-  modelsLoading.value = true
-  try {
-    const res = await api.get('/api/models', { params: { page: 1, size: 50 } })
-    const list = res.data?.data?.records || res.data?.data || []
-    if (Array.isArray(list)) {
-      modelOptions.value = list
-        .filter(m => m && (m.version || m.modelName))
-        .map(m => {
-          const version = m.version || m.modelVersion || m.modelName
-          const label = m.modelName && m.modelName !== version ? `${m.modelName} (${version})` : version
-          return { value: String(version), label }
-        })
-    }
-  } catch {
-    // 选填项失败不阻塞申请
-  } finally {
-    modelsLoading.value = false
-  }
-}
-
 async function loadApplications() {
   loading.value = true
   error.value = ''
@@ -475,49 +355,6 @@ async function loadApplications() {
     error.value = e?.response?.data?.message || '我的申请记录读取失败，请点击刷新重试。'
   } finally {
     loading.value = false
-  }
-}
-
-function resetForm() {
-  form.imageCount = 50
-  form.strategy = 'UNDETECTED_ONLY'
-  form.modelVersion = ''
-  form.remark = ''
-  submitError.value = ''
-  currentRequestId.value = crypto.randomUUID()
-  formRef.value?.clearValidate()
-}
-
-async function submitApplication() {
-  submitError.value = ''
-  submitSuccess.value = ''
-  try {
-    await formRef.value?.validate()
-  } catch {
-    return
-  }
-  submitting.value = true
-  try {
-    const payload = {
-      requestId: currentRequestId.value,
-      imageCount: Number(form.imageCount),
-      strategy: form.strategy,
-      modelVersion: form.modelVersion?.trim() || null,
-      remark: form.remark.trim()
-    }
-    const res = await api.post('/api/detection/tasks/work-units/apply', payload)
-    if (res.data?.code !== 200) {
-      throw new Error(res.data?.message || '申请提交失败')
-    }
-    const created = res.data.data
-    submitSuccess.value = `申请已提交（编号 ${created?.workUnitId || '已生成'}），已推送至主管审批中心。`
-    ElMessage.success('上传与检测申请已提交')
-    resetForm()
-    await loadApplications()
-  } catch (e) {
-    submitError.value = e?.response?.data?.message || e?.message || '提交申请失败，请稍后重试。'
-  } finally {
-    submitting.value = false
   }
 }
 
@@ -553,7 +390,6 @@ async function confirmWithdraw() {
 }
 
 onMounted(() => {
-  loadModels()
   loadApplications()
   loadCompletedTasks()
 })

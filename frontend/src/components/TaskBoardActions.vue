@@ -3,8 +3,13 @@
     <template v-if="uploadsOnly">
       <router-link v-if="previewTaskId" :to="actionLink(previewTaskId, 'images')">查看原图</router-link>
       <el-button v-else link disabled>查看原图</el-button>
+      <el-button v-if="approvalActions.includes('submit')" size="small" type="primary" :disabled="busy" @click="emit('approval', { row, action: 'submit' })">
+        {{ row.uploadApprovalStatus === 'REJECTED' ? '重新提交申请' : '提交申请' }}
+      </el-button>
       <template v-if="supervisor">
-        <el-button v-if="!dispatchReason" size="small" :type="awaitingDispatch ? 'primary' : 'default'" @click="emit('dispatch', { upload: row })">
+        <el-button v-if="approvalActions.includes('approve')" size="small" type="primary" :disabled="busy" @click="emit('approval', { row, action: 'approve' })">批准使用</el-button>
+        <el-button v-if="approvalActions.includes('reject')" size="small" :disabled="busy" @click="emit('approval', { row, action: 'reject' })">退回</el-button>
+        <el-button v-if="canDispatchUpload" size="small" :type="awaitingDispatch ? 'primary' : 'default'" :disabled="busy" @click="emit('dispatch', { upload: row })">
           {{ applicationId ? '选用此批次' : '派发检测任务' }}
         </el-button>
         <router-link v-if="!awaitingDispatch && row.formalVerificationTaskId" :to="assignedTrace(row.formalVerificationTaskId)">查看已派任务</router-link>
@@ -18,7 +23,7 @@
         <router-link v-else-if="row.myDetectionTaskId && row.myDetectionStatus !== 'CANCELLED'" :to="assignedTrace(row.myDetectionTaskId)">
           {{ ['COMPLETED','PARTIAL_FAILED'].includes(row.myDetectionStatus) ? '查看检测结果' : '查看检测进度' }}
         </router-link>
-        <small v-else class="action-note">{{ row.myDetectionTaskId ? '检测任务已取消' : '未分派给我' }}</small>
+        <small v-else-if="row.myDetectionTaskId" class="action-note">检测任务已取消</small>
       </template>
     </template>
     <template v-else>
@@ -44,10 +49,6 @@
         </template>
         <router-link v-if="supervisor" :to="actionLink(row.taskId, 'assign')">{{ row.qualityAssignee ? '改派校验' : '分派校验任务' }}</router-link>
       </template>
-      <button v-if="taskList === 'detection' && !['SINGLE','OSS_FOLDER'].includes(row.taskType) && row.modelStatus !== 'UPLOADING' && ossFolder"
-        type="button" @click="emit('dispatch', { upload: row })">派发检测任务</button>
-      <button v-else-if="supervisor && !taskList && row.taskType !== 'SINGLE' && ossFolder" type="button"
-        @click="emit('dispatch', { prefix: row.prefix })">以此目录派单</button>
       <router-link :to="actionLink(row.taskId, 'trace')">任务详情</router-link>
     </template>
   </div>
@@ -62,17 +63,17 @@ const props = defineProps({
   row: { type: Object, required: true },
   actionLink: { type: Function, required: true },
   username: String,
-  taskList: String,
   previewTaskId: String,
   dispatchReason: String,
+  approvalActions: { type: Array, default: () => [] },
+  canDispatchUpload: Boolean,
   applicationId: String,
   supervisor: Boolean,
   uploadsOnly: Boolean,
   awaitingDispatch: Boolean,
   busy: Boolean
 })
-const emit = defineEmits(['start', 'assign', 'dispatch', 'recheck'])
-const ossFolder = computed(() => props.row.prefix?.startsWith('detection/') && props.row.prefix.endsWith('/'))
+const emit = defineEmits(['start', 'assign', 'dispatch', 'recheck', 'approval'])
 const canOperateQuality = computed(() => props.supervisor || (props.row.qualityMine == null
   ? Boolean(props.username && props.row.qualityAssignee === props.username) : Boolean(Number(props.row.qualityMine))))
 </script>
