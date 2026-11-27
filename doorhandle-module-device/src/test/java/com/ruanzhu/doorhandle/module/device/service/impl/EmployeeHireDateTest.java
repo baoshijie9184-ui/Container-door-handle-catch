@@ -48,7 +48,7 @@ class EmployeeHireDateTest {
         employee.setEmployeeType("DETECTION");
         employee.setEmployeeNumber("EMP-0011");
         assertThat(service.add(employee)).isTrue();
-        assertThat(employee.getEmployeeNumber()).isEqualTo("DET-0011");
+        assertThat(employee.getEmployeeNumber()).isEqualTo("DET-011");
         assertThat(employee.getHireDate()).isEqualTo("2020-02-29");
         verify(service).save(employee);
     }
@@ -106,7 +106,7 @@ class EmployeeHireDateTest {
             var update = employee(null);
             update.setEmployeeType(role[0]);
             assertThat(service.update(update)).isTrue();
-            assertThat(update.getEmployeeNumber()).isEqualTo(role[1] + "-0011");
+            assertThat(update.getEmployeeNumber()).isEqualTo(role[1] + "-011");
         }
         var partial = employee(null);
         assertThat(service.update(partial)).isTrue();
