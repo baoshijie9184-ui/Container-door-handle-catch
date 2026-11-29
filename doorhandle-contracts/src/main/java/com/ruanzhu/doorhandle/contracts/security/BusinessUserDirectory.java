@@ -3,6 +3,9 @@ package com.ruanzhu.doorhandle.contracts.security;
 /** 业务写操作重新核对账号；身份只能由服务端认证上下文传入。 */
 public interface BusinessUserDirectory {
     record Identity(long userId, String username, boolean supervisor) {}
+    /** Operation-time creator snapshot; names and numbers must never come from request data. */
+    record Creator(long userId, String username, boolean supervisor, String employeeNumber, String name) {}
+    default Creator lockAuthenticatedCreator() { throw new SecurityException("创建者身份确认未接入"); }
     /** The personnel directory owns the canonical employee number of an account. */
     default String employeeNumber(long userId) { throw new IllegalStateException("当前账号未接入人员名册"); }
     Identity current(long userId, String username);

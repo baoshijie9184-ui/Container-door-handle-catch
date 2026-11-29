@@ -38,6 +38,12 @@ CREATE TABLE employee (
     KEY `idx_employee_status` (`status`),
     KEY `idx_employee_type_status` (`employee_type`, `status`),
     KEY ix_employee_department_id (department_id),
+    created_by_user_id BIGINT NULL COMMENT '创建者稳定账号ID；历史未知为NULL',
+    created_by_username VARCHAR(50) COLLATE utf8mb4_unicode_ci NULL COMMENT '创建时登录名快照',
+    created_by_employee_number VARCHAR(50) COLLATE utf8mb4_unicode_ci NULL COMMENT '创建时工号快照',
+    created_by_name VARCHAR(50) COLLATE utf8mb4_unicode_ci NULL COMMENT '创建时姓名快照',
+    KEY ix_employee_creator(created_by_user_id),
+    CONSTRAINT ck_employee_creator CHECK ((created_by_user_id IS NULL AND created_by_username IS NULL AND created_by_employee_number IS NULL AND created_by_name IS NULL) OR (created_by_user_id IS NOT NULL AND created_by_user_id>0)),
     CONSTRAINT ck_employee_version CHECK(version>=0)
 ) ENGINE=InnoDB ROW_FORMAT=DYNAMIC DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 

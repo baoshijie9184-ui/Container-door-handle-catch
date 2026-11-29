@@ -43,6 +43,8 @@ public class EmployeeServiceImpl extends ServiceImpl<EmployeeMapper, Employee> i
 
     @Autowired
     private com.ruanzhu.doorhandle.contracts.organization.OrganizationDirectoryApi organization;
+    @Autowired
+    private com.ruanzhu.doorhandle.contracts.security.BusinessUserDirectory users;
     
     @Override
     public Page<Employee> findByPage(int page, int size, String name, String employeeNumber, String contact, 
@@ -111,6 +113,13 @@ public class EmployeeServiceImpl extends ServiceImpl<EmployeeMapper, Employee> i
     public boolean add(Employee employee) {
         validateHireDate(employee, null);
         employee.setEmployeeNumber(EmployeeNumbers.forNewStaff(employee.getEmployeeType(), employee.getEmployeeNumber()));
+        var creator=users.lockAuthenticatedCreator();
+        if(!creator.supervisor())throw new org.springframework.security.access.AccessDeniedException("仅主管可创建人员");
+        employee.setId(null);
+        employee.setCreatedByUserId(creator.userId());
+        employee.setCreatedByUsername(creator.username());
+        employee.setCreatedByEmployeeNumber(creator.employeeNumber());
+        employee.setCreatedByName(creator.name());
         employee.setVersion(0);
         normalizeDepartment(employee);
         // 设置创建时间和更新时间
@@ -137,6 +146,12 @@ public class EmployeeServiceImpl extends ServiceImpl<EmployeeMapper, Employee> i
         if (existing == null) {
             throw new com.ruanzhu.doorhandle.common.BusinessException(404, "员工不存在");
         }
+        // Preserve both storage and response values even for internal callers supplying forged fields.
+        employee.setCreatedByUserId(existing.getCreatedByUserId());
+        employee.setCreatedByUsername(existing.getCreatedByUsername());
+        employee.setCreatedByEmployeeNumber(existing.getCreatedByEmployeeNumber());
+        employee.setCreatedByName(existing.getCreatedByName());
+        employee.setCreatedTime(existing.getCreatedTime());
         validateHireDate(employee, existing.getHireDate());
         String position = employee.getEmployeeType() == null ? existing.getEmployeeType() : employee.getEmployeeType();
         String number = employee.getEmployeeNumber() == null ? existing.getEmployeeNumber() : employee.getEmployeeNumber();

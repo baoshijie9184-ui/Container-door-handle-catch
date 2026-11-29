@@ -5,6 +5,8 @@ import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.baomidou.mybatisplus.annotation.Version;
+import com.baomidou.mybatisplus.annotation.FieldStrategy;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Data;
 
 import java.time.LocalDateTime;
@@ -70,8 +72,26 @@ public class Employee {
     private String remark;
 
     /** 创建时间 */
-    @TableField("created_at")
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    @TableField(value = "created_at", updateStrategy = FieldStrategy.NEVER)
     private LocalDateTime createdTime;
+
+    /** Immutable creator identity and operation-time personnel snapshots. Historical unknowns stay null. */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    @TableField(value = "created_by_user_id", updateStrategy = FieldStrategy.NEVER)
+    private Long createdByUserId;
+
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    @TableField(value = "created_by_username", updateStrategy = FieldStrategy.NEVER)
+    private String createdByUsername;
+
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    @TableField(value = "created_by_employee_number", updateStrategy = FieldStrategy.NEVER)
+    private String createdByEmployeeNumber;
+
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    @TableField(value = "created_by_name", updateStrategy = FieldStrategy.NEVER)
+    private String createdByName;
 
     /** 更新时间 */
     @TableField("updated_at")

@@ -16,6 +16,9 @@ class EmployeeCreationPolicyTest {
     final EmployeeServiceImpl service = spy(new EmployeeServiceImpl());
 
     @BeforeEach void setup() {
+        var users=mock(com.ruanzhu.doorhandle.contracts.security.BusinessUserDirectory.class);
+        ReflectionTestUtils.setField(service,"users",users);
+        when(users.lockAuthenticatedCreator()).thenReturn(new com.ruanzhu.doorhandle.contracts.security.BusinessUserDirectory.Creator(19L,"SUP-001",true,"SUP-001","主管"));
         ReflectionTestUtils.setField(service,"employeeMapper",mapper);
         ReflectionTestUtils.setField(service,"organization",organization);
         when(organization.requireDepartment(any(),any())).thenReturn(new OrganizationDirectoryApi.DepartmentIdentity(1L,"Existing department"));

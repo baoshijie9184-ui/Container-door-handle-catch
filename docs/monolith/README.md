@@ -42,3 +42,7 @@
 已获准使用临时记录时，可用 `script/local/verify-personnel-workflow.cjs` 在 8080 实走三类人员创建、登录、个人资料申请、退回重提和主管通过。`personnel-workflow-fixture.py` 保留新鲜备份、限定临时身份并核对原资料。人员通过主管接口删除，已发生绑定的账号按不可变审计约束解绑停用，审核与操作记录保留，禁止绕过数据库触发器抹除身份历史。此范围仅更新界面时使用 `deploy-cdhc-8080.py --profile-workflow`，不重复执行数据库迁移。
 
 8080 网关通过 `deploy/higress/request-identity.yaml` 保留客户端业务 `X-Request-ID`，并关闭 UUID 中的追踪标记改写；追踪继续使用 OpenTelemetry。后端仍严格比较请求头与命令体编号并按当前身份鉴权。配置依据见 [Envoy 请求编号配置](https://www.envoyproxy.io/docs/envoy/v1.25.5/api-v3/extensions/filters/network/http_connection_manager/v3/http_connection_manager.proto)。账号启停等带命令编号的流程必须从 8080 验证，不能只通过容器内部地址验收。
+
+人员创建者写入 `employee.created_by_user_id`，同时保存创建时的登录名、姓名和工号快照。来源由后端受信会话和账号/人员锁确认，客户端不能填写或修改；后续编辑和个人资料审批保留这些字段，数据库触发器拒绝篡改。旧数据只从唯一的成功创建审计回填；旧版审计只记录账号 ID 时，不用今天的姓名或工号伪造历史快照。
+
+此增量使用 [迁移 017](../../sql/mysql/compact/017-employee-creator.sql)，不新增业务表。先运行 `script/local/check-employee-creator.py --prepare` 生成独立构建输入，跳测试构建 `work/employee-creator-8080/Dockerfile.backend` 的 `runtime` 和 `compile-check`，固定提交后运行该脚本验证真实 MySQL 迁移、幂等、防篡改、创建身份及资料审批回归。`deploy-cdhc-8080.py --employee-creator` 消费该轮证据并备份/迁移本机主库，只更新本轮变动镜像。`verify-employee-creator.py` 从 8080 验证三类临时人员的创建者、防伪造及员工越权拒绝，最后删除所建人员并核对原数据；需要已获准使用临时人员资料。失败时保留本轮 `work/employee-creator-8080` 的恢复输入，在同一业务库前向修复，不以旧快照覆盖新写入。

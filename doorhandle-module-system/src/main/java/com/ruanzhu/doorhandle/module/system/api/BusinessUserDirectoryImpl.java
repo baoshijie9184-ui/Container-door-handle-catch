@@ -20,6 +20,15 @@ public class BusinessUserDirectoryImpl implements BusinessUserDirectory,com.ruan
         }catch(org.springframework.security.core.AuthenticationException denied){throw new SecurityException("当前账号不具备业务操作资格",denied);}
     }
     @Override public String employeeNumber(long userId) { return eligibility.employeeNumber(userId); }
+    @Override
+    @org.springframework.transaction.annotation.Transactional(propagation=org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public Creator lockAuthenticatedCreator() {
+        var actor=authenticated();
+        try { return eligibility.lockCreator(actor.userId(),actor.username()); }
+        catch(org.springframework.security.core.AuthenticationException denied) {
+            throw new SecurityException("创建者账号或岗位已失效",denied);
+        }
+    }
     @Override public Identity authenticated() {
         var authentication=org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
         if(authentication==null || !authentication.isAuthenticated()

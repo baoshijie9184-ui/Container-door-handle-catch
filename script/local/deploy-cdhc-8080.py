@@ -22,8 +22,9 @@ three_digits = '--three-digits' in sys.argv
 personnel = '--personnel' in sys.argv
 profile_approval = '--profile-approval' in sys.argv
 profile_workflow = '--profile-workflow' in sys.argv
-assert sum((personnel,three_digits,profile_approval,profile_workflow))<=1, 'Choose one deployment scope'
-here = root / ('work/personnel-workflow-8080' if profile_workflow else 'work/personal-profile-8080' if profile_approval else 'work/personnel-management-8080' if personnel else 'work/employee-three-digit-8080' if three_digits else 'work/oss-cdhc-8080')
+employee_creator = '--employee-creator' in sys.argv
+assert sum((personnel,three_digits,profile_approval,profile_workflow,employee_creator))<=1, 'Choose one deployment scope'
+here = root / ('work/employee-creator-8080' if employee_creator else 'work/personnel-workflow-8080' if profile_workflow else 'work/personal-profile-8080' if profile_approval else 'work/personnel-management-8080' if personnel else 'work/employee-three-digit-8080' if three_digits else 'work/oss-cdhc-8080')
 private = here / 'private'
 compose = root / 'work/higress-otel/compose'
 schema = 'doorhandle_compact_candidate_340e254220'
@@ -97,12 +98,15 @@ def main():
  assert prior[layout].count('detection/图片上传/'.encode())==2 or prior[layout].count(b'CDHC/')==2
  desired[layout]=prior[layout].replace('detection/图片上传/'.encode(),b'CDHC/')
  snapshot=backup()
- if profile_approval:
-  migration=root/'sql/mysql/compact/016-personal-profile-approval.sql'
+ if profile_approval or employee_creator:
+  migration=root/('sql/mysql/compact/017-employee-creator.sql' if employee_creator else 'sql/mysql/compact/016-personal-profile-approval.sql')
   verified=json.loads((here/'mysql-verification.json').read_text())
   assert verified['passed'] and verified['revision']==revision and verified['migrationSha256']==hashlib.sha256(migration.read_bytes()).hexdigest()
   subprocess.run(['docker','exec','-i',mysql,'sh','-c','MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql --protocol=socket -uroot -BN --default-character-set=utf8mb4 "$1"','mysql-cli',schema],cwd=root,input=migration.read_bytes(),check=True)
   assert sql("SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='workflow_instance' AND COLUMN_NAME='profile_pending_employee'")=='1'
+  if employee_creator:
+   assert sql("SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='employee' AND COLUMN_NAME IN ('created_by_user_id','created_by_username','created_by_employee_number','created_by_name')")=='4'
+   assert sql("SELECT COUNT(*) FROM information_schema.triggers WHERE trigger_schema=DATABASE() AND trigger_name='compact_employee_creator_immutable'")=='1'
   snapshot['migrationSha256']=hashlib.sha256(migration.read_bytes()).hexdigest()
  elif not personnel and not profile_workflow:
   migration=root/'sql/mysql/compact'/('013-three-digit-employee-numbers.sql' if three_digits else '012-detection-employee-numbers.sql')
@@ -140,7 +144,7 @@ def main():
    for path,data in prior.items(): replace(path,data)
   (here/'deployment-failure.json').write_text(json.dumps({'revision':revision,'writerStartAttempted':started,'backup':snapshot,'recovery':'forward-fix-on-same-database'},indent=2))
   raise
- receipt={'revision':revision,'status':'healthy','site':'http://127.0.0.1:8080','images':candidate,'priorImages':old,'backup':snapshot,'schemaChanged':profile_approval,'historicalKeysPreserved':True}
+ receipt={'revision':revision,'status':'healthy','site':'http://127.0.0.1:8080','images':candidate,'priorImages':old,'backup':snapshot,'schemaChanged':profile_approval or employee_creator,'historicalKeysPreserved':True}
  (here/'deployment.json').write_text(json.dumps(receipt,indent=2)+'\n');print(json.dumps(receipt))
 
 if __name__=='__main__': main()

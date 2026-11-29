@@ -29,6 +29,13 @@ public class LoginEligibilityService {
     }
     /** Account writes use this before locking their session row, matching account-access changes. */
     public Eligible lockCurrent(long id,String username){return requireCurrent(id,username,true);}
+    public com.ruanzhu.doorhandle.contracts.security.BusinessUserDirectory.Creator lockCreator(long id,String username){
+        var current=lockCurrent(id,username);
+        var employee=current.employeeId()==null?null:boundEmployee(id,true);
+        return new com.ruanzhu.doorhandle.contracts.security.BusinessUserDirectory.Creator(
+                current.user().getId(),current.user().getUsername(),"SUPERVISOR".equals(current.role()),
+                employee==null?null:employee.employeeNumber(),employee==null?null:employee.name());
+    }
     private Eligible requireCurrent(long id,String username,boolean lock){
         var user=lock?users.selectOne(new LambdaQueryWrapper<User>().eq(User::getId,id).last("FOR UPDATE")):users.selectById(id);
         if(user==null||!Objects.equals(username,user.getUsername())||!Boolean.TRUE.equals(user.getEnabled()))denied();
