@@ -30,6 +30,10 @@ CDHC/
 
 本机执行 `script/local/check-cdhc-number-migration.py --three-digits` 验证迁移，使用 `script/local/deploy-cdhc-8080.py --three-digits` 消费本轮制品部署。回执目录为 `work/employee-three-digit-8080/`，失败仍按同库前向恢复。浏览器验收通过 `DOORHANDLE_ACCEPTANCE_DIR=work/employee-three-digit-8080` 选择新回执目录。
 
+2026-11-29 继续统一其余 19 个六位或特殊工号。迁移 `014-complete-three-digit-employee-numbers.sql` 使用显式人员 ID 映射为三位序号，例如陈静 `DET-202602 → DET-074`、林涛 `EMP-202601 → EMP-073`，原岗位前缀保持不变。同步 8 个已绑定登录账号，密码不变。既有三位工号保持原值。为保证旧任务可查，兼容迁移 012 前四个检测账号的旧 `EMP-` 名称；任务稳定用户 ID 必须一致，存在冲突或身份绑定证书时拒绝直接迁移。旧工单中按登录名记录的申请人与执行人同步更名，数字用户 ID 保留。
+
+该轮只迁移本机数据，不更换应用镜像。先将固定提交写入 `work/employee-numbers-complete-8080/revision`，运行 `script/local/check-cdhc-number-migration.py --complete` 完成隔离库的全列保全、重复执行与冲突拒绝检查，再以标准输入提供现有员工密码并运行 `script/local/complete-employee-numbers.py`。该工具保全新鲜备份，核对账号、员工、原密码及业务关联，并逐一验证 8 个新工号登录、历史任务、个人工单、权限及旧 OSS 图片读取。回执与旧新工号对照保留在同轮目录；失败走同库前向修复。不可变报告、审计内容和历史 OSS 元数据继续保留发生时的工号，不改写当时的事实。
+
 ## 本机部署与恢复
 
 后端 `ALIYUN_OSS_WRITEPREFIX` 和 Worker `DETECTION_OSS_WRITE_PREFIX` 均设为 `CDHC/`，OSS 身份必须有该目录的写权限。已有待完成的旧上传应在切换前处理完毕；已完成的历史对象继续只读。新任务即使配置本机结果卷，也必须写入 OSS；结果卷仅兼容旧事件和旧记录。
