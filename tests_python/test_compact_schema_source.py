@@ -352,7 +352,7 @@ def test_migration_target_compilation_refuses_changed_before_or_after_timing(mon
 
 def test_generated_cli_schema_keeps_trigger_bodies_and_restores_statement_separator():
     sql, catalog = builder.compile_schema()
-    assert {guard['name'] for guard in catalog['triggers']} == set(builder.RUNTIME_GUARDS) | set(builder.IDENTITY_GUARDS) | set(builder.QUOTA_GUARDS) | set(builder.AUDIT_GUARDS) | set(builder.WORKFLOW_GUARDS) | set(builder.LEGACY_CLOCK_GUARDS)
+    assert {guard['name'] for guard in catalog['triggers']} == set(builder.RUNTIME_GUARDS) | set(builder.IDENTITY_GUARDS) | set(builder.EMPLOYEE_CREATOR_GUARDS) | set(builder.QUOTA_GUARDS) | set(builder.AUDIT_GUARDS) | set(builder.WORKFLOW_GUARDS) | set(builder.LEGACY_CLOCK_GUARDS)
     assert {guard['name']: guard['event'] for guard in catalog['triggers'] if guard['timing'] == 'AFTER'} == builder.AFTER_GUARDS
     assert 'DELIMITER $$\n' in sql
     assert 'END$$\nDELIMITER ;' in sql
@@ -709,3 +709,15 @@ def test_terminal_report_orphan_projection_keeps_the_same_owner_and_complete_rec
         assert 'NOT(BINARY t.legacy_key' in check and 'NOT(BINARY t.payload_json' in check
         assert "source_report.id IS NULL AND (q.id IS NOT NULL OR NOT(BINARY e.delivery_status<=>BINARY 'DELIVERED'))" in sql
         assert 'q.id IS NULL OR NOT(q.id<=>source_report.id)' in sql
+
+
+def test_employee_creator_guard_is_registered_and_matches_incremental_migration():
+    sql, catalog = builder.compile_schema()
+    guard = next(item for item in catalog['triggers'] if item['name'] == 'compact_employee_creator_immutable')
+    assert (guard['table'], guard['timing'], guard['event']) == ('employee', 'BEFORE', 'UPDATE')
+    baseline = (ROOT / 'sql/mysql/compact/baseline/36-employee-creator-guards.sql').read_text()
+    migration = (ROOT / 'sql/mysql/compact/017-employee-creator.sql').read_text()
+    declaration = baseline[baseline.index('CREATE TRIGGER'):].strip()
+    assert declaration in migration
+    for name in ('created_by_user_id', 'created_by_username', 'created_by_employee_number', 'created_by_name'):
+        assert name in catalog['tables']['employee']['columns']

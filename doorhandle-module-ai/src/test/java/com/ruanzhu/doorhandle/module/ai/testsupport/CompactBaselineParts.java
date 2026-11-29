@@ -13,7 +13,7 @@ import org.springframework.jdbc.datasource.init.ScriptUtils;
 public final class CompactBaselineParts {
     private CompactBaselineParts() {}
     public static List<String> all(){return List.of("10-core.sql","20-content.sql","25-agent.sql","30-operations.sql",
-        "35-runtime-guards.sql","36-identity-guards.sql","37-audit-guards.sql","38-quota-guards.sql","39-workflow-guards.sql",
+        "35-runtime-guards.sql","36-identity-guards.sql","36-employee-creator-guards.sql","37-audit-guards.sql","38-quota-guards.sql","39-workflow-guards.sql",
         "35-legacy-clock-content-asset.sql","35-legacy-clock-content-revision.sql","35-legacy-clock-content-link.sql",
         "35-legacy-clock-agent-run.sql","35-legacy-clock-agent-connector.sql","35-legacy-clock-runtime-state.sql",
         "35-legacy-clock-workflow-instance.sql","35-legacy-clock-audit-event.sql","35-legacy-clock-parent-model-management.sql",

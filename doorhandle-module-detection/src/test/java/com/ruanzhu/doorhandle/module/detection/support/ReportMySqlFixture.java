@@ -30,7 +30,7 @@ public final class ReportMySqlFixture implements AutoCloseable {
             ownsEmptySchema=true;
         } catch(Exception error) {throw new IllegalStateException("Cannot admit the isolated ECS report fixture",error);}
         try {
-            for(String part:new String[]{"10-core.sql","20-content.sql","25-agent.sql","30-operations.sql","35-runtime-guards.sql","36-identity-guards.sql","37-audit-guards.sql","38-quota-guards.sql","39-workflow-guards.sql","40-relations.sql"})
+            for(String part:new String[]{"10-core.sql","20-content.sql","25-agent.sql","30-operations.sql","35-runtime-guards.sql","36-identity-guards.sql","36-employee-creator-guards.sql","37-audit-guards.sql","38-quota-guards.sql","39-workflow-guards.sql","40-relations.sql"})
                 install(Path.of("../sql/mysql/compact/baseline",part),part.endsWith("-guards.sql")?"$$":";");
             FixtureSourceSnapshot.installLegacyClockGuards(new JdbcTemplate(source),Path.of("../sql/mysql/compact/baseline"));
         } catch(Exception error) {close();throw new IllegalStateException("Cannot create report compact-schema fixture",error);}

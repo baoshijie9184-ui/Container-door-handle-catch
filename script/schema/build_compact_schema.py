@@ -16,11 +16,12 @@ import re
 
 ROOT = Path(__file__).resolve().parents[2]
 PARTS = ('10-core.sql', '20-content.sql', '25-agent.sql', '30-operations.sql',
-         '35-runtime-guards.sql', '36-identity-guards.sql', '37-audit-guards.sql', '38-quota-guards.sql', '39-workflow-guards.sql', '40-relations.sql')
+         '35-runtime-guards.sql', '36-identity-guards.sql', '36-employee-creator-guards.sql', '37-audit-guards.sql', '38-quota-guards.sql', '39-workflow-guards.sql', '40-relations.sql')
 RUNTIME_GUARDS = {'compact_runtime_protect_delete': 'DELETE',
                   'compact_runtime_protect_update': 'UPDATE'}
 IDENTITY_GUARDS = {'compact_identity_protect_delete': 'DELETE',
                    'compact_identity_protect_update': 'UPDATE'}
+EMPLOYEE_CREATOR_GUARDS = {'compact_employee_creator_immutable': 'UPDATE'}
 QUOTA_GUARDS = {'compact_quota_history_protect_delete': 'DELETE',
                 'compact_quota_history_protect_update': 'UPDATE'}
 AUDIT_GUARDS = {'compact_audit_model_reference_insert': 'INSERT',
@@ -31,6 +32,7 @@ WORKFLOW_GUARDS = {'compact_workflow_chat_reference_insert': 'INSERT',
                    'compact_workflow_identity_receipt_delete': 'DELETE'}
 GUARD_RESOURCES = {'35-runtime-guards.sql': ('runtime_state', RUNTIME_GUARDS),
                    '36-identity-guards.sql': ('users', IDENTITY_GUARDS),
+                   '36-employee-creator-guards.sql': ('employee', EMPLOYEE_CREATOR_GUARDS),
                    '37-audit-guards.sql': ('audit_event', AUDIT_GUARDS),
                    '38-quota-guards.sql': ('llm_quota', QUOTA_GUARDS),
                    '39-workflow-guards.sql': ('workflow_instance', WORKFLOW_GUARDS)}

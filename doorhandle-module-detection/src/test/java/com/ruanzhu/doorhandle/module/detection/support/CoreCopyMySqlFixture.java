@@ -44,7 +44,7 @@ public final class CoreCopyMySqlFixture implements AutoCloseable {
         try {
             String sourceResource=observedCoreSource?"compact/core-observed-source-evidence.sql":"compact/core-source-evidence.sql";
             install(source,new ClassPathResource(sourceResource).getContentAsString(StandardCharsets.UTF_8),";",sourceTables);
-            for(String part:new String[]{"10-core.sql","20-content.sql","25-agent.sql","30-operations.sql","35-runtime-guards.sql","36-identity-guards.sql","37-audit-guards.sql","38-quota-guards.sql","39-workflow-guards.sql"})
+            for(String part:new String[]{"10-core.sql","20-content.sql","25-agent.sql","30-operations.sql","35-runtime-guards.sql","36-identity-guards.sql","36-employee-creator-guards.sql","37-audit-guards.sql","38-quota-guards.sql","39-workflow-guards.sql"})
                 install(target,Files.readString(Path.of("../sql/mysql/compact/baseline",part)),part.endsWith("-guards.sql")?"$$":";",targetTables);
             for(String table:sourceTables)new JdbcTemplate(target).queryForObject("SELECT COUNT(*) FROM `"+sourceName+"`.`"+table+"`",Long.class);
             FixtureSourceSnapshot.installLegacyClockGuards(target(),Path.of("../sql/mysql/compact/baseline"));

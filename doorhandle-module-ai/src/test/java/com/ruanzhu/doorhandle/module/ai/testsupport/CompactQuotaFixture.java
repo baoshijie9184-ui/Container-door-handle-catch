@@ -37,7 +37,7 @@ public final class CompactQuotaFixture implements AutoCloseable {
                 if(!match.find())throw new IllegalStateException("Actual quota relation is missing: "+name);
                 execute(match.group(),";");
             }
-            for(String name:List.of("35-runtime-guards.sql","36-identity-guards.sql","37-audit-guards.sql","38-quota-guards.sql","39-workflow-guards.sql"))
+            for(String name:List.of("35-runtime-guards.sql","36-identity-guards.sql","36-employee-creator-guards.sql","37-audit-guards.sql","38-quota-guards.sql","39-workflow-guards.sql"))
                 execute(Files.readString(Path.of("../sql/mysql/compact/baseline",name)),"$$");
         } catch(Exception error) {
             try {close();} catch(RuntimeException cleanup) {error.addSuppressed(cleanup);}

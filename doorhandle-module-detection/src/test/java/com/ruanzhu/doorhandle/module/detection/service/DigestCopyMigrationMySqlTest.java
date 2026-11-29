@@ -47,7 +47,7 @@ class DigestCopyMigrationMySqlTest {
         source=fixture.source();target=fixture.target();
         fixture.executeSource(Files.readString(Path.of("../sql/mysql/migration-V65-quality-digests.sql")));
         for(String name:List.of("10-core.sql","20-content.sql","25-agent.sql","30-operations.sql","35-runtime-guards.sql",
-                "36-identity-guards.sql","37-audit-guards.sql","38-quota-guards.sql","39-workflow-guards.sql","40-relations.sql")) {
+                "36-identity-guards.sql","36-employee-creator-guards.sql","37-audit-guards.sql","38-quota-guards.sql","39-workflow-guards.sql","40-relations.sql")) {
             byte[] sql=Files.readAllBytes(Path.of("../sql/mysql/compact/baseline",name));
             try(var connection=fixture.targetDataSource().getConnection()) {
                 ScriptUtils.executeSqlScript(connection,new EncodedResource(new ByteArrayResource(sql),StandardCharsets.UTF_8),
