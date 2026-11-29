@@ -103,11 +103,15 @@ def main():
             accounts.request(employee, "/api/chat-assistant/sessions")
             units = accounts.request(employee, "/api/detection/tasks/work-units/mine")
             assert set(row["workUnits"]).issubset({item["workUnitId"] for item in units})
+            completed = 0
             for task in row["taskIds"]:
-                accounts.request(employee, "/api/detection/tasks/" + task + "/result")
+                progress = accounts.request(employee, "/api/detection/tasks/" + task)
+                if progress["status"] in ("COMPLETED", "PARTIAL_FAILED"):
+                    accounts.request(employee, "/api/detection/tasks/" + task + "/result")
+                    completed += 1
             receipt["accounts"].append({"username": row["newNumber"], "userId": row["userId"], "loginPassed": True,
                                         "supervisorAccessDenied": True, "historicalTasksReadable": len(row["taskIds"]),
-                                        "historicalWorkUnitsReadable": len(row["workUnits"])})
+                                        "historicalResultsReadable": completed, "historicalWorkUnitsReadable": len(row["workUnits"])})
             accounts.save(HERE / "business-receipt.json", receipt)
             print(f"Verified {row['newNumber']}: {len(row['taskIds'])} tasks, {len(row['workUnits'])} work units", flush=True)
         finally:

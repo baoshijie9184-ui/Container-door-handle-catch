@@ -154,7 +154,9 @@ SET t.rework_identity_name=IF(BINARY t.rework_identity_name=BINARY n.old_name,n.
     t.rework_operator=n.new_name,t.updated_at=t.updated_at;
 UPDATE detection_task t JOIN short_account_alias n ON t.assigned_by_user_id=n.id AND BINARY t.assigned_by_identity_name=BINARY n.old_name
 SET t.assigned_by_identity_name=n.new_name,t.updated_at=t.updated_at;
-UPDATE detection_work_unit w JOIN short_account_alias n ON w.assignee_user_id=CAST(n.id AS CHAR) AND BINARY w.assigned_user_name=BINARY n.old_name
+UPDATE detection_work_unit w JOIN short_account_alias n
+ ON (w.assignee_user_id=CAST(n.id AS CHAR) OR (w.strategy<>'OSS_FOLDER' AND BINARY w.assignee_user_id=BINARY n.old_name))
+ AND BINARY w.assigned_user_name=BINARY n.old_name
 SET w.assigned_user_name=n.new_name,w.updated_at=w.updated_at;
 -- Some historical folder applicants also contain names. Match exact aliases;
 -- numeric user IDs in current folder records remain unchanged.
