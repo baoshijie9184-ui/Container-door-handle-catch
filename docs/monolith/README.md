@@ -1,6 +1,6 @@
 # 单体开发
 
-当前开发主线是 `java-cloud`。先完成单体的 29 表迁移、真实 Redis 和业务整合，再统一验收；微服务方案不进入本轮实现。通用约定见 [开发总规则](../开发规则.md)。
+当前开发主线是 `java-cloud`，直接在此分支维护本机 8080 主站。主站已经使用 29 表业务库与项目独立 Redis；后续变更继续按固定提交验收。微服务方案不进入本轮实现。通用约定见 [开发总规则](../开发规则.md)。
 
 ## 代码放在哪里
 
@@ -18,6 +18,7 @@
 
 - Windows 本地仅编辑、编译和打包，可编译测试源码但不运行测试或启动业务。Java 从仓库根目录使用 `mvn -DskipTests=true clean package`。
 - 本轮在用户自己的 Ubuntu 上直接使用 `java-cloud` 和服务器 Docker，按 [单机部署方案](服务器单机部署方案.md) 构建和部署。数据迁移用项目专属 MySQL，业务 Redis 也使用项目独立容器。
+- 8080 是当前唯一业务主站，正式使用的数据库为 `doorhandle_compact_candidate_340e254220`。名称中的 `candidate` 是初次迁移时保留的命名；应以运行中后端和 Worker 的连接、实际数据库会话及发布回执识别业务库。其余 `restore`、`migration_verify` 库保留为历史恢复或验证资料，不同步日常业务修改。详见 [当前主站与数据目标](服务器单机部署方案.md#当前主站与数据目标)。
 - 服务器拓扑、环境隔离和发布顺序见 [服务器单机 Docker 部署方案](服务器单机部署方案.md)。镜像构建和挂载见 [单体 Docker 部署](docker-monolith-deployment.md)，从项目根目录使用 `compose.monolith.yml` 并按需叠加 [Compose 配置](../../deploy/compose/)。
 - 显式配置数据库地址、账号及密码，不回退本机 root 连接。宿主机的 `DOORHANDLE_ENV_FILE` 与容器内 Java 的 `DOORHANDLE_JAVA_ENV_FILE` 不是同一个入口。私有文件不写入 Git。
 
