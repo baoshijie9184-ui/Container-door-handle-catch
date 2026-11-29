@@ -8,6 +8,8 @@ BEGIN
     SELECT CHECK_CLAUSE INTO existing_kind FROM information_schema.CHECK_CONSTRAINTS
       WHERE CONSTRAINT_SCHEMA=DATABASE() AND CONSTRAINT_NAME='ck_workflow_kind';
     IF existing_kind IS NULL THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='workflow kind contract is missing'; END IF;
+    -- INFORMATION_SCHEMA can escape quotes in CHECK_CLAUSE even though PREPARE needs SQL literals.
+    SET existing_kind=REPLACE(existing_kind,CONCAT(CHAR(92),CHAR(39)),CHAR(39));
     IF LOCATE('EMPLOYEE_PROFILE_CHANGE',existing_kind)=0 THEN
         SET @profile_kind_sql=CONCAT('ALTER TABLE workflow_instance DROP CHECK ck_workflow_kind, ADD CONSTRAINT ck_workflow_kind CHECK (',existing_kind,' OR kind=''EMPLOYEE_PROFILE_CHANGE'')');
         PREPARE profile_kind_statement FROM @profile_kind_sql;
