@@ -39,7 +39,8 @@ async function run(){
   for(const [label,prefix] of [['门把手检测人员','DET'],['门把手图片采集人员','COL'],['设备维护人员','MNT']]){
    await type.locator('.el-select__wrapper').click();
    const options=sup.page.locator('.el-select-dropdown:visible .el-select-dropdown__item');
-   assert.deepEqual(await options.allTextContents(),['门把手检测人员','门把手图片采集人员','设备维护人员']);
+   await options.first().waitFor({state:'visible'});
+   assert.deepEqual((await options.allTextContents()).map(text=>text.trim()),['门把手检测人员','门把手图片采集人员','设备维护人员']);
    await options.filter({hasText:label}).click();
    await serial.fill('091');
    assert.equal(await sup.page.locator('.el-input-group__prepend').innerText(),prefix+'-');
