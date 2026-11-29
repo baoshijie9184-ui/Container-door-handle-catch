@@ -7,6 +7,10 @@ services:
     environment:
       GATEWAY_AUTO_HTTPS_ENABLED: "false"
     ports: !reset []
+  mcp-egress:
+    # The local host proxy admits only the application bridge subnet. Only Squid joins
+    # that bridge; account-owned Fetch containers remain on mcp-exec (internal=true).
+    networks: !override [mcp-exec, doorhandle-network]
   backend:
     environment:
       AGENT_MCP_EXECUTION_RECEIPTS_ENABLED: "true"

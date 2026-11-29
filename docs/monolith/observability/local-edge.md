@@ -39,6 +39,8 @@ Nginx 是本机唯一业务入口，绑定 `127.0.0.1:8080`，托管 Vue 和 `/a
 
 本机现有模型出口通过 `AI_GATEWAY_MODEL_PROXY_URL` 传入 Higress，限制为不带凭据的固定 HTTP CONNECT 代理 IP。三个模型集群先建立并验证供应商的 TLS，再通过仅监听容器回环地址的 TCP 隧道发送 CONNECT；MCP、业务和遥测流量不走该模型代理。实现依据 [Envoy TCP over HTTP CONNECT](https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/http/upgrades#tunneling-tcp-over-http)。当前 Higress 内 Envoy 为 1.36.12，但未编入 `http_11_proxy` transport 扩展，因此使用内置的 TCP proxy 隧道。
 
+本机出口代理只接收应用桥接子网的连接，所以 local overlay 将 Squid 接入该网段。Fetch 执行容器仍只连接 `internal=true` 的 `mcp-exec` 网络，不能直接出网；Squid 在交给上级代理前拒绝私网、云元数据和本机地址。模型隧道只监听容器内 `127.0.0.1:28443–28445`，避开 Higress 自带控制服务的端口。
+
 本机公网连接需要现有网络代理时，`MCP_EGRESS_PARENT_PROXY_URL` 为 Squid 配置固定父代理，客户端仍须经过 Squid 的公开地址、端口及本机地址限制，工具容器不能直连父代理或公网。禁止目标还包含本机 IPv4 地址与观测到的公网出口地址。
 
 `verify-private-ai-gateway.cjs` 从 8080 登录 SUP-001 和 DET-001，使用真实账号接口安装或迁移、核验并启用 Fetch；主管通过 Vue、张三通过 React 各完成实际模型与 MCP 调用，核对跨账号拒绝，随后归档本轮对话，保留安装与审计。`readback-private-ai-gateway.py` 关联数据库执行回执、网关成功路由、Langfuse 和 Prometheus。已有其他账号安装不批量迁移。

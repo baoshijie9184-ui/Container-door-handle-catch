@@ -77,7 +77,8 @@ def configure(root, env):
             # Higress bundles TCP proxy tunneling, but not the http_11_proxy transport socket.
             # Encrypt to the real provider before a fixed loopback listener encapsulates TLS in CONNECT.
             name = f'outbound|{url.port or 443}||{provider}.dns'
-            local_address = {'socket_address': {'address': '127.0.0.1', 'port_value': 18443 + index}}
+            # 18443 belongs to Higress's bundled controller; reserve a separate loopback range.
+            local_address = {'socket_address': {'address': '127.0.0.1', 'port_value': 28443 + index}}
             cluster = {'name': name, 'type': 'STATIC', 'connect_timeout': '10s',
                 'load_assignment': {'cluster_name': name, 'endpoints': [{'lb_endpoints': [{
                     'endpoint': {'address': local_address}}]}]},
