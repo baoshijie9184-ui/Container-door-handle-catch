@@ -3,7 +3,8 @@ const fs=require('fs'),path=require('path'),assert=require('assert/strict'),Modu
 const original=Module._load;Module._load=function(name,...args){return original.call(this,name==='playwright'?'playwright-core':name,...args)};
 const root=path.resolve(__dirname,'../..'),dir=path.join(root,'work/personnel-management-8080');
 const {chromium,base,login}=require(path.join(root,'work/business-flow-current/browser-base.cjs'));
-const receipt={revision:fs.readFileSync(path.join(dir,'revision'),'utf8').trim(),checks:[],passed:false};
+const acceptanceRevision=require('child_process').execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim();
+const receipt={acceptanceRevision,revision:fs.readFileSync(path.join(dir,'revision'),'utf8').trim(),checks:[],passed:false};
 function save(){fs.writeFileSync(path.join(dir,'business-receipt.json'),JSON.stringify(receipt,null,2))}
 async function call(owner,url,method='GET',body,version){
  return owner.page.evaluate(async({url,method,body,version,context})=>{
@@ -36,7 +37,7 @@ async function run(){
   const type=sup.page.locator('.el-form-item').filter({has:sup.page.locator('label').filter({hasText:'人员类别'})});
   const serial=sup.page.getByPlaceholder('三位序号，如 001',{exact:true});
   for(const [label,prefix] of [['门把手检测人员','DET'],['门把手图片采集人员','COL'],['设备维护人员','MNT']]){
-   await type.getByRole('combobox').click();
+   await type.locator('.el-select__wrapper').click();
    const options=sup.page.locator('.el-select-dropdown:visible .el-select-dropdown__item');
    assert.deepEqual(await options.allTextContents(),['门把手检测人员','门把手图片采集人员','设备维护人员']);
    await options.filter({hasText:label}).click();
@@ -77,6 +78,6 @@ async function run(){
   const after=await get(sup,'/api/employees?page=1&size=100');
   assert.deepEqual(after.records,before.records);assert.equal(after.total,before.total);
   assert.deepEqual(errors,[]);receipt.employeesUnchanged=after.total;receipt.passed=true;save();console.log(JSON.stringify(receipt));
- }catch(e){receipt.error=e.message;save();throw e}finally{await browser.close()}
+ }catch(e){receipt.error=e.message;save();for(const [i,context] of browser.contexts().entries()){const pages=context.pages();if(pages.length)await pages[pages.length-1].screenshot({path:path.join(dir,'failure-'+i+'.png'),fullPage:true}).catch(()=>{});}throw e}finally{await browser.close()}
 }
 run().catch(e=>{console.error(e.message);process.exitCode=1});
