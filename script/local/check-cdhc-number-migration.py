@@ -128,7 +128,7 @@ def main():
   assert conflict.returncode!=0 and 'Check constraint' in conflict.stderr
   assert query(checksum)==conflict_before
   if category_prefixes:
-   query("DELETE FROM employee WHERE employee_number='COL-002'; INSERT INTO users(username,password,role,enabled,employee_id) VALUES('category-binding-fixture','collision-fixture','INSPECTOR',0,2);")
+   query("DELETE FROM employee WHERE employee_number='COL-002'; INSERT INTO users(username,password,role,enabled,employee_id,binding_history_present) VALUES('category-binding-fixture','collision-fixture','INSPECTOR',0,2,1);")
    conflict_before=query(checksum);conflict=query(migration.read_text(),check=False)
    assert conflict.returncode!=0 and 'Check constraint' in conflict.stderr
    assert query(checksum)==conflict_before
