@@ -12,11 +12,12 @@
           <div class="managed-form-section-heading"><AppIcon name="User" :size="19" /><div><h2 id="employee-identity-heading">身份与联系方式</h2><p>员工编号用于识别业务人员；登记姓名不作为账号授权依据。</p></div></div>
           <div class="device-form-grid">
             <el-form-item label="姓名" prop="name"><el-input v-model="employeeForm.name" placeholder="填写业务人员姓名" maxlength="20" show-word-limit /></el-form-item>
-            <el-form-item label="人员业务岗位" prop="employeeType"><el-select v-model="employeeForm.employeeType" @change="changeNumberPrefix" popper-class="business-select-popper" placeholder="选择业务岗位"><el-option v-for="item in employeeTypeOptions" :key="item.value" :label="item.label" :value="item.value" /></el-select></el-form-item>
+            <el-form-item label="人员类别" prop="employeeType"><el-select v-model="employeeForm.employeeType" :disabled="supervisorRecord" @change="changeNumberPrefix" popper-class="business-select-popper" placeholder="选择检测、采集或维修人员"><el-option v-for="item in positionOptions" :key="item.value" :label="item.label" :value="item.value" /></el-select></el-form-item>
             <el-form-item label="员工编号" prop="employeeNumber">
-              <el-input v-model="serial" placeholder="填写序号，如 001" :disabled="!numberPrefix" :maxlength="46">
+              <el-input v-model="serial" placeholder="三位序号，如 001" :disabled="!numberPrefix || supervisorRecord" :maxlength="3" inputmode="numeric" aria-describedby="employee-number-help">
                 <template v-if="numberPrefix" #prepend>{{ numberPrefix }}-</template>
               </el-input>
+              <p id="employee-number-help" class="managed-field-help">{{ supervisorRecord ? '主管工号和类别保持原登记。' : '前缀随人员类别固定，填写 001—999 的三位序号。' }}</p>
             </el-form-item>
             <el-form-item label="联系方式" prop="contact"><el-input v-model="employeeForm.contact" placeholder="填写手机号或邮箱" autocomplete="off" aria-describedby="employee-contact-help" /><p id="employee-contact-help" class="managed-field-help">用于业务联系，不会创建登录账号。</p></el-form-item>
             <el-form-item label="性别"><el-select v-model="employeeForm.gender" popper-class="business-select-popper" placeholder="选择已登记性别"><el-option label="男" value="男" /><el-option label="女" value="女" /></el-select></el-form-item>
@@ -38,7 +39,7 @@
   </div>
 </template>
 <script setup>
-import { employeeTypeOptions, employeeNumberPrefix, employeeNumberSuffix, employeeNumberFor } from '@/utils/employeeNumbers'
+import { employeeIdentityOptions, validStaffEmployeeNumber, employeeNumberPrefix, employeeNumberSuffix, employeeNumberFor } from '@/utils/employeeNumbers'
 import { ref,computed,watch,onBeforeUnmount,nextTick } from 'vue'
 import { captureAccountRequest } from '../../api/request'
 const request=captureAccountRequest()
@@ -48,7 +49,7 @@ import { useManagedForm } from '../../composables/useManagedForm'
 import CollaborationRefreshNotice from '../../components/CollaborationRefreshNotice.vue'
 import ManagedFormFeedback from '../../components/ManagedFormFeedback.vue'
 const formRef=ref(null)
-const {form:employeeForm,id:employeeId,isEdit,actor,supervisor,phase,loading,loaded,permissionError,loadError,saveError,validationError,lookupNotice,receipt,uncertain,saved,dirty,disabled,canSubmit,externalChanged,reload,reset,submit,goBack,uniqueValidator}=useManagedForm({
+const {form:employeeForm,id:employeeId,isEdit,actor,supervisor,phase,loading,loaded,initialValues,permissionError,loadError,saveError,validationError,lookupNotice,receipt,uncertain,saved,dirty,disabled,canSubmit,externalChanged,reload,reset,submit,goBack,uniqueValidator}=useManagedForm({
   endpoint:'/api/employees',listRoute:'employees',label:'人员',formRef,
   defaults:()=>({version:null,name:'',employeeNumber:'',contact:'',gender:'男',department:'',departmentId:null,employeeType:'',hireDate:beijingDateTime().slice(0,10),status:'ACTIVE',remark:''})
 })
@@ -58,14 +59,19 @@ let departmentVersion=0,pageActive=true
 const departmentModel=computed({get:()=>resourceId(employeeForm.departmentId),set:value=>{employeeForm.departmentId=value || null;const department=departments.value.find(item=>resourceId(item.id)===value);if(department)employeeForm.department=department.name}})
 const legacyHireDateText=computed(()=>legacyHireDate(employeeForm.hireDate))
 const hireDateModel=computed({get:()=>isCalendarHireDate(employeeForm.hireDate)?employeeForm.hireDate:null,set:value=>setHireDateSelection(employeeForm,value)})
-const numberPrefix = computed(() => employeeNumberPrefix(employeeForm.employeeType))
+const supervisorRecord = computed(() => isEdit.value && initialValues.value?.employeeType === 'SUPERVISOR')
+const positionOptions = computed(() => employeeIdentityOptions(isEdit.value, initialValues.value?.employeeType))
+const unchangedIdentity = computed(() => isEdit.value && employeeForm.employeeType === initialValues.value?.employeeType && employeeForm.employeeNumber === initialValues.value?.employeeNumber)
+const numberPrefix = computed(() => unchangedIdentity.value ? (employeeForm.employeeNumber?.match(/^(EMP|SUP|DET|COL|MNT)-/)?.[1] || employeeNumberPrefix(employeeForm.employeeType)) : employeeNumberPrefix(employeeForm.employeeType))
 const serial = computed({
   get: () => numberPrefix.value ? employeeNumberSuffix(employeeForm.employeeNumber) : employeeForm.employeeNumber,
   set: value => { employeeForm.employeeNumber = employeeNumberFor(employeeForm.employeeType, value) }
 })
 function changeNumberPrefix() {
   employeeForm.employeeNumber = employeeNumberFor(employeeForm.employeeType, employeeForm.employeeNumber)
+  formRef.value?.clearValidate('employeeNumber')
 }
+const validateNumberFormat=(_rule,value,callback)=>callback(unchangedIdentity.value || validStaffEmployeeNumber(employeeForm.employeeType,value) ? undefined : new Error('工号须与人员类别一致，序号为 001—999 的三位数字'))
 const validateEmployeeNumber=uniqueValidator('employeeNumber','/api/employees/check-number','employeeNumber','该员工编号')
 const validateDepartment=(_rule,value,callback)=>{
   if(!value)return callback()
@@ -112,6 +118,7 @@ const rules = {
   ],
   employeeNumber: [
     { required: true, message: '请输入员工编号', trigger: 'blur' },
+    { validator: validateNumberFormat, trigger: 'blur' },
     { validator: validateEmployeeNumber, trigger: 'blur' }
   ],
   contact: [

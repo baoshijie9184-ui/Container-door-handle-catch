@@ -11,6 +11,19 @@ public final class EmployeeNumbers {
 
     private EmployeeNumbers() {}
 
+    public static String forNewStaff(String position, String number) {
+        if (!java.util.Set.of("DETECTION", "COLLECTION", "MAINTENANCE").contains(position == null ? "" : position)) {
+            throw new BusinessException(400, "只能新增检测、采集或维修人员");
+        }
+        String prefix = PREFIXES.get(position);
+        String value = number == null ? "" : number.strip().toUpperCase(java.util.Locale.ROOT);
+        if (value.matches("[0-9]{3}")) value = prefix + "-" + value;
+        if (!value.matches(prefix + "-(?!000)[0-9]{3}")) {
+            throw new BusinessException(400, "该岗位工号须为 " + prefix + "- 加三位数字，序号范围 001—999");
+        }
+        return value;
+    }
+
     public static String forPosition(String position, String number) {
         String prefix = position == null ? null : PREFIXES.get(position);
         if (prefix == null) {

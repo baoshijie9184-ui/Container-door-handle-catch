@@ -46,7 +46,7 @@ class EmployeeHireDateTest {
     @Test void newCalendarDateRetainsExistingJsonValue() throws Exception {
         Employee employee = new ObjectMapper().readValue("{\"hireDate\":\"2020-02-29\"}", Employee.class);
         employee.setEmployeeType("DETECTION");
-        employee.setEmployeeNumber("EMP-0011");
+        employee.setEmployeeNumber("DET-011");
         assertThat(service.add(employee)).isTrue();
         assertThat(employee.getEmployeeNumber()).isEqualTo("DET-011");
         assertThat(employee.getHireDate()).isEqualTo("2020-02-29");
@@ -102,7 +102,7 @@ class EmployeeHireDateTest {
         existing.setEmployeeNumber("EMP-0011");
         existing.setEmployeeType("DETECTION");
         when(mapper.selectById(11L)).thenReturn(existing);
-        for (String[] role : new String[][] {{"SUPERVISOR","SUP"},{"COLLECTION","COL"},{"MAINTENANCE","MNT"}}) {
+        for (String[] role : new String[][] {{"COLLECTION","COL"},{"MAINTENANCE","MNT"}}) {
             var update = employee(null);
             update.setEmployeeType(role[0]);
             assertThat(service.update(update)).isTrue();

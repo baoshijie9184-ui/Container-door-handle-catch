@@ -4,6 +4,22 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class EmployeeNumbersTest {
+    @Test void newStaffUsesOnlyTheThreePersonnelTypesAndThreeDigitSerials() {
+        for (String[] entry : new String[][] {{"DETECTION","DET"},{"COLLECTION","COL"},{"MAINTENANCE","MNT"}}) {
+            assertEquals(entry[1]+"-001",EmployeeNumbers.forNewStaff(entry[0],"001"));
+            assertEquals(entry[1]+"-999",EmployeeNumbers.forNewStaff(entry[0],"  "+entry[1].toLowerCase()+"-999  "));
+            for (String invalid : new String[] {"000","01","0001","1000","202602","LAB-INSPECTOR-01","EMP-001","SUP-001","１２３",""}) {
+                assertThrows(com.ruanzhu.doorhandle.common.BusinessException.class,()->EmployeeNumbers.forNewStaff(entry[0],invalid));
+            }
+        }
+        for (String role : new String[] {"SUPERVISOR","ADMIN","INSPECTOR","OTHER","",null}) {
+            assertThrows(com.ruanzhu.doorhandle.common.BusinessException.class,()->EmployeeNumbers.forNewStaff(role,"001"));
+        }
+        assertThrows(com.ruanzhu.doorhandle.common.BusinessException.class,()->EmployeeNumbers.forNewStaff("DETECTION","COL-001"));
+        assertThrows(com.ruanzhu.doorhandle.common.BusinessException.class,()->EmployeeNumbers.forNewStaff("COLLECTION","MNT-001"));
+        assertThrows(com.ruanzhu.doorhandle.common.BusinessException.class,()->EmployeeNumbers.forNewStaff("MAINTENANCE","DET-001"));
+    }
+
     @Test void shortensOnlyFourDigitSerialsWithALeadingZero() {
         assertEquals("SUP-001",EmployeeNumbers.forPosition("SUPERVISOR","SUP-0001"));
         assertEquals("DET-001",EmployeeNumbers.forPosition("DETECTION","EMP-0001"));

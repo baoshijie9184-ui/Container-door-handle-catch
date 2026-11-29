@@ -110,7 +110,7 @@ public class EmployeeServiceImpl extends ServiceImpl<EmployeeMapper, Employee> i
     @com.ruanzhu.doorhandle.contracts.agent.BusinessMutation(domain="EMPLOYEE",action="add",resource="arg0.id",version="arg0.version",supervisorOnly=true)
     public boolean add(Employee employee) {
         validateHireDate(employee, null);
-        employee.setEmployeeNumber(EmployeeNumbers.forPosition(employee.getEmployeeType(), employee.getEmployeeNumber()));
+        employee.setEmployeeNumber(EmployeeNumbers.forNewStaff(employee.getEmployeeType(), employee.getEmployeeNumber()));
         employee.setVersion(0);
         normalizeDepartment(employee);
         // 设置创建时间和更新时间
@@ -118,7 +118,11 @@ public class EmployeeServiceImpl extends ServiceImpl<EmployeeMapper, Employee> i
         employee.setCreatedTime(now);
         employee.setUpdatedTime(now);
         
-        return save(employee);
+        try {
+            return save(employee);
+        } catch (org.springframework.dao.DuplicateKeyException duplicate) {
+            throw new com.ruanzhu.doorhandle.common.BusinessException(409, "员工编号已存在，请使用其他序号");
+        }
     }
     
     @Override
@@ -138,7 +142,20 @@ public class EmployeeServiceImpl extends ServiceImpl<EmployeeMapper, Employee> i
         String number = employee.getEmployeeNumber() == null ? existing.getEmployeeNumber() : employee.getEmployeeNumber();
         if (!Objects.equals(position, existing.getEmployeeType())
                 || !Objects.equals(number, existing.getEmployeeNumber())) {
-            employee.setEmployeeNumber(EmployeeNumbers.forPosition(position, number));
+            if ("SUPERVISOR".equals(position) || "SUPERVISOR".equals(existing.getEmployeeType())) {
+                throw new com.ruanzhu.doorhandle.common.BusinessException(400, "人员管理不能新增主管或变更主管的岗位、工号");
+            }
+            String requested = employee.getEmployeeNumber() == null ? EmployeeNumbers.forPosition(position, number) : number;
+            String normalized = EmployeeNumbers.forNewStaff(position, requested);
+            // Share the employee row lock with account binding before changing its login identity.
+            employeeMapper.selectOne(new LambdaQueryWrapper<Employee>().eq(Employee::getId, employee.getId()).last("FOR UPDATE"));
+            try {
+                organization.assertEmployeeUnbound(employee.getId());
+            } catch (com.ruanzhu.doorhandle.common.BusinessException bound) {
+                if (bound.getCode() != 409) throw bound;
+                throw new com.ruanzhu.doorhandle.common.BusinessException(409, "该人员已绑定登录账号，工号和岗位需在账号关联核对后调整");
+            }
+            employee.setEmployeeNumber(normalized);
         }
         if (employee.getDepartmentId() == null && employee.getDepartment() == null) {
             employee.setDepartmentId(existing.getDepartmentId());
@@ -155,8 +172,12 @@ public class EmployeeServiceImpl extends ServiceImpl<EmployeeMapper, Employee> i
         if (employee.getVersion() == null) {
             throw new com.ruanzhu.doorhandle.common.BusinessException(400, "更新员工必须提供版本号");
         }
-        if (!updateById(employee)) {
-            throw new com.ruanzhu.doorhandle.common.BusinessException(409, "员工资料已被其他主管更新，请刷新后重试");
+        try {
+            if (!updateById(employee)) {
+                throw new com.ruanzhu.doorhandle.common.BusinessException(409, "员工资料已被其他主管更新，请刷新后重试");
+            }
+        } catch (org.springframework.dao.DuplicateKeyException duplicate) {
+            throw new com.ruanzhu.doorhandle.common.BusinessException(409, "员工编号已存在，请使用其他序号");
         }
         if(collaborationEvents!=null&&((employee.getStatus()!=null&&!java.util.Objects.equals(existing.getStatus(),employee.getStatus()))
                 ||(employee.getEmployeeType()!=null&&!java.util.Objects.equals(existing.getEmployeeType(),employee.getEmployeeType()))))

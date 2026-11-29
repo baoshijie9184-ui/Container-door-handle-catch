@@ -27,6 +27,7 @@ export function useManagedForm({endpoint,defaults,formRef,listRoute,label}) {
   const current=(stamp,version)=>!disposed && context.value===stamp && generation===version
   const snapshot=()=>Object.fromEntries(keys.map(key=>[key,form[key] ?? null]))
   const dirty=computed(()=>baseline.value!==null && JSON.stringify(snapshot())!==baseline.value)
+  const initialValues=computed(()=>baseline.value===null ? null : JSON.parse(baseline.value))
   const loading=computed(()=>phase.value!=='IDLE')
   const disabled=computed(()=>!supervisor.value || !loaded.value || loading.value || !!loadError.value || conflict.value || uncertain.value || saved.value)
   const canSubmit=computed(()=>!disabled.value)
@@ -150,5 +151,5 @@ export function useManagedForm({endpoint,defaults,formRef,listRoute,label}) {
   const {changed:externalChanged}=useResourceChanges({resourceType:endpoint==='/api/devices'?'DEVICE':'EMPLOYEE',resourceId:id,
     isEditing:()=>dirty.value||loading.value||uncertain.value,
     refresh:async()=>{if(isEdit.value && loaded.value && !saved.value)await read()}})
-  return {form,id,isEdit,actor,supervisor,phase,loading,loaded,permissionError,loadError,saveError,validationError,lookupNotice,receipt,conflict,uncertain,saved,dirty,disabled,canSubmit,externalChanged,read,reload,reset,submit,goBack,uniqueValidator}
+  return {form,id,isEdit,actor,supervisor,phase,loading,loaded,initialValues,permissionError,loadError,saveError,validationError,lookupNotice,receipt,conflict,uncertain,saved,dirty,disabled,canSubmit,externalChanged,read,reload,reset,submit,goBack,uniqueValidator}
 }

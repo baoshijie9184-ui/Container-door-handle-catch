@@ -5,6 +5,19 @@ export const employeeTypeOptions = [
   { value: 'MAINTENANCE', label: '设备维护人员', prefix: 'MNT' }
 ]
 
+export const creatableEmployeeTypeOptions = employeeTypeOptions.filter(item => item.value !== 'SUPERVISOR')
+
+export function validStaffEmployeeNumber(type, number) {
+  const option = creatableEmployeeTypeOptions.find(item => item.value === type)
+  return !!option && new RegExp('^' + option.prefix + '-(?!000)[0-9]{3}$').test(number || '')
+}
+
+export function employeeIdentityOptions(isEdit, originalType) {
+  return isEdit && originalType === 'SUPERVISOR'
+    ? employeeTypeOptions.filter(item => item.value === 'SUPERVISOR')
+    : creatableEmployeeTypeOptions
+}
+
 export function employeeTypeLabel(type) {
   return employeeTypeOptions.find(item => item.value === type)?.label || type || '岗位未记录'
 }
