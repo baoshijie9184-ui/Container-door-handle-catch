@@ -21,7 +21,11 @@ async function read(owner,url){return data(await call(owner,url))}
 async function denied(owner,url,method='GET',body,expected=403){const r=await call(owner,url,method,body);assert.equal(Number(r.body.code||r.status),expected,url+' '+JSON.stringify(r))}
 async function screenshot(page,name){await page.screenshot({path:path.join(dir,name+'.png'),fullPage:true,animations:'disabled'})}
 async function navigate(owner,url,heading){await owner.page.goto(base+'/#'+url);await owner.page.getByRole('heading',exact(heading)).waitFor();await owner.page.locator('.el-loading-mask:visible').waitFor({state:'hidden'})}
-async function select(page,label,value,container=page){await container.getByLabel(label,{exact:true}).click();await page.locator('.el-select-dropdown:visible').getByRole('option',exact(value)).click()}
+async function select(page,label,value,container=page){
+ const input=container.getByLabel(label,{exact:true});
+ await input.locator('xpath=ancestor::div[contains(concat(" ",normalize-space(@class)," ")," el-select__wrapper ")]').click();
+ await page.locator('.el-select-dropdown:visible').getByRole('option',exact(value)).click();
+}
 async function responseFor(page,url,method,click){const pending=page.waitForResponse(r=>new URL(r.url()).pathname===url&&r.request().method()===method,{timeout:20000});await click();const r=await pending;const body=await r.json();assert.equal(r.status(),200,JSON.stringify(body));assert.equal(body.code,200,JSON.stringify(body));return body.data}
 async function create(sup,definition,department){
  const [number,type,label,name]=definition;

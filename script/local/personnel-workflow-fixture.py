@@ -52,7 +52,7 @@ def prepare():
         shutil.copyfileobj(process.stdout,out);assert process.wait()==0
     target.chmod(0o600)
     a.save(PRIVATE/'accounts.json',{})
-    save('manifest.json',{'revision':identity(),'site':a.BASE,'runtimeRevision':deployment['revision'],'images':deployment['images'],'definitions':DEFINITIONS,'beforeCounts':{t:len(v) for t,v in before.items()},'backupSha256':hashlib.sha256(target.read_bytes()).hexdigest(),'employees':{},'accounts':{}})
+    save('manifest.json',{'revision':identity(),'site':a.BASE,'runtimeRevision':deployment['revision'],'images':deployment['images'],'definitions':DEFINITIONS,'beforeCounts':{t:len(v) for t,v in before.items()},'backupSha256':hashlib.sha256(target.read_bytes()).hexdigest(),'auditBoundary':int(a.sql('SELECT COALESCE(MAX(id),0) FROM audit_event')[0][0]),'employees':{},'accounts':{}})
     print('Prepared fresh recovery snapshot; temporary identities are unoccupied')
 
 def provision(number):
@@ -111,7 +111,7 @@ def cleanup():
     workflow=f"kind='EMPLOYEE_PROFILE_CHANGE' AND owner_user_id IN ({ids}) AND resource_id IN ({employee_ids})"
     applications=rows('workflow_instance',workflow)
     workflow_ids=','.join("'"+r['workflow_id']+"'" for r in applications) or "''"
-    audit=f"owner_user_id IN ({ids}) OR actor_user_id IN ({ids}) OR (kind='OPERATIONS' AND ((operation_domain='EMPLOYEE' AND resource_id IN ({employee_ids})) OR (operation_domain='ORGANIZATION' AND resource_id IN ({ids})) OR (operation_domain='EMPLOYEE_PROFILE' AND resource_id IN ({workflow_ids}))))"
+    audit=f"id>{manifest['auditBoundary']} AND (owner_user_id IN ({ids}) OR actor_user_id IN ({ids}) OR (kind='OPERATIONS' AND ((operation_domain='EMPLOYEE' AND resource_id IN ({employee_ids})) OR (operation_domain='ORGANIZATION' AND JSON_UNQUOTE(JSON_EXTRACT(payload_json,'$.resourceType'))='ACCOUNT_BINDING' AND resource_id IN ({ids})) OR (operation_domain='EMPLOYEE_PROFILE' AND resource_id IN ({workflow_ids})))))"
     archive={'applications':applications,'audit':rows('audit_event',audit),'runtime':rows('runtime_state',f'owner_id IN ({ids})'),'accounts':rows('users',f'id IN ({ids})'),'quotas':rows('llm_quota',f'owner_user_id IN ({ids})')}
     a.save(PRIVATE/'fixture-evidence-before-cleanup.json',archive)
     # Never delete by display name, broad time window, or unverified user-supplied identifiers.
