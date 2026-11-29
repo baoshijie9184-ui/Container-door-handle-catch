@@ -49,7 +49,8 @@ async function run(){
   await serial.fill('09');await sup.page.getByPlaceholder('填写业务人员姓名',{exact:true}).focus();
   await sup.page.getByText('工号须与人员类别一致，序号为 001—999 的三位数字',{exact:true}).waitFor();
   await serial.fill('091');await sup.page.getByPlaceholder('填写业务人员姓名',{exact:true}).focus();
-  await sup.page.screenshot({path:path.join(dir,'supervisor-create.png'),fullPage:true});
+  await sup.page.getByText('工号须与人员类别一致，序号为 001—999 的三位数字',{exact:true}).waitFor({state:'hidden'});
+  await sup.page.screenshot({path:path.join(dir,'supervisor-create.png'),fullPage:true,animations:'disabled'});
   receipt.checks.push({name:'supervisor navigation and three category-bound prefixes',passed:true});save();
 
   const profile=await get(sup,'/api/employees/1');
@@ -75,7 +76,9 @@ async function run(){
   await det.page.goto(base+'/#/employees');
   await det.page.getByRole('heading',{name:'人员目录',exact:true}).waitFor();
   assert.equal(await det.page.getByRole('button',{name:'新增人员',exact:true}).count(),0);
-  await det.page.screenshot({path:path.join(dir,'employee-directory.png'),fullPage:true});
+  await det.page.locator('.management-applied-query').waitFor({state:'visible'});
+  await det.page.locator('.el-loading-mask:visible').waitFor({state:'hidden'});
+  await det.page.screenshot({path:path.join(dir,'employee-directory.png'),fullPage:true,animations:'disabled'});
   const after=await get(sup,'/api/employees?page=1&size=100');
   assert.deepEqual(after.records,before.records);assert.equal(after.total,before.total);
   assert.deepEqual(errors,[]);receipt.employeesUnchanged=after.total;receipt.passed=true;save();console.log(JSON.stringify(receipt));
