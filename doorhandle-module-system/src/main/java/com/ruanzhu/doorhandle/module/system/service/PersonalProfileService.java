@@ -201,7 +201,13 @@ public class PersonalProfileService {
     }
     private static Changes fields(PersonalProfile p){return new Changes(p.name(),p.contact(),Objects.toString(p.gender(),""));}
     private static String text(String value,int max,String label){if(value==null||value.strip().isEmpty()||value.strip().length()>max||value.codePoints().anyMatch(Character::isISOControl))throw bad(label+"为空、过长或含不可用字符");return value.strip();}
-    private static String reason(String value,boolean required){if(!required&&(value==null||value.isBlank()))return "";return text(value,500,"说明");}
+    private static String reason(String value,boolean required){
+        if(!required&&(value==null||value.isBlank()))return "";
+        if(value==null||value.strip().isEmpty()||value.strip().length()>500
+                ||value.codePoints().anyMatch(c->Character.isISOControl(c)&&c!='\n'&&c!='\r'&&c!='\t'))
+            throw bad("说明为空、过长或含不可用字符");
+        return value.strip();
+    }
     private static void version(Long value){if(value==null||value<0)throw bad("请先读取申请版本");}
     private static void requestId(String value){if(value==null||!value.matches("[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}"))throw bad("请求编号不正确");}
     private String write(Object value){try{return json.writeValueAsString(value);}catch(com.fasterxml.jackson.core.JsonProcessingException invalid){throw new IllegalArgumentException("申请内容不可保存",invalid);}}

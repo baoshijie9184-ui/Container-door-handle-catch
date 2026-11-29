@@ -76,7 +76,7 @@ def main():
         for report in reports:
             root=ET.parse(report).getroot()
             for key in counts:counts[key]+=int(root.attrib.get(key,0))
-        assert counts['tests']>=9 and counts['failures']==counts['errors']==counts['skipped']==0,counts
+        assert counts['tests']>=10 and counts['failures']==counts['errors']==counts['skipped']==0,counts
         receipt=dict(revision=revision,passed=True,migrationSha256=hashlib.sha256(MIGRATION.read_bytes()).hexdigest(),
                      migrationIdempotent=True,all29TablesBusinessFactsPreserved=True,mysql=counts,fixture=name,scope='local-disposable-profile')
         (HERE/'mysql-verification.json').write_text(json.dumps(receipt,indent=2)+'\n');print(json.dumps(receipt))

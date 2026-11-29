@@ -93,7 +93,7 @@ class PersonalProfileFlowMySqlTest {
         var authorities=List.of(new SimpleGrantedAuthority("ROLE_"+role));var principal=new TenantPrincipal(id,usernames.get(id),"",authorities);
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(principal,null,authorities));return id;}
     String uuid(){return UUID.randomUUID().toString();}
-    Apply proposal(){var current=service.mine();return new Apply(uuid(),current.version(),new Changes(current.name()+"新", "changed"+current.id()+"@example.invalid","女"),"更新个人联系资料");}
+    Apply proposal(){var current=service.mine();return new Apply(uuid(),current.version(),new Changes(current.name()+"新", "changed"+current.id()+"@example.invalid","女"),"更新个人联系资料\n已核对本人信息");}
     Application apply(){return service.apply(proposal());}
     void code(int code,org.assertj.core.api.ThrowableAssert.ThrowingCallable action){assertThatThrownBy(action).isInstanceOfSatisfying(BusinessException.class,e->assertThat(e.getCode()).isEqualTo(code));}
     @ParameterizedTest @ValueSource(strings={"DETECTION","COLLECTION","MAINTENANCE"})
@@ -150,6 +150,19 @@ class PersonalProfileFlowMySqlTest {
         code(409,()->service.apply(new Apply(proposal.requestId(),proposal.expectedEmployeeVersion(),proposal.changes(),"不同说明")));
         as("SUPERVISOR");code(409,()->service.decide(pending.id(),new Decide(uuid(),9L,"APPROVE","")));
         assertThat(service.get(pending.id()).version()).isZero();
+    }
+    @Test void profileReviewersDoNotWeakenQuotaApplicationConstraints(){
+        long owner=as("DETECTION");var pending=apply();
+        assertThatThrownBy(()->jdbc.update("UPDATE workflow_instance SET requested_tokens=1 WHERE workflow_id=?",pending.id()))
+                .hasMessageContaining("ck_workflow_quota_application");
+        String quota=uuid();
+        jdbc.update("INSERT INTO workflow_instance(workflow_id,kind,idempotency_scope,request_id,request_sha256,owner_user_id,actor_user_id,resource_type,resource_id,status,payload_version,payload_json,requested_tokens) VALUES(?,'LLM_QUOTA_APPLICATION',?,?,?, ?,?,'LLM_MODEL','profile-fixture-model','PENDING',1,'{}',10)",
+                quota,"OWNER:"+owner,uuid(),"a".repeat(64),owner,owner);
+        assertThatThrownBy(()->jdbc.update("UPDATE workflow_instance SET requested_tokens=0 WHERE workflow_id=?",quota))
+                .hasMessageContaining("ck_workflow_quota_application");
+        assertThatThrownBy(()->jdbc.update("UPDATE workflow_instance SET status='APPROVED',finished_at=UTC_TIMESTAMP(6) WHERE workflow_id=?",quota))
+                .hasMessageContaining("ck_workflow_quota_application");
+        assertThat(jdbc.update("UPDATE workflow_instance SET status='APPROVED',decider_user_id=?,finished_at=UTC_TIMESTAMP(6) WHERE workflow_id=?",ids.get("SUPERVISOR"),quota)).isEqualTo(1);
     }
     @Test void concurrentSubmissionsAndSupervisorsOnlyProduceOneChange()throws Exception{
         as("MAINTENANCE");var original=service.mine();var a=proposal();var b=proposal();var pool=Executors.newFixedThreadPool(2);
