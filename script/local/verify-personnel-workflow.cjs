@@ -20,7 +20,7 @@ function data(result){assert.equal(result.status,200,JSON.stringify(result));ass
 async function read(owner,url){return data(await call(owner,url))}
 async function denied(owner,url,method='GET',body,expected=403){const r=await call(owner,url,method,body);assert.equal(Number(r.body.code||r.status),expected,url+' '+JSON.stringify(r))}
 async function screenshot(page,name){await page.screenshot({path:path.join(dir,name+'.png'),fullPage:true,animations:'disabled'})}
-async function navigate(owner,url,heading){await owner.page.goto(base+'/#'+url);await owner.page.getByRole('heading',exact(heading)).waitFor();await owner.page.locator('.el-loading-mask:visible').waitFor({state:'hidden'})}
+async function navigate(owner,url,heading){await owner.page.bringToFront();await owner.page.goto(base+'/#'+url);await owner.page.getByRole('heading',exact(heading)).waitFor();await owner.page.locator('.el-loading-mask:visible').waitFor({state:'hidden'})}
 async function select(page,label,value,container=page){
  const input=container.getByLabel(label,{exact:true});
  await input.locator('xpath=ancestor::div[contains(concat(" ",normalize-space(@class)," ")," el-select__wrapper ")]').click();
@@ -110,7 +110,7 @@ async function flow(employee,sup,other){
  await denied(sup,'/api/profile-change-requests/'+second.id+'/decision','POST',{requestId:crypto.randomUUID(),expectedVersion:0,decision:'APPROVE',reason:''},409);
  const history=await read(employee,'/api/profile-change-requests?scope=mine&size=1&page=1');assert.equal(Number(history.total),priorTotal+2);assert.equal(history.records[0].status,'APPROVED');
  const older=await read(employee,'/api/profile-change-requests?scope=mine&size=1&page=2');assert.equal(older.records[0].status,'REJECTED');
- await navigate(employee,'/personal-profile','当前正式资料');await employee.page.getByText(current.name,{exact:true}).waitFor();await screenshot(employee.page,employee.number+'-approved');
+ await navigate(employee,'/personal-profile','当前正式资料');await employee.page.locator('.profile-official').getByText(current.name,{exact:true}).waitFor();await screenshot(employee.page,employee.number+'-approved');
  passed(employee.number+' submit → return → resubmit → approve; formal data and history match',{first:first.id,second:second.id,version:current.version});
 }
 async function run(){
