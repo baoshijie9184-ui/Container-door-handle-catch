@@ -123,7 +123,8 @@ public class EmployeeServiceImpl extends ServiceImpl<EmployeeMapper, Employee> i
         employee.setVersion(0);
         normalizeDepartment(employee);
         // 设置创建时间和更新时间
-        LocalDateTime now = LocalDateTime.now();
+        // employee timestamps are DATETIME(0); return the same instant that MySQL stores.
+        LocalDateTime now = LocalDateTime.now().withNano(0);
         employee.setCreatedTime(now);
         employee.setUpdatedTime(now);
         

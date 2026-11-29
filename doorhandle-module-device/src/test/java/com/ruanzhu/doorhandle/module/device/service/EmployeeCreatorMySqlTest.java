@@ -72,6 +72,7 @@ class EmployeeCreatorMySqlTest extends PersonalProfileFlowMySqlTest {
         var personnel=creatorService();var tx=new org.springframework.transaction.support.TransactionTemplate(new DataSourceTransactionManager(source));
         tx.execute(status->{assertThat(personnel.add(value)).isTrue();return null;});
         var saved=personnel.getById(value.getId());assertThat(saved.getId()).isNotEqualTo(staff.id());
+        assertThat(saved.getCreatedTime()).isEqualTo(value.getCreatedTime());
         assertThat(saved.getCreatedByUserId()).isEqualTo(supervisor);assertThat(saved.getCreatedByUsername()).isEqualTo(usernames.get(supervisor));
         assertThat(saved.getCreatedByName()).isEqualTo(staff.name());assertThat(saved.getCreatedByEmployeeNumber()).isEqualTo(staff.employeeNumber());
         // Later identity changes must not rewrite an operation-time snapshot.
