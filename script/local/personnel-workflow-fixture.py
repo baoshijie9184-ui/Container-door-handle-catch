@@ -1,0 +1,125 @@
+#!/usr/bin/env python3
+"""Owned, recoverable fixture for the explicitly authorized live 8080 personnel acceptance.
+
+Personnel creation and all approval transitions happen through the real browser/API.
+Only login provisioning (no public creation endpoint) and exact fixture disposal use SQL.
+"""
+import gzip
+import hashlib
+import importlib.util
+import json
+from pathlib import Path
+import secrets
+import shutil
+import subprocess
+import sys
+
+import bcrypt
+
+ROOT=Path(__file__).resolve().parents[2]
+HERE=ROOT/'work/personnel-workflow-8080'
+PRIVATE=HERE/'private'
+spec=importlib.util.spec_from_file_location('accounts',ROOT/'script/local/provision-inspector-accounts.py')
+a=importlib.util.module_from_spec(spec);spec.loader.exec_module(a)
+DEFINITIONS={'DET-901':('DETECTION','检测流程核验'),'COL-901':('COLLECTION','采集流程核验'),'MNT-901':('MAINTENANCE','维修流程核验')}
+
+def rows(table,where='1=1'):
+    columns=[r[0] for r in a.sql(f"SELECT column_name FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='{table}' AND extra NOT LIKE '%VIRTUAL GENERATED%' AND extra NOT LIKE '%STORED GENERATED%' ORDER BY ordinal_position")]
+    expression=','.join(f"'{c}',`{c}`" for c in columns)
+    order='id' if 'id' in columns else 'namespace,owner_id,scope_key'
+    return [json.loads(r[0]) for r in a.sql(f'SELECT JSON_OBJECT({expression}) FROM `{table}` WHERE {where} ORDER BY {order}')]
+
+def save(name,value):a.save(HERE/name,value)
+def read(name):return json.loads((HERE/name).read_text())
+def identity():return subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()
+def supervisor():
+    c=dict(line.split('=',1) for line in (ROOT/'work/test-access/credentials-8080.txt').read_text().splitlines() if '=' in line)
+    return a.login(c['SUPERVISOR_USERNAME'],c['SUPERVISOR_PASSWORD'],'SUPERVISOR')
+
+def prepare():
+    assert not subprocess.check_output(['git','status','--porcelain'],cwd=ROOT,text=True).strip()
+    assert not (HERE/'manifest.json').exists(),'Use the recorded run or cleanup before a new acceptance'
+    for number in DEFINITIONS:
+        assert a.sql(f"SELECT COUNT(*) FROM employee WHERE employee_number='{number}'")[0][0]=='0'
+        assert a.sql(f"SELECT COUNT(*) FROM users WHERE username='{number}'")[0][0]=='0'
+    deployment=json.loads((ROOT/'work/personal-profile-8080/deployment.json').read_text())
+    for service,image in deployment['images'].items():
+        assert subprocess.check_output(['docker','inspect','doorhandle-monolith-'+service+'-1','--format','{{.Image}} {{.State.Health.Status}}'],text=True).strip()==image+' healthy'
+    before={table:rows(table) for table in ('employee','users')}
+    a.save(PRIVATE/'before.json',before)
+    target=PRIVATE/'database-before.sql.gz'
+    with gzip.open(target,'wb') as out,subprocess.Popen(['docker','exec',a.MYSQL,'sh','-c','MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysqldump --protocol=socket -uroot --single-transaction --skip-lock-tables --no-tablespaces --set-gtid-purged=OFF "$1"','mysql',a.SCHEMA],stdout=subprocess.PIPE) as process:
+        shutil.copyfileobj(process.stdout,out);assert process.wait()==0
+    target.chmod(0o600)
+    a.save(PRIVATE/'accounts.json',{})
+    save('manifest.json',{'revision':identity(),'site':a.BASE,'runtimeRevision':deployment['revision'],'images':deployment['images'],'definitions':DEFINITIONS,'beforeCounts':{t:len(v) for t,v in before.items()},'backupSha256':hashlib.sha256(target.read_bytes()).hexdigest(),'employees':{},'accounts':{}})
+    print('Prepared fresh recovery snapshot; temporary identities are unoccupied')
+
+def provision(number):
+    manifest=read('manifest.json');assert manifest['revision']==identity() and number in DEFINITIONS
+    position,name=DEFINITIONS[number];found=rows('employee',f"employee_number='{number}'")
+    assert len(found)==1 and found[0]['employee_type']==position and found[0]['name']==name and found[0]['status']=='ACTIVE'
+    employee=found[0];assert employee['id'] not in {r['id'] for r in read('private/before.json')['employee']}
+    manifest['employees'][number]=employee['id'];save('manifest.json',manifest)
+    credentials=read('private/accounts.json')
+    if number not in credentials:
+        password=secrets.token_urlsafe(24);encoded=bcrypt.hashpw(password.encode(),bcrypt.gensalt(rounds=10,prefix=b'2a')).decode()
+        credentials[number]={'username':number,'password':password,'hash':encoded};a.save(PRIVATE/'accounts.json',credentials)
+    credential=credentials[number];existing=rows('users',f"username='{number}'")
+    if not existing:
+        a.sql(f"INSERT INTO users(username,password,role,enabled) VALUES('{number}','{credential['hash']}','INSPECTOR',1)")
+        existing=rows('users',f"username='{number}'")
+    assert len(existing)==1 and existing[0]['password']==credential['hash'] and existing[0]['role']=='INSPECTOR'
+    manifest['accounts'][number]=existing[0]['id'];save('manifest.json',manifest)
+    print(json.dumps({'employeeId':employee['id'],'userId':existing[0]['id'],'bindingVersion':existing[0]['binding_version']}))
+
+def cleanup():
+    manifest=read('manifest.json');before=read('private/before.json');credentials=read('private/accounts.json')
+    existing_ids={t:{r['id'] for r in before[t]} for t in before}
+    # Recover creation acknowledgements if the browser stopped immediately after a write.
+    for number,(position,name) in DEFINITIONS.items():
+        found=rows('employee',f"employee_number='{number}'")
+        if found:
+            assert len(found)==1 and found[0]['id'] not in existing_ids['employee'] and found[0]['employee_type']==position
+            assert found[0]['name'] in (name,name+'更新')
+            manifest['employees'][number]=found[0]['id']
+        found=rows('users',f"username='{number}'")
+        if found:
+            assert len(found)==1 and found[0]['id'] not in existing_ids['users'] and found[0]['password']==credentials[number]['hash']
+            manifest['accounts'][number]=found[0]['id']
+    save('manifest.json',manifest)
+    ids=','.join(str(v) for v in manifest['accounts'].values()) or '-1'
+    employee_ids=','.join(str(v) for v in manifest['employees'].values()) or '-1'
+    assert a.sql(f'SELECT COUNT(*) FROM agent_run WHERE user_id IN ({ids})')[0][0]=='0'
+    assert a.sql(f'SELECT COUNT(*) FROM llm_usage WHERE account_id IN (SELECT id FROM llm_quota WHERE owner_user_id IN ({ids}))')[0][0]=='0'
+    assert a.sql(f'SELECT COUNT(*) FROM chat_session WHERE user_id IN ({ids})')[0][0]=='0'
+    assert a.sql(f"SELECT COUNT(*) FROM workflow_instance WHERE (owner_user_id IN ({ids}) OR decider_user_id IN ({ids})) AND kind<>'EMPLOYEE_PROFILE_CHANGE'")[0][0]=='0'
+    session=supervisor()
+    try:
+        for number,user_id in manifest['accounts'].items():
+            current=rows('users',f'id={user_id}')
+            if current and current[0]['employee_id'] is not None:
+                a.request(session,f'/api/organization/accounts/{user_id}/employee','PUT',{'employeeId':None,'version':current[0]['binding_version']})
+        for number,employee_id in manifest['employees'].items():
+            current=rows('employee',f'id={employee_id}')
+            if current:
+                version=current[0]['version'];session.headers.update({'X-Expected-Version':str(version),'If-Match':'"'+str(version)+'"'})
+                assert a.request(session,f'/api/employees/{employee_id}','DELETE') is True
+                session.headers.pop('X-Expected-Version');session.headers.pop('If-Match')
+    finally:
+        a.request(session,'/api/auth/logout','POST');session.close()
+    workflow=f"kind='EMPLOYEE_PROFILE_CHANGE' AND owner_user_id IN ({ids}) AND resource_id IN ({employee_ids})"
+    applications=rows('workflow_instance',workflow)
+    workflow_ids=','.join("'"+r['workflow_id']+"'" for r in applications) or "''"
+    audit=f"owner_user_id IN ({ids}) OR actor_user_id IN ({ids}) OR (kind='OPERATIONS' AND ((operation_domain='EMPLOYEE' AND resource_id IN ({employee_ids})) OR (operation_domain='ORGANIZATION' AND resource_id IN ({ids})) OR (operation_domain='EMPLOYEE_PROFILE' AND resource_id IN ({workflow_ids}))))"
+    archive={'applications':applications,'audit':rows('audit_event',audit),'runtime':rows('runtime_state',f'owner_id IN ({ids})'),'accounts':rows('users',f'id IN ({ids})'),'quotas':rows('llm_quota',f'owner_user_id IN ({ids})')}
+    a.save(PRIVATE/'fixture-evidence-before-cleanup.json',archive)
+    # Never delete by display name, broad time window, or unverified user-supplied identifiers.
+    audit_ids=','.join(str(r['id']) for r in archive['audit']) or '-1'
+    a.sql(f"START TRANSACTION; DELETE FROM workflow_instance WHERE {workflow}; DELETE FROM audit_event WHERE id IN ({audit_ids}); DELETE FROM runtime_state WHERE owner_id IN ({ids}); DELETE FROM llm_quota WHERE owner_user_id IN ({ids}); DELETE FROM users WHERE id IN ({ids}) AND employee_id IS NULL; COMMIT;")
+    for table in ('employee','users'):assert rows(table)==before[table],table+' original records changed'
+    save('cleanup.json',{'passed':True,'originalEmployeesUnchanged':len(before['employee']),'originalAccountsUnchanged':len(before['users']),'temporaryEmployeesRemoved':len(manifest['employees']),'temporaryAccountsRemoved':len(manifest['accounts']),'applicationEvidenceArchived':len(applications),'auditEvidenceArchived':len(archive['audit'])})
+    print(json.dumps(read('cleanup.json')))
+
+if __name__=='__main__':
+    {'prepare':prepare,'provision':lambda:provision(sys.argv[2]),'cleanup':cleanup}[sys.argv[1]]()
