@@ -12,7 +12,7 @@ function passed(name,data={}){report.checks.push({name,...data,passed:true});sav
 async function call(owner,url,method='GET',body,extra={}){
  return owner.page.evaluate(async({url,method,body,context,extra})=>{
   const token=document.cookie.split('; ').find(v=>v.startsWith('XSRF-TOKEN='));
-  const headers={'Content-Type':'application/json','X-Account-Context':context,'X-Request-ID':crypto.randomUUID(),...extra};if(token)headers['X-XSRF-TOKEN']=decodeURIComponent(token.slice(11));
+  const headers={'Content-Type':'application/json','X-Account-Context':context,'X-Request-ID':body?.requestId||crypto.randomUUID(),...extra};if(token)headers['X-XSRF-TOKEN']=decodeURIComponent(token.slice(11));
   const r=await fetch(url,{method,headers,signal:AbortSignal.timeout(20000),...(body===undefined?{}:{body:JSON.stringify(body)})});return {status:r.status,body:await r.json()};
  },{url,method,body,context:owner.context,extra});
 }
@@ -40,6 +40,8 @@ async function create(sup,definition,department){
  const link=JSON.parse(fixture('provision',number));
  const binding=data(await call(sup,'/api/organization/accounts/'+link.userId+'/employee','PUT',{employeeId:link.employeeId,version:link.bindingVersion},{'X-Organization-Action':'update','X-Expected-Version':String(link.bindingVersion),'If-Match':'"'+link.bindingVersion+'"'}));
  assert.equal(String(binding.employeeId),String(created.id));
+ const access=await read(sup,'/api/accounts/'+link.userId+'/access');
+ if(!access.enabled)data(await call(sup,'/api/accounts/'+link.userId+'/access','POST',{enabled:true,role:'INSPECTOR',expectedVersion:access.accountVersion,requestId:crypto.randomUUID()},{'X-Expected-Version':String(access.accountVersion),'If-Match':'"'+access.accountVersion+'"'}));
  return {number,type,name,employeeId:String(created.id),userId:String(link.userId)};
 }
 async function signIn(browser,item){
@@ -83,6 +85,7 @@ async function detail(owner,id,supervisor=false){
 }
 async function flow(employee,sup,other){
  const original=await read(employee,'/api/personal-profile');assert.equal(original.employeeType,employee.type);
+ const priorTotal=Number((await read(employee,'/api/profile-change-requests?scope=mine')).total);
  const first=await apply(employee);assert.deepEqual(await read(employee,'/api/personal-profile'),original);
  await employee.page.getByRole('button',exact('申请修改')).waitFor();assert(await employee.page.getByRole('button',exact('申请修改')).isDisabled());
  await denied(other,'/api/profile-change-requests/'+first.id);
@@ -106,7 +109,7 @@ async function flow(employee,sup,other){
  for(const key of ['id','employeeNumber','employeeType','department','hireDate','status'])assert.equal(current[key],original[key]);
  const directory=await read(sup,'/api/employees/'+employee.employeeId);assert.equal(directory.name,current.name);assert.equal(directory.contact,current.contact);
  await denied(sup,'/api/profile-change-requests/'+second.id+'/decision','POST',{requestId:crypto.randomUUID(),expectedVersion:0,decision:'APPROVE',reason:''},409);
- const history=await read(employee,'/api/profile-change-requests?scope=mine&size=1&page=1');assert.equal(Number(history.total),2);assert.equal(history.records[0].status,'APPROVED');
+ const history=await read(employee,'/api/profile-change-requests?scope=mine&size=1&page=1');assert.equal(Number(history.total),priorTotal+2);assert.equal(history.records[0].status,'APPROVED');
  const older=await read(employee,'/api/profile-change-requests?scope=mine&size=1&page=2');assert.equal(older.records[0].status,'REJECTED');
  await navigate(employee,'/personal-profile','当前正式资料');await employee.page.getByText(current.name,{exact:true}).waitFor();await screenshot(employee.page,employee.number+'-approved');
  passed(employee.number+' submit → return → resubmit → approve; formal data and history match',{first:first.id,second:second.id,version:current.version});

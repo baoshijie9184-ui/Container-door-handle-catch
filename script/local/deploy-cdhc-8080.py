@@ -21,8 +21,9 @@ root = Path(__file__).resolve().parents[2]
 three_digits = '--three-digits' in sys.argv
 personnel = '--personnel' in sys.argv
 profile_approval = '--profile-approval' in sys.argv
-assert sum((personnel,three_digits,profile_approval))<=1, 'Choose one deployment scope'
-here = root / ('work/personal-profile-8080' if profile_approval else 'work/personnel-management-8080' if personnel else 'work/employee-three-digit-8080' if three_digits else 'work/oss-cdhc-8080')
+profile_workflow = '--profile-workflow' in sys.argv
+assert sum((personnel,three_digits,profile_approval,profile_workflow))<=1, 'Choose one deployment scope'
+here = root / ('work/personnel-workflow-8080' if profile_workflow else 'work/personal-profile-8080' if profile_approval else 'work/personnel-management-8080' if personnel else 'work/employee-three-digit-8080' if three_digits else 'work/oss-cdhc-8080')
 private = here / 'private'
 compose = root / 'work/higress-otel/compose'
 schema = 'doorhandle_compact_candidate_340e254220'
@@ -32,6 +33,8 @@ pins = {
  'nginx': (root/'work/single-local-8080/private/main-candidate.env','LOCAL_WEB_IMAGE','web.iid'),
  'detection-worker': (root/'work/single-local-8080/private/main-candidate.env','MAIN_DETECTION_WORKER_IMAGE','worker.iid')
 }
+if profile_workflow:
+ pins['higress']=(root/'work/higress-otel/private/edge.env','LOCAL_HIGRESS_IMAGE','higress.iid')
 def command(*args):
  return subprocess.check_output(args,text=True,cwd=root).strip()
 def config():
@@ -98,7 +101,7 @@ def main():
   subprocess.run(['docker','exec','-i',mysql,'sh','-c','MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql --protocol=socket -uroot -BN --default-character-set=utf8mb4 "$1"','mysql-cli',schema],cwd=root,input=migration.read_bytes(),check=True)
   assert sql("SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='workflow_instance' AND COLUMN_NAME='profile_pending_employee'")=='1'
   snapshot['migrationSha256']=hashlib.sha256(migration.read_bytes()).hexdigest()
- elif not personnel:
+ elif not personnel and not profile_workflow:
   migration=root/'sql/mysql/compact'/('013-three-digit-employee-numbers.sql' if three_digits else '012-detection-employee-numbers.sql')
   subprocess.run(['docker','exec','-i',mysql,'sh','-c','MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql --protocol=socket -uroot -BN --default-character-set=utf8mb4 "$1"','mysql-cli',schema],cwd=root,input=migration.read_bytes(),check=True)
   assert sql("SELECT COUNT(*) FROM employee WHERE "+("employee_number REGEXP '^(SUP|DET|EMP|COL|MNT)-0[0-9]{3}$'" if three_digits else "employee_type='DETECTION' AND employee_number NOT LIKE 'DET-%'"))=='0'
@@ -123,7 +126,7 @@ def main():
    if name=='detection-worker': expected['environment']['DETECTION_OSS_WRITE_PREFIX']='CDHC/'
    assert updated['services'][name]==expected,name
   # No active work; update the reader/worker first so all new backend events are supported.
-  for name in ('detection-worker','backend','nginx'):
+  for name in ('detection-worker','backend',*(['higress'] if profile_workflow else []),'nginx'):
    if initial['services'][name]==updated['services'][name]: continue
    started=True
    subprocess.run([compose,'up','-d','--no-build','--no-deps','--pull','never','--wait','--wait-timeout','150',name],cwd=root,check=True)

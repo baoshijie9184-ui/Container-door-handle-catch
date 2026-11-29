@@ -38,3 +38,7 @@
 常用运维和数据检查见 [服务器运行说明](服务器运行说明.md) 与 [备份恢复](单体备份恢复与运维检查.md)。过程报告留存于各轮原件目录，本页不复制历史验收结果。
 
 个人资料修改审核沿用 `workflow_instance` 和 `audit_event`，部署时先执行 [迁移 016](../../sql/mysql/compact/016-personal-profile-approval.sql)，再更新服务。当前 8080 的部署入口为 `script/local/deploy-cdhc-8080.py --profile-approval`；它消费同一固定提交的构建和 `script/local/check-personal-profile.py` 产生的隔离 MySQL 回执，并在执行前备份当前业务库。此迁移不新增业务表。
+
+已获准使用临时记录时，可用 `script/local/verify-personnel-workflow.cjs` 在 8080 实走三类人员创建、登录、个人资料申请、退回重提和主管通过。`personnel-workflow-fixture.py` 保留新鲜备份、限定临时身份并核对原资料。人员通过主管接口删除，已发生绑定的账号按不可变审计约束解绑停用，审核与操作记录保留，禁止绕过数据库触发器抹除身份历史。此范围仅更新界面时使用 `deploy-cdhc-8080.py --profile-workflow`，不重复执行数据库迁移。
+
+8080 网关通过 `deploy/higress/request-identity.yaml` 保留客户端业务 `X-Request-ID`，并关闭 UUID 中的追踪标记改写；追踪继续使用 OpenTelemetry。后端仍严格比较请求头与命令体编号并按当前身份鉴权。配置依据见 [Envoy 请求编号配置](https://www.envoyproxy.io/docs/envoy/v1.25.5/api-v3/extensions/filters/network/http_connection_manager/v3/http_connection_manager.proto)。账号启停等带命令编号的流程必须从 8080 验证，不能只通过容器内部地址验收。

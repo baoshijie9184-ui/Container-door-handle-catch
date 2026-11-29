@@ -5,6 +5,7 @@
     </PageHero>
     <el-alert v-if="error" :title="error" type="error" :closable="false" show-icon />
     <el-alert v-if="notice" :title="notice" type="success" :closable="false" show-icon />
+    <CollaborationRefreshNotice :changed="collaborationChanged" :editing="saving || formOpen || detailOpen" :history-to="{path:'/operations/audit',query:{domain:'EMPLOYEE_PROFILE'}}" @refresh="refreshLatest" />
     <section v-if="!supervisor && profile" class="table-panel profile-official">
       <div class="collection-heading"><h2>当前正式资料</h2><el-button type="primary" :disabled="loading || saving || !!error || pending" @click="openForm()">申请修改</el-button></div>
       <dl class="profile-facts"><div v-for="item in facts" :key="item.label"><dt>{{ item.label }}</dt><dd>{{ item.value || '未填写' }}</dd></div></dl>
@@ -67,6 +68,8 @@ import { employeeTypeLabel } from '../../utils/employeeNumbers'
 import { beijingDateTime } from '../../utils/beijingTime'
 import { profileFields,profileStatus,profileStatusType,profileChanges,profileHasChanges,profileApplyPayload } from '../../utils/personalProfile'
 import CollectionEmptyState from '../../components/CollectionEmptyState.vue'
+import CollaborationRefreshNotice from '../../components/CollaborationRefreshNotice.vue'
+import { useResourceChanges } from '../../composables/useResourceChanges'
 const request=captureAccountRequest(),user=useUserStore(),supervisor=computed(()=>user.role==='SUPERVISOR')
 const actor=computed(()=>JSON.stringify([user.userId,user.username,user.role,user.accountContext]))
 const profile=ref(null),rows=ref([]),pending=ref(false),total=ref(null),page=ref(1),status=ref(supervisor.value?'PENDING':'')
@@ -98,7 +101,13 @@ function resetAction(){command=null;uncertain.value=false;actionError.value=''}
 function openForm(previous){if(pending.value||!profile.value)return;resetAction();Object.assign(form,profileChanges(previous?.changes||profile.value),{reason:''});detailOpen.value=false;formOpen.value=true}
 async function openDetail(row){
   resetAction();reviewReason.value='';const scope=actor.value
-  try{const data=unwrap(await request.get('/api/profile-change-requests/'+row.id));if(!active||scope!==actor.value)return;selected.value=data;detailOpen.value=true}catch(e){if(active&&scope===actor.value)error.value=message(e)}
+  try{
+    const data=unwrap(await request.get('/api/profile-change-requests/'+row.id));if(!active||scope!==actor.value)return
+    // A decision may have arrived while this list was open. Refresh the official
+    // profile and pending count together before deriving resubmission actions.
+    await load(page.value);if(!active||scope!==actor.value)return
+    selected.value=data;detailOpen.value=true
+  }catch(e){if(active&&scope===actor.value)error.value=message(e)}
 }
 async function submit(){
   if(saving.value)return
@@ -123,6 +132,11 @@ async function sendCommand(){
   finally{if(active&&scope===actor.value)saving.value=false}
 }
 watch(actor,()=>{generation++;profile.value=null;rows.value=[];total.value=null;pending.value=false;formOpen.value=false;detailOpen.value=false;saving.value=false;notice.value='';resetAction();status.value=supervisor.value?'PENDING':'';load(1)},{immediate:true})
+const {changed:collaborationChanged,refreshLatest}=useResourceChanges({
+  domains:['EMPLOYEE_PROFILE','EMPLOYEE'],
+  isEditing:()=>saving.value||formOpen.value||detailOpen.value,
+  refresh:()=>load(page.value)
+})
 </script>
 <style scoped>
 .personal-profile-page{display:grid;gap:20px}.profile-official{padding-bottom:20px}.profile-facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px;padding:8px 24px;margin:0}.profile-facts dt{font-size:13px;color:var(--text-secondary,#64748b);margin-bottom:8px}.profile-facts dd{margin:0;font-weight:600;overflow-wrap:anywhere}.profile-note{font-size:13px;color:var(--text-secondary,#64748b);line-height:1.6}.profile-official>.profile-note,.profile-official>.el-alert{margin:16px 24px 0;width:auto}.profile-detail-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:20px}.profile-reason{line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere}@media(max-width:1000px){.profile-facts{grid-template-columns:repeat(2,minmax(0,1fr))}}

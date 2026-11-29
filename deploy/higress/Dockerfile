@@ -2,6 +2,7 @@ FROM higress-registry.cn-hangzhou.cr.aliyuncs.com/higress/all-in-one:2.2.6@sha25
 COPY ingress.yaml /opt/data/defaultConfig/ingresses/doorhandle.yaml
 COPY registry.yaml /opt/data/defaultConfig/mcpbridges/default.yaml
 COPY tracing.yaml /opt/doorhandle/tracing.yaml
+COPY request-identity.yaml /opt/data/defaultConfig/envoyfilters/doorhandle-business-request-identity.yaml
 RUN config=/opt/data/defaultConfig/configmaps/higress-config.yaml \
     && yq -i '.data.higress |= (from_yaml * load("/opt/doorhandle/tracing.yaml") | to_yaml)' "$config" \
     && yq -i '.data.mesh |= (from_yaml | del(.accessLogFormat) | .accessLogFile = "" | to_yaml)' "$config"
