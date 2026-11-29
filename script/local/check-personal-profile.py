@@ -44,7 +44,9 @@ def main():
             digest=sql('SELECT SHA2(JSON_ARRAY('+','.join('HEX(CAST(`'+column+'` AS BINARY))' for column in columns)+'),256) FROM `'+table+'` ORDER BY 1')
             result[table]=hashlib.sha256(digest.encode()).hexdigest()
         return result
-    subprocess.run(['docker','network','create','--internal','--label','io.doorhandle.task=personal-profile-8080',network],check=True,stdout=subprocess.DEVNULL)
+    # A regular dedicated bridge is needed for host-network Maven to reach the
+    # loopback-only published port; Docker internal bridges suppress publishing.
+    subprocess.run(['docker','network','create','--label','io.doorhandle.task=personal-profile-8080',network],check=True,stdout=subprocess.DEVNULL)
     try:
         subprocess.run(['docker','run','-d','--name',name,'--network',network,'--label','io.doorhandle.task=personal-profile-8080',
                         '-p','127.0.0.1::3306','--tmpfs','/var/lib/mysql:rw,size=1024m','--env','MYSQL_ALLOW_EMPTY_PASSWORD=yes',image,'--innodb-buffer-pool-size=64m'],check=True,stdout=subprocess.DEVNULL)
