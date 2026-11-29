@@ -19,7 +19,7 @@ async function request(owner,url,method='GET',body,extra={}){
 async function call(...args){const r=await request(...args);assert(r.status>=200&&r.status<300&&!(r.body.code>=400),args[1]+' HTTP '+r.status+' '+(r.body.message||''));return r.body}
 async function poll(fn,timeout=90000){const until=Date.now()+timeout;while(Date.now()<until){const v=await fn();if(v)return v;await delay(1000)}throw Error('Expected terminal state was not observed')}
 async function install(owner){
- const endpoint='/api/agent/mcp/fetch',headers={'X-MCP-Action':'update'};let state=await call(owner,endpoint);const before={status:state.status,enabled:state.enabled,revision:state.revision,operationId:state.operationId};
+ const endpoint='/api/agent/mcp/fetch',headers={'X-MCP-Action':'update'};let state=await call(owner,endpoint);const before={status:state.status,enabled:state.enabled,revision:state.revision,operationId:state.operationId,storedBytes:state.lifecycle?.storedBytes,quotaBytes:state.lifecycle?.quotaBytes};
  assert.equal(state.transport,'STREAMABLE_HTTP');assert.equal(state.executionReceipts.supported,true);assert.equal(state.executionReceipts.pendingCount,0);
  if(state.status!=='INSTALLED'||state.requiresMigration||state.upgradeAvailable){
   await call(owner,endpoint+'/install','POST',{expectedRevision:state.revision,requestId:crypto.randomUUID(),licenseAccepted:true},headers);

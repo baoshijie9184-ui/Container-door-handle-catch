@@ -16,3 +16,5 @@ services:
       AGENT_MCP_EXECUTION_RECEIPTS_ENABLED: "true"
       AGENT_MCP_LIFECYCLE_ENABLED: "true"
       AGENT_MCP_INSTALL_RECONCILIATION_ENABLED: "true"
+      # Retain existing account-owned Stdio installations during gateway migration.
+      AGENT_MCP_STORAGE_QUOTA_BYTES: "536870912"
