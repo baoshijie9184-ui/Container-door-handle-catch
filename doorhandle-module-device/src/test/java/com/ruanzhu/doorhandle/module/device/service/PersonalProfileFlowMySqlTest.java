@@ -61,6 +61,14 @@ class PersonalProfileFlowMySqlTest {
         assertThat(actual.get("db")).isEqualTo(db);assertThat(actual.get("account").toString()).startsWith(user+"@");
         assertThat(actual.get("uuid")).isEqualTo(cfg.path("serverUuid").asText());
         assertThat(new JdbcTemplate(source).queryForObject("SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='workflow_instance' AND column_name='profile_pending_employee'",Integer.class)).isEqualTo(1);
+        // Fresh snapshots can legitimately retain old, disabled acceptance identities.
+        // Reserve an unused three-digit range instead of deleting those historical accounts.
+        var fixture=new JdbcTemplate(source);
+        for(int start=100;start<=800;start+=100) {
+            int occupied=fixture.queryForObject("SELECT (SELECT COUNT(*) FROM employee WHERE employee_number REGEXP '^(SUP|DET|COL|MNT)-[0-9]{3}$' AND CAST(RIGHT(employee_number,3) AS UNSIGNED)>? AND CAST(RIGHT(employee_number,3) AS UNSIGNED)<=?)+(SELECT COUNT(*) FROM users WHERE username REGEXP '^(SUP|DET|COL|MNT)-[0-9]{3}$' AND CAST(RIGHT(username,3) AS UNSIGNED)>? AND CAST(RIGHT(username,3) AS UNSIGNED)<=?)",Integer.class,start,start+100,start,start+100);
+            if(occupied==0){numbers.set(start);return;}
+        }
+        throw new IllegalStateException("No unused personnel range for isolated acceptance");
     }
     @BeforeEach void setup()throws Exception {
         jdbc=new JdbcTemplate(source);
