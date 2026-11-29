@@ -19,6 +19,13 @@ def resource(kind, name, spec=None, api='networking.k8s.io/v1'):
     return value
 
 
+def fixed_proxy(value):
+    address = urlsplit(value)
+    if address.scheme != 'http' or address.username or address.password or address.query or address.fragment or address.path not in ('', '/') or not address.port:
+        raise ValueError('A fixed HTTP CONNECT proxy without credentials is required')
+    return str(ipaddress.ip_address(address.hostname)), address.port
+
+
 def configure(root, env):
     root = Path(root)
     key = env['AGENT_MCP_GATEWAY_KEY']
@@ -43,6 +50,12 @@ def configure(root, env):
     ingress('mcp-fetch', 'mcp-runner.dns', '/mcp/fetch')
     defaults = {'openai': 'https://api.openai.com/v1', 'deepseek': 'https://api.deepseek.com',
                 'dashscope': 'https://dashscope.aliyuncs.com/compatible-mode/v1'}
+    proxy = env.get('AI_GATEWAY_MODEL_PROXY_URL', '')
+    proxy_address = None
+    if proxy:
+        address, port = fixed_proxy(proxy)
+        proxy_address = {'socket_address': {'address': address, 'port_value': port}}
+    proxy_patches = []
     for provider, default in defaults.items():
         url = urlsplit(env.get(provider.upper() + '_BASE_URL', default))
         if url.scheme != 'https' or not url.hostname or url.username or url.password or url.query or url.fragment:
@@ -51,6 +64,31 @@ def configure(root, env):
         ingress('llm-' + provider, provider + '.dns', '/llm/' + provider + '(/|$)(.*)', {
             'higress.io/use-regex': 'true', 'higress.io/rewrite-target': '/$2',
             'higress.io/upstream-vhost': url.hostname, 'higress.io/backend-protocol': 'HTTPS'})
+        if proxy_address:
+            # Envoy 1.36: only these three fixed model clusters use the deployment's CONNECT proxy.
+            # TLS remains end-to-end to the provider, with CA and hostname verification.
+            name = f'outbound|{url.port or 443}||{provider}.dns'
+            cluster = {'name': name, 'type': 'LOGICAL_DNS', 'connect_timeout': '10s', 'dns_lookup_family': 'V4_ONLY',
+                'load_assignment': {'cluster_name': name, 'endpoints': [{'lb_endpoints': [{
+                    'endpoint': {'address': {'socket_address': {'address': url.hostname, 'port_value': url.port or 443}}},
+                    'metadata': {'typed_filter_metadata': {'envoy.http11_proxy_transport_socket.proxy_address': {
+                        '@type': 'type.googleapis.com/envoy.config.core.v3.Address', **proxy_address}}}}]}]},
+                'transport_socket': {'name': 'envoy.transport_sockets.http_11_proxy', 'typed_config': {
+                    '@type': 'type.googleapis.com/envoy.extensions.transport_sockets.http_11_proxy.v3.Http11ProxyUpstreamTransport',
+                    'transport_socket': {'name': 'envoy.transport_sockets.tls', 'typed_config': {
+                        '@type': 'type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.UpstreamTlsContext', 'sni': url.hostname,
+                        'common_tls_context': {'validation_context': {'trusted_ca': {'filename': '/etc/ssl/certs/ca-certificates.crt'},
+                            'match_typed_subject_alt_names': [{'san_type': 'DNS', 'matcher': {'exact': url.hostname}}]}}}}}}}
+            # EnvoyFilter REPLACE is defined only for filters, not clusters. Remove the generated
+            # cluster and add its fixed equivalent so an inherited EDS/TLS field cannot survive a merge.
+            proxy_patches.extend([
+                {'applyTo': 'CLUSTER', 'match': {'context': 'GATEWAY', 'cluster': {'name': name}}, 'patch': {'operation': 'REMOVE'}},
+                {'applyTo': 'CLUSTER', 'match': {'context': 'GATEWAY'}, 'patch': {'operation': 'ADD', 'value': cluster}}])
+    if proxy_patches:
+        write('envoyfilters', 'doorhandle-model-proxy', resource('EnvoyFilter', 'doorhandle-model-proxy',
+            {'configPatches': proxy_patches}, 'networking.istio.io/v1alpha3'))
+    else:
+        (root / 'envoyfilters/doorhandle-model-proxy.yaml').unlink(missing_ok=True)
     trace_host = env.get('AI_GATEWAY_OTEL_HOST', '')
     if trace_host:
         if not re.fullmatch(r'[a-zA-Z0-9](?:[a-zA-Z0-9.-]{0,251}[a-zA-Z0-9])?', trace_host):
@@ -79,7 +117,11 @@ def configure(root, env):
     deny = Path(env.get('MCP_EGRESS_CONFIG', '/egress/server-deny.conf'))
     deny.parent.mkdir(parents=True, exist_ok=True)
     addresses = [str(ipaddress.ip_address(value.strip())) for value in env['MCP_SERVER_PUBLIC_IPS'].split(',')]
-    deny.write_text('acl server_dst dst ' + ' '.join(addresses) + '\n')
+    rules = 'acl server_dst dst ' + ' '.join(addresses) + '\n'
+    if env.get('MCP_EGRESS_PARENT_PROXY_URL'):
+        host, port = fixed_proxy(env['MCP_EGRESS_PARENT_PROXY_URL'])
+        rules += f'cache_peer {host} parent {port} 0 no-query default proxy-only\nnever_direct allow all\n'
+    deny.write_text(rules)
 
 
 if __name__ == '__main__':

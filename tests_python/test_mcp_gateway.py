@@ -148,3 +148,29 @@ def test_private_gateway_removes_former_business_routes_and_optionally_exports_t
     assert yaml.safe_load(current['data']['higress'])['tracing']['enable'] is False
     env['AI_GATEWAY_OTEL_HOST']='http://external.example/path'
     with pytest.raises(ValueError,match='internal OpenTelemetry DNS host'):config.configure(tmp_path,env)
+
+
+def test_private_model_proxy_preserves_tls_and_never_captures_mcp(tmp_path):
+    import yaml
+    spec=importlib.util.spec_from_file_location('proxy_configuration',ROOT/'deploy/mcp/configure.py')
+    config=importlib.util.module_from_spec(spec);spec.loader.exec_module(config)
+    (tmp_path/'configmaps').mkdir()
+    (tmp_path/'configmaps/higress-config.yaml').write_text(yaml.safe_dump({'data':{'mesh':'rootNamespace: higress-system\n'}}))
+    env={'AGENT_MCP_GATEWAY_KEY':'k'*40,'MCP_SERVER_PUBLIC_IPS':'203.0.113.8','MCP_EGRESS_CONFIG':str(tmp_path/'egress.conf'),
+         'AI_GATEWAY_MODEL_PROXY_URL':'http://192.168.1.2:7890','MCP_EGRESS_PARENT_PROXY_URL':'http://192.168.1.2:7890'}
+    config.configure(tmp_path,env)
+    egress=(tmp_path/'egress.conf').read_text()
+    assert 'acl server_dst dst 203.0.113.8' in egress and 'cache_peer 192.168.1.2 parent 7890 0 no-query default proxy-only' in egress and 'never_direct allow all' in egress
+    path=tmp_path/'envoyfilters/doorhandle-model-proxy.yaml'
+    patches=yaml.safe_load(path.read_text())['spec']['configPatches']
+    assert len(patches)==6
+    assert {p['match']['cluster']['name'] for p in patches if p['patch']['operation']=='REMOVE'}=={f'outbound|443||{name}.dns' for name in ['openai','deepseek','dashscope']}
+    additions=[p for p in patches if p['patch']['operation']=='ADD'];assert len(additions)==3
+    for patch in additions:
+        tls=patch['patch']['value']['transport_socket']['typed_config']['transport_socket']['typed_config']
+        assert tls['common_tls_context']['validation_context']['trusted_ca']['filename'].endswith('ca-certificates.crt')
+        assert tls['common_tls_context']['validation_context']['match_typed_subject_alt_names'][0]['matcher']['exact']==tls['sni']
+    env['AI_GATEWAY_MODEL_PROXY_URL']='';config.configure(tmp_path,env);assert not path.exists()
+    for bad in ['http://user:password@192.168.1.2:7890','http://proxy.example:7890','http://192.168.1.2:7890/path','socks5://192.168.1.2:7890']:
+        env['AI_GATEWAY_MODEL_PROXY_URL']=bad
+        with pytest.raises(ValueError):config.configure(tmp_path,env)

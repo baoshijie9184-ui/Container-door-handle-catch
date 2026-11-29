@@ -95,9 +95,10 @@ asyncio.run(main())
 '''
 
 
-def main(envfile):
+def main(envfile, project='doorhandlecatch-monolith'):
+    assert re.fullmatch(r'[a-z0-9][a-z0-9_-]*', project)
     values = dict(line.split('=', 1) for line in Path(envfile).read_text().splitlines() if re.match(r'^[A-Z_][A-Z_0-9]*=', line))
-    cid = subprocess.check_output(['docker', 'ps', '-q', '--filter', 'label=com.docker.compose.project=doorhandlecatch-monolith',
+    cid = subprocess.check_output(['docker', 'ps', '-q', '--filter', 'label=com.docker.compose.project='+project,
         '--filter', 'label=com.docker.compose.service=mcp-runner'], text=True).strip()
     if not re.fullmatch(r'[a-f0-9]{12,64}', cid):
         raise SystemExit('One running MCP runner is required')
@@ -111,4 +112,4 @@ def main(envfile):
 
 
 if __name__ == '__main__':
-    main(sys.argv[1])
+    main(sys.argv[1], sys.argv[2] if len(sys.argv)>2 else 'doorhandlecatch-monolith')

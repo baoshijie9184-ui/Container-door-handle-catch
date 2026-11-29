@@ -1,0 +1,14 @@
+# Local activation only; Nginx remains the sole host-facing business entry.
+services:
+  higress-seed:
+    image: ${AI_GATEWAY_IMAGE:?Set the verified private gateway image}
+  higress:
+    image: ${AI_GATEWAY_IMAGE:?Set the verified private gateway image}
+    environment:
+      GATEWAY_AUTO_HTTPS_ENABLED: "false"
+    ports: !reset []
+  backend:
+    environment:
+      AGENT_MCP_EXECUTION_RECEIPTS_ENABLED: "true"
+      AGENT_MCP_LIFECYCLE_ENABLED: "true"
+      AGENT_MCP_INSTALL_RECONCILIATION_ENABLED: "true"

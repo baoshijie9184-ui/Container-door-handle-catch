@@ -34,6 +34,8 @@ services:
       DASHSCOPE_BASE_URL: ${DASHSCOPE_BASE_URL:-https://dashscope.aliyuncs.com/compatible-mode/v1}
       MCP_SERVER_PUBLIC_IPS: ${MCP_SERVER_PUBLIC_IPS:?Set the server public addresses}
       AI_GATEWAY_OTEL_HOST: ${AI_GATEWAY_OTEL_HOST:-}
+      AI_GATEWAY_MODEL_PROXY_URL: ${AI_GATEWAY_MODEL_PROXY_URL:-}
+      MCP_EGRESS_PARENT_PROXY_URL: ${MCP_EGRESS_PARENT_PROXY_URL:-}
     depends_on:
       higress-seed: {condition: service_completed_successfully}
     volumes: ["doorhandle-higress:/data", "doorhandle-mcp-egress:/egress"]
