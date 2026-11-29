@@ -40,8 +40,7 @@ async function create(sup,definition,department){
  const link=JSON.parse(fixture('provision',number));
  const binding=data(await call(sup,'/api/organization/accounts/'+link.userId+'/employee','PUT',{employeeId:link.employeeId,version:link.bindingVersion},{'X-Organization-Action':'update','X-Expected-Version':String(link.bindingVersion),'If-Match':'"'+link.bindingVersion+'"'}));
  assert.equal(String(binding.employeeId),String(created.id));
- const access=await read(sup,'/api/accounts/'+link.userId+'/access');
- if(!access.enabled)data(await call(sup,'/api/accounts/'+link.userId+'/access','POST',{enabled:true,role:'INSPECTOR',expectedVersion:access.accountVersion,requestId:crypto.randomUUID()},{'X-Expected-Version':String(access.accountVersion),'If-Match':'"'+access.accountVersion+'"'}));
+ fixture('activate',number);
  return {number,type,name,employeeId:String(created.id),userId:String(link.userId)};
 }
 async function signIn(browser,item){

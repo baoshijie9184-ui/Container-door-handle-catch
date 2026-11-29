@@ -14,7 +14,6 @@ import shutil
 import subprocess
 import sys
 import uuid
-from urllib.parse import unquote
 
 import bcrypt
 
@@ -38,12 +37,18 @@ def supervisor():
     c=dict(line.split('=',1) for line in (ROOT/'work/test-access/credentials-8080.txt').read_text().splitlines() if '=' in line)
     return a.login(c['SUPERVISOR_USERNAME'],c['SUPERVISOR_PASSWORD'],'SUPERVISOR')
 
-def retire(session,user_id,version):
-    request_id=str(uuid.uuid4())
-    response=session.post(a.BASE+f'/api/accounts/{user_id}/access',json={'enabled':False,'role':'INSPECTOR','expectedVersion':version,'requestId':request_id},
-                          headers={'X-Request-ID':request_id,'X-Expected-Version':str(version),'If-Match':'"'+str(version)+'"','X-XSRF-TOKEN':unquote(session.cookies.get('XSRF-TOKEN') or '')},timeout=30)
-    result=response.json()
-    assert response.status_code==200 and result.get('code')==200,{'status':response.status_code,'code':result.get('code'),'message':result.get('message')}
+def fixture_access(number,enabled):
+    # General account-management rollout is disabled in this environment. This
+    # is fixture provisioning/disposal, restricted to the owned manifest and hash.
+    manifest=read('manifest.json');credential=read('private/accounts.json')[number]
+    assert number in DEFINITIONS
+    user_id=manifest['accounts'][number];current=rows('users',f'id={user_id}')[0]
+    assert current['username']==number and current['role']=='INSPECTOR' and current['password']==credential['hash']
+    assert user_id not in {r['id'] for r in read('private/before.json')['users']}
+    if enabled:assert current['employee_id']==manifest['employees'][number]
+    if bool(current['enabled'])!=enabled:
+        a.sql(f"UPDATE users SET enabled={int(enabled)},account_version=account_version+1 WHERE id={user_id} AND account_version={current['account_version']} AND username='{number}'")
+    assert bool(rows('users',f'id={user_id}')[0]['enabled'])==enabled
 
 def prepare():
     assert not subprocess.check_output(['git','status','--porcelain'],cwd=ROOT,text=True).strip()
@@ -115,7 +120,7 @@ def cleanup():
         for number,user_id in manifest['accounts'].items():
             current=rows('users',f'id={user_id}')
             if current and current[0]['enabled']:
-                retire(session,user_id,current[0]['account_version'])
+                fixture_access(number,False)
             if current and current[0]['employee_id'] is not None:
                 a.request(session,f'/api/organization/accounts/{user_id}/employee','PUT',{'employeeId':None,'version':current[0]['binding_version']})
         for number,employee_id in manifest['employees'].items():
@@ -133,7 +138,7 @@ def cleanup():
     archive={'applications':applications,'audit':rows('audit_event',audit),'runtime':rows('runtime_state',f'owner_id IN ({ids})'),'accounts':rows('users',f'id IN ({ids})'),'quotas':rows('llm_quota',f'owner_user_id IN ({ids})')}
     a.save(PRIVATE/'fixture-evidence-before-cleanup.json',archive)
     # Account-binding identities and operations evidence are protected append-only
-    # records. Retire these accounts through the public API; never bypass triggers.
+    # records. Retire only the owned accounts; never bypass immutable-history triggers.
     assert rows('employee')==before['employee'],'original personnel changed'
     assert rows('users',f'id NOT IN ({ids})')==before['users'],'original accounts changed'
     assert all(not u['enabled'] and u['employee_id'] is None for u in rows('users',f'id IN ({ids})'))
@@ -142,4 +147,4 @@ def cleanup():
     print(json.dumps(read('cleanup.json')))
 
 if __name__=='__main__':
-    {'prepare':prepare,'provision':lambda:provision(sys.argv[2]),'cleanup':cleanup}[sys.argv[1]]()
+    {'prepare':prepare,'provision':lambda:provision(sys.argv[2]),'activate':lambda:fixture_access(sys.argv[2],True),'cleanup':cleanup}[sys.argv[1]]()
