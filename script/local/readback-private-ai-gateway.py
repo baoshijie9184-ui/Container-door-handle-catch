@@ -42,7 +42,8 @@ while time.monotonic()<until:
 assert traces,'Agent model or Higress observations not available'
 health=ns['uptime']();assert health
 assert isinstance(report['gatewayAccessOffset'],int) and report['gatewayAccessOffset']>=0
-logs=subprocess.check_output(['docker','exec','doorhandle-monolith-higress-1','cat','/var/log/proxy/access.log'])[report['gatewayAccessOffset']:].decode()
+assert report['gatewayAccessLog']=='/var/log/higress/gateway.log'
+logs=subprocess.check_output(['docker','exec','doorhandle-monolith-higress-1','cat',report['gatewayAccessLog']])[report['gatewayAccessOffset']:].decode()
 routes=[]
 for line in logs.splitlines():
     try:entry=json.loads(line)

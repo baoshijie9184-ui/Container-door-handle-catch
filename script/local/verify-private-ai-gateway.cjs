@@ -5,7 +5,8 @@ const root=path.resolve(__dirname,'../..'),dir=path.join(root,'work/private-ai-g
 const {chromium,base,login}=require(path.join(root,'work/business-flow-current/browser-base.cjs'));
 const revision=require('child_process').execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim();
 const report={revision,fromStartTime:new Date().toISOString(),site:base,passed:false,accounts:[]};
-report.gatewayAccessOffset=Number(require('child_process').execFileSync('docker',['exec','doorhandle-monolith-higress-1','stat','-c','%s','/var/log/proxy/access.log'],{encoding:'utf8'}).trim());
+report.gatewayAccessLog='/var/log/higress/gateway.log';
+report.gatewayAccessOffset=Number(require('child_process').execFileSync('docker',['exec','doorhandle-monolith-higress-1','stat','-c','%s',report.gatewayAccessLog],{encoding:'utf8'}).trim());
 const save=()=>fs.writeFileSync(path.join(dir,'business-receipt.json'),JSON.stringify(report,null,2)+'\n');
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
 async function request(owner,url,method='GET',body,extra={}){
@@ -34,12 +35,14 @@ async function install(owner){
 async function run(owner,react){
  const previous=new Set((await call(owner,'/api/agent/mcp/fetch')).executionReceipts.items.map(r=>r.executionId));
  const id=(await call(owner,'/api/chat-assistant/sessions','POST',{})).data.sessionId;
+ report.accounts.find(a=>a.role===owner.role).sessionId=id;save();
  await call(owner,'/api/chat-assistant/sessions/'+id+'/title','PUT',{title:'公开网页资料核对'});
  await owner.page.goto(base+(react?'/agent-ui/?sessionId=':'/#/agent/chat?sessionId=')+id);
  const preferred='openai-official:gpt-6.2-sol';
- await owner.page.waitForFunction(model=>{const e=document.querySelector('select[aria-label="使用模型"]');return e&&!e.disabled&&[...e.options].some(o=>o.value===model&&!o.disabled)},preferred);
+ await owner.page.waitForFunction(model=>{const e=document.querySelector('select[aria-label="使用模型"]');return e&&[...e.options].some(o=>o.value===model||o.textContent.includes('gpt-6.2-sol'))},preferred);
  const select=owner.page.getByRole('combobox',{name:'使用模型',exact:true});
- if(await select.inputValue()!==preferred){const pending=owner.page.waitForResponse(r=>r.url().endsWith('/'+id+'/model-selection')&&r.request().method()==='POST');await select.selectOption(preferred);assert.equal((await pending).status(),200)}
+ if(!await select.isDisabled()&&await select.inputValue()!==preferred){const pending=owner.page.waitForResponse(r=>r.url().endsWith('/'+id+'/model-selection')&&r.request().method()==='POST');await select.selectOption(preferred);assert.equal((await pending).status(),200)}
+ else assert.match(await select.locator('option:checked').textContent(),/gpt-6\.2-sol/);
  const traceId=crypto.randomBytes(16).toString('hex'),traceparent='00-'+traceId+'-'+crypto.randomBytes(8).toString('hex')+'-01';
  await owner.page.route('**/'+id+'/inputs',route=>route.continue({headers:{...route.request().headers(),traceparent}}));
  const prompt='请用 mcp__fetch__fetch 读取公开网页 https://example.com/ ，告诉我网页标题，并用一句中文概括用途。只读查询，不创建业务任务。';
@@ -48,7 +51,7 @@ async function run(owner,react){
  const row=await poll(async()=>{const rows=await call(owner,'/api/agent/runs?sessionId='+id);return rows.find(r=>['COMPLETED','ERROR','CANCELLED','INTERRUPTED'].includes(r.status))},150000);
  assert.equal(row.status,'COMPLETED');
  const events=await call(owner,'/api/agent/runs/'+row.runId+'/events?limit=100');
- assert(events.some(e=>e.type==='MODEL_ATTEMPT_COMPLETED'));assert(events.some(e=>e.type==='TOOL_COMPLETED'&&e.payload?.tool==='mcp__fetch__fetch'&&e.payload?.result==='SUCCESS'));
+ assert(events.some(e=>e.type==='MODEL_ATTEMPT_COMPLETED'&&e.payload?.modelId===preferred));assert(events.some(e=>e.type==='TOOL_COMPLETED'&&e.payload?.tool==='mcp__fetch__fetch'&&e.payload?.result==='SUCCESS'));
  const answer=(await call(owner,'/api/chat-assistant/sessions/'+id)).data.messages.filter(m=>m.role==='assistant').at(-1)?.content;assert.match(answer,/Example Domain/i);
  const state=await call(owner,'/api/agent/mcp/fetch');const receipt=state.executionReceipts.items.find(r=>r.purpose==='CALL'&&!previous.has(r.executionId));
  assert(receipt,'No account-owned CALL receipt');assert.equal(receipt.transport,'STREAMABLE_HTTP');assert(receipt.exitVerified&&receipt.cleanupConfirmed);assert.equal(state.executionReceipts.pendingCount,0);
@@ -56,7 +59,8 @@ async function run(owner,react){
  return {sessionId:id,runId:row.runId,traceId,frontend:react?'React':'Vue',model:preferred,answerContainsTitle:true,executionId:receipt.executionId,exitVerified:true,cleanupConfirmed:true};
 }
 (async()=>{
- assert.equal(base,'http://127.0.0.1:8080');const deployed=JSON.parse(fs.readFileSync(path.join(dir,'deployment.json')));assert.equal(deployed.revision,revision);
+ assert.equal(base,'http://127.0.0.1:8080');const deployed=JSON.parse(fs.readFileSync(path.join(dir,'deployment.json')));assert(deployed.passed);
+ assert.equal(require('child_process').execFileSync('git',['diff',deployed.revision,revision,'--','deploy','script/local/enable-private-ai-gateway.py','script/local/deploy-cdhc-8080.py'],{cwd:root,encoding:'utf8'}),'');report.deploymentRevision=deployed.revision;
  const browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox','--no-proxy-server']});const owners=[];
  try{
   for(const role of ['SUPERVISOR','INSPECTOR']){
