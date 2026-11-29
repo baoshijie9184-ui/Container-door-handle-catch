@@ -85,6 +85,9 @@ def main():
   assert initial['services'][name]['image']==old[name]
   image=(here/iid).read_text().strip();assert re.fullmatch(r'sha256:[0-9a-f]{64}',image)
   assert command('docker','image','inspect',image,'--format','{{.Id}}')==image
+  if name=='nginx':
+   template=command('docker','run','--rm','--network','none','--entrypoint','cat',image,'/etc/nginx/templates/default.conf.template')
+   assert template==(root/'deploy/nginx/nginx.monolith.conf').read_text().strip(),'8080 requires the monolith Nginx upstream configuration'
   candidate[name]=image
   prior.setdefault(path,path.read_bytes());desired.setdefault(path,prior[path])
   before=f'{key}={old[name]}'.encode();assert desired[path].splitlines().count(before)==1
