@@ -132,7 +132,7 @@ def main():
    conflict_before=query(checksum);conflict=query(migration.read_text(),check=False)
    assert conflict.returncode!=0 and 'Check constraint' in conflict.stderr
    assert query(checksum)==conflict_before
-   query("DELETE FROM users WHERE username='category-binding-fixture'; UPDATE employee SET employee_number='EMP-0002' WHERE id=2;")
+   query("UPDATE users SET employee_id=NULL,binding_version=binding_version+1 WHERE username='category-binding-fixture'; UPDATE employee SET employee_number='EMP-0002' WHERE id=2;")
    conflict_before=query(checksum);conflict=query(migration.read_text(),check=False)
    assert conflict.returncode!=0 and 'Check constraint' in conflict.stderr
    assert query(checksum)==conflict_before
