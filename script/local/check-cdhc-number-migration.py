@@ -12,17 +12,22 @@ import sys
 
 root=Path(__file__).resolve().parents[2]
 complete='--complete' in sys.argv
+category_prefixes='--category-prefixes' in sys.argv
+assert not (category_prefixes and (complete or '--three-digits' in sys.argv))
 three_digits=complete or '--three-digits' in sys.argv
-here=root/('work/employee-numbers-complete-8080' if complete else 'work/employee-three-digit-8080' if three_digits else 'work/oss-cdhc-8080')
+here=root/('work/employee-category-prefixes-8080' if category_prefixes else 'work/employee-numbers-complete-8080' if complete else 'work/employee-three-digit-8080' if three_digits else 'work/oss-cdhc-8080')
 source='doorhandle-lab-340e254220'
 schema='doorhandle_compact_candidate_340e254220'
 name='doorhandle-cdhc-numbers-'+uuid.uuid4().hex[:10]
-migration=root/'sql/mysql/compact'/('014-complete-three-digit-employee-numbers.sql' if complete else '013-three-digit-employee-numbers.sql' if three_digits else '012-detection-employee-numbers.sql')
+migration=root/'sql/mysql/compact'/('015-collection-maintenance-number-prefixes.sql' if category_prefixes else '014-complete-three-digit-employee-numbers.sql' if complete else '013-three-digit-employee-numbers.sql' if three_digits else '012-detection-employee-numbers.sql')
 employee_filter="employee_number REGEXP '^(SUP|DET|EMP|COL|MNT)-0[0-9]{3}$'" if three_digits else "employee_type='DETECTION' AND employee_number NOT LIKE 'DET-%'"
 account_filter="BINARY u.username=BINARY e.employee_number AND e.employee_number REGEXP '^(SUP|DET|EMP|COL|MNT)-0[0-9]{3}$'" if three_digits else "e.employee_type='DETECTION' AND u.username LIKE 'EMP-%'"
 if complete:
  employee_filter="employee_number NOT REGEXP '^(SUP|DET|EMP|COL|MNT)-[0-9]{3}$'"
  account_filter='BINARY u.username=BINARY e.employee_number AND e.'+employee_filter
+if category_prefixes:
+ employee_filter="employee_type IN ('COLLECTION','MAINTENANCE') AND employee_number LIKE 'EMP-%'"
+ account_filter="e.employee_type IN ('COLLECTION','MAINTENANCE') AND e.employee_number LIKE 'EMP-%'"
 
 def output(*args): return subprocess.check_output(args,cwd=root,text=True).strip()
 def query(sql,db='candidate',check=True):
@@ -63,7 +68,7 @@ def main():
     columns=[c for c in columns if c not in excluded]
     assert all(re.fullmatch('[a-z_]+',c) for c in columns)
     immutable+=" SELECT id,SHA2(JSON_ARRAY("+','.join('CAST(`'+c+'` AS CHAR)' for c in columns)+"),256) FROM "+table+" ORDER BY id;"
-  if complete:
+  if complete or category_prefixes:
    # Every stored column outside this explicit rename allowlist must retain its bytes.
    mutable={'employee':{'employee_number','version'},'users':{'username'},'device_usage':{'employee_number'},
             'chat_project':{'username'},'chat_session':{'username'},
@@ -71,6 +76,8 @@ def main():
                 'created_identity_name','assignee_identity_name','reviewer_identity_name','disposition_identity_name',
                 'rework_identity_name','assigned_by_identity_name'},
             'detection_work_unit':{'assigned_user_name','applicant_user_id','assignee_user_id'}}
+   if category_prefixes:
+    mutable={'employee':{'employee_number','version'},'device_usage':{'employee_number','version'}}
    immutable=''
    tables=query("SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_type='BASE TABLE' ORDER BY table_name").splitlines()
    for table in tables:
@@ -85,10 +92,17 @@ def main():
   before=query(immutable)
   changed=int(query("SELECT COUNT(*) FROM employee WHERE "+employee_filter))
   accounts=int(query("SELECT COUNT(*) FROM users u JOIN employee e ON e.id=u.employee_id WHERE "+account_filter))
+  if category_prefixes:
+   expected=query("SELECT id,CONCAT(IF(employee_type='COLLECTION','COL-','MNT-'),RIGHT(employee_number,3)) FROM employee WHERE "+employee_filter+" ORDER BY id")
+   usage_count=int(query("SELECT COUNT(*) FROM device_usage d JOIN employee e ON e.id=d.employee_id WHERE e.employee_type IN ('COLLECTION','MAINTENANCE')"))
   query(migration.read_text())
   assert query(immutable)==before
   assert query("SELECT COUNT(*) FROM employee WHERE "+employee_filter)=='0'
   assert query("SELECT COUNT(*) FROM users u JOIN employee e ON e.id=u.employee_id WHERE "+account_filter)=='0'
+  if category_prefixes:
+   assert (changed,accounts,usage_count)==(49,0,225)
+   assert query("SELECT id,employee_number FROM employee WHERE employee_type IN ('COLLECTION','MAINTENANCE') ORDER BY id")==expected
+   assert int(query("SELECT COUNT(*) FROM device_usage d JOIN employee e ON e.id=d.employee_id WHERE e.employee_type IN ('COLLECTION','MAINTENANCE') AND BINARY d.employee_number=BINARY e.employee_number"))==usage_count
   if complete:
    assert (changed,accounts)==(19,8)
    assert query("SELECT COUNT(*) FROM users u JOIN employee e ON e.id=u.employee_id WHERE e.employee_type='DETECTION' AND BINARY u.username=BINARY e.employee_number")=='30'
@@ -101,7 +115,9 @@ def main():
   checksum='CHECKSUM TABLE employee,users,device_usage,chat_project,chat_session,detection_task,detection_work_unit;'
   first=query(checksum);query(migration.read_text());assert query(checksum)==first
   # Create a conflicting alias without changing the stable employee/user binding.
-  if complete:
+  if category_prefixes:
+   query("UPDATE employee SET employee_number='EMP-002' WHERE id=2; UPDATE device_usage SET employee_number='EMP-002' WHERE employee_id=2; INSERT INTO employee(name,employee_number,employee_type) VALUES('collision fixture','COL-002','COLLECTION');")
+  elif complete:
    query("UPDATE employee SET employee_number='DET-202602' WHERE employee_number='DET-074'; UPDATE users SET username='DET-202602' WHERE username='DET-074'; INSERT INTO users(username,password,role,enabled) VALUES('DET-074','collision-fixture','INSPECTOR',0);")
   elif three_digits:
    query("UPDATE employee SET employee_number='DET-0001' WHERE employee_number='DET-001'; UPDATE users SET username='DET-0001' WHERE username='DET-001'; INSERT INTO users(username,password,role,enabled) VALUES('DET-001','collision-fixture','INSPECTOR',0);")
@@ -111,6 +127,19 @@ def main():
   conflict=query(migration.read_text(),check=False)
   assert conflict.returncode!=0 and 'Check constraint' in conflict.stderr
   assert query(checksum)==conflict_before
+  if category_prefixes:
+   query("DELETE FROM employee WHERE employee_number='COL-002'; INSERT INTO users(username,password,role,enabled,employee_id) VALUES('category-binding-fixture','collision-fixture','INSPECTOR',0,2);")
+   conflict_before=query(checksum);conflict=query(migration.read_text(),check=False)
+   assert conflict.returncode!=0 and 'Check constraint' in conflict.stderr
+   assert query(checksum)==conflict_before
+   query("DELETE FROM users WHERE username='category-binding-fixture'; UPDATE employee SET employee_number='EMP-0002' WHERE id=2;")
+   conflict_before=query(checksum);conflict=query(migration.read_text(),check=False)
+   assert conflict.returncode!=0 and 'Check constraint' in conflict.stderr
+   assert query(checksum)==conflict_before
+   query("UPDATE employee SET employee_number='EMP-002' WHERE id=2; UPDATE device_usage SET employee_id=3 WHERE employee_id=2 LIMIT 1;")
+   conflict_before=query(checksum);conflict=query(migration.read_text(),check=False)
+   assert conflict.returncode!=0 and 'Check constraint' in conflict.stderr
+   assert query(checksum)==conflict_before
   if complete:
    query("DELETE FROM users WHERE username='DET-074' AND employee_id IS NULL; UPDATE detection_task SET created_by='EMP-202602',created_user_id=28 WHERE created_user_id=29 LIMIT 1;")
    conflict_before=query(checksum)
@@ -119,6 +148,8 @@ def main():
    assert query(checksum)==conflict_before
   receipt={'revision':revision,'isolated':True,'migrationApplications':2,'employeesRenamed':changed,'accountsRenamed':accounts,'passwordsIdsAndBusinessHistoryPreserved':True,'idempotent':True,'collisionRejectedWithoutChanges':True,'migrationSha256':hashlib.sha256(migration.read_bytes()).hexdigest(),'passed':True}
   if complete: receipt['foreignOwnershipRejectedWithoutChanges']=True
+  if category_prefixes:
+   receipt.update(deviceUsageRenamed=usage_count,boundAccountRejectedWithoutChanges=True,invalidSuffixRejectedWithoutChanges=True,foreignOwnershipRejectedWithoutChanges=True)
   (here/'migration-check.json').write_text(json.dumps(receipt,indent=2)+'\n');print(json.dumps(receipt))
  finally: subprocess.run(['docker','rm','-f',name],check=True,stdout=subprocess.DEVNULL)
 

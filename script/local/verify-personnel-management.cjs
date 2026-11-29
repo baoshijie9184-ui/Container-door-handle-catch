@@ -65,7 +65,7 @@ async function run(){
 
   const legacy=await sup.page.context().newPage();await legacy.goto(base+'/#/employees/edit/73');
   await legacy.waitForFunction(()=>document.querySelector('input[placeholder="填写业务人员姓名"]')?.value==='林涛');
-  assert.equal(await legacy.locator('.el-input-group__prepend').innerText(),'EMP-');
+  assert.equal(await legacy.locator('.el-input-group__prepend').innerText(),'COL-');
   assert.equal(await legacy.getByPlaceholder('三位序号，如 001',{exact:true}).inputValue(),'073');
   await legacy.close();
   const supervisor=await sup.page.context().newPage();await supervisor.goto(base+'/#/employees/edit/72');
