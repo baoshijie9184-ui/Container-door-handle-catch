@@ -125,3 +125,26 @@ def test_http_mcp_dispatch_binds_each_request_owner_and_revokes_cancelled_creden
         assert client.post('/mcp/fetch/cancel', headers=headers(tokens[0])).status_code == 200
         assert client.post('/mcp/fetch/mcp', headers=headers(tokens[0]), json={}).status_code == 401
         assert client.get('/mcp/fetch/artifact', headers=headers(credential(scope='install')+'x')).status_code == 401
+
+
+def test_private_gateway_removes_former_business_routes_and_optionally_exports_traces(tmp_path):
+    import yaml
+    spec=importlib.util.spec_from_file_location('private_gateway_configuration',ROOT/'deploy/mcp/configure.py')
+    config=importlib.util.module_from_spec(spec);spec.loader.exec_module(config)
+    (tmp_path/'configmaps').mkdir();(tmp_path/'ingresses').mkdir()
+    (tmp_path/'configmaps/higress-config.yaml').write_text(yaml.safe_dump({'data':{'mesh':'rootNamespace: higress-system\n'}}))
+    for route in ('doorhandle','higress-console'):(tmp_path/'ingresses'/f'{route}.yaml').write_text('legacy business route')
+    env={'AGENT_MCP_GATEWAY_KEY':'private-gateway-key-'+'x'*32,'MCP_SERVER_PUBLIC_IPS':'203.0.113.8',
+         'MCP_EGRESS_CONFIG':str(tmp_path/'egress/server-deny.conf'),'AI_GATEWAY_OTEL_HOST':'doorhandle-traces.local'}
+    config.configure(tmp_path,env)
+    assert {p.stem for p in (tmp_path/'ingresses').glob('*.yaml')}=={'mcp-fetch','llm-openai','llm-deepseek','llm-dashscope'}
+    registries=yaml.safe_load((tmp_path/'mcpbridges/default.yaml').read_text())['spec']['registries']
+    assert not any(r['name']=='doorhandle-web' for r in registries)
+    assert any(r['name']=='doorhandle-traces' and r['protocol']=='GRPC' for r in registries)
+    current=yaml.safe_load((tmp_path/'configmaps/higress-config.yaml').read_text())
+    assert yaml.safe_load(current['data']['higress'])['tracing']['enable'] is True
+    env['AI_GATEWAY_OTEL_HOST']='';config.configure(tmp_path,env)
+    current=yaml.safe_load((tmp_path/'configmaps/higress-config.yaml').read_text())
+    assert yaml.safe_load(current['data']['higress'])['tracing']['enable'] is False
+    env['AI_GATEWAY_OTEL_HOST']='http://external.example/path'
+    with pytest.raises(ValueError,match='internal OpenTelemetry DNS host'):config.configure(tmp_path,env)

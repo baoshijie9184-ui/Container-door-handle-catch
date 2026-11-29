@@ -41,7 +41,7 @@
 
 已获准使用临时记录时，可用 `script/local/verify-personnel-workflow.cjs` 在 8080 实走三类人员创建、登录、个人资料申请、退回重提和主管通过。`personnel-workflow-fixture.py` 保留新鲜备份、限定临时身份并核对原资料。人员通过主管接口删除，已发生绑定的账号按不可变审计约束解绑停用，审核与操作记录保留，禁止绕过数据库触发器抹除身份历史。此范围仅更新界面时使用 `deploy-cdhc-8080.py --profile-workflow`，不重复执行数据库迁移。
 
-8080 网关通过 `deploy/higress/request-identity.yaml` 保留客户端业务 `X-Request-ID`，并关闭 UUID 中的追踪标记改写；追踪继续使用 OpenTelemetry。后端仍严格比较请求头与命令体编号并按当前身份鉴权。配置依据见 [Envoy 请求编号配置](https://www.envoyproxy.io/docs/envoy/v1.25.5/api-v3/extensions/filters/network/http_connection_manager/v3/http_connection_manager.proto)。账号启停等带命令编号的流程必须从 8080 验证，不能只通过容器内部地址验收。
+8080 由 Nginx 直接承接 Vue、React、业务 API 和 SSE，业务请求不经过 Higress。Nginx 保留客户端业务 `X-Request-ID`、账号上下文、CSRF 和 W3C 追踪头，覆盖不可信的转发来源头。后端仍严格比较命令编号并按当前身份鉴权。Higress 只在显式叠加 `compose.ai-gateway.yml` 时启用，模型和 MCP 路由不发布宿主机端口，不能成为登录与页面的依赖。配置、切换及验证见 [本机入口与观测](observability/local-edge.md)。
 
 人员创建者写入 `employee.created_by_user_id`，同时保存创建时的登录名、姓名和工号快照。来源由后端受信会话和账号/人员锁确认，客户端不能填写或修改；后续编辑和个人资料审批保留这些字段，数据库触发器拒绝篡改。旧数据只从唯一的成功创建审计回填；旧版审计只记录账号 ID 时，不用今天的姓名或工号伪造历史快照。
 

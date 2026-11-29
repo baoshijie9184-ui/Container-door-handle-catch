@@ -34,8 +34,6 @@ pins = {
  'nginx': (root/'work/single-local-8080/private/main-candidate.env','LOCAL_WEB_IMAGE','web.iid'),
  'detection-worker': (root/'work/single-local-8080/private/main-candidate.env','MAIN_DETECTION_WORKER_IMAGE','worker.iid')
 }
-if profile_workflow:
- pins['higress']=(root/'work/higress-otel/private/edge.env','LOCAL_HIGRESS_IMAGE','higress.iid')
 def command(*args):
  return subprocess.check_output(args,text=True,cwd=root).strip()
 def config():
@@ -75,7 +73,8 @@ def main():
  assert checks['revision']==revision and checks['passed'] is True
  initial=config();assert initial['name']=='doorhandle-monolith'
  assert schema in initial['services']['backend']['environment']['DB_URL']
- assert initial['services']['higress']['ports'][0]['host_ip']=='127.0.0.1'
+ assert initial['services']['nginx']['ports']==[{'mode':'ingress','host_ip':'127.0.0.1','target':80,'published':'8080','protocol':'tcp'}]
+ assert not initial['services'].get('higress',{}).get('ports'), 'AI gateway must remain private'
  busy=sql("SELECT (SELECT COUNT(*) FROM agent_run WHERE active_slot IS NOT NULL)+(SELECT COUNT(*) FROM agent_connector WHERE status='INSTALLING')+(SELECT COUNT(*) FROM workflow_instance WHERE (kind='DETECTION_DISPATCH' AND status IN ('PENDING','SENDING')) OR (kind='DETECTION_WORKER' AND status IN ('RUNNING','CLAIMED','PROCESSING')))")
  assert busy=='0','等待已有业务执行进入终态'
  assert sql("SELECT COUNT(*) FROM detection_task WHERE status='UPLOADING' AND source_oss_prefix LIKE 'detection/%'")=='0','旧上传须先完成再切换写入目录'
@@ -133,7 +132,7 @@ def main():
    if name=='detection-worker': expected['environment']['DETECTION_OSS_WRITE_PREFIX']='CDHC/'
    assert updated['services'][name]==expected,name
   # No active work; update the reader/worker first so all new backend events are supported.
-  for name in ('detection-worker','backend',*(['higress'] if profile_workflow else []),'nginx'):
+  for name in ('detection-worker','backend','nginx'):
    if initial['services'][name]==updated['services'][name]: continue
    started=True
    subprocess.run([compose,'up','-d','--no-build','--no-deps','--pull','never','--wait','--wait-timeout','150',name],cwd=root,check=True)

@@ -1,5 +1,7 @@
 # 单机 AI 网关与隔离 Fetch
 
+当前本机 8080 使用 Nginx → Spring Boot；本目录是按需启用的内网模型/MCP 出口，不是浏览器入口。现有 Stdio 安装不自动迁移，当前入口和观测部署见 [本机入口与可选 AI 网关](../../docs/monolith/observability/local-edge.md)。下列带日期的 ECS 记录为历史验收，不代表本机已经启用网关传输。
+
 2026-10-22 共享镜像续开发：V59 新增跨账号引用封存、执行镜像编号、法律资料独立归档和一次性删除；新增 `image_lifecycle.py`、主管卡片及默认关闭开关。候选环境仅观察，不删除生产 daemon 镜像。后端协议为 3，runner 镜像须包含生命周期声明；源码未运行，实际升级编排与统一验收仍待完成，见 [共享镜像回收](https://github.com/baoshijie9184-ui/Container-door-handle-catch/blob/d363b7dec2230a4a17f51877bf0bff1f74f1baeb/docs/%E5%9B%BA%E5%AE%9AFetch%E5%85%B1%E4%BA%AB%E9%95%9C%E5%83%8F%E5%9B%9E%E6%94%B6.md)。下方较早的待开发记录保留为历史。
 
 2026-10-22 兼容发布续开发：增加原生协议声明/卷绑定 pin 和 `AGENT_MCP_WRITES_ENABLED`，接入 Jenkins 激活及隔离演练，恢复暂停基线时保留实际开关。源码未运行或验收，第一次兼容基线与共享镜像回收仍待完成，见 [原生协议发布保护](../../docs/agent/MCP原生协议发布与回滚保护.md)。

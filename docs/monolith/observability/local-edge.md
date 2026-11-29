@@ -1,15 +1,30 @@
-# 本机 Higress 和 OpenTelemetry
+# 本机入口与可选 AI 网关
 
-8080 由 Higress 接收 HTTP 流量。容器网络中的 Nginx 负责前端文件、OSS 上传代理和业务路由。Higress 控制台、Nginx 和 OTLP 接收端口都留在容器网络。单机镜像使用 Higress gateway 模式，关闭自带的指标和日志组件。
+```text
+浏览器 → Nginx :8080 → Spring Boot                  页面、业务 API、SSE
+Spring Boot → 内网 Higress → 模型 API / MCP 运行器  显式启用时
+Spring Boot / Mem0 → OpenTelemetry Collector → Langfuse
+Prometheus → 业务、Worker 和 Mem0 指标
+```
 
-Higress 通过 OTLP gRPC 导出入口跨度。Java 和 Mem0 沿用既有 OTLP HTTP 埋点，经 Collector 转发到 Langfuse。HTTP 与排队的 Agent 输入之间通过项目 Redis 传递 W3C `traceparent`，有效期 30 分钟。工作台继续执行和专业 Agent 可在 24 小时内复用原任务的追踪上下文。请求头里的账号凭据、正文和完整 URL 不进入导出的跨度。Prometheus 从原有的业务和 Worker 指标端点采集数据。
+Nginx 是本机唯一业务入口，绑定 `127.0.0.1:8080`，托管 Vue 和 `/agent-ui/` 下的 React。`/api/`、`/agui/` 直接转发 Spring Boot，流式响应关闭缓冲；模型和 MCP 的 `/llm/`、`/mcp/` 传输路径不对浏览器开放。当前模型保留直连，固定 Fetch 保留受控 Stdio；没有自动迁移已有安装、修改模型配置或重启数据服务。
 
-## 单机部署与验收
+`compose.local-edge.yml` 保留入口与 Collector，默认不包含 Higress。Collector 的应用 OTLP HTTP 入口和可选网关 OTLP gRPC 入口都留在容器网络；Langfuse 和 Prometheus 沿用原有数据及采集配置。移除浏览器入口上的 Higress 跨度后，业务 HTTP 跨度仍可按同一 `traceparent` 串联 Agent 执行。仅靠服务名通信不需要发布宿主机端口，见 [Docker Compose 网络说明](https://docs.docker.com/compose/how-tos/networking/)。
 
-在现有本机 Compose 启动器的参数末尾叠加 `deploy/compose/compose.local-edge.yml`。使用当前提交构建 Higress 与后端镜像并记录镜像摘要。将 Higress 镜像摘要设为 `LOCAL_HIGRESS_IMAGE`，将 Collector 镜像设为 `LOCAL_OTELCOL_IMAGE`。本机验收使用 Collector `0.144.0`，摘要为 `sha256:213886eb6407af91b87fa47551c3632be1a6419ff3a5114ef1e6fc364628496f`。将 `LOCAL_OTELCOL_ENV_FILE` 指向 Git 忽略的私有环境文件，文件内配置 `OTELCOL_LANGFUSE_AUTHORIZATION`，值为 `Basic` 加现有 Langfuse 项目密钥对的 Base64 编码。
+## 本机切换与恢复
 
-先追加 `compose.local-edge-stage.yml`，保留现有 Nginx 入口。用 `LOCAL_HIGRESS_PORT` 指定临时验收端口，在同一个单体项目内更新 Collector、Nginx、Higress、后端和 Mem0。核对首屏、会话鉴权、HTTP 流式响应以及真实检测与 Agent 工具调用。到 Langfuse 查询同一个 trace ID 下的 Higress、业务 HTTP 和 Agent 模型、工具跨度。检查 Prometheus 的现有采集目标在线。通过后移除临时叠加层，重建内部 Nginx，释放宿主机 8080，再将 Higress 切换到 8080。所有容器继续使用原来的 Docker 网络和数据库。
+沿用 `work/higress-otel/compose` 启动器（目录名是历史遗留）。`script/local/switch-nginx-entry.py prepare` 保存原入口配置、固定镜像和容器身份；使用 `deploy/nginx/Dockerfile.config` 从当前 Web 镜像构建配置更新，Vue/React 文件必须逐字节保持不变。全部代码整合、跳测试构建、固定提交后，运行 `verify-nginx-entry.py` 验证隔离 Nginx 的 API 请求头、错误响应、三个 SSE 路径、前端资源与可选 AI 叠加层。隔离容器不发布端口，也不连接业务库。
 
-回滚入口时停止 Higress，移除入口叠加层，使用原本机 Compose 和固定镜像恢复 Nginx、Java、Mem0。按 8080 首页和后端健康端点核对恢复结果，再停止 Collector。
+`switch-nginx-entry.py deploy` 消费本轮回执，只把 8080 从旧入口交给 Nginx，后端、数据和观测容器保持原身份。先等待运行中的 Agent/安装/上传结束，再停止旧入口并更新 Nginx。失败时恢复原 Web 镜像和无端口映射，通过原 Higress 容器重新接管同一后端；不回滚数据库。成功后用 `verify-nginx-entry-live.cjs` 核对主管/张三在两套页面的登录、业务读取、历史会话和权限边界，再用 `verify-nginx-observability.py` 读回 Langfuse HTTP 跨度及 Prometheus 采集状态，最后回收已停用的旧入口容器。本轮配置、回执与截图保存在 `work/nginx-entry-8080`。
 
-参考 [Higress tracing 配置](https://higress.io/docs/latest/user/configmap/#tracing-配置说明)、[OTLP Receiver](https://github.com/open-telemetry/opentelemetry-collector/tree/main/receiver/otlpreceiver) 和 [Langfuse OTLP 接入](https://langfuse.com/docs/compatibility)。
+## 按需启用内网 Higress
+
+只有确实需要统一模型或 MCP 出口时，才叠加 [`compose.ai-gateway.yml`](../../../deploy/compose/compose.ai-gateway.yml)。按照 [固定 Fetch 网关协议](../../../deploy/mcp/README.md) 准备已核对的镜像、私有服务签名密钥、出口限制和安装迁移；不因改业务入口自动替用户迁移 Stdio 安装。
+
+- 后端模型入口：`AGENT_MODEL_GATEWAY_BASE_URL=http://higress:8080`。
+- 后端 MCP 入口：`AGENT_MCP_TRANSPORT=GATEWAY`、`AGENT_MCP_GATEWAY_URL=http://higress:8080/mcp/fetch`。
+- `higress`、`mcp-runner`、`mcp-egress` 均不发布宿主机端口，Nginx 不依赖它们。
+- `AI_GATEWAY_IMAGE` 可选固定内部网关镜像；`deploy/higress/Dockerfile` 不内置业务或控制台路由。配置生成器只生成 `/llm/` 和 `/mcp/fetch` 路由，并移除旧业务入口。
+- 若需网关追踪，在本机网关私有环境中设置 `AI_GATEWAY_OTEL_HOST=doorhandle-traces.local`，由同一个 Collector 接收；未设置时不启用网关追踪。模型供应商凭据仍由后端管理，不写入网关路由文件。
+
+不能只停止正在承担模型/MCP 请求的网关：应先停止相关调用并核对安装传输方式，按固定版本恢复后端直连/Stdio，再停用可选网关。业务登录与页面在两种配置下都继续经 Nginx → Spring Boot。

@@ -1,4 +1,5 @@
-# Optional server overlay. Prepare immutable images/config with deploy/mcp/README.md first.
+# Optional private AI transport; never publish a browser-facing port or add it to Nginx dependencies.
+# Prepare immutable images/config with deploy/mcp/README.md first.
 services:
   backend:
     environment:
@@ -16,7 +17,7 @@ services:
       AGENT_MODEL_GATEWAY_BASE_URL: http://higress:8080
 
   higress-seed:
-    image: higress-registry.cn-hangzhou.cr.aliyuncs.com/higress/all-in-one:2.2.5@sha256:55f5fa3ec77d5c00c5622c05019e6deb030b195bb0efa7212eff3555c071bed0
+    image: ${AI_GATEWAY_IMAGE:-higress-registry.cn-hangzhou.cr.aliyuncs.com/higress/all-in-one:2.2.5@sha256:55f5fa3ec77d5c00c5622c05019e6deb030b195bb0efa7212eff3555c071bed0}
     entrypoint: ["sh", "-ec", "cp -an /opt/data/defaultConfig/. /data/"]
     volumes: ["doorhandle-higress:/data"]
     networks: [doorhandle-network]
@@ -32,6 +33,7 @@ services:
       DEEPSEEK_BASE_URL: ${DEEPSEEK_BASE_URL:-https://api.deepseek.com}
       DASHSCOPE_BASE_URL: ${DASHSCOPE_BASE_URL:-https://dashscope.aliyuncs.com/compatible-mode/v1}
       MCP_SERVER_PUBLIC_IPS: ${MCP_SERVER_PUBLIC_IPS:?Set the server public addresses}
+      AI_GATEWAY_OTEL_HOST: ${AI_GATEWAY_OTEL_HOST:-}
     depends_on:
       higress-seed: {condition: service_completed_successfully}
     volumes: ["doorhandle-higress:/data", "doorhandle-mcp-egress:/egress"]
@@ -39,7 +41,8 @@ services:
     restart: "no"
 
   higress:
-    image: higress-registry.cn-hangzhou.cr.aliyuncs.com/higress/all-in-one:2.2.5@sha256:55f5fa3ec77d5c00c5622c05019e6deb030b195bb0efa7212eff3555c071bed0
+    image: ${AI_GATEWAY_IMAGE:-higress-registry.cn-hangzhou.cr.aliyuncs.com/higress/all-in-one:2.2.5@sha256:55f5fa3ec77d5c00c5622c05019e6deb030b195bb0efa7212eff3555c071bed0}
+    ports: !reset []
     environment: {MODE: gateway, O11Y: "off", USE_PLUGIN_SERVER: "on", GATEWAY_CONCURRENCY: "2"}
     depends_on:
       higress-config: {condition: service_completed_successfully, restart: true}
