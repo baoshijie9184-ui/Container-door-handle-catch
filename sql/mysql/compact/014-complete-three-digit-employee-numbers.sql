@@ -69,6 +69,12 @@ INSERT INTO short_account_alias SELECT id,old_name,new_name,FALSE FROM short_acc
 INSERT INTO short_account_alias
 SELECT id,CONCAT('EMP-',SUBSTRING(old_name,5)),new_name,TRUE FROM short_account_upgrade
 WHERE old_name IN ('DET-202602','DET-202605','DET-202612','DET-202618');
+-- Migration 013 already renamed these three logins. Some old work-unit rows
+-- still use their four-digit names; reconcile only the exact bound accounts.
+INSERT INTO short_account_alias
+SELECT u.id,CONCAT(SUBSTRING_INDEX(u.username,'-',1),'-0',RIGHT(u.username,3)),u.username,TRUE
+FROM users u JOIN employee e ON e.id=u.employee_id AND BINARY e.employee_number=BINARY u.username
+WHERE (u.id=19 AND u.username='SUP-001') OR (u.id=21 AND u.username='SUP-002') OR (u.id=28 AND u.username='DET-001');
 INSERT INTO final_number_guard
 SELECT IF(COUNT(*)=0,1,0) FROM users u JOIN short_account_alias n ON u.username=n.old_name AND u.id<>n.id;
 
@@ -150,10 +156,10 @@ UPDATE detection_task t JOIN short_account_alias n ON t.assigned_by_user_id=n.id
 SET t.assigned_by_identity_name=n.new_name,t.updated_at=t.updated_at;
 UPDATE detection_work_unit w JOIN short_account_alias n ON w.assignee_user_id=CAST(n.id AS CHAR) AND BINARY w.assigned_user_name=BINARY n.old_name
 SET w.assigned_user_name=n.new_name,w.updated_at=w.updated_at;
--- Non-folder legacy work units use login names in these varchar fields.
--- Folder assignments keep their numeric user IDs unchanged.
+-- Some historical folder applicants also contain names. Match exact aliases;
+-- numeric user IDs in current folder records remain unchanged.
 UPDATE detection_work_unit w JOIN short_account_alias n ON BINARY w.applicant_user_id=BINARY n.old_name
-SET w.applicant_user_id=n.new_name,w.updated_at=w.updated_at WHERE w.strategy<>'OSS_FOLDER';
+SET w.applicant_user_id=n.new_name,w.updated_at=w.updated_at;
 UPDATE detection_work_unit w JOIN short_account_alias n ON BINARY w.assignee_user_id=BINARY n.old_name
 SET w.assignee_user_id=n.new_name,w.updated_at=w.updated_at WHERE w.strategy<>'OSS_FOLDER';
 -- Current chat ownership uses login names; immutable run/audit snapshots retain the original actor text.

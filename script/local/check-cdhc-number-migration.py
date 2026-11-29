@@ -97,6 +97,7 @@ def main():
     assert query('SELECT COUNT(*) FROM detection_task WHERE '+column+' IN '+aliases)=='0'
    for column in ('applicant_user_id','assignee_user_id','assigned_user_name'):
     assert query('SELECT COUNT(*) FROM detection_work_unit WHERE '+column+' IN '+aliases)=='0'
+    assert query("SELECT COUNT(*) FROM detection_work_unit WHERE "+column+" IN ('SUP-0001','SUP-0002','DET-0001')")=='0'
   checksum='CHECKSUM TABLE employee,users,device_usage,chat_project,chat_session,detection_task,detection_work_unit;'
   first=query(checksum);query(migration.read_text());assert query(checksum)==first
   # Create a conflicting alias without changing the stable employee/user binding.
