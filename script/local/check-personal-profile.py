@@ -40,7 +40,7 @@ def main():
         for table in tables:
             assert re.fullmatch('[a-z_]+',table)
             columns=sql("SELECT column_name FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='"+table+"' AND extra NOT LIKE '%VIRTUAL GENERATED%' AND extra NOT LIKE '%STORED GENERATED%' ORDER BY ordinal_position").splitlines()
-            assert all(re.fullmatch('[a-z_]+',column) for column in columns)
+            assert all(re.fullmatch('[a-z_][a-z0-9_]*',column) for column in columns)
             digest=sql('SELECT SHA2(JSON_ARRAY('+','.join('HEX(CAST(`'+column+'` AS BINARY))' for column in columns)+'),256) FROM `'+table+'` ORDER BY 1')
             result[table]=hashlib.sha256(digest.encode()).hexdigest()
         return result
