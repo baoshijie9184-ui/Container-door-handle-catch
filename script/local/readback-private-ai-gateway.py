@@ -41,12 +41,14 @@ while time.monotonic()<until:
     time.sleep(2)
 assert traces,'Agent model or Higress observations not available'
 health=ns['uptime']();assert health
-logs=command('docker','logs','--since',report['fromStartTime'],'doorhandle-monolith-higress-1')
+assert isinstance(report['gatewayAccessOffset'],int) and report['gatewayAccessOffset']>=0
+logs=subprocess.check_output(['docker','exec','doorhandle-monolith-higress-1','cat','/var/log/proxy/access.log'])[report['gatewayAccessOffset']:].decode()
 routes=[]
 for line in logs.splitlines():
     try:entry=json.loads(line)
     except ValueError:continue
-    if isinstance(entry,dict) and 'route' in entry:routes.append(entry)
+    if isinstance(entry,dict) and 'route' in entry:
+        entry['status']=int(entry['status']);routes.append(entry)
 assert any('llm-openai' in r['route'] and r['status']==200 for r in routes),'No successful model route in gateway access receipts'
 assert any('mcp-fetch' in r['route'] and r['status']==200 for r in routes),'No successful MCP route in gateway access receipts'
 for service in ('higress','mcp-runner','mcp-egress'):

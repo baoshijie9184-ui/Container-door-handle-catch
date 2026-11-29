@@ -163,13 +163,23 @@ def test_private_model_proxy_preserves_tls_and_never_captures_mcp(tmp_path):
     assert 'acl server_dst dst 203.0.113.8' in egress and 'cache_peer 192.168.1.2 parent 7890 0 no-query default proxy-only' in egress and 'never_direct allow all' in egress
     path=tmp_path/'envoyfilters/doorhandle-model-proxy.yaml'
     patches=yaml.safe_load(path.read_text())['spec']['configPatches']
-    assert len(patches)==6
+    assert len(patches)==10
     assert {p['match']['cluster']['name'] for p in patches if p['patch']['operation']=='REMOVE'}=={f'outbound|443||{name}.dns' for name in ['openai','deepseek','dashscope']}
-    additions=[p for p in patches if p['patch']['operation']=='ADD'];assert len(additions)==3
-    for patch in additions:
-        tls=patch['patch']['value']['transport_socket']['typed_config']['transport_socket']['typed_config']
+    additions=[p['patch']['value'] for p in patches if p['applyTo']=='CLUSTER' and p['patch']['operation']=='ADD'];assert len(additions)==4
+    proxy=next(c for c in additions if c['name']=='doorhandle-model-connect-proxy')
+    assert proxy['load_assignment']['endpoints'][0]['lb_endpoints'][0]['endpoint']['address']['socket_address']=={'address':'192.168.1.2','port_value':7890}
+    assert proxy['typed_extension_protocol_options']['envoy.extensions.upstreams.http.v3.HttpProtocolOptions']['explicit_http_config']=={'http_protocol_options':{}}
+    listeners=[p['patch']['value'] for p in patches if p['applyTo']=='LISTENER'];assert len(listeners)==3
+    for cluster in [c for c in additions if c!=proxy]:
+        assert cluster['transport_socket']['name']=='envoy.transport_sockets.tls'
+        tls=cluster['transport_socket']['typed_config']
         assert tls['common_tls_context']['validation_context']['trusted_ca']['filename'].endswith('ca-certificates.crt')
         assert tls['common_tls_context']['validation_context']['match_typed_subject_alt_names'][0]['matcher']['exact']==tls['sni']
+        address=cluster['load_assignment']['endpoints'][0]['lb_endpoints'][0]['endpoint']['address']
+        assert address['socket_address']['address']=='127.0.0.1'
+        listener=next(l for l in listeners if l['address']==address)
+        tunnel=listener['filter_chains'][0]['filters'][0]['typed_config']
+        assert tunnel['cluster']==proxy['name'] and tunnel['tunneling_config']['hostname']==tls['sni']+':443'
     env['AI_GATEWAY_MODEL_PROXY_URL']='';config.configure(tmp_path,env);assert not path.exists()
     for bad in ['http://user:password@192.168.1.2:7890','http://proxy.example:7890','http://192.168.1.2:7890/path','socks5://192.168.1.2:7890']:
         env['AI_GATEWAY_MODEL_PROXY_URL']=bad

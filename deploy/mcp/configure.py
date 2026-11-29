@@ -56,7 +56,16 @@ def configure(root, env):
         address, port = fixed_proxy(proxy)
         proxy_address = {'socket_address': {'address': address, 'port_value': port}}
     proxy_patches = []
-    for provider, default in defaults.items():
+    proxy_cluster = 'doorhandle-model-connect-proxy'
+    if proxy_address:
+        proxy_patches.append({'applyTo': 'CLUSTER', 'match': {'context': 'GATEWAY'}, 'patch': {
+            'operation': 'ADD', 'value': {'name': proxy_cluster, 'type': 'STATIC', 'connect_timeout': '10s',
+                'load_assignment': {'cluster_name': proxy_cluster, 'endpoints': [{'lb_endpoints': [
+                    {'endpoint': {'address': proxy_address}}]}]},
+                'typed_extension_protocol_options': {'envoy.extensions.upstreams.http.v3.HttpProtocolOptions': {
+                    '@type': 'type.googleapis.com/envoy.extensions.upstreams.http.v3.HttpProtocolOptions',
+                    'explicit_http_config': {'http_protocol_options': {}}}}}}})
+    for index, (provider, default) in enumerate(defaults.items()):
         url = urlsplit(env.get(provider.upper() + '_BASE_URL', default))
         if url.scheme != 'https' or not url.hostname or url.username or url.password or url.query or url.fragment:
             raise ValueError('HTTPS model upstream without embedded credentials is required')
@@ -65,25 +74,28 @@ def configure(root, env):
             'higress.io/use-regex': 'true', 'higress.io/rewrite-target': '/$2',
             'higress.io/upstream-vhost': url.hostname, 'higress.io/backend-protocol': 'HTTPS'})
         if proxy_address:
-            # Envoy 1.36: only these three fixed model clusters use the deployment's CONNECT proxy.
-            # TLS remains end-to-end to the provider, with CA and hostname verification.
+            # Higress bundles TCP proxy tunneling, but not the http_11_proxy transport socket.
+            # Encrypt to the real provider before a fixed loopback listener encapsulates TLS in CONNECT.
             name = f'outbound|{url.port or 443}||{provider}.dns'
-            cluster = {'name': name, 'type': 'LOGICAL_DNS', 'connect_timeout': '10s', 'dns_lookup_family': 'V4_ONLY',
+            local_address = {'socket_address': {'address': '127.0.0.1', 'port_value': 18443 + index}}
+            cluster = {'name': name, 'type': 'STATIC', 'connect_timeout': '10s',
                 'load_assignment': {'cluster_name': name, 'endpoints': [{'lb_endpoints': [{
-                    'endpoint': {'address': {'socket_address': {'address': url.hostname, 'port_value': url.port or 443}}},
-                    'metadata': {'typed_filter_metadata': {'envoy.http11_proxy_transport_socket.proxy_address': {
-                        '@type': 'type.googleapis.com/envoy.config.core.v3.Address', **proxy_address}}}}]}]},
-                'transport_socket': {'name': 'envoy.transport_sockets.http_11_proxy', 'typed_config': {
-                    '@type': 'type.googleapis.com/envoy.extensions.transport_sockets.http_11_proxy.v3.Http11ProxyUpstreamTransport',
-                    'transport_socket': {'name': 'envoy.transport_sockets.tls', 'typed_config': {
+                    'endpoint': {'address': local_address}}]}]},
+                'transport_socket': {'name': 'envoy.transport_sockets.tls', 'typed_config': {
                         '@type': 'type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.UpstreamTlsContext', 'sni': url.hostname,
                         'common_tls_context': {'validation_context': {'trusted_ca': {'filename': '/etc/ssl/certs/ca-certificates.crt'},
-                            'match_typed_subject_alt_names': [{'san_type': 'DNS', 'matcher': {'exact': url.hostname}}]}}}}}}}
+                            'match_typed_subject_alt_names': [{'san_type': 'DNS', 'matcher': {'exact': url.hostname}}]}}}}}
+            listener = {'name': 'doorhandle-model-connect-' + provider, 'address': local_address,
+                'filter_chains': [{'filters': [{'name': 'envoy.filters.network.tcp_proxy', 'typed_config': {
+                    '@type': 'type.googleapis.com/envoy.extensions.filters.network.tcp_proxy.v3.TcpProxy',
+                    'stat_prefix': 'model_connect_' + provider, 'cluster': proxy_cluster,
+                    'tunneling_config': {'hostname': f'{url.hostname}:{url.port or 443}'}}}]}]}
             # EnvoyFilter REPLACE is defined only for filters, not clusters. Remove the generated
             # cluster and add its fixed equivalent so an inherited EDS/TLS field cannot survive a merge.
             proxy_patches.extend([
                 {'applyTo': 'CLUSTER', 'match': {'context': 'GATEWAY', 'cluster': {'name': name}}, 'patch': {'operation': 'REMOVE'}},
-                {'applyTo': 'CLUSTER', 'match': {'context': 'GATEWAY'}, 'patch': {'operation': 'ADD', 'value': cluster}}])
+                {'applyTo': 'CLUSTER', 'match': {'context': 'GATEWAY'}, 'patch': {'operation': 'ADD', 'value': cluster}},
+                {'applyTo': 'LISTENER', 'match': {'context': 'GATEWAY'}, 'patch': {'operation': 'ADD', 'value': listener}}])
     if proxy_patches:
         write('envoyfilters', 'doorhandle-model-proxy', resource('EnvoyFilter', 'doorhandle-model-proxy',
             {'configPatches': proxy_patches}, 'networking.istio.io/v1alpha3'))

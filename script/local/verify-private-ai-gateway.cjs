@@ -5,6 +5,7 @@ const root=path.resolve(__dirname,'../..'),dir=path.join(root,'work/private-ai-g
 const {chromium,base,login}=require(path.join(root,'work/business-flow-current/browser-base.cjs'));
 const revision=require('child_process').execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim();
 const report={revision,fromStartTime:new Date().toISOString(),site:base,passed:false,accounts:[]};
+report.gatewayAccessOffset=Number(require('child_process').execFileSync('docker',['exec','doorhandle-monolith-higress-1','stat','-c','%s','/var/log/proxy/access.log'],{encoding:'utf8'}).trim());
 const save=()=>fs.writeFileSync(path.join(dir,'business-receipt.json'),JSON.stringify(report,null,2)+'\n');
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
 async function request(owner,url,method='GET',body,extra={}){

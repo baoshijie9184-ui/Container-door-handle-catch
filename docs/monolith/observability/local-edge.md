@@ -37,7 +37,7 @@ Nginx 是本机唯一业务入口，绑定 `127.0.0.1:8080`，托管 Vue 和 `/a
 
 启用成功后，统一启动器 `work/single-local-8080/main` 指向本轮可选网关编排；后续业务发布必须沿用它，保留当前模型/MCP 传输设置，不绕回仅入口层的旧启动器。
 
-本机现有模型出口通过 `AI_GATEWAY_MODEL_PROXY_URL` 传入 Higress，限制为不带凭据的固定 HTTP CONNECT 代理 IP。配置仅替换三个模型供应商集群，继续验证上游 TLS 证书和域名；MCP、业务和遥测流量不走该模型代理。依据 [Envoy HTTP CONNECT transport](https://www.envoyproxy.io/docs/envoy/v1.32.10/api-v3/extensions/transport_sockets/http_11_proxy/v3/upstream_http_11_connect.proto)，当前 Higress 镜像内 Envoy 为 1.36.12。
+本机现有模型出口通过 `AI_GATEWAY_MODEL_PROXY_URL` 传入 Higress，限制为不带凭据的固定 HTTP CONNECT 代理 IP。三个模型集群先建立并验证供应商的 TLS，再通过仅监听容器回环地址的 TCP 隧道发送 CONNECT；MCP、业务和遥测流量不走该模型代理。实现依据 [Envoy TCP over HTTP CONNECT](https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/http/upgrades#tunneling-tcp-over-http)。当前 Higress 内 Envoy 为 1.36.12，但未编入 `http_11_proxy` transport 扩展，因此使用内置的 TCP proxy 隧道。
 
 本机公网连接需要现有网络代理时，`MCP_EGRESS_PARENT_PROXY_URL` 为 Squid 配置固定父代理，客户端仍须经过 Squid 的公开地址、端口及本机地址限制，工具容器不能直连父代理或公网。禁止目标还包含本机 IPv4 地址与观测到的公网出口地址。
 

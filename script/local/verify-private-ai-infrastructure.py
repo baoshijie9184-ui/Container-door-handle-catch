@@ -36,7 +36,16 @@ print(json.dumps(results))
     clusters=[r['cluster'] for config in dump['configs'] for r in config.get('dynamic_active_clusters',[])]
     selected=[c for c in clusters if c.get('name') in {f'outbound|443||{p}.dns' for p in ('openai','deepseek','dashscope')}]
     assert len(selected)==3
-    assert all(c.get('transport_socket',{}).get('name')=='envoy.transport_sockets.http_11_proxy' for c in selected)
+    assert all(c.get('transport_socket',{}).get('name')=='envoy.transport_sockets.tls' for c in selected)
+    listeners=[r['active_state']['listener'] for config in dump['configs'] for r in config.get('dynamic_listeners',[]) if r.get('active_state')]
+    tunnels=[l for l in listeners if l['name'].startswith('doorhandle-model-connect-')]
+    assert len(tunnels)==3 and all(l['address']['socket_address']['address']=='127.0.0.1' for l in tunnels)
+    for cluster in selected:
+        tls=cluster['transport_socket']['typed_config']
+        assert tls['common_tls_context']['validation_context']['trusted_ca']['filename']=='/etc/ssl/certs/ca-certificates.crt'
+        address=cluster['load_assignment']['endpoints'][0]['lb_endpoints'][0]['endpoint']['address']
+        listener=next(l for l in tunnels if l['address']==address)
+        assert listener['filter_chains'][0]['filters'][0]['typed_config']['tunneling_config']['hostname']==tls['sni']+':443'
     receipt['checks']['fixedTlsProxyClusters']=len(selected)
     before=json.loads((HERE/'prepared.json').read_text())
     for name,prior in before['before'].items():assert json.loads(command('docker','inspect','doorhandle-monolith-'+name+'-1'))[0]['Id']==prior['id'],name
