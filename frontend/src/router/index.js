@@ -143,6 +143,18 @@ const routes = [
         meta: { title: '编辑设备', requiresAuth: true, supervisorOnly: true, parent: '设备管理', parentPath: '/devices' }
       },
       {
+        path: 'personal-profile',
+        name: 'personalProfile',
+        component: () => import('../views/employee/PersonalProfile.vue'),
+        meta: { title: '个人信息', requiresAuth: true, inspectorOnly: true, icon: 'User' }
+      },
+      {
+        path: 'profile-approvals',
+        name: 'profileApprovals',
+        component: () => import('../views/employee/PersonalProfile.vue'),
+        meta: { title: '个人资料审核', requiresAuth: true, supervisorOnly: true, icon: 'User' }
+      },
+      {
         path: 'employees',
         name: 'employees',
         component: () => import('../views/employee/EmployeeList.vue'),
@@ -331,6 +343,10 @@ router.beforeEach(async (to, from, next) => {
   }
   if (to.meta.supervisorOnly && !supervisor) {
     next({name:'home'})
+    return
+  }
+  if (to.meta.inspectorOnly && supervisor) {
+    next({name:'profileApprovals'})
     return
   }
   if (from.name) startProgress()

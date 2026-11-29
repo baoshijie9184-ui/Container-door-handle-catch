@@ -24,6 +24,14 @@ class LoginEligibilityServiceTest {
     @Test void supervisorMayBootstrapWithoutAPersonnelBinding(){account("SUPERVISOR");assertThat(service.requireCurrent(7,"member").role()).isEqualTo("SUPERVISOR");}
     @Test void inspectorRequiresAnActiveDetectionPosition(){account("INSPECTOR");assertThatThrownBy(()->service.requireCurrent(7,"member")).isInstanceOf(DisabledException.class);staff("DETECTION","ACTIVE");assertThat(service.requireCurrent(7,"member").role()).isEqualTo("INSPECTOR");}
     @ParameterizedTest @ValueSource(strings={"COLLECTION","MAINTENANCE","unexpected"}) void nonLoginPositionsCannotAcquireSupervisorAccess(String position){account("SUPERVISOR");staff(position,"ACTIVE");assertThatThrownBy(()->service.requireCurrent(7,"member")).isInstanceOf(DisabledException.class);}
+    @ParameterizedTest @ValueSource(strings={"DETECTION","COLLECTION","MAINTENANCE"}) void allStaffPositionsCanUseTheirOwnEmployeeAccount(String position){account("INSPECTOR");staff(position,"ACTIVE");assertThat(service.requireCurrent(7,"member").employeeId()).isEqualTo(10L);}
+    @ParameterizedTest @ValueSource(strings={"DETECTION","COLLECTION","MAINTENANCE"}) void broaderLoginDoesNotGrantDetectionTaskPermissions(String position){
+        var user=account("INSPECTOR");when(users.selectOne(any(com.baomidou.mybatisplus.core.conditions.Wrapper.class))).thenReturn(user);
+        var binding=new AccountEmployeeBinding();binding.setUserId(7L);binding.setEmployeeId(10L);when(bindings.selectLockedById(7L)).thenReturn(binding);
+        when(employees.lock(10L)).thenReturn(new EmployeeDirectoryApi.EmployeeIdentity(10L,"DET-010","Member","ACTIVE",position,1L,"Team"));
+        if("DETECTION".equals(position))assertThat(service.lockDetectionEmployee(7,"member").employeeId()).isEqualTo(10L);
+        else assertThatThrownBy(()->service.lockDetectionEmployee(7,"member")).isInstanceOf(DisabledException.class);
+    }
     @Test void disabledOrResignedAccountsAreRejectedFromCurrentFacts(){var user=account("INSPECTOR");staff("DETECTION","ACTIVE");user.setEnabled(false);assertThatThrownBy(()->service.requireCurrent(7,"member")).isInstanceOf(DisabledException.class);user.setEnabled(true);staff("DETECTION","RESIGNED");assertThatThrownBy(()->service.requireCurrent(7,"member")).isInstanceOf(DisabledException.class);}
     @Test void legacyAliasesRequireAnExplicitPerAccountRoleDecision(){account("ADMIN");assertThatThrownBy(()->service.requireCurrent(7,"member")).isInstanceOf(DisabledException.class);properties.setLegacyRoleAccounts(Map.of("member","SUPERVISOR"));assertThat(service.requireCurrent(7,"member").role()).isEqualTo("SUPERVISOR");}
     @Test void unknownRoleAndIdentityMismatchFailClosed(){account("unexpected");assertThatThrownBy(()->service.requireCurrent(7,"member")).isInstanceOf(DisabledException.class);assertThatThrownBy(()->service.requireCurrent(7,"someone-else")).isInstanceOf(DisabledException.class);}

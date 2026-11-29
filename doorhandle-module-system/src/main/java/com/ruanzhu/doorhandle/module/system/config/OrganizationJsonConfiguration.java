@@ -13,7 +13,13 @@ public class OrganizationJsonConfiguration {
     abstract static class DepartmentJson {
         @JsonSerialize(using=ToStringSerializer.class) public abstract Long version();
     }
+    abstract static class PersonalProfileJson {
+        @JsonSerialize(using=ToStringSerializer.class) public abstract Long id();
+    }
     @Bean public Jackson2ObjectMapperBuilderCustomizer organizationIdentityJson() {
-        return builder -> builder.mixIn(DepartmentIdentity.class,DepartmentJson.class);
+        return builder -> {
+            builder.mixIn(DepartmentIdentity.class,DepartmentJson.class);
+            builder.mixIn(com.ruanzhu.doorhandle.contracts.organization.EmployeeDirectoryApi.PersonalProfile.class,PersonalProfileJson.class);
+        };
     }
 }

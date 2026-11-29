@@ -44,9 +44,9 @@ public class LoginEligibilityService {
         if(employee==null){
             if(!"SUPERVISOR".equals(role))denied();
         }else{
-            if(!"ACTIVE".equals(employee.status())||
-                    (!"DETECTION".equals(employee.employeeType())&& !"SUPERVISOR".equals(employee.employeeType())))denied();
-            if("INSPECTOR".equals(role)&&!"DETECTION".equals(employee.employeeType()))denied();
+            if(!"ACTIVE".equals(employee.status()))denied();
+            if("INSPECTOR".equals(role)&&!java.util.Set.of("DETECTION","COLLECTION","MAINTENANCE").contains(java.util.Objects.toString(employee.employeeType(),"")))denied();
+            if("SUPERVISOR".equals(role)&&!java.util.Set.of("DETECTION","SUPERVISOR").contains(java.util.Objects.toString(employee.employeeType(),"")))denied();
         }
         return employee;
     }
@@ -55,6 +55,14 @@ public class LoginEligibilityService {
         if(employee==null || employee.employeeNumber()==null || employee.employeeNumber().isBlank())
             throw new com.ruanzhu.doorhandle.common.BusinessException(409,"请先为上传账号绑定人员工号");
         return employee.employeeNumber();
+    }
+    /** Login eligibility includes all staff positions; detection work remains detection-only. */
+    public Eligible lockDetectionEmployee(long id,String username) {
+        var current=lockCurrent(id,username);
+        if(!"INSPECTOR".equals(current.role())||current.employeeId()==null)denied();
+        var profile=boundEmployee(id,true);
+        if(profile==null||!"DETECTION".equals(profile.employeeType()))denied();
+        return current;
     }
     private EmployeeDirectoryApi.EmployeeIdentity boundEmployee(long id,boolean lock){
         var binding=lock?bindings.selectLockedById(id):bindings.selectById(id);

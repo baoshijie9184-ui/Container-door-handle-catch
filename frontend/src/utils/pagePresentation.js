@@ -1,5 +1,7 @@
 // Presentation metadata only: route guards and API permissions remain authoritative.
 const sections = [
+  ['/personal-profile', '个人信息', 'User', '产线资源'],
+  ['/profile-approvals', '个人资料审核', 'User', '审批中心'],
   ['/inspection/tasks', '任务列表', 'Tickets', '检测业务'],
   ['/inspection/uploads', '图片上传记录', 'FolderOpened', '检测业务'],
   ['/inspection/history', '检测记录', 'DocumentCopy', '检测业务'],

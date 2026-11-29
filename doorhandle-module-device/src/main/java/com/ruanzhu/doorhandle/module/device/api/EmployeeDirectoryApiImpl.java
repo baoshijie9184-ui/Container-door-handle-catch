@@ -34,6 +34,21 @@ public class EmployeeDirectoryApiImpl implements EmployeeDirectoryApi, EmployeeN
         if (employee == null) throw new BusinessException(404, "员工不存在");
         return identity(employee);
     }
+    @Override public PersonalProfile personalProfile(Long id) {
+        var e=employees.selectById(id);
+        if(e==null)throw new BusinessException(404,"人员资料不存在");
+        return new PersonalProfile(e.getId(),e.getEmployeeNumber(),e.getName(),e.getContact(),e.getGender(),
+                e.getEmployeeType(),e.getDepartment(),e.getHireDate(),e.getStatus(),e.getVersion());
+    }
+    @Override
+    @org.springframework.cache.annotation.CacheEvict(cacheNames={"employee","device","dashboard"},allEntries=true)
+    public PersonalProfile applyPersonalProfile(Long id,Integer version,String name,String contact,String gender) {
+        if(!TransactionSynchronizationManager.isActualTransactionActive())throw new IllegalStateException("资料审核须在事务中执行");
+        var update=new Employee();update.setId(id);update.setVersion(version);update.setName(name);
+        update.setContact(contact);update.setGender(gender);update.setUpdatedTime(java.time.LocalDateTime.now());
+        if(employees.updateById(update)!=1)throw new BusinessException(409,"人员资料已变化，请撤回申请并重新提交");
+        return personalProfile(id);
+    }
     private static EmployeeIdentity identity(Employee e) {
         return new EmployeeIdentity(e.getId(), e.getEmployeeNumber(), e.getName(), e.getStatus(), e.getEmployeeType(), e.getDepartmentId(), e.getDepartment());
     }

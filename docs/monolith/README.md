@@ -36,3 +36,5 @@
 4. 验收通过并确认同一候选后才能发布。生产与旧库演练门禁默认关闭；没有对应结果不得打开 `DOORHANDLE_COMPACT_RELEASE_READY` 或 `DOORHANDLE_COMPACT_REHEARSAL_READY`。测试结束回收本轮临时资源，不关闭 ECS 或停业务。若测试已结束且原报告已保全，只缺本地收证时使用 `ACTION=collect-existing-evidence`，用 `EXISTING_EVIDENCE_BUILD` 指定原构建号，不重跑同一轮测试。
 
 常用运维和数据检查见 [服务器运行说明](服务器运行说明.md) 与 [备份恢复](单体备份恢复与运维检查.md)。过程报告留存于各轮原件目录，本页不复制历史验收结果。
+
+个人资料修改审核沿用 `workflow_instance` 和 `audit_event`，部署时先执行 [迁移 016](../../sql/mysql/compact/016-personal-profile-approval.sql)，再更新服务。当前 8080 的部署入口为 `script/local/deploy-cdhc-8080.py --profile-approval`；它消费同一固定提交的构建和 `script/local/check-personal-profile.py` 产生的隔离 MySQL 回执，并在执行前备份当前业务库。此迁移不新增业务表。

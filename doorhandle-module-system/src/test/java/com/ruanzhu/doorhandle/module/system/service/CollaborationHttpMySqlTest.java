@@ -434,7 +434,7 @@ class CollaborationHttpMySqlTest {
         var current=boss.send("GET","/api/accounts/2/access",null,false);String version=data(current).path("accountVersion").asText();
         var command=json.writeValueAsString(Map.of("enabled",false,"role","SUPERVISOR","expectedVersion",Long.parseLong(version),"requestId","disable-http-boss"));
         assertThat(boss.send("POST","/api/accounts/2/access",command,true).statusCode()).isEqualTo(200);assertThat(target.check().statusCode()).isEqualTo(401);assertThat(targetStream.ended.await(5,TimeUnit.SECONDS)).isTrue();
-        new TransactionTemplate(app.getBean(PlatformTransactionManager.class)).executeWithoutResult(status->{jdbc.update("UPDATE employee SET employee_type='COLLECTION' WHERE id=103");app.publishEvent(new EmployeeLoginEligibilityChanged(103));});
+        new TransactionTemplate(app.getBean(PlatformTransactionManager.class)).executeWithoutResult(status->{jdbc.update("UPDATE employee SET employee_type='UNSUPPORTED' WHERE id=103");app.publishEvent(new EmployeeLoginEligibilityChanged(103));});
         assertThat(inspector.check().statusCode()).isEqualTo(401);assertThat(inspectorStream.ended.await(5,TimeUnit.SECONDS)).isTrue();identity(boss,1);
     }
     @Test @Order(10) void departmentDirectoryReadsPersistedRevisionForCreateListAndLookup(){

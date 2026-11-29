@@ -10,6 +10,8 @@ const keywords = {
   '/inspection/history': '看图 浏览图片 历史任务 检测结果 原图 标注',
   '/quality/reports': '编写报告 质检报告 查看报告',
   '/employees': '查人 查员工 员工名册 查工号 人员目录',
+  '/personal-profile': '个人信息 我的资料 修改姓名 修改联系方式 修改申请',
+  '/profile-approvals': '个人资料审核 资料审批 员工信息修改申请',
   '/devices': '找设备 设备台账 设备目录 查设备',
   '/models': '检测模型 模型版本',
   '/agent/chat': '问助手 聊天 AI 对话',

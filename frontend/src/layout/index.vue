@@ -192,7 +192,8 @@ const navGroups = [
       { path: '/inspection/uploads/dispatch', label: '检测派单', desc: '审批图片批次并派发检测任务', supervisorOnly: true },
       { path: '/inspection/applications', label: '检测申请记录', desc: '查看已派发与驳回的检测申请', supervisorOnly: true },
       { path: '/quality/reports', label: '质检报告审批', desc: '审批员工提交的质检报告', supervisorOnly: true },
-      { path: '/agent/model-quotas', label: '模型额度审批', desc: '审批员工提交的模型额度申请', supervisorOnly: true }
+      { path: '/agent/model-quotas', label: '模型额度审批', desc: '审批员工提交的模型额度申请', supervisorOnly: true },
+      { path: '/profile-approvals', label: '个人资料审核', desc: '审核员工个人信息修改申请', supervisorOnly: true }
     ]
   },
   {
@@ -257,6 +258,7 @@ const navGroups = [
       { path: '/devices', label: '设备管理', employeeLabel: '设备目录', desc: '采集与检测设备' },
       { path: '/device-records', label: '设备使用记录', desc: '设备调用与维护记录' },
       { path: '/employees', label: '人员管理', employeeLabel: '人员目录', desc: '采集、检测、维修人员' },
+      { path: '/personal-profile', label: '个人信息', desc: '查看本人资料并申请修改', inspectorOnly: true },
       { path: '/organization', label: '账号与组织', desc: '个人身份与账号关联' }
     ]
   },
@@ -362,7 +364,7 @@ const currentNavItem = computed(() => menuTitleMap.value[activeMenu.value])
 const currentPageTitle = computed(() => (route.meta.parent ? route.meta.title : currentNavItem.value?.label) || route.meta.title || '数据总览')
 const accountPresentation = computed(() => {
   if(userStore.role==='SUPERVISOR')return {role:'企业主管',scope:'企业业务',workspace:'企业质量工作空间',description:'查看企业任务，安排复核与处置'}
-  if(['INSPECTOR','OPERATOR'].includes(userStore.role))return {role:userStore.role==='INSPECTOR'?'检测员工':'业务员工',scope:'本人及分派任务',workspace:'我的检测工作空间',description:'查看本人及分派任务，跟进检测结果'}
+  if(['INSPECTOR','OPERATOR'].includes(userStore.role))return {role:({DETECTION:'检测员工',COLLECTION:'采集员工',MAINTENANCE:'维修员工'})[userStore.identity?.employeeType]||'业务员工',scope:'本人及分派任务',workspace:'我的检测工作空间',description:'查看本人及分派任务，跟进检测结果'}
   return {role:userStore.role==='ADMIN'?'管理员':'角色尚未确认',scope:'按账号授权范围',workspace:'当前账号工作空间',description:'资料范围和可用操作以当前账号授权为准'}
 })
 

@@ -83,7 +83,7 @@ class LoginSessionMySqlTest {
     }
     @Test void disabledAccountsAndPersonnelRevocationRecheckCurrentFacts(){
         var boss=sessions.login(2,"boss-b");jdbc.update("UPDATE users SET enabled=FALSE WHERE id=2");assertThatThrownBy(()->active(boss)).isInstanceOf(org.springframework.security.core.AuthenticationException.class);
-        var person=sessions.login(3,"inspector");jdbc.update("UPDATE employee SET employee_type='COLLECTION' WHERE id=10");assertThatThrownBy(()->active(person)).isInstanceOf(org.springframework.security.core.AuthenticationException.class);
+        var person=sessions.login(3,"inspector");jdbc.update("UPDATE employee SET employee_type='UNSUPPORTED' WHERE id=10");assertThatThrownBy(()->active(person)).isInstanceOf(org.springframework.security.core.AuthenticationException.class);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM runtime_state WHERE namespace='LOGIN_SESSION' AND state_code='ACTIVE'",Integer.class)).isZero();
         assertThat(events).filteredOn(AccountAccessChanged.class::isInstance).hasSize(2);
     }

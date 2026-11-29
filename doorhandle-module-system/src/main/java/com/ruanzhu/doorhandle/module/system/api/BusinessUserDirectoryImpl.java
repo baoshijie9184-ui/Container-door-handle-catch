@@ -72,7 +72,7 @@ public class BusinessUserDirectoryImpl implements BusinessUserDirectory,com.ruan
     @org.springframework.transaction.annotation.Transactional(propagation=org.springframework.transaction.annotation.Propagation.MANDATORY)
     public void lockDetectionEmployee(long userId, String username) {
         try {
-            if (!"INSPECTOR".equals(eligibility.lockCurrent(userId, username).role())) {
+            if (!"INSPECTOR".equals(eligibility.lockDetectionEmployee(userId, username).role())) {
                 throw new SecurityException("仅在岗检测员工可操作检测申请");
             }
         } catch (org.springframework.security.core.AuthenticationException denied) {
@@ -83,7 +83,7 @@ public class BusinessUserDirectoryImpl implements BusinessUserDirectory,com.ruan
     @org.springframework.transaction.annotation.Transactional(propagation=org.springframework.transaction.annotation.Propagation.MANDATORY)
     public long lockDetectionEmployeeId(long userId, String username) {
         try {
-            var current = eligibility.lockCurrent(userId, username);
+            var current = eligibility.lockDetectionEmployee(userId, username);
             if (!"INSPECTOR".equals(current.role()) || current.employeeId() == null) {
                 throw new SecurityException("当前账号无有效的检测员工关联");
             }
