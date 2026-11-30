@@ -4,6 +4,8 @@
 
 ## 从哪里改起
 
+本机两账号业务复核、构建顺序和失败收尾见 [Agent 业务流程复核](local-business-flow-verification.md)。
+
 | 要改什么 | 入口 |
 | --- | --- |
 | 角色、模型或路由 | [平台配置](agentscope-platform-config.md)；修改角色工具登记或模型路由，而不是在页面写死某个账号或供应商 |

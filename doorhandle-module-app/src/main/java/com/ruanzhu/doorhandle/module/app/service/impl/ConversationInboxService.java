@@ -126,8 +126,16 @@ public class ConversationInboxService implements AgentSteeringInboxApi {
     }
     public Item submit(AgentActor actor,String session,String id,String mode,String content,
                                     String entryPoint,boolean startIfIdle,boolean queueIfBusy) {
-        var current=owned(actor,session);
         if(!Set.of("CHAT","AGUI").contains(entryPoint))throw fail(400,"消息入口无效");
+        return submitInternal(actor,session,id,mode,content,entryPoint,startIfIdle,queueIfBusy);
+    }
+    // Only the trusted workbench callback uses this path; HTTP submissions cannot label their content as internal.
+    public Item enqueueContinuation(AgentActor actor,String session,String id,String content) {
+        return submitInternal(actor,session,id,"NEXT_TURN",content,"WORKBENCH",false,true);
+    }
+    private Item submitInternal(AgentActor actor,String session,String id,String mode,String content,
+                                    String entryPoint,boolean startIfIdle,boolean queueIfBusy) {
+        var current=owned(actor,session);
         if(id==null||!id.matches("[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}")||!Set.of("NEXT_TURN","NEXT_STEP").contains(mode)||content==null||content.isBlank()||content.length()>("NEXT_STEP".equals(mode)?4000:8000))throw fail(400,"消息编号、模式或长度无效");
         String digest=hash(current.userId()+"|"+session.length()+":"+session+"|"+mode+"|"+entryPoint+"|"+hash(content));
         return tx.execute(status->{

@@ -74,6 +74,16 @@ class AgentScopeChatServiceImplTest {
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(new TenantPrincipal(1L, "alice", "", roles), null, roles));
     }
     private ChatSendMessageRequest request() { var request = new ChatSendMessageRequest(); request.setSessionId("s1"); request.setContent("查询任务"); return request; }
+    @Test void trustedContinuationSavesTheAnswerWithoutInventingHumanMessagesOrMemories(){
+        when(api.start(any(),anyString(),anyList(),anyString(),any())).thenReturn(new AgentConversationApi.Run(CompletableFuture.completedFuture("已核对专业结果"),()->{},"continued-run"));
+        var saved=new ChatMessageResponse();saved.setContent("已核对专业结果");saved.setMessageType("TEXT");
+        when(sessions.appendAssistantMessage(any(),anyString(),anyString(),anyString(),anyString(),isNull())).thenReturn(saved);
+        var input=request();input.setContent("专业子任务已结束，请读取结果并汇总");
+        assertThat(service.handleQueuedMessage("alice",input,"continuation-id","WORKBENCH").getContent()).isEqualTo("已核对专业结果");
+        verify(sessions,never()).appendUserMessage(any(),anyString(),anyString());verifyNoInteractions(memory,knowledge);
+        service.handleQueuedMessage("alice",input,"human-id","CHAT");
+        verify(sessions).appendUserMessage(any(),eq("s1"),eq(input.getContent()));
+    }
     @Test void persistsMessagesAndPassesServerIdentityAndTextHistoryToAgentScope() {
         var previous = new ChatMessageResponse(); previous.setRole("assistant"); previous.setContent("上次回答"); previous.setMessageType("TEXT");
         var card = new ChatMessageResponse(); card.setRole("assistant"); card.setContent("PRIVATE_CARD_JSON"); card.setMessageType("BUSINESS_CARD");

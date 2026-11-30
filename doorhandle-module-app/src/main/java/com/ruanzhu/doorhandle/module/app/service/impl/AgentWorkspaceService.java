@@ -91,7 +91,7 @@ public class AgentWorkspaceService implements WorkbenchSessionApi {
         var metadata=requireFile(actor,session,id);if("context".equals(metadata.folder()))throw fail(409,"上下文资料仍被执行记录引用，暂不能移除");store.unlinkFile(actor.userId(),session,id);audit(actor,session,id,"FILE_UNLINKED",metadata.sha256());
         store.mutation(actor.userId(),requestId,signature);return null;
     });}
-    @Override public void continueSession(AgentActor actor,String session,String requestId,String content){assertOwned(actor,session);inbox.getObject().enqueue(actor,session,requestId,"NEXT_TURN",content,"CHAT");}
+    @Override public void continueSession(AgentActor actor,String session,String requestId,String content){assertOwned(actor,session);inbox.getObject().enqueueContinuation(actor,session,requestId,content);}
     public Map<String,Object> lineage(AgentActor actor,String session){assertOwned(actor,session);var rows=jdbc.queryForList("SELECT fork_source_session_id AS source_session_id,fork_through_message_id AS through_message_id FROM chat_session WHERE user_id=? AND fork_owner_user_id=user_id AND session_id=? AND fork_request_id IS NOT NULL",actor.userId(),session);if(rows.isEmpty())return Map.of();return Map.of("sourceSessionId",rows.get(0).get("source_session_id"),"throughMessageId",rows.get(0).get("through_message_id"),"legacyFileBoundary",store.legacyBoundary(actor.userId(),session));}
     @Override public List<AgentWorkbenchApi.Item> externalJobs(AgentActor actor,String session){
         assertOwned(actor,session);var result=new ArrayList<AgentWorkbenchApi.Item>();

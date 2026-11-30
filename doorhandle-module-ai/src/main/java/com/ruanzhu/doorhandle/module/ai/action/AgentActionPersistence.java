@@ -77,7 +77,7 @@ final class AgentActionPersistence {
     List<String> ids(long owner,String session,String run,int limit) {
         if(limit<1||limit>100)throw new IllegalArgumentException("Invalid approval page size");
         var args=new ArrayList<Object>();args.add(owner);String where="kind='AGENT_ACTION' AND owner_user_id=?";
-        if(session!=null){where+=" AND session_id=?";args.add(session);}
+        if(session!=null){where+=conversationFilter();args.add(session);args.add(owner);args.add(session);}
         if(run!=null){where+=" AND run_id=?";args.add(run);}
         args.add(limit);
         return jdbc.queryForList("SELECT request_id FROM workflow_instance WHERE "+where+" ORDER BY created_at DESC,request_id DESC LIMIT ?",String.class,args.toArray());
@@ -88,7 +88,7 @@ final class AgentActionPersistence {
         args.add(owner);
         String where="kind='AGENT_ACTION' AND owner_user_id=? AND status "+(history?"NOT IN":"IN")+" (?,?,?,?)";
         args.addAll(ACTIVE);
-        if(session!=null){where+=" AND session_id=?";args.add(session);}
+        if(session!=null){where+=conversationFilter();args.add(session);args.add(owner);args.add(session);}
         if(run!=null){where+=" AND run_id=?";args.add(run);}
         if(before!=null){
             where+=" AND id<(SELECT anchor.id FROM workflow_instance anchor WHERE anchor.kind='AGENT_ACTION' AND anchor.owner_user_id=? AND anchor.request_id=?)";
@@ -96,6 +96,25 @@ final class AgentActionPersistence {
         }
         args.add(limit+1);
         return jdbc.queryForList("SELECT request_id FROM workflow_instance WHERE "+where+" ORDER BY id DESC LIMIT ?",String.class,args.toArray());
+    }
+
+    private static String conversationFilter() {
+        // Include earlier proposals stored under a managed child session. Both sides stay owner-scoped.
+        return " AND (session_id=? OR session_id IN (SELECT CONCAT('child-',child.workbench_item_id) FROM workflow_instance child WHERE child.kind='WORKBENCH_CHILD' AND child.owner_user_id=? AND child.session_id=?))";
+    }
+
+    private String conversation(long owner,String run,String session) {
+        if(!session.startsWith("child-"))return session;
+        var parents=jdbc.queryForList("SELECT session_id FROM workflow_instance WHERE kind='WORKBENCH_CHILD' AND owner_user_id=? AND run_id=? AND workbench_item_id=?",String.class,owner,run,session.substring(6));
+        if(parents.size()!=1)throw new SecurityException("专业运行缺少所属会话依据");
+        return parents.get(0);
+    }
+
+    boolean matchesConversation(long owner,String run,String originSession,String actionSession) {
+        if(Objects.equals(originSession,actionSession))return true;
+        if(originSession==null||!originSession.startsWith("child-"))return false;
+        try{return Objects.equals(conversation(owner,run,originSession),actionSession);}
+        catch(SecurityException denied){return false;}
     }
 
     void create(String actionId,long owner,String run,String session,String call,String operation,String resource,
@@ -107,7 +126,7 @@ final class AgentActionPersistence {
                 INSERT INTO workflow_instance(workflow_id,kind,idempotency_scope,request_id,request_sha256,owner_user_id,
                   actor_user_id,resource_type,resource_id,session_id,run_id,status,revision,payload_version,payload_json,expires_at)
                 VALUES(?,'AGENT_ACTION','AGENT_ACTION',?,?,?,?,'AGENT_ACTION',?,?,?,'PENDING',1,1,?,?)
-                ""","agent-action:"+actionId,actionId,digest,owner,owner,resource,session,run,write(payload),expires);
+                ""","agent-action:"+actionId,actionId,digest,owner,owner,resource,conversation(owner,run,session),run,write(payload),expires);
     }
 
     void result(long owner,String actionId,long version,String body) {

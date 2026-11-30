@@ -311,10 +311,11 @@ public class AgentActionService {
         }
     }
 
-    private static boolean liveFastOrigin(List<Map<String,Object>> origin, Stored action) {
+    private boolean liveFastOrigin(List<Map<String,Object>> origin, Stored action) {
         if (origin.isEmpty()) return false;
         var run = origin.get(0);
-        return "RUNNING".equals(run.get("status")) && action.view().sessionId().equals(run.get("session_id"))
+        return "RUNNING".equals(run.get("status")) && persistence.matchesConversation(action.userId(),action.view().runId(),
+                (String)run.get("session_id"),action.view().sessionId())
                 && run.get("live") instanceof Number live && live.intValue() == 1;
     }
 

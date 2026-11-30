@@ -70,7 +70,7 @@ public class AgentScopeChatServiceImpl implements ChatConversationService, Agent
         return execute(actor(username), request, event -> {}, new AtomicReference<>(), new AtomicBoolean());
     }
     @Override public ChatMessageResponse handleQueuedMessage(String username,ChatSendMessageRequest request,String inputId,String entryPoint){
-        return execute(actor(username),request,event->{},new AtomicReference<>(),new AtomicBoolean(),"AGUI".equals(entryPoint)?inputId:null,event->{});
+        return execute(actor(username),request,event->{},new AtomicReference<>(),new AtomicBoolean(),"AGUI".equals(entryPoint)?inputId:null,event->{},"WORKBENCH".equals(entryPoint));
     }
     @Override public SseEmitter streamUserMessage(String username, ChatSendMessageRequest request) {
         var actor = actor(username); api();
@@ -145,6 +145,11 @@ public class AgentScopeChatServiceImpl implements ChatConversationService, Agent
     private ChatMessageResponse execute(AgentActor actor, ChatSendMessageRequest request, Consumer<ChatStreamEvent> output,
             AtomicReference<AgentConversationApi.Run> holder, AtomicBoolean disconnected, String requestId,
             Consumer<AgentConversationApi.Event> agentEvents) {
+        return execute(actor,request,output,holder,disconnected,requestId,agentEvents,false);
+    }
+    private ChatMessageResponse execute(AgentActor actor, ChatSendMessageRequest request, Consumer<ChatStreamEvent> output,
+            AtomicReference<AgentConversationApi.Run> holder, AtomicBoolean disconnected, String requestId,
+            Consumer<AgentConversationApi.Event> agentEvents, boolean continuation) {
         var api = api();
         if (request == null || request.getContent() == null || request.getContent().isBlank() || request.getContent().length() > 8000)
             throw new BusinessException(400, "消息长度必须在 1 到 8000 字符之间");
@@ -171,7 +176,7 @@ public class AgentScopeChatServiceImpl implements ChatConversationService, Agent
             history.add(new AgentConversationApi.Message("user", request.getContent()));
             var restriction = AgentRequestRestriction.detect(request.getContent()).orElse(null);
             boolean command=request.getContent().stripLeading().startsWith("/");
-            boolean usePrivateContext = !command && restriction == null;
+            boolean usePrivateContext = !continuation && !command && restriction == null;
             if (restriction == null) output.accept(ChatStreamEvent.status(sessionId, "AgentScope 正在检索并处理问题"));
             ReferenceContext context = usePrivateContext ? referenceContext(actor, tenant, sessionId, request.getContent())
                     : new ReferenceContext("", List.of());
@@ -193,7 +198,7 @@ public class AgentScopeChatServiceImpl implements ChatConversationService, Agent
             }
             holder.set(run); if (run.runId() != null) runId = run.runId(); if (disconnected.get()) run.cancel().run();
             if (disconnected.get()) throw new CancellationException();
-            sessions.appendUserMessage(tenant, sessionId, restriction == null ? request.getContent() : restriction.summary());
+            if(!continuation)sessions.appendUserMessage(tenant, sessionId, restriction == null ? request.getContent() : restriction.summary());
             String reply = run.result().get(Math.max(185,api.maxRunSeconds()+5), TimeUnit.SECONDS);
             if (disconnected.get()) throw new CancellationException();
             var cards = run.cards().get();

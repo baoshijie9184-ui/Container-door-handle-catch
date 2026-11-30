@@ -52,6 +52,14 @@ class ConversationInboxServiceTest {
     ConversationInboxService.OrderEntry order(ConversationInboxService.Item item) {
         return new ConversationInboxService.OrderEntry(item.id(),item.revision());
     }
+    @Test void onlyTrustedContinuationIngressCanPersistTheInternalOrigin(){
+        String id=UUID.randomUUID().toString();
+        assertThatThrownBy(()->inbox.submit(alice,"s1",id,"NEXT_TURN","continue","WORKBENCH",false,true)).hasMessageContaining("入口无效");
+        inbox.enqueueContinuation(alice,"s1",id,"continue");
+        assertThat(jdbc.queryForObject("SELECT payload_json FROM workflow_instance WHERE workflow_id=?",String.class,id)).contains("WORKBENCH");
+        inbox.dispatch();completed(id);
+        verify(chat).handleQueuedMessage(eq("alice"),argThat(r->r.getContent().equals("continue")),eq(id),eq("WORKBENCH"));
+    }
     @Test void directAndPromotedGuidanceAppendExactlyOnceAndCannotBeClaimedAsFutureTurns() {
         active();
         var delivered=new ArrayList<AgentSteeringInboxApi.Input>();

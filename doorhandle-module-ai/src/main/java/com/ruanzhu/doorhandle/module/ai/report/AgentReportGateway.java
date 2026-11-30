@@ -44,7 +44,7 @@ public class AgentReportGateway {
                     ||"report-assistant".equals(run.get("main_agent"))&&workbench!=null&&workbench.getIfAvailable()!=null&&workbench.getObject().permitsSpecialistWrite(actor,runId,"report-assistant");
             if(((Number)run.get("user_id")).longValue()!=actor.userId()||!permittedAgent
                     ||!"RUNNING".equals(run.get("status")))throw new SecurityException("运行身份或状态不允许草稿写入");
-            Long live=jdbc.queryForObject("SELECT COUNT(*) FROM agent_run WHERE run_id=? AND lease_expires_at>CURRENT_TIMESTAMP",Long.class,runId);
+            Long live=jdbc.queryForObject("SELECT COUNT(*) FROM agent_run WHERE run_id=? AND legacy_clock_json IS NULL AND lease_expires_at>UTC_TIMESTAMP(6)",Long.class,runId);
             if(live!=1)throw new SecurityException("运行租约已失效");
             var origin=new QualityReportAgentApi.Origin(requestId,runId,callId,tool);
             return "create_report_draft".equals(tool)?reports.createDraft(actor,new QualityReportAgentApi.Draft((String)args.get("taskId"),(String)args.get("title"),(String)args.get("narrative")),origin)
