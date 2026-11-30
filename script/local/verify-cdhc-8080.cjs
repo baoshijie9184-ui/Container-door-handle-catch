@@ -28,7 +28,7 @@ async function upload(owner,role,number){
  const label='门把手资料-'+Date.now();
  const files=manifest.map(photo=>{const bytes=fs.readFileSync(path.join(source,'联调样图',photo.file));assert.equal(crypto.createHash('sha256').update(bytes).digest('hex'),photo.sha256);return {photo,bytes};});
  const task=await ok(owner,'/api/detection/tasks','POST',{taskType:'BATCH',captureInfo:{captureDate:'unknown-date',region:'未知',collector:'unknown-collector',deviceName:'unknown-device',imageFolderName:label},metadata:{rootDirectory:label,notes:'门把手数据集原图；采集日期、地点、人员、设备未随图片提供。',images:manifest.map(photo=>({path:photo.file,attributes:{'数据集标注':photo.labelZh,'文件 SHA-256':photo.sha256}}))},files:files.map(({photo,bytes})=>({fileName:photo.file,contentType:'image/jpeg',relativePath:label+'/'+photo.file,fileSize:bytes.length}))});
- assert(task.uploadPrefix.startsWith('CDHC/'+role+'/上传图片/'+number+'/'));
+ assert.match(task.uploadPrefix,new RegExp('^CDHC/'+role+'/'+number+'/SC/SC-[0-9]{3,}/images/$'));
  const record={uploadTask:task.taskId,sourcePrefix:task.uploadPrefix,originalKeys:task.uploadUrls.map(x=>x.objectKey)};report.cases.push(record);persist();
  const uploadedFiles=[];
  for(const item of task.uploadUrls){const url=new URL(item.putUrl);const response=await owner.page.request.put(base+'/oss-upload'+url.pathname+url.search,{data:files.find(x=>x.photo.file===item.fileName).bytes,headers:{'Content-Type':'image/jpeg'},timeout:45000});assert(response.ok(),'OSS '+response.status());uploadedFiles.push({fileName:item.fileName,objectKey:item.objectKey});}
@@ -59,7 +59,7 @@ async function run(){
    let progress;
    for(let n=0;n<100;n++){progress=await ok(det,'/api/detection/tasks/'+task);if(['COMPLETED','PARTIAL_FAILED','FAILED'].includes(progress.status))break;await delay(2000);}
    assert.equal(progress.status,'COMPLETED',JSON.stringify(progress));assert.equal(progress.successfulImages,2);
-   const result=await ok(det,'/api/detection/tasks/'+task+'/result');assert(result.resultOssPrefix.startsWith('CDHC/员工/检测图片/'+inspectorNumber+'/'+task+'/'));
+   const result=await ok(det,'/api/detection/tasks/'+task+'/result');assert.equal(result.resultOssPrefix,'CDHC/员工/'+inspectorNumber+'/JC/'+progress.detectionNumber+'/');
    record.detectionPrefix=result.resultOssPrefix;
    const detection=JSON.parse((await object(det,result.resultOssPrefix+'metadata.json')).toString());
    assert.equal(detection.operator.employeeNumber,inspectorNumber);assert.equal(detection.sourcePrefix,record.sourcePrefix);
@@ -73,7 +73,7 @@ async function run(){
    const defects=result.defectCount||0;
    await ok(reviewer,'/api/detection/tasks/'+task+'/review','POST',{reviewConclusion:defects?'CONFIRMED_DEFECT':'NORMAL_RELEASE',severityLevel:'MINOR',confirmedDefectCount:defects,falsePositiveCount:0,reviewRemark:'根据原图与检测标注完成核对。'},await version(reviewer,task));
    const metadata=await ok(reviewer,'/api/detection/board/'+task+'/folder-metadata');
-   assert(metadata.reviewArchive.prefix.startsWith('CDHC/主管/质检图片/'+supervisorNumber+'/'+task+'/'));
+   assert.equal(metadata.reviewArchive.prefix,'CDHC/主管/'+supervisorNumber+'/JY/'+metadata.verificationNumber+'/');
    const quality=JSON.parse((await object(reviewer,metadata.reviewArchive.metadataKey)).toString());
    assert.equal(quality.taskId,task);assert.equal(quality.images.length,2);assert.equal(quality.images[0].annotationRevision,1);
    assert.deepEqual(quality.images[0].targets,annotation.model.targets);
@@ -92,7 +92,8 @@ async function run(){
    assert(history.items.some(row=>row.taskId===own.uploadTask),'renamed employee must retain upload history');
    await ok(det,'/api/detection/tasks/'+own.taskId+'/result');
    const historicalMetadata=await ok(det,'/api/detection/board/'+own.taskId+'/folder-metadata');
-   assert.equal(historicalMetadata.reviewArchive.metadataKey,own.reviewArchive.metadataKey);
+   assert.equal(historicalMetadata.reviewArchive.metadataKey,historicalMetadata.reviewArchive.prefix+'metadata.json');
+   assert.deepEqual(await object(det,own.reviewArchive.metadataKey),await object(det,historicalMetadata.reviewArchive.metadataKey));
    assert((await object(det,own.reviewArchive.imageKeys[0])).length>100);
    report.checks.push({name:'renamed employee retains original upload and review archives',passed:true});
   }

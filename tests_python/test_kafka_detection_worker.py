@@ -270,10 +270,11 @@ def test_cdhc_archive_uses_actual_detector_even_with_local_results_configured(mo
     monkeypatch.setenv("DETECTION_OSS_WRITE_PREFIX", "CDHC/")
     task_id = "det_folder_" + "a" * 32
     dispatch_id = "12345678-1234-1234-1234-123456789abc"
-    source = "CDHC/主管/上传图片/SUP-0001/batch/images/"
-    destination = f"CDHC/员工/检测图片/DET-0001/{task_id}/{dispatch_id}/"
+    source = "CDHC/主管/SUP-001/SC/SC-296/images/"
+    destination = "CDHC/员工/DET-001/JC/JC-312/"
     task = DetectionTaskCreatedEvent("e", "DETECTION_TASK_CREATED", "", task_id, dispatch_id, "bucket", source,
-                                     original_keys=[source+"nested/01.jpg"], model_id=106, result_prefix=destination)
+                                     original_keys=[source+"nested/01.jpg"], model_id=106, result_prefix=destination,
+                                     upload_number="SC-296", detection_number="JC-312")
     class Bucket:
         def __init__(self): self.objects = {}
         def get_object(self, key):
@@ -286,15 +287,16 @@ def test_cdhc_archive_uses_actual_detector_even_with_local_results_configured(mo
     assert result.result_json_key == destination+"metadata.json"
     assert result.preview_keys == [destination+"images/nested/01.jpg"]
     metadata = json.loads(bucket.objects[result.result_json_key])
-    assert metadata["operator"] == {"role":"员工","employeeNumber":"DET-0001"}
+    assert metadata["operator"] == {"role":"员工","employeeNumber":"DET-001"}
+    assert metadata["uploadNumber"] == "SC-296" and metadata["detectionNumber"] == "JC-312"
     assert metadata["sourcePrefix"] == source
     assert not list(tmp_path.iterdir())
     bucket.objects.clear()
-    task.result_prefix = destination.replace(task_id,"det_folder_"+"b"*32)
+    task.result_prefix = destination.replace("JC-312","JC-311")
     denied = process_folder(task,bucket,lambda *args: pytest.fail("must not infer"),106,None,None)
     assert denied.status == "FAILED"
     assert not bucket.objects
-    task.result_prefix = destination.replace("DET-0001", "EMP-0001")
+    task.result_prefix = destination.replace("DET-001", "EMP-001")
     assert process_folder(task,bucket,lambda *args: pytest.fail("must not infer"),106,None,None).status == "FAILED"
     task.result_prefix = None
     assert process_folder(task,bucket,lambda *args: pytest.fail("must not infer"),106,None,None).status == "FAILED"

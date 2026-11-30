@@ -26,16 +26,38 @@ public class TaskStageLedger {
         return node.put("uploadNumber",task.getUploadNumber()).put("detectionNumber",task.getDetectionNumber()).put("verificationNumber",task.getVerificationNumber());
     }
     private String open(DetectionTask task,String prefix,String parent){
-        String number=sequence.next(prefix);
+        String number="SC".equals(prefix) ? reserveUpload(task.getTaskId()) : sequence.next(prefix);
         ObjectNode data=json.createObjectNode().put("schemaVersion",1).put("stage",prefix).put("taskId",task.getTaskId())
                 .put("uploadNumber",task.getUploadNumber()).put("detectionNumber",task.getDetectionNumber()).put("origin","BUSINESS_OPERATION");
         data.set("snapshot",snapshotNode(task));
         db.update("INSERT INTO runtime_state(namespace,owner_id,scope_key,current_ref,state_code,payload_json,created_at,updated_at) VALUES('TASK_STAGE',?,?,?,'ACTIVE',?,UTC_TIMESTAMP(6),UTC_TIMESTAMP(6))",task.getId(),number,parent,data.toString());
         return number;
     }
+    /** A web upload or durable Agent transfer needs its final object key before the task row exists. */
+    public String reserveUpload(String taskId) {
+        if (taskId == null || taskId.isBlank()) throw new IllegalArgumentException("缺少上传任务标识");
+        db.update("""
+                INSERT INTO runtime_state(namespace,owner_id,scope_key,created_at,updated_at)
+                VALUES('OSS_UPLOAD_RESERVATION',0,?,UTC_TIMESTAMP(6),UTC_TIMESTAMP(6))
+                ON DUPLICATE KEY UPDATE owner_id=owner_id
+                """,taskId);
+        String number=db.queryForObject("""
+                SELECT current_ref FROM runtime_state WHERE namespace='OSS_UPLOAD_RESERVATION'
+                    AND owner_id=0 AND scope_key=? FOR UPDATE
+                """,String.class,taskId);
+        if (number==null) {
+            number=sequence.next("SC");
+            db.update("UPDATE runtime_state SET current_ref=? WHERE namespace='OSS_UPLOAD_RESERVATION' AND owner_id=0 AND scope_key=?",
+                    number,taskId);
+        }
+        return number;
+    }
+
     public void upload(DetectionTask task){
         if(task.getUploadNumber()!=null)return;
         task.setUploadNumber(open(task,"SC",null));saveNumbers(task);capture(task);
+        db.update("DELETE FROM runtime_state WHERE namespace='OSS_UPLOAD_RESERVATION' AND owner_id=0 AND scope_key=? AND current_ref=?",
+                task.getTaskId(),task.getUploadNumber());
     }
     public void detection(DetectionTask task){
         if(task.getDetectionNumber()!=null)return;

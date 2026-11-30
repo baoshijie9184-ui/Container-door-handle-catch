@@ -33,3 +33,8 @@ test('CDHC displays the batch name without operator hierarchy', async () => {
   const { imageFolderLabel } = await import('../src/utils/imageFolderLabel.js')
   assert.equal(imageFolderLabel('CDHC/员工/上传图片/DET-0001/门把手_det_20261127_190828_338cd74b/images/'), '门把手')
 })
+
+test('numbered OSS archives display the registered folder name', async () => {
+  const {recordFolderLabel}=await importFrontendModule('src','utils','imageFolderLabel.js')
+  assert.equal(recordFolderLabel({taskType:'OSS_FOLDER',prefix:'CDHC/员工/DET-001/SC/SC-296/images/',folder:'门把手巡检'}),'门把手巡检')
+})

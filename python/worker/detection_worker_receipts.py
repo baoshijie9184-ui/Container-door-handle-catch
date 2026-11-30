@@ -147,6 +147,12 @@ class MysqlDetectionReceipts:
                     or row['payload_sha256'] != fingerprint or row['event_id'] != task.event_id):
                 raise ReceiptUnavailable()
             if row['owner_id'] == owner and row['status'] == 'RUNNING':
+                if task.result_prefix and re.match(r"^CDHC/(?:主管/SUP|员工/DET)-[0-9]{3}/JC/", task.result_prefix):
+                    cursor.execute("SELECT id FROM detection_task WHERE task_id=%s AND dispatch_id=%s "
+                                   "AND detection_number=%s AND upload_number <=> %s AND BINARY result_oss_prefix=BINARY %s",
+                                   (task.task_id,task.dispatch_id,task.detection_number,task.upload_number,task.result_prefix))
+                    if cursor.fetchone() is None:
+                        raise ReceiptUnavailable()
                 return Claim(owner=owner)
             return Claim(result=self.completed_result(task, row))
 

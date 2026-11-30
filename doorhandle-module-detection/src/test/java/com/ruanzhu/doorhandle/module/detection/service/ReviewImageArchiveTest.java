@@ -21,6 +21,7 @@ class ReviewImageArchiveTest {
         when(users.authenticated()).thenReturn(new BusinessUserDirectory.Identity(7,"reviewer",true));
         when(users.employeeNumber(7)).thenReturn("SUP-0002");
         var task=new DetectionTask();task.setId(1L);task.setTaskId("det_one");task.setCreatedBy("DET-0001");
+        task.setUploadNumber("SC-003");task.setDetectionNumber("JC-004");task.setVerificationNumber("JY-005");
         task.setOriginalImageKeysJson("[\"detection/old/source.jpg\"]");task.setConfirmedDefectCount(1);task.setFalsePositiveCount(0);
         byte[] bytes={1,2,3};
         when(annotations.exportImage(task,"detection/old/source.jpg")).thenReturn(new ReviewAnnotations.Exported(bytes,2,List.of()));
@@ -31,7 +32,7 @@ class ReviewImageArchiveTest {
         var service=new ReviewImageArchive(users,annotations,oss,db,json);service.archive(task);
         assertEquals(2,writes.size());
         var image=writes.keySet().iterator().next();
-        assertTrue(image.startsWith("CDHC/主管/质检图片/SUP-0002/det_one/"));
+        assertTrue(image.startsWith("CDHC/主管/SUP-002/JY/JY-005/"));
         assertArrayEquals(bytes,writes.get(image));
         var metadata=json.readTree(writes.values().stream().skip(1).findFirst().orElseThrow());
         assertEquals("SUP-0002",metadata.path("operator").path("employeeNumber").asText());

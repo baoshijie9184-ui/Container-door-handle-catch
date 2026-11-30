@@ -107,14 +107,16 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
     @org.springframework.beans.factory.annotation.Autowired
     public void setReviewArchive(com.ruanzhu.doorhandle.module.detection.service.ReviewImageArchive archive){reviewArchive=archive;}
     private void dispatch(DetectionTask task){
-        dispatch(task,null,null);
+        dispatch(task,null,null,false);
     }
-    private void dispatch(DetectionTask task,com.ruanzhu.doorhandle.contracts.agent.AgentActor actor,String requestId){
+    private void dispatch(DetectionTask task,com.ruanzhu.doorhandle.contracts.agent.AgentActor actor,String requestId,boolean repeatedAttempt){
         if(stageLedger!=null)stageLedger.detection(task);
         var operator = actor == null ? assignmentActors.authenticated() : assignmentActors.current(actor.userId(), actor.username());
         if (stageLedger != null) stageLedger.recordDetector(task, operator.userId());
-        task.setResultOssPrefix(UploadFolders.artifact(operator.supervisor(), assignmentActors.employeeNumber(operator.userId()),
-                UploadFolders.DETECTION, task.getTaskId(), task.getDispatchId()));
+        String archive=UploadFolders.detection(operator.supervisor(),assignmentActors.employeeNumber(operator.userId()),
+                task.getDetectionNumber());
+        ossStorageService.ensureOwnerFolders(archive);
+        task.setResultOssPrefix(repeatedAttempt ? UploadFolders.attempt(archive,task.getDispatchId()) : archive);
         if(detectionTaskMapper.updateById(task)!=1)throw new BusinessException("检测归档目录保存失败");
         if(outbox!=null){
             task.setStatus("QUEUED");task.setStage("QUEUED");
@@ -185,6 +187,11 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         String[] parts = UploadFolders.originalDirectory(prefix).split("/");
         String name = parts[parts.length-1];
         if (parts.length > 2 && (name.equalsIgnoreCase("Original") || name.equalsIgnoreCase("originals"))) name = parts[parts.length-2];
+        if (sourceUpload != null) {
+            var source=detectionTaskMapper.selectOne(new LambdaQueryWrapper<DetectionTask>()
+                    .select(DetectionTask::getImageFolderName).eq(DetectionTask::getTaskId,sourceUpload));
+            if (source!=null && StringUtils.hasText(source.getImageFolderName())) name=source.getImageFolderName();
+        }
         task.setImageFolderName(name.substring(0,Math.min(name.length(),128)));
         task.setSourceOssPrefix(prefix);
         task.setOriginalImageKeysJson(writeJson(keys));
@@ -245,8 +252,9 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         LocalDateTime now = LocalDateTime.now();
         DetectionCaptureInfo captureInfo = normalizeCaptureInfo(request.getCaptureInfo(), "SINGLE".equalsIgnoreCase(request.getTaskType()));
         var uploader = assignmentActors.authenticated();
-        String uploadPrefix = UploadFolders.batch(ossStorageService.normalizeBasePrefix(), uploader.supervisor(),
-                assignmentActors.employeeNumber(uploader.userId()), captureInfo.getImageFolderName(), taskId);
+        String uploadPrefix = UploadFolders.batch(uploader.supervisor(),
+                assignmentActors.employeeNumber(uploader.userId()),stageLedger.reserveUpload(taskId));
+        ossStorageService.ensureOwnerFolders(uploadPrefix);
         List<String> originalKeys = new ArrayList<>();
         List<DetectionUploadUrlItem> uploadUrls = new ArrayList<>();
         var uniqueKeys = new java.util.HashSet<String>();
@@ -400,6 +408,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         String dispatchId = UUID.randomUUID().toString();
         LocalDateTime now = LocalDateTime.now();
 
+        boolean repeatedAttempt="FAILED".equals(task.getStatus());
         DetectionTask claim = new DetectionTask();
         claim.setTaskId(taskId);
         claim.setOriginalImageKeysJson(uploadedKeysJson);
@@ -428,7 +437,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         task.setErrorMessage(null);
         task.setUpdatedAt(now);
 
-        dispatch(task);
+        dispatch(task,null,null,repeatedAttempt);
         return buildProgressResponse(task, "原图上传完成，已开始提交远程检测任务");
     }
 
@@ -963,7 +972,8 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
     private DetectionTaskProgressResponse retryPreparedTask(DetectionTask task,com.ruanzhu.doorhandle.contracts.agent.AgentActor actor,String requestId) {
         LocalDateTime now = LocalDateTime.now();
         boolean recheck=DetectionQualityWorkflow.recheckRequired(task);
-        if(stageLedger!=null && (recheck || Set.of("COMPLETED","PARTIAL_FAILED").contains(task.getStatus())))stageLedger.nextDetection(task);
+        boolean newRound=recheck || Set.of("COMPLETED","PARTIAL_FAILED").contains(task.getStatus());
+        if(stageLedger!=null && newRound)stageLedger.nextDetection(task);
         task.setStatus("UPLOADED");
         task.setStage("UPLOADED");
         task.setFlowStatus("PENDING_DETECTION");
@@ -1007,7 +1017,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         if(identities!=null)identities.clearPerformed(task,"reviewer","disposition");
         saveIdentity(task);
 
-        dispatch(task,actor,requestId);
+        dispatch(task,actor,requestId,!newRound);
         return buildProgressResponse(task, "重新检测任务已提交");
     }
 

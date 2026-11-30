@@ -87,7 +87,7 @@ public class DetectionUploadMetadataStore {
         document.put("taskId",taskId).put("stage",UploadFolders.UPLOAD).put("sourcePrefix",originalPrefix);
         if (originalPrefix.startsWith("CDHC/")) {
             String[] parts=originalPrefix.split("/");
-            document.putObject("operator").put("role",parts[1]).put("employeeNumber",parts[3]);
+            document.putObject("operator").put("role",parts[1]).put("employeeNumber",UploadFolders.uploadEmployee(originalPrefix));
         }
         byte[] bytes = document.toString().getBytes(StandardCharsets.UTF_8);
         try {

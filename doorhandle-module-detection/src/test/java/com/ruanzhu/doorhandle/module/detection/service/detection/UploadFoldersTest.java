@@ -5,24 +5,23 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class UploadFoldersTest {
-    @Test void independentOperatorAndLegacyPaths() {
-        String run="12345678-1234-1234-1234-123456789abc";
-        assertEquals("CDHC/主管/检测图片/SUP-0002/det_run/"+run+"/",
-                UploadFolders.artifact(true,"SUP-0002",UploadFolders.DETECTION,"det_run",run));
-        assertEquals("CDHC/员工/质检图片/DET-0001/det_run/"+run+"/",
-                UploadFolders.artifact(false,"DET-0001",UploadFolders.REVIEW,"det_run",run));
+    @Test void eachOperatorOwnsTheirStageAndOriginalMetadataRemainsReadable() {
+        String prior="CDHC/员工/上传图片/DET-0001/批次A_det_one/";
+        assertEquals(prior+"metadata.json",UploadFolders.metadataKey(prior+"images/"));
+        assertEquals("DET-0001",UploadFolders.uploadEmployee(prior));
+        String folder=UploadFolders.batch(true,"SUP-0002","SC-296");
+        assertEquals("CDHC/主管/SUP-002/SC/SC-296/images/",folder);
+        assertEquals("SUP-002",UploadFolders.uploadEmployee(folder));
+        assertEquals("CDHC/主管/SUP-002/SC/SC-296/metadata.json",UploadFolders.metadataKey(folder));
+        assertEquals("CDHC/员工/DET-001/JC/JC-312/",UploadFolders.detection(false,"DET-001","JC-312"));
+        assertEquals("CDHC/主管/SUP-002/JY/JY-161/",UploadFolders.review(true,"SUP-002","JY-161"));
+        assertEquals("CDHC/员工/DET-001/JC/JC-161/",UploadFolders.detection(false,"DET-001","JC-161"));
         assertEquals("detection/old/Original/metadata.json",UploadFolders.metadataKey("detection/old/Original/images/"));
-        assertThrows(IllegalArgumentException.class,()->UploadFolders.artifact(true,"SUP-0001",UploadFolders.REVIEW,"../det_run",run));
     }
-    @Test void stableOwnerAndUniqueBatch() {
-        String prefix = UploadFolders.batch("detection",false,"DET-0001","批次A","det_one");
-        assertEquals("CDHC/员工/上传图片/DET-0001/批次A_det_one/images/", prefix);
-        assertEquals("CDHC/员工/上传图片/DET-0001/批次A_det_one/metadata.json", UploadFolders.metadataKey(prefix));
-        assertEquals(UploadFolders.metadataKey(prefix), UploadFolders.metadataKey(UploadFolders.originalDirectory(prefix)));
-        assertNotEquals(UploadFolders.batch("detection",true,"SUP-0001","A","det_one"),
-            UploadFolders.batch("detection",true,"SUP-0001","A","det_two"));
-        assertThrows(BusinessException.class,()->UploadFolders.batch("detection",false,"../DET-0001","A","det_one"));
-        assertThrows(BusinessException.class,()->UploadFolders.batch("detection",true,null,"A","det_one"));
-        assertThrows(BusinessException.class,()->UploadFolders.batch("detection",false,"EMP-202602","A","det_one"));
+    @Test void rejectsInvalidOwnerAndCrossStagePaths() {
+        assertThrows(BusinessException.class,()->UploadFolders.batch(false,"../DET-001","SC-123"));
+        assertThrows(BusinessException.class,()->UploadFolders.batch(false,"SUP-001","SC-123"));
+        assertThrows(BusinessException.class,()->UploadFolders.batch(false,"DET-001","JC-123"));
+        assertThrows(BusinessException.class,()->UploadFolders.metadataKey("CDHC/主管/SUP-002/JY/JY-001/images/"));
     }
 }

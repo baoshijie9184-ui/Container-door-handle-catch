@@ -1,61 +1,79 @@
 package com.ruanzhu.doorhandle.module.detection.service.detection;
 
 import com.ruanzhu.doorhandle.common.BusinessException;
-import java.text.Normalizer;
+import com.ruanzhu.doorhandle.contracts.agent.TaskNumbers;
+import java.util.regex.Pattern;
 
-/** Archive stages belong to their actual operators; destinations are derived only by the server. */
+/** Physical OSS destinations are issued from the bound employee and the official stage numbers. */
 public final class UploadFolders {
     public static final String ROOT = "CDHC";
     public static final String SUPERVISORS = "主管", STAFF = "员工";
     public static final String UPLOAD = "上传图片", DETECTION = "检测图片", REVIEW = "质检图片";
     private static final String ORIGINAL = "/Original/";
     private static final String IMAGES = "images/";
+    private static final Pattern NUMBERED_UPLOAD = Pattern.compile(
+            "^CDHC/(?:主管/SUP|员工/DET)-[0-9]{3}/SC/(SC-[0-9]{3,})/(?:images/)?$");
+    private static final Pattern OLD_UPLOAD = Pattern.compile(
+            "^CDHC/(?:主管|员工)/上传图片/[^/]+/[^/]+/(?:images/)?$");
     private UploadFolders() {}
 
     public static String root(String base) { return ROOT + "/"; }
 
-    private static String operator(boolean supervisor, String employeeNumber, String stage) {
-        if (employeeNumber == null || !employeeNumber.matches("[\\p{L}\\p{N}_-]{1,50}")
-                || !employeeNumber.startsWith(supervisor ? "SUP-" : "DET-"))
-            throw new BusinessException(409, "操作账号缺少有效工号，请核对人员绑定");
-        return ROOT + "/" + (supervisor ? SUPERVISORS : STAFF) + "/" + stage + "/" + employeeNumber + "/";
+    private static String owner(boolean supervisor,String employeeNumber) {
+        String prefix=supervisor ? "SUP-" : "DET-";
+        if (employeeNumber==null || !employeeNumber.matches(prefix+"0?[0-9]{3}"))
+            throw new BusinessException(409,"操作账号缺少有效工号，请核对人员绑定");
+        String number=employeeNumber.substring(employeeNumber.length()-3);
+        if ("000".equals(number)) throw new BusinessException(409,"操作账号工号无效");
+        return ROOT+"/"+(supervisor?SUPERVISORS:STAFF)+"/"+prefix+number+"/";
     }
 
-    public static String artifact(boolean supervisor, String employeeNumber, String stage, String taskId, String runId) {
-        if (!java.util.Set.of(DETECTION, REVIEW).contains(stage) || taskId == null || !taskId.matches("det_[a-zA-Z0-9_]+")
-                || runId == null || !runId.matches("[a-f0-9-]{36}")) throw new IllegalArgumentException("无效归档标识");
-        String prefix = operator(supervisor, employeeNumber, stage) + taskId + "/" + runId + "/";
-        if (prefix.length() > 255) throw new BusinessException(400,"归档目录过长");
-        return prefix;
+    private static String number(String value,String stage) {
+        String normalized=TaskNumbers.normalize(value);
+        if (normalized==null || !normalized.equals(value) || !normalized.startsWith(stage+"-"))
+            throw new BusinessException(409,"缺少对应的正式业务编号 "+stage);
+        return normalized+"/";
+    }
+
+    public static String batch(boolean supervisor,String employee,String upload) {
+        return owner(supervisor,employee)+"SC/"+number(upload,"SC")+IMAGES;
+    }
+
+    public static String detection(boolean supervisor,String employee,String detection) {
+        return owner(supervisor,employee)+"JC/"+number(detection,"JC");
+    }
+
+    public static String review(boolean supervisor,String employee,String review) {
+        return owner(supervisor,employee)+"JY/"+number(review,"JY");
+    }
+
+    public static String attempt(String prefix,String runId) {
+        if (runId==null || !runId.matches("[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}"))
+            throw new IllegalArgumentException("无效归档运行编号");
+        return prefix+"runs/"+runId+"/";
     }
 
     public static boolean isImagePrefix(String prefix) {
-        return prefix != null && (prefix.endsWith(ORIGINAL + IMAGES) || prefix.startsWith(ROOT + "/") && prefix.contains("/" + UPLOAD + "/") && prefix.endsWith("/" + IMAGES));
+        return prefix!=null && prefix.endsWith("/"+IMAGES)
+                && (prefix.endsWith(ORIGINAL+IMAGES) || NUMBERED_UPLOAD.matcher(prefix).matches()
+                || OLD_UPLOAD.matcher(prefix).matches());
     }
 
     public static String originalDirectory(String prefix) {
-        return isImagePrefix(prefix) ? prefix.substring(0, prefix.length() - IMAGES.length()) : prefix;
+        return isImagePrefix(prefix)?prefix.substring(0,prefix.length()-IMAGES.length()):prefix;
     }
 
     public static String metadataKey(String imagePrefix) {
-        String originalPrefix = originalDirectory(imagePrefix);
-        if (originalPrefix == null || !(originalPrefix.endsWith(ORIGINAL) || originalPrefix.startsWith(ROOT + "/") && originalPrefix.contains("/" + UPLOAD + "/") && originalPrefix.endsWith("/"))) {
-            throw new BusinessException(409, "原图目录不完整，暂无法保存元数据文件");
-        }
-        return originalPrefix + "metadata.json";
+        String directory=originalDirectory(imagePrefix);
+        if (directory==null || !(directory.endsWith(ORIGINAL) || NUMBERED_UPLOAD.matcher(directory).matches()
+                || OLD_UPLOAD.matcher(directory).matches()))
+            throw new BusinessException(409,"原图目录不完整，暂无法保存元数据文件");
+        return directory+"metadata.json";
     }
 
-    public static String batch(String base, boolean supervisor, String employeeNumber, String batchName, String taskId) {
-        if (employeeNumber == null || !employeeNumber.matches("[\\p{L}\\p{N}_-]{1,50}")
-                || !employeeNumber.startsWith(supervisor ? "SUP-" : "DET-"))
-            throw new BusinessException(409, "上传账号缺少可用于 OSS 目录的有效工号，请核对人员绑定");
-        if (taskId == null || !taskId.matches("det_[a-zA-Z0-9_]+")) throw new IllegalArgumentException("无效任务编号");
-        String name = Normalizer.normalize(batchName, Normalizer.Form.NFKC)
-                .replaceAll("[/\\\\\\p{Cc}]", "_").strip();
-        String prefix = operator(supervisor, employeeNumber, UPLOAD)
-                + name + "_" + taskId + "/" + IMAGES;
-        if (prefix.codePointCount(0,prefix.length())+22>255)
-            throw new BusinessException(400,"批次目录名称过长，请缩短后上传");
-        return prefix;
+    public static String uploadEmployee(String prefix) {
+        if (NUMBERED_UPLOAD.matcher(prefix).matches()) return prefix.split("/")[2];
+        if (OLD_UPLOAD.matcher(prefix).matches()) return prefix.split("/")[3];
+        throw new BusinessException(409,"无法核对上传工号");
     }
 }

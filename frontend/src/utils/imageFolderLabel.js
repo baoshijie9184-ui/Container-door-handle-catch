@@ -12,7 +12,8 @@ export function imageFolderLabel(path) {
 
 export function recordFolderLabel(row) {
   const storageName = imageFolderLabel(row.prefix || row.sourceOssPrefix)
-  if (row.taskType === 'OSS_FOLDER' && storageName) return storageName
+  const archivePath=row.prefix || row.sourceOssPrefix || ''
+  if (row.taskType === 'OSS_FOLDER' && storageName && !/^CDHC\/(主管|员工)\/[^/]+\/SC\//.test(archivePath)) return storageName
   return imageFolderLabel(row.captureInfo?.imageFolderName || row.imageFolderName || row.folder)
     || imageFolderLabel(row.folderName) || storageName || '未命名文件夹'
 }

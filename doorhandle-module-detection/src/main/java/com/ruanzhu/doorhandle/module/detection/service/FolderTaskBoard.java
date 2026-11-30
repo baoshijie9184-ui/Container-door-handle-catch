@@ -417,7 +417,10 @@ public class FolderTaskBoard {
         if(prefix==null || !(prefix.startsWith("detection/") || prefix.startsWith("CDHC/")) || !prefix.endsWith("/") || prefix.length()>255 ||
            prefix.chars().anyMatch(Character::isISOControl) || prefix.contains("\\") || prefix.contains("//"))
             throw bad("请选择 CDHC 下的上传图片目录");
-        for(String part:prefix.split("/")) {
+        String[] segments=prefix.split("/");
+        if (segments.length>=4 && UploadFolders.ROOT.equals(segments[0])
+                && Set.of("JC","JY").contains(segments[3])) throw bad("请选择 SC 原图目录");
+        for(String part:segments) {
             if(Set.of(".","..","result","results","folder-results",UploadFolders.DETECTION,UploadFolders.REVIEW).contains(part.toLowerCase(Locale.ROOT))) throw bad("请选择原图目录");
         }
     }

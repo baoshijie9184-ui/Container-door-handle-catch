@@ -4,14 +4,18 @@ from pathlib import Path
 import importlib.util,json,subprocess,sys,time,xml.etree.ElementTree as ET
 ROOT=Path(__file__).resolve().parents[2]
 INDEPENDENT='--independent-review' in sys.argv
-HERE=ROOT/('work/independent-verification-8080' if INDEPENDENT else 'work/task-numbers-8080')
+OWNER_LAYOUT='--oss-owner-layout' in sys.argv
+HERE=ROOT/('work/oss-owner-layout-8080' if OWNER_LAYOUT else 'work/independent-verification-8080' if INDEPENDENT else 'work/task-numbers-8080')
 def load(name,file):
  s=importlib.util.spec_from_file_location(name,ROOT/file);m=importlib.util.module_from_spec(s);s.loader.exec_module(m);return m
 flow=load('task_number_flow','script/local/check-agent-business-flow.py')
 flow.HERE=HERE
 flow.TESTS=','.join(('TaskNumberContractTest','DetectionAgentReadApiImplTest','DetectionTaskAccessPolicyTest','BusinessToolkitFactoryTest','FastActionIntentTest','FolderTaskBoardTest','DetectionUploadMetadataStoreTest','ReviewImageArchiveTest','AgentReportGatewayTest','ReportToolsTest'))
 flow.FRONTEND=('task-numbers','task-board-stages','task-board-navigation','trace-references','quality-contracts','agent-actions','workspace-actions','conversation-control')
-if INDEPENDENT:
+if OWNER_LAYOUT:
+ flow.TESTS+=',UploadFoldersTest,DetectionTaskUploadTest,OssPreviewAuthorizationServiceTest,OssPreviewFailureTest'
+ flow.FRONTEND+=('image-folder-label',)
+if INDEPENDENT or OWNER_LAYOUT:
  flow.TESTS+=',DetectionAssignmentApiImplTest,DetectionTaskQualityTest,ReviewAnnotationsTest,DetectionClaimCandidatesTest'
 def prepare():
  flow.prepare()
@@ -40,6 +44,8 @@ def verify():
  checks=[('regression',[sys.executable,__file__,'--regressions']),('mysql',[sys.executable,str(ROOT/'script/local/check-task-number-mysql.py')]),('python',['docker','run','--rm','--network','none','--mount','type=bind,src='+str(ROOT)+',dst=/workspace,readonly','--mount','type=bind,src='+str(HERE)+',dst=/reports','-w','/workspace','-e','PYTHONPATH=/workspace/python/worker:/workspace','--entrypoint','python',(HERE/('worker.iid' if INDEPENDENT else 'worker-check.iid')).read_text().strip(),'-m','pytest','-q','-p','no:cacheprovider','tests_python/test_kafka_event_models.py','tests_python/test_kafka_detection_worker.py','--junitxml=/reports/python-results.xml'])]
  if INDEPENDENT:
   checks=[(name,[*command,'--independent-review']) for name,command in checks if name!='python']
+ if OWNER_LAYOUT:
+  checks=[(name,command if name=='python' else [*command,'--oss-owner-layout']) for name,command in checks]
  for name,command in checks:
   start=time.monotonic()
   with (HERE/(name+'-check.log')).open('w') as log:r=subprocess.run(command,cwd=ROOT,stdout=log,stderr=subprocess.STDOUT)

@@ -80,6 +80,17 @@ final class DetectionTaskServiceFixture {
         var verification=Mockito.mock(com.ruanzhu.doorhandle.module.detection.service.IndependentVerification.class,Mockito.CALLS_REAL_METHODS);
         Mockito.lenient().doReturn(99L).when(verification).detector(Mockito.anyString());
         ReflectionTestUtils.setField(service,"verification",verification);
+        var stages=Mockito.mock(com.ruanzhu.doorhandle.module.detection.service.TaskStageLedger.class);
+        Mockito.lenient().when(stages.reserveUpload(Mockito.anyString())).thenReturn("SC-015");
+        Mockito.lenient().doAnswer(call->{
+            var task=call.getArgument(0,com.ruanzhu.doorhandle.module.detection.entity.DetectionTask.class);
+            task.setUploadNumber("SC-015");return null;
+        }).when(stages).upload(Mockito.any());
+        Mockito.lenient().doAnswer(call->{
+            var task=call.getArgument(0,com.ruanzhu.doorhandle.module.detection.entity.DetectionTask.class);
+            task.setDetectionNumber("JC-027");return null;
+        }).when(stages).detection(Mockito.any());
+        ReflectionTestUtils.setField(service,"stageLedger",stages);
         service.setAssignmentDirectory(assignmentUsers, actors);
         service.setReviewArchive(Mockito.mock(com.ruanzhu.doorhandle.module.detection.service.ReviewImageArchive.class));
     }

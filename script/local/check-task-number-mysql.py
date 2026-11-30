@@ -15,10 +15,14 @@ import xml.etree.ElementTree as ET
 
 ROOT=Path(__file__).resolve().parents[2]
 INDEPENDENT='--independent-review' in sys.argv
-HERE=ROOT/('work/independent-verification-8080' if INDEPENDENT else 'work/task-numbers-8080')
+OWNER_LAYOUT='--oss-owner-layout' in sys.argv
+HERE=ROOT/('work/oss-owner-layout-8080' if OWNER_LAYOUT else 'work/independent-verification-8080' if INDEPENDENT else 'work/task-numbers-8080')
 SOURCE='doorhandle-lab-340e254220'
 SCHEMA='doorhandle_compact_candidate_340e254220'
 MIGRATION=ROOT/'sql/mysql/compact'/('019-independent-verification.sql' if INDEPENDENT else '018-task-stage-numbers.sql')
+
+if OWNER_LAYOUT:
+    MIGRATION=HERE/'private/migration.sql'
 
 def command(*args):return subprocess.check_output(args,cwd=ROOT,text=True).strip()
 
@@ -49,8 +53,12 @@ def main():
                 reviewed=sql("SELECT SHA2(JSON_ARRAY("+','.join('HEX(CAST(`'+c+'` AS BINARY))' for c in columns)+"),256) FROM detection_task WHERE review_status='REVIEWED' ORDER BY id")
                 result['concludedReviews']=hashlib.sha256(reviewed.encode()).hexdigest()
                 columns=[c for c in columns if c not in mutable]
+            if OWNER_LAYOUT and table=='detection_task':
+                mutable={'source_oss_prefix','result_oss_prefix','result_json_oss_key','original_image_keys_json',
+                         'preview_image_keys_json','review_annotations_json','defect_evidence_json','statistics_json','image_folder_name','version'}
+                columns=[c for c in columns if c not in mutable]
             assert all(re.fullmatch('[a-z_][a-z0-9_]*',column) for column in columns)
-            digest=sql('SELECT SHA2(JSON_ARRAY('+','.join('HEX(CAST(`'+column+'` AS BINARY))' for column in columns)+'),256) FROM `'+table+'`'+(" WHERE namespace NOT IN ('TASK_STAGE','TASK_NUMBER_SEQUENCE')" if table=='runtime_state' else '')+' ORDER BY 1')
+            digest=sql('SELECT SHA2(JSON_ARRAY('+','.join('HEX(CAST(`'+column+'` AS BINARY))' for column in columns)+'),256) FROM `'+table+'`'+((" WHERE namespace NOT IN ('TASK_STAGE','DETECTION_UPLOAD_METADATA','OSS_KEY_ALIAS')" if OWNER_LAYOUT else " WHERE namespace NOT IN ('TASK_STAGE','TASK_NUMBER_SEQUENCE')") if table=='runtime_state' else '')+' ORDER BY 1')
             result[table]=hashlib.sha256(digest.encode()).hexdigest()
         return result
     # A regular dedicated bridge is needed for host-network Maven to reach the
@@ -78,11 +86,22 @@ def main():
             assert sql("SELECT payload_json->>'$.detectorUserId' FROM runtime_state WHERE namespace='TASK_STAGE' AND scope_key='JC-312'")=='28'
             stable_sql="SELECT scope_key,revision,SHA2(payload_json,256) FROM runtime_state WHERE namespace='TASK_STAGE' ORDER BY scope_key"
             stable=sql(stable_sql)
+        if OWNER_LAYOUT:
+            plan=json.loads((HERE/'private/plan.json').read_text())
+            assert int(sql("SELECT COUNT(*) FROM runtime_state WHERE namespace='OSS_KEY_ALIAS'"))==len(plan['aliases'])
+            assert int(sql("SELECT COUNT(*) FROM detection_task WHERE source_oss_prefix REGEXP '^CDHC/(主管/SUP|员工/DET)-[0-9]{3}/SC/SC-[0-9]{3,}/images/$'"))==plan['changedTasks']
+            assert sql("SELECT COUNT(*) FROM runtime_state WHERE namespace IN ('TASK_STAGE','DETECTION_UPLOAD_METADATA') AND state_code <=> 'ACTIVE' AND CAST(payload_json AS CHAR) REGEXP 'CDHC/(主管|员工)/(上传图片|检测图片|质检图片)/'")=='0'
+            stable_sql="SELECT namespace,owner_id,scope_key,revision,SHA2(payload_json,256) FROM runtime_state WHERE namespace IN ('TASK_STAGE','DETECTION_UPLOAD_METADATA','OSS_KEY_ALIAS') ORDER BY namespace,owner_id,scope_key"
+            stable=sql(stable_sql)
+            version_sql='SELECT id,version,updated_at FROM detection_task ORDER BY id'
+            versions=sql(version_sql)
         numbers=sql('SELECT id,upload_number,detection_number,verification_number FROM detection_task ORDER BY id')
         sql(MIGRATION.read_text());assert facts()==before
         assert sql('SELECT id,upload_number,detection_number,verification_number FROM detection_task ORDER BY id')==numbers
-        if INDEPENDENT:
+        if INDEPENDENT or OWNER_LAYOUT:
             assert sql(stable_sql)==stable
+        if OWNER_LAYOUT:
+            assert sql(version_sql)==versions
         password=secrets.token_hex(24)
         sql("CREATE USER 'profile_verify'@'%' IDENTIFIED BY '"+password+"'; GRANT ALL ON "+database+".* TO 'profile_verify'@'%';",'mysql')
         port=int(command('docker','port',name,'3306/tcp').split(':')[-1])

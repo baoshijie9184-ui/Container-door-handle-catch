@@ -91,6 +91,16 @@ class OssPreviewAuthorizationServiceTest {
         assertDenied("models/private.onnx", auth("alice"));
     }
 
+    @Test void onlyTheExactUploadMetadataKeySharesItsRegisteredTaskScope() {
+        var task=task("alice","[]");
+        task.setSourceOssPrefix("CDHC/员工/DET-001/SC/SC-296/images/");
+        String key="CDHC/员工/DET-001/SC/SC-296/metadata.json";
+        when(mapper.selectList(any())).thenReturn(List.of(task));
+        service().authorize(key,auth("alice"));
+        assertDenied(key,auth("bob"));
+        assertDenied(key.replace("SC-296","SC-295"),auth("alice"));
+    }
+
     @Test void reviewArchiveRequiresBothTaskAccessAndExactReference() {
         String key="CDHC/员工/质检图片/DET-0001/det_run/version/images/01.jpg";
         var own=task("alice","[]");
@@ -109,7 +119,7 @@ class OssPreviewAuthorizationServiceTest {
 
     private OssPreviewAuthorizationService service() {
         return new OssPreviewAuthorizationService(
-                mapper, new ObjectMapper(), new DetectionTaskAccessPolicy());
+                mapper, new ObjectMapper(), new DetectionTaskAccessPolicy(),org.mockito.Mockito.mock(org.springframework.jdbc.core.JdbcTemplate.class));
     }
 
     private DetectionTask task(String owner, String originalKeys) {

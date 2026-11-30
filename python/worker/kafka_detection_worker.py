@@ -154,17 +154,31 @@ def archive_result_prefix(task):
         if task.source_prefix.startswith("CDHC/"):
             raise ValueError("缺少实际检测人员的归档目录")
         return None  # old, already queued events retain their original receipt paths
-    pattern = r"CDHC/(主管|员工)/检测图片/([\w-]{1,50})/(det_[A-Za-z0-9_]+)/([a-f0-9-]{36})/"
-    match = re.fullmatch(pattern, prefix)
-    if (not match or match[3] != task.task_id or match[4] != task.dispatch_id
-            or not match[2].startswith("SUP-" if match[1] == "主管" else "DET-")):
+    owner = re.fullmatch(r"CDHC/(主管/SUP|员工/DET)-([0-9]{3})/JC/(.+)/", prefix)
+    if owner:
+        def official(value, stage):
+            return isinstance(value, str) and re.fullmatch(stage + r"-[0-9]{3,}", value) and int(value[3:]) > 0
+        if not official(task.detection_number, "JC") or (task.upload_number is not None and not official(task.upload_number, "SC")):
+            raise ValueError("检测归档目录缺少正式编号")
+        path = task.detection_number
+        if (owner[2] == "000" or not re.fullmatch(r"det_[A-Za-z0-9_]+", task.task_id)
+                or not re.fullmatch(r"[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}", task.dispatch_id)
+                or owner[3] not in (path, path + "/runs/" + task.dispatch_id)):
+            raise ValueError("检测归档目录与本轮业务编号不符")
+        return prefix
+    # Previously queued events retain their exact original identity and destination.
+    old = re.fullmatch(r"CDHC/(主管|员工)/检测图片/([\w-]{1,50})/(det_[A-Za-z0-9_]+)/([a-f0-9-]{36})/", prefix)
+    if (not old or old[3] != task.task_id or old[4] != task.dispatch_id
+            or not old[2].startswith("SUP-" if old[1] == "主管" else "DET-")):
         raise ValueError("检测归档目录与执行身份不符")
     return prefix
 
 
 def archive_operator(prefix):
+    if not prefix.startswith("CDHC/"):
+        return None
     parts = prefix.split("/")
-    return {"role": parts[1], "employeeNumber": parts[3]} if prefix.startswith("CDHC/") else None
+    return {"role": parts[1], "employeeNumber": parts[2] if parts[3] == "JC" else parts[3]}
 
 
 def process_folder(task, bucket, detector, expected_model_id, heartbeat, progress):

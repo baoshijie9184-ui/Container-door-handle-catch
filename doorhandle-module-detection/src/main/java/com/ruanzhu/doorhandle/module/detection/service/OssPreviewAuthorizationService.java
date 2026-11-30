@@ -8,6 +8,8 @@ import com.ruanzhu.doorhandle.module.detection.entity.DetectionTask;
 import com.ruanzhu.doorhandle.module.detection.mapper.DetectionTaskMapper;
 import com.ruanzhu.doorhandle.module.detection.security.DetectionTaskAccessPolicy;
 import lombok.RequiredArgsConstructor;
+import org.springframework.jdbc.core.JdbcTemplate;
+import com.ruanzhu.doorhandle.module.detection.service.detection.UploadFolders;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
@@ -25,6 +27,18 @@ public class OssPreviewAuthorizationService {
     private final ObjectMapper objectMapper;
     private final DetectionTaskAccessPolicy accessPolicy;
 
+    private final JdbcTemplate jdbc;
+
+    /** Saved links may still carry the former physical key. Always authorize the resolved object. */
+    public String resolveKey(String key) {
+        if (key==null || !key.matches("CDHC/(主管|员工)/(上传图片|检测图片|质检图片)/.+")) return key;
+        var matches=jdbc.queryForList("""
+                SELECT payload_json->>'$.target' FROM runtime_state WHERE namespace='OSS_KEY_ALIAS'
+                  AND owner_id=0 AND scope_key=SHA2(?,256) AND BINARY (payload_json->>'$.source')=BINARY ?
+                """,String.class,key,key);
+        return matches.isEmpty()?key:matches.get(0);
+    }
+
     public void authorize(String key, Authentication authentication) {
         if (!StringUtils.hasText(key) || !(key.startsWith(ALLOWED_PREFIX) || key.startsWith("CDHC/"))) {
             throw denied();
@@ -32,8 +46,15 @@ public class OssPreviewAuthorizationService {
         accessPolicy.assertAuthenticated(authentication);
         LambdaQueryWrapper<DetectionTask> query = new LambdaQueryWrapper<>();
         accessPolicy.applyScope(query, authentication);
+        String uploadPrefix = null;
+        if (key.endsWith("/metadata.json")) {
+            String prefix = key.substring(0,key.length()-"metadata.json".length())+"images/";
+            if (UploadFolders.isImagePrefix(prefix)) uploadPrefix = prefix;
+        }
+        final String source = uploadPrefix;
         query.and(candidate -> candidate
-                .eq(DetectionTask::getResultJsonOssKey, key)
+                .eq(source != null, DetectionTask::getSourceOssPrefix, source)
+                .or().eq(DetectionTask::getResultJsonOssKey, key)
                 .or()
                 .like(DetectionTask::getOriginalImageKeysJson, key)
                 .or()
@@ -49,7 +70,8 @@ public class OssPreviewAuthorizationService {
     }
 
     private boolean references(DetectionTask task, String key) {
-        return key.equals(task.getResultJsonOssKey())
+        return (UploadFolders.isImagePrefix(task.getSourceOssPrefix()) && key.equals(UploadFolders.metadataKey(task.getSourceOssPrefix())))
+                || key.equals(task.getResultJsonOssKey())
                 || readKeys(task.getOriginalImageKeysJson()).contains(key)
                 || readKeys(task.getPreviewImageKeysJson()).contains(key) || archiveReferences(task.getReviewAnnotationsJson(), key);
     }

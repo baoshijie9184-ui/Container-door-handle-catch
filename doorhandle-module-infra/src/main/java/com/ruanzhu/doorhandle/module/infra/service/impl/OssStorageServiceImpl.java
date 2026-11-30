@@ -30,6 +30,30 @@ public class OssStorageServiceImpl implements OssStorageService {
     private final OssPreviewStorage previews;
     private OSS ossClient;
     private OSS approvedWriteClient;
+    private final java.util.concurrent.ConcurrentMap<String,Boolean> ownerFolders=new java.util.concurrent.ConcurrentHashMap<>();
+
+    @Override public void ensureOwnerFolders(String archiveKey) {
+        var parts=archiveKey.split("/",5);
+        if (parts.length<5 || !"CDHC".equals(parts[0])
+                || !(("主管".equals(parts[1]) && parts[2].matches("SUP-[0-9]{3}"))
+                || ("员工".equals(parts[1]) && parts[2].matches("DET-[0-9]{3}")))
+                || !java.util.Set.of("SC","JC","JY").contains(parts[3])) return;
+        String owner="CDHC/"+parts[1]+"/"+parts[2]+"/";
+        ownerFolders.computeIfAbsent(owner,folder->{
+            for (String stage:java.util.List.of("SC","JC","JY")) {
+                String key=folder+stage+"/";
+                ensureWritable(key);
+                var metadata=new ObjectMetadata();
+                metadata.setContentLength(0);metadata.setHeader("x-oss-forbid-overwrite","true");
+                try {
+                    getClient().putObject(new PutObjectRequest(getBucketName(),key,InputStream.nullInputStream(),metadata));
+                } catch (com.aliyun.oss.OSSException failure) {
+                    if (!"FileAlreadyExists".equals(failure.getErrorCode()) || getClient().getObjectMetadata(getBucketName(),key).getContentLength()!=0) throw failure;
+                }
+            }
+            return true;
+        });
+    }
 
     @Override
     public URL generatePutUrl(String objectKey, String contentType, Duration duration) {

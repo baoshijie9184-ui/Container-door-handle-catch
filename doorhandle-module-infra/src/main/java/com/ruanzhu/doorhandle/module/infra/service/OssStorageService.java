@@ -9,6 +9,8 @@ public interface OssStorageService {
 
     URL generateGetUrl(String objectKey, Duration duration);
 
+    void ensureOwnerFolders(String archiveKey);
+
     String getBucketName();
 
     String normalizeBasePrefix();

@@ -65,6 +65,13 @@ class TaskStageMySqlTest {
   assertThatThrownBy(()->db.update("UPDATE runtime_state SET payload_json=JSON_OBJECT() WHERE namespace='TASK_STAGE' AND scope_key=?",first)).isInstanceOf(Exception.class);
   assertThatThrownBy(()->db.update("DELETE FROM runtime_state WHERE namespace='TASK_STAGE' AND scope_key=?",review)).isInstanceOf(Exception.class);
  }
+ @Test void reservedAgentTransferAndTaskUseTheSameUploadFolderAcrossTransactions() {
+  var t=task();
+  String first=ledger.reserveUpload(t.getTaskId());
+  assertThat(ledger.reserveUpload(t.getTaskId())).isEqualTo(first);
+  tx.execute(s->{ledger.upload(t);return null;});assertThat(t.getUploadNumber()).isEqualTo(first);
+  assertThat(ledger.history(t).get(0).number()).isEqualTo(first);
+ }
  @Test void verificationFollowsTheCurrentModelOperatorAcrossRounds() {
   var gate=new IndependentVerification(db);
   var task=task(); tx.execute(s->{ledger.upload(task);ledger.detection(task);ledger.recordDetector(task,28);ledger.capture(task);return null;});

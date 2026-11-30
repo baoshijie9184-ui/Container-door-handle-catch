@@ -51,6 +51,7 @@ public class OssPreviewController {
     public void preview(@RequestParam String key, Authentication authentication,
                         @RequestHeader(name = "Sec-Fetch-Dest", defaultValue = "") String destination,
                         HttpServletResponse response) throws IOException {
+        key=authorization.resolveKey(key);
         authorization.authorize(key, authentication);
         response.setHeader("Cache-Control", "private, no-store");
         var local = localFile(key);
@@ -96,6 +97,7 @@ public class OssPreviewController {
 
     @GetMapping("/preview-status")
     public ResponseEntity<PreviewStatus> status(@RequestParam String key, Authentication authentication) {
+        key=authorization.resolveKey(key);
         authorization.authorize(key, authentication);
         var local = localFile(key);
         if (local != null) return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(

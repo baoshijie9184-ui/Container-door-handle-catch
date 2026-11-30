@@ -25,8 +25,13 @@ public class ReviewImageArchive {
     public void archive(DetectionTask task) {
         var actor=users.authenticated();
         String employee=users.employeeNumber(actor.userId());
-        String prefix=UploadFolders.artifact(actor.supervisor(),employee,UploadFolders.REVIEW,task.getTaskId(),UUID.randomUUID().toString());
+        String prefix=UploadFolders.review(actor.supervisor(),employee,task.getVerificationNumber());
         try {
+            storage.ensureOwnerFolders(prefix);
+            if (task.getReviewAnnotationsJson()!=null) {
+                String previous=json.readTree(task.getReviewAnnotationsJson()).path("archive").path("prefix").asText("");
+                if (previous.startsWith(prefix)) prefix=UploadFolders.attempt(prefix,UUID.randomUUID().toString());
+            }
             var metadata=json.createObjectNode().put("schemaVersion",1).put("stage",UploadFolders.REVIEW)
                     .put("taskId",task.getTaskId()).put("dispatchId",task.getDispatchId())
                     .put("uploadNumber",task.getUploadNumber()).put("detectionNumber",task.getDetectionNumber()).put("verificationNumber",task.getVerificationNumber())
