@@ -1,0 +1,26 @@
+# Append to the local 8080 observability configuration, which provides langfuse-storage.
+x-langfuse-redis: &shared-redis
+  REDIS_CONNECTION_STRING: ${LF_SHARED_REDIS_URL:?Set the private Redis URL with the Langfuse database number}
+  REDIS_HOST: redis
+  REDIS_AUTH: ""
+
+services:
+  langfuse-redis:
+    profiles: !override [langfuse-redis-recovery]
+
+  langfuse-worker:
+    environment: *shared-redis
+    depends_on: !override
+      langfuse-resource-gate: {condition: service_completed_successfully}
+      langfuse-postgres: {condition: service_healthy}
+      langfuse-clickhouse: {condition: service_healthy}
+      langfuse-storage: {condition: service_healthy}
+    networks: !override [langfuse-data, doorhandle-network]
+
+  langfuse-web:
+    environment: *shared-redis
+    depends_on: !override
+      langfuse-resource-gate: {condition: service_completed_successfully}
+      langfuse-postgres: {condition: service_healthy}
+      langfuse-clickhouse: {condition: service_healthy}
+      langfuse-storage: {condition: service_healthy}

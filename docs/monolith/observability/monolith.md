@@ -11,6 +11,14 @@
 
 观测入口为 `deploy/compose/compose.observability.monolith.yml`。`observability` profile 启动 Prometheus，`langfuse` profile 启动完整 Langfuse 栈。本机网关与实时追踪见 [单机 Higress 和 OpenTelemetry](local-edge.md)。
 
+### 8080 本机共用 Redis
+
+在本机观测配置之后叠加 [共享 Redis 配置](../../../deploy/compose/compose.langfuse-shared-redis.local.yml)。业务使用项目 Redis 的 DB 0，Langfuse Web 和 Worker 通过同一条私有连接串使用 DB 1。Redis 使用 AOF 和 `noeviction`，两者共享实例的内存和故障范围。本机 MinIO 继续保存原始追踪对象。
+
+首次切换使用 [本机迁移入口](../../../script/local/share-langfuse-redis.py)。`prepare` 检查镜像和存储设置、保存原启动器，在受保护的文件里准备连接串。固定提交后执行 `rehearse` 检查隔离迁移，再执行 `activate`。迁移先停止 Langfuse 写入方，保留队列键、值与绝对过期时间。切换后执行 `verify-and-retire`，从 Langfuse 读回一条经过 Collector 的 8080 请求追踪，再移除原 Redis 容器。回执和 RDB 备份在 `work/langfuse-shared-redis-8080`，原数据卷保留。
+
+若已选用共享实例后启动失败，使用同一连接配置修复，再执行 `start-target` 和 `verify-and-retire`。此时 DB 1 可能已有新任务，恢复工作以 DB 1 为准。
+
 本轮验收必要组件 Qdrant、Resilience4j、OTel 和 Prometheus；完整 Langfuse 暂留配置，待资源审定后再部署。OTel 使用真实 SDK 向本轮自有假 HTTP 接收端导出，验证关联、协议、脱敏和失败隔离；该结果不代替后续 Langfuse 存储查询验收。
 
 ## 追踪只保留有用且有界的技术事实
