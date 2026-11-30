@@ -30,32 +30,32 @@ INSERT INTO runtime_state(namespace,owner_id,scope_key,counter_value) VALUES
 SET @stage_base=(SELECT counter_value FROM runtime_state WHERE namespace='TASK_NUMBER_SEQUENCE' AND owner_id=0 AND scope_key='SC' FOR UPDATE);
 DROP TEMPORARY TABLE IF EXISTS task_number_seed;
 CREATE TEMPORARY TABLE task_number_seed AS SELECT id, @stage_base+ROW_NUMBER() OVER(ORDER BY id) AS seq FROM detection_task WHERE upload_number IS NULL AND (task_type IN ('BATCH','BATCH_DIRECT'));
-UPDATE detection_task t JOIN task_number_seed s ON s.id=t.id SET t.upload_number=CONCAT('SC-',LPAD(CAST(s.seq AS CHAR),GREATEST(3,CHAR_LENGTH(CAST(s.seq AS CHAR))),'0'));
+UPDATE detection_task t JOIN task_number_seed s ON s.id=t.id SET t.upload_number=CONCAT('SC-',LPAD(CAST(s.seq AS CHAR),GREATEST(3,CHAR_LENGTH(CAST(s.seq AS CHAR))),'0')), t.updated_at=t.updated_at;
 UPDATE runtime_state SET counter_value=GREATEST(counter_value,COALESCE((SELECT MAX(seq) FROM task_number_seed),counter_value)) WHERE namespace='TASK_NUMBER_SEQUENCE' AND owner_id=0 AND scope_key='SC';
 
 -- Existing explicit source keys, then unique legacy prefix evidence. Ambiguity stays unlinked.
 UPDATE detection_task f JOIN detection_work_unit w ON w.work_unit_id=f.task_id COLLATE utf8mb4_0900_ai_ci AND w.strategy='OSS_FOLDER'
  JOIN detection_task u ON u.task_id=w.source_batch_id COLLATE utf8mb4_0900_ai_ci AND u.task_type IN ('BATCH','BATCH_DIRECT')
- SET f.upload_number=u.upload_number WHERE f.task_type='OSS_FOLDER' AND f.upload_number IS NULL;
+ SET f.upload_number=u.upload_number,f.updated_at=f.updated_at WHERE f.task_type='OSS_FOLDER' AND f.upload_number IS NULL;
 DROP TEMPORARY TABLE IF EXISTS task_upload_lineage;
 CREATE TEMPORARY TABLE task_upload_lineage AS
  SELECT f.id,MIN(u.upload_number) AS upload_number FROM detection_task f JOIN detection_task u
  ON BINARY f.source_oss_prefix=BINARY u.source_oss_prefix AND COALESCE(u.source_oss_prefix,'')<>''
  AND u.task_type IN ('BATCH','BATCH_DIRECT') AND u.status<>'CANCELLED'
  WHERE f.task_type='OSS_FOLDER' AND f.upload_number IS NULL GROUP BY f.id HAVING COUNT(*)=1;
-UPDATE detection_task f JOIN task_upload_lineage x ON x.id=f.id SET f.upload_number=x.upload_number;
+UPDATE detection_task f JOIN task_upload_lineage x ON x.id=f.id SET f.upload_number=x.upload_number,f.updated_at=f.updated_at;
 DROP TEMPORARY TABLE task_upload_lineage;
 
 SET @stage_base=(SELECT counter_value FROM runtime_state WHERE namespace='TASK_NUMBER_SEQUENCE' AND owner_id=0 AND scope_key='JC' FOR UPDATE);
 DROP TEMPORARY TABLE IF EXISTS task_number_seed;
 CREATE TEMPORARY TABLE task_number_seed AS SELECT id, @stage_base+ROW_NUMBER() OVER(ORDER BY id) AS seq FROM detection_task WHERE detection_number IS NULL AND (task_type='OSS_FOLDER' OR status NOT IN ('UPLOADING','UPLOADED') OR COALESCE(processed_images,0)>0);
-UPDATE detection_task t JOIN task_number_seed s ON s.id=t.id SET t.detection_number=CONCAT('JC-',LPAD(CAST(s.seq AS CHAR),GREATEST(3,CHAR_LENGTH(CAST(s.seq AS CHAR))),'0'));
+UPDATE detection_task t JOIN task_number_seed s ON s.id=t.id SET t.detection_number=CONCAT('JC-',LPAD(CAST(s.seq AS CHAR),GREATEST(3,CHAR_LENGTH(CAST(s.seq AS CHAR))),'0')), t.updated_at=t.updated_at;
 UPDATE runtime_state SET counter_value=GREATEST(counter_value,COALESCE((SELECT MAX(seq) FROM task_number_seed),counter_value)) WHERE namespace='TASK_NUMBER_SEQUENCE' AND owner_id=0 AND scope_key='JC';
 
 SET @stage_base=(SELECT counter_value FROM runtime_state WHERE namespace='TASK_NUMBER_SEQUENCE' AND owner_id=0 AND scope_key='JY' FOR UPDATE);
 DROP TEMPORARY TABLE IF EXISTS task_number_seed;
 CREATE TEMPORARY TABLE task_number_seed AS SELECT id, @stage_base+ROW_NUMBER() OVER(ORDER BY id) AS seq FROM detection_task WHERE verification_number IS NULL AND (detection_number IS NOT NULL AND ((assigned_at IS NOT NULL AND NULLIF(assignee,'') IS NOT NULL AND status IN ('COMPLETED','PARTIAL_FAILED')) OR (review_status='REVIEWED' AND reviewed_at IS NOT NULL AND NULLIF(review_conclusion,'') IS NOT NULL)));
-UPDATE detection_task t JOIN task_number_seed s ON s.id=t.id SET t.verification_number=CONCAT('JY-',LPAD(CAST(s.seq AS CHAR),GREATEST(3,CHAR_LENGTH(CAST(s.seq AS CHAR))),'0'));
+UPDATE detection_task t JOIN task_number_seed s ON s.id=t.id SET t.verification_number=CONCAT('JY-',LPAD(CAST(s.seq AS CHAR),GREATEST(3,CHAR_LENGTH(CAST(s.seq AS CHAR))),'0')), t.updated_at=t.updated_at;
 UPDATE runtime_state SET counter_value=GREATEST(counter_value,COALESCE((SELECT MAX(seq) FROM task_number_seed),counter_value)) WHERE namespace='TASK_NUMBER_SEQUENCE' AND owner_id=0 AND scope_key='JY';
 
 INSERT INTO runtime_state(namespace,owner_id,scope_key,current_ref,state_code,payload_json,created_at,updated_at)

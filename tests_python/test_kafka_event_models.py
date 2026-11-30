@@ -132,6 +132,7 @@ def test_process_created_event_reads_originals_and_builds_finished_event(image_d
     event = DetectionTaskCreatedEvent.from_dict(
         {
             "eventId": "evt-created-001",
+            "uploadNumber": "SC-001", "detectionNumber": "JC-003",
             "eventType": "DETECTION_TASK_CREATED",
             "eventTime": "2026-05-20T16:10:00+08:00",
             "taskId": "det_20260520_xxx",
@@ -166,6 +167,8 @@ def test_process_created_event_reads_originals_and_builds_finished_event(image_d
     assert finished.result_json_key == batch + "Result/" + report_name
     assert finished.preview_keys == [batch + preview_directory + "车间A/img001.jpg"]
     payload = json.loads(bucket.objects[finished.result_json_key])
+    assert payload["summary"]["uploadNumber"] == "SC-001"
+    assert payload["summary"]["detectionNumber"] == "JC-003"
     assert payload["results"][0]["relativePath"] == "车间A/img001.jpg"
     assert payload["results"][0]["sourceKey"] == source_key
     assert payload["results"][0]["previewKey"] == finished.preview_keys[0]

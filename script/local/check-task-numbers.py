@@ -8,7 +8,7 @@ def load(name,file):
  s=importlib.util.spec_from_file_location(name,ROOT/file);m=importlib.util.module_from_spec(s);s.loader.exec_module(m);return m
 flow=load('task_number_flow','script/local/check-agent-business-flow.py')
 flow.HERE=HERE
-flow.TESTS=','.join(('TaskNumberContractTest','DetectionAgentReadApiImplTest','DetectionTaskAccessPolicyTest','BusinessToolkitFactoryTest','FastActionIntentTest','FolderTaskBoardTest','DetectionUploadMetadataStoreTest','ReviewImageArchiveTest','AgentActionServiceTest','AgentReportGatewayTest','ReportToolsTest'))
+flow.TESTS=','.join(('TaskNumberContractTest','DetectionAgentReadApiImplTest','DetectionTaskAccessPolicyTest','BusinessToolkitFactoryTest','FastActionIntentTest','FolderTaskBoardTest','DetectionUploadMetadataStoreTest','ReviewImageArchiveTest','AgentReportGatewayTest','ReportToolsTest'))
 flow.FRONTEND=('task-numbers','task-board-stages','task-board-navigation','trace-references','quality-contracts','agent-actions','workspace-actions','conversation-control')
 def prepare():
  flow.prepare()
@@ -17,8 +17,8 @@ def prepare():
 FROM compile-check AS stage-mysql-check
 ARG STAGE_CHECK_REVISION
 RUN --mount=type=cache,target=/root/.m2,sharing=locked --mount=type=secret,id=stage_mysql \
- test -n "$STAGE_CHECK_REVISION" && mvn -s /tmp/maven-settings.xml -B -ntp -pl doorhandle-module-detection -am \
- -Ddoorhandle.tasknumbers.mysql.config=/run/secrets/stage_mysql -Dtest=TaskStageMySqlTest -Dmaven.test.failure.ignore=true -Dsurefire.failIfNoSpecifiedTests=false test
+ test -n "$STAGE_CHECK_REVISION" && mvn -s /tmp/maven-settings.xml -B -ntp -pl doorhandle-module-app -am \
+ -Ddoorhandle.tasknumbers.mysql.config=/run/secrets/stage_mysql -Ddoorhandle.action.mysql.config=/run/secrets/stage_mysql -Ddoorhandle.tasknumbers.action.local=true -Dtest=TaskStageMySqlTest,AgentActionServiceTest -Dmaven.test.failure.ignore=true -Dsurefire.failIfNoSpecifiedTests=false test
 RUN mkdir /stage-reports && find . -path '*/surefire-reports/TEST-*.xml' -exec cp -t /stage-reports/ {} +
 FROM scratch AS stage-mysql-reports
 COPY --from=stage-mysql-check /stage-reports/ /

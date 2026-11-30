@@ -24,7 +24,9 @@ public final class CompactActionMySqlFixture implements AutoCloseable {
     private boolean resetHealthy;
     private static final Set<String> WORKBENCH_DATA=Set.of("workflow_instance","audit_event","runtime_state");
     public CompactActionMySqlFixture(String property,String prefix,String accountPrefix,boolean migration) throws Exception {
-        targetData=EcsIsolatedMysql.open(System.getProperty(property),prefix,accountPrefix);
+        targetData=Boolean.getBoolean("doorhandle.tasknumbers.action.local")&&!migration&&property.equals("doorhandle.action.mysql.config")
+                ? LocalTaskNumberActionMysql.open(System.getProperty(property))
+                : EcsIsolatedMysql.open(System.getProperty(property),prefix,accountPrefix);
         sourceData=migration?EcsIsolatedMysql.open(System.getProperty("doorhandle.action.source.config"),"doorhandle_agent_verify_"):null;
         if(!tables(targetData).isEmpty()||(sourceData!=null&&!tables(sourceData).isEmpty()))
             throw new SecurityException("Action fixture requires empty admitted schemas");

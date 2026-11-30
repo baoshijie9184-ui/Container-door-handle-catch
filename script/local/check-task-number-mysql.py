@@ -25,7 +25,7 @@ def main():
     assert not command('git','status','--porcelain') and (HERE/'revision').read_text().strip()==revision
     token=uuid.uuid4().hex[:12];name='doorhandle-stages-'+token;network=name+'-net';database='stage_verify_'+token
     image=command('docker','inspect',SOURCE,'--format','{{.Image}}')
-    snapshot=HERE/'private/stage-input.sql.gz'
+    snapshot=HERE/('private/stage-input-'+revision[:12]+'.sql.gz')
     with gzip.open(snapshot,'wb') as output,subprocess.Popen(['docker','exec',SOURCE,'sh','-c','MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysqldump --protocol=socket -uroot --single-transaction --skip-lock-tables --no-tablespaces --set-gtid-purged=OFF "$1"','mysql',SCHEMA],stdout=subprocess.PIPE) as process:
         shutil.copyfileobj(process.stdout,output);assert process.wait()==0
     snapshot.chmod(0o600)
@@ -59,7 +59,9 @@ def main():
         with gzip.open(snapshot,'rt') as data:
             ddl=''.join(re.sub(r'DEFINER=`[^`]+`@`[^`]+`','DEFINER=CURRENT_USER',line) if line.startswith('/*!') else line for line in data)
             sql(ddl)
-        before=facts();sql(MIGRATION.read_text());assert facts()==before
+        before=facts();sql(MIGRATION.read_text());after=facts()
+        (HERE/'migration-facts.json').write_text(json.dumps({'revision':revision,'before':before,'after':after,'changed':[k for k in before if before[k]!=after[k]]},indent=2))
+        assert after==before,'Migration changed original business fields; inspect migration-facts.json' 
         numbers=sql('SELECT id,upload_number,detection_number,verification_number FROM detection_task ORDER BY id')
         sql(MIGRATION.read_text());assert facts()==before
         assert sql('SELECT id,upload_number,detection_number,verification_number FROM detection_task ORDER BY id')==numbers
@@ -68,6 +70,9 @@ def main():
         port=int(command('docker','port',name,'3306/tcp').split(':')[-1])
         config=dict(scope='local-disposable-task-numbers',database=database,username='profile_verify',password=password,
                     url=f'jdbc:mysql://127.0.0.1:{port}/{database}?sslMode=DISABLED&allowPublicKeyRetrieval=true&serverTimezone=UTC',serverUuid=sql('SELECT @@server_uuid'))
+        action_db='action_verify_'+token;action_password=secrets.token_hex(24)
+        sql("CREATE DATABASE "+action_db+" CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; CREATE USER 'stage_action_verify'@'%' IDENTIFIED BY '"+action_password+"'; GRANT ALL ON "+action_db+".* TO 'stage_action_verify'@'%';",'mysql')
+        config['action']=dict(scope='local-disposable-task-number-actions',database=action_db,username='stage_action_verify',password=action_password,url=f'jdbc:mysql://127.0.0.1:{port}/{action_db}?sslMode=DISABLED&allowPublicKeyRetrieval=true&serverTimezone=UTC',serverUuid=config['serverUuid'])
         private=HERE/'private/mysql-test.json';private.write_text(json.dumps(config));private.chmod(0o600)
         subprocess.run(['docker','build','--network=host','-f',str(HERE/'Dockerfile.backend'),'--target','stage-mysql-reports',
                         '--build-arg','MAVEN_MIRROR_URL=https://maven.aliyun.com/repository/public','--build-arg','STAGE_CHECK_REVISION='+revision,
@@ -77,12 +82,16 @@ def main():
         for report in reports:
             root=ET.parse(report).getroot()
             for key in counts:counts[key]+=int(root.attrib.get(key,0))
-        assert counts['tests']>=4 and counts['failures']==counts['errors']==counts['skipped']==0,counts
+        assert counts['tests']>=33 and counts['failures']==counts['errors']==counts['skipped']==0,counts
         receipt=dict(revision=revision,passed=True,migrationSha256=hashlib.sha256(MIGRATION.read_bytes()).hexdigest(),
                      migrationIdempotent=True,all29TablesBusinessFactsPreserved=True,mysql=counts,fixture=name,scope='local-disposable-task-numbers',numberedRows=len(numbers.splitlines()))
         (HERE/'mysql-verification.json').write_text(json.dumps(receipt,indent=2)+'\n');print(json.dumps(receipt))
     finally:
-        subprocess.run(['docker','rm','-f',name],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+        # Preserve the owned fixture and terminal evidence even when an assertion fails.
+        if sql('SELECT 1','mysql',False).returncode==0:
+            with gzip.open(HERE/('private/stage-terminal-'+revision[:12]+'.sql.gz'),'wb') as output:
+                subprocess.run(['docker','exec',name,'mysqldump','--protocol=socket','-uroot','--single-transaction','--skip-lock-tables','--no-tablespaces','--set-gtid-purged=OFF',database],stdout=output,check=False)
+        subprocess.run(['docker','rm' ,'-f',name],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
         subprocess.run(['docker','network','rm',network],check=True,stdout=subprocess.DEVNULL)
 
 

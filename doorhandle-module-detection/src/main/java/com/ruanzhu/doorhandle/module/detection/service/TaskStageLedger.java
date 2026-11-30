@@ -60,7 +60,7 @@ public class TaskStageLedger {
         detection(task);
     }
     private void saveNumbers(DetectionTask task){
-        if(db.update("UPDATE detection_task SET upload_number=?,detection_number=?,verification_number=? WHERE id=?",task.getUploadNumber(),task.getDetectionNumber(),task.getVerificationNumber(),task.getId())!=1)
+        if(db.update("UPDATE detection_task SET upload_number=?,detection_number=?,verification_number=?,updated_at=updated_at WHERE id=?",task.getUploadNumber(),task.getDetectionNumber(),task.getVerificationNumber(),task.getId())!=1)
             throw new IllegalStateException("Missing task for business numbering");
     }
     public void capture(DetectionTask task){

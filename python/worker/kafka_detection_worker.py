@@ -460,6 +460,7 @@ def process_created_event(
             per_image_upload_items,
             {
                 "taskId": task.task_id, "dispatchId": task.dispatch_id,
+                "uploadNumber": task.upload_number, "detectionNumber": task.detection_number,
                 "stage": "检测图片", "operator": archive_operator(result_prefix), "sourcePrefix": task.source_prefix,
                 "captureInfo": {
                     "captureDate": task.capture_info.capture_date,
