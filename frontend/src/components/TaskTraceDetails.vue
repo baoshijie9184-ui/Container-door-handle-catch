@@ -8,7 +8,6 @@
           <el-table-column label="编号" width="120"><template #default="{row}"><strong>{{ row.number }}</strong><small v-if="row.historical"> · 历史</small></template></el-table-column>
           <el-table-column label="环节" width="90"><template #default="{row}">{{ {SC:'上传',JC:'检测',JY:'人工校验'}[row.stage] }}</template></el-table-column>
           <el-table-column label="结果"><template #default="{row}"><StatusBadge :domain="row.stage==='JY'?'review':'detection'" :code="row.status" /><span v-if="row.stage==='JC'"> · {{ row.result.processedImages ?? '—' }} / {{ row.result.totalImages ?? '—' }} 张</span><StatusBadge v-if="row.stage==='JY'" domain="reviewConclusion" :code="row.result.reviewConclusion" /></template></el-table-column>
-          <el-table-column label="操作人员"><template #default="{row}">{{ (row.stage==='JY'?row.result.reviewer || row.result.assignee:row.result.createdBy) || '未记录' }}</template></el-table-column>
         </el-table>
       </details>
     </section>

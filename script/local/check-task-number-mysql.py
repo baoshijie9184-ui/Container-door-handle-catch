@@ -49,7 +49,7 @@ def main():
     subprocess.run(['docker','network','create','--label','io.doorhandle.task=task-numbers-8080',network],check=True,stdout=subprocess.DEVNULL)
     try:
         subprocess.run(['docker','run','-d','--name',name,'--network',network,'--label','io.doorhandle.task=task-numbers-8080',
-                        '-p','127.0.0.1::3306','--tmpfs','/var/lib/mysql:rw,size=1024m','--env','MYSQL_ALLOW_EMPTY_PASSWORD=yes',image,'--innodb-buffer-pool-size=64m'],check=True,stdout=subprocess.DEVNULL)
+                        '-p','127.0.0.1::3306','--tmpfs','/var/lib/mysql:rw,size=1024m','--env','MYSQL_ALLOW_EMPTY_PASSWORD=yes',image,'--innodb-buffer-pool-size=64m','--skip-log-bin'],check=True,stdout=subprocess.DEVNULL)
         for _ in range(50):
             ready=sql('SELECT @@skip_networking','mysql',False)
             if ready.returncode==0 and ready.stdout.strip()=='0':break
@@ -61,7 +61,7 @@ def main():
             sql(ddl)
         before=facts();sql(MIGRATION.read_text());after=facts()
         (HERE/'migration-facts.json').write_text(json.dumps({'revision':revision,'before':before,'after':after,'changed':[k for k in before if before[k]!=after[k]]},indent=2))
-        assert after==before,'Migration changed original business fields; inspect migration-facts.json' 
+        assert after==before,'Migration changed original business fields; inspect migration-facts.json'
         numbers=sql('SELECT id,upload_number,detection_number,verification_number FROM detection_task ORDER BY id')
         sql(MIGRATION.read_text());assert facts()==before
         assert sql('SELECT id,upload_number,detection_number,verification_number FROM detection_task ORDER BY id')==numbers
