@@ -197,7 +197,7 @@ public class DetectionCreationService implements DetectionCreationApi {
             task.setTotalImages(keys.size());task.setProcessedImages(0);task.setSuccessfulImages(0);task.setFailedImages(0);task.setSourceOssPrefix(prefix);task.setOriginalImageKeysJson(write(keys));
             task.setSessionId(approved.sessionId());task.setCreatedBy(actor.username());task.setCreatedAt(LocalDateTime.now(ZoneOffset.ofHours(8)));task.setUpdatedAt(task.getCreatedAt());
             task.setResultOssPrefix(UploadFolders.artifact(actor.supervisor(),users.employeeNumber(actor.userId()),UploadFolders.DETECTION,taskId,task.getDispatchId()));
-            tasks.insert(task);if(stageLedger!=null){stageLedger.upload(task);stageLedger.detection(task);}var identity=identities.getIfAvailable();if(identity!=null)identity.recordCreation(task,actor,(String)row.get("request_id"));models.recordUse(approved.model());
+            tasks.insert(task);if(stageLedger!=null){stageLedger.upload(task);stageLedger.detection(task);stageLedger.recordDetector(task,actor.userId());}var identity=identities.getIfAvailable();if(identity!=null)identity.recordCreation(task,actor,(String)row.get("request_id"));models.recordUse(approved.model());
             if (UploadFolders.isImagePrefix(prefix)) {
                 var capture = json.convertValue(p, DetectionCaptureInfo.class);
                 var paths = keys.stream().map(key -> key.substring(prefix.length())).toList();

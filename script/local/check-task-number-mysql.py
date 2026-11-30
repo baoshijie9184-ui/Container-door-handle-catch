@@ -8,15 +8,17 @@ import re
 import secrets
 import shutil
 import subprocess
+import sys
 import time
 import uuid
 import xml.etree.ElementTree as ET
 
 ROOT=Path(__file__).resolve().parents[2]
-HERE=ROOT/'work/task-numbers-8080'
+INDEPENDENT='--independent-review' in sys.argv
+HERE=ROOT/('work/independent-verification-8080' if INDEPENDENT else 'work/task-numbers-8080')
 SOURCE='doorhandle-lab-340e254220'
 SCHEMA='doorhandle_compact_candidate_340e254220'
-MIGRATION=ROOT/'sql/mysql/compact/018-task-stage-numbers.sql'
+MIGRATION=ROOT/'sql/mysql/compact'/('019-independent-verification.sql' if INDEPENDENT else '018-task-stage-numbers.sql')
 
 def command(*args):return subprocess.check_output(args,cwd=ROOT,text=True).strip()
 
@@ -40,6 +42,13 @@ def main():
         for table in tables:
             assert re.fullmatch('[a-z_]+',table)
             columns=sql("SELECT column_name FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='"+table+"' AND column_name NOT IN ('upload_number','detection_number','verification_number') AND extra NOT LIKE '%VIRTUAL GENERATED%' AND extra NOT LIKE '%STORED GENERATED%' ORDER BY ordinal_position").splitlines()
+            if INDEPENDENT and table=='detection_task':
+                mutable={'assignee','assignee_user_id','assignee_identity_name','assigned_at','assigned_by_user_id',
+                         'assigned_by_identity_name','assigned_to_revision','assignment_identity_revision','claim_candidate_ids',
+                         'flow_status','version','updated_at'}
+                reviewed=sql("SELECT SHA2(JSON_ARRAY("+','.join('HEX(CAST(`'+c+'` AS BINARY))' for c in columns)+"),256) FROM detection_task WHERE review_status='REVIEWED' ORDER BY id")
+                result['concludedReviews']=hashlib.sha256(reviewed.encode()).hexdigest()
+                columns=[c for c in columns if c not in mutable]
             assert all(re.fullmatch('[a-z_][a-z0-9_]*',column) for column in columns)
             digest=sql('SELECT SHA2(JSON_ARRAY('+','.join('HEX(CAST(`'+column+'` AS BINARY))' for column in columns)+'),256) FROM `'+table+'`'+(" WHERE namespace NOT IN ('TASK_STAGE','TASK_NUMBER_SEQUENCE')" if table=='runtime_state' else '')+' ORDER BY 1')
             result[table]=hashlib.sha256(digest.encode()).hexdigest()
@@ -62,9 +71,17 @@ def main():
         before=facts();sql(MIGRATION.read_text());after=facts()
         (HERE/'migration-facts.json').write_text(json.dumps({'revision':revision,'before':before,'after':after,'changed':[k for k in before if before[k]!=after[k]]},indent=2))
         assert after==before,'Migration changed original business fields; inspect migration-facts.json'
+        if INDEPENDENT:
+            query="SELECT COUNT(*) FROM detection_task t JOIN runtime_state s ON s.namespace='TASK_STAGE' AND s.owner_id=t.id AND s.scope_key=t.detection_number JOIN users u ON u.id=CAST(s.payload_json->>'$.detectorUserId' AS UNSIGNED) WHERE t.review_status='PENDING' AND t.reviewed_at IS NULL AND t.flow_status IN ('PENDING_REVIEW','REVIEWING') AND (t.assignee_user_id=u.id OR (t.assignee_user_id IS NULL AND BINARY t.assignee=BINARY u.username))"
+            assert sql(query)=='0'
+            assert sql("SELECT payload_json->>'$.detectorUserId' FROM runtime_state WHERE namespace='TASK_STAGE' AND scope_key='JC-312'")=='28'
+            stable_sql="SELECT scope_key,revision,SHA2(payload_json,256) FROM runtime_state WHERE namespace='TASK_STAGE' ORDER BY scope_key"
+            stable=sql(stable_sql)
         numbers=sql('SELECT id,upload_number,detection_number,verification_number FROM detection_task ORDER BY id')
         sql(MIGRATION.read_text());assert facts()==before
         assert sql('SELECT id,upload_number,detection_number,verification_number FROM detection_task ORDER BY id')==numbers
+        if INDEPENDENT:
+            assert sql(stable_sql)==stable
         password=secrets.token_hex(24)
         sql("CREATE USER 'profile_verify'@'%' IDENTIFIED BY '"+password+"'; GRANT ALL ON "+database+".* TO 'profile_verify'@'%';",'mysql')
         port=int(command('docker','port',name,'3306/tcp').split(':')[-1])

@@ -13,9 +13,12 @@ class DetectionAssignmentApiImplTest {
     private final AgentActor boss=new AgentActor(1,"boss",AgentActor.Role.SUPERVISOR);
     private DetectionTaskMapper mapper;private DetectionTaskService service;private AgentUserDirectory users;private DetectionAssignmentApiImpl api;private DetectionTask task;
     private final DetectionAssignmentApi.Command command=new DetectionAssignmentApi.Command("task-1","站点A","alice","2026-11-01T15:30:00","确认分配");
+    private final com.ruanzhu.doorhandle.module.detection.service.IndependentVerification verification =
+            mock(com.ruanzhu.doorhandle.module.detection.service.IndependentVerification.class);
     @BeforeEach void setup() {
         mapper=mock(DetectionTaskMapper.class);service=mock(DetectionTaskService.class);users=mock(AgentUserDirectory.class);
-        api=new DetectionAssignmentApiImpl(mapper,service,users,new ObjectMapper().findAndRegisterModules());
+        api=new DetectionAssignmentApiImpl(mapper,service,users,new ObjectMapper().findAndRegisterModules(), verification);
+        when(verification.detector("task-1")).thenReturn(9L);
         task=new DetectionTask();task.setTaskId("task-1");task.setStatus("COMPLETED");task.setFlowStatus("PENDING_REVIEW");task.setDueAt(LocalDateTime.of(2026,10,30,15,0));
         when(mapper.selectOne(any())).thenReturn(task);when(users.inspector("alice")).thenReturn(new AgentUserDirectory.Inspector(2L,"alice","a".repeat(64)));
     }
@@ -35,6 +38,14 @@ class DetectionAssignmentApiImplTest {
         var preview=api.preview(boss,command);task.setFlowStatus("ARCHIVED");TransactionSynchronizationManager.setActualTransactionActive(true);
         assertThatThrownBy(()->api.apply(boss,preview.command(),preview.resourceVersion())).isInstanceOf(DetectionAssignmentApi.ResourceChanged.class);
         assertThatThrownBy(()->api.preview(boss,command)).isInstanceOf(IllegalArgumentException.class);verifyNoInteractions(service);
+    }
+    @Test void sameDetectorIsDeniedAtProposalAndRecheckedAtConfirmation() {
+        var preview=api.preview(boss,command);
+        when(verification.detector("task-1")).thenReturn(2L);
+        assertThatThrownBy(()->api.preview(boss,command)).isInstanceOf(DetectionAssignmentApi.IndependentReviewerRequired.class);
+        TransactionSynchronizationManager.setActualTransactionActive(true);
+        assertThatThrownBy(()->api.apply(boss,preview.command(),preview.resourceVersion())).isInstanceOf(DetectionAssignmentApi.IndependentReviewerRequired.class);
+        verifyNoInteractions(service);
     }
     @Test void badParametersOrMissingEmployeeFailBeforeAnyBusinessWrite(){
         assertThatThrownBy(()->api.preview(boss,new DetectionAssignmentApi.Command("../task","站点","alice",null,null))).isInstanceOf(IllegalArgumentException.class);

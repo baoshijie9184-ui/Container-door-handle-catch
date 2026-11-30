@@ -23,6 +23,13 @@ import java.time.LocalDateTime;
 import java.util.*;
 import java.util.concurrent.*;
 import static org.assertj.core.api.Assertions.*;
+import static org.mockito.Mockito.*;
+import com.ruanzhu.doorhandle.contracts.agent.AgentUserDirectory;
+import com.ruanzhu.doorhandle.contracts.security.BusinessUserDirectory;
+import com.ruanzhu.doorhandle.module.detection.service.impl.DetectionTaskServiceImpl;
+import com.ruanzhu.doorhandle.module.detection.dto.detection.*;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 
 /** Real local MySQL schema copy only. Never connects to the 8080 business database. */
 @EnabledIfSystemProperty(named="doorhandle.tasknumbers.mysql.config",matches=".+")
@@ -58,6 +65,80 @@ class TaskStageMySqlTest {
   assertThatThrownBy(()->db.update("UPDATE runtime_state SET payload_json=JSON_OBJECT() WHERE namespace='TASK_STAGE' AND scope_key=?",first)).isInstanceOf(Exception.class);
   assertThatThrownBy(()->db.update("DELETE FROM runtime_state WHERE namespace='TASK_STAGE' AND scope_key=?",review)).isInstanceOf(Exception.class);
  }
+ @Test void verificationFollowsTheCurrentModelOperatorAcrossRounds() {
+  var gate=new IndependentVerification(db);
+  var task=task(); tx.execute(s->{ledger.upload(task);ledger.detection(task);ledger.recordDetector(task,28);ledger.capture(task);return null;});
+  assertThat(gate.detector(task.getTaskId())).isEqualTo(28L);
+  assertThatThrownBy(()->gate.check(task.getTaskId(),28)).hasMessage(IndependentVerification.SAME_OPERATOR);
+  gate.check(task.getTaskId(),29);
+  tx.execute(s->{ledger.nextDetection(task);return null;});
+  assertThatThrownBy(()->gate.check(task.getTaskId(),29)).hasMessage(IndependentVerification.UNKNOWN_OPERATOR);
+  tx.execute(s->{ledger.recordDetector(task,29);return null;});
+  gate.check(task.getTaskId(),28);
+  assertThatThrownBy(()->gate.check(task.getTaskId(),29)).hasMessage(IndependentVerification.SAME_OPERATOR);
+ }
+ @Test void supervisorHandsOffAndOnlyTheOtherInspectorCanSubmitOrClaim() {
+  var detector=new BusinessUserDirectory.Identity(28,"DET-001",false);
+  var reviewer=new BusinessUserDirectory.Identity(29,"DET-074",false);
+  var supervisor=new BusinessUserDirectory.Identity(19,"SUP-001",true);
+  var actors=mock(BusinessUserDirectory.class);
+  var inspectors=mock(AgentUserDirectory.class);
+  var gate=new IndependentVerification(db);
+  for(var person:List.of(detector,reviewer)){
+   var target=new AgentUserDirectory.Inspector(person.userId(),person.username(),"a".repeat(64));
+   when(inspectors.inspector(person.username())).thenReturn(target);
+   when(inspectors.lockInspector(target)).thenReturn(target);
+   when(actors.lockCurrent(person.userId(),person.username())).thenReturn(person);
+  }
+  var policy=mock(DetectionTaskAccessPolicy.class);
+  var service=new DetectionTaskServiceImpl(mapper,null,null,null,null,null,null,json,policy);
+  service.setAssignmentDirectory(inspectors,actors);
+  service.setReviewArchive(mock(ReviewImageArchive.class));
+  ReflectionTestUtils.setField(service,"stageLedger",ledger);
+  ReflectionTestUtils.setField(service,"verification",gate);
+  var task=task(); var id=task.getTaskId();
+  try {
+   SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken("SUP-001","",List.of()));
+   when(actors.authenticated()).thenReturn(supervisor);
+   tx.execute(s->{ledger.upload(task);ledger.detection(task);ledger.recordDetector(task,detector.userId());
+    task.setStatus("COMPLETED");task.setFlowStatus("PENDING_REVIEW");task.setReviewStatus("PENDING");
+    task.setProcessedImages(2);task.setDefectCount(0);mapper.updateById(task);ledger.capture(task);return null;});
+   var assignment=new DetectionTaskAssignmentRequest();
+   assignment.setAssignee(detector.username());assignment.setQualityStation("人工校验");
+   assertThatThrownBy(()->tx.execute(s->service.assignQualityTask(id,assignment))).hasMessage(IndependentVerification.SAME_OPERATOR);
+   var views=mock(DetectionTaskService.class);
+   var claims=new DetectionTaskClaimService(mapper,views,policy,actors,inspectors,db,
+           new org.springframework.beans.factory.support.DefaultListableBeanFactory().getBeanProvider(DetectionIdentityService.class));
+   ReflectionTestUtils.setField(claims,"verification",gate);ReflectionTestUtils.setField(claims,"candidatesEnabled",true);
+   var accounts=mock(com.ruanzhu.doorhandle.contracts.security.BusinessAccountLookupApi.class);
+   when(accounts.username(28)).thenReturn("DET-001");when(accounts.username(29)).thenReturn("DET-074");claims.accounts(accounts);
+   String version=db.queryForObject("SELECT CAST(version AS CHAR) FROM detection_task WHERE task_id=?",String.class,id);
+   assertThatThrownBy(()->tx.execute(s->claims.authorize(id,new DetectionTaskClaimService.Candidates(List.of("28","29"),version,"grant-both"))))
+       .hasMessage(IndependentVerification.SAME_OPERATOR);
+   tx.execute(s->claims.authorize(id,new DetectionTaskClaimService.Candidates(List.of("29"),version,"grant-other")));
+   // A pre-existing self-grant must still be refused under the task lock.
+   db.update("UPDATE detection_task SET claim_candidate_ids='[\"28\",\"29\"]' WHERE task_id=?",id);
+   when(actors.authenticated()).thenReturn(detector);
+   String current=db.queryForObject("SELECT CAST(version AS CHAR) FROM detection_task WHERE task_id=?",String.class,id);
+   assertThatThrownBy(()->tx.execute(s->claims.claim(id,new DetectionTaskClaimService.Claim(current,"claim-self"))))
+       .hasMessage(IndependentVerification.SAME_OPERATOR);
+   when(actors.authenticated()).thenReturn(reviewer);
+   tx.execute(s->claims.claim(id,new DetectionTaskClaimService.Claim(current,"claim-other")));
+   assertThat(db.queryForObject("SELECT assignee FROM detection_task WHERE task_id=?",String.class,id)).isEqualTo("DET-074");
+   when(actors.authenticated()).thenReturn(supervisor);
+   assignment.setAssignee(reviewer.username());
+   tx.execute(s->service.assignQualityTask(id,assignment));
+   var conclusion=new DetectionReviewRequest();conclusion.setReviewConclusion("NORMAL_RELEASE");conclusion.setSeverityLevel("MINOR");
+   when(actors.authenticated()).thenReturn(detector);
+   assertThatThrownBy(()->tx.execute(s->service.reviewTask(id,conclusion))).hasMessage(IndependentVerification.SAME_OPERATOR);
+   when(actors.authenticated()).thenReturn(reviewer);
+   SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(reviewer.username(),"",List.of()));
+   var result=tx.execute(s->service.reviewTask(id,conclusion));
+   assertThat(result.getReviewStatus()).isEqualTo("REVIEWED");
+   assertThat(result.getReviewer()).isEqualTo("DET-074");
+   assertThat(ledger.snapshot(result.getVerificationNumber()).getReviewer()).isEqualTo("DET-074");
+  } finally {SecurityContextHolder.clearContext();}
+ }
  @Test void publicLookupAndHistoricalAgentReadEnforceCurrentOwnership(){
   var t=task();tx.execute(s->{ledger.upload(t);ledger.detection(t);return null;});String first=t.getDetectionNumber();
   t.setStatus("COMPLETED");t.setProcessedImages(2);tx.execute(s->{ledger.capture(t);mapper.updateById(t);return null;});
@@ -78,6 +159,6 @@ class TaskStageMySqlTest {
  @Test void historicalBackfillSnapshotsDeserializeAndNoDefaultPendingFlagInventsVerification(){
   var references=db.queryForList("SELECT scope_key FROM runtime_state WHERE namespace='TASK_STAGE' AND JSON_UNQUOTE(JSON_EXTRACT(payload_json,'$.origin'))='HISTORICAL_EVIDENCE' ORDER BY owner_id LIMIT 1000",String.class);
   assertThat(references).isNotEmpty();for(String number:references)assertThat(ledger.snapshot(number).getTaskId()).isNotBlank();
-  assertThat(db.queryForObject("SELECT COUNT(*) FROM detection_task WHERE verification_number IS NOT NULL AND task_id NOT LIKE 'stage_%' AND NOT ((assigned_at IS NOT NULL AND NULLIF(assignee,'') IS NOT NULL AND status IN ('COMPLETED','PARTIAL_FAILED')) OR (review_status='REVIEWED' AND reviewed_at IS NOT NULL AND NULLIF(review_conclusion,'') IS NOT NULL))",Integer.class)).isZero();
+  assertThat(db.queryForObject("SELECT COUNT(*) FROM detection_task t WHERE verification_number IS NOT NULL AND task_id NOT LIKE 'stage_%' AND NOT ((assigned_at IS NOT NULL AND NULLIF(assignee,'') IS NOT NULL AND status IN ('COMPLETED','PARTIAL_FAILED')) OR (review_status='REVIEWED' AND reviewed_at IS NOT NULL AND NULLIF(review_conclusion,'') IS NOT NULL) OR EXISTS (SELECT 1 FROM runtime_state j WHERE j.namespace='TASK_STAGE' AND j.scope_key=t.verification_number AND j.owner_id=t.id AND j.payload_json->>'$.returnedAssignment.reason'='INDEPENDENT_REVIEW_REQUIRED' AND t.review_status='PENDING' AND t.flow_status='PENDING_REVIEW' AND t.assignee IS NULL))",Integer.class)).isZero();
  }
 }

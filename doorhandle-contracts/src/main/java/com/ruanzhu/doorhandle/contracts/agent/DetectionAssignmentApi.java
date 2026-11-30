@@ -19,6 +19,11 @@ public interface DetectionAssignmentApi {
     Preview preview(AgentActor actor, Command command);
     Applied apply(AgentActor actor, Command command, String expectedResourceVersion);
 
+    /** A safe business-rule message which may be displayed by the Agent. */
+    final class IndependentReviewerRequired extends IllegalArgumentException {
+        public IndependentReviewerRequired(String reason) { super(reason); }
+    }
+
     final class ResourceChanged extends IllegalStateException {
         public ResourceChanged() { super("任务已变化，请重新生成分配提议"); }
     }

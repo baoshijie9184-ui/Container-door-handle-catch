@@ -46,7 +46,7 @@ async function search(keyword=''){
  if(!visible.value||busy.value||pending.value||conflict.value)return
  const stamp=scope.stamp(),sequence=++searchSequence;loading.value=true
  try{
-  const response=await request.get('/api/detection/quality-assignees',{params:{keyword:String(keyword).slice(0,50)}})
+  const response=await request.get('/api/detection/quality-assignees',{params:{keyword:String(keyword).slice(0,50),taskId:snapshot.taskId}})
   if(!scope.current(stamp)||sequence!==searchSequence||!visible.value)return
   if(response.data?.code!==200||!Array.isArray(response.data.data))throw Error('无法读取当前合格的检测账号')
   const found=response.data.data.filter(row=>typeof row.username==='string'&&/^[1-9]\d{0,18}$/.test(String(row.userId))&&(typeof row.userId==='string'||Number.isSafeInteger(row.userId))).map(row=>({...row,userId:String(row.userId)}))

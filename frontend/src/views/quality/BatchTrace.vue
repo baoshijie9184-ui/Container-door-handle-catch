@@ -260,7 +260,7 @@
           <el-input v-model="assignmentForm.qualityStation" placeholder="例如：质检站-1 / 产线A复核位" />
         </el-form-item>
         <el-form-item label="责任人">
-          <QualityAssigneePicker v-model="assignmentForm.assignee" v-model:user-id="assignmentForm.assigneeUserId" v-model:revision="assignmentForm.assigneeRevision" />
+          <QualityAssigneePicker :task-id="assignmentTask?.taskId" v-model="assignmentForm.assignee" v-model:user-id="assignmentForm.assigneeUserId" v-model:revision="assignmentForm.assigneeRevision" />
         </el-form-item>
         <el-form-item label="截止时间">
           <el-date-picker

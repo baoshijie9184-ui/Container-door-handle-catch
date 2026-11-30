@@ -39,7 +39,7 @@ class AgentConfirmationLocalMysqlTest {
         // 与 application.yml 的 HTTP/持久化 ObjectMapper 约定保持一致。
         var json=new ObjectMapper().findAndRegisterModules().disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
                 .setSerializationInclusion(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL);
-        var facade=new DetectionAssignmentApiImpl(tasks,mock(DetectionTaskService.class),new AgentUserDirectoryImpl(users),json);
+        var facade=new DetectionAssignmentApiImpl(tasks,mock(DetectionTaskService.class),new AgentUserDirectoryImpl(users),json,new com.ruanzhu.doorhandle.module.detection.service.IndependentVerification(jdbc));
         var journalSettings=new AgentJournalProperties();journalSettings.setEnabled(true);
         var journal=new JdbcAgentJournal(jdbc,transactions,json,journalSettings);journal.verifySchema();
         var settings=new AgentActionProperties();settings.setEnabled(true);

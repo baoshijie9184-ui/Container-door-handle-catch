@@ -36,6 +36,9 @@ public interface DetectionTaskMapper extends BaseMapper<DetectionTask> {
             defect_evidence_json=NULL,defect_count=0,primary_defect_type=NULL,max_defect_severity=NULL,error_message=NULL,
             review_annotations_json=NULL,review_status='PENDING',review_conclusion=NULL,severity_level=NULL,confirmed_defect_count=0,false_positive_count=0,
             review_remark=NULL,reviewer=NULL,reviewed_at=NULL,
+            assignee=NULL,assignee_user_id=NULL,assignee_identity_name=NULL,assigned_at=NULL,
+            assigned_by_user_id=NULL,assigned_by_identity_name=NULL,assigned_to_revision=NULL,
+            claim_candidate_ids=NULL,assignment_identity_revision=assignment_identity_revision+1,
             disposition_status='PENDING',disposition_action=NULL,disposition_remark=NULL,disposition_operator=NULL,disposed_at=NULL,
             recheck_required=#{task.recheckRequired},started_at=NULL,finished_at=NULL,last_finished_event_id=NULL,
             dispatch_id=#{task.dispatchId},updated_at=#{task.updatedAt}

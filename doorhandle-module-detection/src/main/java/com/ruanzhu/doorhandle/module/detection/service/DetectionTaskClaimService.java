@@ -17,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class DetectionTaskClaimService {
     @org.springframework.beans.factory.annotation.Autowired private TaskStageLedger stageLedger;
+    @org.springframework.beans.factory.annotation.Autowired private IndependentVerification verification;
     public record Claim(String expectedVersion, String requestId) { }
     public record Candidates(java.util.List<String> candidateUserIds, String expectedVersion, String requestId) { }
     private final DetectionTaskMapper tasks;
@@ -46,6 +47,7 @@ public class DetectionTaskClaimService {
         policy.assertCanAccess(task, org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication());
         if(task==null||task.getVersion()==null||!task.getVersion().toString().equals(command.expectedVersion()))throw new BusinessException(409,"任务版本已变化，请刷新后重试");
         if(candidatesEnabled&&!com.ruanzhu.doorhandle.module.detection.security.DetectionClaimCandidates.includes(task,actor.userId()))throw new BusinessException(403,"当前账号不在主管授权的领取候选中");
+        verification.check(taskId, actor.userId());
         int changed=jdbc.update("UPDATE detection_task SET assignee=?,claim_candidate_ids=NULL,flow_status='REVIEWING',assigned_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP WHERE task_id=? AND version=? AND (assignee IS NULL OR TRIM(assignee)='') AND status IN ('COMPLETED','PARTIAL_FAILED') AND flow_status='PENDING_REVIEW'",
                 actor.username(),taskId,task.getVersion());
         if(changed!=1)throw new BusinessException(409,"任务已被领取或当前状态不允许领取");
@@ -67,9 +69,11 @@ public class DetectionTaskClaimService {
         var task=tasks.selectOne(new LambdaQueryWrapper<DetectionTask>().eq(DetectionTask::getTaskId,taskId).last("FOR UPDATE"));
         if(!com.ruanzhu.doorhandle.module.detection.security.DetectionClaimCandidates.vacant(task))throw new BusinessException(409,"仅无人负责且待复核的已完成任务可以授权领取");
         if(command.expectedVersion()==null||task.getVersion()==null||!task.getVersion().toString().equals(command.expectedVersion()))throw new BusinessException(409,"任务版本已变化，请刷新后重试");
+        Long detector = ids.isEmpty() ? null : verification.detector(taskId);
         for(String id:ids){
             long userId=Long.parseLong(id);String username=accounts.username(userId);
             if(username==null)throw new BusinessException(400,"候选必须是当前合格的检测账号");
+            IndependentVerification.requireOther(detector, userId);
             var target=users.lockCurrent(userId,username);
             if(target.supervisor())throw new BusinessException(400,"候选必须是当前合格的检测账号");
             var inspector=inspectors.lockInspector(inspectors.inspector(username));

@@ -43,6 +43,18 @@ class DetectionTaskQualityTest {
     }
 
     @Test
+    void detectorCannotSignTheirOwnReviewEvenAsSupervisor() {
+        var task=new DetectionTask(); task.setTaskId("self-review"); task.setStatus("COMPLETED");
+        task.setFlowStatus("REVIEWING"); task.setReviewStatus("PENDING");
+        when(fixture.detectionTaskMapper.selectOne(any())).thenReturn(task);
+        var gate=(com.ruanzhu.doorhandle.module.detection.service.IndependentVerification)
+                org.springframework.test.util.ReflectionTestUtils.getField(fixture.service,"verification");
+        Mockito.doReturn(1L).when(gate).detector("self-review");
+        assertEquals(403, assertThrows(BusinessException.class,()->fixture.service.reviewTask("self-review",null)).getCode());
+        verify(fixture.detectionTaskMapper,Mockito.never()).updateById(any(DetectionTask.class));
+    }
+
+    @Test
     void advanceTaskFlowCannotFabricateAReviewConclusion() {
         DetectionTask task = new DetectionTask();
         task.setTaskId("det_123");

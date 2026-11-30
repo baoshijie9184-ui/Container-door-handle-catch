@@ -165,7 +165,7 @@ public class BusinessToolkitFactory {
                 String message="PENDING".equals(saved.status())?"分配提议已保存，请用户在确认卡片批准；尚未执行分配":
                         "SUCCEEDED".equals(saved.status())?"该提议此前已完成，返回已记录结果，未再次执行":"该提议已终结，返回原状态，未执行新的分配";
                 return ToolResultBlock.text(json.writeValueAsString(Map.of("action",saved,"businessExecuted","SUCCEEDED".equals(saved.status()),"message",message)));
-            }).subscribeOn(Schedulers.boundedElastic()).onErrorResume(error->Mono.just(ToolResultBlock.error(error instanceof SecurityException?"此操作仅允许主管提出":error instanceof IllegalArgumentException?"任务、责任人员工账号或分配参数不符合条件":"分配提议保存失败，未执行分配")));
+            }).subscribeOn(Schedulers.boundedElastic()).onErrorResume(error->Mono.just(ToolResultBlock.error(error instanceof DetectionAssignmentApi.IndependentReviewerRequired?error.getMessage():error instanceof SecurityException?"此操作仅允许主管提出":error instanceof IllegalArgumentException?"任务、责任人员工账号或分配参数不符合条件":"分配提议保存失败，未执行分配")));
         }
     }
     private class ReadTool implements AgentTool {

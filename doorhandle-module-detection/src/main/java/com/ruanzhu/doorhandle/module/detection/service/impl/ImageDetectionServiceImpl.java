@@ -44,6 +44,7 @@ import java.util.stream.Stream;
 @Slf4j
 public class ImageDetectionServiceImpl implements ImageDetectionService {
     @org.springframework.beans.factory.annotation.Autowired private com.ruanzhu.doorhandle.module.detection.service.TaskStageLedger stageLedger;
+    @org.springframework.beans.factory.annotation.Autowired private com.ruanzhu.doorhandle.contracts.security.BusinessUserDirectory actors;
     private com.ruanzhu.doorhandle.module.detection.service.DetectionSystemChanges systemChanges;
     @org.springframework.beans.factory.annotation.Autowired
     public void systemChanges(com.ruanzhu.doorhandle.module.detection.service.DetectionSystemChanges value){systemChanges=value;}
@@ -137,7 +138,7 @@ public class ImageDetectionServiceImpl implements ImageDetectionService {
         task.setCreatedAt(LocalDateTime.now());
         task.setUpdatedAt(LocalDateTime.now());
         detectionTaskMapper.insert(task);
-        if(stageLedger!=null){if("BATCH_DIRECT".equals(task.getTaskType()))stageLedger.upload(task);stageLedger.detection(task);}
+        if(stageLedger!=null){if("BATCH_DIRECT".equals(task.getTaskType()))stageLedger.upload(task);stageLedger.detection(task);stageLedger.recordDetector(task, actors.authenticated().userId());}
         if(identities!=null)identities.recordCreation(task);
         if (modelInfo.getModelId() != null) {
             modelService.incrementUsageStats(modelInfo.getModelId(), LocalDateTime.now());
@@ -278,7 +279,7 @@ public class ImageDetectionServiceImpl implements ImageDetectionService {
             task.setFinishedAt(LocalDateTime.now());
             task.setUpdatedAt(LocalDateTime.now());
             detectionTaskMapper.insert(task);
-        if(stageLedger!=null){if("BATCH_DIRECT".equals(task.getTaskType()))stageLedger.upload(task);stageLedger.detection(task);}
+        if(stageLedger!=null){if("BATCH_DIRECT".equals(task.getTaskType()))stageLedger.upload(task);stageLedger.detection(task);stageLedger.recordDetector(task, actors.authenticated().userId());}
         if(identities!=null)identities.recordCreation(task);
             if(systemChanges!=null)systemChanges.createdCompleted(task);
             if (modelInfo.getModelId() != null) {

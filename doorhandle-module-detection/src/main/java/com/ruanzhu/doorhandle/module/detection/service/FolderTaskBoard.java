@@ -46,7 +46,8 @@ public class FolderTaskBoard {
     private final ObjectMapper json;
     @Value("${detection.max-images-per-batch:200}") private int maxImages;
 
-    private static final String SOURCE = " FROM detection_task t LEFT JOIN detection_work_unit w ON w.work_unit_id=t.task_id COLLATE utf8mb4_0900_ai_ci AND w.strategy='OSS_FOLDER' ";
+    private static final String SOURCE = " FROM detection_task t LEFT JOIN detection_work_unit w ON w.work_unit_id=t.task_id COLLATE utf8mb4_0900_ai_ci AND w.strategy='OSS_FOLDER' "
+            + "LEFT JOIN runtime_state jc ON jc.namespace='TASK_STAGE' AND jc.owner_id=t.id AND jc.scope_key=t.detection_number ";
     private static final String UPLOAD_TYPES = "t.task_type IN ('BATCH','BATCH_DIRECT')";
     private static final String FORMAL_VERIFICATION_TASK = BusinessDetectionTasks.dispatchedFolderForUpload("t.");
     private static final String FORMAL_VERIFICATION_ONLY = BusinessDetectionTasks.verificationTaskFilter("t.");
@@ -101,7 +102,8 @@ public class FolderTaskBoard {
         String qualityAssignee = access.qualityAssigneeSql("t.",":actor",":username");
         String where = " WHERE ("+scope.predicate()+" OR w.assignee_user_id=CAST(:actor AS CHAR))";
         if(!uploadsOnly) where += " AND (t.task_type IS NULL OR NOT ("+UPLOAD_TYPES+" AND t.status IN ('UPLOADING','UPLOADED') AND COALESCE(t.processed_images,0)=0))";
-        String columns = COLUMNS+", CASE WHEN "+qualityAssignee+" THEN 1 ELSE 0 END AS qualityMine, "
+        String otherDetector = "CAST(jc.payload_json->>'$.detectorUserId' AS UNSIGNED) <> :actor";
+        String columns = COLUMNS+", CASE WHEN "+otherDetector+" THEN 1 ELSE 0 END AS independentVerifier"+", CASE WHEN "+qualityAssignee+" THEN 1 ELSE 0 END AS qualityMine, "
                 +PHASE+" AS phase, "+LIST_PHASE+" AS listPhase";
         String filterPhase = PHASE;
         Set<String> allowedPhases = BOARD_PHASES;
@@ -130,7 +132,7 @@ public class FolderTaskBoard {
         if (inbox) {
             String detect = "(w.assignee_user_id=CAST(:actor AS CHAR) AND t.status IN ('READY','FAILED') AND COALESCE(t.flow_status,'')<>'RECHECK_REQUIRED')";
             String verify = "("+qualityAssignee+" AND ("
-                    +"(t.status IN ('COMPLETED','PARTIAL_FAILED') AND t.flow_status IN ('PENDING_REVIEW','REVIEWING') AND t.review_status='PENDING')"
+                    +"(t.status IN ('COMPLETED','PARTIAL_FAILED') AND t.flow_status IN ('PENDING_REVIEW','REVIEWING') AND t.review_status='PENDING' AND "+otherDetector+")"
                     +" OR ("+LIST_PHASE+")='FOLLOW_UP') AND "+FORMAL_VERIFICATION_ONLY+")";
             String pending = inboxKind == null ? detect+" OR "+verify : "detection".equals(inboxKind) ? detect : verify;
             where += " AND ("+pending+")";

@@ -92,6 +92,8 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
     public void setIdentities(com.ruanzhu.doorhandle.module.detection.service.DetectionIdentityService value){identities=value;}
     @org.springframework.beans.factory.annotation.Autowired
     private com.ruanzhu.doorhandle.module.detection.service.TaskStageLedger stageLedger;
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.ruanzhu.doorhandle.module.detection.service.IndependentVerification verification;
     private void saveIdentity(DetectionTask task){if(identities!=null)identities.sync(task);if(stageLedger!=null)stageLedger.capture(task);}
     @org.springframework.beans.factory.annotation.Value("${detection.assignment-writes-enabled:true}") private boolean assignmentWrites=true;
     private com.ruanzhu.doorhandle.contracts.agent.AgentUserDirectory assignmentUsers;
@@ -110,6 +112,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
     private void dispatch(DetectionTask task,com.ruanzhu.doorhandle.contracts.agent.AgentActor actor,String requestId){
         if(stageLedger!=null)stageLedger.detection(task);
         var operator = actor == null ? assignmentActors.authenticated() : assignmentActors.current(actor.userId(), actor.username());
+        if (stageLedger != null) stageLedger.recordDetector(task, operator.userId());
         task.setResultOssPrefix(UploadFolders.artifact(operator.supervisor(), assignmentActors.employeeNumber(operator.userId()),
                 UploadFolders.DETECTION, task.getTaskId(), task.getDispatchId()));
         if(detectionTaskMapper.updateById(task)!=1)throw new BusinessException("检测归档目录保存失败");
@@ -478,7 +481,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
                 .qualityActions(qualityActionsForCurrentActor(task))
                 .qualityStation(task.getQualityStation())
                 .assignee(task.getAssignee())
-                .claimCandidateUserIds(com.ruanzhu.doorhandle.module.detection.security.DetectionClaimCandidates.read(task.getClaimCandidateIds()))
+                .claimCandidateUserIds(currentClaimCandidates(task))
                 .claimReadOnly(accessPolicy.readOnlyCandidate(task))
                 .assignmentRemark(task.getAssignmentRemark())
                 .assignmentRevision(assignmentRevision(task))
@@ -572,7 +575,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
                 .flowStatus(task.getFlowStatus())
                 .qualityStation(task.getQualityStation())
                 .assignee(task.getAssignee())
-                .claimCandidateUserIds(com.ruanzhu.doorhandle.module.detection.security.DetectionClaimCandidates.read(task.getClaimCandidateIds()))
+                .claimCandidateUserIds(currentClaimCandidates(task))
                 .claimReadOnly(accessPolicy.readOnlyCandidate(task))
                 .assignmentRemark(task.getAssignmentRemark())
                 .assignmentRevision(assignmentRevision(task))
@@ -813,6 +816,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
             throw new BusinessException("质检站点和责任人不能为空");
         }
         var recipient=assignmentUsers.inspector(request.getAssignee().trim());
+        verification.check(taskId, recipient.userId());
         var identity=identities==null?null:identities.assignmentIdentity(taskId);
         if(identity!=null && (request.getAssigneeUserId()==null||request.getAssigneeRevision()==null||request.getExpectedAssignmentRevision()==null))
             throw new BusinessException(409,"分派需要已核对的账号和任务版本，请刷新后重新选择责任人");
@@ -845,6 +849,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
     public DetectionTaskProgressResponse reviewTask(String taskId, DetectionReviewRequest request) {
         DetectionTask task = getTaskForQualityMutation(taskId);
         DetectionQualityWorkflow.assertReviewable(task);
+        verification.check(taskId, assignmentActors.authenticated().userId());
 
         String reviewConclusion = normalizeReviewConclusion(request == null ? null : request.getReviewConclusion());
         String severityLevel = normalizeSeverityLevel(request == null ? null : request.getSeverityLevel());
@@ -976,6 +981,9 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         task.setErrorMessage(null);
         task.setReviewStatus("PENDING");
         task.setReviewAnnotationsJson(null);
+        task.setAssignee(null);
+        task.setAssignedAt(null);
+        task.setClaimCandidateIds(null);
         task.setReviewConclusion(null);
         task.setSeverityLevel(null);
         task.setConfirmedDefectCount(0);
@@ -1474,7 +1482,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
                 .qualityActions(qualityActionsForCurrentActor(task))
                 .qualityStation(task.getQualityStation())
                 .assignee(task.getAssignee())
-                .claimCandidateUserIds(com.ruanzhu.doorhandle.module.detection.security.DetectionClaimCandidates.read(task.getClaimCandidateIds()))
+                .claimCandidateUserIds(currentClaimCandidates(task))
                 .claimReadOnly(accessPolicy.readOnlyCandidate(task))
                 .assignmentRevision(identity==null?null:identity.revision())
                 .assignmentRemark(task.getAssignmentRemark())
@@ -1577,6 +1585,14 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         return task;
     }
     /** Serialize business decisions against the same current, authorized task row. */
+    private List<String> currentClaimCandidates(DetectionTask task) {
+        var ids=com.ruanzhu.doorhandle.module.detection.security.DetectionClaimCandidates.read(task.getClaimCandidateIds());
+        if (ids.isEmpty()) return ids;
+        Long detector=verification.detector(task.getTaskId());
+        if (detector==null) return List.of();
+        return ids.stream().filter(id -> !id.equals(detector.toString())).toList();
+    }
+
     private DetectionTask getTaskForQualityMutation(String taskId) {
         var query = new LambdaQueryWrapper<DetectionTask>().eq(DetectionTask::getTaskId, taskId);
         accessPolicy.applyScope(query, SecurityContextHolder.getContext().getAuthentication());
@@ -1592,6 +1608,11 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         boolean supervisor=accessPolicy.isAdmin(authentication);
         boolean quality=supervisor||accessPolicy.canOperateQuality(task,authentication);
         return DetectionQualityWorkflow.actions(task,objectMapper).stream().map(action -> {
+            if (quality && action.stateAllowed() && "REVIEW".equals(action.action())) {
+                String reason = com.ruanzhu.doorhandle.module.detection.service.IndependentVerification.blockedReason(
+                        verification.detector(task.getTaskId()), assignmentActors.authenticated().userId());
+                if (reason != null) return new com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionQualityAction("REVIEW",false,false,reason);
+            }
             if(action.supervisorRequired()?supervisor:quality)return action;
             return new com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionQualityAction(
                     action.action(),false,action.supervisorRequired(),action.supervisorRequired()

@@ -41,6 +41,7 @@ public class ReviewAnnotations {
     private final TransactionTemplate transactions;
     private final ObjectMapper json;
     private final OssPreviewStorage storage;
+    private final IndependentVerification verification;
     @Value("${folder.results.dir:}") private String folderResults;
 
     public View get(String id, String sourceKey, boolean withModel) {
@@ -92,11 +93,13 @@ public class ReviewAnnotations {
     private boolean editable(DetectionTask task, BusinessUserDirectory.Identity actor) {
         try { DetectionQualityWorkflow.assertReviewable(task); }
         catch (BusinessException closed) { return false; }
-        return access.canOperateQuality(task,actor);
+        return access.canOperateQuality(task,actor)
+                && IndependentVerification.blockedReason(verification.detector(task.getTaskId()), actor.userId()) == null;
     }
     private void requireEditor(DetectionTask task, BusinessUserDirectory.Identity actor) {
         DetectionQualityWorkflow.assertReviewable(task);
-        if (!editable(task,actor)) throw new BusinessException(403,"仅受派质检员工或主管可调整标注");
+        if (!access.canOperateQuality(task,actor)) throw new BusinessException(403,"仅受派质检员工或主管可调整标注");
+        verification.check(task.getTaskId(), actor.userId());
     }
     private String run(DetectionTask task) {
         return task.getTaskId()+"\n"+task.getDispatchId()+"\n"+task.getLastFinishedEventId()+"\n"+task.getResultJsonOssKey();

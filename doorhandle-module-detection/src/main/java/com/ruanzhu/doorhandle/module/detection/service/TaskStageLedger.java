@@ -41,6 +41,16 @@ public class TaskStageLedger {
         if(task.getDetectionNumber()!=null)return;
         task.setDetectionNumber(open(task,"JC",task.getUploadNumber()));saveNumbers(task);capture(task);
     }
+    /** Bind the authenticated operator of this actual model run before its dispatch is committed. */
+    public void recordDetector(DetectionTask task, long userId) {
+        if (userId <= 0 || db.update("""
+                UPDATE runtime_state SET payload_json=JSON_SET(payload_json,'$.detectorUserId',CAST(? AS UNSIGNED)),
+                    revision=revision+1,updated_at=UTC_TIMESTAMP(6)
+                WHERE namespace='TASK_STAGE' AND owner_id=? AND scope_key=? AND state_code='ACTIVE'
+                """, userId, task.getId(), task.getDetectionNumber()) != 1)
+            throw new BusinessException(409, "本轮检测人登记失败，请刷新后重试");
+    }
+
     public void linkUpload(DetectionTask task,String uploadTaskId){
         var rows=db.queryForList("SELECT upload_number FROM detection_task WHERE task_id=?",String.class,uploadTaskId);
         if(rows.size()!=1||rows.get(0)==null)throw new BusinessException(409,"上传批次编号尚未登记");

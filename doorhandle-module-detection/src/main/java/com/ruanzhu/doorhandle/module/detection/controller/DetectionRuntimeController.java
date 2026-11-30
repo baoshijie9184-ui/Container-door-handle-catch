@@ -16,7 +16,10 @@ public class DetectionRuntimeController {
     public record AssigneeOption(String username,String userId,String revision,String employeeNumber,String employeeName,String department) { }
     private final DetectionExecutionStatusService execution;
     private final QualityAssigneeDirectory assignees;
-    public DetectionRuntimeController(DetectionExecutionStatusService execution, QualityAssigneeDirectory assignees) {
+    private final com.ruanzhu.doorhandle.module.detection.service.IndependentVerification verification;
+    public DetectionRuntimeController(DetectionExecutionStatusService execution, QualityAssigneeDirectory assignees,
+            com.ruanzhu.doorhandle.module.detection.service.IndependentVerification verification) {
+        this.verification=verification;
         this.execution=execution; this.assignees=assignees;
     }
     @GetMapping("/runtime")
@@ -26,8 +29,13 @@ public class DetectionRuntimeController {
     }
     @GetMapping("/quality-assignees")
     @PreAuthorize("hasAnyRole('SUPERVISOR','ADMIN')")
-    public org.springframework.http.ResponseEntity<Result<List<AssigneeOption>>> assignees(@RequestParam(defaultValue="") @Size(max=50) String keyword) {
-        var options=assignees.search(keyword).stream().map(option->new AssigneeOption(
+    public org.springframework.http.ResponseEntity<Result<List<AssigneeOption>>> assignees(@RequestParam(defaultValue="") @Size(max=50) String keyword,
+            @RequestParam(required=false) @Size(min=1,max=128) String taskId) {
+        Long detector = taskId == null ? null : verification.detector(taskId);
+        if (taskId != null && detector == null)
+            throw new com.ruanzhu.doorhandle.common.BusinessException(409, com.ruanzhu.doorhandle.module.detection.service.IndependentVerification.UNKNOWN_OPERATOR);
+        var options=assignees.search(keyword).stream()
+                .filter(option -> detector == null || !detector.equals(option.userId())).map(option->new AssigneeOption(
                 option.username(),
                 option.userId()==null?null:option.userId().toString(),
                 option.revision(),

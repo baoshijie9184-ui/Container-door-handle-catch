@@ -21,6 +21,7 @@ import java.util.HexFormat;
 public class DetectionAssignmentApiImpl implements DetectionAssignmentApi {
     private final DetectionTaskMapper tasks;
     private final DetectionTaskService service;
+    private final com.ruanzhu.doorhandle.module.detection.service.IndependentVerification verification;
     private final AgentUserDirectory users;
     private final ObjectMapper json;
     @org.springframework.beans.factory.annotation.Value("${detection.assignment-writes-enabled:true}") private boolean assignmentWrites=true;
@@ -29,8 +30,8 @@ public class DetectionAssignmentApiImpl implements DetectionAssignmentApi {
     public void setIdentities(org.springframework.beans.factory.ObjectProvider<com.ruanzhu.doorhandle.module.detection.service.DetectionIdentityService> identities){this.identities=identities;}
     @org.springframework.beans.factory.annotation.Value("${detection.identity.assignment-binding-enabled:false}") private boolean assignmentBinding;
     @jakarta.annotation.PostConstruct public void requireIdentity(){if(assignmentBinding&&(identities==null||identities.getIfAvailable()==null||!identities.getObject().assignmentBindingEnabled()))throw new IllegalStateException("分派身份登记需要先启用 V40 稳定身份服务并迁移 V54");}
-    public DetectionAssignmentApiImpl(DetectionTaskMapper tasks, DetectionTaskService service, AgentUserDirectory users, ObjectMapper json) {
-        this.tasks=tasks; this.service=service; this.users=users; this.json=json;
+    public DetectionAssignmentApiImpl(DetectionTaskMapper tasks, DetectionTaskService service, AgentUserDirectory users, ObjectMapper json, com.ruanzhu.doorhandle.module.detection.service.IndependentVerification verification) {
+        this.verification=verification; this.tasks=tasks; this.service=service; this.users=users; this.json=json;
     }
     @Transactional(noRollbackFor={ResourceChanged.class,SecurityException.class,IllegalArgumentException.class})
     public Preview preview(AgentActor actor, Command command) {
@@ -41,6 +42,7 @@ public class DetectionAssignmentApiImpl implements DetectionAssignmentApi {
         eligible(task);
         var assignee=users.inspector(command.assignee().trim());
         checkIdentity(command,assignee,false);
+        requireIndependentReviewer(task,assignee);
         var due = command.dueAt() == null || command.dueAt().isBlank() ? task.getDueAt() : parseDue(command.dueAt());
         var normalized = new Command(command.taskId(), command.qualityStation().trim(), command.assignee().trim(),
                 due == null ? null : due.toString(), command.assignmentRemark() == null ? "" : command.assignmentRemark().trim(),assignee.userId(),assignee.revision(),task.getDetectionNumber());
@@ -57,6 +59,7 @@ public class DetectionAssignmentApiImpl implements DetectionAssignmentApi {
         users.lockInspector(assignee);
         if (!version(task,assignee).equals(expectedResourceVersion)) throw new ResourceChanged();
         eligible(task);
+        requireIndependentReviewer(task,assignee);
         String expectedFlow = DetectionQualityWorkflow.assignedFlow(task);
         var request = new DetectionTaskAssignmentRequest();
         request.setQualityStation(command.qualityStation()); request.setAssignee(command.assignee());
@@ -86,6 +89,12 @@ public class DetectionAssignmentApiImpl implements DetectionAssignmentApi {
         if (task == null) throw new IllegalArgumentException("任务不存在");
         return task;
     }
+    private void requireIndependentReviewer(DetectionTask task, AgentUserDirectory.Inspector target) {
+        String reason = com.ruanzhu.doorhandle.module.detection.service.IndependentVerification.blockedReason(
+                verification.detector(task.getTaskId()), target.userId());
+        if (reason != null) throw new IndependentReviewerRequired(reason);
+    }
+
     private static void eligible(DetectionTask task) {
         try {
             DetectionQualityWorkflow.assertAssignable(task);

@@ -13,7 +13,7 @@ class DetectionClaimCandidatesTest {
     @Test void candidateSelectorEmitsAccountIdsAsStringsWithoutJavascriptPrecisionLoss() throws Exception {
         var accounts=mock(com.ruanzhu.doorhandle.contracts.security.QualityAssigneeDirectory.class);
         when(accounts.search("")).thenReturn(List.of(new com.ruanzhu.doorhandle.contracts.security.QualityAssigneeDirectory.Option("large-id",9007199254740993L,"a".repeat(64))));
-        var response=new com.ruanzhu.doorhandle.module.detection.controller.DetectionRuntimeController(null,accounts).assignees("");
+        var response=new com.ruanzhu.doorhandle.module.detection.controller.DetectionRuntimeController(null,accounts,mock(com.ruanzhu.doorhandle.module.detection.service.IndependentVerification.class)).assignees("",null);
         var json=new com.fasterxml.jackson.databind.ObjectMapper().valueToTree(response.getBody());
         assertThat(json.path("data").get(0).path("userId").isTextual()).isTrue();assertThat(json.path("data").get(0).path("userId").asText()).isEqualTo("9007199254740993");
     }

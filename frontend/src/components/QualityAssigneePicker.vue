@@ -46,6 +46,7 @@ import { captureAccountRequest } from '@/api/request'
 const request = captureAccountRequest()
 const props = defineProps({
   modelValue: String,
+  taskId: String,
   userId: [String, Number],
   revision: String,
   disabled: Boolean,
@@ -90,11 +91,11 @@ async function search(keyword = '') {
   error.value = ''
   try {
     const response = await request.get('/api/detection/quality-assignees', {
-      params: { keyword: String(keyword).slice(0, 50) },
+      params: { keyword: String(keyword).slice(0, 50), taskId: props.taskId || undefined },
       headers: { 'Cache-Control': 'no-cache' }
     })
     if (id !== generation) return
-    if (response.data?.code !== 200 || !Array.isArray(response.data.data)) throw Error()
+    if (response.data?.code !== 200 || !Array.isArray(response.data.data)) throw Error(response.data?.message || '无法核对员工账号')
     options.value = response.data.data.filter(
       row => typeof row.username === 'string'
         && (typeof row.userId === 'string'
@@ -109,10 +110,10 @@ async function search(keyword = '') {
     if (response.data.data.length && !options.value.length) {
       error.value = '当前服务未返回可核对的账号 ID 与快照，请核对前后端版本'
     }
-  } catch {
+  } catch (failure) {
     if (id === generation) {
       options.value = []
-      error.value = '无法核对员工账号，请重新查询'
+      error.value = failure.response?.data?.message || failure.message || '无法核对员工账号，请重新查询'
     }
   } finally {
     if (id === generation) loading.value = false
@@ -134,6 +135,15 @@ function choose(id) {
   emit('update:userId', account?.userId ?? null)
   emit('update:revision', account?.revision ?? null)
 }
+
+watch(() => props.taskId, () => {
+  clearTimeout(searchDelay)
+  generation++
+  loading.value = false
+  options.value = []
+  selectedAccount.value = null
+  error.value = ''
+})
 
 watch(() => props.userId, value => {
   if (value == null || value === '') {

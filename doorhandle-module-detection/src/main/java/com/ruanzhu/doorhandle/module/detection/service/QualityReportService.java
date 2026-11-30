@@ -328,7 +328,20 @@ public class QualityReportService {
     private String digest(Object value){try{return sha(canonicalJson.writeValueAsString(value));}catch(Exception error){throw new IllegalStateException("报告摘要计算失败",error);}}
     private String reportTaskNumber(Row row){
         var source=decode(row.sourceJson());
-        var found=reports.jdbc().queryForList("SELECT s.scope_key FROM runtime_state s JOIN detection_task t ON t.id=s.owner_id WHERE s.namespace='TASK_STAGE' AND s.scope_key LIKE 'JC-%' AND t.task_id=? AND (NULLIF(JSON_UNQUOTE(JSON_EXTRACT(s.payload_json,'$.snapshot.dispatchId')),'null') <=> ?) AND (CAST(NULLIF(JSON_UNQUOTE(JSON_EXTRACT(s.payload_json,'$.snapshot.finishedAt')),'null') AS DATETIME(6)) <=> CAST(? AS DATETIME(6)))",String.class,row.taskId(),source.get("dispatchId"),source.get("finishedAt"));
+        Object dispatch = source.get("dispatchId");
+        Object finished = source.get("finishedAt");
+        if (dispatch == null && finished == null) return null;
+        String select = """
+                SELECT s.scope_key FROM runtime_state s JOIN detection_task t ON t.id=s.owner_id
+                WHERE s.namespace='TASK_STAGE' AND s.scope_key LIKE 'JC-%' AND t.task_id=?
+                """;
+        // The dispatch UUID identifies one run. Older sources without it use the recorded finish time.
+        var found = dispatch != null
+                ? reports.jdbc().queryForList(select + " AND BINARY (s.payload_json->>'$.snapshot.dispatchId')=BINARY ?",String.class,row.taskId(),dispatch)
+                : reports.jdbc().queryForList(select + """
+                      AND NULLIF(s.payload_json->>'$.snapshot.dispatchId','null') IS NULL
+                      AND CAST(s.payload_json->>'$.snapshot.finishedAt' AS DATETIME(6))=CAST(? AS DATETIME(6))
+                      """,String.class,row.taskId(),finished);
         return found.size()==1?found.get(0):null;
     }
     private View view(Row r){return new View(r.reportId(),r.previousReportId(),r.ownerUserId(),r.ownerUsername(),r.taskId(),r.title(),r.narrative(),r.status(),r.version(),decode(r.sourceJson()),r.sourceSha256(),r.snapshotSha256(),r.submittedAt(),r.decidedAt(),r.deciderUsername(),r.decisionReason(),r.createdAt(),r.updatedAt(),reportTaskNumber(r));}

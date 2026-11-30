@@ -44,7 +44,7 @@ async function run(){
   const recipients=await ok(sup,'/api/detection/quality-assignees?keyword='+encodeURIComponent(inspectorNumber));
   const recipient=(Array.isArray(recipients)?recipients:recipients.items).find(x=>x.username===inspectorNumber);assert(recipient);
   for(const isSupervisor of [true,false]){
-   const uploader=isSupervisor?sup:det,reviewer=isSupervisor?sup:det;
+   const uploader=isSupervisor?sup:det,reviewer=sup;
    const record=await upload(uploader,isSupervisor?'主管':'员工',isSupervisor?supervisorNumber:inspectorNumber);
    if(isSupervisor)await denied('foreign original remains private',det,'/api/oss/preview?key='+encodeURIComponent(record.originalKeys[0]));
    else{
@@ -65,7 +65,7 @@ async function run(){
    assert.equal(detection.operator.employeeNumber,inspectorNumber);assert.equal(detection.sourcePrefix,record.sourcePrefix);
    for(const item of detection.results)assert((await object(det,item.previewKey)).length>100);
    if(!isSupervisor){
-    await ok(sup,'/api/detection/tasks/'+task+'/assignment','POST',{qualityStation:'门把手校验',assignee:inspectorNumber,assigneeUserId:recipient.userId,assigneeRevision:recipient.revision,expectedAssignmentRevision:progress.assignmentRevision},await version(sup,task));
+    await denied('detector cannot receive own review',sup,'/api/detection/tasks/'+task+'/assignment','POST',{qualityStation:'门把手校验',assignee:inspectorNumber,assigneeUserId:recipient.userId,assigneeRevision:recipient.revision,expectedAssignmentRevision:progress.assignmentRevision},await version(sup,task));
    }
    const sourceKey=record.originalKeys[0];
    const annotation=await ok(reviewer,'/api/detection/tasks/'+task+'/annotations?withModel=true&sourceKey='+encodeURIComponent(sourceKey));
@@ -73,17 +73,17 @@ async function run(){
    const defects=result.defectCount||0;
    await ok(reviewer,'/api/detection/tasks/'+task+'/review','POST',{reviewConclusion:defects?'CONFIRMED_DEFECT':'NORMAL_RELEASE',severityLevel:'MINOR',confirmedDefectCount:defects,falsePositiveCount:0,reviewRemark:'根据原图与检测标注完成核对。'},await version(reviewer,task));
    const metadata=await ok(reviewer,'/api/detection/board/'+task+'/folder-metadata');
-   assert(metadata.reviewArchive.prefix.startsWith('CDHC/'+(isSupervisor?'主管/质检图片/'+supervisorNumber+'/':'员工/质检图片/'+inspectorNumber+'/')+task+'/'));
+   assert(metadata.reviewArchive.prefix.startsWith('CDHC/主管/质检图片/'+supervisorNumber+'/'+task+'/'));
    const quality=JSON.parse((await object(reviewer,metadata.reviewArchive.metadataKey)).toString());
    assert.equal(quality.taskId,task);assert.equal(quality.images.length,2);assert.equal(quality.images[0].annotationRevision,1);
    assert.deepEqual(quality.images[0].targets,annotation.model.targets);
    for(const key of metadata.reviewArchive.imageKeys)assert((await object(reviewer,key)).length>100);
    record.reviewArchive=metadata.reviewArchive;record.operator=quality.operator;record.reviewed=true;persist();
    await denied('derived images cannot be a new upload source',sup,'/api/detection/board/folders?prefix='+encodeURIComponent(record.detectionPrefix));
-   await reviewer.page.goto(base+'/#/inspection/uploads/mine?keyword='+record.uploadTask);
-   await reviewer.page.getByRole('button',{name:'详细数据',exact:true}).first().click();
-   await reviewer.page.getByRole('dialog').getByText('存储信息',{exact:true}).click();
-   await reviewer.page.screenshot({path:path.join(dir,(isSupervisor?'supervisor':'employee')+'-archive.png'),fullPage:true});
+   await uploader.page.goto(base+'/#/inspection/uploads/mine?keyword='+record.uploadTask);
+   await uploader.page.getByRole('button',{name:'详细数据',exact:true}).first().click();
+   await uploader.page.getByRole('dialog').getByText('存储信息',{exact:true}).click();
+   await uploader.page.screenshot({path:path.join(dir,(isSupervisor?'supervisor':'employee')+'-archive.png'),fullPage:true});
   }
   if(process.env.DOORHANDLE_ACCEPTANCE_DIR){
    const previous=JSON.parse(fs.readFileSync(path.join(root,'work/oss-cdhc-8080/business-receipt.json')));

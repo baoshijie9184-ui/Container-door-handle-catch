@@ -33,7 +33,7 @@
       <el-button v-if="supervisor && row.taskType === 'OSS_FOLDER' && row.phase === 'READY'" size="small" @click="emit('assign', row)">改派检测</el-button>
       <template v-if="canReview(row)">
         <router-link v-if="supervisor && !row.qualityAssignee" class="next-action" :to="actionLink(row.taskId, 'assign')">分派校验任务</router-link>
-        <router-link v-if="canOperateQuality" :class="{ 'next-action': !!row.qualityAssignee }"
+        <router-link v-if="canOperateQuality && Number(row.independentVerifier)" :class="{ 'next-action': !!row.qualityAssignee }"
           :to="actionLink(row.taskId, 'review')">核对模型结果</router-link>
         <router-link v-if="supervisor && row.qualityAssignee" :to="actionLink(row.taskId, 'assign')">改派校验</router-link>
       </template>
