@@ -73,7 +73,8 @@ def main():
         assert after==before,'Migration changed original business fields; inspect migration-facts.json'
         if INDEPENDENT:
             query="SELECT COUNT(*) FROM detection_task t JOIN runtime_state s ON s.namespace='TASK_STAGE' AND s.owner_id=t.id AND s.scope_key=t.detection_number JOIN users u ON u.id=CAST(s.payload_json->>'$.detectorUserId' AS UNSIGNED) WHERE t.review_status='PENDING' AND t.reviewed_at IS NULL AND t.flow_status IN ('PENDING_REVIEW','REVIEWING') AND (t.assignee_user_id=u.id OR (t.assignee_user_id IS NULL AND BINARY t.assignee=BINARY u.username))"
-            assert sql(query)=='0'
+            conflicts=sql(query)
+            assert conflicts=='0', f'{conflicts} pending self-assignments remain'
             assert sql("SELECT payload_json->>'$.detectorUserId' FROM runtime_state WHERE namespace='TASK_STAGE' AND scope_key='JC-312'")=='28'
             stable_sql="SELECT scope_key,revision,SHA2(payload_json,256) FROM runtime_state WHERE namespace='TASK_STAGE' ORDER BY scope_key"
             stable=sql(stable_sql)

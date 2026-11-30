@@ -36,7 +36,7 @@ JOIN users u ON u.id=e.detector
 SET s.payload_json=JSON_SET(s.payload_json,'$.detectorUserId',u.id),s.revision=s.revision+1
 WHERE s.namespace='TASK_STAGE' AND s.state_code='ACTIVE';
 
--- Return outstanding self-assignments to the supervisor. Keep the prior assignment on JY.
+-- Return pending self-assignments to the supervisor. Use JC for legacy assignments without a JY.
 DROP TEMPORARY TABLE IF EXISTS compact_review_returns;
 CREATE TEMPORARY TABLE compact_review_returns AS
 SELECT t.id,t.detection_number,t.verification_number,
@@ -45,9 +45,10 @@ SELECT t.id,t.detection_number,t.verification_number,
                    'flowStatus',t.flow_status,'reason','INDEPENDENT_REVIEW_REQUIRED') AS previous_assignment
 FROM detection_task t JOIN runtime_state s ON s.namespace='TASK_STAGE' AND s.owner_id=t.id AND s.scope_key=t.detection_number
 JOIN users u ON u.id=CAST(s.payload_json->>'$.detectorUserId' AS UNSIGNED)
-JOIN runtime_state j ON j.namespace='TASK_STAGE' AND j.owner_id=t.id AND j.scope_key=t.verification_number AND j.state_code='ACTIVE'
+LEFT JOIN runtime_state j ON j.namespace='TASK_STAGE' AND j.owner_id=t.id AND j.scope_key=t.verification_number AND j.state_code='ACTIVE'
 WHERE t.status IN ('COMPLETED','PARTIAL_FAILED') AND t.flow_status IN ('REVIEWING','PENDING_REVIEW')
   AND t.review_status='PENDING' AND t.reviewed_at IS NULL AND t.review_conclusion IS NULL
+  AND (t.verification_number IS NULL OR j.scope_key IS NOT NULL)
   AND (t.assignee_user_id=u.id OR (t.assignee_user_id IS NULL AND BINARY t.assignee=BINARY u.username));
 UPDATE detection_task t JOIN compact_review_returns r ON r.id=t.id SET
  t.assignee=NULL,t.assignee_user_id=NULL,t.assignee_identity_name=NULL,t.assigned_at=NULL,
@@ -59,7 +60,7 @@ SET s.payload_json=JSON_SET(JSON_REMOVE(s.payload_json,'$.snapshot.assignee','$.
                             '$.snapshot.flowStatus',t.flow_status,'$.snapshot.version',t.version),
     s.revision=s.revision+1
 WHERE s.namespace='TASK_STAGE' AND s.state_code='ACTIVE' AND s.scope_key IN (r.detection_number,r.verification_number,t.upload_number);
-UPDATE runtime_state s JOIN compact_review_returns r ON s.owner_id=r.id AND s.scope_key=r.verification_number
+UPDATE runtime_state s JOIN compact_review_returns r ON s.owner_id=r.id AND s.scope_key=COALESCE(r.verification_number,r.detection_number)
 SET s.payload_json=JSON_SET(s.payload_json,'$.returnedAssignment',CAST(r.previous_assignment AS JSON))
 WHERE s.namespace='TASK_STAGE' AND s.state_code='ACTIVE';
 DROP TEMPORARY TABLE compact_detector_evidence,compact_review_returns;
