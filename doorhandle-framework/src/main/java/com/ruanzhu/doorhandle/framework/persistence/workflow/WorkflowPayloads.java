@@ -15,7 +15,8 @@ public final class WorkflowPayloads {
             text(username, 128, "username");
             if (!Set.of("NEXT_TURN", "NEXT_STEP").contains(mode)
                     || !Set.of("NEXT_TURN", "NEXT_STEP").contains(requestedMode)
-                    || !Set.of("CHAT", "AGUI").contains(entryPoint)
+                    || !Set.of("CHAT", "AGUI", "WORKBENCH").contains(entryPoint)
+                    || ("WORKBENCH".equals(entryPoint) && (!"NEXT_TURN".equals(mode) || !"NEXT_TURN".equals(requestedMode)))
                     || content == null || content.length() > ("NEXT_STEP".equals(mode) ? 4000 : 8000)
                     || (queueOrder != null && queueOrder <= 0) || contentSha256 == null || !contentSha256.matches("[a-f0-9]{64}")) {
                 throw new IllegalArgumentException("Invalid conversation input payload");
