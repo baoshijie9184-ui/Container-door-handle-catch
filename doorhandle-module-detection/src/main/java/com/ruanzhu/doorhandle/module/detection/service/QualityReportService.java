@@ -312,7 +312,45 @@ public class QualityReportService {
     private void version(Row row,Integer expected){if(expected==null||expected!=row.version())fail(409,"报告版本已更新，请刷新后重试");}
     private void state(Row row,String expected){if(!expected.equals(row.status()))fail(409,"当前报告状态不允许此操作");}
     private void eligible(DetectionTask task){if(!Set.of("COMPLETED","PARTIAL_FAILED").contains(Objects.toString(task.getStatus(),"")))fail(409,"只有已完成或部分失败的检测任务可以编写报告");}
-    private void sameSource(Row row,DetectionTask task){if(!row.sourceSha256().equals(sourceDigest(task)))fail(409,"任务依据已变化，请保存草稿更新依据或撤回后创建修订");}
+    private void sameSource(Row row,DetectionTask task){
+        if (row.sourceSha256().equals(sourceDigest(task))) return;
+        var deltas=reports.jdbc().queryForList("SELECT payload_json FROM runtime_state WHERE namespace='REPORT_SOURCE_RENUMBER' AND owner_id=0 AND scope_key=?",String.class,task.getTaskId());
+        if (deltas.size()==1) {
+            try {
+                var previous=beforeRenumbering(task,json.readTree(deltas.get(0)));
+                if (previous!=null && row.sourceSha256().equals(sourceDigest(previous))) return;
+            } catch (com.fasterxml.jackson.core.JsonProcessingException invalid) {
+                throw new IllegalStateException("Invalid report migration evidence",invalid);
+            }
+        }
+        fail(409,"任务依据已变化，请保存草稿更新依据或撤回后创建修订");
+    }
+
+    /** Reconstruct only address/version fields actually changed by the catalog migration.
+     * All business facts, including human decisions and model results, still enter the original signature. */
+    static DetectionTask beforeRenumbering(DetectionTask current,com.fasterxml.jackson.databind.JsonNode delta) {
+        var before=delta.path("before");var after=delta.path("after");
+        if(!before.isObject() || !after.isObject() || before.size()!=after.size() || !before.has("version"))return null;
+        var copy=new DetectionTask();
+        org.springframework.beans.BeanUtils.copyProperties(current,copy);
+        var bean=new org.springframework.beans.BeanWrapperImpl(copy);
+        var allowed=Set.of("version","sourceOssPrefix","resultOssPrefix","resultJsonOssKey","originalImageKeysJson",
+                "previewImageKeysJson","reviewAnnotationsJson","defectEvidenceJson","statisticsJson");
+        for(var fields=after.fieldNames();fields.hasNext();) {
+            String name=fields.next();
+            if(!allowed.contains(name) || !before.has(name))return null;
+            var a=after.get(name);var b=before.get(name);
+            if("version".equals(name)){
+                if(!a.isIntegralNumber()||!b.isIntegralNumber()||!Objects.equals(copy.getVersion(),a.longValue()))return null;
+                copy.setVersion(b.longValue());
+            }else{
+                if(!(a.isNull()||a.isTextual()) || !(b.isNull()||b.isTextual())
+                        || !Objects.equals(bean.getPropertyValue(name),a.textValue()))return null;
+                bean.setPropertyValue(name,b.textValue());
+            }
+        }
+        return copy;
+    }
     private void approveGate(Row row,DetectionTask task){
         sameSource(row,task);
         if(!"COMPLETED".equals(task.getStatus())||number(task.getTotalImages())<=0||number(task.getFailedImages())!=0

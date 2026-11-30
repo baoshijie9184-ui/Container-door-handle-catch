@@ -59,7 +59,7 @@ def main():
                          'preview_image_keys_json','review_annotations_json','defect_evidence_json','statistics_json','image_folder_name','version'}
                 columns=[c for c in columns if c not in mutable]
             assert all(re.fullmatch('[a-z_][a-z0-9_]*',column) for column in columns)
-            digest=sql('SELECT SHA2(JSON_ARRAY('+','.join('HEX(CAST(`'+column+'` AS BINARY))' for column in columns)+'),256) FROM `'+table+'`'+((" WHERE namespace NOT IN ('BATCH_STAGE','TASK_NUMBER_SEQUENCE','DETECTION_UPLOAD_METADATA','OSS_KEY_ALIAS')" if BATCH_STAGES else " WHERE namespace NOT IN ('TASK_STAGE','DETECTION_UPLOAD_METADATA','OSS_KEY_ALIAS')" if OWNER_LAYOUT else " WHERE namespace NOT IN ('TASK_STAGE','TASK_NUMBER_SEQUENCE')") if table=='runtime_state' else '')+' ORDER BY 1')
+            digest=sql('SELECT SHA2(JSON_ARRAY('+','.join('HEX(CAST(`'+column+'` AS BINARY))' for column in columns)+'),256) FROM `'+table+'`'+((" WHERE namespace NOT IN ('BATCH_STAGE','TASK_NUMBER_SEQUENCE','DETECTION_UPLOAD_METADATA','OSS_KEY_ALIAS','REPORT_SOURCE_RENUMBER')" if BATCH_STAGES else " WHERE namespace NOT IN ('TASK_STAGE','DETECTION_UPLOAD_METADATA','OSS_KEY_ALIAS')" if OWNER_LAYOUT else " WHERE namespace NOT IN ('TASK_STAGE','TASK_NUMBER_SEQUENCE')") if table=='runtime_state' else '')+' ORDER BY 1')
             result[table]=hashlib.sha256(digest.encode()).hexdigest()
         return result
     # A regular dedicated bridge is needed for host-network Maven to reach the
@@ -102,7 +102,7 @@ def main():
             assert current==plan['numbers']
             assert sql("SELECT COUNT(*) FROM detection_task WHERE (upload_number IS NOT NULL AND detection_number IS NOT NULL AND SUBSTRING_INDEX(upload_number,'-',-1)<>SUBSTRING_INDEX(detection_number,'-',-1)) OR (verification_number IS NOT NULL AND verification_number<>CONCAT('JY',SUBSTRING(detection_number,3)))")=='0'
             assert sql("SELECT COUNT(*) FROM runtime_state WHERE namespace='BATCH_STAGE' AND scope_key='JY-161' AND current_ref='JC-161' AND payload_json->>'$.uploadNumber'='SC-161'")=='1'
-            stable_sql="SELECT namespace,owner_id,scope_key,revision,counter_value,SHA2(payload_json,256) FROM runtime_state WHERE namespace IN ('BATCH_STAGE','TASK_STAGE','TASK_NUMBER_SEQUENCE','DETECTION_UPLOAD_METADATA','OSS_KEY_ALIAS') ORDER BY namespace,owner_id,scope_key"
+            stable_sql="SELECT namespace,owner_id,scope_key,revision,counter_value,SHA2(payload_json,256) FROM runtime_state WHERE namespace IN ('BATCH_STAGE','TASK_STAGE','TASK_NUMBER_SEQUENCE','DETECTION_UPLOAD_METADATA','OSS_KEY_ALIAS','REPORT_SOURCE_RENUMBER') ORDER BY namespace,owner_id,scope_key"
             stable=sql(stable_sql)
             version_sql='SELECT id,version,updated_at FROM detection_task ORDER BY id'
             versions=sql(version_sql)

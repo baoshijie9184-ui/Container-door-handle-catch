@@ -65,6 +65,22 @@ class TaskStageMySqlTest {
   assertThatThrownBy(()->db.update("UPDATE runtime_state SET payload_json=JSON_OBJECT() WHERE namespace='BATCH_STAGE' AND scope_key=?",first)).isInstanceOf(Exception.class);
   assertThatThrownBy(()->db.update("DELETE FROM runtime_state WHERE namespace='BATCH_STAGE' AND scope_key=?",review)).isInstanceOf(Exception.class);
  }
+ @Test void openReportMigrationEvidenceOnlyReversesTheExactPresentationChanges() throws Exception {
+  var evidence=db.queryForList("SELECT scope_key,payload_json FROM runtime_state WHERE namespace='REPORT_SOURCE_RENUMBER'");
+  assertThat(evidence).isNotEmpty();
+  for(var row:evidence){
+   var t=mapper.selectOne(new com.baomidou.mybatisplus.core.conditions.query.QueryWrapper<DetectionTask>().eq("task_id",row.get("scope_key")));
+   var delta=json.readTree(row.get("payload_json").toString());
+   var previous=QualityReportService.beforeRenumbering(t,delta);
+   assertThat(previous).isNotNull();
+   assertThat(previous.getVersion()).isEqualTo(delta.path("before").path("version").asLong());
+   assertThat(previous.getTaskId()).isEqualTo(t.getTaskId());
+   t.setReviewConclusion("CHANGED_BUSINESS_FACT");
+   assertThat(QualityReportService.beforeRenumbering(t,delta).getReviewConclusion()).isEqualTo("CHANGED_BUSINESS_FACT");
+   t.setVersion(t.getVersion()+1);
+   assertThat(QualityReportService.beforeRenumbering(t,delta)).isNull();
+  }
+ }
  @Test void separateWorkOrdersForTheSameUploadGetDistinctRunsWithTheSameSuffix() {
   var source=task();var a=task();var b=task();
   tx.execute(s->{ledger.upload(source);ledger.linkUpload(a,source.getTaskId());ledger.detection(a);

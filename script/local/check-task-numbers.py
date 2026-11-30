@@ -16,6 +16,8 @@ flow.FRONTEND=('task-numbers','task-board-stages','task-board-navigation','trace
 if OWNER_LAYOUT or BATCH_STAGES:
  flow.TESTS+=',UploadFoldersTest,DetectionTaskUploadTest,OssPreviewAuthorizationServiceTest,OssPreviewFailureTest'
  flow.FRONTEND+=('image-folder-label',)
+if BATCH_STAGES:
+ flow.TESTS+=',QualityReportApprovalPagingTest,QualityReportControllerTest'
 if INDEPENDENT or OWNER_LAYOUT or BATCH_STAGES:
  flow.TESTS+=',DetectionAssignmentApiImplTest,DetectionTaskQualityTest,ReviewAnnotationsTest,DetectionClaimCandidatesTest'
 def prepare():

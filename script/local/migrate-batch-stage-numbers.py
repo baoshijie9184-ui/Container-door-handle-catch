@@ -135,7 +135,16 @@ def prepare():
     statements=[(ROOT/'sql/mysql/compact/020-batch-stage-numbers.sql').read_text(),
         'DROP TEMPORARY TABLE IF EXISTS layout_guard;','CREATE TEMPORARY TABLE layout_guard(ok TINYINT NOT NULL CHECK(ok=1));',
         'START TRANSACTION;',f"INSERT INTO layout_guard SELECT COUNT(*)={len(stages)} FROM runtime_state WHERE namespace='TASK_STAGE';"]
+    open_reports=set(sql("SELECT DISTINCT task_id FROM quality_report WHERE status IN ('DRAFT','SUBMITTED')").splitlines())
     identities={};changed=0;file_rows=0
+    def report_projection(changes):
+        fields=[]
+        for column in changes:
+            if column.endswith('_number'):continue  # the entity excludes public references from signed JSON
+            words=column.split('_');name=words[0]+''.join(w.title() for w in words[1:])
+            value="CAST(review_annotations_json AS CHAR CHARACTER SET utf8mb4)" if column=='review_annotations_json' else column
+            fields.extend(["'"+name+"'",value])
+        return "JSON_OBJECT("+','.join(fields)+")"
     for row in rows:
         obj=row['review_annotations_json']
         if obj and (row['source_oss_prefix'] or '').startswith('CDHC/'):hashes=layout.edition_keys(row,paths)
@@ -148,7 +157,16 @@ def prepare():
             changed+=1
             if any(k.endswith(('_key','_prefix')) for k in changes):file_rows+=1
             changes['version']=(version,version+1);version+=1
-            statements+=layout.checked_update('detection_task','id='+str(row['id']),changes,{'review_annotations_json'},('updated_at=updated_at',))
+            if row['task_id'] in open_reports:
+                projection=report_projection(changes);key=hexstr(row['task_id'])
+                statements.append("INSERT INTO runtime_state(namespace,owner_id,scope_key,payload_json) "+
+                    f"SELECT 'REPORT_SOURCE_RENUMBER',0,{key},JSON_OBJECT('before',{projection}) FROM detection_task "+
+                    f"WHERE id={row['id']} AND version={row['version']} ON DUPLICATE KEY UPDATE owner_id=owner_id;")
+            statements+=layout.checked_update('detection_task' ,'id='+str(row['id']),changes,{'review_annotations_json'},('updated_at=updated_at',))
+            if row['task_id'] in open_reports:
+                where=f"namespace='REPORT_SOURCE_RENUMBER' AND owner_id=0 AND scope_key={key}"
+                statements.append(f"UPDATE runtime_state SET payload_json=JSON_SET(payload_json,'$.after',(SELECT {projection} FROM detection_task WHERE id={row['id']})) WHERE {where} AND JSON_EXTRACT(payload_json,'$.after') IS NULL;")
+                statements.append(f"INSERT INTO layout_guard SELECT COUNT(*)=1 FROM runtime_state WHERE {where} AND payload_json->>'$.before.version'={row['version']} AND payload_json->>'$.after.version'={version};")
         identities[row['id']]=(hashes,version)
     for n,s in stages.items():
         orig=json.loads(s['doc'])
