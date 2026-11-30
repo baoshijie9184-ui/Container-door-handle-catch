@@ -49,7 +49,8 @@ def configure(root, env):
         write('ingresses', name, value)
     ingress('mcp-fetch', 'mcp-runner.dns', '/mcp/fetch')
     defaults = {'openai': 'https://api.openai.com/v1', 'deepseek': 'https://api.deepseek.com',
-                'dashscope': 'https://dashscope.aliyuncs.com/compatible-mode/v1'}
+                'dashscope': 'https://dashscope.aliyuncs.com/compatible-mode/v1',
+                'gemini': 'https://generativelanguage.googleapis.com'}
     proxy = env.get('AI_GATEWAY_MODEL_PROXY_URL', '')
     proxy_address = None
     if proxy:

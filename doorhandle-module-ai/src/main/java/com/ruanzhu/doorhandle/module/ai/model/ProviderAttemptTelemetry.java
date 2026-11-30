@@ -1,11 +1,11 @@
 package com.ruanzhu.doorhandle.module.ai.model;
 
+import com.ruanzhu.doorhandle.module.ai.config.AgentModelProperties;
 import io.agentscope.core.model.ChatUsage;
 import io.micrometer.core.instrument.Metrics;
 import io.opentelemetry.api.GlobalOpenTelemetry;
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.StatusCode;
-import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /** 每个实际供应商尝试单独成 span，备用模型不冒充主模型；不参与额度/审计的正确性路径。 */
@@ -15,7 +15,7 @@ final class ProviderAttemptTelemetry {
     private final AtomicBoolean ended=new AtomicBoolean();
     private ProviderAttemptTelemetry(Span span,String provider){this.span=span;this.provider=provider;}
     static ProviderAttemptTelemetry start(String id,String provider,io.agentscope.core.model.Model model){
-        String safe=provider!=null&&Set.of("openai","dashscope","deepseek").contains(provider)?provider:"other";
+        String safe=provider!=null&&AgentModelProperties.PROVIDERS.contains(provider)?provider:"other";
         try {
             return new ProviderAttemptTelemetry(GlobalOpenTelemetry.getTracer("doorhandle.model")
                     .spanBuilder("provider.attempt").setAttribute("gen_ai.operation.name","chat")

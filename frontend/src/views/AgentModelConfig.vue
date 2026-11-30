@@ -68,27 +68,27 @@ import ResourceChangeHistory from '@/components/ResourceChangeHistory.vue'
 import { useResourceChanges } from '@/composables/useResourceChanges'
 import { useUserStore } from '@/stores/user'
 const user=useUserStore()
-const providers={dashscope:'百炼',deepseek:'DeepSeek 直连',openai:'灵算 Responses'}
+const providers={dashscope:'百炼',deepseek:'DeepSeek 直连',openai:'灵算 Responses',gemini:'Google Gemini'}
 function modelProviderLabel(id){const prefix=typeof id==='string'?id.split(':',1)[0]:'';return prefix==='openai-official'?providers.openai:providers[prefix]||'接入类型未识别'}
 const statuses={DRAFT:'待校验',VALIDATED:'已校验，待发布',PUBLISHED:'已发布',RETIRED:'历史版本'}
 const memoryStates={ENVIRONMENT:'沿用部署配置',PENDING:'应用中，需核对',APPLIED:'已应用'}
 const probeStates={PASSED:'格式兼容通过',FAILED:'未通过，不自动重试',STARTED:'结果待核对，不自动重试'}
 const versions=ref([]),activeRevision=ref(0),selectedRevision=ref(0),editor=ref(null),baseRevision=ref(0)
 const available=ref(false)
-const keys=ref({dashscope:'',deepseek:'',openai:''}),busy=ref(false),error=ref(''),notice=ref('')
+const keys=ref({dashscope:'',deepseek:'',openai:'',gemini:''}),busy=ref(false),error=ref(''),notice=ref('')
 const newProvider=ref('dashscope'),newModel=ref(''),fallbackToAdd=ref('')
 const editorBaseline=ref('')
 const active=computed(()=>versions.value.find(v=>v.revision===activeRevision.value))
 const selected=computed(()=>versions.value.find(v=>v.revision===selectedRevision.value))
 const enabled=computed(()=>editor.value?.models.filter(m=>m.enabled)||[])
-const memoryCandidates=computed(()=>enabled.value.filter(m=>!m.id.startsWith('openai-official:')))
+const memoryCandidates=computed(()=>enabled.value.filter(m=>m.id.startsWith('dashscope:')||m.id.startsWith('deepseek:')))
 const availableFallbacks=computed(()=>enabled.value.filter(m=>!editor.value.fallbackModels.includes(m.id)))
 const draftDirty=computed(()=>!!editor.value&&(JSON.stringify(editor.value)!==editorBaseline.value||Object.values(keys.value).some(Boolean)||!!newModel.value.trim()))
 const {changed:modelChanged}=useResourceChanges({resourceType:'LLM_CONFIGURATION',domains:['MODEL_CONFIG'],isEditing:()=>busy.value||draftDirty.value,refresh})
 async function refreshModelLatest(){if(busy.value)return;await refresh();if(available.value)modelChanged.value=false}
 // Only in-memory request receipts; never store credentials in browser storage.
 const pending=new Map()
-function clearKeys(){keys.value={dashscope:'',deepseek:'',openai:''}}
+function clearKeys(){keys.value={dashscope:'',deepseek:'',openai:'',gemini:''}}
 async function command(path,payload){if(!available.value)throw Error('模型配置尚未核对');const bytes=new TextEncoder().encode(JSON.stringify([path,payload]));const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),n=>n.toString(16).padStart(2,'0')).join('');if(!pending.has(hash))pending.set(hash,crypto.randomUUID());return (await request.post('/api/agent/model-config'+path,{...payload,requestId:pending.get(hash)},{headers:{'X-Model-Action':'update'},timeout:25000})).data}
 async function readVersions(){try{const data=readModelConfiguration((await request.get('/api/agent/model-config')).data);versions.value=data.versions;activeRevision.value=data.activeRevision;if(!selectedRevision.value||!versions.value.some(v=>v.revision===selectedRevision.value))selectedRevision.value=data.activeRevision;available.value=true}catch(error){available.value=false;clearKeys();throw error}}
 async function refresh(){if(busy.value)return;busy.value=true;error.value='';notice.value='';try{await readVersions();if(!editor.value&&!editorBaseline.value)loadActiveEditor();notice.value='已核对服务器配置状态，未重复提交操作'}catch(e){error.value=e.response?.data?.message||'模型管理暂不可用，请核对主管权限、服务开关及前后端版本'}finally{busy.value=false}}

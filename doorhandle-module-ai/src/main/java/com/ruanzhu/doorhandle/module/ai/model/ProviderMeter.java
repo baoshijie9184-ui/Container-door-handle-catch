@@ -35,7 +35,7 @@ final class ProviderMeter {
     }
     static String unit(String provider) {
         return switch(provider) {
-            case "openai" -> "USD";
+            case "openai", "gemini" -> "USD";
             case "deepseek" -> "CNY";
             case "dashscope" -> "TOKEN";
             default -> throw new BusinessException(400,"未知厂家");

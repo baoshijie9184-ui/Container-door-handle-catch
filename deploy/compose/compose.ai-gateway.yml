@@ -30,6 +30,7 @@ services:
     environment:
       AGENT_MCP_GATEWAY_KEY: ${AGENT_MCP_GATEWAY_KEY:?Set a private gateway key}
       OPENAI_BASE_URL: ${AGENT_RESPONSES_BASE_URL:-https://api.openai.com/v1}
+      GEMINI_BASE_URL: ${GEMINI_BASE_URL:-https://generativelanguage.googleapis.com}
       DEEPSEEK_BASE_URL: ${DEEPSEEK_BASE_URL:-https://api.deepseek.com}
       DASHSCOPE_BASE_URL: ${DASHSCOPE_BASE_URL:-https://dashscope.aliyuncs.com/compatible-mode/v1}
       MCP_SERVER_PUBLIC_IPS: ${MCP_SERVER_PUBLIC_IPS:?Set the server public addresses}

@@ -31,7 +31,7 @@ public class AiCollaborationHistory {
             Map.entry("defaultModel","默认模型"),Map.entry("fallbackModels","备用模型顺序"),Map.entry("fallbackEnabled","备用模型开关"),
             Map.entry("timeoutMs","请求超时毫秒"),Map.entry("firstTokenTimeoutMs","首个响应超时毫秒"),Map.entry("maxOutputTokens","最大输出Tokens"),
             Map.entry("memoryModel","记忆提炼模型"),Map.entry("activeRevision","生效配置编号"),Map.entry("probeStatus","JSON格式检查状态"),
-            Map.entry("dashscopeCredential","DashScope连接凭据"),Map.entry("deepseekCredential","DeepSeek连接凭据"),Map.entry("openaiCredential","OpenAI连接凭据"),
+            Map.entry("geminiCredential","Gemini连接凭据"),Map.entry("dashscopeCredential","DashScope连接凭据"),Map.entry("deepseekCredential","DeepSeek连接凭据"),Map.entry("openaiCredential","OpenAI连接凭据"),
             Map.entry("totalTokens","登记总额度"),Map.entry("warningPercent","提醒阈值百分比"),Map.entry("expiresAt","免费额度到期时间"),Map.entry("freeOnly","仅使用免费额度"),
             Map.entry("ownerUserId","申请账号ID"),Map.entry("ownerUsername","申请时账号"),Map.entry("requestedTokens","申请额度"),
             Map.entry("reasonDigest","申请说明摘要"),Map.entry("decisionReasonDigest","审批说明摘要"),Map.entry("deciderUserId","处理账号ID"),

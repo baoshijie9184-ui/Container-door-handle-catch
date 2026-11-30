@@ -81,6 +81,11 @@ def test_standalone_routes_preserve_protocols_and_do_not_store_provider_keys(tmp
     config.configure(tmp_path, env)
     registry = yaml.safe_load((tmp_path/'mcpbridges/default.yaml').read_text())
     assert any(value['name']=='openai' and value['domain']=='custom.example' for value in registry['spec']['registries'])
+    assert any(value['name']=='gemini' and value['domain']=='generativelanguage.googleapis.com'
+               for value in registry['spec']['registries'])
+    gemini = yaml.safe_load((tmp_path/'ingresses/llm-gemini.yaml').read_text())
+    assert gemini['metadata']['annotations']['higress.io/upstream-vhost']=='generativelanguage.googleapis.com'
+    assert gemini['spec']['rules'][0]['http']['paths'][0]['path']=='/llm/gemini(/|$)(.*)'
     route = yaml.safe_load((tmp_path/'ingresses/llm-openai.yaml').read_text())
     assert route['metadata']['annotations']['higress.io/rewrite-target'] == '/$2'
     content = '\n'.join(path.read_text() for path in tmp_path.rglob('*.yaml'))

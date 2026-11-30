@@ -428,6 +428,11 @@ agentscope:
       base-url: ${DASHSCOPE_BASE_URL:https://dashscope.aliyuncs.com/compatible-mode/v1}
       model: ${DASHSCOPE_MODEL:qwen-plus}
       additional-models: ${DASHSCOPE_ADDITIONAL_MODELS:}
+    gemini:
+      api-key: ${GEMINI_API_KEY:}
+      base-url: ${GEMINI_BASE_URL:https://generativelanguage.googleapis.com}
+      model: ${GEMINI_MODEL:gemini-3.5-flash-lite}
+      additional-models: ${GEMINI_ADDITIONAL_MODELS:}
     deepseek:
       api-key: ${DEEPSEEK_API_KEY:}
       base-url: ${DEEPSEEK_BASE_URL:https://api.deepseek.com}
@@ -457,6 +462,8 @@ logging:
     org.springframework.security: ${LOG_LEVEL_SECURITY:INFO}
     org.springframework.web: ${LOG_LEVEL_WEB:INFO}
     org.springframework.jdbc: ${LOG_LEVEL_JDBC:INFO}
+    # Gemini's SDK logs full provider exceptions; provider-attempt traces carry the redacted outcome.
+    io.agentscope.extensions.model.gemini.GeminiChatModel: "OFF"
     io.opentelemetry.exporter: "OFF"
     io.opentelemetry.sdk.trace.export: "OFF"
   charset:

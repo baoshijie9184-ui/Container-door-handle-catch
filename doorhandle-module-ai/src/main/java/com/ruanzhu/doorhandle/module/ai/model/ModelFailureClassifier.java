@@ -45,6 +45,7 @@ final class ModelFailureClassifier {
         for (Throwable cause = error; cause != null && seen.add(cause); cause = cause.getCause()) {
             Integer status = cause instanceof ModelHttpException http ? http.getStatusCode()
                     : cause instanceof HttpTransportException http ? http.getStatusCode()
+                    : cause instanceof com.google.genai.errors.ApiException google ? google.code()
                     : cause instanceof OpenAIServiceException http ? http.statusCode() : null;
             if (status != null) return status;
         }

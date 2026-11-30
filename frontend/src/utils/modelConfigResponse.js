@@ -19,6 +19,7 @@ export function readModelConfiguration(value) {
         || !['timeoutMs', 'firstTokenTimeoutMs', 'maxOutputTokens'].every(field => Number.isSafeInteger(document[field]) && document[field] > 0)
         || !['DRAFT', 'VALIDATED', 'PUBLISHED', 'RETIRED'].includes(version.status)
         || !['dashscope', 'deepseek', 'openai'].every(provider => typeof version.credentials[provider] === 'boolean')
+        || ('gemini' in version.credentials && typeof version.credentials.gemini !== 'boolean')
         || version.jsonProbes != null && !Array.isArray(version.jsonProbes)) throw unavailable()
     revisions.add(version.revision)
   }

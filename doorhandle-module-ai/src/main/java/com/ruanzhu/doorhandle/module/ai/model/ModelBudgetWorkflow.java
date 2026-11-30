@@ -39,7 +39,7 @@ final class ModelBudgetWorkflow {
     }
     static void model(String id) {
         // openai-official is the actual ID produced by AgentModelService; openai is retained for old registrations.
-        if (id == null || !id.matches("(dashscope|deepseek|openai|openai-official):[A-Za-z0-9._/-]{1,140}"))
+        if (id == null || !id.matches("(dashscope|deepseek|openai|openai-official|gemini):[A-Za-z0-9._/-]{1,140}"))
             throw new IllegalArgumentException("Invalid model quota identity");
     }
     private static void text(String value, int limit) {

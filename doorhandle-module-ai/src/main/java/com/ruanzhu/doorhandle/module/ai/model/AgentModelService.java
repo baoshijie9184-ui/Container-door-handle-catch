@@ -5,6 +5,9 @@ import com.ruanzhu.doorhandle.module.ai.config.AgentScopeProperties;
 import io.agentscope.core.model.*;
 import io.agentscope.core.model.transport.ProxyConfig;
 import io.agentscope.extensions.model.openai.OpenAIChatModel;
+import io.agentscope.extensions.model.gemini.GeminiChatModel;
+import com.google.genai.types.HttpOptions;
+import com.google.genai.types.HttpRetryOptions;
 import io.agentscope.extensions.model.openaiofficial.OpenAIResponsesIoBridge;
 import io.github.resilience4j.bulkhead.Bulkhead;
 import java.net.URI;
@@ -208,6 +211,18 @@ public class AgentModelService implements AutoCloseable {
                             .maxTokens(connections.getMaxOutputTokens()).executionConfig(execution)
                             .additionalBodyParam("store", connections.isStore()).build());
         }
+        if (entry.provider().equals("gemini")) {
+            var builder = GeminiChatModel.builder().apiKey(config.getApiKey()).vertexAI(false)
+                    .modelName(entry.model()).baseUrl(baseUrl).streamEnabled(true).defaultOptions(options)
+                    .formatter(new GeminiHistoryFormatter())
+                    .httpOptions(HttpOptions.builder().apiVersion("v1beta")
+                            .timeout(Math.toIntExact(connections.getTimeout().toMillis()))
+                            .retryOptions(HttpRetryOptions.builder().attempts(1)).build());
+            if (proxy() != null) builder.proxy(proxy());
+            var client = builder.build();
+            ownedResources.add(client::close);
+            return client;
+        }
         if (entry.provider().equals("dashscope") && base.getPath().contains("compatible-mode")) {
             // Qwen 混合思考模型在非思考模式下兼容强制工具选择及非流式摘要调用。
             if (entry.model().startsWith("qwen3.")) options = GenerateOptions.builder()
@@ -231,7 +246,7 @@ public class AgentModelService implements AutoCloseable {
                 || gateway.getUserInfo() != null || gateway.getQuery() != null || gateway.getFragment() != null
                 || !(gateway.getPath().isEmpty() || gateway.getPath().equals("/")))
             throw new IllegalArgumentException("AI 网关地址格式不正确");
-        if (!List.of("openai", "deepseek", "dashscope").contains(provider)) throw new IllegalArgumentException("未知模型供应商");
+        if (!AgentModelProperties.PROVIDERS.contains(provider)) throw new IllegalArgumentException("未知模型供应商");
         return gateway.toString().replaceAll("/$", "") + "/llm/" + provider + original.getRawPath();
     }
     private AgentModelProperties.Connection connection(String provider) {
@@ -239,6 +254,7 @@ public class AgentModelService implements AutoCloseable {
             case "dashscope" -> connections.getDashscope();
             case "deepseek" -> connections.getDeepseek();
             case "openai" -> connections.getOpenai();
+            case "gemini" -> connections.getGemini();
             default -> throw new IllegalArgumentException("未知模型供应商");
         };
     }
@@ -257,6 +273,8 @@ public class AgentModelService implements AutoCloseable {
                 connections.getDashscope().getBaseUrl().contains("compatible-mode") ? "CHAT_COMPLETIONS" : "DASHSCOPE");
         register(result, "deepseek", "deepseek:", connections.getDeepseek(), "CHAT_COMPLETIONS");
         register(result, "openai", "openai-official:", connections.getOpenai(), "RESPONSES");
+        if (hasKey(connections.getGemini()))
+            register(result, "gemini", "gemini:", connections.getGemini(), "GENERATE_CONTENT");
         return List.copyOf(result);
     }
     private void register(List<ModelInfo> result, String provider, String prefix,

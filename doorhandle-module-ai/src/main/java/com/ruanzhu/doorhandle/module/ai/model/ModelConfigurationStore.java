@@ -1,5 +1,6 @@
 package com.ruanzhu.doorhandle.module.ai.model;
 
+import com.ruanzhu.doorhandle.module.ai.config.AgentModelProperties;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ruanzhu.doorhandle.framework.persistence.JdbcTransactions;
@@ -15,7 +16,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 
@@ -280,7 +280,7 @@ final class ModelConfigurationStore {
     }
 
     private static void credential(String provider, String fingerprint) {
-        if (provider == null || !Set.of("dashscope", "deepseek", "openai").contains(provider)
+        if (provider == null || !AgentModelProperties.PROVIDERS.contains(provider)
                 || fingerprint == null || !fingerprint.matches("[a-f0-9]{64}"))
             throw new IllegalArgumentException("Invalid credential revocation identity");
     }

@@ -112,8 +112,8 @@ const saving=ref(false),formError=ref(''),draft=ref({}),pending=ref(null)
 const titles={NATIVE_POOL:'登记厂家额度',NATIVE_RATE:'设置模型单价'}
 const statusLabels={NATIVE_RELEASE:'已释放',NATIVE_SETTLE:'已结算',IN_PROGRESS:'进行中',NEEDS_REVIEW:'待核对'}
 const priceFields=[{key:'input',label:'未缓存输入单价'},{key:'cached',label:'缓存输入单价'},{key:'output',label:'输出单价'}]
-const names={openai:'OpenAI',dashscope:'阿里云百炼',deepseek:'DeepSeek'}
-const units={openai:'USD',dashscope:'TOKEN',deepseek:'CNY'}
+const names={openai:'OpenAI',dashscope:'阿里云百炼',deepseek:'DeepSeek',gemini:'Google Gemini'}
+const units={openai:'USD',dashscope:'TOKEN',deepseek:'CNY',gemini:'USD'}
 const scope=useAccountOperationScope(()=>{view.value=null;visible.value=false;reviewDialog.value=false;reviewRow.value=null;employee.value=null;selectedName.value='';employees.value=[];dialog.value=false;target.value=null;pending.value=null;error.value='';formError.value='';saving.value=false;emit('active',false)})
 const read=scope.channel(),staffRead=scope.channel()
 const employeeName=computed(()=>employee.value ? selectedName.value||String(employee.value) : '我自己')
