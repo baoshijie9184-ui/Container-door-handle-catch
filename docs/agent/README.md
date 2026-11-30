@@ -54,4 +54,4 @@
 
 使用数据库管理模型的部署，先执行 `sql/mysql/compact/021-gemini-model-provider.sql`，再由主管通过模型配置发布备用列表。运行中的请求沿用已选版本。内网网关的访问日志可按 `llm-gemini` 路由核对状态，Agent 运行事件记录实际尝试的模型及结果。
 
-LLM 模型管理将 Hydrogen、3.5 Flash-Lite 和 3.1 Flash-Lite 显示为全员共享的免费层型号。已启用的人员账号直接选用，新增人员自动适用。站内保留实际 token 用量和工具权限，Google 项目的计费层级与限流以供应商为准。选择共享型号时，故障切换也只会尝试已登记的共享型号。[Google 免费层与标准价格](https://aistudio.google.com/docs/pricing)
+LLM 模型管理将 Hydrogen、3.5 Flash-Lite 和 3.1 Flash-Lite 显示为全员共享的免费层型号。已启用的人员账号直接选用，新增人员自动适用。站内保留实际 token 用量和工具权限，Google 项目的计费层级与限流以供应商为准。选择共享型号时，故障切换也只会尝试已登记的共享型号。内网配置依次尝试 3.5 Flash-Lite、3.1 Flash-Lite、Hydrogen，跳过本次已经尝试的型号。[Google 免费层与标准价格](https://aistudio.google.com/docs/pricing)
