@@ -43,14 +43,15 @@ def local_sql(statement):
         'mysql', 'doorhandle_compact_candidate_340e254220',statement],text=True).strip()
 
 
-def stage_records(sql=local_sql):
-    rows = sql(LEDGER_SQL).splitlines()
+def stage_records(sql=local_sql, namespace='BATCH_STAGE'):
+    if namespace not in ('TASK_STAGE','BATCH_STAGE'): raise ValueError('Invalid stage ledger')
+    rows = sql(LEDGER_SQL.replace("'TASK_STAGE'","'"+namespace+"'")).splitlines()
     records = {record['number']: record for record in map(json.loads, rows)}
     if not records or len(rows) != len(records):
         raise ValueError('Stage ledger is empty or ambiguous')
     result = {}
     for number, record in records.items():
-        if not re.fullmatch(r'(SC|JC|JY)-[0-9]{3,}', number):
+        if not re.fullmatch(r'(?:SC|(?:JC|JY)(?:-R(?!1-)[1-9][0-9]{0,5})?)-[0-9]{3,}', number):
             raise ValueError('Invalid stage number')
         stage = number[:2]
         chain = [number]

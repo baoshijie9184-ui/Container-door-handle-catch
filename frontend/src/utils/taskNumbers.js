@@ -1,7 +1,12 @@
 export function normalizedTaskNumber(value) {
-  if(typeof value!=='string'||!/^(SC|JC|JY)-\d{1,19}$/i.test(value.trim()))return ''
-  const id=BigInt(value.trim().slice(3))
-  return id>0n&&id<=9223372036854775807n?value.trim().slice(0,2).toUpperCase()+'-'+String(id).padStart(3,'0'):''
+  if (typeof value !== 'string') return ''
+  const match = /^(SC|JC|JY)(?:-R([1-9][0-9]{0,5}))?-([0-9]{1,19})$/i.exec(value.trim())
+  if (!match) return ''
+  const stage = match[1].toUpperCase(), round = match[2]
+  if (round && (stage === 'SC' || round === '1')) return ''
+  const id = BigInt(match[3])
+  if (id <= 0n || id > 9223372036854775807n) return ''
+  return stage + (round ? '-R' + round : '') + '-' + String(id).padStart(3,'0')
 }
 
 // One batch per render pass, bounded and scoped to the authenticated account.

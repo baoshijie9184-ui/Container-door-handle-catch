@@ -1,17 +1,35 @@
 package com.ruanzhu.doorhandle.contracts.agent;
 
 import java.util.Locale;
-/** Public business references. Canonical storage keys never change. */
+import java.util.regex.Pattern;
+
+/** A batch retains its numeric suffix throughout upload, detection and human verification. */
 public final class TaskNumbers {
+    private static final Pattern NUMBER=Pattern.compile("(SC|JC|JY)(?:-R([1-9][0-9]{0,5}))?-([0-9]{1,19})", Pattern.CASE_INSENSITIVE);
     private TaskNumbers() {}
+
     public static String format(String stage,long sequence) {
-        if(!stage.matches("SC|JC|JY")||sequence<=0)throw new IllegalArgumentException("Invalid business number");
+        if (!stage.matches("SC|JC|JY") || sequence<=0) throw new IllegalArgumentException("Invalid business number");
         return stage+"-"+String.format(Locale.ROOT,"%03d",sequence);
     }
     public static String normalize(String value) {
-        if(value==null||!value.strip().matches("(?i)(SC|JC|JY)-[0-9]{1,19}"))return null;
-        String text=value.strip().toUpperCase(Locale.ROOT);
-        try {return format(text.substring(0,2),Long.parseLong(text.substring(3)));}
-        catch(IllegalArgumentException invalid){return null;}
+        if (value==null) return null;
+        var m=NUMBER.matcher(value.strip());
+        if (!m.matches()) return null;
+        String stage=m.group(1).toUpperCase(Locale.ROOT),round=m.group(2);
+        if (round!=null && ("SC".equals(stage)||"1".equals(round))) return null;
+        try {
+            String simple=format(stage,Long.parseLong(m.group(3)));
+            return round==null?simple:stage+"-R"+round+simple.substring(2);
+        } catch (IllegalArgumentException invalid) {return null;}
+    }
+    public static String suffix(String number) {
+        String normalized=normalize(number);
+        if (normalized==null) throw new IllegalArgumentException("Invalid batch reference");
+        return normalized.substring(normalized.lastIndexOf('-')+1);
+    }
+    public static String detection(String batch,long round) {
+        if (round<1 || round>999999) throw new IllegalArgumentException("Invalid detection round");
+        return "JC"+(round==1?"":"-R"+round)+"-"+suffix(batch);
     }
 }

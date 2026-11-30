@@ -14,7 +14,7 @@ import java.util.*;
 @Service
 @Transactional(rollbackFor=Exception.class)
 public class TaskStageLedger {
-    public static final String NS="TASK_STAGE";
+    public static final String NS="BATCH_STAGE";
     private final JdbcTemplate db;
     private final ObjectMapper json;
     private final TaskNumberSequence sequence;
@@ -25,12 +25,11 @@ public class TaskStageLedger {
         ObjectNode node=json.valueToTree(task);
         return node.put("uploadNumber",task.getUploadNumber()).put("detectionNumber",task.getDetectionNumber()).put("verificationNumber",task.getVerificationNumber());
     }
-    private String open(DetectionTask task,String prefix,String parent){
-        String number="SC".equals(prefix) ? reserveUpload(task.getTaskId()) : sequence.next(prefix);
+    private String open(DetectionTask task,String prefix,String parent,String number){
         ObjectNode data=json.createObjectNode().put("schemaVersion",1).put("stage",prefix).put("taskId",task.getTaskId())
                 .put("uploadNumber",task.getUploadNumber()).put("detectionNumber",task.getDetectionNumber()).put("origin","BUSINESS_OPERATION");
         data.set("snapshot",snapshotNode(task));
-        db.update("INSERT INTO runtime_state(namespace,owner_id,scope_key,current_ref,state_code,payload_json,created_at,updated_at) VALUES('TASK_STAGE',?,?,?,'ACTIVE',?,UTC_TIMESTAMP(6),UTC_TIMESTAMP(6))",task.getId(),number,parent,data.toString());
+        db.update("INSERT INTO runtime_state(namespace,owner_id,scope_key,current_ref,state_code,payload_json,created_at,updated_at) VALUES('BATCH_STAGE',?,?,?,'ACTIVE',?,UTC_TIMESTAMP(6),UTC_TIMESTAMP(6))",task.getId(),number,parent,data.toString());
         return number;
     }
     /** A web upload or durable Agent transfer needs its final object key before the task row exists. */
@@ -55,20 +54,24 @@ public class TaskStageLedger {
 
     public void upload(DetectionTask task){
         if(task.getUploadNumber()!=null)return;
-        task.setUploadNumber(open(task,"SC",null));saveNumbers(task);capture(task);
+        task.setUploadNumber(open(task,"SC",null,reserveUpload(task.getTaskId())));saveNumbers(task);capture(task);
         db.update("DELETE FROM runtime_state WHERE namespace='OSS_UPLOAD_RESERVATION' AND owner_id=0 AND scope_key=? AND current_ref=?",
                 task.getTaskId(),task.getUploadNumber());
     }
     public void detection(DetectionTask task){
         if(task.getDetectionNumber()!=null)return;
-        task.setDetectionNumber(open(task,"JC",task.getUploadNumber()));saveNumbers(task);capture(task);
+        openDetection(task,task.getUploadNumber()!=null?task.getUploadNumber():sequence.next("JC"));
+    }
+    private void openDetection(DetectionTask task,String batch) {
+        task.setDetectionNumber(open(task,"JC",task.getUploadNumber(),sequence.detection(batch)));
+        saveNumbers(task);capture(task);
     }
     /** Bind the authenticated operator of this actual model run before its dispatch is committed. */
     public void recordDetector(DetectionTask task, long userId) {
         if (userId <= 0 || db.update("""
                 UPDATE runtime_state SET payload_json=JSON_SET(payload_json,'$.detectorUserId',CAST(? AS UNSIGNED)),
                     revision=revision+1,updated_at=UTC_TIMESTAMP(6)
-                WHERE namespace='TASK_STAGE' AND owner_id=? AND scope_key=? AND state_code='ACTIVE'
+                WHERE namespace='BATCH_STAGE' AND owner_id=? AND scope_key=? AND state_code='ACTIVE'
                 """, userId, task.getId(), task.getDetectionNumber()) != 1)
             throw new BusinessException(409, "本轮检测人登记失败，请刷新后重试");
     }
@@ -81,15 +84,16 @@ public class TaskStageLedger {
     public void verification(DetectionTask task){
         if(task.getVerificationNumber()!=null)return;
         if(task.getDetectionNumber()==null)throw new BusinessException(409,"缺少本轮检测编号");
-        task.setVerificationNumber(open(task,"JY",task.getDetectionNumber()));saveNumbers(task);capture(task);
+        task.setVerificationNumber(open(task,"JY",task.getDetectionNumber(),"JY"+task.getDetectionNumber().substring(2)));saveNumbers(task);capture(task);
     }
     /** Only a formal new run creates a new JC; delivery retries retain the same JC. */
     public void nextDetection(DetectionTask task){
         capture(task);
         for(String number:Arrays.asList(task.getDetectionNumber(),task.getVerificationNumber()))if(number!=null)
-            db.update("UPDATE runtime_state SET state_code='SEALED',updated_at=UTC_TIMESTAMP(6) WHERE namespace='TASK_STAGE' AND owner_id=? AND scope_key=? AND state_code='ACTIVE'",task.getId(),number);
+            db.update("UPDATE runtime_state SET state_code='SEALED',updated_at=UTC_TIMESTAMP(6) WHERE namespace='BATCH_STAGE' AND owner_id=? AND scope_key=? AND state_code='ACTIVE'",task.getId(),number);
+        String batch=task.getDetectionNumber()!=null?task.getDetectionNumber():task.getUploadNumber();
         task.setDetectionNumber(null);task.setVerificationNumber(null);saveNumbers(task);
-        detection(task);
+        if(batch==null)detection(task);else openDetection(task,batch);
     }
     private void saveNumbers(DetectionTask task){
         if(db.update("UPDATE detection_task SET upload_number=?,detection_number=?,verification_number=?,updated_at=updated_at WHERE id=?",task.getUploadNumber(),task.getDetectionNumber(),task.getVerificationNumber(),task.getId())!=1)
@@ -99,27 +103,27 @@ public class TaskStageLedger {
         for(String number:Arrays.asList(task.getUploadNumber(),task.getDetectionNumber(),task.getVerificationNumber())){
             if(number==null)continue;
             // SC is owned by the upload row; a downstream task never changes its source snapshot.
-            var rows=db.queryForList("SELECT payload_json FROM runtime_state WHERE namespace='TASK_STAGE' AND owner_id=? AND scope_key=? AND state_code='ACTIVE'",String.class,task.getId(),number);
+            var rows=db.queryForList("SELECT payload_json FROM runtime_state WHERE namespace='BATCH_STAGE' AND owner_id=? AND scope_key=? AND state_code='ACTIVE'",String.class,task.getId(),number);
             if(rows.isEmpty())continue;
             try {
                 ObjectNode data=(ObjectNode)json.readTree(rows.get(0));
                 data.put("uploadNumber",task.getUploadNumber()).put("detectionNumber",task.getDetectionNumber());
                 data.set("snapshot",snapshotNode(task));
-                db.update("UPDATE runtime_state SET payload_json=?,revision=revision+1,updated_at=UTC_TIMESTAMP(6) WHERE namespace='TASK_STAGE' AND owner_id=? AND scope_key=? AND state_code='ACTIVE'",data.toString(),task.getId(),number);
+                db.update("UPDATE runtime_state SET payload_json=?,revision=revision+1,updated_at=UTC_TIMESTAMP(6) WHERE namespace='BATCH_STAGE' AND owner_id=? AND scope_key=? AND state_code='ACTIVE'",data.toString(),task.getId(),number);
             }catch(java.io.IOException invalid){throw new IllegalStateException("Invalid task stage snapshot",invalid);}
         }
     }
     /** Caller must authorize the returned task before exposing a reference or snapshot. */
     public DetectionTask snapshot(String reference){
         String number=TaskNumbers.normalize(reference);if(number==null)return null;
-        var rows=db.queryForList("SELECT payload_json FROM runtime_state WHERE namespace='TASK_STAGE' AND scope_key=?",String.class,number);
+        var rows=db.queryForList("SELECT payload_json FROM runtime_state WHERE namespace='BATCH_STAGE' AND scope_key=?",String.class,number);
         if(rows.isEmpty())return null;
         try{return json.treeToValue(json.readTree(rows.get(0)).path("snapshot"),DetectionTask.class);}
         catch(java.io.IOException invalid){throw new IllegalStateException("Invalid task stage snapshot",invalid);}
     }
     /** Safe summary only; storage keys, original images and annotations remain behind their existing APIs. */
     public List<Stage> history(DetectionTask task){
-        return db.query("SELECT scope_key,state_code,payload_json,created_at FROM runtime_state WHERE namespace='TASK_STAGE' AND owner_id=? ORDER BY created_at,scope_key",(row,n)->{
+        return db.query("SELECT scope_key,state_code,payload_json,created_at FROM runtime_state WHERE namespace='BATCH_STAGE' AND owner_id=? ORDER BY created_at,scope_key",(row,n)->{
             try{
                 var data=json.readTree(row.getString(3));var snap=data.path("snapshot");var result=new LinkedHashMap<String,Object>();
                 for(String key:List.of("totalImages","processedImages","defectCount","reviewConclusion","reviewStatus","reviewer","reviewedAt","modelVersion","createdBy","assignedAt","assignee","finishedAt","flowStatus"))

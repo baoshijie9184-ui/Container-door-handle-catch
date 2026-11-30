@@ -16,12 +16,13 @@ import xml.etree.ElementTree as ET
 ROOT=Path(__file__).resolve().parents[2]
 INDEPENDENT='--independent-review' in sys.argv
 OWNER_LAYOUT='--oss-owner-layout' in sys.argv
-HERE=ROOT/('work/oss-owner-layout-8080' if OWNER_LAYOUT else 'work/independent-verification-8080' if INDEPENDENT else 'work/task-numbers-8080')
+BATCH_STAGES='--batch-stages' in sys.argv
+HERE=ROOT/('work/batch-stage-8080' if BATCH_STAGES else 'work/oss-owner-layout-8080' if OWNER_LAYOUT else 'work/independent-verification-8080' if INDEPENDENT else 'work/task-numbers-8080')
 SOURCE='doorhandle-lab-340e254220'
 SCHEMA='doorhandle_compact_candidate_340e254220'
 MIGRATION=ROOT/'sql/mysql/compact'/('019-independent-verification.sql' if INDEPENDENT else '018-task-stage-numbers.sql')
 
-if OWNER_LAYOUT:
+if OWNER_LAYOUT or BATCH_STAGES:
     MIGRATION=HERE/'private/migration.sql'
 
 def command(*args):return subprocess.check_output(args,cwd=ROOT,text=True).strip()
@@ -53,12 +54,12 @@ def main():
                 reviewed=sql("SELECT SHA2(JSON_ARRAY("+','.join('HEX(CAST(`'+c+'` AS BINARY))' for c in columns)+"),256) FROM detection_task WHERE review_status='REVIEWED' ORDER BY id")
                 result['concludedReviews']=hashlib.sha256(reviewed.encode()).hexdigest()
                 columns=[c for c in columns if c not in mutable]
-            if OWNER_LAYOUT and table=='detection_task':
+            if (OWNER_LAYOUT or BATCH_STAGES) and table=='detection_task':
                 mutable={'source_oss_prefix','result_oss_prefix','result_json_oss_key','original_image_keys_json',
                          'preview_image_keys_json','review_annotations_json','defect_evidence_json','statistics_json','image_folder_name','version'}
                 columns=[c for c in columns if c not in mutable]
             assert all(re.fullmatch('[a-z_][a-z0-9_]*',column) for column in columns)
-            digest=sql('SELECT SHA2(JSON_ARRAY('+','.join('HEX(CAST(`'+column+'` AS BINARY))' for column in columns)+'),256) FROM `'+table+'`'+((" WHERE namespace NOT IN ('TASK_STAGE','DETECTION_UPLOAD_METADATA','OSS_KEY_ALIAS')" if OWNER_LAYOUT else " WHERE namespace NOT IN ('TASK_STAGE','TASK_NUMBER_SEQUENCE')") if table=='runtime_state' else '')+' ORDER BY 1')
+            digest=sql('SELECT SHA2(JSON_ARRAY('+','.join('HEX(CAST(`'+column+'` AS BINARY))' for column in columns)+'),256) FROM `'+table+'`'+((" WHERE namespace NOT IN ('BATCH_STAGE','TASK_NUMBER_SEQUENCE','DETECTION_UPLOAD_METADATA','OSS_KEY_ALIAS')" if BATCH_STAGES else " WHERE namespace NOT IN ('TASK_STAGE','DETECTION_UPLOAD_METADATA','OSS_KEY_ALIAS')" if OWNER_LAYOUT else " WHERE namespace NOT IN ('TASK_STAGE','TASK_NUMBER_SEQUENCE')") if table=='runtime_state' else '')+' ORDER BY 1')
             result[table]=hashlib.sha256(digest.encode()).hexdigest()
         return result
     # A regular dedicated bridge is needed for host-network Maven to reach the
@@ -95,12 +96,22 @@ def main():
             stable=sql(stable_sql)
             version_sql='SELECT id,version,updated_at FROM detection_task ORDER BY id'
             versions=sql(version_sql)
+        if BATCH_STAGES:
+            plan=json.loads((HERE/'private/plan.json').read_text())
+            current=dict(line.split('\t') for line in sql("SELECT payload_json->>'$.previousNumber',scope_key FROM runtime_state WHERE namespace='BATCH_STAGE'").splitlines())
+            assert current==plan['numbers']
+            assert sql("SELECT COUNT(*) FROM detection_task WHERE (upload_number IS NOT NULL AND detection_number IS NOT NULL AND SUBSTRING_INDEX(upload_number,'-',-1)<>SUBSTRING_INDEX(detection_number,'-',-1)) OR (verification_number IS NOT NULL AND verification_number<>CONCAT('JY',SUBSTRING(detection_number,3)))")=='0'
+            assert sql("SELECT COUNT(*) FROM runtime_state WHERE namespace='BATCH_STAGE' AND scope_key='JY-161' AND current_ref='JC-161' AND payload_json->>'$.uploadNumber'='SC-161'")=='1'
+            stable_sql="SELECT namespace,owner_id,scope_key,revision,counter_value,SHA2(payload_json,256) FROM runtime_state WHERE namespace IN ('BATCH_STAGE','TASK_STAGE','TASK_NUMBER_SEQUENCE','DETECTION_UPLOAD_METADATA','OSS_KEY_ALIAS') ORDER BY namespace,owner_id,scope_key"
+            stable=sql(stable_sql)
+            version_sql='SELECT id,version,updated_at FROM detection_task ORDER BY id'
+            versions=sql(version_sql)
         numbers=sql('SELECT id,upload_number,detection_number,verification_number FROM detection_task ORDER BY id')
         sql(MIGRATION.read_text());assert facts()==before
         assert sql('SELECT id,upload_number,detection_number,verification_number FROM detection_task ORDER BY id')==numbers
-        if INDEPENDENT or OWNER_LAYOUT:
+        if INDEPENDENT or OWNER_LAYOUT or BATCH_STAGES:
             assert sql(stable_sql)==stable
-        if OWNER_LAYOUT:
+        if OWNER_LAYOUT or BATCH_STAGES:
             assert sql(version_sql)==versions
         password=secrets.token_hex(24)
         sql("CREATE USER 'profile_verify'@'%' IDENTIFIED BY '"+password+"'; GRANT ALL ON "+database+".* TO 'profile_verify'@'%';",'mysql')

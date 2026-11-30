@@ -45,7 +45,7 @@ async function main(){
   const results={revision,site:base}
   try{
     const supervisor=await login(browser,'SUPERVISOR'),employee=await login(browser,'INSPECTOR')
-    const id=db("SELECT t.task_id FROM detection_task t JOIN runtime_state j ON j.namespace='TASK_STAGE' AND j.scope_key=t.verification_number AND j.owner_id=t.id WHERE j.payload_json->>'$.returnedAssignment.userId'='28' AND t.created_by='DET-001' AND t.assignee IS NULL AND t.flow_status='PENDING_REVIEW' ORDER BY t.id LIMIT 1")
+    const id=db("SELECT t.task_id FROM detection_task t JOIN runtime_state j ON j.namespace='BATCH_STAGE' AND j.scope_key=t.verification_number AND j.owner_id=t.id WHERE j.payload_json->>'$.returnedAssignment.userId'='28' AND t.created_by='DET-001' AND t.assignee IS NULL AND t.flow_status='PENDING_REVIEW' ORDER BY t.id LIMIT 1")
     assert.match(id,/^[A-Za-z0-9_-]+$/)
     const endpoint='/api/detection/tasks/'+id
     const before=await get(supervisor,endpoint)
@@ -68,15 +68,15 @@ async function main(){
     results.assignment={task:before.detectionNumber,detector:'DET-001',alternative:'DET-074',rejection:denied.reason,version:after.version}
     const archived=await get(employee,'/api/detection/tasks/JY-161/trace')
     const history=archived.stageHistory.find(row=>row.number==='JY-161')
-    assert.equal(history.uploadNumber,'SC-296');assert.equal(history.detectionNumber,'JC-312')
+    assert.equal(history.uploadNumber,'SC-161');assert.equal(history.detectionNumber,'JC-161')
     const report=await get(employee,'/api/detection/reports/qr-7df277b9-c465-4931-81c3-301c5178c71e')
-    assert.equal(report.taskNumber,'JC-312');assert.equal(report.status,'DRAFT');assert.equal(report.version,2)
+    assert.equal(report.taskNumber,'JC-161');assert.equal(report.status,'DRAFT');assert.equal(report.version,2)
     results.history={upload:history.uploadNumber,detection:history.detectionNumber,verification:history.number,originalReviewer:history.result.reviewer,report:report.taskNumber}
     await supervisor.page.goto(base+'/#/inspection/tasks/verification?keyword=JY-161')
-    await supervisor.page.getByText('SC-296 → JC-312 → JY-161',{exact:true}).first().waitFor({timeout:25000})
+    await supervisor.page.getByText('SC-161 → JC-161 → JY-161',{exact:true}).first().waitFor({timeout:25000})
     await supervisor.page.screenshot({path:path.join(out,'主管校验任务.png')})
     await employee.page.goto(base+'/#/quality/reports?reportId='+report.reportId)
-    await employee.page.getByText('JC-312',{exact:false}).first().waitFor({timeout:20000})
+    await employee.page.getByText('JC-161',{exact:false}).first().waitFor({timeout:20000})
     results.passed=true
   }finally{
     fs.writeFileSync(path.join(out,'browser.json'),JSON.stringify(results,null,2)+'\n')

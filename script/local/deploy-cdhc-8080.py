@@ -27,8 +27,9 @@ agent_flow = '--agent-flow' in sys.argv
 task_numbers = '--task-numbers' in sys.argv
 independent_review = '--independent-review' in sys.argv
 owner_layout = '--oss-owner-layout' in sys.argv
-assert sum((personnel,three_digits,profile_approval,profile_workflow,employee_creator,agent_flow,task_numbers,independent_review,owner_layout))<=1, 'Choose one deployment scope'
-here = root / ('work/oss-owner-layout-8080' if owner_layout else 'work/independent-verification-8080' if independent_review else 'work/task-numbers-8080' if task_numbers else 'work/agent-business-flow-8080' if agent_flow else 'work/employee-creator-8080' if employee_creator else 'work/personnel-workflow-8080' if profile_workflow else 'work/personal-profile-8080' if profile_approval else 'work/personnel-management-8080' if personnel else 'work/employee-three-digit-8080' if three_digits else 'work/oss-cdhc-8080')
+batch_stages = '--batch-stages' in sys.argv
+assert sum((personnel,three_digits,profile_approval,profile_workflow,employee_creator,agent_flow,task_numbers,independent_review,owner_layout,batch_stages))<=1, 'Choose one deployment scope'
+here = root / ('work/batch-stage-8080' if batch_stages else 'work/oss-owner-layout-8080' if owner_layout else 'work/independent-verification-8080' if independent_review else 'work/task-numbers-8080' if task_numbers else 'work/agent-business-flow-8080' if agent_flow else 'work/employee-creator-8080' if employee_creator else 'work/personnel-workflow-8080' if profile_workflow else 'work/personal-profile-8080' if profile_approval else 'work/personnel-management-8080' if personnel else 'work/employee-three-digit-8080' if three_digits else 'work/oss-cdhc-8080')
 private = here / 'private'
 compose = root / 'work/single-local-8080/main'
 schema = 'doorhandle_compact_candidate_340e254220'
@@ -100,26 +101,40 @@ def main():
  prior[layout]=layout.read_bytes()
  assert prior[layout].count('detection/图片上传/'.encode())==2 or prior[layout].count(b'CDHC/')==2
  desired[layout]=prior[layout].replace('detection/图片上传/'.encode(),b'CDHC/')
- if task_numbers or independent_review or owner_layout:
+ if task_numbers or independent_review or owner_layout or batch_stages:
   migration=root/'sql/mysql/compact'/('019-independent-verification.sql' if independent_review else '018-task-stage-numbers.sql')
   if owner_layout:
    migration=private/'migration.sql'
    staged=json.loads((here/'stage.json').read_text())
    plan=json.loads((private/'plan.json').read_text())
    assert staged['revision']==revision and staged['metadataVerified']==len(plan['records']) and staged['migrationSha256']==plan['migrationSha256']
+  if batch_stages:
+   migration=private/'migration.sql'
+   plan=json.loads((private/'plan.json').read_text())
+   assert plan['migrationSha256']==hashlib.sha256(migration.read_bytes()).hexdigest()
   verified=json.loads((here/'mysql-verification.json').read_text())
   assert verified['passed'] and verified['revision']==revision and verified['migrationSha256']==hashlib.sha256(migration.read_bytes()).hexdigest()
   # Stop request ingress and both writers before reserving historical sequence numbers.
   subprocess.run([compose,'stop','nginx','backend','detection-worker'],cwd=root,check=True)
+  archive_started=False
   try:
    assert sql("SELECT COUNT(*) FROM workflow_instance WHERE (kind='DETECTION_DISPATCH' AND status IN ('PENDING','SENDING')) OR (kind='DETECTION_WORKER' AND status IN ('RUNNING','CLAIMED','PROCESSING'))")=='0'
    if owner_layout:
     assert int(sql("SELECT COUNT(*) FROM runtime_state WHERE namespace='TASK_STAGE'"))==len(plan['records']), 'Stage ledger changed during cutover'
     assert sql("SELECT COUNT(*) FROM detection_task WHERE status='UPLOADING' AND source_oss_prefix REGEXP '^CDHC/(员工|主管)/上传图片/'")=='0'
+   if batch_stages:
+    assert int(sql("SELECT COUNT(*) FROM runtime_state WHERE namespace='TASK_STAGE'"))==len(plan['numbers'])
+    assert sql("SELECT COUNT(*) FROM runtime_state WHERE namespace='OSS_UPLOAD_RESERVATION'")=='0'
+    assert sql("SELECT COUNT(*) FROM detection_task WHERE status='UPLOADING' AND source_oss_prefix LIKE 'CDHC/%'")=='0'
    snapshot=backup()
+   if batch_stages:
+    archive_started=True
+    subprocess.run([sys.executable,'script/local/migrate-batch-stage-numbers.py','install'],cwd=root,check=True)
    subprocess.run(['docker','exec','-i',mysql,'sh','-c','MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql --protocol=socket -uroot -BN --default-character-set=utf8mb4 "$1"','mysql-cli',schema],cwd=root,input=migration.read_bytes(),check=True)
    snapshot['migrationSha256']=hashlib.sha256(migration.read_bytes()).hexdigest()
   except BaseException:
+   if archive_started:
+    subprocess.run([sys.executable,'script/local/migrate-batch-stage-numbers.py','restore'],cwd=root,check=True)
    subprocess.run([compose,'up','-d','--no-build','--no-deps','--pull','never','detection-worker','backend','nginx'],cwd=root,check=True)
    raise
  else: snapshot=backup()
@@ -133,7 +148,7 @@ def main():
    assert sql("SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='employee' AND COLUMN_NAME IN ('created_by_user_id','created_by_username','created_by_employee_number','created_by_name')")=='4'
    assert sql("SELECT COUNT(*) FROM information_schema.triggers WHERE trigger_schema=DATABASE() AND trigger_name='compact_employee_creator_immutable'")=='1'
   snapshot['migrationSha256']=hashlib.sha256(migration.read_bytes()).hexdigest()
- elif not personnel and not profile_workflow and not agent_flow and not task_numbers and not independent_review and not owner_layout:
+ elif not personnel and not profile_workflow and not agent_flow and not task_numbers and not independent_review and not owner_layout and not batch_stages:
   migration=root/'sql/mysql/compact'/('013-three-digit-employee-numbers.sql' if three_digits else '012-detection-employee-numbers.sql')
   subprocess.run(['docker','exec','-i',mysql,'sh','-c','MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql --protocol=socket -uroot -BN --default-character-set=utf8mb4 "$1"','mysql-cli',schema],cwd=root,input=migration.read_bytes(),check=True)
   assert sql("SELECT COUNT(*) FROM employee WHERE "+("employee_number REGEXP '^(SUP|DET|EMP|COL|MNT)-0[0-9]{3}$'" if three_digits else "employee_type='DETECTION' AND employee_number NOT LIKE 'DET-%'"))=='0'
@@ -159,7 +174,7 @@ def main():
    assert updated['services'][name]==expected,name
   # No active work; update the reader/worker first so all new backend events are supported.
   for name in ('detection-worker','backend','nginx'):
-   if initial['services'][name]==updated['services'][name] and not (task_numbers or independent_review or owner_layout): continue
+   if initial['services'][name]==updated['services'][name] and not (task_numbers or independent_review or owner_layout or batch_stages): continue
    started=True
    subprocess.run([compose,'up','-d','--no-build','--no-deps','--pull','never','--wait','--wait-timeout','150',name],cwd=root,check=True)
    assert command('docker','inspect','doorhandle-monolith-'+name+'-1','--format','{{.Image}} {{.State.Health.Status}}')==candidate[name]+' healthy'
@@ -169,7 +184,7 @@ def main():
    for path,data in prior.items(): replace(path,data)
   (here/'deployment-failure.json').write_text(json.dumps({'revision':revision,'writerStartAttempted':started,'backup':snapshot,'recovery':'forward-fix-on-same-database'},indent=2))
   raise
- receipt={'revision':revision,'status':'healthy','site':'http://127.0.0.1:8080','images':candidate,'priorImages':old,'backup':snapshot,'schemaChanged':profile_approval or employee_creator or task_numbers,'ossOwnerLayout':owner_layout,'independentReviewBackfill':independent_review,'historicalKeysPreserved':True}
+ receipt={'revision':revision,'status':'healthy','site':'http://127.0.0.1:8080','images':candidate,'priorImages':old,'backup':snapshot,'schemaChanged':profile_approval or employee_creator or task_numbers or batch_stages,'batchStageNumbers':batch_stages,'ossOwnerLayout':owner_layout,'independentReviewBackfill':independent_review,'historicalKeysPreserved':True}
  (here/'deployment.json').write_text(json.dumps(receipt,indent=2)+'\n');print(json.dumps(receipt))
 
 if __name__=='__main__': main()

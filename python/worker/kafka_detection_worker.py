@@ -157,9 +157,14 @@ def archive_result_prefix(task):
     owner = re.fullmatch(r"CDHC/(主管/SUP|员工/DET)-([0-9]{3})/JC/(.+)/", prefix)
     if owner:
         def official(value, stage):
-            return isinstance(value, str) and re.fullmatch(stage + r"-[0-9]{3,}", value) and int(value[3:]) > 0
+            if not isinstance(value,str):return False
+            pattern=stage+(r"(?:-R(?!1-)[1-9][0-9]{0,5})?" if stage=="JC" else "")+r"-([0-9]{3,19})"
+            match=re.fullmatch(pattern,value)
+            return match is not None and int(match[1])>0
         if not official(task.detection_number, "JC") or (task.upload_number is not None and not official(task.upload_number, "SC")):
             raise ValueError("检测归档目录缺少正式编号")
+        if task.upload_number and task.upload_number.rsplit("-",1)[1]!=task.detection_number.rsplit("-",1)[1]:
+            raise ValueError("检测与上传必须属于同一批次")
         path = task.detection_number
         if (owner[2] == "000" or not re.fullmatch(r"det_[A-Za-z0-9_]+", task.task_id)
                 or not re.fullmatch(r"[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}", task.dispatch_id)

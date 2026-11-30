@@ -7,10 +7,12 @@ const {execFileSync} = require('node:child_process')
 const {chromium} = require('playwright-core')
 
 const root = path.resolve(__dirname, '../..')
-const out = path.join(root, 'work/oss-owner-layout-8080')
+const batchStages=process.argv.includes('--batch-stages')
+const out = path.join(root,batchStages?'work/batch-stage-8080':'work/oss-owner-layout-8080')
 const base = 'http://127.0.0.1:8080'
 const read = name => JSON.parse(fs.readFileSync(path.join(out, name)))
 const plan = read('private/plan.json')
+const files=batchStages?plan.artifacts:plan.files
 const rev = execFileSync('git', ['rev-parse','HEAD'], {cwd:root,encoding:'utf8'}).trim()
 const deployment = read('deployment.json')
 assert.equal(deployment.revision,rev)
@@ -59,10 +61,11 @@ async function main(){
     const supervisor=await login(browser,'SUPERVISOR'), employee=await login(browser,'INSPECTOR')
     receipt.accounts=[supervisor.username,employee.username]
     for(const [old,key] of Object.entries(plan.aliases)){
-      const file=plan.files[key]
-      await object(supervisor,key,file.sha256)
-      await object(supervisor,old,file.sha256)
+      await object(supervisor,old,files[key].sha256)
       receipt.aliases++
+    }
+    for(const [key,file] of Object.entries(files)){
+      await object(supervisor,key,file.sha256)
       if(!key.endsWith('/metadata.json')) {receipt.images++;continue}
       receipt.metadata++
       const doc=JSON.parse(Buffer.from(file.data,'base64'))
@@ -95,20 +98,30 @@ async function main(){
     const meta=await get(employee,'/api/detection/board/'+archive.document.taskId+'/folder-metadata')
     assert.equal(meta.reviewArchive.prefix,archive.prefix)
     assert.equal(archive.prefix,'CDHC/员工/DET-001/JY/JY-161/')
-    assert.deepEqual([meta.uploadNumber,meta.detectionNumber,meta.verificationNumber],['SC-296','JC-312','JY-161'])
+    assert.deepEqual([meta.uploadNumber,meta.detectionNumber,meta.verificationNumber],batchStages?['SC-161','JC-161','JY-161']:['SC-296','JC-312','JY-161'])
     const example=meta.reviewArchive.imageKeys[0]
-    await object(employee,example,plan.files[example].sha256)
+    await object(employee,example,files[example].sha256)
     const oldKey=Object.keys(plan.aliases).find(key=>plan.aliases[key]===example)
-    await object(employee,oldKey,plan.files[example].sha256)
+    await object(employee,oldKey,files[example].sha256)
     const guest=await browser.newContext()
     try{
       const response=await guest.request.get(preview(oldKey),{headers:{'Sec-Fetch-Dest':'image'},maxRedirects:0})
       assert([401,403].includes(response.status()))
       receipt.anonymousDenial=response.status()
     }finally{await guest.close()}
-    await showDetails(employee,plan.records['SC-296'])
-    await showDetails(supervisor,plan.records['SC-295'])
-    assert.equal(receipt.aliases,Object.keys(plan.files).length)
+    await showDetails(employee,plan.records[meta.uploadNumber])
+    await showDetails(supervisor,plan.records[batchStages?'SC-160':'SC-295'])
+    assert.equal(receipt.aliases,Object.keys(plan.aliases).length)
+    if(batchStages) {
+      for(const [number,r] of Object.entries(plan.records).filter(([n])=>n.includes('-R')||['SC-161','JC-161','JY-161'].includes(n))){
+        const trace=await get(supervisor,'/api/detection/tasks/'+number+'/trace')
+        assert(trace.stageHistory.some(s=>s.number===number && s.taskId===r.document.taskId),number)
+      }
+      const report=await get(employee,'/api/detection/reports/qr-7df277b9-c465-4931-81c3-301c5178c71e')
+      assert.equal(report.taskNumber,'JC-161')
+      receipt.batches=plan.batches
+      receipt.extraDetectionRounds=Object.values(plan.rounds).reduce((sum,r)=>sum+r-1,0)
+    }
     assert(receipt.savedAnnotations>0)
     receipt.example={prefix:archive.prefix,upload:meta.uploadNumber,detection:meta.detectionNumber,verification:meta.verificationNumber}
     receipt.passed=true

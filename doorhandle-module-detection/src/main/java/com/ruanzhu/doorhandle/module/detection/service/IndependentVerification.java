@@ -17,7 +17,7 @@ public class IndependentVerification {
     public Long detector(String taskId) {
         var ids = jdbc.queryForList("""
             SELECT CAST(s.payload_json->>'$.detectorUserId' AS UNSIGNED)
-            FROM detection_task t JOIN runtime_state s ON s.namespace='TASK_STAGE'
+            FROM detection_task t JOIN runtime_state s ON s.namespace='BATCH_STAGE'
                 AND s.owner_id=t.id AND s.scope_key=t.detection_number AND s.state_code='ACTIVE'
             WHERE t.task_id=?
             """, Long.class, taskId);

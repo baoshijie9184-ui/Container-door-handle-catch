@@ -270,11 +270,11 @@ def test_cdhc_archive_uses_actual_detector_even_with_local_results_configured(mo
     monkeypatch.setenv("DETECTION_OSS_WRITE_PREFIX", "CDHC/")
     task_id = "det_folder_" + "a" * 32
     dispatch_id = "12345678-1234-1234-1234-123456789abc"
-    source = "CDHC/主管/SUP-001/SC/SC-296/images/"
-    destination = "CDHC/员工/DET-001/JC/JC-312/"
+    source = "CDHC/主管/SUP-001/SC/SC-161/images/"
+    destination = "CDHC/员工/DET-001/JC/JC-161/"
     task = DetectionTaskCreatedEvent("e", "DETECTION_TASK_CREATED", "", task_id, dispatch_id, "bucket", source,
                                      original_keys=[source+"nested/01.jpg"], model_id=106, result_prefix=destination,
-                                     upload_number="SC-296", detection_number="JC-312")
+                                     upload_number="SC-161", detection_number="JC-161")
     class Bucket:
         def __init__(self): self.objects = {}
         def get_object(self, key):
@@ -288,11 +288,11 @@ def test_cdhc_archive_uses_actual_detector_even_with_local_results_configured(mo
     assert result.preview_keys == [destination+"images/nested/01.jpg"]
     metadata = json.loads(bucket.objects[result.result_json_key])
     assert metadata["operator"] == {"role":"员工","employeeNumber":"DET-001"}
-    assert metadata["uploadNumber"] == "SC-296" and metadata["detectionNumber"] == "JC-312"
+    assert metadata["uploadNumber"] == "SC-161" and metadata["detectionNumber"] == "JC-161"
     assert metadata["sourcePrefix"] == source
     assert not list(tmp_path.iterdir())
     bucket.objects.clear()
-    task.result_prefix = destination.replace("JC-312","JC-311")
+    task.result_prefix = destination.replace("JC-161","JC-311")
     denied = process_folder(task,bucket,lambda *args: pytest.fail("must not infer"),106,None,None)
     assert denied.status == "FAILED"
     assert not bucket.objects
@@ -308,9 +308,9 @@ def test_agent_batch_archive_exposes_stage_numbers_alongside_the_original_summar
         def put_object(self, key, data):
             self.key, self.document = key, json.loads(data)
     bucket = Bucket()
-    summary = {"taskId": "det_batch_1", "uploadNumber": "SC-296", "detectionNumber": "JC-312",
+    summary = {"taskId": "det_batch_1", "uploadNumber": "SC-161", "detectionNumber": "JC-161",
                "stage": "检测图片", "operator": {"employeeNumber": "DET-001"}}
-    prefix = "CDHC/员工/DET-001/JC/JC-312/"
+    prefix = "CDHC/员工/DET-001/JC/JC-161/"
     OssResultUploader(bucket).upload_detection_results(prefix, [], summary, split_layout=True)
     assert bucket.key == prefix + "metadata.json"
     assert bucket.document == {**summary, "summary": summary, "results": []}

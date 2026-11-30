@@ -658,7 +658,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
 
         // 关键字搜索：任务ID、文件夹名、批次号或工单号
         if (TaskNumbers.normalize(keyword)!=null) {
-            wrapper.and(w->w.eq(DetectionTask::getUploadNumber,TaskNumbers.normalize(keyword)).or().eq(DetectionTask::getDetectionNumber,TaskNumbers.normalize(keyword)).or().eq(DetectionTask::getVerificationNumber,TaskNumbers.normalize(keyword)).or().inSql(DetectionTask::getId,"SELECT owner_id FROM runtime_state WHERE namespace='TASK_STAGE' AND scope_key='"+TaskNumbers.normalize(keyword)+"'"));
+            wrapper.and(w->w.eq(DetectionTask::getUploadNumber,TaskNumbers.normalize(keyword)).or().eq(DetectionTask::getDetectionNumber,TaskNumbers.normalize(keyword)).or().eq(DetectionTask::getVerificationNumber,TaskNumbers.normalize(keyword)).or().inSql(DetectionTask::getId,"SELECT owner_id FROM runtime_state WHERE namespace='BATCH_STAGE' AND scope_key='"+TaskNumbers.normalize(keyword)+"'"));
         } else if (org.springframework.util.StringUtils.hasText(keyword)) {
             wrapper.and(w -> w
                     .like(DetectionTask::getTaskId, keyword)

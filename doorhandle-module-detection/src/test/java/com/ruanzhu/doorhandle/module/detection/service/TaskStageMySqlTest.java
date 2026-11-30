@@ -54,7 +54,7 @@ class TaskStageMySqlTest {
  private DetectionTask task(){var t=new DetectionTask();t.setTaskId("stage_"+UUID.randomUUID().toString().replace("-",""));t.setTaskType("BATCH");t.setStatus("UPLOADED");t.setCreatedBy("stage-owner");t.setTotalImages(2);t.setProcessedImages(0);t.setCreatedAt(LocalDateTime.now());t.setUpdatedAt(t.getCreatedAt());mapper.insert(t);return t;}
  @Test void stagesAreIndependentIdempotentAndOldResultsSurviveAnotherModelRound(){
   var t=task();tx.execute(s->{ledger.upload(t);ledger.detection(t);return null;});String upload=t.getUploadNumber(),first=t.getDetectionNumber();
-  assertThat(upload).startsWith("SC-");assertThat(first).startsWith("JC-");assertThat(t.getVerificationNumber()).isNull();
+  assertThat(upload).startsWith("SC-");assertThat(first).isEqualTo("JC"+upload.substring(2));assertThat(t.getVerificationNumber()).isNull();
   tx.execute(s->{ledger.upload(t);ledger.detection(t);return null;});assertThat(t.getDetectionNumber()).isEqualTo(first);
   t.setStatus("COMPLETED");t.setProcessedImages(2);t.setDefectCount(1);
   tx.execute(s->{ledger.verification(t);t.setReviewStatus("REVIEWED");t.setReviewConclusion("CONFIRMED_DEFECT");t.setReviewer("stage-owner");t.setReviewedAt(LocalDateTime.now());ledger.capture(t);mapper.updateById(t);return null;});String review=t.getVerificationNumber();assertThat(review).startsWith("JY-");
@@ -62,8 +62,18 @@ class TaskStageMySqlTest {
   assertThat(t.getUploadNumber()).isEqualTo(upload);assertThat(t.getDetectionNumber()).isNotEqualTo(first);assertThat(t.getVerificationNumber()).isNull();
   assertThat(ledger.snapshot(first).getProcessedImages()).isEqualTo(2);assertThat(ledger.snapshot(review).getReviewConclusion()).isEqualTo("CONFIRMED_DEFECT");
   assertThat(ledger.history(t).stream().filter(TaskStageLedger.Stage::historical)).hasSize(2);
-  assertThatThrownBy(()->db.update("UPDATE runtime_state SET payload_json=JSON_OBJECT() WHERE namespace='TASK_STAGE' AND scope_key=?",first)).isInstanceOf(Exception.class);
-  assertThatThrownBy(()->db.update("DELETE FROM runtime_state WHERE namespace='TASK_STAGE' AND scope_key=?",review)).isInstanceOf(Exception.class);
+  assertThatThrownBy(()->db.update("UPDATE runtime_state SET payload_json=JSON_OBJECT() WHERE namespace='BATCH_STAGE' AND scope_key=?",first)).isInstanceOf(Exception.class);
+  assertThatThrownBy(()->db.update("DELETE FROM runtime_state WHERE namespace='BATCH_STAGE' AND scope_key=?",review)).isInstanceOf(Exception.class);
+ }
+ @Test void separateWorkOrdersForTheSameUploadGetDistinctRunsWithTheSameSuffix() {
+  var source=task();var a=task();var b=task();
+  tx.execute(s->{ledger.upload(source);ledger.linkUpload(a,source.getTaskId());ledger.detection(a);
+    ledger.linkUpload(b,source.getTaskId());ledger.detection(b);ledger.verification(b);return null;});
+  String suffix=source.getUploadNumber().substring(3);
+  assertThat(a.getDetectionNumber()).isEqualTo("JC-"+suffix);
+  assertThat(b.getDetectionNumber()).isEqualTo("JC-R2-"+suffix);
+  assertThat(b.getVerificationNumber()).isEqualTo("JY-R2-"+suffix);
+  assertThat(ledger.snapshot(b.getVerificationNumber()).getTaskId()).isEqualTo(b.getTaskId());
  }
  @Test void reservedAgentTransferAndTaskUseTheSameUploadFolderAcrossTransactions() {
   var t=task();
@@ -164,8 +174,8 @@ class TaskStageMySqlTest {
   assertThat(Long.parseLong(sequence.next("JY").substring(3))).isGreaterThan(Long.parseLong(reserved[0].substring(3)));
  }
  @Test void historicalBackfillSnapshotsDeserializeAndNoDefaultPendingFlagInventsVerification(){
-  var references=db.queryForList("SELECT scope_key FROM runtime_state WHERE namespace='TASK_STAGE' AND JSON_UNQUOTE(JSON_EXTRACT(payload_json,'$.origin'))='HISTORICAL_EVIDENCE' ORDER BY owner_id LIMIT 1000",String.class);
+  var references=db.queryForList("SELECT scope_key FROM runtime_state WHERE namespace='BATCH_STAGE' AND JSON_UNQUOTE(JSON_EXTRACT(payload_json,'$.origin'))='HISTORICAL_EVIDENCE' ORDER BY owner_id LIMIT 1000",String.class);
   assertThat(references).isNotEmpty();for(String number:references)assertThat(ledger.snapshot(number).getTaskId()).isNotBlank();
-  assertThat(db.queryForObject("SELECT COUNT(*) FROM detection_task t WHERE verification_number IS NOT NULL AND task_id NOT LIKE 'stage_%' AND NOT ((assigned_at IS NOT NULL AND NULLIF(assignee,'') IS NOT NULL AND status IN ('COMPLETED','PARTIAL_FAILED')) OR (review_status='REVIEWED' AND reviewed_at IS NOT NULL AND NULLIF(review_conclusion,'') IS NOT NULL) OR EXISTS (SELECT 1 FROM runtime_state j WHERE j.namespace='TASK_STAGE' AND j.scope_key=t.verification_number AND j.owner_id=t.id AND j.payload_json->>'$.returnedAssignment.reason'='INDEPENDENT_REVIEW_REQUIRED' AND t.review_status='PENDING' AND t.flow_status='PENDING_REVIEW' AND t.assignee IS NULL))",Integer.class)).isZero();
+  assertThat(db.queryForObject("SELECT COUNT(*) FROM detection_task t WHERE verification_number IS NOT NULL AND task_id NOT LIKE 'stage_%' AND NOT ((assigned_at IS NOT NULL AND NULLIF(assignee,'') IS NOT NULL AND status IN ('COMPLETED','PARTIAL_FAILED')) OR (review_status='REVIEWED' AND reviewed_at IS NOT NULL AND NULLIF(review_conclusion,'') IS NOT NULL) OR EXISTS (SELECT 1 FROM runtime_state j WHERE j.namespace='BATCH_STAGE' AND j.scope_key=t.verification_number AND j.owner_id=t.id AND j.payload_json->>'$.returnedAssignment.reason'='INDEPENDENT_REVIEW_REQUIRED' AND t.review_status='PENDING' AND t.flow_status='PENDING_REVIEW' AND t.assignee IS NULL))",Integer.class)).isZero();
  }
 }

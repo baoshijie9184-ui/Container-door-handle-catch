@@ -21,7 +21,7 @@ public class DetectionTaskReferences {
             throw new IllegalArgumentException("一次可查询 1 至 100 个任务编号");
         var numbers=references.stream().map(TaskNumbers::normalize).filter(Objects::nonNull).distinct().toList();
         var aliases=new LinkedHashMap<String,Long>();
-        if(!numbers.isEmpty())jdbc.query("SELECT scope_key,owner_id FROM runtime_state WHERE namespace='TASK_STAGE' AND scope_key IN ("+String.join(",",Collections.nCopies(numbers.size(),"?"))+")",rs->{aliases.put(rs.getString(1),rs.getLong(2));},numbers.toArray());
+        if(!numbers.isEmpty())jdbc.query("SELECT scope_key,owner_id FROM runtime_state WHERE namespace='BATCH_STAGE' AND scope_key IN ("+String.join(",",Collections.nCopies(numbers.size(),"?"))+")",rs->{aliases.put(rs.getString(1),rs.getLong(2));},numbers.toArray());
         var query=new QueryWrapper<DetectionTask>().select("id","task_id","upload_number","detection_number","verification_number");
         access.applyAgentReadScope(query,actor);
         query.and(q->{q.in("task_id",references);if(!aliases.isEmpty())q.or().in("id",aliases.values());});

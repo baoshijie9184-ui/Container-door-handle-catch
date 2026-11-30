@@ -129,7 +129,7 @@ public class DetectionCreationService implements DetectionCreationApi {
         return jdbc.queryForList("SELECT "+DetectionCreationPersistence.JOB_COLUMNS+" FROM workflow_instance w WHERE w.kind='DETECTION_CREATION' AND w.owner_user_id=? AND w.session_id=? AND w.status IN ('PREPARING','UPLOADING','NEEDS_REVIEW') ORDER BY w.id DESC LIMIT ?",actor.userId(),session,limit).stream().map(this::receipt).toList();
     }
     private Receipt receipt(Map<String,Object> row){
-        var numbers=jdbc.queryForList("SELECT s.scope_key FROM runtime_state s JOIN detection_task t ON t.id=s.owner_id WHERE s.namespace='TASK_STAGE' AND s.scope_key LIKE 'JC-%' AND t.task_id=? AND JSON_UNQUOTE(JSON_EXTRACT(s.payload_json,'$.snapshot.dispatchId'))=?",String.class,row.get("task_id"),row.get("dispatch_id"));
+        var numbers=jdbc.queryForList("SELECT s.scope_key FROM runtime_state s JOIN detection_task t ON t.id=s.owner_id WHERE s.namespace='BATCH_STAGE' AND s.scope_key LIKE 'JC-%' AND t.task_id=? AND JSON_UNQUOTE(JSON_EXTRACT(s.payload_json,'$.snapshot.dispatchId'))=?",String.class,row.get("task_id"),row.get("dispatch_id"));
         return new Receipt((String)row.get("command_id"),(String)row.get("task_id"),(String)row.get("dispatch_id"),(String)row.get("status"),numbers.size()==1?numbers.get(0):null);
     }
     @Override public List<TransferReview> transferReviews(AgentActor actor,String session){current(actor);session(session);return review==null?List.of():review.list(actor,session);}

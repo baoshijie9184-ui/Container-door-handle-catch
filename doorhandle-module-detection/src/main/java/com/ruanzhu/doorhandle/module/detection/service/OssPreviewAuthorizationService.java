@@ -31,7 +31,7 @@ public class OssPreviewAuthorizationService {
 
     /** Saved links may still carry the former physical key. Always authorize the resolved object. */
     public String resolveKey(String key) {
-        if (key==null || !key.matches("CDHC/(主管|员工)/(上传图片|检测图片|质检图片)/.+")) return key;
+        if (key==null || !key.startsWith("CDHC/")) return key;
         var matches=jdbc.queryForList("""
                 SELECT payload_json->>'$.target' FROM runtime_state WHERE namespace='OSS_KEY_ALIAS'
                   AND owner_id=0 AND scope_key=SHA2(?,256) AND BINARY (payload_json->>'$.source')=BINARY ?

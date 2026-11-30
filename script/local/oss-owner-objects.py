@@ -35,7 +35,7 @@ def older(key):
     return re.match(r'^CDHC/(?:主管|员工|待归档)/(上传图片|检测图片|质检图片)/',key) is not None
 
 def owner_key(key):
-    return re.fullmatch(r'CDHC/(?:主管/(?:SUP|历史账号)-[0-9]{3}|员工/(?:DET|COL|MNT|历史账号)-[0-9]{3}|待归档/(?:待校验|操作人待核实))/(SC|JC|JY)/(?:\1-[0-9]{3,}/(?:metadata\.json|images/(?:[^/]+/)*[^/]+)?)?',key) is not None and all(s not in ('.','..') for s in key.split('/'))
+    return re.fullmatch(r'CDHC/(?:主管/(?:SUP|历史账号)-[0-9]{3}|员工/(?:DET|COL|MNT|历史账号)-[0-9]{3}|待归档/(?:待校验|操作人待核实))/(SC|JC|JY)/(?:\1(?:-R(?!1-)[1-9][0-9]{0,5})?-[0-9]{3,}/(?:metadata\.json|images/(?:[^/]+/)*[^/]+)?)?',key) is not None and all(s not in ('.','..') for s in key.split('/'))
 
 def bounded_get(key,etag,expected):
     obj=writer().get_object(key,headers={'If-Match':'"'+etag.strip('"')+'"'})

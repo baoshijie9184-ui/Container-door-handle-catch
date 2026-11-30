@@ -47,7 +47,7 @@ public class FolderTaskBoard {
     @Value("${detection.max-images-per-batch:200}") private int maxImages;
 
     private static final String SOURCE = " FROM detection_task t LEFT JOIN detection_work_unit w ON w.work_unit_id=t.task_id COLLATE utf8mb4_0900_ai_ci AND w.strategy='OSS_FOLDER' "
-            + "LEFT JOIN runtime_state jc ON jc.namespace='TASK_STAGE' AND jc.owner_id=t.id AND jc.scope_key=t.detection_number ";
+            + "LEFT JOIN runtime_state jc ON jc.namespace='BATCH_STAGE' AND jc.owner_id=t.id AND jc.scope_key=t.detection_number ";
     private static final String UPLOAD_TYPES = "t.task_type IN ('BATCH','BATCH_DIRECT')";
     private static final String FORMAL_VERIFICATION_TASK = BusinessDetectionTasks.dispatchedFolderForUpload("t.");
     private static final String FORMAL_VERIFICATION_ONLY = BusinessDetectionTasks.verificationTaskFilter("t.");
@@ -144,7 +144,7 @@ public class FolderTaskBoard {
         if (keyword != null && !keyword.isBlank()) {
             if(keyword.length()>255) throw bad("搜索内容过长");
             where+="""
-                 AND (LOCATE(:q,t.task_id)>0 OR LOCATE(UPPER(:q),t.upload_number)>0 OR LOCATE(UPPER(:q),t.detection_number)>0 OR LOCATE(UPPER(:q),t.verification_number)>0 OR EXISTS(SELECT 1 FROM runtime_state sn WHERE sn.namespace='TASK_STAGE' AND sn.owner_id=t.id AND sn.scope_key=UPPER(:q)) OR LOCATE(:q,t.image_folder_name)>0 OR LOCATE(:q,t.source_oss_prefix)>0
+                 AND (LOCATE(:q,t.task_id)>0 OR LOCATE(UPPER(:q),t.upload_number)>0 OR LOCATE(UPPER(:q),t.detection_number)>0 OR LOCATE(UPPER(:q),t.verification_number)>0 OR EXISTS(SELECT 1 FROM runtime_state sn WHERE sn.namespace='BATCH_STAGE' AND sn.owner_id=t.id AND sn.scope_key=UPPER(:q)) OR LOCATE(:q,t.image_folder_name)>0 OR LOCATE(:q,t.source_oss_prefix)>0
                    OR LOCATE(:q,t.created_by)>0 OR LOCATE(:q,w.assigned_user_name)>0 OR LOCATE(:q,t.assignee)>0
                    OR LOCATE(:q,t.reviewer)>0 OR EXISTS (SELECT 1 FROM detection_work_unit a
                        WHERE a.work_unit_id=:q AND a.batch_id=w.work_unit_id AND a.strategy<>'OSS_FOLDER'))
@@ -198,7 +198,7 @@ public class FolderTaskBoard {
         }
         if (keyword != null && !keyword.isBlank()) {
             if (keyword.length()>255) throw bad("搜索内容过长");
-            where += " AND (LOCATE(:q,t.task_id)>0 OR LOCATE(UPPER(:q),t.upload_number)>0 OR LOCATE(UPPER(:q),t.detection_number)>0 OR LOCATE(UPPER(:q),t.verification_number)>0 OR EXISTS(SELECT 1 FROM runtime_state sn WHERE sn.namespace='TASK_STAGE' AND sn.owner_id=t.id AND sn.scope_key=UPPER(:q)) OR LOCATE(:q,t.image_folder_name)>0 OR LOCATE(:q,t.created_by)>0 OR ("+readable+" AND LOCATE(:q,t.source_oss_prefix)>0))";
+            where += " AND (LOCATE(:q,t.task_id)>0 OR LOCATE(UPPER(:q),t.upload_number)>0 OR LOCATE(UPPER(:q),t.detection_number)>0 OR LOCATE(UPPER(:q),t.verification_number)>0 OR EXISTS(SELECT 1 FROM runtime_state sn WHERE sn.namespace='BATCH_STAGE' AND sn.owner_id=t.id AND sn.scope_key=UPPER(:q)) OR LOCATE(:q,t.image_folder_name)>0 OR LOCATE(:q,t.created_by)>0 OR ("+readable+" AND LOCATE(:q,t.source_oss_prefix)>0))";
             args.addValue("q",com.ruanzhu.doorhandle.contracts.agent.TaskNumbers.normalize(keyword)==null?keyword.strip():com.ruanzhu.doorhandle.contracts.agent.TaskNumbers.normalize(keyword));
         }
         if (phase != null && !phase.isBlank()) {

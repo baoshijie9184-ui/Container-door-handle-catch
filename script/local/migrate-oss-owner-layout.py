@@ -126,7 +126,7 @@ def checked_update(table,where,changes,jsoncols=(),extra=()):
 def prepare():
     if (PRIVATE/'plan.json').exists():raise ValueError('Use the existing plan and its matching revision')
     sql=folders.local_sql
-    records=folders.stage_records(sql)
+    records=folders.stage_records(sql,namespace="TASK_STAGE")
     rows=tasks(sql)
     loc=locations(rows,records)
     paths={old:records[number]['prefix'] for old,number in loc.items()}
@@ -209,7 +209,7 @@ def main():
     assert verification['passed'] and verification['revision']==current and mysql['passed'] and mysql['revision']==current
     assert sha((PRIVATE/'migration.sql').read_bytes())==plan['migrationSha256']==mysql['migrationSha256']
     if op=='stage':
-        assert folders.stage_records()==plan['records'],'Ledger changed before copy'
+        assert folders.stage_records(namespace='TASK_STAGE')==plan['records'],'Ledger changed before copy'
     if op.startswith('retire'):
         live=json.loads((HERE/'live-archive.json').read_text())
         assert live['passed'] and live['revision']==current and live['migrationSha256']==plan['migrationSha256']

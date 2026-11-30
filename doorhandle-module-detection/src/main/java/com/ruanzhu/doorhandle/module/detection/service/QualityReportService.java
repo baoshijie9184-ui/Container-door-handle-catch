@@ -71,7 +71,7 @@ public class QualityReportService {
         if(!actor.supervisor())where+=" AND ("+policy.actorPredicate("t.",policy.stableIdentityActive()?":owner":":username",":owner")
                 +" OR EXISTS (SELECT 1 FROM runtime_state g WHERE g.namespace='STAFF_REPORT_TRANSFER' AND g.owner_id=r.owner_user_id AND g.scope_key=BINARY r.report_id AND g.state_code='ASSIGNED'))";
         if(status!=null&&!status.isBlank()){where+=" AND r.status=:status";params.put("status",status);}
-        if(TaskNumbers.normalize(keyword)!=null){where+=" AND (t.upload_number=:taskNumber OR t.detection_number=:taskNumber OR t.verification_number=:taskNumber OR EXISTS(SELECT 1 FROM runtime_state sn WHERE sn.namespace='TASK_STAGE' AND sn.owner_id=t.id AND sn.scope_key=:taskNumber))";params.put("taskNumber",TaskNumbers.normalize(keyword));}
+        if(TaskNumbers.normalize(keyword)!=null){where+=" AND (t.upload_number=:taskNumber OR t.detection_number=:taskNumber OR t.verification_number=:taskNumber OR EXISTS(SELECT 1 FROM runtime_state sn WHERE sn.namespace='BATCH_STAGE' AND sn.owner_id=t.id AND sn.scope_key=:taskNumber))";params.put("taskNumber",TaskNumbers.normalize(keyword));}
         else if(keyword!=null&&!keyword.isBlank()){where+=" AND (r.task_id LIKE :keyword OR r.title LIKE :keyword)";params.put("keyword","%"+keyword.trim()+"%");}
         if(relatedTaskId!=null) {
             DetectionTask related=task(actor,relatedTaskId,false);
@@ -293,7 +293,7 @@ public class QualityReportService {
     private DetectionTask task(Identity actor,String taskId,boolean lock,Row report) {
         if(taskId==null||!taskId.matches("[A-Za-z0-9_-]{1,128}"))fail(400,"任务编号不正确");
         var query=new LambdaQueryWrapper<DetectionTask>();String number=TaskNumbers.normalize(taskId);
-        if(number==null)query.eq(DetectionTask::getTaskId,taskId);else query.inSql(DetectionTask::getId,"SELECT owner_id FROM runtime_state WHERE namespace='TASK_STAGE' AND scope_key='"+number+"'");
+        if(number==null)query.eq(DetectionTask::getTaskId,taskId);else query.inSql(DetectionTask::getId,"SELECT owner_id FROM runtime_state WHERE namespace='BATCH_STAGE' AND scope_key='"+number+"'");
         if(lock)query.last("FOR UPDATE");
         var task=tasks.selectOne(query);
         var principal=new com.ruanzhu.doorhandle.contracts.agent.AgentActor(actor.userId(),actor.username(),actor.supervisor()?com.ruanzhu.doorhandle.contracts.agent.AgentActor.Role.SUPERVISOR:com.ruanzhu.doorhandle.contracts.agent.AgentActor.Role.INSPECTOR);
@@ -333,7 +333,7 @@ public class QualityReportService {
         if (dispatch == null && finished == null) return null;
         String select = """
                 SELECT s.scope_key FROM runtime_state s JOIN detection_task t ON t.id=s.owner_id
-                WHERE s.namespace='TASK_STAGE' AND s.scope_key LIKE 'JC-%' AND t.task_id=?
+                WHERE s.namespace='BATCH_STAGE' AND s.scope_key LIKE 'JC-%' AND t.task_id=?
                 """;
         // The dispatch UUID identifies one run. Older sources without it use the recorded finish time.
         var found = dispatch != null
