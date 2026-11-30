@@ -142,7 +142,7 @@ def test_private_gateway_removes_former_business_routes_and_optionally_exports_t
     env={'AGENT_MCP_GATEWAY_KEY':'private-gateway-key-'+'x'*32,'MCP_SERVER_PUBLIC_IPS':'203.0.113.8',
          'MCP_EGRESS_CONFIG':str(tmp_path/'egress/server-deny.conf'),'AI_GATEWAY_OTEL_HOST':'doorhandle-traces.local'}
     config.configure(tmp_path,env)
-    assert {p.stem for p in (tmp_path/'ingresses').glob('*.yaml')}=={'mcp-fetch','llm-openai','llm-deepseek','llm-dashscope'}
+    assert {p.stem for p in (tmp_path/'ingresses').glob('*.yaml')}=={'mcp-fetch','llm-openai','llm-deepseek','llm-dashscope','llm-gemini'}
     registries=yaml.safe_load((tmp_path/'mcpbridges/default.yaml').read_text())['spec']['registries']
     assert not any(r['name']=='doorhandle-web' for r in registries)
     assert any(r['name']=='doorhandle-traces' and r['protocol']=='GRPC' for r in registries)
@@ -168,13 +168,14 @@ def test_private_model_proxy_preserves_tls_and_never_captures_mcp(tmp_path):
     assert 'acl server_dst dst 203.0.113.8' in egress and 'cache_peer 192.168.1.2 parent 7890 0 no-query default proxy-only' in egress and 'never_direct allow all' in egress
     path=tmp_path/'envoyfilters/doorhandle-model-proxy.yaml'
     patches=yaml.safe_load(path.read_text())['spec']['configPatches']
-    assert len(patches)==10
-    assert {p['match']['cluster']['name'] for p in patches if p['patch']['operation']=='REMOVE'}=={f'outbound|443||{name}.dns' for name in ['openai','deepseek','dashscope']}
-    additions=[p['patch']['value'] for p in patches if p['applyTo']=='CLUSTER' and p['patch']['operation']=='ADD'];assert len(additions)==4
+    providers = {'openai', 'deepseek', 'dashscope', 'gemini'}
+    assert len(patches) == 1 + 3 * len(providers)
+    assert {p['match']['cluster']['name'] for p in patches if p['patch']['operation']=='REMOVE'}=={f'outbound|443||{name}.dns' for name in providers}
+    additions=[p['patch']['value'] for p in patches if p['applyTo']=='CLUSTER' and p['patch']['operation']=='ADD'];assert len(additions) == 1 + len(providers)
     proxy=next(c for c in additions if c['name']=='doorhandle-model-connect-proxy')
     assert proxy['load_assignment']['endpoints'][0]['lb_endpoints'][0]['endpoint']['address']['socket_address']=={'address':'192.168.1.2','port_value':7890}
     assert proxy['typed_extension_protocol_options']['envoy.extensions.upstreams.http.v3.HttpProtocolOptions']['explicit_http_config']=={'http_protocol_options':{}}
-    listeners=[p['patch']['value'] for p in patches if p['applyTo']=='LISTENER'];assert len(listeners)==3
+    listeners=[p['patch']['value'] for p in patches if p['applyTo']=='LISTENER'];assert len(listeners) == len(providers)
     for cluster in [c for c in additions if c!=proxy]:
         assert cluster['transport_socket']['name']=='envoy.transport_sockets.tls'
         tls=cluster['transport_socket']['typed_config']

@@ -5,10 +5,10 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpServer;
 import com.ruanzhu.doorhandle.module.ai.config.AgentModelProperties;
 import com.ruanzhu.doorhandle.module.ai.config.AgentScopeProperties;
+import io.agentscope.core.message.AssistantMessage;
 import io.agentscope.core.message.Msg;
 import io.agentscope.core.message.TextBlock;
 import io.agentscope.core.message.ToolResultMessage;
-import io.agentscope.core.message.AssistantMessage;
 import io.agentscope.core.message.ToolUseBlock;
 import io.agentscope.core.message.UserMessage;
 import io.agentscope.core.model.GenerateOptions;
@@ -42,8 +42,8 @@ class GeminiModelTest {
             paths.add(exchange.getRequestURI().getPath());
             googleKeys.add(String.valueOf(exchange.getRequestHeaders().getFirst("x-goog-api-key")));
             bodies.add(json.readTree(exchange.getRequestBody()));
-            byte[] data = "{\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"text\":\"ready\"}]},\"finishReason\":\"STOP\"}]}".getBytes(StandardCharsets.UTF_8);
-            exchange.getResponseHeaders().set("Content-Type","application/json");
+            byte[] data = "data: {\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"text\":\"ready\"}]},\"finishReason\":\"STOP\"}]}\n\n".getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().set("Content-Type", "text/event-stream");
             exchange.sendResponseHeaders(200, data.length);
             exchange.getResponseBody().write(data);
             exchange.close();
@@ -68,14 +68,14 @@ class GeminiModelTest {
                 history.add(new AssistantMessage(call.build()));
                 history.add(new ToolResultMessage("call-1", "lookup_label", "violet"));
                 var response = models.resolve(signed ? backup : agent.getModel()).stream(history, List.of(),
-                        GenerateOptions.builder().stream(false).build()).collectList().block(Duration.ofSeconds(12));
+                        GenerateOptions.builder().stream(true).build()).collectList().block(Duration.ofSeconds(12));
                 assertThat(response).isNotEmpty();
                 assertThat(response.get(0).getContent().get(0)).isInstanceOfSatisfying(TextBlock.class,
                         text -> assertThat(text.getText()).isEqualTo("ready"));
             }
             assertThat(primaryCalls).hasValue(1);
             assertThat(googleKeys).containsExactly("fixture-google","fixture-google");
-            assertThat(paths).containsOnly("/llm/gemini/v1beta/models/" + props.getGemini().getModel() + ":generateContent");
+            assertThat(paths).containsOnly("/llm/gemini/v1beta/models/" + props.getGemini().getModel() + ":streamGenerateContent");
             for (int i = 0; i < bodies.size(); i++) {
                 JsonNode part = bodies.get(i).path("contents").get(1).path("parts").get(0);
                 byte[] expected = i == 0 ? "skip_thought_signature_validator".getBytes(StandardCharsets.UTF_8) : original;
