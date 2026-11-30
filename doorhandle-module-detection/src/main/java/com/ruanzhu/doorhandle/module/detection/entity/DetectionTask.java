@@ -100,7 +100,7 @@ public class DetectionTask {
     @TableField("device_name")
     private String deviceName;
 
-    @TableField("image_folder_name")
+    @TableField("registered_folder_name")
     private String imageFolderName;
 
     @TableField("total_images")

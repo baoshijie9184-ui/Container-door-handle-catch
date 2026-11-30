@@ -4,6 +4,7 @@ import json
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from threading import local
+from time import sleep
 
 import oss2
 from kafka_detection_worker import create_oss_bucket, folder_source_bucket
@@ -22,6 +23,24 @@ def bucket():
     return threads.bucket
 
 
+def retry(operation):
+    def execute(value):
+        for attempt in range(5):
+            try:
+                return operation(value)
+            except oss2.exceptions.ServerError as error:
+                if error.status not in (429,500,502,503,504) or attempt==4:
+                    raise
+            except oss2.exceptions.RequestError:
+                if attempt==4:
+                    raise
+            if hasattr(threads, 'bucket'):
+                del threads.bucket
+            sleep(min(2 ** attempt, 8))
+    return execute
+
+
+@retry
 def inventory(prefix):
     return {o.key: [o.size, o.etag] for o in oss2.ObjectIterator(reader, prefix=prefix, max_keys=1000)}
 
@@ -44,6 +63,7 @@ def json_bytes(value):
     return json.dumps(value, ensure_ascii=False, separators=(',', ':')).encode()
 
 
+@retry
 def copy_member(item):
     src, dst, evidence = item
     if not src.startswith('detection/') or not dst.startswith('CDHC/') or '/images/' not in dst:
@@ -66,6 +86,7 @@ def copy_member(item):
     return [dst, source_hash]
 
 
+@retry
 def read_doc(pair):
     key, evidence = pair
     if not (key.startswith(('CDHC/', 'detection/')) and key.endswith('.json') and evidence[0] <= 16 * 1024 * 1024):
@@ -75,6 +96,7 @@ def read_doc(pair):
     return key, base64.b64encode(raw).decode()
 
 
+@retry
 def finish(item):
     prefix, row = item
     if not prefix.startswith('CDHC/') or not prefix.endswith('/' + row['number'] + '/'):
@@ -122,6 +144,7 @@ def main():
             return len(list(pool.map(finish, req.items())))
         if op == 'verify':
             seen = inventory('CDHC/')
+            @retry
             def check(item):
                 prefix, row = item
                 key = prefix + 'metadata.json'
@@ -135,6 +158,7 @@ def main():
                     raise ValueError('Image inventory changed: ' + prefix)
                 return len(members)
             counts = list(pool.map(check, req['folders'].items()))
+            @retry
             def content(pair):
                 key, value = pair
                 if digest(key, seen[key][1]) != value:

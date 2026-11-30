@@ -37,7 +37,10 @@ def remote(op, data):
     command = ['docker','exec','-i','doorhandle-monolith-detection-worker-1'] if running else [str(compose),'run','--rm','-T','--no-deps','--entrypoint','python','detection-worker']
     source = WORKER.read_text()
     if running: command.append('python')
-    return json.loads(subprocess.check_output(command+['-c',source,op],input=pack(data),text=True))
+    result = subprocess.run(command+['-c',source,op], input=pack(data), text=True, stdout=subprocess.PIPE)
+    if result.returncode:
+        raise RuntimeError('OSS operation failed: ' + op)
+    return json.loads(result.stdout)
 
 
 def write(path, data):
