@@ -21,6 +21,7 @@ public class AgentModelProperties {
     private boolean fallbackEnabled;
     private String fallbackModel = "deepseek:deepseek-flash";
     private List<String> fallbackModels = List.of();
+    private boolean freeTierFallbackOnly;
     private List<String> additionalFallbackModels = List.of();
     private Duration firstTokenTimeout = Duration.ofSeconds(15);
     @Min(1) private int failureThreshold = 2;
@@ -44,6 +45,8 @@ public class AgentModelProperties {
     public void setMaxOutputTokens(int value) { maxOutputTokens = value; }
     public boolean isFallbackEnabled() { return fallbackEnabled; }
     public void setFallbackEnabled(boolean value) { fallbackEnabled = value; }
+    public boolean isFreeTierFallbackOnly() { return freeTierFallbackOnly; }
+    public void setFreeTierFallbackOnly(boolean value) { freeTierFallbackOnly = value; }
     public String getFallbackModel() { return fallbackModel; }
     public void setFallbackModel(String value) { fallbackModel = value; }
     public List<String> getFallbackModels() { return fallbackModels; }

@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.http.*;
 import org.springframework.web.server.ResponseStatusException;
 import java.util.Map;
+import java.util.List;
 
 @RestController @RequestMapping("/api/agent/model-config")
 @ConditionalOnProperty(prefix="agentscope.model-config",name="enabled",havingValue="true")
@@ -20,7 +21,11 @@ public class ModelConfigurationController {
     public record Restore(long baseRevision,String requestId){}
     public record Probe(String modelId,String requestId){}
     public record Revoke(long revision,String requestId){}
-    @GetMapping public Object list(Authentication auth){var versions=service.list(AgentIdentity.from(auth));return Map.of("activeRevision",service.active().version(),"versions",versions);}
+    public record VersionList(long activeRevision, List<ModelConfigurationService.View> versions, List<String> allowedFallbackModels) {}
+    @GetMapping public VersionList list(Authentication auth) {
+        var versions = service.list(AgentIdentity.from(auth));
+        return new VersionList(service.active().version(), versions, service.allowedFallbackModels());
+    }
     @PostMapping("/{revision}/json-probe") public Object probe(Authentication auth,@PathVariable long revision,@RequestBody Probe input,@RequestHeader(value="X-Model-Action",defaultValue="") String marker,@RequestHeader(value="Sec-Fetch-Site",defaultValue="") String site){write(marker,site);return service.probeJson(AgentIdentity.from(auth),revision,input.modelId(),input.requestId());}
     @PostMapping("/drafts") public Object draft(Authentication auth,@RequestBody ModelConfigurationService.Draft input,@RequestHeader(value="X-Model-Action",defaultValue="") String marker,@RequestHeader(value="Sec-Fetch-Site",defaultValue="") String site){write(marker,site);return service.draft(AgentIdentity.from(auth),input);}
     @PostMapping("/{revision}/validate") public Object validate(Authentication auth,@PathVariable long revision,@RequestBody Command input,@RequestHeader(value="X-Model-Action",defaultValue="") String marker,@RequestHeader(value="Sec-Fetch-Site",defaultValue="") String site){write(marker,site);return service.validate(AgentIdentity.from(auth),revision,input.requestId());}

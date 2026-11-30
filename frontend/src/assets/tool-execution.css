@@ -7,6 +7,9 @@
 .tool-execution-heading strong { font-size:13px; font-weight:400; color:inherit; overflow-wrap:anywhere; }.tool-execution-heading:hover { color:#414854; }
 .tool-execution-body { margin:7px 0 0 12px; padding:3px 0 4px 23px; border-left:1px solid #e5e7eb; min-width:0; }
 .tool-execution[open]>.tool-execution-body { animation:tool-record-enter .14s ease-out; }
+.model-route-list { display:grid; gap:6px; margin:0 0 6px; padding:0; list-style:none; }
+.model-route-list li { color:var(--app-text,#374151); font-size:12px; line-height:1.7; overflow-wrap:anywhere; }
+.model-route-list li>span { display:block; color:var(--app-text-secondary,#626975); font-size:11px; }
 .tool-call { min-width:0; margin:0; padding:0; }
 .tool-call>summary { display:flex; align-items:center; gap:9px; min-height:35px; padding:5px 0; list-style:none; cursor:pointer; min-width:0; }
 .tool-call-state { display:grid; place-items:center; width:16px; height:16px; flex:0 0 16px; color:#9ba2ad; }.tool-call-state[data-status="returned"]{color:#34965c;}.tool-call-state[data-status="failed"]{color:#e05252;}.tool-call-state[data-status="cancelled"]{color:#9197a1;}

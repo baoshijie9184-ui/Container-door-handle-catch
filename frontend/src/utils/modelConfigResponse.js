@@ -6,6 +6,8 @@ export function readModelConfiguration(value) {
   // Validate the entire view before replacing any previously verified state.
   if (!record(value) || !Number.isSafeInteger(value.activeRevision) || value.activeRevision < 1
       || !Array.isArray(value.versions) || !value.versions.length) throw unavailable()
+  if (value.allowedFallbackModels != null && (!Array.isArray(value.allowedFallbackModels)
+      || !value.allowedFallbackModels.every(id => typeof id === 'string' && id.length > 0))) throw unavailable()
   const revisions = new Set()
   for (const version of value.versions) {
     const document = version?.document

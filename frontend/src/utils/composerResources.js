@@ -20,9 +20,9 @@ export function modelLabel(model){const provider={dashscope:'百炼',deepseek:'D
 export function defaultModelLabel(state){const model=state.models.find(item=>item.id===state.defaultModelId);return model?'系统默认 · '+modelLabel(model):'系统默认'}
 export function selectedModelMissing(state){return !!state.modelId&&!state.models.some(model=>model.id===state.modelId)}
 function validSelection(value){if(typeof value?.modelId!=='string'||!Number.isSafeInteger(value.revision)||value.revision<0)throw Error('模型选择响应无效，请核对后再试');return value}
-function catalogState(catalog){if(!Array.isArray(catalog?.models))throw Error('模型目录暂不可用');return {models:catalog.models.filter(m=>m.configured===true&&typeof m.id==='string'&&typeof m.model==='string'),defaultModelId:typeof catalog.selectedModel==='string'?catalog.selectedModel:'',fallbackEnabled:catalog.fallbackEnabled===true}}
+function catalogState(catalog){if(!Array.isArray(catalog?.models))throw Error('模型目录暂不可用');return {models:catalog.models.filter(m=>m.configured===true&&typeof m.id==='string'&&typeof m.model==='string'),defaultModelId:typeof catalog.selectedModel==='string'?catalog.selectedModel:'',fallbackEnabled:catalog.fallbackEnabled===true,freeTierFallbackOnly:catalog.freeTierFallbackOnly===true}}
 export class ComposerResources {
- constructor({base='',fetcher=captureWorkspaceFetch(),onState=()=>{},onDraft=()=>{},storage}={}){Object.assign(this,{base,fetcher,onState,onDraft,storage});this.generation=0;this.pending=new Map();this.text='';this.edits=0;this.hydrated=false;this.state={ready:false,modelDisabled:false,filesEnabled:false,filesLoaded:false,files:[],models:[],defaultModelId:'',fallbackEnabled:false,modelId:'',revision:0,busy:false,error:'',modelError:false,modelNotice:'',approvalMode:initialApprovalMode()}}
+ constructor({base='',fetcher=captureWorkspaceFetch(),onState=()=>{},onDraft=()=>{},storage}={}){Object.assign(this,{base,fetcher,onState,onDraft,storage});this.generation=0;this.pending=new Map();this.text='';this.edits=0;this.hydrated=false;this.state={ready:false,modelDisabled:false,filesEnabled:false,filesLoaded:false,files:[],models:[],defaultModelId:'',fallbackEnabled:false,freeTierFallbackOnly:false,modelId:'',revision:0,busy:false,error:'',modelError:false,modelNotice:'',approvalMode:initialApprovalMode()}}
  publish(value){this.state={...this.state,...value};this.onState(this.state);if(Object.hasOwn(value,'files'))this.persist()}
  draft(text){const value=typeof text==='string'?text:'';if(value!==this.text){this.text=value;this.edits++;this.persist()}}
  persist(){
@@ -53,7 +53,7 @@ export class ComposerResources {
   }
   return data
  }
- async open(session){const generation=++this.generation;this.session=session;this.hydrated=false;this.draftKey=null;this.text='';this.edits=0;this.onDraft('');this.publish({draftWarning:'',ready:false,modelDisabled:false,filesEnabled:false,filesLoaded:false,files:[],models:[],defaultModelId:'',fallbackEnabled:false,modelId:'',revision:0,busy:false,error:'',modelError:false,modelNotice:'',approvalMode:initialApprovalMode()});if(!session)return;
+ async open(session){const generation=++this.generation;this.session=session;this.hydrated=false;this.draftKey=null;this.text='';this.edits=0;this.onDraft('');this.publish({draftWarning:'',ready:false,modelDisabled:false,filesEnabled:false,filesLoaded:false,files:[],models:[],defaultModelId:'',fallbackEnabled:false,freeTierFallbackOnly:false,modelId:'',revision:0,busy:false,error:'',modelError:false,modelNotice:'',approvalMode:initialApprovalMode()});if(!session)return;
   await Promise.all([this.readModels(generation),this.restoreDraft(session,generation),this.readApprovalMode(generation)])
  }
  async restoreDraft(session,generation){

@@ -1,9 +1,42 @@
 import { captureWorkspaceFetch } from './captureWorkspaceFetch.js'
+import { modelFailureLabel, normalizeTraceEvents, traceModelRequests } from './agentTrace.js'
 
 // Shared presentation/read boundary for Vue and React. Never derive receipts from prose.
 const valid=value=>typeof value==='string'&&/^[A-Za-z0-9_:.-]{1,160}$/.test(value);
 const states={TOOL_STARTED:'calling',TOOL_COMPLETED:'returned',TOOL_ERROR:'failed',TOOL_CANCELLED:'cancelled'};
 const terminal=new Set(['COMPLETED','ERROR','CANCELLED','INTERRUPTED','finished','error','cancelled','IDLE']);
+const modelEvents = new Set(['MODEL_ATTEMPT_STARTED', 'MODEL_ATTEMPT_COMPLETED', 'MODEL_ATTEMPT_ERROR',
+  'MODEL_ATTEMPT_CANCELLED', 'MODEL_CANDIDATE_SKIPPED'])
+const modelStatuses = { CANCELLED:'已取消', SKIPPED:'冷却中，已跳过', PENDING:'等待响应', INCOMPLETE:'未记录结果' }
+const knownFailures = new Set(['QUOTA', 'AUTH', 'TIMEOUT', 'CAPACITY', 'EMPTY_RESPONSE', 'TRANSIENT', 'OTHER', 'CIRCUIT_OPEN'])
+
+function modelAttemptLabel(attempt) {
+  if (attempt.status === 'SUCCESS') return attempt.attempt > 1 ? '备用已响应' : '已响应'
+  if (attempt.status !== 'ERROR') return modelStatuses[attempt.status] || '状态待核对'
+  if (Number.isInteger(attempt.httpStatus) && attempt.httpStatus >= 400 && attempt.httpStatus <= 599)
+    return 'HTTP ' + attempt.httpStatus
+  return knownFailures.has(attempt.failureReason) ? modelFailureLabel(attempt.failureReason) : '请求失败'
+}
+
+export function modelRouteRows(events = [], phase) {
+  return traceModelRequests(events, phase).flatMap(request => {
+    const attempts = request.attempts.filter(attempt => /^[A-Za-z0-9:_./-]{1,180}$/.test(attempt.modelId))
+    if (!attempts.length) return []
+    const label = request.purpose === 'CONTEXT_COMPACTION' ? '上下文压缩' : '模型调用'
+    return [{ key: request.key, label: valid(request.agent) ? label + ' · ' + request.agent : label,
+      recovered: attempts.some(attempt => attempt.attempt > 1 && attempt.status === 'SUCCESS'),
+      text: attempts.map(attempt => attempt.modelId + '（' + modelAttemptLabel(attempt) + '）').join(' → ') }]
+  })
+}
+
+export function executionSummary(routes, tools, phase, options) {
+  if (tools.length) {
+    const summary = toolSummary(tools, phase, options)
+    return routes.some(row => row.recovered) ? '备用模型已响应 · ' + summary : summary
+  }
+  if (routes.some(row => row.recovered)) return '备用模型已响应'
+  return '查看模型与工具记录'
+}
 const labels={read_workspace_file:'读取文件',read_context_file:'读取上下文文件',list_workspace_files:'查看会话文件',create_artifact:'生成文件',get_task_detail:'读取任务',get_my_detection_tasks:'查询检测任务',search_detection_tasks:'检索任务',get_quality_records:'读取质检记录',get_department_work_metrics:'读取工作统计',get_my_work_metrics:'读取工作统计',update_task_list:'更新任务清单',submit_plan:'提交计划',ask_user_question:'请求用户补充',start_background_task:'启动专业任务',get_background_task:'读取专业任务',fetch:'读取网页'};
 export const toolTitle=name=>labels[name]||(/^delegate_/.test(name)?'调用专业助手':/report/.test(name)?'处理报告':/knowledge|search/.test(name)?'检索资料':'调用工具');
 export const toolStatus=status=>({calling:'正在调用','awaiting-result':'等待返回',returned:'已返回',failed:'运行失败',cancelled:'已取消',unconfirmed:'未收到返回'})[status]||'状态待核对';
@@ -50,7 +83,26 @@ export function executionClockHint(status,wallTimes) {
 
 export class ToolExecutionReader {
   constructor({fetcher=captureWorkspaceFetch(),onChange=()=>{}}={}){Object.assign(this,{fetcher,onChange});this.version=0;this.timer=null;this.controller=null;}
-  open(sessionId,runId,active=false){this.close();this.session=sessionId;this.runId=runId;this.active=active;this.events=[];this.cursor=0;this.state={events:[],phase:active?'RUNNING':'finished',known:false,complete:false,error:'',denied:false};if(active)this.read();return this.state;}
+  open(sessionId, runId, active = false) {
+    this.close()
+    this.session = sessionId
+    this.runId = runId
+    this.active = active
+    this.events = []
+    this.models = []
+    this.cursor = 0
+    this.truncated = false
+    this.refreshAfterRead = false
+    this.state = { events:[], models:[], phase:active ? 'RUNNING' : 'finished', known:false, complete:false, error:'', denied:false }
+    if (active) this.read()
+    return this.state
+  }
+  setActive(active) {
+    if (this.active === active) return
+    this.active = active
+    if (this.pending) this.refreshAfterRead = true
+    else if (!this.state.denied) this.read()
+  }
   publish(patch){this.state={...this.state,...patch};this.onChange(this.state);}
   async read(){
     if(this.pending||!valid(this.runId)||typeof this.session!=='string'||!this.session)return;
@@ -66,13 +118,36 @@ export class ToolExecutionReader {
       while(this.cursor<run.lastSequence&&pages++<8){
         const events=await get(base+'/events?after='+this.cursor+'&limit=100');if(version!==this.version)return;
         if(!Array.isArray(events)||events.length>100)throw Error('执行事件格式无效');
-        const before=this.cursor;
-        for(const event of events){if(!Number.isSafeInteger(event?.sequence)||event.sequence<=this.cursor)continue;this.cursor=event.sequence;if(Object.hasOwn(states,event.type))this.events=[...this.events,event].slice(-800);}
-        if(before===this.cursor)break;
+        const fresh = events.filter(event => Number.isSafeInteger(event?.sequence) && event.sequence > this.cursor)
+        if (!fresh.length || fresh.some((event, index) => event.sequence !== this.cursor + index + 1))
+          throw Error('执行事件不连续')
+        this.events = this.events.concat(fresh.filter(event => Object.hasOwn(states, event.type)))
+        this.models = this.models.concat(normalizeTraceEvents(fresh.filter(event => modelEvents.has(event.type))))
+        this.truncated ||= this.events.length > 800 || this.models.length > 800
+        this.events = this.events.slice(-800)
+        this.models = this.models.slice(-800)
+        this.cursor = fresh.at(-1).sequence
       }
-      this.publish({events:this.events,phase:run.status,known:true,complete:this.cursor>=run.lastSequence,truncated:this.events.length>=800||new Set(this.events.map(event=>(event.payload||event).callId)).size>200,error:'',denied:false});
-    }catch(error){if(version===this.version&&error.name!=='AbortError'){if(error.denied){this.events=[];this.cursor=0;}this.publish({events:this.events,error:error.denied?'当前账号无权读取此执行，已清除记录':'执行记录未更新，请重新读取',denied:!!error.denied,complete:false});}}
-    finally{if(version===this.version){this.pending=false;if(this.active&&!this.state.denied&&!terminal.has(this.state.phase))this.timer=setTimeout(()=>this.read(),2000);}}
+      this.publish({events:this.events,models:this.models,phase:run.status,known:true,complete:this.cursor>=run.lastSequence,truncated:this.truncated||new Set(this.events.map(event=>(event.payload||event).callId)).size>200,error:'',denied:false});
+    } catch (error) {
+      if (version !== this.version || error.name === 'AbortError') return
+      if (error.denied) {
+        this.events = []
+        this.models = []
+        this.cursor = 0
+        this.truncated = false
+      }
+      this.publish({ events:this.events, models:this.models, denied:!!error.denied, complete:false,
+        known:!error.denied && this.state.known, truncated:!error.denied && this.state.truncated,
+        error:error.denied ? '当前账号无权读取此执行，已清除记录' : '执行记录未更新，请重新读取' })
+    } finally {
+      if (version === this.version) {
+        this.pending = false
+        if (!this.state.denied && (this.refreshAfterRead || this.active && !terminal.has(this.state.phase)))
+          this.timer = setTimeout(() => this.read(), this.refreshAfterRead ? 0 : 2000)
+        this.refreshAfterRead = false
+      }
+    }
   }
   close(){this.version++;this.controller?.abort();clearTimeout(this.timer);this.pending=false;}
 }

@@ -71,6 +71,25 @@ class ModelConfigurationServiceTest {
         props.setFallbackModels(List.of("dashscope:qwen-plus","dashscope:glm-fixture"));newService().bootstrap();
         assertThat(doc().fallbackModels()).containsExactly("dashscope:qwen-plus","dashscope:glm-fixture");
     }
+    @Test void freeOnlyDeploymentRechecksDraftPublishAndRestoreAgainstCurrentPolicy() {
+        var paid = draft("old-standby", Map.of());
+        service.validate(boss, paid.revision(), "before-upgrade");
+        props.setFreeTierFallbackOnly(true);
+        assertThat(service.allowedFallbackModels()).containsExactlyElementsOf(GeminiFreeTier.MODELS);
+        assertThatThrownBy(() -> draft("new-paid-standby", Map.of())).hasMessageContaining("共享免费层");
+        assertThatThrownBy(() -> service.publish(boss, paid.revision(), "after-upgrade")).hasMessageContaining("共享免费层");
+        assertThatThrownBy(() -> service.restore(boss, 1, 1, "restore-paid-standby")).hasMessageContaining("共享免费层");
+        var old = doc();
+        String free = GeminiFreeTier.MODELS.get(0);
+        var options = new ArrayList<>(old.models());
+        options.removeIf(option -> free.equals(option.id()));
+        options.add(new ModelConfigurationService.Option(free, true));
+        var replacement = new ModelConfigurationService.Document(options, old.defaultModel(), List.of(free), true,
+                old.timeoutMs(), old.firstTokenTimeoutMs(), old.maxOutputTokens(), old.memoryModel());
+        var allowed = service.draft(boss, new ModelConfigurationService.Draft(1, "free-standby", replacement, Map.of("gemini","fixture-key")));
+        assertThat(service.validate(boss, allowed.revision(), "verify-free").status()).isEqualTo("VALIDATED");
+        assertThat(doc().fallbackModels()).containsExactly("dashscope:glm-fixture");
+    }
     @Test void existingEncryptedHistoryCannotBeBootstrappedWithoutItsControlRecord() throws Exception {
         String original=jdbc.queryForObject("SELECT sealed_snapshot FROM llm_configuration WHERE revision=1",String.class);
         // Simulate an incomplete restore in this already admitted disposable database.

@@ -104,10 +104,15 @@ class GeminiModelTest {
         props.setFallbackEnabled(true);
         props.setGatewayBaseUrl("http://127.0.0.1:" + gateway.getAddress().getPort());
         String backup = "gemini:" + props.getGemini().getModel();
-        props.setFallbackModels(List.of(backup));
+        props.setFreeTierFallbackOnly(true);
+        // This paid standby has no credentials. It must be removed before creating any provider clients.
+        props.setFallbackModels(List.of("deepseek:" + props.getDeepseek().getModel(), backup));
+        props.setAdditionalFallbackModels(List.of("dashscope:" + props.getDashscope().getModel(), backup));
         var agent = new AgentScopeProperties();
         agent.setModel("openai-official:" + props.getOpenai().getModel());
         try (var models = new AgentModelService(props, agent)) {
+            assertThat(models.catalog().freeTierFallbackOnly()).isTrue();
+            assertThat(models.catalog().fallbackModels()).containsExactly(backup);
             var original = "original signature".getBytes(StandardCharsets.UTF_8);
             for (boolean signed : List.of(false, true)) {
                 var call = ToolUseBlock.builder().id("call-1").name("lookup_label").input(Map.of("code","C7"));
@@ -133,6 +138,24 @@ class GeminiModelTest {
             assertThat(json.writeValueAsString(models.catalog())).doesNotContain("fixture-primary","fixture-google");
         } finally {
             gateway.stop(0);
+        }
+    }
+
+    @Test void currentDeploymentRestrictsFrozenTasksEvenWithNoEligibleStandby() {
+        var frozen = new AgentModelProperties();
+        frozen.getDashscope().setApiKey("fixture-key");
+        frozen.setFallbackEnabled(true);
+        frozen.setFallbackModels(List.of("deepseek:" + frozen.getDeepseek().getModel()));
+        var deployed = new AgentModelProperties();
+        deployed.setFreeTierFallbackOnly(true);
+        var effective = AgentModelService.deploymentTransport(frozen, deployed);
+        var agent = new AgentScopeProperties();
+        agent.setModel("dashscope:" + frozen.getDashscope().getModel());
+        try (var models = new AgentModelService(effective, agent)) {
+            assertThat(models.catalog().fallbackModels()).isEmpty();
+            assertThat(models.catalog().fallbackModel()).isNull();
+            assertThat(models.resolve(agent.getModel())).isNotNull();
+            assertThat(frozen.isFreeTierFallbackOnly()).isFalse();
         }
     }
 }

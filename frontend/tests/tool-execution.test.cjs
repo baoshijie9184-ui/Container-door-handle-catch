@@ -34,3 +34,76 @@ test('reader rejects cross-session metadata and ignores responses after switchin
  const {ToolExecutionReader}=await import(modulePath);let finish;const reader=new ToolExecutionReader({fetcher:()=>new Promise(resolve=>{finish=resolve})});reader.open('s1','r1');const first=reader.read();reader.open('s2','r2');finish(Response.json({runId:'r1',sessionId:'s1',lastSequence:0,status:'COMPLETED'}));await first;assert.equal(reader.state.known,false);reader.close()
  const mismatch=new ToolExecutionReader({fetcher:async()=>Response.json({runId:'r1',sessionId:'other',lastSequence:0,status:'COMPLETED'})});mismatch.open('s1','r1');await mismatch.read();assert.equal(mismatch.state.known,false);assert.deepEqual(mismatch.state.events,[]);mismatch.close()
 })
+
+test('only a completed attempt confirms a response, including for parallel agents and context compaction', async () => {
+  const { modelRouteRows, executionSummary } = await import(modulePath)
+  const event = (sequence, type, attempt, modelId, extra = {}) => ({ sequence, type,
+    payload:{ agent:'main', modelRequestId:'request1', attempt, modelId, ...extra } })
+  const events = [
+    event(1,'MODEL_ATTEMPT_ERROR',1,'gemini:hydrogen',{httpStatus:503}),
+    event(2,'MODEL_FALLBACK_SELECTED',1,'gemini:hydrogen',{nextModelId:'gemini:lite'}),
+    event(3,'MODEL_ATTEMPT_STARTED',2,'gemini:lite'),
+    event(4,'MODEL_CANDIDATE_SKIPPED',1,'gemini:lite',{agent:'worker',parentCallId:'call1'}),
+    event(5,'MODEL_ATTEMPT_ERROR',2,'gemini:other',{agent:'worker',parentCallId:'call1',failureReason:'private error body'}),
+    event(6,'MODEL_ATTEMPT_CANCELLED',1,'gemini:lite',{purpose:'CONTEXT_COMPACTION',modelRequestId:'compact'}),
+  ]
+  const pending = modelRouteRows(events, 'RUNNING')
+  assert.equal(pending.length,3)
+  assert.match(pending[0].text,/hydrogen（HTTP 503） → gemini:lite（等待响应）/)
+  assert.equal(pending[0].recovered,false)
+  assert.match(pending[1].text,/冷却中，已跳过.*请求失败/)
+  assert.match(pending[2].label,/上下文压缩/)
+  assert.match(pending[2].text,/已取消/)
+  assert.doesNotMatch(JSON.stringify(pending),/private error body/)
+  assert.match(modelRouteRows(events,'ERROR')[0].text,/未记录结果/)
+  const finished=modelRouteRows([...events,event(7,'MODEL_ATTEMPT_COMPLETED',2,'gemini:lite')],'COMPLETED')
+  assert.equal(finished[0].recovered,true)
+  assert.match(finished[0].text,/备用已响应/)
+  assert.equal(executionSummary(finished,[],'COMPLETED',{}),'备用模型已响应')
+})
+
+test('long histories resume lazily and clear model receipts when account access is lost', async () => {
+  const {ToolExecutionReader,modelRouteRows}=await import(modulePath)
+  let denied=false
+  const calls=[]
+  const events=Array.from({length:802},(_,i)=>({sequence:i+1,type:'TEXT_CHUNK'}))
+  events[800]={sequence:801,type:'MODEL_ATTEMPT_COMPLETED',payload:{modelRequestId:'rr',modelId:'gemini:lite',attempt:2,secret:'private'}}
+  const reader=new ToolExecutionReader({fetcher:async url=>{
+    calls.push(url)
+    if(denied)return new Response('',{status:403})
+    if(!url.includes('/events?'))return Response.json({sessionId:'s1',runId:'r1',lastSequence:events.length,status:'COMPLETED'})
+    const after=Number(new URL(url,'http://localhost').searchParams.get('after'))
+    return Response.json(events.slice(after,after+100))
+  }})
+  reader.open('s1','r1')
+  assert.equal(calls.length,0)
+  await reader.read()
+  assert.equal(reader.state.complete,false)
+  await reader.read()
+  assert.equal(reader.state.complete,true)
+  assert.match(modelRouteRows(reader.state.models,'COMPLETED')[0].text,/备用已响应/)
+  assert.doesNotMatch(JSON.stringify(reader.state),/private/)
+  denied=true
+  await reader.read()
+  assert.equal(reader.state.denied,true)
+  assert.deepEqual(reader.state.models,[])
+  reader.close()
+})
+
+test('a missing page cannot produce a successful model receipt before the gap is repaired', async () => {
+  const {ToolExecutionReader}=await import(modulePath)
+  let gap=true
+  const receipt={sequence:2,type:'MODEL_ATTEMPT_COMPLETED',payload:{modelRequestId:'rr',modelId:'gemini:lite',attempt:1}}
+  const reader=new ToolExecutionReader({fetcher:async url=>Response.json(url.includes('/events?')
+    ? gap ? [receipt] : [{sequence:1,type:'RUN_STARTED'},receipt]
+    : {sessionId:'s1',runId:'r1',lastSequence:2,status:'COMPLETED'})})
+  reader.open('s1','r1')
+  await reader.read()
+  assert.equal(reader.state.complete,false)
+  assert.deepEqual(reader.state.models,[])
+  gap=false
+  await reader.read()
+  assert.equal(reader.state.complete,true)
+  assert.equal(reader.state.models.length,1)
+  reader.close()
+})

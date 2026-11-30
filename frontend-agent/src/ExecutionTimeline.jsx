@@ -1,6 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {Check,CheckCircle2,ChevronRight,Copy,LoaderCircle,MinusCircle,XCircle} from 'lucide-react';
-import {ToolExecutionReader,toolRows,toolSummary,toolTitle,toolStatus,toolTime,executionClockHint} from '../../frontend/src/utils/toolExecution';
+import {ToolExecutionReader,toolRows,modelRouteRows,executionSummary,toolTitle,toolStatus,toolTime,executionClockHint} from '../../frontend/src/utils/toolExecution';
 import '../../frontend/src/assets/tool-execution.css';
 
 function ToolRow({tool,active}) {
@@ -15,9 +15,13 @@ export function ExecutionTimeline({state,sessionId,runId,controlRun,executionClo
   const reader=useRef(null),source=runId||controlRun?.runId||'',phase=state?.phase||controlRun?.phase||saved.phase||'finished';
   const active=['connecting','running','RUNNING','REMOTE_RUNNING','WAITING_CHILD','PAUSE_REQUESTED'].includes(phase);
   useEffect(()=>{const client=new ToolExecutionReader({onChange:setSaved});reader.current=client;setOpen(false);setSaved(client.open(sessionId,source,active));return()=>client.close();},[sessionId,source]);
-  useEffect(()=>{if(reader.current){reader.current.active=active;if(active)reader.current.read();}},[active]);
+  useEffect(()=>{reader.current?.setActive(active);},[active]);
   const rows=saved.denied?[]:toolRows(saved.events,state?.tools),known=!!state||saved.known;
   if(!rows.length&&!source&&!active)return null;
-  const summary=toolSummary(rows,phase,{known,complete:state?.phase==='finished'||!source||saved.complete,truncated:saved.truncated||Object.keys(state?.tools||{}).length>=80});
-  return <details className="execution-timeline tool-execution" open={open} onToggle={event=>{const value=event.currentTarget.open;setOpen(value);if(value&&source&&!saved.known)reader.current?.read();}}><summary className="tool-execution-heading"><span className="tool-execution-toggle"><ChevronRight size={13} aria-hidden="true"/></span><strong>{summary}</strong>{executionClockStatus==='UNRESOLVED'&&<small title={executionClockHint(executionClockStatus,executionSourceWallTimes)}>历史关联时区未确认</small>}{active&&<LoaderCircle size={13} className="is-spinning" aria-label="执行中"/>}</summary><div className="tool-execution-body">{rows.map(tool=><ToolRow key={tool.id} tool={tool} active={active}/>)}{!rows.length&&<p className="tool-execution-notice">{saved.error?'执行记录尚未读取':active?'等待服务端工具回执':'本轮尚未读到工具调用记录'}</p>}{saved.error&&<p className="tool-execution-notice" role="status">{saved.error}{!saved.denied&&<button type="button" className="tool-execution-reload" onClick={()=>reader.current?.read()}>重新读取</button>}</p>}{saved.truncated&&<p className="tool-execution-notice">当前仅展示已读取的近期记录</p>}</div></details>;
+  const routes=saved.denied?[]:modelRouteRows(saved.models,saved.phase);
+  const summary=executionSummary(routes,rows,phase,{known,complete:state?.phase==='finished'||!source||saved.complete,truncated:saved.truncated||Object.keys(state?.tools||{}).length>=80});
+  return <details className="execution-timeline tool-execution" open={open} onToggle={event=>{const value=event.currentTarget.open;setOpen(value);if(value && source && !saved.denied && (!saved.known || !saved.complete || saved.phase==='RUNNING'))reader.current?.read();}}><summary className="tool-execution-heading"><span className="tool-execution-toggle"><ChevronRight size={13} aria-hidden="true"/></span><strong>{summary}</strong>{executionClockStatus==='UNRESOLVED'&&<small title={executionClockHint(executionClockStatus,executionSourceWallTimes)}>历史关联时区未确认</small>}{active&&<LoaderCircle size={13} className="is-spinning" aria-label="执行中"/>}</summary><div className="tool-execution-body">
+    {routes.length>0 && <ol className="model-route-list" aria-label="模型调用记录">{routes.map(route=><li key={route.key}><span>{route.label}</span>{route.text}</li>)}</ol>}
+    {rows.map(tool=><ToolRow key={tool.id} tool={tool} active={active}/>)}{!rows.length && !routes.length && !saved.error && <p className="tool-execution-notice">{!saved.known || active?'等待执行记录':'本轮尚未读到模型或工具记录'}</p>}
+    {saved.known && !saved.complete && !saved.error && <button type="button" className="tool-execution-reload" onClick={()=>reader.current?.read()}>继续读取记录</button>}{saved.error&&<p className="tool-execution-notice" role="status">{saved.error}{!saved.denied&&<button type="button" className="tool-execution-reload" onClick={()=>reader.current?.read()}>重新读取</button>}</p>}{saved.truncated&&<p className="tool-execution-notice">当前仅展示已读取的近期记录</p>}</div></details>;
 }

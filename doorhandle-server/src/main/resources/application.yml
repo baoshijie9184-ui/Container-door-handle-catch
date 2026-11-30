@@ -415,6 +415,7 @@ agentscope:
     max-retries: ${AGENT_MODEL_MAX_RETRIES:2}
     max-output-tokens: ${AGENT_MODEL_MAX_OUTPUT_TOKENS:2048}
     fallback-enabled: ${AGENT_MODEL_FALLBACK_ENABLED:false}
+    free-tier-fallback-only: ${AGENT_MODEL_FREE_TIER_FALLBACK_ONLY:false}
     fallback-model: ${AGENT_MODEL_FALLBACK_MODEL:deepseek:deepseek-flash}
     fallback-models: ${AGENT_MODEL_FALLBACK_MODELS:}
     additional-fallback-models: ${AGENT_MODEL_ADDITIONAL_FALLBACK_MODELS:}

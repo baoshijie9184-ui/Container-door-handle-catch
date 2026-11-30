@@ -87,7 +87,11 @@ public class AgentModelService implements AutoCloseable {
             if(!evicted)throw new IllegalStateException("模型版本执行资源已满，请稍后重试");
         }
         var snapshot=configurations.runtime(revision);var settings=new AgentScopeProperties();settings.setModel(snapshot.document().defaultModel());
-        var client=new AgentModelService(deploymentTransport(snapshot.properties(),connections),settings,providerSlots);
+        var runtime = deploymentTransport(snapshot.properties(), connections);
+        runtime.setFallbackModels(snapshot.document().fallbackModels());
+        runtime.setAdditionalFallbackModels(List.of());
+        runtime.setFallbackEnabled(snapshot.document().fallbackEnabled() && !snapshot.document().fallbackModels().isEmpty());
+        var client=new AgentModelService(runtime,settings,providerSlots);
         client.budget=budget;
         if(circuitRedis==null)throw new RedisModelCircuit.Unavailable();
         client.circuitRedis=circuitRedis;client.circuitRevision=revision;
@@ -95,7 +99,7 @@ public class AgentModelService implements AutoCloseable {
         versions.put(revision,new VersionClient(client));
         return client;
     }
-    /** Provider identity/credentials remain frozen; transport follows this deployment's network topology. */
+    /** Pinned tasks keep their provider credentials but obey the current network and fallback policy. */
     static AgentModelProperties deploymentTransport(AgentModelProperties frozen,AgentModelProperties deployment){
         var copy=new com.fasterxml.jackson.databind.ObjectMapper().findAndRegisterModules()
                 .convertValue(frozen,AgentModelProperties.class);
@@ -104,6 +108,7 @@ public class AgentModelService implements AutoCloseable {
         copy.setGatewayBaseUrl(deployment.getGatewayBaseUrl());
         copy.setProxyUrl(deployment.getProxyUrl());
         copy.setMaxConcurrentCalls(deployment.getMaxConcurrentCalls());
+        copy.setFreeTierFallbackOnly(deployment.isFreeTierFallbackOnly());
         return copy;
     }
     private synchronized VersionClient lease(long revision){versionClient(revision);var holder=versions.get(revision);holder.activeStreams++;return holder;}
@@ -139,12 +144,10 @@ public class AgentModelService implements AutoCloseable {
     public synchronized Model resolve(String id) {
         if(configurations!=null)return resolveAt(id,configurations.active().version());
         if (closed) throw new IllegalStateException("模型服务已关闭");
-        var ids = new LinkedHashSet<String>();
+        var ids = new ArrayList<String>();
         ids.add(id);
         if (connections.isFallbackEnabled()) {
-            for (String fallback : fallbackIds()) {
-                if (!GeminiFreeTier.shared(id) || GeminiFreeTier.shared(fallback)) ids.add(fallback);
-            }
+            ids.addAll(eligibleFallbacks(id, fallbackIds()));
         }
         var candidates = new ArrayList<ManagedAgentModel.Candidate>();
         for (String modelId : ids) {
@@ -170,6 +173,12 @@ public class AgentModelService implements AutoCloseable {
         if (connections.getAdditionalFallbackModels() != null) list.addAll(connections.getAdditionalFallbackModels());
         if (list.stream().anyMatch(id -> id == null || id.isBlank())) throw new IllegalArgumentException("备用模型 ID 不能为空");
         return List.copyOf(new LinkedHashSet<>(list));
+    }
+
+    private List<String> eligibleFallbacks(String primary, List<String> configured) {
+        boolean freeOnly = connections.isFreeTierFallbackOnly() || GeminiFreeTier.shared(primary);
+        return configured.stream().filter(id -> !id.equals(primary))
+                .filter(id -> !freeOnly || GeminiFreeTier.shared(id)).distinct().toList();
     }
 
     private ExecutionConfig execution() {
@@ -299,17 +308,26 @@ public class AgentModelService implements AutoCloseable {
                 state.state(), state.lastFailure(), state.retryAfterSeconds());
     }
     public Catalog catalog() {
-        if(configurations!=null){var active=configurations.active();var document=configurations.runtime(active.version()).document();var fallback=document.fallbackEnabled()?document.fallbackModels().stream().filter(id->!id.equals(active.defaultModel())).toList():List.<String>of();return new Catalog(active.defaultModel(),document.fallbackEnabled(),fallback.isEmpty()?null:fallback.get(0),fallback,document.firstTokenTimeoutMs(),entries(),active.version());}
-        var fallback = connections.isFallbackEnabled() ? fallbackIds().stream().filter(id -> !id.equals(agent.getModel())).toList() : List.<String>of();
-        return new Catalog(agent.getModel(), connections.isFallbackEnabled(), fallback.isEmpty() ? null : fallback.get(0),
-                fallback, connections.getFirstTokenTimeout().toMillis(), entries());
+        if (configurations != null) {
+            var active = configurations.active();
+            var doc = configurations.runtime(active.version()).document();
+            return catalog(active.defaultModel(), doc.fallbackEnabled(), doc.fallbackModels(), doc.firstTokenTimeoutMs(), active.version());
+        }
+        boolean enabled = connections.isFallbackEnabled();
+        return catalog(agent.getModel(), enabled, enabled ? fallbackIds() : List.of(), connections.getFirstTokenTimeout().toMillis(), 0);
+    }
+
+    private Catalog catalog(String primary, boolean enabled, List<String> ordered, long timeout, long version) {
+        List<String> fallback = enabled ? eligibleFallbacks(primary, ordered) : List.of();
+        return new Catalog(primary, enabled, fallback.isEmpty() ? null : fallback.get(0), fallback, timeout,
+                entries(), version, connections.isFreeTierFallbackOnly());
     }
     public record ModelInfo(String id, String provider, String model, String protocol, boolean configured, boolean selected,
                             String healthState, String lastFailure, long retryAfterSeconds) {
         public boolean isSharedFreeTier() { return GeminiFreeTier.shared(id); }
     }
     public record Catalog(String selectedModel, boolean fallbackEnabled, String fallbackModel, List<String> fallbackModels,
-                          long firstTokenTimeoutMs, List<ModelInfo> models,long configVersion) {
-        public Catalog(String selectedModel,boolean fallbackEnabled,String fallbackModel,List<String> fallbackModels,long firstTokenTimeoutMs,List<ModelInfo> models){this(selectedModel,fallbackEnabled,fallbackModel,fallbackModels,firstTokenTimeoutMs,models,0);}
+                          long firstTokenTimeoutMs, List<ModelInfo> models, long configVersion, boolean freeTierFallbackOnly) {
+        public Catalog(String selectedModel,boolean fallbackEnabled,String fallbackModel,List<String> fallbackModels,long firstTokenTimeoutMs,List<ModelInfo> models){this(selectedModel,fallbackEnabled,fallbackModel,fallbackModels,firstTokenTimeoutMs,models,0,false);}
     }
 }
