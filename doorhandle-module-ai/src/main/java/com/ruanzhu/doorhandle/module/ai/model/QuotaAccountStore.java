@@ -43,18 +43,19 @@ final class QuotaAccountStore {
         if (!"RESERVED".equals(state)) throw new IllegalStateException("Only an undispatched attempt can reserve tokens");
         Account enterprise = lockModel(model);
         var accounts = new ArrayList<Account>(); accounts.add(enterprise);
-        if (usePersonalQuota) accounts.addAll(jdbc.query("""
+        boolean shared = GeminiFreeTier.shared(model);
+        if (usePersonalQuota && !shared) accounts.addAll(jdbc.query("""
                 SELECT * FROM llm_quota WHERE scope_type='USER' AND owner_user_id=?
                     AND model_id=? AND period_key='TOTAL' FOR UPDATE
                 """, this::account, owner, enterprise.model()));
         LocalDateTime now = jdbc.queryForObject("SELECT UTC_TIMESTAMP(6)", LocalDateTime.class);
         // Validate both accounts before changing either; all deltas and ledger entries commit together.
         for (var account : accounts) {
-            if (account.expiresAt() != null && !account.expiresAt().isAfter(now))
+            if (!shared && account.expiresAt() != null && !account.expiresAt().isAfter(now))
                 throw new ModelBudgetService.Exhausted("该模型的额度已到期");
-            if (account.limit() != null && account.unreconciledLegacyAttempts() > 0)
+            if (!shared && account.limit() != null && account.unreconciledLegacyAttempts() > 0)
                 throw new ModelBudgetService.Exhausted("该模型仍有未核实的历史用量，请先完成有审计证据的核对");
-            if (account.remaining() != null && account.remaining() < ceiling)
+            if (!shared && account.remaining() != null && account.remaining() < ceiling)
                 throw new ModelBudgetService.Exhausted("该模型的可用额度不足以预留本次调用");
             Math.addExact(Math.addExact(account.reserved(), account.spent()), ceiling);
         }

@@ -7,7 +7,7 @@ services:
       SPRING_CONFIG_IMPORT: configtree:/run/agent-gemini/
       GEMINI_BASE_URL: https://generativelanguage.googleapis.com
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
-      GEMINI_ADDITIONAL_MODELS: ${GEMINI_ADDITIONAL_MODELS:-}
+      GEMINI_ADDITIONAL_MODELS: ${GEMINI_ADDITIONAL_MODELS:-gemini-4-hydrogen,gemini-3.1-flash-lite}
       AGENT_MODEL_FALLBACK_ENABLED: ${GEMINI_FALLBACK_ENABLED:-true}
       AGENT_MODEL_FALLBACK_MODELS: ${GEMINI_FALLBACK_MODELS:-gemini:gemini-3.5-flash-lite}
     volumes:

@@ -68,3 +68,10 @@ test('approval records require exact safe versions and known positive requested 
   for (const patch of [{ version: null }, { version: -1 }, { version: Number.MAX_SAFE_INTEGER + 1 }, { requestedTokens: null }, { requestedTokens: 0 }, { requestedTokens: 1000000000001 }, { status: 'UNKNOWN' }]) assert.throws(() => readQuotaApplications({ items: [{ ...row, ...patch }], nextCursor: null }))
   assert.throws(() => readQuotaApplications({ items: [row, row], nextCursor: null }))
 })
+
+test('a shared Gemini model is available without a quota application', async () => {
+  const { canApplyForQuota } = await modulePromise
+  const row = { configured: true, hasPersonalQuota: false }
+  assert.equal(canApplyForQuota({ ...row, sharedFreeTier: true }), false)
+  assert.equal(canApplyForQuota({ ...row, sharedFreeTier: false }), true)
+})

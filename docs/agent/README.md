@@ -53,3 +53,5 @@
 在本机网关 Compose 配置上叠加 `deploy/compose/compose.gemini-fallback.yml`。将 `GEMINI_KEY_FILE` 指向服务端私有文件，授予后端 UID 10001 只读权限。使用包含 Gemini 路由的网关配置镜像。先通过内网网关验证该模型的生成和工具调用，再将 `GEMINI_FALLBACK_ENABLED` 设为 `true`。指定其他型号时相应设置 `GEMINI_MODEL` 和按顺序排列的 `GEMINI_FALLBACK_MODELS`，编号使用 `gemini:` 前缀。
 
 使用数据库管理模型的部署，先执行 `sql/mysql/compact/021-gemini-model-provider.sql`，再由主管通过模型配置发布备用列表。运行中的请求沿用已选版本。内网网关的访问日志可按 `llm-gemini` 路由核对状态，Agent 运行事件记录实际尝试的模型及结果。
+
+LLM 模型管理将 Hydrogen、3.5 Flash-Lite 和 3.1 Flash-Lite 显示为全员共享的免费层型号。已启用的人员账号直接选用，新增人员自动适用。站内保留实际 token 用量和工具权限，Google 项目的计费层级与限流以供应商为准。选择共享型号时，故障切换也只会尝试已登记的共享型号。[Google 免费层与标准价格](https://aistudio.google.com/docs/pricing)

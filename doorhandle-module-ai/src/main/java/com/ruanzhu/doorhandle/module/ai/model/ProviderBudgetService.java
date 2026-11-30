@@ -148,6 +148,7 @@ public class ProviderBudgetService {
             if(!digest.equals(existing.get(0))) throw new BusinessException(409,"请求编号已用于其他额度修改");
             return;
         }
+        if (GeminiFreeTier.shared(p.model())) throw new BusinessException(409,"该免费层模型已向全员开放，无需分配厂家资金或单价");
         BigDecimal opening=POOL.equals(p.kind())?p.openingUsed():ZERO;
         // Insert a fully valid placeholder only within the transaction; a failed CAS rolls it back.
         jdbc.update("""
@@ -171,6 +172,7 @@ public class ProviderBudgetService {
     }
 
     void hold(long root,long attempt,BusinessUserDirectory.Identity who,String model,long ceiling) {
+        if (GeminiFreeTier.shared(model)) return;
         String vendor=ProviderMeter.provider(model),unit=ProviderMeter.unit(vendor);
         String key=ProviderMeter.pool(model);
         var pool=lock(POOL,key,0);

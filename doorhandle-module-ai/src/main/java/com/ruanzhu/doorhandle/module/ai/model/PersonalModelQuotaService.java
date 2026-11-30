@@ -41,6 +41,7 @@ public class PersonalModelQuotaService {
     public record MineModel(String modelId,String provider,String model,boolean configured,boolean hasPersonalQuota,
             Long totalTokens,long reservedTokens,long spentTokens,Long availableTokens,OffsetDateTime expiresAt,Long version,
             String enterpriseBlockedReason,String quotaId) {
+        public boolean isSharedFreeTier() { return GeminiFreeTier.shared(modelId); }
         public MineModel(String modelId,String provider,String model,boolean configured,boolean hasPersonalQuota,Long totalTokens,long reservedTokens,long spentTokens,Long availableTokens,OffsetDateTime expiresAt,Long version,String enterpriseBlockedReason){this(modelId,provider,model,configured,hasPersonalQuota,totalTokens,reservedTokens,spentTokens,availableTokens,expiresAt,version,enterpriseBlockedReason,null);}
     }
     public record Application(String id,long cursor,String modelId,long applicantUserId,long requestedTokens,String reason,
@@ -128,6 +129,7 @@ public class PersonalModelQuotaService {
             return collaborationHistory!=null&&collaborationHistory.protectsCommands()?originalApplication(existing):view(existing);
         }
         if(actor.supervisor())throw new BusinessException(403,"主管无需提交个人额度申请");
+        if(GeminiFreeTier.shared(request.modelId()))throw new BusinessException(409,"该免费层模型已向全员开放，无需申请额度");
         String id=UUID.randomUUID().toString();
         if(receipt(actor.userId(),request.requestId(),id,"APPLY",hash))throw inconsistent();
         jdbc.update("""
@@ -178,6 +180,7 @@ public class PersonalModelQuotaService {
         protocol.requireTransition(application.status(),next);
         Long before=null,after=null;Personal previousQuota=null;
         if("APPROVE".equals(action)) {
+            if(GeminiFreeTier.shared(application.model()))throw new BusinessException(409,"该模型已向全员开放，可关闭历史申请");
             if(Boolean.TRUE.equals(jdbc.queryForObject("SELECT role IN ('SUPERVISOR','ADMIN') FROM users WHERE id=?",Boolean.class,application.owner())))
                 throw new BusinessException(409,"申请人现为主管，无需追加个人额度，可驳回历史申请");
             requireConfigured(application.model());accounts.lockModel(application.model());
@@ -243,6 +246,7 @@ public class PersonalModelQuotaService {
         var actor=users.authenticated();return users.current(actor.userId(),actor.username());
     }
     private String enterpriseBlockedReason(String model) {
+        if(GeminiFreeTier.shared(model))return null;
         var rows=jdbc.query("""
                 SELECT total_tokens,reserved_tokens,spent_tokens,unreconciled_legacy_attempts,
                     expires_at,UTC_TIMESTAMP(6) AS checked_at FROM llm_quota

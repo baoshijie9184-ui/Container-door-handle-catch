@@ -7,8 +7,12 @@
       </template>
     </PageHero>
 
+    <section v-if="sharedModels.length" class="operation-panel llm-shared" aria-labelledby="gemini-shared-title">
+      <header><h2 id="gemini-shared-title">Gemini 免费模型</h2><p>全员可直接使用，本站不设个人额度。Google 免费层按项目限流。</p></header>
+      <ul><li v-for="model in sharedModels" :key="model.modelId">{{ model.model }}</li></ul>
+    </section>
     <ProviderBudgetPanel :models="models" :supervisor="supervisor" :self-id="user.userId" @active="nativeBudgets = $event" />
-    <p v-if="nativeBudgets && !supervisor" class="operation-muted">下方申请用于追加单模型 token 限额。员工还须由主管分配上方对应的厂家或模型额度。</p>
+    <p v-if="nativeBudgets && !supervisor" class="operation-muted">需要分配额度的模型，可在下方申请追加个人 token 限额。</p>
     <el-alert v-if="supervisor && nativeBudgets && modelsError" :title="modelsError" type="error" :closable="false"><el-button text @click="loadModels">重新读取模型目录</el-button></el-alert>
     <el-alert v-if="quotaChanged" title="额度或申请资料可能已更新 当前未提交内容已保留" type="warning" :closable="false"><el-button text @click="refreshQuotaLatest">核对最新记录</el-button></el-alert>
     <section v-if="supervisor" class="operation-toolbar llm-admin" aria-label="主管管理入口">
@@ -52,7 +56,7 @@
           </template>
         </article>
       </TransitionGroup>
-      <CollectionEmptyState v-if="!visibleModels.length" :loading="modelsLoading" :error="modelsError" :empty-title="models.length ? '当前没有已配置的模型' : '当前模型目录为空'" :empty-description="supervisor ? '可在模型连接与备用配置中登记模型。' : '主管配置模型连接后，可在这里查看个人额度并申请使用。'" @retry="loadModels" />
+      <CollectionEmptyState v-if="!visibleModels.length && (!sharedModels.length || quotaModels.length)" :loading="modelsLoading" :error="modelsError" :empty-title="models.length ? '当前没有已配置的模型' : '当前模型目录为空'" :empty-description="supervisor ? '可在模型连接与备用配置中登记模型。' : '主管配置模型连接后，可在这里查看个人额度并申请使用。'" @retry="loadModels" />
     </section>
 
     <section class="operation-panel llm-applications" aria-labelledby="llm-applications-title">
@@ -156,7 +160,9 @@ const scope = useAccountOperationScope(() => {
   command.value = null; formError.value = ''; Object.assign(draft, { modelId: '', requestedTokens: undefined, reason: '', decision: 'APPROVE' })
 })
 const modelRead = scope.channel(), listReads = { mine: scope.channel(), team: scope.channel() }
-const visibleModels = computed(() => showUnconfigured.value ? models.value : models.value.filter(row => row.configured === true))
+const sharedModels = computed(() => models.value.filter(row => row.sharedFreeTier === true && row.configured === true))
+const quotaModels = computed(() => models.value.filter(row => row.sharedFreeTier !== true || row.configured !== true))
+const visibleModels = computed(() => showUnconfigured.value ? quotaModels.value : quotaModels.value.filter(row => row.configured === true))
 const applyModels = computed(() => modelsLoading.value || modelsError.value ? [] : models.value.filter(canApplyForQuota))
 const activeList = computed(() => lists[listScope.value])
 const {latest:applicationChanges}=useLatestChanges(computed(()=>activeList.value.items),'LLM_QUOTA_APPLICATION','LLM_QUOTA_APPLICATION','id')
@@ -285,6 +291,11 @@ watch(() => JSON.stringify([user.username, user.role, user.identity?.userId, use
 </script>
 
 <style scoped>
+.llm-shared h2 { margin:0; font-size:1.13rem; }
+.llm-shared p { margin:5px 0 14px; color:var(--el-text-color-secondary); }
+.llm-shared ul { display:flex; flex-wrap:wrap; gap:8px; list-style:none; padding:0; margin:0; }
+.llm-shared li { padding:6px 12px; border:1px solid var(--el-border-color-light); border-radius:6px; color:var(--el-text-color-primary); background:var(--el-fill-color-light); font-family:var(--el-font-family); }
+
 .llm-section-heading { display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:14px; margin-bottom:18px; }
 .llm-section-heading h2 { margin:0; font-size:17px; font-weight:600; color:var(--app-text); }
 .llm-section-heading p { margin:7px 0 0; color:var(--app-text-muted); font-size:12px; line-height:1.8; }

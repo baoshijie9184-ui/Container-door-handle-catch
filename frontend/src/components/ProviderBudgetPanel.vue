@@ -120,8 +120,9 @@ const employeeName=computed(()=>employee.value ? selectedName.value||String(empl
 const memberAction=computed(()=>employee.value ? '分配员工限额' : '设置我的限额')
 const groups=computed(()=>{
   const map=new Map()
-  const registered=new Set(props.models.map(m=>m.modelId))
-  const ids=[...registered,...(view.value?.accounts||[]).map(a=>a.key).filter(k=>k.includes(':'))]
+  const sharedFree=new Set(props.models.filter(m=>m.sharedFreeTier===true).map(m=>m.modelId))
+  const registered=new Set(props.models.map(m=>m.modelId).filter(id=>!sharedFree.has(id)))
+  const ids=[...registered,...(view.value?.accounts||[]).map(a=>a.key).filter(k=>k.includes(':')&&!sharedFree.has(k))]
   for(const id of new Set(ids)){
     const vendor=id.split(':')[0].replace('openai-official','openai')
     if(!names[vendor])continue

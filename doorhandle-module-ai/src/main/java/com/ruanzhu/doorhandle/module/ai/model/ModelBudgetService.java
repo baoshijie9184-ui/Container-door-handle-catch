@@ -70,6 +70,7 @@ public class ModelBudgetService {
         LocalDateTime now=workflows.now();
         for(var account:result) {
             String model=account.get("model_id").toString();
+            account.put("shared_free_tier",GeminiFreeTier.shared(model));
             var usage=row("""
                     SELECT COUNT(*) AS attempts,
                         COALESCE(SUM(CASE WHEN status<>'COMPLETED' THEN 1 ELSE 0 END),0) AS unknownAttempts,
@@ -123,6 +124,8 @@ public class ModelBudgetService {
         if(!requestId.matches("[A-Za-z0-9_-]{8,128}"))throw new BusinessException(400,"额度修改请求编号无效");
         String digest=sha(write(Arrays.asList("POLICY",request.modelId(),request.totalTokens(),request.warningPercent(),expiry,request.expectedVersion())));
         if(repeatedPolicy(actor.userId(),requestId,digest))return;
+        if(GeminiFreeTier.shared(request.modelId()) && (request.totalTokens()!=null || expiry!=null))
+            throw new BusinessException(409,"全员共享的免费层模型没有站内额度上限或到期日");
         var before=accounts.lockModel(request.modelId());
         // A concurrent same-model request may have committed while this account lock waited.
         if(repeatedPolicy(actor.userId(),requestId,digest))return;
@@ -223,9 +226,11 @@ public class ModelBudgetService {
             if(!reservation.created())throw new ModelAttemptTrace.RecordingException();
             if(providerBudgets!=null) providerBudgets.hold(root.id(),attempt.id(),actor,modelId,reservedTokens);
             // MODEL locking serializes a supervisor's new observation with this admission.
-            var latest=observationRows(modelId,1,true);
-            if(!latest.isEmpty()&&number(latest.get(0).get("remaining_tokens"))==0)
-                throw new Exhausted("该模型最近核对的免费额度已耗尽，请先核对供应商额度");
+            if(!GeminiFreeTier.shared(modelId)) {
+                var latest=observationRows(modelId,1,true);
+                if(!latest.isEmpty()&&number(latest.get(0).get("remaining_tokens"))==0)
+                    throw new Exhausted("该模型最近核对的免费额度已耗尽，请先核对供应商额度");
+            }
             workflows.transition(attempt,"STARTED",payload,context.runId(),null,null);
             return new Ticket(root.id(),attempt.id(),actor.userId(),modelId,attempt.workflowId());
         } catch(Exhausted exhausted) { throw exhausted; }

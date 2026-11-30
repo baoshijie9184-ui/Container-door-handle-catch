@@ -141,7 +141,11 @@ public class AgentModelService implements AutoCloseable {
         if (closed) throw new IllegalStateException("模型服务已关闭");
         var ids = new LinkedHashSet<String>();
         ids.add(id);
-        if (connections.isFallbackEnabled()) ids.addAll(fallbackIds());
+        if (connections.isFallbackEnabled()) {
+            for (String fallback : fallbackIds()) {
+                if (!GeminiFreeTier.shared(id) || GeminiFreeTier.shared(fallback)) ids.add(fallback);
+            }
+        }
         var candidates = new ArrayList<ManagedAgentModel.Candidate>();
         for (String modelId : ids) {
             var entry = entries().stream().filter(info -> info.id().equals(modelId)).findFirst()
@@ -301,7 +305,9 @@ public class AgentModelService implements AutoCloseable {
                 fallback, connections.getFirstTokenTimeout().toMillis(), entries());
     }
     public record ModelInfo(String id, String provider, String model, String protocol, boolean configured, boolean selected,
-                            String healthState, String lastFailure, long retryAfterSeconds) {}
+                            String healthState, String lastFailure, long retryAfterSeconds) {
+        public boolean isSharedFreeTier() { return GeminiFreeTier.shared(id); }
+    }
     public record Catalog(String selectedModel, boolean fallbackEnabled, String fallbackModel, List<String> fallbackModels,
                           long firstTokenTimeoutMs, List<ModelInfo> models,long configVersion) {
         public Catalog(String selectedModel,boolean fallbackEnabled,String fallbackModel,List<String> fallbackModels,long firstTokenTimeoutMs,List<ModelInfo> models){this(selectedModel,fallbackEnabled,fallbackModel,fallbackModels,firstTokenTimeoutMs,models,0);}

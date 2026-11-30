@@ -26,6 +26,55 @@ import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class GeminiModelTest {
+    @Test void onlyTheThreeNamedModelsShareStaffAccessAndSerializeThatPolicy() {
+        var json = new ObjectMapper();
+        for (String name : List.of("gemini-4-hydrogen", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-4-carbon")) {
+            String id = "gemini:" + name;
+            boolean shared = !name.equals("gemini-4-carbon");
+            assertThat(GeminiFreeTier.shared(id)).isEqualTo(shared);
+            var employee = new PersonalModelQuotaService.MineModel(id, "gemini", name, true, false,
+                    null, 0, 0, null, null, null, null);
+            var catalog = new AgentModelService.ModelInfo(id, "gemini", name, "GENERATE_CONTENT", true,
+                    false, "CLOSED", null, 0);
+            assertThat(json.valueToTree(employee).required("sharedFreeTier").asBoolean()).isEqualTo(shared);
+            assertThat(json.valueToTree(catalog).required("sharedFreeTier").asBoolean()).isEqualTo(shared);
+            assertThat(GeminiFreeTier.shared("openai-official:" + name)).isFalse();
+        }
+    }
+
+    @Test void sharedModelFailureCannotSwitchToAPaidCandidate() throws Exception {
+        var paidCalls = new AtomicInteger();
+        var gateway = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        gateway.createContext("/llm/gemini/", exchange -> {
+            byte[] error = "{\"error\":{\"code\":503,\"message\":\"Unavailable\",\"status\":\"UNAVAILABLE\"}}".getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().set("Content-Type", "application/json");
+            exchange.sendResponseHeaders(503, error.length);
+            exchange.getResponseBody().write(error);
+            exchange.close();
+        });
+        gateway.createContext("/llm/openai/", exchange -> {
+            paidCalls.incrementAndGet();
+            exchange.sendResponseHeaders(503, -1);
+            exchange.close();
+        });
+        gateway.start();
+        var props = new AgentModelProperties();
+        props.getOpenai().setApiKey("fixture-primary");
+        props.getGemini().setApiKey("fixture-google");
+        props.setGatewayBaseUrl("http://127.0.0.1:" + gateway.getAddress().getPort());
+        props.setFallbackEnabled(true);
+        props.setFallbackModels(List.of("openai-official:" + props.getOpenai().getModel()));
+        try (var models = new AgentModelService(props, new AgentScopeProperties())) {
+            var shared = models.resolve("gemini:" + props.getGemini().getModel());
+            org.assertj.core.api.Assertions.assertThatThrownBy(() -> shared.stream(List.of(new UserMessage("Hello")),
+                    List.of(), GenerateOptions.builder().build()).blockLast(Duration.ofSeconds(10)))
+                    .isInstanceOf(RuntimeException.class);
+            assertThat(paidCalls).hasValue(0);
+        } finally {
+            gateway.stop(0);
+        }
+    }
+
     @Test void nativeFallbackResumesToolHistoryThroughGatewayWithOwnCredential() throws Exception {
         ObjectMapper json = new ObjectMapper();
         var bodies = new CopyOnWriteArrayList<JsonNode>();

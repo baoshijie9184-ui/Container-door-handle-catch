@@ -40,7 +40,7 @@ export function quotaStatus(row) {
 }
 
 export function canApplyForQuota(row) {
-  return row?.configured === true && (row.hasPersonalQuota === false || row.hasPersonalQuota === true && quotaNumber(row.totalTokens) !== null && Number(row.totalTokens) >= 0)
+  return row?.sharedFreeTier !== true && row?.configured === true && (row.hasPersonalQuota === false || row.hasPersonalQuota === true && quotaNumber(row.totalTokens) !== null && Number(row.totalTokens) >= 0)
 }
 
 const enterpriseReasons = {
