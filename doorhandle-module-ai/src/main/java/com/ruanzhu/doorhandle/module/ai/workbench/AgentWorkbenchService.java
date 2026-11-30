@@ -82,7 +82,8 @@ public class AgentWorkbenchService implements AgentWorkbenchApi,AutoCloseable {
     @Override public Map<String,Boolean> capabilities(){return Map.of("enabled",true,"plans",settings.isPlans(),"questions",settings.isQuestions(),"files",settings.isFiles(),"forks",settings.isForks(),"children",settings.isChildren(),"jobs",settings.isJobs(),"usage",settings.isUsage(),"recovery",settings.isRecovery(),"modelConfig",modelConfigurations!=null&&modelConfigurations.getIfAvailable()!=null);}
     @Override public List<Item> list(AgentActor actor,String session){owned(actor,session);var result=new ArrayList<>(store.publicRows(actor.userId(),session).stream().map(store::view).toList());if(settings.isJobs()){
         var external=sessions.getObject().externalJobs(actor,session);if(external!=null)result.addAll(external.stream().limit(10).toList());
-        if(mcp!=null&&mcp.getIfAvailable()!=null){var view=mcp.getObject().view(actor);result.add(new Item(WorkbenchStore.stable(actor.userId(),session,"external-fetch"),"EXTERNAL_JOB",Objects.toString(view.get("status"),"UNKNOWN"),0,Map.of("title","Fetch MCP 安装","source","MCP","managementPath","/agent/mcp","text","通过 MCP 生命周期服务读取；取消和重装仍需在原页面确认"),null));}
+        var connector=mcp==null?null:mcp.getIfAvailable();
+        if(connector!=null){result.add(new Item(WorkbenchStore.stable(actor.userId(),session,"external-fetch"),"EXTERNAL_JOB",connector.installationStatus(actor),0,Map.of("title","Fetch MCP 安装","source","MCP","managementPath","/agent/mcp","text","通过 MCP 生命周期服务读取；取消和重装仍需在原页面确认"),null));}
     }if(contexts!=null&&contexts.getIfAvailable()!=null)result.addAll(contexts.getObject().views(actor,session));if(settings.isUsage()){var summary=usageSummary(actor,session);if(summary!=null)result.add(0,summary);}return result;}
     private Item usageSummary(AgentActor actor,String session){
         var rows=store.rows(actor.userId(),session,"USAGE",null);if(rows.isEmpty())return null;

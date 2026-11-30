@@ -1,5 +1,8 @@
 # Local activation only; Nginx remains the sole host-facing business entry.
 services:
+  mem0:
+    environment:
+      MEM0_MODEL_GATEWAY_BASE_URL: http://higress:8080
   higress-seed:
     image: ${AI_GATEWAY_IMAGE:?Set the verified private gateway image}
   higress:
