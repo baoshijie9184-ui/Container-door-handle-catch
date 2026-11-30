@@ -13,6 +13,24 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.*;
 
 class McpInstallationStatusTest {
+    @Test void storageTotalsCountOnlyTheOwnersFilesAndExcludeReservedInstallations(@org.junit.jupiter.api.io.TempDir java.nio.file.Path root) throws Exception {
+        var storage=new FetchInstallationStorage(root);
+        var current=java.nio.file.Files.createDirectories(storage.base(1).resolve("available/lib"));
+        java.nio.file.Files.write(current.resolve("package"),new byte[11]);
+        var reserved=java.nio.file.Files.createDirectories(storage.base(1).resolve("pending"));
+        java.nio.file.Files.write(reserved.resolve("package"),new byte[23]);
+        var other=java.nio.file.Files.createDirectories(storage.base(2));
+        java.nio.file.Files.write(other.resolve("package"),new byte[41]);
+        assertThat(storage.usage(1,java.util.Set.of())).isEqualTo(new FetchInstallationStorage.Usage(34,2));
+        assertThat(storage.usage(1,java.util.Set.of("pending"))).isEqualTo(new FetchInstallationStorage.Usage(11,1));
+        if(root.getFileSystem().supportedFileAttributeViews().contains("unix")){
+            var link=java.nio.file.Files.createSymbolicLink(current.resolve("reference"),other);
+            long linkBytes=java.nio.file.Files.readAttributes(link,java.nio.file.attribute.BasicFileAttributes.class,
+                    java.nio.file.LinkOption.NOFOLLOW_LINKS).size();
+            assertThat(storage.usage(1,java.util.Set.of("pending"))).isEqualTo(new FetchInstallationStorage.Usage(11+linkBytes,2));
+        }
+    }
+
     @Test void workbenchReadsOnlyTheCurrentOwnersRegistration() {
         var source=new DriverManagerDataSource("jdbc:h2:mem:"+UUID.randomUUID()+";DB_CLOSE_DELAY=-1","sa","");
         var jdbc=new JdbcTemplate(source);
