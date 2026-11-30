@@ -22,8 +22,8 @@ export function readSkillPage(value, before=null){
  if(new Set(items.map(item=>item.skillId)).size!==items.length)throw Error('技能分页含重复记录，请重新读取')
  return {items,nextCursor:cursor}
 }
-export function skillPublishNotice(sourceType,role){
- const scope=sourceType==='LINK'?'发布后仅安装者本人可在助手中读取链接技能。':`发布后，具备相应权限的${role==='SUPERVISOR'?'主管':'员工'}助手可以读取这份经验。`
+export function skillPublishNotice(sourceType){
+ const scope=sourceType==='LINK'?'发布后仅安装者本人可在助手中读取链接技能。':'个人 SOP 通过规则校验后仅本人可用。'
  return scope+'请再次核对正文、规则评测及脱敏内容。'
 }
 export function skillRuleState(value){return value===true?'PASSED':value===false?'FAILED':'UNKNOWN'}

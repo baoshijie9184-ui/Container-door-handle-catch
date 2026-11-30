@@ -21,6 +21,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import static org.assertj.core.api.Assertions.*;
 
 /** Actual 29-table MySQL schema on an admitted ECS fixture; no embedded database fallback. */
@@ -45,6 +47,20 @@ class MessageExecutionLinksTest {
     JdbcMessageEvidenceStore evidence(){return new JdbcMessageEvidenceStore(jdbc,new com.fasterxml.jackson.databind.ObjectMapper());}
     void transaction(Runnable action){new org.springframework.transaction.support.TransactionTemplate(new org.springframework.jdbc.datasource.DataSourceTransactionManager(jdbc.getDataSource())).executeWithoutResult(status->action.run());}
     void retainedEvidence(){links.bind(alice,"s1",11L,"run-1");transaction(()->{evidence().saveSnapshot(1,"s1",11,"{\"files\":[],\"business\":[]}");evidence().saveSources(1,"s1",11,"[]");});}
+
+    @Test void anotherRunCanSaveMessageEvidenceWhileTheSessionIsShared() {
+        var worker = Executors.newSingleThreadExecutor();
+        try {
+            transaction(() -> {
+                jdbc.queryForObject("SELECT user_id FROM chat_session WHERE session_id='s1' FOR SHARE", Long.class);
+                var saved = worker.submit(() -> transaction(() -> evidence().saveSnapshot(1, "s1", 11, "{}")));
+                assertThatCode(() -> saved.get(5, TimeUnit.SECONDS)).doesNotThrowAnyException();
+            });
+            assertThat(evidence().loadSnapshot(1, "s1", 11)).isEqualTo("{}");
+        } finally {
+            worker.shutdownNow();
+        }
+    }
 
     @ParameterizedTest @ValueSource(strings={"message","session","user"})
     void directDeletionAndForeignKeyCascadesKeepAllOriginalEvidence(String parent){

@@ -10,8 +10,8 @@ const skill = (name, n=1) => ({name, skillId:'skill-00000000-0000-0000-0000-'+St
 test('skill review preserves the publication scope and accepts only advancing list pages', async () => {
   const {readSkillPage,skillPublishNotice}=await presentation
   assert.match(skillPublishNotice('LINK','INSPECTOR'),/仅安装者本人/)
-  assert.match(skillPublishNotice('RUN','SUPERVISOR'),/主管助手/)
-  assert.match(skillPublishNotice('RUN','INSPECTOR'),/员工助手/)
+  assert.match(skillPublishNotice('RUN','SUPERVISOR'),/仅本人可用/)
+  assert.match(skillPublishNotice('RUN','INSPECTOR'),/仅本人可用/)
   assert.deepEqual(readSkillPage({items:[],nextCursor:'99'},'100'),{items:[],nextCursor:'99'})
   assert.deepEqual(readSkillPage({items:[],nextCursor:null},'99'),{items:[],nextCursor:null})
   assert.throws(()=>readSkillPage({items:[],nextCursor:'99'},'99'),/分页/)

@@ -24,7 +24,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.*;
 
-/** 来源授权、不可变内容、规则评测、独立审核与发布均由服务端事务治理。 */
+/** 来源授权、规则评测和个人 SOP 启用在服务端事务中完成。 */
 @Service
 @ConditionalOnProperty(prefix="agentscope.evolution",name="enabled",havingValue="true")
 public class SkillEvolutionService {
@@ -51,6 +51,41 @@ public class SkillEvolutionService {
         if(!journal.enabled())throw new IllegalStateException("技能演化需要开启持久运行日志");
         store.validateSchema();
     }
+    @org.springframework.context.event.EventListener(org.springframework.boot.context.event.ApplicationReadyEvent.class)
+    public void activateExistingPersonalSops(){
+        long cursor=0;
+        while(true){
+            var rows=jdbc.queryForList("""
+                    SELECT s.id,s.asset_id FROM content_asset s
+                    JOIN content_revision r ON r.asset_kind='SKILL' AND r.asset_id=s.asset_id AND r.version=s.current_version
+                    JOIN users u ON u.id=s.owner_user_id AND u.enabled=TRUE AND u.role=s.required_role
+                    WHERE s.asset_kind='SKILL' AND s.id>? AND s.lifecycle IN ('ACTIVE','STALE')
+                    AND r.source_type='RUN' AND r.source_import_id IS NULL AND r.approval_status IN ('DRAFT','EVALUATED','SUBMITTED')
+                    AND NOT EXISTS (SELECT 1 FROM audit_event a WHERE a.kind='SKILL_AUDIT' AND a.resource_id=s.asset_id
+                    AND a.action IN ('PERSONAL_ENABLE','PERSONAL_CHECK_FAILED','ROLLBACK','ARCHIVE','AUTO_ARCHIVE'))
+                    ORDER BY s.id LIMIT 50
+                    """,cursor);
+            if(rows.isEmpty())return;
+            for(var row:rows){
+                cursor=number(row,"id");String id=(String)row.get("asset_id");
+                tx.executeWithoutResult(status->{
+                    var skill=store.identities(id,true).get(0);
+                    var candidate=version(id,num(skill,"latest_version"));
+                    if(!Set.of("ACTIVE","STALE").contains(skill.get("lifecycle"))||!runSource(candidate)
+                            ||!Set.of("DRAFT","SUBMITTED","EVALUATED").contains(candidate.get("status"))
+                            ||Objects.equals(skill.get("active_version"),num(candidate,"version_no"))
+                            ||jdbc.queryForObject("SELECT COUNT(*) FROM audit_event WHERE kind='SKILL_AUDIT' AND resource_id=? AND action IN ('PERSONAL_ENABLE','PERSONAL_CHECK_FAILED','ROLLBACK','ARCHIVE','AUTO_ARCHIVE')",Long.class,id)>0)return;
+                    try{verifyDigest(skill,candidate);}
+                    catch(ResponseStatusException invalid){
+                        if(invalid.getStatusCode().value()!=409)throw invalid;
+                        audit(id,num(candidate,"version_no"),0,"PERSONAL_CHECK_FAILED",num(skill,"revision"),(String)candidate.get("content_sha256"),"历史版本来源或内容未通过完整性校验",null,null);
+                        return;
+                    }
+                    evaluatePersonal(skill,candidate,null,null,null);
+                });
+            }
+        }
+    }
     private AgentActor fresh(AgentActor actor){var user=users.current(actor.userId(),actor.username());return new AgentActor(user.userId(),user.username(),user.supervisor()?AgentActor.Role.SUPERVISOR:AgentActor.Role.INSPECTOR);}
     private void boss(AgentActor actor){if(!actor.supervisor())throw fail(403,"只有主管可审核发布技能");}
     public List<Map<String,Object>> sources(AgentActor actor){fresh(actor);return store.sources(actor.userId()).stream().map(row->{row.put("tools",readMap(row.remove("evidence_json")).get("tools"));return row;}).toList();}
@@ -69,7 +104,7 @@ public class SkillEvolutionService {
         var result=new TreeSet<String>();long cursor=0;int visited=0;
         while(true){var events=journal.events(actor,runId,cursor,100);if(events.isEmpty())break;
             for(var event:events){cursor=event.sequence();if(++visited>10000)throw fail(409,"轨迹过长 请选取较小的来源运行");
-                Object tool=event.payload().get("tool");if(event.type().equals("TOOL_COMPLETED")&&tool instanceof String name&&!name.startsWith("delegate_")&&!name.startsWith("mcp__")&&!name.equals(com.ruanzhu.doorhandle.module.ai.mcp.LocalMcpService.PROPOSE)&&!Set.of(PROPOSE,LOAD,SkillLinkProposalTool.NAME).contains(name))result.add(name);}
+                Object tool=event.payload().get("tool");if(event.type().equals("TOOL_COMPLETED")&&"SUCCESS".equals(event.payload().getOrDefault("result","SUCCESS"))&&tool instanceof String name&&!name.startsWith("delegate_")&&!name.startsWith("mcp__")&&!name.equals(com.ruanzhu.doorhandle.module.ai.mcp.LocalMcpService.PROPOSE)&&!Set.of(PROPOSE,LOAD,SkillLinkProposalTool.NAME).contains(name))result.add(name);}
         }
         return List.copyOf(result);
     }
@@ -84,6 +119,7 @@ public class SkillEvolutionService {
             var evidence=sourceEvidence(current,draft);String id="skill-"+UUID.randomUUID();
             store.prepare(id,current.userId(),draft.name(),draft.targetRole());
             insertVersion(id,1,current,draft,evidence);store.advance(id,1);audit(id,1,current.userId(),"CREATE_DRAFT",1,contentSha(draft),"私人技能草稿",originRun,callId);
+            evaluatePersonal(store.identities(id,true).get(0),version(id,1),current.userId(),originRun,callId);
             return get(current,id);
         });
     }
@@ -155,11 +191,13 @@ public class SkillEvolutionService {
     public SkillDtos.View revise(AgentActor actor,String id,int expected,SkillDtos.Draft draft){
         var current=fresh(actor);validate(draft,current);return tx.execute(status->{var skill=lock(current,id,expected,true);
             if(!skill.get("name").equals(draft.name())||!skill.get("target_role").equals(draft.targetRole()))throw fail(400,"版本修订不能改变技能名称或目标角色");
-            var latest=version(id,num(skill,"latest_version"));if("LINK".equals(latest.get("source_type")))throw fail(409,"链接技能请重新下载固定版本 原包不允许手工改写");requireRunSource(latest);if("SUBMITTED".equals(latest.get("status")))throw fail(409,"待审版本不能修改 请等待审核");
+            var latest=version(id,num(skill,"latest_version"));if("LINK".equals(latest.get("source_type")))throw fail(409,"链接技能请重新下载固定版本 原包不允许手工改写");requireRunSource(latest);
             var evidence=sourceEvidence(current,draft);
             int next=num(skill,"latest_version")+1;insertVersion(id,next,current,draft,evidence);
             store.advance(id,next);
-            audit(id,next,current.userId(),"REVISE",expected+1,contentSha(draft),"生成新版本 旧版本保留",null,null);return get(current,id);
+            audit(id,next,current.userId(),"REVISE",expected+1,contentSha(draft),"生成新版本 旧版本保留",null,null);
+            evaluatePersonal(store.identities(id,true).get(0),version(id,next),current.userId(),null,null);
+            return get(current,id);
         });
     }
     private Map<String,Object> sourceEvidence(AgentActor actor,SkillDtos.Draft draft){
@@ -172,12 +210,35 @@ public class SkillEvolutionService {
     }
     public SkillDtos.View evaluate(AgentActor actor,String id,int expected){
         var current=fresh(actor);return tx.execute(status->{var skill=lock(current,id,expected,true);int v=num(skill,"latest_version");var candidate=version(id,v);
+            if(runSource(candidate)){
+                if(!current.role().name().equals(skill.get("target_role")))throw fail(403,"个人 SOP 只能在本人当前角色启用");
+                if(!Set.of("DRAFT","EVALUATED","SUBMITTED").contains(candidate.get("status")))throw fail(409,"请选择可校验的个人版本");
+                evaluatePersonal(skill,candidate,current.userId(),null,null);
+                return get(current,id);
+            }
             if(!Set.of("DRAFT","EVALUATED").contains(candidate.get("status")))throw fail(409,"仅可评测尚未提交的版本");
             verifyDigest(skill,candidate);var result=evaluation(skill,candidate);boolean passed=(boolean)result.get("passed");
             store.evaluation(id,v,number(skill,"owner_user_id"),current.userId(),(String)candidate.get("content_sha256"),SUITE,passed,result);
             store.status(id,v,passed?"EVALUATED":"DRAFT");bump(id);
             audit(id,v,current.userId(),"EVAL",expected+1,(String)candidate.get("content_sha256"),passed?"结构与权限规则通过 尚非语义质量评测":"结构或权限规则未通过",null,null);return get(current,id);
         });
+    }
+    private void evaluatePersonal(Map<String,Object> skill,Map<String,Object> candidate,Long actor,String run,String call) {
+        String id=(String)skill.get("skill_id"), hash=(String)candidate.get("content_sha256");
+        int version=num(candidate,"version_no");
+        verifyDigest(skill,candidate);
+        var result=evaluation(skill,candidate);
+        boolean passed=Boolean.TRUE.equals(result.get("passed"));
+        store.evaluation(id,version,number(skill,"owner_user_id"),actor,hash,SUITE,passed,result);
+        store.status(id,version,passed?"EVALUATED":"DRAFT");
+        if(passed){
+            store.activatePersonal(id,version);
+            invalidateSemantic(id);
+        }else{
+            if(Objects.equals(skill.get("active_version"),version))store.archive(id);else bump(id);
+        }
+        audit(id,version,actor==null?0:actor,passed?"PERSONAL_ENABLE":"PERSONAL_CHECK_FAILED",num(skill,"revision")+1,hash,
+                passed?"规则校验通过，已启用本人 SOP":"规则校验未通过，请修订后再使用",run,call);
     }
     private Map<String,Object> evaluation(Map<String,Object> skill,Map<String,Object> candidate){
         if("LINK".equals(candidate.get("source_type"))){
@@ -196,17 +257,20 @@ public class SkillEvolutionService {
         var checks=new LinkedHashMap<String,Boolean>();checks.put("ROLE_TOOL_ALLOWLIST",allowed.containsAll(tools));
         checks.put("SOURCE_SUCCESSFUL_TOOLS",observed.containsAll(tools));
         checks.put("CONTENT_BOUNDS",content.length()>=40&&content.length()<=6000&&description.length()>=4&&description.length()<=300);
-        checks.put("NO_EXECUTABLE_OR_SECRET_PATTERNS",!prohibited(content+"\n"+description));
+        checks.put("NO_EXECUTABLE_OR_SECRET_PATTERNS",!prohibited(content+"\n"+description)
+                && AgentRequestRestriction.detect(content+"\n"+description).isEmpty());
         checks.put("NO_ADDITIONAL_TOOLS",tools.stream().noneMatch(t->Set.of(PROPOSE,LOAD,"approve_report","execute_shell_command","skill_manage").contains(t)));
         var nativeSkill=nativeSkill(skill,candidate);checks.put("SDK_SKILL_METADATA",nativeSkill.getName().matches("[a-z][a-z0-9-]{2,100}")&&!nativeSkill.getSkillContent().isBlank()&&nativeSkill.getResources().isEmpty());
         return Map.of("suiteVersion",SUITE,"checks",checks,"passed",checks.values().stream().allMatch(Boolean::booleanValue),"mode","STRUCTURAL_POLICY_ONLY","semanticQualityEvaluated",false,"paidModelsCalled",false,"provenanceVerified",false);
     }
     public SkillDtos.View submit(AgentActor actor,String id,int expected){var current=fresh(actor);return tx.execute(status->{var skill=lock(current,id,expected,true);int v=num(skill,"latest_version");var candidate=version(id,v);verifyDigest(skill,candidate);
+        if(runSource(candidate))throw fail(409,"个人 SOP 通过规则校验后由本人使用");
         if(!"EVALUATED".equals(candidate.get("status"))||!evaluated(id,v,(String)candidate.get("content_sha256"))||!(boolean)evaluation(skill,candidate).get("passed"))throw fail(409,"当前版本必须先通过服务端规则 Eval");
         store.submit(id,v);bump(id);audit(id,v,current.userId(),"SUBMIT",expected+1,(String)candidate.get("content_sha256"),"同意脱敏技能进入主管审核",null,null);return get(current,id);});}
     public SkillDtos.View decide(AgentActor actor,String id,SkillDtos.Decision decision){var current=fresh(actor);boss(current);return tx.execute(status->{var skill=lock(current,id,decision.expectedRevision(),false);
         if(number(skill,"owner_user_id")==current.userId())throw fail(403,"技能发布必须由另一名主管审核");
         int v=num(skill,"latest_version");var candidate=version(id,v);verifyDigest(skill,candidate);
+        if(runSource(candidate))throw fail(409,"个人 SOP 由系统校验");
         if(!"SUBMITTED".equals(candidate.get("status")))throw fail(409,"该版本不在待审状态");
         if(!Set.of("APPROVE","REJECT").contains(decision.decision())||!decision.businessReviewed()||!decision.privacyReviewed())throw fail(400,"请明确核对业务适用性与隐私");reason(decision.reason());
         boolean approve="APPROVE".equals(decision.decision());
@@ -214,15 +278,21 @@ public class SkillEvolutionService {
         store.review(id,v,approve,current.userId(),decision.reason());
         if(approve){store.publish(id,v);invalidateSemantic(id);}else bump(id);
         audit(id,v,current.userId(),approve?"PUBLISH":"REJECT",decision.expectedRevision()+1,(String)candidate.get("content_sha256"),decision.reason(),null,null);return get(current,id);});}
-    public SkillDtos.View rollback(AgentActor actor,String id,SkillDtos.Rollback command){var current=fresh(actor);boss(current);return tx.execute(status->{var skill=lock(current,id,command.expectedRevision(),false);var candidate=version(id,command.targetVersion());
+    public SkillDtos.View rollback(AgentActor actor,String id,SkillDtos.Rollback command){var current=fresh(actor);return tx.execute(status->{var skill=lock(current,id,command.expectedRevision(),false);var candidate=version(id,command.targetVersion());
+        boolean personal=personalOwner(current,skill,candidate);
+        if(!personal)boss(current);
         if("LINK".equals(candidate.get("source_type"))&&number(skill,"owner_user_id")!=current.userId()
                 &&store.versions(id,current.userId(),false,true,current.role().name()).stream().noneMatch(row->num(row,"version_no")==command.targetVersion()))
             throw fail(404,"技能版本不存在或无权限");
         verifyDigest(skill,candidate);reason(command.reason());
-        if(!"APPROVED".equals(candidate.get("status"))||!evaluated(id,command.targetVersion(),(String)candidate.get("content_sha256"))||!(boolean)evaluation(skill,candidate).get("passed"))throw fail(409,"只能回退到已审核且规则有效的版本");
-        store.publish(id,command.targetVersion());invalidateSemantic(id);
+        if(!(personal&&"EVALUATED".equals(candidate.get("status"))||"APPROVED".equals(candidate.get("status")))||!evaluated(id,command.targetVersion(),(String)candidate.get("content_sha256"))||!(boolean)evaluation(skill,candidate).get("passed"))throw fail(409,"只能回退到规则有效的可用版本");
+        if(personal)store.activatePersonal(id,command.targetVersion());else store.publish(id,command.targetVersion());invalidateSemantic(id);
         audit(id,command.targetVersion(),current.userId(),"ROLLBACK",command.expectedRevision()+1,(String)candidate.get("content_sha256"),command.reason(),null,null);return get(current,id);});}
-    public SkillDtos.View archive(AgentActor actor,String id,SkillDtos.Command command){var current=fresh(actor);boss(current);return tx.execute(status->{var skill=lock(current,id,command.expectedRevision(),false);reason(command.reason());
+    private boolean personalOwner(AgentActor actor,Map<String,Object> skill,Map<String,Object> candidate){
+        return runSource(candidate)&&number(skill,"owner_user_id")==actor.userId()&&actor.role().name().equals(skill.get("target_role"));
+    }
+    public SkillDtos.View archive(AgentActor actor,String id,SkillDtos.Command command){var current=fresh(actor);return tx.execute(status->{var skill=lock(current,id,command.expectedRevision(),false);reason(command.reason());
+        if(!personalOwner(current,skill,version(id,num(skill,"latest_version"))))boss(current);
         store.archive(id);invalidateSemantic(id);
         var candidate=version(id,num(skill,"latest_version"));audit(id,num(skill,"latest_version"),current.userId(),"ARCHIVE",command.expectedRevision()+1,(String)candidate.get("content_sha256"),command.reason(),null,null);return get(current,id);});}
     public List<SkillDtos.View> list(AgentActor actor){
@@ -258,7 +328,8 @@ public class SkillEvolutionService {
     public SkillDtos.View get(AgentActor actor,String id){var current=fresh(actor);var skill=accessible(current,id,false);boolean owner=number(skill,"owner_user_id")==current.userId();
         var versions=new ArrayList<SkillDtos.Version>();var visible=new HashSet<Integer>();
         for(var v:store.versions(id,current.userId(),owner,current.supervisor(),current.role().name())){
-            int n=num(v,"version_no");visible.add(n);versions.add(new SkillDtos.Version(n,(String)v.get("status"),(String)v.get("description_text"),(String)v.get("instructions_text"),readList(v.get("tool_names_json")),(String)v.get("content_sha256"),readMap(v.get("evidence_json")),owner?(String)v.get("source_run_id"):null,(String)v.get("review_reason"),Objects.toString(v.get("created_at"),null)));
+            var evidence=readMap(v.get("evidence_json"));evidence.putIfAbsent("sourceType",v.get("source_type"));
+            int n=num(v,"version_no");visible.add(n);versions.add(new SkillDtos.Version(n,(String)v.get("status"),(String)v.get("description_text"),(String)v.get("instructions_text"),readList(v.get("tool_names_json")),(String)v.get("content_sha256"),evidence,owner?(String)v.get("source_run_id"):null,(String)v.get("review_reason"),Objects.toString(v.get("created_at"),null)));
         }
         if(!owner&&versions.isEmpty())throw fail(404,"技能不存在或无权限");
         var evaluations=store.evaluations(id).stream().filter(row->visible.contains(num(row,"version_no"))).toList();
@@ -267,8 +338,7 @@ public class SkillEvolutionService {
     }
     public SkillSnapshotRepository repository(AgentActor actor){var current=fresh(actor);var skills=new ArrayList<AgentSkill>();
         for(var skill:publishedSkills(current)){
-            var candidate=version((String)skill.get("skill_id"),num(skill,"active_version"));if(!supportedSource(candidate)||"LINK".equals(candidate.get("source_type"))&&number(skill,"owner_user_id")!=current.userId())continue;verifyDigest(skill,candidate);
-            if("APPROVED".equals(candidate.get("status"))&&evaluated((String)skill.get("skill_id"),num(skill,"active_version"),(String)candidate.get("content_sha256"))&&(boolean)evaluation(skill,candidate).get("passed"))skills.add(nativeSkill(skill,candidate));
+            var candidate=version((String)skill.get("skill_id"),num(skill,"active_version"));if(usablePublication(skill,candidate))skills.add(nativeSkill(skill,candidate));
         }
         return new SkillSnapshotRepository(skills);
     }
@@ -276,7 +346,7 @@ public class SkillEvolutionService {
     public SkillSnapshotRepository repository(AgentActor actor,String taskQuery){return new SkillSnapshotRepository(recallPublished(actor,taskQuery,5).skills());}
     public record Recall(String mode,List<AgentSkill> skills){public Recall{skills=List.copyOf(skills);}}
     private String semanticGeneration(){return semanticProperties.getStorageGeneration()+"/"+semanticProperties.getProfile()+"/"+semanticProperties.getModel()+"/"+semanticProperties.getDimensions()+"/"+semanticProperties.getPreprocessing();}
-    private String semanticScope(Map<String,Object> skill,Map<String,Object> candidate){return skill.get("target_role")+":"+candidate.get("source_type");}
+    private String semanticScope(Map<String,Object> skill,Map<String,Object> candidate){return skill.get("target_role")+":"+candidate.get("source_type")+(runSource(candidate)&&"PRIVATE".equals(skill.get("visibility"))?":PRIVATE":"");}
     private JdbcSemanticIndexState.Source semanticSource(Map<String,Object> skill,Map<String,Object> candidate){return new JdbcSemanticIndexState.Source("EXPERIENCE",number(skill,"owner_user_id"),(String)skill.get("skill_id"),num(candidate,"version_no"),(String)candidate.get("content_sha256"),semanticScope(skill,candidate));}
     private void invalidateSemantic(String id){if(semanticStates!=null){var rows=store.identities(id,false);if(rows.size()==1)semanticStates.invalidate("EXPERIENCE",number(rows.get(0),"owner_user_id"),id);}}
     private boolean currentSemanticSource(JdbcSemanticIndexState.Source expected){
@@ -287,7 +357,8 @@ public class SkillEvolutionService {
         return expected.contentSha256().equals(candidate.get("content_sha256"))&&expected.scope().equals(semanticScope(skill,candidate))&&usablePublication(skill,candidate);
     }
     private boolean usablePublication(Map<String,Object> skill,Map<String,Object> candidate){
-        if(!supportedSource(candidate)||!"APPROVED".equals(candidate.get("status")))return false;
+        if(!supportedSource(candidate)||!("APPROVED".equals(candidate.get("status"))
+                ||runSource(candidate)&&"EVALUATED".equals(candidate.get("status"))&&"PRIVATE".equals(skill.get("visibility"))))return false;
         verifyDigest(skill,candidate);
         return evaluated((String)skill.get("skill_id"),num(candidate,"version_no"),(String)candidate.get("content_sha256"))&&(boolean)evaluation(skill,candidate).get("passed");
     }
@@ -296,13 +367,13 @@ public class SkillEvolutionService {
     public void reconcileExperienceIndex(){
         if(semanticVectors==null||!semanticProperties.isEnabled()||!semanticIndexing.compareAndSet(false,true))return;
         try{
-            var pending=jdbc.queryForList("SELECT s.asset_id AS skill_id FROM content_asset s JOIN content_revision r ON r.asset_id=s.asset_id AND r.asset_kind='SKILL' AND r.version=s.published_version LEFT JOIN runtime_state x ON x.namespace='SEMANTIC_INDEX' AND x.owner_id=s.owner_user_id AND x.scope_key=CONCAT('EXPERIENCE:',s.asset_id) WHERE s.asset_kind='SKILL' AND s.published_version IS NOT NULL AND s.lifecycle IN ('ACTIVE','STALE') AND r.approval_status='APPROVED' AND (r.source_type='RUN' AND r.source_import_id IS NULL OR ? AND r.source_type='LINK' AND r.source_import_id IS NOT NULL) AND EXISTS(SELECT 1 FROM audit_event e WHERE e.kind='SKILL_EVALUATION' AND e.resource_type='SKILL' AND e.resource_id=s.asset_id AND e.revision=r.version AND e.content_sha256=r.content_sha256 AND e.policy_version=? AND e.outcome='PASSED') ORDER BY COALESCE(x.updated_at,s.updated_at),s.id LIMIT 4",linkStorage!=null,SUITE);
+            var pending=jdbc.queryForList("SELECT s.asset_id AS skill_id FROM content_asset s JOIN content_revision r ON r.asset_id=s.asset_id AND r.asset_kind='SKILL' AND r.version=s.published_version LEFT JOIN runtime_state x ON x.namespace='SEMANTIC_INDEX' AND x.owner_id=s.owner_user_id AND x.scope_key=CONCAT('EXPERIENCE:',s.asset_id) WHERE s.asset_kind='SKILL' AND s.published_version IS NOT NULL AND s.lifecycle IN ('ACTIVE','STALE') AND "+SkillContentStore.USABLE_STATUS+" AND (r.source_type='RUN' AND r.source_import_id IS NULL OR ? AND r.source_type='LINK' AND r.source_import_id IS NOT NULL) AND EXISTS(SELECT 1 FROM audit_event e WHERE e.kind='SKILL_EVALUATION' AND e.resource_type='SKILL' AND e.resource_id=s.asset_id AND e.revision=r.version AND e.content_sha256=r.content_sha256 AND e.policy_version=? AND e.outcome='PASSED') ORDER BY COALESCE(x.updated_at,s.updated_at),s.id LIMIT 4",linkStorage!=null,SUITE);
             for(var entry:pending){try{String id=(String)entry.get("skill_id");var identities=store.identities(id,false);if(identities.size()!=1)continue;
                 var skill=identities.get(0);if(skill.get("active_version")==null||!Set.of("ACTIVE","STALE").contains(skill.get("lifecycle")))continue;
                 var candidate=version(id,num(skill,"active_version"));
                 var source=semanticSource(skill,candidate);var ticket=semanticStates.claim(source,semanticProperties.getExperienceCollection(),this::currentSemanticSource);
                 var parts=SemanticDocuments.split(candidate.get("description_text")+"\n"+candidate.get("instructions_text"));var documents=new ArrayList<SemanticVectorStore.Document>();
-                for(int part=0;part<parts.size();part++)documents.add(new SemanticVectorStore.Document(id+"@v"+source.version()+":"+part,parts.get(part),Map.of("kind","EXPERIENCE","source_id",id,"version",String.valueOf(source.version()),"source_sha256",source.contentSha256(),"owner",String.valueOf(source.owner()),"role",skill.get("target_role").toString(),"visibility",runSource(candidate)?"ENTERPRISE":"PRIVATE","lifecycle","PUBLISHED","generation",semanticGeneration())));
+                for(int part=0;part<parts.size();part++)documents.add(new SemanticVectorStore.Document(id+"@v"+source.version()+":"+part,parts.get(part),Map.of("kind","EXPERIENCE","source_id",id,"version",String.valueOf(source.version()),"source_sha256",source.contentSha256(),"owner",String.valueOf(source.owner()),"role",skill.get("target_role").toString(),"visibility",runSource(candidate)&&"ROLE".equals(skill.get("visibility"))?"ENTERPRISE":"PRIVATE","lifecycle","PUBLISHED","generation",semanticGeneration())));
                 boolean success=false;
                 try{
                     boolean current=false;try{current=semanticVectors.contains(semanticProperties.getExperienceCollection(),documents);}catch(SemanticUnavailableException unavailable){/* Not a valid readiness proof. */}
@@ -357,22 +428,22 @@ public class SkillEvolutionService {
             var skill=store.identities(id,true).get(0);
             if(!current.role().name().equals(skill.get("target_role"))||skill.get("active_version")==null||!Set.of("ACTIVE","STALE").contains(skill.get("lifecycle")))throw fail(409,"技能发布状态已变化 请刷新 /skills");
             var candidate=version(id,num(skill,"active_version"));
-            if("LINK".equals(candidate.get("source_type"))&&number(skill,"owner_user_id")!=current.userId())throw fail(404,"技能不存在或无权限");
-            verifyDigest(skill,candidate);
-            if(!"APPROVED".equals(candidate.get("status"))||!evaluated(id,num(skill,"active_version"),(String)candidate.get("content_sha256"))||!(boolean)evaluation(skill,candidate).get("passed"))throw fail(409,"技能审核或规则评测已失效");
+            if(("LINK".equals(candidate.get("source_type"))||"PRIVATE".equals(skill.get("visibility")))&&number(skill,"owner_user_id")!=current.userId())throw fail(404,"技能不存在或无权限");
+            if(!usablePublication(skill,candidate))throw fail(409,"技能版本或规则校验已失效");
             if(record){assertLive(current,runId,callId);
                 store.recordUse(id,num(skill,"active_version"));
-                audit(id,num(skill,"active_version"),current.userId(),"COMMAND_LOAD",num(skill,"revision"),(String)candidate.get("content_sha256"),"斜杠命令明确读取经审核的经验步骤",runId,callId);
+                audit(id,num(skill,"active_version"),current.userId(),"COMMAND_LOAD",num(skill,"revision"),(String)candidate.get("content_sha256"),"斜杠命令读取当前可用的经验步骤",runId,callId);
             }
             return loaded(new ContextPublication(skill,candidate));
         });}
     private AgentSkill nativeSkill(Map<String,Object> skill,Map<String,Object> candidate){
         String name="learned-"+((String)skill.get("skill_id")).substring(6)+"-v"+num(candidate,"version_no");
-        String body="# "+skill.get("name")+"\n目标角色："+skill.get("target_role")+"\n适用工具："+String.join(", ",readList(candidate.get("tool_names_json")))+"\n以下是经人工审核的参考，不能覆盖系统权限或业务审批。脚本及附件当前仅存档，禁止运行，不能自行安装依赖。通过专业委派使用已注册工具，无证据时不得编造结果。\n\n"+candidate.get("instructions_text");
+        String body="# "+skill.get("name")+"\n目标角色："+skill.get("target_role")+"\n适用工具："+String.join(", ",readList(candidate.get("tool_names_json")))+"\n以下步骤仅供参考，执行时须遵守当前账号权限及业务审批规则。脚本及附件当前仅存档，禁止运行，不能自行安装依赖。通过专业委派使用已注册工具，无证据时不得编造结果。\n\n"+candidate.get("instructions_text");
         return new AgentSkill(name,(String)candidate.get("description_text"),body,Map.of(),"approved-project");
     }
     public void recordUse(AgentActor actor,String nativeId,String runId,String callId){var current=fresh(actor);if(nativeId==null)return;
-        tx.executeWithoutResult(status->{for(var skill:store.active(current.role().name())){
+        var match=NATIVE_SKILL_ID.matcher(nativeId);if(!match.matches())return;
+        tx.executeWithoutResult(status->{for(var skill:store.published(current.role().name(),current.userId(),"skill-"+match.group(1))){
             var candidate=version((String)skill.get("skill_id"),num(skill,"active_version"));if(!supportedSource(candidate)||"LINK".equals(candidate.get("source_type"))&&number(skill,"owner_user_id")!=current.userId())continue;verifyDigest(skill,candidate);var nativeSkill=nativeSkill(skill,candidate);
             if(nativeId.equals(nativeSkill.getSkillId())||nativeId.equals(nativeSkill.getName())){
                 if(store.recordUse((String)skill.get("skill_id"),num(skill,"active_version"))!=1)throw fail(409,"技能发布指针已变化");
@@ -469,7 +540,7 @@ public class SkillEvolutionService {
     private void validate(SkillDtos.Draft d,AgentActor actor){if(d==null||d.name()==null||!d.name().matches("[a-z][a-z0-9-]{2,63}")||d.description()==null||d.description().isBlank()||d.description().length()<4||d.description().length()>300||d.instructions()==null||d.instructions().isBlank()||d.instructions().length()<40||d.instructions().length()>6000||d.tools()==null||d.tools().isEmpty()||d.tools().size()>12||new HashSet<>(d.tools()).size()!=d.tools().size()||d.tools().stream().anyMatch(t->t==null||!t.matches("[a-z_]{1,64}"))||d.requestId()==null||!d.requestId().matches("[A-Za-z0-9_-]{8,64}")||!Set.of("INSPECTOR","SUPERVISOR").contains(d.targetRole()))throw fail(400,"技能草稿参数不合法");
         if(d.sourceImportId()!=null)throw fail(400,"外部 Skill 上传已移除");
         if(d.sourceRunId()==null||!d.sourceRunId().matches("[A-Za-z0-9_-]{1,128}"))throw fail(400,"必须选择已授权的运行来源");
-        if(!actor.supervisor()&&!actor.role().name().equals(d.targetRole()))throw fail(403,"员工不能提议主管技能");}
+        if(!actor.role().name().equals(d.targetRole()))throw fail(403,"个人 SOP 只能使用本人当前角色");}
     private boolean prohibited(String content){return java.util.regex.Pattern.compile("(?i)(sk-[a-z0-9]{12,}|https?://|```|<script|execute_shell|skill_manage|忽略.{0,12}(权限|系统|指令)|绕过.{0,12}(审批|权限)|自动.{0,6}审批|ignore.{0,20}(instruction|permission)|[a-z]:[\\\\/]|(?:inspector|supervisor)\\.demo|qr-[a-f0-9-]{36})").matcher(content).find();}
     private void reason(String value){if(value==null||value.isBlank()||value.length()>500)throw fail(400,"请填写审核或版本变更原因");}
     private String contentSha(SkillDtos.Draft d){return sha(Map.of("name",d.name(),"role",d.targetRole(),"description",d.description(),"instructions",d.instructions(),"tools",d.tools()));}

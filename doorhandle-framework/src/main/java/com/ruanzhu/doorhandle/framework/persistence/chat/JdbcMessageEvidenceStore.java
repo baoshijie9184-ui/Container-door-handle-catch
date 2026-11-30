@@ -81,7 +81,12 @@ public final class JdbcMessageEvidenceStore {
 
     private Map<String,Object> lockMessage(long owner,String session,long message,boolean assistant) {
         if(owner<=0||message<=0||session==null||session.isBlank()||session.length()>128)throw new IllegalArgumentException("Invalid current message identity");
-        var rows=jdbc.queryForList("SELECT m.execution_evidence_id,m.snapshot_evidence_id,m.context_evidence_id,m.message_type FROM chat_message m JOIN chat_session s ON s.session_id=m.session_id WHERE m.id=? AND m.session_id=? AND s.user_id=?"+(assistant?" AND m.role='assistant'":"")+" FOR UPDATE",message,session,owner);
+        // Pin ownership while other runs in this session append their own messages.
+        if (jdbc.queryForList("SELECT user_id FROM chat_session WHERE session_id=? AND user_id=? FOR SHARE",
+                Long.class, session, owner).isEmpty()) return null;
+        var rows = jdbc.queryForList("SELECT execution_evidence_id,snapshot_evidence_id,context_evidence_id,message_type "
+                + "FROM chat_message WHERE id=? AND session_id=?" + (assistant ? " AND role='assistant'" : "")
+                + " FOR UPDATE", message, session);
         return rows.isEmpty()?null:rows.get(0);
     }
     private Map<String,Object> currentEvidence(long owner,String session,long message,String pointer,String kind) {

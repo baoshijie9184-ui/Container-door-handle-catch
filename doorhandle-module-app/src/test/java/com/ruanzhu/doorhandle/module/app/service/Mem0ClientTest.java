@@ -17,6 +17,49 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.*;
 
 class Mem0ClientTest {
+    @Test void onlyOwnedReadsRetryOnceOnTemporaryBridgeFailures() throws Exception {
+        var owner = new TenantContext(42L, "alice");
+        var replies = new java.util.concurrent.LinkedBlockingQueue<Integer>();
+        var calls = new java.util.concurrent.CopyOnWriteArrayList<String>();
+        var json = new com.fasterxml.jackson.databind.ObjectMapper();
+        String digest = "a".repeat(64);
+        var server = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/memories/owned/", exchange -> {
+            String path = exchange.getRequestURI().getPath();
+            var body = json.readTree(exchange.getRequestBody());
+            calls.add(path + ":" + body.path("user_id").asText());
+            Integer status = replies.poll();
+            var data = path.endsWith("/list") ? Map.of("items", List.of(), "hasMore", false)
+                    : Map.of("id", "mine", "memory", "本人偏好", "digest", digest);
+            byte[] bytes = json.writeValueAsBytes(Map.of("code", 200, "data", data));
+            exchange.getResponseHeaders().set("Content-Type", "application/json");
+            exchange.sendResponseHeaders(status == null ? 500 : status, bytes.length);
+            exchange.getResponseBody().write(bytes);
+            exchange.close();
+        });
+        server.start();
+        try {
+            var client = new Mem0Client(new SensitiveDataSanitizer());
+            ReflectionTestUtils.setField(client, "enabled", true);
+            ReflectionTestUtils.setField(client, "bridgeToken", "fixture");
+            ReflectionTestUtils.setField(client, "serviceUrl", "http://127.0.0.1:" + server.getAddress().getPort());
+            replies.addAll(List.of(503, 200, 502, 200, 504, 503, 404, 503));
+            assertThat(client.listOwned(owner, 10, 0).items()).isEmpty();
+            assertThat(client.getOwned(owner, "mine").digest()).isEqualTo(digest);
+            assertThatThrownBy(() -> client.getOwned(owner, "mine")).isInstanceOfSatisfying(
+                    org.springframework.web.server.ResponseStatusException.class, e -> assertThat(e.getStatusCode().value()).isEqualTo(503));
+            assertThatThrownBy(() -> client.getOwned(owner, "foreign")).isInstanceOfSatisfying(
+                    org.springframework.web.server.ResponseStatusException.class, e -> assertThat(e.getStatusCode().value()).isEqualTo(404));
+            assertThatThrownBy(() -> client.deleteOwned(owner, "mine", digest)).isInstanceOfSatisfying(
+                    org.springframework.web.server.ResponseStatusException.class, e -> assertThat(e.getStatusCode().value()).isEqualTo(503));
+            assertThat(replies).isEmpty();
+            assertThat(calls).containsExactlyElementsOf(List.of("list","list","get","get","get","get","get","delete")
+                    .stream().map(op -> "/memories/owned/" + op + ":" + owner.mem0UserId()).toList());
+        } finally {
+            server.stop(0);
+        }
+    }
+
     @Test void referenceRequiresCurrentOwnedTextAndLifecycle() {
         var tenant = new TenantContext(42L, "alice");
         var preferences = mock(MemoryPreferenceService.class);

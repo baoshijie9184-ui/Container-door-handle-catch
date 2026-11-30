@@ -2,8 +2,7 @@
   <section class="skills-page app-panel">
     <header><div><h2><AgentSectionIcon kind="skills" />Agent 技能演化</h2></div><el-button :loading="loading||skillLoading" @click="refresh"><AppIcon name="Refresh" :size="16" />刷新</el-button></header>
     <p v-if="error" role="alert" class="error">{{ error }}</p>
-    <el-alert title="自动 Eval 检查结构与权限规则 业务适用性和隐私仍需主管人工审核" type="info" :closable="false" />
-    <AgentLifecycleGuide label="Skill 从私人草稿到发布的流程" :steps="skillStages" />
+    <AgentLifecycleGuide label="个人 SOP 使用流程" :steps="skillStages" />
     <section class="source-panel link-install-panel">
       <h3><AgentSectionIcon kind="skills" small />从链接安装 Skill</h3>
       <dl v-if="storageStatus" class="skill-storage-metrics"><div><dt>本人存储</dt><dd>{{ mib(storageStatus.usedBytes) }} / {{ mib(storageStatus.quotaBytes) }} MiB</dd></div><div><dt>已登记文件</dt><dd>{{ storageStatus.files ?? '—' }}</dd></div><div><dt>下载预留</dt><dd>{{ mib(storageStatus.reservedBytes) }} MiB</dd></div></dl>
@@ -23,15 +22,15 @@
       <h3><AgentSectionIcon kind="skills" small />本人经验来源</h3>
       <el-select v-model="sourceRunId" placeholder="选择本人已完成运行" aria-label="本人来源运行"><el-option v-for="run in runs" :key="run.runId" :value="run.runId" :label="skillTime(run.startedAt) + ' · ' + run.runId" /></el-select>
       <el-button :disabled="!sourceRunId || busy" @click="capture">授权提炼此运行</el-button>
-      <p>仅保存成功工具名和完成时间 不复制聊天正文或业务参数 授权后可让助手按明确要求提议私人技能草稿</p>
-      <el-button type="primary" :disabled="!sources.length || busy" @click="newDraft">编写技能草稿</el-button>
+      <p>授权后可让助手将此运行的成功工具步骤整理为个人 SOP。</p>
+      <el-button type="primary" :disabled="!sources.length || busy" @click="newDraft">编写个人 SOP</el-button>
     </section>
     <div v-if="supervisor" class="skill-list-controls" role="group" aria-label="技能列表范围">
       <el-button :type="skillGroup==='all'?'primary':'default'" :aria-pressed="skillGroup==='all'" :disabled="busy" @click="switchSkillGroup('all')">全部可见技能</el-button>
-      <el-button :type="skillGroup==='review'?'primary':'default'" :aria-pressed="skillGroup==='review'" :disabled="busy" @click="switchSkillGroup('review')">待我审核</el-button>
+      <el-button :type="skillGroup==='review'?'primary':'default'" :aria-pressed="skillGroup==='review'" :disabled="busy" @click="switchSkillGroup('review')">待审核的链接技能</el-button>
     </div>
     <el-table :scrollbar-tabindex="0" role="region" :aria-label="skillGroup==='review'?'待我审核的技能':'可查看的技能记录'" :data="skills" row-key="skillId" v-loading="skillLoading">
-      <template #empty><CollectionEmptyState :loading="skillLoading" :error="skillError" :empty-title="skillCursor?'本批记录未能显示':skillGroup==='review'?'暂无待我审核的技能':'暂无可查看的技能'" :empty-description="skillCursor?'可读取下一批记录。':skillGroup==='review'?'这里显示由其他账号提交、等待独立审核的技能。':'可从链接下载私人草稿，或授权已有运行经验后编写。'" @retry="refreshSkills()" /></template>
+      <template #empty><CollectionEmptyState :loading="skillLoading" :error="skillError" :empty-title="skillCursor?'本批记录未能显示':skillGroup==='review'?'暂无待我审核的技能':'暂无可查看的技能'" :empty-description="skillCursor?'可读取下一批记录。':skillGroup==='review'?'这里显示其他账号提交的链接技能。':'可从链接下载私人草稿，或授权已有运行经验后编写。'" @retry="refreshSkills()" /></template>
       <el-table-column label="技能" min-width="180"><template #default="{row}"><div class="skill-list-name"><strong>{{ row.name||'技能名称未记录' }}</strong><small>最新可见版本 {{ latestVisibleVersion(row)?.version??'未记录' }}</small></div></template></el-table-column>
       <el-table-column label="目标角色" width="100"><template #default="{ row }">{{ roleLabel(row.targetRole) }}</template></el-table-column>
       <el-table-column label="最新版本状态" min-width="145"><template #default="{ row }"><StatusBadge domain="skillVersion" :code="latestVisibleVersion(row)?.status" :label="stateLabel(latestVisibleVersion(row)?.status)" /></template></el-table-column>
@@ -42,21 +41,21 @@
     </el-table>
     <p v-if="skillError && skills.length" class="error" role="alert">{{ skillError }}</p>
     <el-button v-if="skillCursor" class="skill-list-more" :loading="skillLoading" :disabled="busy" @click="refreshSkills(skillCursor)">加载更多{{ skillGroup==='review'?'待审记录':'技能' }}</el-button>
-    <el-dialog v-model="editing" class="learned-skill-dialog" append-to-body :title="editingSkill ? '修订技能版本' : '创建私人技能草稿'" width="min(720px, 94vw)" :close-on-click-modal="false" :close-on-press-escape="!busy" :show-close="!busy">
+    <el-dialog v-model="editing" class="learned-skill-dialog" append-to-body :title="editingSkill ? '修订技能版本' : '创建个人 SOP'" width="min(720px, 94vw)" :close-on-click-modal="false" :close-on-press-escape="!busy" :show-close="!busy">
       <el-form label-position="top" :disabled="busy" @submit.prevent="saveDraft">
         <el-form-item label="名称 小写字母数字和短横线"><el-input v-model="form.name" :disabled="!!editingSkill" maxlength="64" /></el-form-item>
-        <el-form-item label="目标角色"><el-select v-model="form.targetRole" :disabled="!!editingSkill" @change="form.tools=[]"><el-option label="员工" value="INSPECTOR" /><el-option v-if="supervisor" label="主管" value="SUPERVISOR" /></el-select></el-form-item>
+        <el-form-item label="目标角色"><el-select v-model="form.targetRole" disabled><el-option label="员工" value="INSPECTOR" /><el-option v-if="supervisor" label="主管" value="SUPERVISOR" /></el-select></el-form-item>
         <el-form-item label="适用场景"><el-input v-model="form.description" maxlength="300" /></el-form-item>
         <el-form-item label="脱敏经验步骤 40 到 6000 字符"><el-input v-model="form.instructions" type="textarea" :rows="7" maxlength="6000" /></el-form-item>
         <el-form-item label="已授权来源"><el-select v-model="form.sourceRunId" @change="sourceChanged"><el-option v-for="source in sources" :key="source.run_id" :label="source.run_id" :value="source.run_id" /></el-select></el-form-item><el-form-item label="来源运行已成功的工具"><el-select v-model="form.tools" multiple><el-option v-for="tool in sourceTools" :key="tool" :value="tool" :label="tool" /></el-select></el-form-item>
       </el-form>
       <p v-if="dialogError" class="error" role="alert">{{ dialogError }}</p>
-      <template #footer><el-button :disabled="busy" @click="editing=false"><AppIcon name="Close" :size="16" />取消</el-button><el-button type="primary" :loading="busy" @click="saveDraft">保存私人草稿</el-button></template>
+      <template #footer><el-button :disabled="busy" @click="editing=false"><AppIcon name="Close" :size="16" />取消</el-button><el-button type="primary" :loading="busy" @click="saveDraft">保存并校验</el-button></template>
     </el-dialog>
-    <el-dialog v-model="detailOpen" class="learned-skill-dialog" append-to-body title="技能详情与审核" width="min(880px, 96vw)" :close-on-click-modal="false" :close-on-press-escape="!busy" :show-close="!busy">
+    <el-dialog v-model="detailOpen" class="learned-skill-dialog" append-to-body :title="linkedLatest ? '链接技能详情与审核' : '技能详情'" width="min(880px, 96vw)" :close-on-click-modal="false" :close-on-press-escape="!busy" :show-close="!busy">
       <template v-if="selected">
         <div class="skill-detail-heading"><span><AppIcon name="Collection" :size="24" /></span><div><h3>{{ selected.name }}</h3><p>{{ roleLabel(selected.targetRole) }} · 修订号 {{ selected.revision??'未记录' }} · 实际加载 {{ knownCount(selected.useCount)??'—' }}</p></div><StatusBadge domain="skillMaintenance" :code="skillMaintenance(selected).code" /></div>
-        <p class="skill-published-context">当前发布 {{ activeVisibleVersion(selected)?.evidence?.sourceType === 'EXTERNAL_UPLOAD' ? '历史上传记录，已停止加载' : selected.activeVersion ? 'v' + selected.activeVersion : '无已发布版本' }}。最新草稿和当前发布版本分别记录，修订草稿不会直接替换在用版本。</p>
+        <p class="skill-published-context">当前发布 {{ activeVisibleVersion(selected)?.evidence?.sourceType === 'EXTERNAL_UPLOAD' ? '历史上传记录，已停止加载' : selected.activeVersion ? 'v' + selected.activeVersion : '无已发布版本' }}。{{ personalLatest ? '个人 SOP 通过规则校验后仅本人可用。' : '各版本的评测与发布记录可在下方查看。' }}</p>
         <el-alert v-if="latest?.evidence.sourceType === 'LINK'" title="当前仅审核与读取正文 脚本和附件不执行 不授予额外工具权限" type="info" :closable="false" />
         <el-alert v-if="externalLatest" title="外部上传功能已移除 此记录仅供历史查看或停用" type="info" :closable="false" />
         <SkillVersionRecord v-for="version in selected.versions" :key="version.version" :version="version" :active="version.version===selected.activeVersion&&version.evidence?.sourceType!=='EXTERNAL_UPLOAD'" :latest="version.version===latest?.version" />
@@ -70,24 +69,25 @@
             <el-button :disabled="busy || compareFrom === compareTo" @click="compareVersions">查看版本差异</el-button>
           </template>
         </section>
-        <h4 class="skill-detail-section-title"><AppIcon name="DocumentChecked" :size="17" />规则评测</h4><p class="skill-detail-note">规则通过仅表示这些检查项通过，业务适用性与隐私仍需独立人工审核。</p><p v-if="!selected.evaluations.length">尚无已登记的规则评测</p>
+        <h4 class="skill-detail-section-title"><AppIcon name="DocumentChecked" :size="17" />规则评测</h4><p class="skill-detail-note">规则校验覆盖授权来源、适用工具和内容范围。</p><p v-if="!selected.evaluations.length">尚无已登记的规则评测</p>
         <article v-for="(evaluation, index) in selected.evaluations" :key="index" class="skill-rule-record"><header><strong>版本 {{ evaluation.version_no??'未记录' }}</strong><StatusBadge domain="skillRule" :code="skillRuleState(evaluation.result?.passed)" /></header><details><summary>查看逐项规则</summary><ul><li v-for="(passed, rule) in evaluation.result?.checks||{}" :key="rule"><span :title="rule">{{ skillRuleLabel(rule) }}</span><StatusBadge domain="skillRule" :code="skillRuleState(passed)" /></li></ul></details></article>
-        <details class="skill-audit-history"><summary><AppIcon name="DocumentCopy" :size="16" />操作审计（{{ selected.audit.length }} 条已读取）</summary><AgentOperationHistory :records="selected.audit" kind="skill" label="当前 Skill 可见版本的操作记录" scope-note="仅显示当前可见版本的动作记录；规则评测、独立审核和发布分别核对。私人运行入口仅在接口返回本人编号时提供。" /></details>
+        <details class="skill-audit-history"><summary><AppIcon name="DocumentCopy" :size="16" />操作审计（{{ selected.audit.length }} 条已读取）</summary><AgentOperationHistory :records="selected.audit" kind="skill" label="当前 Skill 可见版本的操作记录" scope-note="记录当前可见版本的实际操作。" /></details>
         <div v-if="owned && latest && !externalLatest" class="actions">
-          <el-button v-if="['DRAFT','EVALUATED'].includes(latest?.status)" :disabled="busy" @click="perform('eval')">运行规则 Eval</el-button>
-          <el-button v-if="latest?.status === 'EVALUATED'" type="primary" :disabled="busy" @click="perform('submit')">提交独立审核</el-button>
-          <el-button v-if="latest?.status !== 'SUBMITTED' && latest?.evidence.sourceType !== 'LINK'" :disabled="busy" @click="revise">修订新版本</el-button>
+          <el-button v-if="linkedLatest && ['DRAFT','EVALUATED'].includes(latest?.status)" :disabled="busy" @click="perform('eval')">运行规则 Eval</el-button>
+          <el-button v-if="linkedLatest && latest?.status === 'EVALUATED'" type="primary" :disabled="busy" @click="perform('submit')">提交独立审核</el-button>
+          <el-button v-if="personalLatest && ['DRAFT','EVALUATED','SUBMITTED'].includes(latest.status) && selected.activeVersion!==latest.version" :disabled="busy" @click="perform('eval')">校验并启用</el-button>
+          <el-button v-if="personalLatest" :disabled="busy" @click="revise">修订新版本</el-button>
         </div>
-        <section v-if="supervisor && !owned && !externalLatest && latest?.status === 'SUBMITTED'" class="review-panel">
+        <section v-if="supervisor && !owned && linkedLatest && latest?.status === 'SUBMITTED'" class="review-panel">
           <el-checkbox v-model="businessReviewed" :disabled="busy">已核对经验的业务适用性</el-checkbox><el-checkbox v-model="privacyReviewed" :disabled="busy">已核对内容脱敏及角色权限</el-checkbox>
           <el-input v-model="reason" :disabled="busy" type="textarea" aria-label="审核意见" placeholder="审核意见" maxlength="500" />
           <el-button type="primary" :disabled="busy || !businessReviewed || !privacyReviewed || !reason.trim()" @click="decision('APPROVE')">审核并发布</el-button>
           <el-button :disabled="busy || !businessReviewed || !privacyReviewed || !reason.trim()" @click="decision('REJECT')">驳回</el-button>
         </section>
-        <section v-if="supervisor && (externalLatest || selected.versions.some(v => v.status === 'APPROVED'))" class="review-panel">
+        <section v-if="(owned && personalLatest) || (supervisor && (externalLatest || selected.versions.some(v => v.status === 'APPROVED')))" class="review-panel">
           <el-input v-model="reason" :disabled="busy" aria-label="停用或版本回退原因" placeholder="停用或版本回退原因" maxlength="500" />
-          <el-select v-if="!externalLatest" v-model="targetVersion" :disabled="busy" aria-label="选择已审核版本" placeholder="选择已审核版本"><el-option v-for="v in selected.versions.filter(v=>v.status==='APPROVED' && v.evidence.sourceType !== 'EXTERNAL_UPLOAD')" :key="v.version" :value="v.version" :label="'v' + v.version" /></el-select>
-          <el-button v-if="!externalLatest" :disabled="busy || !targetVersion || !reason.trim()" @click="rollback">切换到此审核版本</el-button><el-button type="danger" :disabled="busy || !reason.trim()" @click="archive">停用技能</el-button>
+          <el-select v-if="!externalLatest" v-model="targetVersion" :disabled="busy" aria-label="选择可用版本" placeholder="选择可用版本"><el-option v-for="v in selected.versions.filter(v=>(v.status==='APPROVED' || (owned && personalLatest && v.status==='EVALUATED')) && v.evidence.sourceType !== 'EXTERNAL_UPLOAD')" :key="v.version" :value="v.version" :label="'v' + v.version" /></el-select>
+          <el-button v-if="!externalLatest" :disabled="busy || !targetVersion || !reason.trim()" @click="rollback">切换到此版本</el-button><el-button type="danger" :disabled="busy || !reason.trim()" @click="archive">停用技能</el-button>
         </section>
       </template>
       <CollectionEmptyState v-if="!selected" :loading="detailLoading" :error="dialogError" empty-title="技能资料尚未读取" empty-description="核对版本、来源和角色后再操作。" @retry="select({skillId:selectedSkillId})" />
@@ -135,7 +135,9 @@ const form=ref({}), supervisor=computed(()=>mine.value?.role==='SUPERVISOR'), ow
 const externalLatest=computed(()=>latest.value?.evidence?.sourceType==='EXTERNAL_UPLOAD')
 const latestVisibleVersion=row=>Array.isArray(row.versions)?row.versions.find(version=>version.version===row.latestVersion)||row.versions[0]:null
 const activeVisibleVersion=row=>Array.isArray(row.versions)?row.versions.find(version=>version.version===row.activeVersion):null
-const skillStages=[{title:'形成私人草稿',description:'从公开链接下载，或编写授权经验'},{title:'规则评测',description:'核对结构、工具权限与适用范围'},{title:'独立审核',description:'主管复核业务适用性与隐私'},{title:'确认发布',description:'发布审核通过的版本，保留回退记录'}]
+const linkedLatest=computed(()=>latest.value?.evidence.sourceType==='LINK')
+const personalLatest=computed(()=>latest.value?.evidence.sourceType==='RUN')
+const skillStages=[{title:'选择经验来源',description:'授权本人已完成的运行'},{title:'生成个人 SOP',description:'自动校验来源、内容和工具权限'},{title:'本人使用',description:'在 Agent 中通过 /skill 调用'}]
 const route=useRoute()
 const storageStatus=ref(null), storageCommands=ref([])
 const downloads=ref([]), linkUrl=ref(typeof route.query.installUrl==='string'?route.query.installUrl:''), linkBusy=ref(false), linkError=ref(''), linksEnabled=ref(false)
@@ -190,13 +192,13 @@ async function compareVersions(){comparisonOpen.value=true;comparison.value=null
 async function uninstallLink(){try{await ElMessageBox.confirm('停止加载本人安装的此技能 保留下载包、许可证、版本及审核审计 之后恢复需再次明确审核版本切换','确认卸载链接技能',{confirmButtonText:'确认卸载',cancelButtonText:'取消'});busy.value=true;selected.value=(await request.post('/api/agent/skills/links/'+selected.value.skillId+'/uninstall',{expectedRevision:selected.value.revision,reason:'用户明确卸载本人链接技能'},{headers})).data;await refresh()}catch(e){if(e!=='cancel'&&e!=='close')dialogError.value=e.response?.data?.message||'卸载结果尚未核实 请刷新核对'}finally{busy.value=false}}
 async function capture(){try{await ElMessageBox.confirm('同意从此运行保存成功工具名和完成时间供经验提炼 不保存聊天正文和业务参数','授权经验来源',{confirmButtonText:'明确授权',cancelButtonText:'取消'});busy.value=true;await request.post('/api/agent/skills/sources/'+encodeURIComponent(sourceRunId.value)+'/consent',null,{headers});await refresh()}catch(e){if(e!=='cancel'&&e!=='close')error.value=e.response?.data?.message||'来源授权失败'}finally{busy.value=false}}
 function sourceChanged(){form.value.tools=[];sourceTools.value=sources.value.find(source=>source.run_id===form.value.sourceRunId)?.tools||[]}
-function newDraft(){editingSkill.value=null;form.value={name:'',targetRole:'INSPECTOR',description:'',instructions:'',sourceRunId:sources.value[0]?.run_id||'',tools:[]};requestId=crypto.randomUUID();dialogError.value='';editing.value=true;sourceChanged()}
+function newDraft(){editingSkill.value=null;form.value={name:'',targetRole:linkRole.value,description:'',instructions:'',sourceRunId:sources.value[0]?.run_id||'',tools:[]};requestId=crypto.randomUUID();dialogError.value='';editing.value=true;sourceChanged()}
 async function select(row){if(busy.value||stopped||!row?.skillId)return;const n=++detailGeneration,id=row.skillId;selectedSkillId.value=id;detailLoading.value=true;reason.value='';targetVersion.value=null;businessReviewed.value=false;privacyReviewed.value=false;dialogError.value='';detailOpen.value=true;selected.value=null;try{const value=readSkillView((await request.get('/api/agent/skills/'+id)).data);if(n!==detailGeneration||stopped||!detailOpen.value)return;if(value.skillId!==id)throw Error('技能编号不一致');selected.value=value;compareTo.value=selected.value.versions[0]?.version;compareFrom.value=selected.value.versions[1]?.version||compareTo.value;comparison.value=null}catch(e){if(n===detailGeneration&&!stopped)dialogError.value=e.response?.data?.message||e.message||'技能详情不可用'}finally{if(n===detailGeneration)detailLoading.value=false}}
 async function revise(){editingSkill.value=selected.value;const v=latest.value;form.value={name:selected.value.name,targetRole:selected.value.targetRole,description:v.description,instructions:v.instructions,sourceRunId:v.sourceRunId,tools:[...v.tools]};requestId=crypto.randomUUID();dialogError.value='';editing.value=true;sourceTools.value=v.evidence.tools||[]}
 async function saveDraft(){if(busy.value||stopped)return;busy.value=true;dialogError.value='';try{const url=editingSkill.value?'/api/agent/skills/'+editingSkill.value.skillId+'/versions?expectedRevision='+editingSkill.value.revision:'/api/agent/skills';const r=await request.post(url,{...form.value,requestId},{headers});if(stopped)return;selected.value=readSkillView(r.data);editing.value=false;detailOpen.value=true;await refresh()}catch(e){if(!stopped)dialogError.value=e.response?.data?.message||'保存结果尚未核实 请刷新后核对'}finally{busy.value=false}}
 async function perform(action,extra={}){busy.value=true;dialogError.value='';try{selected.value=(await request.post('/api/agent/skills/'+selected.value.skillId+'/'+action,{expectedRevision:selected.value.revision,...extra},{headers})).data;await refresh()}catch(e){dialogError.value=e.response?.data?.message||'操作结果尚未核实 请刷新后核对'}finally{busy.value=false}}
 async function decision(value){try{await ElMessageBox.confirm(value==='APPROVE'?skillPublishNotice(latest.value?.evidence.sourceType,selected.value.targetRole):'确认驳回此技能版本','确认审核决定',{confirmButtonText:value==='APPROVE'?'确认发布':'确认驳回',cancelButtonText:'取消'});await perform('decision',{decision:value,reason:reason.value,businessReviewed:businessReviewed.value,privacyReviewed:privacyReviewed.value})}catch{}}
-async function rollback(){try{await ElMessageBox.confirm('确认切换到已审核 v'+targetVersion.value+' 后续技能读取将使用该版本','确认版本切换',{confirmButtonText:'确认切换',cancelButtonText:'取消'});await perform('rollback',{targetVersion:targetVersion.value,reason:reason.value})}catch{}}
+async function rollback(){try{await ElMessageBox.confirm('确认切换到 v'+targetVersion.value+' 后续技能读取将使用该版本','确认版本切换',{confirmButtonText:'确认切换',cancelButtonText:'取消'});await perform('rollback',{targetVersion:targetVersion.value,reason:reason.value})}catch{}}
 async function archive(){try{await ElMessageBox.confirm('停用后助手不能继续加载此技能 保留全部版本与审计','确认停用',{confirmButtonText:'确认停用',cancelButtonText:'取消'});await perform('archive',{reason:reason.value})}catch{}}
 watch(detailOpen,open=>{if(!open){detailGeneration++;detailLoading.value=false}})
 onMounted(async()=>{await refresh();await refreshDownloads()});onBeforeUnmount(()=>{stopped=true;generation++;skillGeneration++;downloadGeneration++;detailGeneration++;clearTimeout(downloadTimer)})

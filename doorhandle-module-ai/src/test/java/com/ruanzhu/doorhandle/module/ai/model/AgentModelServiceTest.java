@@ -135,6 +135,8 @@ class AgentModelServiceTest {
     }
 
     @Test void responsesBindsCredentialsHeadersStorageAndToolsThroughSdk() throws Exception {
+        connections.setTimeout(Duration.ofSeconds(12));
+        connections.setFirstTokenTimeout(Duration.ofSeconds(8));
         var models = new AgentModelService(connections, agent);
         var calls = new AtomicInteger();
         var toolkit = new Toolkit();

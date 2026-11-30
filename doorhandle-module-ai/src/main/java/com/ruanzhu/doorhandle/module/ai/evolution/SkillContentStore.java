@@ -18,7 +18,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 final class SkillContentStore {
     private static final String IDENTITY = "s.asset_id AS skill_id,s.owner_user_id,s.title AS name,s.required_role AS target_role,"
             + "s.current_version AS latest_version,s.published_version AS active_version,s.revision,s.lifecycle,s.use_count,"
-            + "s.last_used_at,s.activated_at,s.created_at,s.updated_at";
+            + "s.visibility,s.last_used_at,s.activated_at,s.created_at,s.updated_at";
     private static final String VERSION = "r.asset_id AS skill_id,r.version AS version_no,r.owner_user_id,r.request_id,r.request_sha256,"
             + "r.description_text,r.content_text AS instructions_text,r.tool_names_json,r.source_run_id,r.source_type,r.source_import_id,"
             + "r.manifest_json AS evidence_json,r.content_sha256,r.approval_status AS status,r.reviewer_user_id,r.review_reason,"
@@ -53,9 +53,10 @@ final class SkillContentStore {
         return jdbc.queryForList("SELECT "+IDENTITY+" FROM content_asset s WHERE s.asset_kind='SKILL' AND s.asset_id=?"+(lock?" FOR UPDATE":""),id);
     }
     private String readableVersion(boolean supervisor) {
-        if(!supervisor)return "COALESCE(r.source_type,'')<>'LINK' AND r.approval_status='APPROVED' AND s.required_role=?";
+        if(!supervisor)return "COALESCE(r.source_type,'')<>'LINK' AND r.approval_status='APPROVED' AND s.visibility='ROLE' AND s.required_role=?";
         return """
-                (COALESCE(r.source_type,'')<>'LINK' AND r.approval_status IN ('SUBMITTED','APPROVED','REJECTED')
+                (r.source_type='RUN' AND s.visibility='ROLE' AND r.approval_status IN ('APPROVED','REJECTED')
+                 OR COALESCE(r.source_type,'') NOT IN ('RUN','LINK') AND r.approval_status IN ('SUBMITTED','APPROVED','REJECTED')
                  OR r.source_type='LINK' AND (r.approval_status='SUBMITTED'
                   OR r.approval_status IN ('APPROVED','REJECTED') AND r.reviewer_user_id=?
                   OR r.approval_status='APPROVED' AND r.version=s.published_version AND EXISTS(
@@ -91,7 +92,7 @@ final class SkillContentStore {
             sql+="""
                  AND s.owner_user_id<>? AND EXISTS(SELECT 1 FROM content_revision r
                     WHERE r.asset_kind='SKILL' AND r.asset_id=s.asset_id AND r.version=s.current_version
-                    AND r.approval_status='SUBMITTED' AND r.source_type IN ('RUN','LINK'))
+                    AND r.approval_status='SUBMITTED' AND r.source_type='LINK')
                  """;
         }else{
             sql+=" AND (s.owner_user_id=? OR EXISTS(SELECT 1 FROM content_revision r WHERE r.asset_kind='SKILL' AND r.asset_id=s.asset_id AND "+readableVersion(supervisor)+"))";
@@ -105,11 +106,10 @@ final class SkillContentStore {
         String sql="SELECT 1 FROM content_revision r JOIN content_asset s ON s.asset_kind='SKILL' AND s.asset_id=r.asset_id WHERE r.asset_kind='SKILL' AND r.asset_id=? AND "+readableVersion(supervisor)+" LIMIT 1";
         return !jdbc.queryForList(sql,Integer.class,id,supervisor?(Object)viewer:role).isEmpty();
     }
-    List<Map<String,Object>> active(String role) {
-        return jdbc.queryForList("SELECT "+IDENTITY+" FROM content_asset s WHERE s.asset_kind='SKILL' AND s.required_role=? AND s.published_version IS NOT NULL AND s.lifecycle IN ('ACTIVE','STALE') ORDER BY s.id LIMIT 30",role);
-    }
+    static final String USABLE_STATUS = "(r.approval_status='APPROVED' OR (r.source_type='RUN' AND r.approval_status='EVALUATED' AND s.visibility='PRIVATE'))";
     List<Map<String,Object>> published(String role,long owner,String selector) {
-        String sql="SELECT "+IDENTITY+" FROM content_asset s JOIN content_revision r ON r.asset_id=s.asset_id AND r.asset_kind='SKILL' AND r.version=s.published_version WHERE s.asset_kind='SKILL' AND s.required_role=? AND s.lifecycle IN ('ACTIVE','STALE') AND r.approval_status='APPROVED' AND ((r.source_type='RUN' AND r.source_import_id IS NULL) OR (r.source_type='LINK' AND s.owner_user_id=?))";
+        String sql="SELECT "+IDENTITY+" FROM content_asset s JOIN content_revision r ON r.asset_id=s.asset_id AND r.asset_kind='SKILL' AND r.version=s.published_version WHERE s.asset_kind='SKILL' AND s.required_role=? AND s.lifecycle IN ('ACTIVE','STALE') AND " + USABLE_STATUS
+                + " AND (r.source_type='RUN' AND r.source_import_id IS NULL OR r.source_type='LINK') AND (s.owner_user_id=? OR r.source_type='RUN' AND s.visibility='ROLE')";
         return selector==null?jdbc.queryForList(sql+" ORDER BY s.id LIMIT 100",role,owner)
                 :jdbc.queryForList(sql+" AND (s.asset_id=? OR s.title=?) ORDER BY s.id LIMIT 2",role,owner,selector,selector);
     }
@@ -152,6 +152,17 @@ final class SkillContentStore {
         transaction();int changed=jdbc.update("UPDATE content_asset SET published_version=?,revision=revision+1,lifecycle='ACTIVE',visibility='ROLE',activated_at=UTC_TIMESTAMP(6),updated_at=UTC_TIMESTAMP(6) WHERE asset_kind='SKILL' AND asset_id=? AND EXISTS(SELECT 1 FROM content_revision r WHERE r.asset_id=content_asset.asset_id AND r.asset_kind='SKILL' AND r.version=? AND r.approval_status='APPROVED')",version,id,version);
         if(changed!=1)throw new IllegalStateException("Only an approved immutable skill version may be published");
     }
+    void activatePersonal(String id,int version) {
+        transaction();
+        int changed = jdbc.update("""
+                UPDATE content_asset SET published_version=?,visibility='PRIVATE',lifecycle='ACTIVE',
+                activated_at=UTC_TIMESTAMP(6),updated_at=UTC_TIMESTAMP(6),revision=revision+1
+                WHERE asset_kind='SKILL' AND asset_id=? AND EXISTS (SELECT 1 FROM content_revision r
+                WHERE r.asset_id=content_asset.asset_id AND r.asset_kind='SKILL' AND r.version=?
+                AND r.source_type='RUN' AND r.source_import_id IS NULL AND r.approval_status IN ('EVALUATED','APPROVED'))
+                """,version,id,version);
+        if(changed!=1)throw new IllegalStateException("Personal SOP version is unavailable");
+    }
     void archive(String id) {
         transaction();jdbc.update("UPDATE content_asset SET published_version=NULL,lifecycle='ARCHIVED',visibility='PRIVATE',revision=revision+1,updated_at=UTC_TIMESTAMP(6) WHERE asset_kind='SKILL' AND asset_id=?",id);
     }
@@ -189,7 +200,7 @@ final class SkillContentStore {
         audits.appendSkillSourceGrant(new AuditEvent("SKILL_SOURCE_GRANT",owner,owner,"AGENT_RUN",runId,null,runId,null,runId,
                 "GRANT_SKILL_SOURCE",null,digest,null,1,new SourceGrantV1(evidence)));
     }
-    void evaluation(String id,int version,long owner,long actor,String hash,String suite,boolean passed,Map<String,Object> result) {
+    void evaluation(String id,int version,long owner,Long actor,String hash,String suite,boolean passed,Map<String,Object> result) {
         audits.appendEvaluation(new AuditEvent("SKILL_EVALUATION",owner,actor,"SKILL",id,null,null,null,null,"EVALUATE",(long)version,hash,null,1,new EvaluationV1(id,version,suite,result)),suite,passed);
     }
     boolean evaluated(String id,int version,String hash,String suite) {

@@ -15,6 +15,8 @@ import org.springframework.http.*;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.HttpServerErrorException;
+import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestTemplate;
 
 import java.util.*;
@@ -369,7 +371,7 @@ public class Mem0Client {
     private JsonNode bridgeRequest(String path, Map<String,Object> body) {
         if (!enabled || bridgeToken == null || bridgeToken.isBlank()) throw new org.springframework.web.server.ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "记忆服务未启用或桥接认证未配置");
         try {
-            var response = restTemplate().exchange(serviceUrl + path, HttpMethod.POST, new HttpEntity<>(body, bridgeHeaders()), JsonNode.class);
+            var response = exchangeBridge(path, new HttpEntity<>(body, bridgeHeaders()));
             if (response.getBody() == null || response.getBody().path("code").asInt() != 200 || !response.getBody().has("data")) throw new IllegalStateException();
             return response.getBody().get("data");
         } catch (org.springframework.web.client.HttpClientErrorException error) {
@@ -381,6 +383,19 @@ public class Mem0Client {
         } catch (Exception error) {
             throw new org.springframework.web.server.ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "记忆服务暂不可用；操作结果需要刷新核对");
         }
+    }
+    private ResponseEntity<JsonNode> exchangeBridge(String path, HttpEntity<?> request) {
+        var client = restTemplate();
+        String url = serviceUrl + path;
+        boolean read = path.equals("/memories/owned/list") || path.equals("/memories/owned/get");
+        try {
+            return client.exchange(url, HttpMethod.POST, request, JsonNode.class);
+        } catch (HttpServerErrorException error) {
+            if (!read || !Set.of(502, 503, 504).contains(error.getStatusCode().value())) throw error;
+        } catch (ResourceAccessException error) {
+            if (!read || Thread.currentThread().isInterrupted()) throw error;
+        }
+        return client.exchange(url, HttpMethod.POST, request, JsonNode.class);
     }
     private HttpHeaders bridgeHeaders() {
         var headers = new HttpHeaders(); headers.setContentType(MediaType.APPLICATION_JSON);

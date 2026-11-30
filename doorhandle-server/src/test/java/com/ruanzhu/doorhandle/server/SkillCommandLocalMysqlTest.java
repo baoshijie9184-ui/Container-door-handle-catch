@@ -28,7 +28,7 @@ class SkillCommandLocalMysqlTest {
         Path root=Path.of(System.getProperty("agent.report.project","..")).toAbsolutePath().normalize();
         try(var context=new AnnotationConfigApplicationContext(SkillEvolutionLocalMysqlTest.Config.class)){
             var users=context.getBean(UserMapper.class);var json=context.getBean(ObjectMapper.class);var service=context.getBean(SkillEvolutionService.class);var journal=context.getBean(JdbcAgentJournal.class);
-            var employee=users.findByUsername("inspector.demo");var supervisor=users.findByUsername("supervisor.demo");
+            var employee=users.findByUsername("DET-001");var supervisor=users.findByUsername("SUP-001");
             var actor=new AgentActor(employee.getId(),employee.getUsername(),AgentActor.Role.INSPECTOR);var boss=new AgentActor(supervisor.getId(),supervisor.getUsername(),AgentActor.Role.SUPERVISOR);
             String source=json.readTree(Files.readString(root.resolve("work/agent-cards-local-mysql.json"))).path("runId").asText();
             service.capture(actor,source);String suffix=UUID.randomUUID().toString().substring(0,8),name="fixture-slash-"+suffix;
@@ -36,8 +36,7 @@ class SkillCommandLocalMysqlTest {
             var draft=new SkillDtos.Draft(name,"INSPECTOR","用户查询本人授权任务进度时使用",instructions,List.of("get_task_detail"),source,UUID.randomUUID().toString());
             var view=service.create(actor,draft);String id=view.skillId();boolean keep=Boolean.getBoolean("agent.skills.commands.keep.fixture");
             try{
-                assertThat(service.availableSkills(actor)).noneMatch(s->s.skillId().equals(id));
-                view=service.evaluate(actor,id,view.revision());view=service.submit(actor,id,view.revision());view=service.decide(boss,id,new SkillDtos.Decision(view.revision(),"APPROVE","命令验收样本 通用步骤及角色权限已核对",true,true));
+                assertThat(service.availableSkills(actor)).anyMatch(s->s.skillId().equals(id));
                 var settings=new AgentScopeProperties();settings.setWorkspace(root.resolve("work/skill-commands-sdk").toString());
                 var calls=new AtomicInteger();var captured=new AtomicReference<List<Msg>>();var model=mock(Model.class);when(model.getModelName()).thenReturn("scripted-command-mysql");
                 when(model.stream(anyList(),anyList(),any())).thenAnswer(inv->{calls.incrementAndGet();captured.set(inv.getArgument(0));return reactor.core.publisher.Flux.just(ChatResponse.builder().content(List.of(TextBlock.builder().text("已按选定技能核对问题 未执行审批").build())).finishReason("stop").build());});
@@ -57,7 +56,7 @@ class SkillCommandLocalMysqlTest {
                 var denied=engine.start(boss,"slash-other-"+suffix,List.of(new AgentConversationApi.Message("user","/skill "+id)),"",e->{});assertThat(denied.result().get()).contains("不可用");assertThat(calls).hasValue(1);
                 Files.writeString(root.resolve("work/skill-command-local-mysql.json"),json.writerWithDefaultPrettyPrinter().writeValueAsString(Map.of("skillId",id,"name",name,"sourceRunId",source,"listRunId",listed.runId(),"loadRunId",loaded.runId(),"useRunId",applied.runId(),"paidModelsCalled",false,"actualSdkAndMysql",true,"keptForBrowser",keep,"passed",true)));
             }finally{
-                var current=service.get(actor,id);if(!keep&&current.activeVersion()!=null)service.archive(boss,id,new SkillDtos.Command(current.revision(),"命令验收后停用 保留历史"));
+                var current=service.get(actor,id);if(!keep&&current.activeVersion()!=null)service.archive(actor,id,new SkillDtos.Command(current.revision(),"命令验收后停用 保留历史"));
             }
         }
     }

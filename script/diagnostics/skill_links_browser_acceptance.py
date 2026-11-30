@@ -50,7 +50,7 @@ with sync_playwright() as p:
         assert all(item['download_id']!=download_id for item in boss.request.get(base+'/api/agent/skills/links').json())
         passed('real_modelscope_native_archive_is_snapshotted_licensed_private_and_idempotent')
         page.get_by_role('button',name='刷新',exact=True).click();target=page.locator('.link-install-panel .el-table__body-wrapper tr').filter(has_text=url).first;expect(target).to_contain_text('下载完成 已保存');target.get_by_role('button',name='查看私人草稿').click()
-        dialog=page.get_by_role('dialog',name='技能详情与审核');expect(dialog).to_contain_text('归档快照');expect(dialog).to_contain_text('只存档');expect(dialog.get_by_role('button',name='运行规则 Eval')).to_be_visible();expect(dialog.get_by_role('button',name='提交独立审核')).to_have_count(0)
+        dialog=page.get_by_role('dialog',name='链接技能详情与审核');expect(dialog).to_contain_text('归档快照');expect(dialog).to_contain_text('只存档');expect(dialog.get_by_role('button',name='运行规则 Eval')).to_be_visible();expect(dialog.get_by_role('button',name='提交独立审核')).to_have_count(0)
         page.screenshot(path=str(root/'work/skill-links-desktop.png'),animations='disabled')
         passed('downloaded_original_skill_and_license_are_previewed_before_evaluation_or_submission')
         dialog.get_by_role('button',name='卸载此链接技能').click();page.get_by_role('button',name='确认卸载',exact=True).click();expect(dialog.get_by_role('button',name='卸载此链接技能')).to_have_count(0)
