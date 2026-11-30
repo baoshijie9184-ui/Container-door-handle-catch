@@ -290,6 +290,7 @@ export const usePollingStore = defineStore('polling', () => {
             defectCount: bt.defectCount || 0,
             primaryDefectType: bt.primaryDefectType || '',
             maxDefectSeverity: bt.maxDefectSeverity || '',
+            taskNumber: bt.taskNumber, uploadNumber: bt.uploadNumber, detectionNumber: bt.detectionNumber, verificationNumber: bt.verificationNumber,
             folderName: bt.folderName || '未知任务',
             imageCount: bt.totalImages || 0,
             progressPercent: bt.progressPercent || 0,
@@ -363,6 +364,7 @@ export const usePollingStore = defineStore('polling', () => {
             defectCount: bt.defectCount ?? existing.defectCount ?? 0,
             primaryDefectType: bt.primaryDefectType || existing.primaryDefectType || '',
             maxDefectSeverity: bt.maxDefectSeverity || existing.maxDefectSeverity || '',
+            taskNumber: bt.taskNumber, uploadNumber: bt.uploadNumber, detectionNumber: bt.detectionNumber, verificationNumber: bt.verificationNumber,
             folderName: bt.folderName || existing.folderName,
             imageCount: bt.totalImages || existing.imageCount,
             captureInfo: {

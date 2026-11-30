@@ -1,3 +1,5 @@
+import { normalizedTaskNumber } from './taskNumbers.js'
+
 // Only the display label drops the storage hierarchy. Navigation keeps the original key.
 export function imageFolderLabel(path) {
   const parts = String(path ?? '').split(/[\\/]+/).map(part => part.trim()).filter(Boolean)
@@ -10,10 +12,16 @@ export function imageFolderLabel(path) {
   return leaf
 }
 
-export function recordFolderLabel(row) {
-  const storageName = imageFolderLabel(row.prefix || row.sourceOssPrefix)
-  const archivePath=row.prefix || row.sourceOssPrefix || ''
-  if (row.taskType === 'OSS_FOLDER' && storageName && !/^CDHC\/(主管|员工)\/[^/]+\/SC\//.test(archivePath)) return storageName
+export function recordFolderLabel(row, stage) {
+  const reference = { SC: row.uploadNumber, JC: row.detectionNumber, JY: row.verificationNumber }[stage]
+  for (const value of [reference, row.taskNumber, row.detectionNumber, row.uploadNumber, row.verificationNumber]) {
+    const number = normalizedTaskNumber(value)
+    if (number) return number
+  }
+  const archivePath = row.prefix || row.sourceOssPrefix || ''
+  const storageName = imageFolderLabel(archivePath)
+  if (archivePath.startsWith('CDHC/') && normalizedTaskNumber(storageName)) return normalizedTaskNumber(storageName)
+  if (row.taskType === 'OSS_FOLDER' && storageName) return storageName
   return imageFolderLabel(row.captureInfo?.imageFolderName || row.imageFolderName || row.folder)
     || imageFolderLabel(row.folderName) || storageName || '未命名文件夹'
 }

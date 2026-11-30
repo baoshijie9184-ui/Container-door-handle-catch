@@ -77,8 +77,8 @@
           <div class="folder-metadata">
             <span v-if="uploadsOnly">{{ row.totalImages ?? '—' }} 张图片</span>
             <span v-else-if="!supervisor && row.registeredAt">登记 {{ beijingDateTime(row.registeredAt).slice(0, 16) }}</span>
-            <FolderMetadataLink :task-id="row.taskId" /> <span v-if="!uploadsOnly && row.verificationNumber" :title="row.taskId">{{ [row.uploadNumber, row.detectionNumber, row.verificationNumber].filter(Boolean).join(' → ') }}</span>
-            <TaskNumber v-else :task-id="row.taskId" :number="row.taskNumber" />
+            <FolderMetadataLink :task-id="row.taskId" :number="row.taskNumber" /> <span v-if="!uploadsOnly && row.verificationNumber" :title="row.taskId">{{ [row.uploadNumber, row.detectionNumber, row.verificationNumber].filter(Boolean).join(' → ') }}</span>
+            <TaskNumber v-else-if="!row.taskNumber" :task-id="row.taskId" />
           </div>
         </template></el-table-column>
         <el-table-column v-if="uploadsOnly" label="上传人" min-width="150"><template #default="{row}">
@@ -112,8 +112,8 @@
               <small v-if="row.totalImages != null">{{ row.totalImages }} 张图片</small>
               <small v-if="!supervisor && !uploadsOnly && row.registeredAt" class="card-task-date">登记 {{ beijingDateTime(row.registeredAt).slice(0, 16) }}</small>
             </div>
-            <FolderMetadataLink :task-id="row.taskId" /> <span v-if="!uploadsOnly && row.verificationNumber" :title="row.taskId">{{ [row.uploadNumber, row.detectionNumber, row.verificationNumber].filter(Boolean).join(' → ') }}</span>
-            <TaskNumber v-else :task-id="row.taskId" :number="row.taskNumber" />
+            <FolderMetadataLink :task-id="row.taskId" :number="row.taskNumber" /> <span v-if="!uploadsOnly && row.verificationNumber" :title="row.taskId">{{ [row.uploadNumber, row.detectionNumber, row.verificationNumber].filter(Boolean).join(' → ') }}</span>
+            <TaskNumber v-else-if="!row.taskNumber" :task-id="row.taskId" />
           </header>
           <dl class="card-facts">
             <template v-if="uploadsOnly">
@@ -137,7 +137,7 @@
     <el-dialog v-model="dialog" :title="applicationId ? '确认申请派单' : target ? '改派检测员工' : '派发检测任务'" width="min(620px, 95vw)" destroy-on-close :close-on-click-modal="false" :show-close="!busy" :close-on-press-escape="!busy">
       <el-form label-position="top" @submit.prevent>
         <el-form-item v-if="sourceUpload" label="原图文件夹">
-          <strong>{{ recordFolderLabel(sourceUpload) }}</strong><FolderMetadataLink :task-id="sourceUpload.taskId" />
+          <strong>{{ recordFolderLabel(sourceUpload, 'SC') }}</strong><FolderMetadataLink :task-id="sourceUpload.taskId" :number="sourceUpload.uploadNumber" />
         </el-form-item>
         <el-form-item label="检测员工（工号 / 姓名）">
           <strong v-if="applicationId">{{ application?.applicantUserId }}</strong>

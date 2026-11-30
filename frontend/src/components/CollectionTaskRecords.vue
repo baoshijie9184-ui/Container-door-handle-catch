@@ -9,7 +9,7 @@
         <li v-for="item in visible" :key="item.key" class="collection-record">
           <article :aria-label="'采集任务 ' + item.record.taskId">
             <header class="collection-record-heading">
-              <div><AppIcon name="Picture" :size="18" /><h4>{{ recordFolderLabel(item.record) }}</h4></div>
+              <div><AppIcon name="Picture" :size="18" /><h4>{{ recordFolderLabel(item.record, 'SC') }}</h4></div>
               <StatusBadge domain="detection" :code="item.record.status" />
               <router-link class="collection-record-open" :aria-label="'查看任务 ' + item.record.taskId + ' 的检测记录'" :to="{path:'/inspection/history',query:{keyword:item.record.taskId}}"><AppIcon name="Search" :size="15" />查看检测记录</router-link>
             </header>
@@ -47,7 +47,7 @@ const visible = computed(() => {
     const occurrence = occurrences.get(record.taskId) || 0
     occurrences.set(record.taskId, occurrence + 1)
     return { record, key: record.taskId + ':' + occurrence }
-  }).filter(({record}) => !trimmedQuery.value || [record.taskId, record.taskNumber, record.folderName, record.captureDate, record.region, props.counterpart === 'collector' ? record.collector : record.deviceName].some(value => text(value).toLocaleLowerCase('zh-CN').includes(trimmedQuery.value)))
+  }).filter(({record}) => !trimmedQuery.value || [record.taskId, record.taskNumber, record.uploadNumber, record.folderName, record.captureDate, record.region, props.counterpart === 'collector' ? record.collector : record.deviceName].some(value => text(value).toLocaleLowerCase('zh-CN').includes(trimmedQuery.value)))
 })
 watch(() => props.contextKey, () => { query.value = '' }, { flush: 'sync' })
 </script>

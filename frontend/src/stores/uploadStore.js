@@ -122,8 +122,9 @@ export const useUploadStore = defineStore('upload', () => {
       const taskData = createResponse.data.data
       activeUploadTaskId.value = taskData.taskId
       const uploadVersion=responseResourceVersion(createResponse)
-      const folderLabel = captureInfo.folderLabel || `${captureInfo.region || '未知'} / ${captureInfo.imageFolderName || '未命名'}`
+      const folderLabel = taskData.uploadNumber || captureInfo.folderLabel || `${captureInfo.region || '未知'} / ${captureInfo.imageFolderName || '未命名'}`
       const task = taskStore.createTaskEntry(taskData.taskId, folderLabel, captureInfo.imageCount, captureInfo)
+      Object.assign(task, { uploadNumber: taskData.uploadNumber, taskNumber: taskData.taskNumber, sourceOssPrefix: taskData.uploadPrefix })
       task.version = uploadVersion
       task.batchNo = taskData.batchNo || ''
       task.workOrderNo = taskData.workOrderNo || ''

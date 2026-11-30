@@ -34,7 +34,11 @@ test('CDHC displays the batch name without operator hierarchy', async () => {
   assert.equal(imageFolderLabel('CDHC/员工/上传图片/DET-0001/门把手_det_20261127_190828_338cd74b/images/'), '门把手')
 })
 
-test('numbered OSS archives display the registered folder name', async () => {
+test('numbered folders use the official stage before the capture description', async () => {
   const {recordFolderLabel}=await importFrontendModule('src','utils','imageFolderLabel.js')
-  assert.equal(recordFolderLabel({taskType:'OSS_FOLDER',prefix:'CDHC/员工/DET-001/SC/SC-296/images/',folder:'门把手巡检'}),'门把手巡检')
+  assert.equal(recordFolderLabel({taskType:'OSS_FOLDER',prefix:'CDHC/员工/DET-001/SC/SC-296/images/',folder:'门把手巡检'}),'SC-296')
+  const row={uploadNumber:'SC-294',detectionNumber:'JC-R2-294',verificationNumber:'JY-R2-294',taskNumber:'JC-R2-294',folder:'门把手原图-主管-1795777727072'}
+  assert.equal(recordFolderLabel(row,'SC'),'SC-294')
+  assert.equal(recordFolderLabel(row),'JC-R2-294')
+  assert.equal(recordFolderLabel(row,'JY'),'JY-R2-294')
 })

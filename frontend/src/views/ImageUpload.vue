@@ -16,7 +16,7 @@
           <div>
             <strong>继续上传</strong>
             <p>
-              「{{ recordFolderLabel(resumeTaskInfo) }}」
+              「{{ recordFolderLabel(resumeTaskInfo, 'SC') }}」
               已完成 {{ resumeTaskInfo.uploadedCount }}/{{ resumeTaskInfo.totalCount }} 张，
               {{ resumeTaskInfo.failedCount > 0 ? `失败 ${resumeTaskInfo.failedCount} 张，` : '' }}
               请重新选择同一文件夹继续上传。
@@ -92,7 +92,7 @@
             </div>
             <Transition name="upload-feedback"><div v-if="uploadingTask" class="upload-progress-card">
               <div class="upload-progress-header">
-                <span>{{ recordFolderLabel(uploadingTask) }}</span>
+                <span>{{ recordFolderLabel(uploadingTask, 'SC') }}</span>
                 <span>{{ uploadingTask.imageCount }} 张</span>
               </div>
               <el-progress :percentage="uploadingTask.progressPercent" :stroke-width="8" />
@@ -168,7 +168,7 @@
           >
             <!-- 第一行：名称 + 数量 + 状态 -->
             <div class="history-item-row1">
-              <span class="history-item-folder" :title="recordFolderLabel(task)">{{ recordFolderLabel(task) }}</span>
+              <span class="history-item-folder" :title="recordFolderLabel(task, 'SC')">{{ recordFolderLabel(task, 'SC') }}</span>
               <el-tag :type="taskStore.taskTagType(task)" class="history-item-tag">
                 {{ taskStore.taskTagText(task) }}
               </el-tag>

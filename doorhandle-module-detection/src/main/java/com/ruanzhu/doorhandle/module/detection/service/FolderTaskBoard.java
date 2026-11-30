@@ -79,7 +79,7 @@ public class FolderTaskBoard {
         WHEN 'READY' THEN 'READY' WHEN 'FAILED' THEN 'FAILED' ELSE 'DETECTING' END
         """;
     private static final String COLUMNS = """
-        t.task_id AS taskId,COALESCE(t.detection_number,t.upload_number) AS taskNumber,t.upload_number AS uploadNumber,t.detection_number AS detectionNumber,t.verification_number AS verificationNumber,t.task_type AS taskType,t.image_folder_name AS folder,t.source_oss_prefix AS prefix,
+        t.task_id AS taskId,COALESCE(t.detection_number,t.upload_number) AS taskNumber,t.upload_number AS uploadNumber,t.detection_number AS detectionNumber,t.verification_number AS verificationNumber,t.task_type AS taskType,COALESCE(t.folder_number,t.image_folder_name) AS folder,t.source_oss_prefix AS prefix,
         CAST(t.version AS CHAR) AS mutationVersion,
         t.model_version AS model,t.status AS modelStatus,t.flow_status AS flow,t.review_status AS reviewStatus,
         CASE WHEN t.flow_status='RECHECK_REQUIRED' THEN t.original_image_keys_json END AS recheckOriginalKeys,
@@ -156,6 +156,7 @@ public class FolderTaskBoard {
         if("verification".equals(taskList)||"verification".equals(inboxKind))result.items().forEach(row->{if(row.get("verificationNumber")!=null)row.put("taskNumber",row.get("verificationNumber"));});
         for (var row : result.items()) {
             var originalKeys = (String)row.remove("recheckOriginalKeys");
+            if (row.get("taskNumber") != null) row.put("folder", row.get("taskNumber"));
             if ("RECHECK_REQUIRED".equals(row.get("flow"))) {
                 row.put("recheckBlockedReason", DetectionRetryPolicy.originalImageEvidenceReason(originalKeys,json));
             }
@@ -209,7 +210,7 @@ public class FolderTaskBoard {
         // Shared rows expose upload registration only. Folder paths and processing data follow task read access.
         String permitted = "CASE WHEN "+readable+" THEN ";
         String columns = """
-            t.task_id AS taskId,COALESCE(t.detection_number,t.upload_number) AS taskNumber,t.upload_number AS uploadNumber,t.detection_number AS detectionNumber,t.verification_number AS verificationNumber,t.task_type AS taskType,t.image_folder_name AS folder,t.created_by AS recordedName,t.created_user_id AS recordedId,t.total_images AS totalImages,
+            t.task_id AS taskId,COALESCE(t.detection_number,t.upload_number) AS taskNumber,t.upload_number AS uploadNumber,t.detection_number AS detectionNumber,t.verification_number AS verificationNumber,t.task_type AS taskType,COALESCE(t.folder_number,t.image_folder_name) AS folder,t.created_by AS recordedName,t.created_user_id AS recordedId,t.total_images AS totalImages,
             DATE_FORMAT(t.created_at,'%Y-%m-%d %H:%i:%s') AS registeredAt,
             (t.status='UPLOADING') AS uploadPending,
             """+permitted+"1 ELSE 0 END AS canReadTask, "
@@ -230,6 +231,7 @@ public class FolderTaskBoard {
         populateUploaderLabels(result.items());
         result.items().forEach(row->row.put("taskNumber",row.get("uploadNumber")));
         for (var row : result.items()) {
+            if (row.get("uploadNumber") != null) row.put("folder",row.get("uploadNumber"));
             if (!permittedRow(row)) row.put("folder", shortName((String) row.get("folder")));
             else row.put("usable", DetectionUploadApproval.flag(row.get("usable")));
         }
@@ -332,7 +334,7 @@ public class FolderTaskBoard {
         // Keep shared upload registration public within the board. Only task readers get capture and storage details.
         // A dispatched folder can inherit its upload registration only when the exact OSS prefix identifies one upload.
         String sql = """
-                SELECT t.task_id AS taskId, t.upload_number AS uploadNumber,t.detection_number AS detectionNumber,t.verification_number AS verificationNumber, COALESCE(t.detection_number,t.upload_number) AS taskNumber, t.image_folder_name AS folder, t.total_images AS totalImages,
+                SELECT t.task_id AS taskId, t.upload_number AS uploadNumber,t.detection_number AS detectionNumber,t.verification_number AS verificationNumber, COALESCE(t.detection_number,t.upload_number) AS taskNumber, COALESCE(t.folder_number,t.image_folder_name) AS folder, t.total_images AS totalImages,
                        CASE WHEN t.task_type='OSS_FOLDER' THEN u.created_user_id ELSE t.created_user_id END AS recordedId,
                        CASE WHEN t.task_type='OSS_FOLDER' THEN u.created_by ELSE t.created_by END AS recordedName,
                        DATE_FORMAT(COALESCE(u.created_at,t.created_at),'%%Y-%%m-%%d %%H:%%i:%%s') AS registeredAt,
@@ -367,11 +369,33 @@ public class FolderTaskBoard {
             var metadata = uploadMetadata.read(metadataTaskId);
             if (metadata != null) {
                 row.put("metadataJson", metadata.document());
-                if (metadata.storedInOss()) row.put("metadataOssKey", UploadFolders.metadataKey((String) row.get("prefix")));
+                if (metadata.storedInOss() && UploadFolders.isImagePrefix((String) row.get("prefix"))) row.put("metadataOssKey", UploadFolders.metadataKey((String) row.get("prefix")));
             }
         }
         row.put("folder",shortName((String) row.get("folder")));
         row.put("uploadFolder",shortName((String) row.get("uploadFolder")));
+        if (permittedRow(row)) {
+            var numbers = java.util.stream.Stream.of("uploadNumber","detectionNumber","verificationNumber")
+                    .map(row::get).filter(Objects::nonNull).distinct().toList();
+            if (!numbers.isEmpty()) {
+                var folders = db.queryForList("""
+                        SELECT scope_key AS number, current_ref AS prefix,
+                               JSON_LENGTH(payload_json,'$.images') AS imageCount
+                        FROM runtime_state WHERE namespace='STAGE_ARCHIVE_FOLDER' AND scope_key IN (:numbers)
+                        ORDER BY FIELD(LEFT(scope_key,2),'SC','JC','JY')
+                        """, new MapSqlParameterSource("numbers",numbers));
+                row.put("stageFolders", folders);
+                for (var folder : folders) {
+                    String prefix = (String) folder.get("prefix");
+                    if (folder.get("number").equals(row.get("uploadNumber"))) {
+                        row.put("prefix",prefix+"images/");
+                        row.put("metadataOssKey",prefix+"metadata.json");
+                    } else if (folder.get("number").equals(row.get("detectionNumber")) && row.get("detectionMetadataKey") != null) {
+                        row.put("detectionMetadataKey",prefix+"metadata.json");
+                    }
+                }
+            }
+        }
         return row;
     }
 

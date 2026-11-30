@@ -31,7 +31,7 @@ public class OssPreviewAuthorizationService {
 
     /** Saved links may still carry the former physical key. Always authorize the resolved object. */
     public String resolveKey(String key) {
-        if (key==null || !key.startsWith("CDHC/")) return key;
+        if (key==null || !(key.startsWith("CDHC/") || key.startsWith(ALLOWED_PREFIX))) return key;
         var matches=jdbc.queryForList("""
                 SELECT payload_json->>'$.target' FROM runtime_state WHERE namespace='OSS_KEY_ALIAS'
                   AND owner_id=0 AND scope_key=SHA2(?,256) AND BINARY (payload_json->>'$.source')=BINARY ?
@@ -61,6 +61,19 @@ public class OssPreviewAuthorizationService {
                 .like(DetectionTask::getPreviewImageKeysJson, key)
                 .or().like(DetectionTask::getReviewAnnotationsJson, key));
 
+        // Migrated archives are catalogued by their exact physical prefix and verified member keys.
+        if (key.startsWith("CDHC/") && jdbc != null) {
+            String[] parts=key.split("/",6);
+            if (parts.length==6 && parts[3].matches("SC|JC|JY") && parts[4].startsWith(parts[3]+"-")) {
+                String prefix=key.substring(0,key.length()-parts[5].length());
+                var owners=jdbc.queryForList("""
+                        SELECT owner_id FROM runtime_state WHERE namespace='STAGE_ARCHIVE_FOLDER'
+                          AND scope_key=? AND BINARY current_ref=BINARY ?
+                          AND (BINARY ?=BINARY 'metadata.json' OR JSON_CONTAINS(payload_json,JSON_QUOTE(?),'$.images'))
+                        """,Long.class,parts[4],prefix,parts[5],parts[5]);
+                if (owners.size()==1 && accessPolicy.canAccess(detectionTaskMapper.selectById(owners.get(0)),authentication)) return;
+            }
+        }
         DetectionTask referencedTask = detectionTaskMapper.selectList(query).stream()
                 .filter(task -> accessPolicy.canAccess(task, authentication))
                 .filter(task -> references(task, key))

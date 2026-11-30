@@ -92,6 +92,10 @@ export const useTaskStore = defineStore('task', () => {
         reviewer: t.reviewer,
         reviewedAt: t.reviewedAt,
         folderName: t.folderName,
+        uploadNumber: t.uploadNumber,
+        detectionNumber: t.detectionNumber,
+        verificationNumber: t.verificationNumber,
+        taskNumber: t.taskNumber,
         imageCount: t.imageCount,
         progressPercent: t.progressPercent,
         stage: t.stage,
@@ -130,7 +134,9 @@ export const useTaskStore = defineStore('task', () => {
           : t.folderName
         return [{
           taskId: t.taskId,
-          folderName: fullPath || t.folderName,
+          uploadNumber: t.uploadNumber,
+          sourceOssPrefix: t.sourceOssPrefix,
+          folderName: t.uploadNumber || fullPath || t.folderName,
           imageCount: t.imageCount,
           uploadedCount: fileState.completed.length,
           failedCount: fileState.failed.length,

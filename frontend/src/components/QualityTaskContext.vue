@@ -19,7 +19,7 @@ import { recordFolderLabel } from '@/utils/imageFolderLabel'
 import { beijingDateTime } from '@/utils/beijingTime'
 const props=defineProps({task:Object,compact:Boolean,operation:{type:String,default:'review'}})
 const value = key => props.task?.[key] ?? props.task?.result?.[key]
-const folderName=computed(()=>recordFolderLabel({folder:value('imageFolderName'),prefix:value('sourceOssPrefix'),taskType:value('taskType')}))
+const folderName=computed(()=>recordFolderLabel({...props.task?.result, ...props.task}, 'JY'))
 const deadline=computed(()=>{const due=value('dueAt');return due?beijingDateTime(due)||'时间未记录':'未记录截止时间'})
 const confirmedDefects=computed(()=>qualityReviewCountText(value('reviewStatus'),value('confirmedDefectCount')))
 const operationIcon=computed(()=>({review:'Search',assignment:'User',disposition:'DocumentChecked',rework:'Edit'})[props.operation]||'Tickets')

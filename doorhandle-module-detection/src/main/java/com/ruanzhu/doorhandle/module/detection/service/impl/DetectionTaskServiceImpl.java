@@ -595,7 +595,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
                 .region(task.getRegion())
                 .collector(task.getCollector())
                 .deviceName(task.getDeviceName())
-                .imageFolderName(task.getImageFolderName())
+                .imageFolderName(task.folderNumberOrName())
                 .modelId(task.getModelId())
                 .modelVersion(task.getModelVersion())
                 .threshold(task.getThreshold())
@@ -1475,7 +1475,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
 
     private DetectionTaskProgressResponse buildProgressResponse(DetectionTask task, String messageOverride) {
         LocalDateTime updatedAt = task.getUpdatedAt() != null ? task.getUpdatedAt() : task.getCreatedAt();
-        String folderName = buildFolderLabel(task);
+        String folderName = task.folderNumberOrName();
         var identity=identities==null?null:identities.assignmentIdentity(task.getTaskId());
         return DetectionTaskProgressResponse.builder()
                 .taskId(task.getTaskId())
@@ -1534,7 +1534,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
                 .region(task.getRegion())
                 .collector(task.getCollector())
                 .deviceName(task.getDeviceName())
-                .imageFolderName(task.getImageFolderName())
+                .imageFolderName(task.folderNumberOrName())
                 .sourceOssPrefix(task.getSourceOssPrefix())
                 .build();
     }
@@ -1542,12 +1542,6 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
     private Long assignmentRevision(DetectionTask task){
         var identity=identities==null?null:identities.assignmentIdentity(task.getTaskId());
         return identity==null?null:identity.revision();
-    }
-
-    private String buildFolderLabel(DetectionTask task) {
-        String region = StringUtils.hasText(task.getRegion()) ? task.getRegion() : "未知";
-        String folder = StringUtils.hasText(task.getImageFolderName()) ? task.getImageFolderName() : "未命名";
-        return region + " / " + folder;
     }
 
     private int resolveProgressPercent(DetectionTask task) {
@@ -2206,7 +2200,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
                 .region(task.getRegion() == null ? "" : task.getRegion())
                 .collector(task.getCollector())
                 .deviceName(task.getDeviceName())
-                .imageFolderName(task.getImageFolderName())
+                .imageFolderName(task.folderNumberOrName())
                 .build();
     }
 

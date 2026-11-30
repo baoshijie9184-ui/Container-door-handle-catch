@@ -32,6 +32,11 @@ public class DetectionTask {
 
     public String displayNumber() { return detectionNumber != null ? detectionNumber : uploadNumber; }
 
+    /** The capture name remains part of signed source evidence. */
+    public String folderNumberOrName() {
+        return displayNumber() != null ? displayNumber() : imageFolderName;
+    }
+
     @TableField("workflow_uuid")
     private String workflowUuid;
 
