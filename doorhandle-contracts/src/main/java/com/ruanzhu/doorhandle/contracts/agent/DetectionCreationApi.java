@@ -13,7 +13,9 @@ public interface DetectionCreationApi {
     }
     record Preview(String sessionId,List<WorkspaceDetectionImagesApi.Image> images,DetectionModelSelectionApi.Model model,
                    BigDecimal threshold,Capture capture,String resourceVersion) {}
-    record Receipt(String commandId,String taskId,String dispatchId,String status) {}
+    record Receipt(String commandId,String taskId,String dispatchId,String status,@com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL) String taskNumber) {
+        public Receipt(String commandId,String taskId,String dispatchId,String status){this(commandId,taskId,dispatchId,status,null);}
+    }
     /** Minimal owner-scoped view; source filenames, paths and credentials are never returned here. */
     record TransferReview(String commandId,String taskId,String status,long revision,int images,int acknowledged,
                           boolean manifestAvailable,String checkId,String checkStatus,int checked,int verified,

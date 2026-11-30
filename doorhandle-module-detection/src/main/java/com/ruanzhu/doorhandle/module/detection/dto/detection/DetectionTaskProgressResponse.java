@@ -9,6 +9,10 @@ import lombok.Data;
 @lombok.extern.jackson.Jacksonized
 public class DetectionTaskProgressResponse {
     private String taskId;
+    private String taskNumber;
+    private String uploadNumber;
+    private String detectionNumber;
+    private String verificationNumber;
     private String taskType;
     private String version;
     private String workflowUuid;

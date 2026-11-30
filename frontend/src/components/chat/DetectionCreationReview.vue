@@ -7,7 +7,7 @@
     <p v-if="error" role="alert" class="transfer-error">{{ error }}</p>
     <p v-if="(error || availability) && lastRequest" class="transfer-read-note">操作请求 {{ operationNames[lastRequest.action] }} · 请求 <code>{{ lastRequest.requestId }}</code>。请保留编号核对，不会自动重发。</p>
     <article v-for="row in rows" :key="row.commandId" class="transfer-record" :data-status="row.status" :aria-busy="busy.has(row.commandId)">
-      <header class="transfer-record-heading"><div><small>检测任务</small><strong>{{ row.taskId }}</strong></div><StatusBadge domain="detectionCreation" :code="row.status" /></header>
+      <header class="transfer-record-heading"><div><small>检测任务</small><strong><TaskNumber :task-id="row.taskId" :number="row.taskNumber" /></strong></div><StatusBadge domain="detectionCreation" :code="row.status" /></header>
       <dl class="transfer-metrics">
         <div><dt>目标图片清单</dt><dd>{{ row.manifestAvailable ? transferCount(row.images) + ' 张' : '清单不完整' }}</dd></div>
         <div><dt>存储已记录</dt><dd>{{ transferCount(row.acknowledged) }} 张</dd></div>

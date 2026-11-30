@@ -30,6 +30,7 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 public class DetectionWorkUnitServiceImpl implements DetectionWorkUnitService {
+    @org.springframework.beans.factory.annotation.Autowired private com.ruanzhu.doorhandle.module.detection.service.TaskStageLedger stageNumbers;
     private final DetectionWorkUnitMapper mapper;
     private final DetectionWorkUnitImageMapper imageMapper;
     private final BusinessUserDirectory users;
@@ -161,6 +162,10 @@ public class DetectionWorkUnitServiceImpl implements DetectionWorkUnitService {
         if (page < 1 || page > 10000 || size < 1 || size > 100 || search.length() > 64
                 || (!exactTaskId.isEmpty() && !exactTaskId.matches("[A-Za-z0-9_-]{1,64}"))) {
             throw new BusinessException(400, "请核对申请记录的查询条件");
+        }
+        if(com.ruanzhu.doorhandle.contracts.agent.TaskNumbers.normalize(exactTaskId)!=null){
+            var referenced=stageNumbers.snapshot(exactTaskId);
+            exactTaskId=referenced==null?"missing-short-reference":referenced.getTaskId();
         }
         var result = mapper.findApplicationHistory(new Page<>(page, size), search, exactTaskId);
         return new DetectionApplicationHistory.Page(result.getRecords(), result.getTotal(),

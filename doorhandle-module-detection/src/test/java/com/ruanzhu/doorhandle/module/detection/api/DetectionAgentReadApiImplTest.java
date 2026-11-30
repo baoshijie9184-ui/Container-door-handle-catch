@@ -31,7 +31,7 @@ class DetectionAgentReadApiImplTest {
         assertThat(captor.getValue().getSqlSegment()).contains("(created_by", " OR assignee");
         assertThat(captor.getValue().getParamNameValuePairs()).containsValue("alice");
         assertThat(captor.getValue().getSqlSelect().split(",")).containsExactlyInAnyOrder(
-                "task_id", "status", "flow_status", "device_name", "total_images", "processed_images",
+                "id", "task_id", "upload_number", "detection_number", "verification_number", "status", "flow_status", "device_name", "total_images", "processed_images",
                 "defect_count", "review_status", "review_conclusion", "created_at");
         assertThatThrownBy(() -> api.task(employee, "foreign-task")).isInstanceOf(SecurityException.class);
         verify(mapper).selectOne(captor.capture());
@@ -59,7 +59,7 @@ class DetectionAgentReadApiImplTest {
         assertThat(view.toString()).doesNotContain("private/key", "private-session", "private-review-note", "private-evidence");
         assertThat(Arrays.stream(view.getClass().getRecordComponents()).map(RecordComponent::getName).toList())
                 .containsExactlyInAnyOrder("taskId", "status", "flowStatus", "deviceName", "totalImages",
-                        "processedImages", "defectCount", "reviewStatus", "reviewConclusion", "createdAt");
+                        "processedImages", "defectCount", "reviewStatus", "reviewConclusion", "createdAt", "taskNumber", "uploadNumber", "detectionNumber", "verificationNumber");
     }
 
     @Test void staleSupervisorReadsInCurrentScopeIncludingLiveFolderAssignment() {

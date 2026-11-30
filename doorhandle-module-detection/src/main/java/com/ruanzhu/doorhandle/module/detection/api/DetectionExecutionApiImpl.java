@@ -49,7 +49,7 @@ public class DetectionExecutionApiImpl implements DetectionExecutionApi {
         assertPreviousExecutionKnown(task);
         return new RetryPreview(taskId,version(task),task.getStatus(),task.getFlowStatus(),task.getDispatchId(),
                 task.getModelId(),task.getThreshold(),imageCount(task),
-                "将以相同原图和检测参数创建新的派发，清空当前检测结果与复核、处置状态；不会自动复核、放行或审批报告");
+                "将以相同原图和检测参数创建新的派发，清空当前检测结果与复核、处置状态；不会自动复核、放行或审批报告",task.getDetectionNumber());
     }
     @Override @Transactional
     public Receipt retry(AgentActor actor,String requestId,String proposalId,RetryApproval approval) {

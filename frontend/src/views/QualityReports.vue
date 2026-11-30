@@ -77,7 +77,7 @@
             </div>
           </template>
         </el-table-column>
-        <el-table-column label="依据任务" min-width="190"><template #default="{ row }"><router-link v-if="row.taskId" class="report-task-link" :to="{ path:'/inspection/history', query:{ keyword:row.taskId } }" :title="row.taskId">{{ row.taskId }}</router-link><span v-else>未记录</span></template></el-table-column>
+        <el-table-column label="依据任务" min-width="190"><template #default="{ row }"><router-link v-if="row.taskId" class="report-task-link" :to="{ path:'/inspection/history', query:{ keyword:row.taskId } }" :title="row.taskId"><TaskNumber :resolve="false" :task-id="row.taskId" :number="row.taskNumber" /></router-link><span v-else>未记录</span></template></el-table-column>
         <el-table-column label="最近更新" width="210"><template #default="{ row }"><span class="report-list-time">{{ reportTime(row.updatedAt) }}</span></template></el-table-column>
         <el-table-column v-if="userStore.capabilities?.changeHistory" label="最近修改" min-width="205"><template #default="{row}"><ResourceMutationSummary :latest="latestChanges[String(row.reportId)]" :revision="row.version" resource-type="QUALITY_REPORT" :resource-id="row.reportId" domain="QUALITY_REPORT" /></template></el-table-column>
         <el-table-column label="操作" fixed="right" width="136"><template #default="{ row }"><el-button size="small" :disabled="busy" @click="openDetail(row.reportId)"><AppIcon name="Search" :size="15" />查看</el-button></template></el-table-column>
@@ -112,8 +112,7 @@
               :value="item.taskId"
             />
           </el-select>
-          <el-input v-else id="quality-report-task" v-model="form.taskId" aria-label="输入已完成检测任务编号"
-            :disabled="true" maxlength="128" />
+          <TaskNumber :resolve="false" v-else :task-id="form.taskId" :number="detail?.taskNumber" />
           <p v-if="editorFieldError?.field === 'taskId'" id="quality-report-task-error" class="report-field-error" role="alert">{{ editorFieldError.message }}</p>
         </el-form-item>
         <p id="report-editor-source-note" class="report-editor-help"><template v-if="editingId">此草稿关联的任务编号固定。</template><template v-else>可从<router-link :to="{path:'/inspection/history',query:form.taskId.trim()?{keyword:form.taskId.trim()}:{}}">检测记录</router-link>查找已完成任务。</template></p></section>
@@ -155,7 +154,7 @@
           <header class="report-detail-heading"><h2>{{ detail.title }}</h2><div><StatusBadge domain="report" :code="detail.status" :label="states[detail.status]" /><span class="report-version">版本 {{ detail.version }}</span></div></header>
           <el-alert v-if="detail.decisionReason" :title="`审批意见：${detail.decisionReason}`" :type="detail.status === 'APPROVED' ? 'success' : 'warning'" :closable="false" />
           <p v-if="detail.deciderUsername" class="muted">审批账号 {{ detail.deciderUsername }} · {{ reportTime(detail.decidedAt) }}</p>
-          <dl class="report-identity-strip"><div><dt>编写账号</dt><dd>{{ detail.ownerUsername || '未记录' }}</dd></div><div><dt>依据任务</dt><dd>{{ detail.taskId || '未记录' }}</dd></div><div><dt>报告编号</dt><dd>{{ detail.reportId }}</dd></div></dl>
+          <dl class="report-identity-strip"><div><dt>编写账号</dt><dd>{{ detail.ownerUsername || '未记录' }}</dd></div><div><dt>依据任务</dt><dd><TaskNumber :resolve="false" :task-id="detail.taskId" :number="detail.taskNumber" /></dd></div><div><dt>报告编号</dt><dd>{{ detail.reportId }}</dd></div></dl>
           <div class="report-next-step"><AppIcon name="DocumentChecked" :size="17" /><p>{{ reportNextStep }}</p></div>
           <p v-if="detail.previousReportId" class="muted">修订自报告 {{ detail.previousReportId }}</p>
           <h3>编写意见</h3>
@@ -218,7 +217,7 @@
 
     <el-dialog v-model="transitionVisible" class="report-scroll-dialog" :title="transition === 'submit' ? '提交主管审批' : '撤回报告申请'" width="min(480px, 94vw)" append-to-body :close-on-click-modal="!busy" :close-on-press-escape="!busy" :show-close="!busy">
       <p>{{ transition === 'submit' ? '提交后本版本的意见和检测依据将冻结，主管审批的是这份内容。' : '撤回后保留本次提交快照和审计，可以创建修订草稿。' }}</p>
-      <div v-if="detail" class="report-operation-context"><strong>{{ detail.title }}</strong><p>版本 {{ detail.version }} · 编写账号 {{ detail.ownerUsername }}</p><small>依据任务 {{ detail.taskId }}</small></div>
+      <div v-if="detail" class="report-operation-context"><strong>{{ detail.title }}</strong><p>版本 {{ detail.version }} · 编写账号 {{ detail.ownerUsername }}</p><small>依据任务 <TaskNumber :resolve="false" :task-id="detail.taskId" :number="detail.taskNumber" /></small></div>
       <template #footer><el-alert v-if="transitionError" class="report-dialog-feedback" :title="transitionError" type="warning" show-icon :closable="false" /><el-button :disabled="busy" @click="transitionVisible = false"><AppIcon name="Close" :size="16" />取消</el-button><el-button type="primary" :loading="busy" @click="runCommand(transition)">确认{{ transition === 'submit' ? '提交' : '撤回' }}</el-button></template>
     </el-dialog>
 
@@ -227,7 +226,7 @@
       <el-form label-position="top"><el-form-item label="审批意见" required><el-input v-model="reason" type="textarea" :rows="3" maxlength="500" show-word-limit aria-label="填写本次审批依据与意见" placeholder="填写本次审批依据与意见" :disabled="busy || !!preview" /></el-form-item></el-form>
       <div v-if="preview" class="approval-preview">
         <h3>确认审批内容</h3><p>{{ preview.report.title }} · 版本 {{ preview.report.version }}</p>
-        <p>依据任务 {{ preview.report.taskId }} · 编写账号 {{ preview.report.ownerUsername }}</p>
+        <p>依据任务 <TaskNumber :resolve="false" :task-id="preview.report.taskId" :number="preview.report.taskNumber" /> · 编写账号 {{ preview.report.ownerUsername }}</p>
         <ReportBasis :source="preview.report.source" />
         <ReportSnapshotIdentity :key="preview.report.reportId+':'+preview.report.version" :report="preview.report" />
         <p class="narrative">{{ preview.report.narrative }}</p>
@@ -347,7 +346,8 @@ async function loadCandidateTasks() {
       .map(r => {
         const id = String(r.taskId || r.id)
         const name = r.folderName || r.batchName || r.batchCode || r.workOrderNo || ''
-        return { taskId: id, label: name ? `${name} (${id})` : id }
+        const number = r.taskNumber || id
+        return { taskId: id, label: name ? `${name} (${number})` : number }
       })
   } catch {
     candidateTasks.value = []

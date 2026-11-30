@@ -236,3 +236,21 @@ def test_process_created_event_uses_capitalized_compromised_class_name():
     assert finished.statistics["classCounts"]["Deformed"] == 1
     assert finished.statistics["classCounts"]["Compromised"] == 1
     assert "compromised" not in finished.statistics["classCounts"]
+
+
+def test_business_numbers_preserved_without_changing_legacy_receipt_digest():
+    from dataclasses import asdict
+    from kafka_event_models import DetectionTaskCreatedEvent
+    from detection_worker_receipts import task_digest, digest
+    event = DetectionTaskCreatedEvent.from_dict({'taskId': 'original', 'dispatchId': 'dispatch', 'uploadNumber': 'SC-001', 'detectionNumber': 'JC-003'})
+    assert event.upload_number == 'SC-001'
+    assert event.detection_number == 'JC-003'
+    legacy = DetectionTaskCreatedEvent.from_dict({'taskId': 'original', 'dispatchId': 'dispatch'})
+    assert legacy.upload_number is None
+    # New optional identity fields must not rewrite the digest of an old delivery.
+    data = asdict(legacy)
+    data.pop('upload_number'); data.pop('detection_number')
+    data.pop('event_id'); data.pop('event_time'); data.pop('result_prefix')
+    expected = digest(json.dumps(data, ensure_ascii=False, sort_keys=True, separators=(',', ':'), allow_nan=False))
+    assert task_digest(legacy) == expected
+    assert task_digest(event) != expected

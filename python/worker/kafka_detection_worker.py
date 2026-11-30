@@ -210,6 +210,7 @@ def process_folder(task, bucket, detector, expected_model_id, heartbeat, progres
         statistics.update(totalImages=total, successfulImages=len(rows), failedImages=len(failures), defectCount=len(evidence))
         report = uploader.upload_json(prefix+("metadata.json" if archive else "detection_results.json"), {
             "schemaVersion":1,"stage":"检测图片","taskId":task.task_id,"dispatchId":task.dispatch_id,
+            "uploadNumber":task.upload_number,"detectionNumber":task.detection_number,
             "sourcePrefix":task.source_prefix,"operator":archive_operator(prefix),"modelId":task.model_id,
             "threshold":task.threshold,"startedAt":started,"finishedAt":datetime.now(BUSINESS_TIMEZONE).isoformat(),
             "statistics":statistics,"results":rows,"failedImages":failures})

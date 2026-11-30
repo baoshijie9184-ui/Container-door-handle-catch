@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.ruanzhu.doorhandle.contracts.agent.TaskNumbers;
 import com.ruanzhu.doorhandle.common.BusinessException;
 import com.ruanzhu.doorhandle.module.infra.config.properties.OssProperties;
 import com.ruanzhu.doorhandle.module.detection.dto.detection.CreateDetectionTaskRequest;
@@ -89,7 +90,9 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
     private com.ruanzhu.doorhandle.module.detection.service.DetectionIdentityService identities;
     @org.springframework.beans.factory.annotation.Autowired(required=false)
     public void setIdentities(com.ruanzhu.doorhandle.module.detection.service.DetectionIdentityService value){identities=value;}
-    private void saveIdentity(DetectionTask task){if(identities!=null)identities.sync(task);}
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.ruanzhu.doorhandle.module.detection.service.TaskStageLedger stageLedger;
+    private void saveIdentity(DetectionTask task){if(identities!=null)identities.sync(task);if(stageLedger!=null)stageLedger.capture(task);}
     @org.springframework.beans.factory.annotation.Value("${detection.assignment-writes-enabled:true}") private boolean assignmentWrites=true;
     private com.ruanzhu.doorhandle.contracts.agent.AgentUserDirectory assignmentUsers;
     private com.ruanzhu.doorhandle.contracts.security.BusinessUserDirectory assignmentActors;
@@ -105,6 +108,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         dispatch(task,null,null);
     }
     private void dispatch(DetectionTask task,com.ruanzhu.doorhandle.contracts.agent.AgentActor actor,String requestId){
+        if(stageLedger!=null)stageLedger.detection(task);
         var operator = actor == null ? assignmentActors.authenticated() : assignmentActors.current(actor.userId(), actor.username());
         task.setResultOssPrefix(UploadFolders.artifact(operator.supervisor(), assignmentActors.employeeNumber(operator.userId()),
                 UploadFolders.DETECTION, task.getTaskId(), task.getDispatchId()));
@@ -112,6 +116,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         if(outbox!=null){
             task.setStatus("QUEUED");task.setStage("QUEUED");
             if(detectionTaskMapper.updateById(task)!=1)throw new BusinessException("检测排队状态保存失败");
+            if(stageLedger!=null)stageLedger.capture(task);
             if(actor==null)outbox.enqueue(buildCreatedEvent(task));else outbox.enqueue(buildCreatedEvent(task),actor,requestId);
             return;
         }
@@ -161,7 +166,8 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
     @Value("${detection.max-image-bytes:10485760}")
     private long maxImageBytes;
 
-    public void registerFolder(String taskId, String prefix, List<String> keys, String creator) {
+    public void registerFolder(String taskId, String prefix, List<String> keys, String creator) { registerFolder(taskId,prefix,keys,creator,null); }
+    public void registerFolder(String taskId, String prefix, List<String> keys, String creator,String sourceUpload) {
         var model = resolveModelInfo(null);
         if (model == null) throw new BusinessException(409, "尚未配置默认检测模型");
         var task = new DetectionTask();
@@ -190,6 +196,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         task.setCreatedAt(LocalDateTime.now());
         task.setUpdatedAt(task.getCreatedAt());
         detectionTaskMapper.insert(task);
+        if(stageLedger!=null){if(sourceUpload!=null)stageLedger.linkUpload(task,sourceUpload);stageLedger.detection(task);}
         if (identities != null) identities.recordCreation(task);
     }
 
@@ -290,6 +297,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         task.setCreatedAt(now);
         task.setUpdatedAt(now);
         detectionTaskMapper.insert(task);
+        if(stageLedger!=null){stageLedger.upload(task);if("SINGLE".equals(taskType))stageLedger.detection(task);}
         if (uploadMetadata != null) {
             var imagePaths = originalKeys.stream().map(key -> key.substring(uploadPrefix.length())).toList();
             if (request.getMetadata() == null) {
@@ -305,6 +313,8 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
 
         return CreateDetectionTaskResponse.builder()
                 .taskId(taskId)
+                .taskNumber(task.displayNumber())
+                .uploadNumber(task.getUploadNumber()).detectionNumber(task.getDetectionNumber()).verificationNumber(task.getVerificationNumber())
                 .version("0")
                 .workflowUuid(workflowUuid)
                 .status(task.getStatus())
@@ -347,6 +357,8 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
 
         return ResumeUploadResponse.builder()
                 .taskId(taskId)
+                .taskNumber(task.displayNumber())
+                .uploadNumber(task.getUploadNumber()).detectionNumber(task.getDetectionNumber()).verificationNumber(task.getVerificationNumber())
                 .version(task.getVersion() == null ? null : task.getVersion().toString())
                 .uploadUrls(uploadUrls)
                 .build();
@@ -457,6 +469,8 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
 
         return DetectionTaskResultResponse.builder()
                 .taskId(task.getTaskId())
+                .taskNumber(task.displayNumber())
+                .uploadNumber(task.getUploadNumber()).detectionNumber(task.getDetectionNumber()).verificationNumber(task.getVerificationNumber())
                 .status(task.getStatus())
                 .batchNo(task.getBatchNo())
                 .workOrderNo(task.getWorkOrderNo())
@@ -510,7 +524,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
     @Override
     public DetectionTaskTraceResponse getTaskTrace(String taskId) {
         DetectionTask task = getTask(taskId);
-        return buildTraceResponse(task);
+        var response=buildTraceResponse(task);if(TaskNumbers.normalize(taskId)!=null)response.setTaskNumber(TaskNumbers.normalize(taskId));return response;
     }
 
     @Override
@@ -522,6 +536,8 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         java.util.Map<String, Object> report = new LinkedHashMap<>();
         report.put("reportType", "QUALITY_INSPECTION_REPORT");
         report.put("taskId", task.getTaskId());
+        report.put("taskNumber",task.displayNumber());
+        report.put("uploadNumber",task.getUploadNumber());report.put("detectionNumber",task.getDetectionNumber());report.put("verificationNumber",task.getVerificationNumber());
         report.put("workflowUuid", task.getWorkflowUuid());
         report.put("batchNo", task.getBatchNo());
         report.put("workOrderNo", task.getWorkOrderNo());
@@ -545,7 +561,10 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         List<DetectionTraceImage> previewImages = buildTraceImages(readJsonList(task.getPreviewImageKeysJson()));
 
         return DetectionTaskTraceResponse.builder()
+                .stageHistory(stageLedger==null?List.of():stageLedger.history(task))
                 .taskId(task.getTaskId())
+                .taskNumber(task.displayNumber())
+                .uploadNumber(task.getUploadNumber()).detectionNumber(task.getDetectionNumber()).verificationNumber(task.getVerificationNumber())
                 .version(task.getVersion() == null ? null : task.getVersion().toString())
                 .workflowUuid(task.getWorkflowUuid())
                 .batchNo(task.getBatchNo())
@@ -626,7 +645,9 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         }
 
         // 关键字搜索：任务ID、文件夹名、批次号或工单号
-        if (org.springframework.util.StringUtils.hasText(keyword)) {
+        if (TaskNumbers.normalize(keyword)!=null) {
+            wrapper.and(w->w.eq(DetectionTask::getUploadNumber,TaskNumbers.normalize(keyword)).or().eq(DetectionTask::getDetectionNumber,TaskNumbers.normalize(keyword)).or().eq(DetectionTask::getVerificationNumber,TaskNumbers.normalize(keyword)).or().inSql(DetectionTask::getId,"SELECT owner_id FROM runtime_state WHERE namespace='TASK_STAGE' AND scope_key='"+TaskNumbers.normalize(keyword)+"'"));
+        } else if (org.springframework.util.StringUtils.hasText(keyword)) {
             wrapper.and(w -> w
                     .like(DetectionTask::getTaskId, keyword)
                     .or()
@@ -803,6 +824,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         assignmentUsers.lockInspector(recipient);
 
         LocalDateTime now = LocalDateTime.now();
+        if(stageLedger!=null)stageLedger.verification(task);
         task.setQualityStation(request.getQualityStation().trim());
         task.setAssignee(request.getAssignee().trim());
         task.setAssignmentRemark(request.getAssignmentRemark());
@@ -830,6 +852,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         int falsePositiveCount = defaultInt(request == null ? null : request.getFalsePositiveCount());
         validateReviewPayload(reviewConclusion, severityLevel, confirmedDefectCount, falsePositiveCount);
 
+        if(stageLedger!=null)stageLedger.verification(task);
         task.setReviewStatus("REVIEWED");
         task.setReviewConclusion(reviewConclusion);
         task.setSeverityLevel(severityLevel);
@@ -935,6 +958,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
     private DetectionTaskProgressResponse retryPreparedTask(DetectionTask task,com.ruanzhu.doorhandle.contracts.agent.AgentActor actor,String requestId) {
         LocalDateTime now = LocalDateTime.now();
         boolean recheck=DetectionQualityWorkflow.recheckRequired(task);
+        if(stageLedger!=null && (recheck || Set.of("COMPLETED","PARTIAL_FAILED").contains(task.getStatus())))stageLedger.nextDetection(task);
         task.setStatus("UPLOADED");
         task.setStage("UPLOADED");
         task.setFlowStatus("PENDING_DETECTION");
@@ -951,6 +975,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         task.setMaxDefectSeverity(null);
         task.setErrorMessage(null);
         task.setReviewStatus("PENDING");
+        task.setReviewAnnotationsJson(null);
         task.setReviewConclusion(null);
         task.setSeverityLevel(null);
         task.setConfirmedDefectCount(0);
@@ -1000,6 +1025,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
     public DetectionTaskCreatedEvent buildCreatedEvent(DetectionTask task) {
         return DetectionTaskCreatedEvent.builder()
                 .eventId(UUID.randomUUID().toString())
+                .uploadNumber(task.getUploadNumber()).detectionNumber(task.getDetectionNumber())
                 .eventType("DETECTION_TASK_CREATED")
                 .eventTime(OffsetDateTime.now(ZoneOffset.ofHours(8)).toString())
                 .taskId(task.getTaskId())
@@ -1435,6 +1461,8 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         var identity=identities==null?null:identities.assignmentIdentity(task.getTaskId());
         return DetectionTaskProgressResponse.builder()
                 .taskId(task.getTaskId())
+                .taskNumber(task.displayNumber())
+                .uploadNumber(task.getUploadNumber()).detectionNumber(task.getDetectionNumber()).verificationNumber(task.getVerificationNumber())
                 .taskType(task.getTaskType())
                 .version(task.getVersion() == null ? null : task.getVersion().toString())
                 .workflowUuid(task.getWorkflowUuid())
@@ -1539,8 +1567,13 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
     }
 
     private DetectionTask getTask(String taskId) {
-        DetectionTask task = getTaskForSystem(taskId);
+        String number=TaskNumbers.normalize(taskId);
+        DetectionTask snapshot=number==null||stageLedger==null?null:stageLedger.snapshot(number);
+        if(number!=null && snapshot==null)throw new BusinessException(404,"任务不存在或无访问权限");
+        DetectionTask task=getTaskForSystem(snapshot==null?taskId:snapshot.getTaskId());
         accessPolicy.assertCanAccess(task, SecurityContextHolder.getContext().getAuthentication());
+        // Old references are tied to their original result, never silently relabel the latest run.
+        if(snapshot!=null && !Objects.equals(number,task.getUploadNumber()) && !Objects.equals(number,task.getDetectionNumber()) && !Objects.equals(number,task.getVerificationNumber()))return snapshot;
         return task;
     }
     /** Serialize business decisions against the same current, authorized task row. */

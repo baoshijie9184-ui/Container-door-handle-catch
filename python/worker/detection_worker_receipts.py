@@ -27,6 +27,9 @@ def digest(value):
 
 def task_digest(task):
     data = asdict(task)
+    for key in ("upload_number", "detection_number"):
+        if data.get(key) is None:
+            data.pop(key, None)
     data.pop('event_id')
     data.pop('event_time')
     # Optional destination was absent in previously persisted receipt fingerprints.

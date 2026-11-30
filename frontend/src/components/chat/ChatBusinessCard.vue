@@ -76,7 +76,7 @@
         <div v-if="batchRecords.length" class="task-list">
           <article v-for="task in batchRecords" :key="task.taskId" class="task-card">
             <div class="task-main">
-              <a v-if="legacyTaskRoute(task.taskId)" class="task-id" :href="legacyTaskRoute(task.taskId)">{{ task.taskId }}</a><span v-else class="task-id">任务编号未记录或不可用</span>
+              <a v-if="legacyTaskRoute(task.taskId)" class="task-id" :href="legacyTaskRoute(task.taskId)"><TaskNumber :task-id="task.taskId" :number="task.taskNumber" /></a><span v-else class="task-id">任务编号未记录或不可用</span>
               <StatusBadge domain="severity" :code="task.maxDefectSeverity" />
             </div>
             <div class="task-meta">
@@ -96,7 +96,7 @@
       <div class="task-list" v-else-if="tasks.length">
         <article v-for="task in tasks" :key="task.taskId" class="task-card">
           <div class="task-main">
-            <a v-if="isRoute(task.route)" class="task-id" :href="task.route">{{ task.taskId || '任务编号未记录' }}</a><span v-else class="task-id">{{ task.taskId || '任务编号未记录' }}</span>
+            <a v-if="isRoute(task.route)" class="task-id" :href="task.route"><TaskNumber :task-id="task.taskId" :number="task.taskNumber" /></a><span v-else class="task-id"><TaskNumber :task-id="task.taskId" :number="task.taskNumber" /></span>
             <StatusBadge domain="severity" :code="task.severity" />
           </div>
           <div class="task-meta">

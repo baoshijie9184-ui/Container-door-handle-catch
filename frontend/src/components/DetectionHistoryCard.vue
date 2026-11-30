@@ -1,6 +1,6 @@
 <template>
   <article class="detection-history-card" :aria-label="`检测任务 ${task.taskId}`">
-    <header class="history-card-heading"><span class="history-card-symbol"><AppIcon name="Picture" :size="20" /></span><div><h3>{{ recordTitle }}</h3><FolderMetadataLink :task-id="task.taskId" /> <button type="button" class="history-task-link" @click="$emit('trace',task.taskId)">{{ task.taskId }}</button></div><StatusBadge domain="detection" :code="statusCode" />
+    <header class="history-card-heading"><span class="history-card-symbol"><AppIcon name="Picture" :size="20" /></span><div><h3>{{ recordTitle }}</h3><FolderMetadataLink :task-id="task.taskId" /> <button type="button" class="history-task-link" @click="$emit('trace',task.taskId)"><TaskNumber :task-id="task.taskId" :number="task.taskNumber" /></button></div><StatusBadge domain="detection" :code="statusCode" />
       <el-button type="primary" class="history-browse" @click="$emit('browse-images',task.taskId)"><AppIcon name="Picture" :size="15" />浏览图片</el-button>
     </header>
     <div class="history-quality-states"><span>流转 <StatusBadge domain="flow" :code="task.flowStatus" /></span><span>复核 <StatusBadge domain="review" :code="task.reviewStatus" /></span><StatusBadge v-if="task.reviewConclusion" domain="reviewConclusion" :code="task.reviewConclusion" /></div>

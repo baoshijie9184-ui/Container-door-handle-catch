@@ -31,12 +31,12 @@
           <dt>批次文件夹</dt><dd>{{ action.creation.capture.imageFolderName }}</dd>
           <dt>检测模型</dt><dd>{{ action.creation.model.name }} · {{ action.creation.model.version }}</dd><dt>阈值</dt><dd>{{ action.creation.threshold }}</dd>
           <dt>提议版本</dt><dd>{{ action.creation.resourceVersion }}</dd>
-          <template v-if="action.creationResult"><dt>检测任务</dt><dd>{{ action.creationResult.taskId }}</dd></template>
+          <template v-if="action.creationResult"><dt>检测任务</dt><dd><TaskNumber :resolve="false" :task-id="action.creationResult.taskId" :number="action.creationResult.taskNumber" /></dd></template>
         </dl>
         <p class="action-note">仅检测本卡片列出的会话上传或已关联业务原图 不自动复核、放行或审批报告</p>
       </template>
       <dl v-else-if="action.operation === 'RETRY_DETECTION' && action.retry">
-        <dt>检测任务</dt><dd>{{ action.retry.taskId }}</dd>
+        <dt>检测任务</dt><dd><TaskNumber :resolve="false" :task-id="action.retry.taskId" :number="action.retry.taskNumber" /></dd>
         <dt>提议时状态</dt><dd class="action-status-pair"><StatusBadge domain="detection" :code="action.retry.status" /><StatusBadge v-if="action.retry.flowStatus" domain="flow" :code="action.retry.flowStatus" /></dd>
         <dt>沿用原图</dt><dd>{{ action.retry.imageCount }} 张</dd>
         <dt>检测模型</dt><dd>{{ action.retry.modelId ?? '未知' }} · 阈值 {{ action.retry.threshold ?? '未知' }}</dd>

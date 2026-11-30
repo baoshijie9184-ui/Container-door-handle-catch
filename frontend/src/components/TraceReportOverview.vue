@@ -30,7 +30,7 @@
             <div class="trace-record-source">
               <strong v-if="row.traceRole === 'FORMAL_TASK'">正式校验任务</strong>
               <strong v-else-if="row.traceRole === 'SOURCE_UPLOAD'">原始上传任务</strong>
-              <button type="button" @click="$emit('open-trace',row.taskId)">{{ row.taskId }}</button>
+              <button type="button" @click="$emit('open-trace',row.taskId)"><TaskNumber :task-id="row.taskId" :number="row.taskNumber" /></button>
               <span v-if="row.traceRole === 'FORMAL_TASK' && row.sourceTaskId">源任务 {{ row.sourceTaskId }}</span>
               <router-link v-if="workOrder && row.batchNo" :to="{path:'/quality/batch-trace',query:{batchNo:row.batchNo}}">批次 {{ row.batchNo }}</router-link>
               <router-link v-else-if="!workOrder && row.workOrderNo" :to="{path:'/quality/work-order-trace',query:{workOrderNo:row.workOrderNo}}">工单 {{ row.workOrderNo }}</router-link>
@@ -72,7 +72,7 @@ const formalTaskCount = computed(() => knownCount(props.report.summary?.formalTa
 const recordQuery = ref('')
 const visibleRecords = computed(() => {
   const needle = recordQuery.value.trim().toLowerCase()
-  return records.value.filter(row => !needle || [row.taskId, row.sourceTaskId, row.batchNo, row.workOrderNo, row.deviceName, row.assignee].filter(value => typeof value === 'string').join(' ').toLowerCase().includes(needle))
+  return records.value.filter(row => !needle || [row.taskId, row.taskNumber, row.sourceTaskId, row.batchNo, row.workOrderNo, row.deviceName, row.assignee].filter(value => typeof value === 'string').join(' ').toLowerCase().includes(needle))
 })
 watch([referenceNo, currentPage], () => { recordQuery.value = '' })
 const totalTasks = computed(() => knownCount(props.report.summary?.taskCount))

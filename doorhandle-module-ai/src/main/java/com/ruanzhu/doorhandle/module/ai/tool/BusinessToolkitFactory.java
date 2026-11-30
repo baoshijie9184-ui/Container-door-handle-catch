@@ -125,9 +125,9 @@ public class BusinessToolkitFactory {
             if(runId==null)throw new IllegalStateException("缺少受信运行上下文");
             var input=param.getInput();if(input==null||!input.keySet().equals(Set.of("taskId")))throw new IllegalArgumentException();
             String callId=param.getToolUseBlock()==null?null:param.getToolUseBlock().getId();
-            String taskId=string(input,"taskId");
+            String taskId=canonicalTask(actor,string(input,"taskId"));
             var saved=approval==null ? actions.proposeRetry(actor,runId,callId,taskId)
-                    : actions.proposeRetry(actor,runId,callId,taskId,approval);
+                    : actions.proposeRetry(actor,runId,callId,taskId,approval.resolveRetryReferences(reference->canonicalTask(actor,reference)));
             String message=switch(saved.status()) {
                 case "PENDING" -> "检测重试提议已保存，尚未派发，请用户在确认卡片核对并批准";
                 case "SUCCEEDED" -> "检测重试已取得派发回执，处理进度请查看任务详情";
@@ -135,6 +135,12 @@ public class BusinessToolkitFactory {
             };
             return ToolResultBlock.text(json.writeValueAsString(Map.of("action",saved,"businessExecuted","SUCCEEDED".equals(saved.status()),"message",message)));
         }).subscribeOn(Schedulers.boundedElastic()).onErrorResume(error->Mono.just(ToolResultBlock.error(error instanceof DetectionExecutionApi.NeedsReview?"上次执行结果待核对，未提出或执行新的检测":error instanceof SecurityException?"无访问权限或任务不存在":error instanceof IllegalArgumentException||error instanceof com.ruanzhu.doorhandle.common.BusinessException?"任务编号或重试条件不符合要求":"检测重试未取得可核对回执，请刷新操作状态")));}
+    }
+    private String canonicalTask(AgentActor actor,String reference){
+        String number=TaskNumbers.normalize(reference);if(number==null)return reference;
+        var resolved=detection.task(actor,reference);var current=detection.task(actor,resolved.taskId());
+        if(!java.util.Arrays.asList(current.uploadNumber(),current.detectionNumber(),current.verificationNumber()).contains(number))throw new IllegalArgumentException("历史环节仅供查看，请选择当前任务");
+        return current.taskId();
     }
     private class ProposalTool implements AgentTool {
         private final AgentActor actor; private final String runId;
@@ -154,7 +160,7 @@ public class BusinessToolkitFactory {
                 var input=param.getInput()==null?Map.<String,Object>of():param.getInput();
                 if(!Set.of("taskId","qualityStation","assignee","dueAt","assignmentRemark").containsAll(input.keySet())) throw new IllegalArgumentException();
                 for(var value:input.values())if(!(value instanceof String))throw new IllegalArgumentException();
-                var command=new DetectionAssignmentApi.Command(string(input,"taskId"),string(input,"qualityStation"),string(input,"assignee"),(String)input.get("dueAt"),(String)input.get("assignmentRemark"));
+                var command=new DetectionAssignmentApi.Command(canonicalTask(actor,string(input,"taskId")),string(input,"qualityStation"),string(input,"assignee"),(String)input.get("dueAt"),(String)input.get("assignmentRemark"));
                 var saved=actions.propose(actor,runId,param.getToolUseBlock()==null?null:param.getToolUseBlock().getId(),command);
                 String message="PENDING".equals(saved.status())?"分配提议已保存，请用户在确认卡片批准；尚未执行分配":
                         "SUCCEEDED".equals(saved.status())?"该提议此前已完成，返回已记录结果，未再次执行":"该提议已终结，返回原状态，未执行新的分配";
@@ -169,7 +175,7 @@ public class BusinessToolkitFactory {
         public String getName() { return name; }
         public String getDescription() {
             return switch (name) {
-                case "get_task_detail" -> "按 taskId 一次查询授权任务的处理状态、进度、缺陷总数、当前复核状态、复核结论及任务记录中的设备名称。同一任务当前复核情况无需再查询质检历史列表；不含六分类分布或实时设备状态";
+                case "get_task_detail" -> "按 taskId 或 SC-001、JC-001、JY-001 短号一次查询授权任务的处理状态、进度、缺陷总数、当前复核状态、复核结论及任务记录中的设备名称。同一任务当前复核情况无需再查询质检历史列表；不含六分类分布或实时设备状态";
                 case "get_my_work_metrics", "get_department_work_metrics" -> "按任务创建时间统计最近 days 天的任务数、图片数和缺陷数量；缺陷数量不能当作缺陷图片数计算不良率";
                 case "get_my_quality_records", "get_quality_records" -> "分页查询有复核状态的质检记录，包含历史记录，不等同于待办队列";
                 case "find_employees_by_name" -> "按完整姓名查询人员登记资料，返回员工编号、部门、岗位、在岗状态及入职日期。两种账号都可查询。每页 10 条；total=0 表示未查到同名记录，多人同名时按员工编号分别列出。SUPERVISOR=主管、DETECTION=检测、COLLECTION=采集、MAINTENANCE=维修；ACTIVE=在岗、VACATION=休假、RESIGNED=离职。";

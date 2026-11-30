@@ -1,8 +1,20 @@
 <template>
   <div class="task-trace-details">
+    <section aria-label="业务环节编号">
+      <h4><AppIcon name="Tickets" :size="17" />业务关联</h4>
+      <dl><div v-for="item in stageReferences" :key="item.label"><dt>{{ item.label }}</dt><dd><router-link v-if="item.number" :to="{path:'/inspection/history',query:{keyword:item.number}}">{{ item.number }}</router-link><span v-else>尚未登记</span></dd></div></dl>
+      <details v-if="detail.stageHistory?.length" class="stage-history"><summary>查看环节记录（{{ detail.stageHistory.length }}）</summary>
+        <el-table :data="detail.stageHistory" row-key="number" size="small" aria-label="业务环节记录">
+          <el-table-column label="编号" width="120"><template #default="{row}"><strong>{{ row.number }}</strong><small v-if="row.historical"> · 历史</small></template></el-table-column>
+          <el-table-column label="环节" width="90"><template #default="{row}">{{ {SC:'上传',JC:'检测',JY:'人工校验'}[row.stage] }}</template></el-table-column>
+          <el-table-column label="结果"><template #default="{row}"><StatusBadge :domain="row.stage==='JY'?'review':'detection'" :code="row.status" /><span v-if="row.stage==='JC'"> · {{ row.result.processedImages ?? '—' }} / {{ row.result.totalImages ?? '—' }} 张</span><StatusBadge v-if="row.stage==='JY'" domain="reviewConclusion" :code="row.result.reviewConclusion" /></template></el-table-column>
+          <el-table-column label="操作人员"><template #default="{row}">{{ (row.stage==='JY'?row.result.reviewer || row.result.assignee:row.result.createdBy) || '未记录' }}</template></el-table-column>
+        </el-table>
+      </details>
+    </section>
     <section aria-label="任务与采集资料">
       <h4><AppIcon name="Tickets" :size="17" />任务与采集</h4>
-      <dl><div><dt>任务编号</dt><dd>{{ detail.taskId || '未记录' }}</dd></div><div><dt>当前状态</dt><dd class="trace-statuses"><StatusBadge domain="flow" :code="detail.flowStatus" /><StatusBadge domain="detection" :code="detail.status" /></dd></div><div><dt>工单</dt><dd><router-link v-if="typeof detail.workOrderNo === 'string' && detail.workOrderNo.trim()" :to="{ path: '/quality/work-order-trace', query: { workOrderNo: detail.workOrderNo } }" target="_blank" rel="noopener noreferrer" :aria-label="'查看工单追溯：' + detail.workOrderNo">{{ detail.workOrderNo }}<AppIcon name="TopRight" :size="13" /></router-link><span v-else>未记录</span></dd></div><div><dt>批次</dt><dd><router-link v-if="typeof detail.batchNo === 'string' && detail.batchNo.trim()" :to="{ path: '/quality/batch-trace', query: { batchNo: detail.batchNo } }" target="_blank" rel="noopener noreferrer" :aria-label="'查看批次追溯：' + detail.batchNo">{{ detail.batchNo }}<AppIcon name="TopRight" :size="13" /></router-link><span v-else>未记录</span></dd></div><div><dt>采集日期</dt><dd>{{ detail.captureDate || '未记录' }}</dd></div><div><dt>采集区域</dt><dd>{{ detail.region || '未记录' }}</dd></div><div><dt>采集人</dt><dd>{{ detail.collector || '未记录' }}</dd></div><div><dt>采集设备</dt><dd>{{ detail.deviceName || '未记录' }}</dd></div><div><dt>图片批次</dt><dd>{{ detail.imageFolderName || '未记录' }}</dd></div><div><dt>质检站点</dt><dd>{{ detail.qualityStation || '未记录' }}</dd></div></dl>
+      <dl><div><dt>任务编号</dt><dd><TaskNumber :task-id="detail.taskId" :number="detail.taskNumber" /></dd></div><div><dt>当前状态</dt><dd class="trace-statuses"><StatusBadge domain="flow" :code="detail.flowStatus" /><StatusBadge domain="detection" :code="detail.status" /></dd></div><div><dt>工单</dt><dd><router-link v-if="typeof detail.workOrderNo === 'string' && detail.workOrderNo.trim()" :to="{ path: '/quality/work-order-trace', query: { workOrderNo: detail.workOrderNo } }" target="_blank" rel="noopener noreferrer" :aria-label="'查看工单追溯：' + detail.workOrderNo">{{ detail.workOrderNo }}<AppIcon name="TopRight" :size="13" /></router-link><span v-else>未记录</span></dd></div><div><dt>批次</dt><dd><router-link v-if="typeof detail.batchNo === 'string' && detail.batchNo.trim()" :to="{ path: '/quality/batch-trace', query: { batchNo: detail.batchNo } }" target="_blank" rel="noopener noreferrer" :aria-label="'查看批次追溯：' + detail.batchNo">{{ detail.batchNo }}<AppIcon name="TopRight" :size="13" /></router-link><span v-else>未记录</span></dd></div><div><dt>采集日期</dt><dd>{{ detail.captureDate || '未记录' }}</dd></div><div><dt>采集区域</dt><dd>{{ detail.region || '未记录' }}</dd></div><div><dt>采集人</dt><dd>{{ detail.collector || '未记录' }}</dd></div><div><dt>采集设备</dt><dd>{{ detail.deviceName || '未记录' }}</dd></div><div><dt>图片批次</dt><dd>{{ detail.imageFolderName || '未记录' }}</dd></div><div><dt>质检站点</dt><dd>{{ detail.qualityStation || '未记录' }}</dd></div></dl>
     </section>
     <section aria-label="检测设置">
       <h4><AppIcon name="Picture" :size="17" />检测设置</h4>
@@ -20,14 +32,17 @@
   </div>
 </template>
 <script setup>
+import {computed} from 'vue'
 import AppIcon from './AppIcon.vue'
 import StatusBadge from './StatusBadge.vue'
 import { beijingDateTime } from '@/utils/beijingTime'
 import { formatEvidenceConfidence, qualityReviewCountText } from '@/utils/qualityRecords'
-defineProps({ detail: { type: Object, required: true } })
+const props=defineProps({ detail: { type: Object, required: true } })
+const stageReferences=computed(()=>[{label:'上传批次',number:props.detail.uploadNumber},{label:'检测任务',number:props.detail.detectionNumber},{label:'校验任务',number:props.detail.verificationNumber}])
 const time = value => value ? beijingDateTime(value) || '时间格式未知' : '未记录'
 </script>
 <style scoped>
+.stage-history{margin-top:14px}.stage-history summary{cursor:pointer;color:var(--app-text-secondary);font-size:13px;margin-bottom:10px}
 .task-trace-details { margin-top:20px; }
 .task-trace-details > section { padding:18px 0; border-top:1px solid var(--app-border); }
 .task-trace-details h4 { display:flex; align-items:center; gap:8px; margin:0 0 16px; color:var(--app-text); font-size:14px; font-weight:600; }

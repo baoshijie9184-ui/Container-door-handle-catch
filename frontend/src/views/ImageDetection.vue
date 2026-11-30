@@ -396,7 +396,7 @@
       <template v-if="browsingImages">
         <CollectionEmptyState v-if="!traceDetail" :loading="traceLoading" :error="traceError" empty-title="尚未读取图片清单" @retry="refreshTrace" />
         <template v-else-if="traceDialogVisible">
-          <p class="browser-task-id">任务 {{ traceDetail.taskId }}</p>
+          <p class="browser-task-id">任务 <TaskNumber :task-id="traceDetail.taskId" :number="traceDetail.taskNumber" /></p>
           <el-alert v-if="traceError" :title="traceError" type="warning" :closable="false" />
           <EvidenceComparison ref="imageBrowser" :maintenance="traceDetail.modelMaintenance" :defects="traceDetail.defectEvidence" :task-id="traceDetail.taskId" :originals="traceDetail.originalImages || []"
                               :annotations="traceDetail.previewImages || []" :initial-annotation-url="initialAnnotationUrl" />

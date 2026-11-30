@@ -32,6 +32,7 @@ import java.io.ByteArrayInputStream;
 @Service
 @ConditionalOnProperty(prefix="detection.creation",name="enabled",havingValue="true")
 public class DetectionCreationService implements DetectionCreationApi {
+    @org.springframework.beans.factory.annotation.Autowired private com.ruanzhu.doorhandle.module.detection.service.TaskStageLedger stageLedger;
     private final JdbcTemplate jdbc;private final TransactionTemplate tx;private final ObjectMapper json;
     private final DetectionCreationPersistence persistence;private final DetectionExecutionPersistence executionPersistence;
     private final PlatformTransactionManager transactions;private DetectionCreationTransfers transfers;private DetectionCreationReview review;
@@ -127,7 +128,10 @@ public class DetectionCreationService implements DetectionCreationApi {
         current(actor);if(session==null||!session.matches("[A-Za-z0-9_.-]{1,128}")||limit<1||limit>50)throw new IllegalArgumentException("创建任务查询参数无效");
         return jdbc.queryForList("SELECT "+DetectionCreationPersistence.JOB_COLUMNS+" FROM workflow_instance w WHERE w.kind='DETECTION_CREATION' AND w.owner_user_id=? AND w.session_id=? AND w.status IN ('PREPARING','UPLOADING','NEEDS_REVIEW') ORDER BY w.id DESC LIMIT ?",actor.userId(),session,limit).stream().map(this::receipt).toList();
     }
-    private Receipt receipt(Map<String,Object> row){return new Receipt((String)row.get("command_id"),(String)row.get("task_id"),(String)row.get("dispatch_id"),(String)row.get("status"));}
+    private Receipt receipt(Map<String,Object> row){
+        var numbers=jdbc.queryForList("SELECT s.scope_key FROM runtime_state s JOIN detection_task t ON t.id=s.owner_id WHERE s.namespace='TASK_STAGE' AND s.scope_key LIKE 'JC-%' AND t.task_id=? AND JSON_UNQUOTE(JSON_EXTRACT(s.payload_json,'$.snapshot.dispatchId'))=?",String.class,row.get("task_id"),row.get("dispatch_id"));
+        return new Receipt((String)row.get("command_id"),(String)row.get("task_id"),(String)row.get("dispatch_id"),(String)row.get("status"),numbers.size()==1?numbers.get(0):null);
+    }
     @Override public List<TransferReview> transferReviews(AgentActor actor,String session){current(actor);session(session);return review==null?List.of():review.list(actor,session);}
     @Override public TransferReview reviewTransfer(AgentActor actor,String session,String command,ReviewCommand input){current(actor);session(session);token(command);if(review==null)throw new IllegalStateException("检测文件核对尚未启用");return review.command(actor,session,command,input);}
     private static void session(String session){if(session==null||!session.matches("[A-Za-z0-9_.-]{1,128}"))throw new IllegalArgumentException("会话编号无效");}
@@ -193,7 +197,7 @@ public class DetectionCreationService implements DetectionCreationApi {
             task.setTotalImages(keys.size());task.setProcessedImages(0);task.setSuccessfulImages(0);task.setFailedImages(0);task.setSourceOssPrefix(prefix);task.setOriginalImageKeysJson(write(keys));
             task.setSessionId(approved.sessionId());task.setCreatedBy(actor.username());task.setCreatedAt(LocalDateTime.now(ZoneOffset.ofHours(8)));task.setUpdatedAt(task.getCreatedAt());
             task.setResultOssPrefix(UploadFolders.artifact(actor.supervisor(),users.employeeNumber(actor.userId()),UploadFolders.DETECTION,taskId,task.getDispatchId()));
-            tasks.insert(task);var identity=identities.getIfAvailable();if(identity!=null)identity.recordCreation(task,actor,(String)row.get("request_id"));models.recordUse(approved.model());
+            tasks.insert(task);if(stageLedger!=null){stageLedger.upload(task);stageLedger.detection(task);}var identity=identities.getIfAvailable();if(identity!=null)identity.recordCreation(task,actor,(String)row.get("request_id"));models.recordUse(approved.model());
             if (UploadFolders.isImagePrefix(prefix)) {
                 var capture = json.convertValue(p, DetectionCaptureInfo.class);
                 var paths = keys.stream().map(key -> key.substring(prefix.length())).toList();
@@ -201,7 +205,7 @@ public class DetectionCreationService implements DetectionCreationApi {
                 uploadMetadata.storeInOss(taskId, prefix);
             }
             var event=DetectionTaskCreatedEvent.builder().eventId(UUID.randomUUID().toString()).eventType("DETECTION_TASK_CREATED").eventTime(OffsetDateTime.now(ZoneOffset.ofHours(8)).toString())
-                    .taskId(taskId).dispatchId(task.getDispatchId()).bucketName(oss.getBucketName()).resultPrefix(task.getResultOssPrefix()).sourcePrefix(prefix).originalKeys(keys).modelId(approved.model().id()).threshold(approved.threshold())
+                    .taskId(taskId).uploadNumber(task.getUploadNumber()).detectionNumber(task.getDetectionNumber()).dispatchId(task.getDispatchId()).bucketName(oss.getBucketName()).resultPrefix(task.getResultOssPrefix()).sourcePrefix(prefix).originalKeys(keys).modelId(approved.model().id()).threshold(approved.threshold())
                     .captureInfo(DetectionTaskEventCaptureInfo.builder().captureDate(p.captureDate()).region(p.region()).collector(p.collector()).deviceName(p.deviceName()).imageFolderName(p.imageFolderName()).build()).build();
             outbox.enqueue(event,actor,(String)row.get("request_id"));audit(actor,taskId,(String)row.get("request_id"),"CREATE_QUEUED","QUEUED");
             var receipt=new DetectionExecutionApi.Receipt((String)row.get("command_id"),"CREATE",taskId,task.getDispatchId(),"QUEUED");

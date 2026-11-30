@@ -29,6 +29,7 @@ public class ReviewImageArchive {
         try {
             var metadata=json.createObjectNode().put("schemaVersion",1).put("stage",UploadFolders.REVIEW)
                     .put("taskId",task.getTaskId()).put("dispatchId",task.getDispatchId())
+                    .put("uploadNumber",task.getUploadNumber()).put("detectionNumber",task.getDetectionNumber()).put("verificationNumber",task.getVerificationNumber())
                     .put("batchNo",task.getBatchNo()).put("workOrderNo",task.getWorkOrderNo())
                     .put("sourcePrefix",task.getSourceOssPrefix()).put("detectionMetadataKey",task.getResultJsonOssKey());
             metadata.putObject("operator").put("userId",actor.userId()).put("employeeNumber",employee)

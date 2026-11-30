@@ -46,3 +46,5 @@
 人员创建者写入 `employee.created_by_user_id`，同时保存创建时的登录名、姓名和工号快照。来源由后端受信会话和账号/人员锁确认，客户端不能填写或修改；后续编辑和个人资料审批保留这些字段，数据库触发器拒绝篡改。旧数据只从唯一的成功创建审计回填；旧版审计只记录账号 ID 时，不用今天的姓名或工号伪造历史快照。
 
 此增量使用 [迁移 017](../../sql/mysql/compact/017-employee-creator.sql)，不新增业务表。先运行 `script/local/check-employee-creator.py --prepare` 生成独立构建输入，跳测试构建 `work/employee-creator-8080/Dockerfile.backend` 的 `runtime` 和 `compile-check`，固定提交后运行该脚本验证真实 MySQL 迁移、幂等、防篡改、创建身份及资料审批回归。`deploy-cdhc-8080.py --employee-creator` 消费该轮证据并备份/迁移本机主库，只更新本轮变动镜像。`verify-employee-creator.py` 从 8080 验证三类临时人员的创建者、防伪造及员工越权拒绝，最后删除所建人员并核对原数据；需要已获准使用临时人员资料。失败时保留本轮 `work/employee-creator-8080` 的恢复输入，在同一业务库前向修复，不以旧快照覆盖新写入。
+
+上传、模型检测和人工校验使用独立短号，规则与本机迁移验收见 [业务环节编号](上传检测校验编号.md)。

@@ -208,7 +208,7 @@
         show-icon
         :closable="false"
         style="margin-bottom: 14px;"
-        :message="`任务 ${reviewTask.taskId} 将记录质检结论、严重等级与误报反馈。`"
+        :message="`任务 ${reviewTask.taskNumber || reviewTask.taskId} 将记录质检结论、严重等级与误报反馈。`"
       />
       <el-form :model="reviewForm" label-width="110px">
         <el-form-item label="复核结论">
@@ -256,7 +256,7 @@
         show-icon
         :closable="false"
         style="margin-bottom: 14px;"
-        :message="`任务 ${assignmentTask.taskId} 将分派到质检站点，后续由责任人完成复核与处置。`"
+        :message="`任务 ${assignmentTask.taskNumber || assignmentTask.taskId} 将分派到质检站点，后续由责任人完成复核与处置。`"
       />
       <el-form :model="assignmentForm" label-width="110px">
         <el-form-item label="质检站点">
@@ -299,7 +299,7 @@
         show-icon
         :closable="false"
         style="margin-bottom: 14px;"
-        :message="`任务 ${dispositionTask.taskId} 已完成复核，请选择放行、返工、复检、暂挂或报废。`"
+        :message="`任务 ${dispositionTask.taskNumber || dispositionTask.taskId} 已完成复核，请选择放行、返工、复检、暂挂或报废。`"
       />
       <el-form :model="dispositionForm" label-width="110px">
         <el-form-item label="处置动作">
@@ -338,7 +338,7 @@
         show-icon
         :closable="false"
         style="margin-bottom: 14px;"
-        :message="`任务 ${reworkTask.taskId} 当前待返工，请回填结果；原处置要求复检时须保留该要求。`"
+        :message="`任务 ${reworkTask.taskNumber || reworkTask.taskId} 当前待返工，请回填结果；原处置要求复检时须保留该要求。`"
       />
       <el-form :model="reworkForm" label-width="110px">
         <el-form-item label="返工结果">
@@ -374,7 +374,7 @@
       <div v-loading="traceLoading" class="trace-dialog-body">
         <template v-if="traceDetail">
           <el-descriptions bordered :column="2" size="small" class="trace-section">
-            <el-descriptions-item label="任务编号"><code>{{ traceDetail.taskId }}</code></el-descriptions-item>
+            <el-descriptions-item label="任务编号"><code><TaskNumber :task-id="traceDetail.taskId" :number="traceDetail.taskNumber" /></code></el-descriptions-item>
             <el-descriptions-item label="工作流">{{ traceDetail.workflowUuid || '--' }}</el-descriptions-item>
             <el-descriptions-item label="批次">{{ traceDetail.batchNo || '--' }}</el-descriptions-item>
             <el-descriptions-item label="工单">{{ traceDetail.workOrderNo || '--' }}</el-descriptions-item>

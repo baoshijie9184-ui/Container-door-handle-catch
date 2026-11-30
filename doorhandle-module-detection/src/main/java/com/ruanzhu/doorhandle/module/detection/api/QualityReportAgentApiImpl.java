@@ -25,7 +25,7 @@ public class QualityReportAgentApiImpl implements QualityReportAgentApi {
     public Page list(AgentActor actor,int page,int size,String status,String keyword){
         var data=reports.list(identity(actor),page,size,status,keyword);
         @SuppressWarnings("unchecked") var rows=(List<QualityReportDtos.View>)data.get("records");
-        return new Page(rows.stream().map(QualityReportAgentApiImpl::summary).toList(),((Number)data.get("total")).longValue(),page,size);
+        return new Page(rows.stream().map(this::summary).toList(),((Number)data.get("total")).longValue(),page,size);
     }
     public Detail get(AgentActor actor,String id){return detail(reports.get(identity(actor),id));}
     public Detail createDraft(AgentActor actor,Draft draft,Origin origin){
@@ -46,6 +46,8 @@ public class QualityReportAgentApiImpl implements QualityReportAgentApi {
                 ||origin.callId()==null||!origin.callId().matches("[A-Za-z0-9_:.-]{1,160}")||!tool.equals(origin.tool()))throw new IllegalArgumentException("缺少报告工具来源");
     }
     private static Identity identity(AgentActor actor){if(actor==null)throw new SecurityException("缺少认证身份");return new Identity(actor.userId(),actor.username(),false);}
-    private static Summary summary(QualityReportDtos.View row){return new Summary(row.reportId(),row.taskId(),row.title(),row.status(),row.version(),row.ownerUsername());}
-    private static Detail detail(QualityReportDtos.View row){return new Detail(summary(row),row.narrative(),row.source(),row.decisionReason(),row.deciderUsername(),"/quality/reports?reportId="+row.reportId());}
+    private Summary summary(QualityReportDtos.View row){
+        return new Summary(row.reportId(),row.taskId(),row.title(),row.status(),row.version(),row.ownerUsername(),row.taskNumber());
+    }
+    private Detail detail(QualityReportDtos.View row){return new Detail(summary(row),row.narrative(),row.source(),row.decisionReason(),row.deciderUsername(),"/quality/reports?reportId="+row.reportId());}
 }

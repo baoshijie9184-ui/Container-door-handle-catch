@@ -20,7 +20,7 @@
               <div><dt>{{ counterpart === 'collector' ? '采集人登记' : '设备登记' }}</dt><dd>{{ text(counterpart === 'collector' ? item.record.collector : item.record.deviceName) || '未记录' }}</dd></div>
               <div><dt>任务登记图片数</dt><dd>{{ count(item.record.totalImages) }}</dd></div>
             </dl>
-            <details class="collection-record-source"><summary>文件夹元数据</summary><dl><dt>任务编号</dt><dd>{{ item.record.taskId }}</dd><dt>存储登记</dt><dd>{{ text(item.record.sourceOssPrefix) || '本条未返回存储登记' }}</dd></dl><p>此处展示已读取的登记资料，图片与结果在检测记录中核对。</p></details>
+            <details class="collection-record-source"><summary>文件夹元数据</summary><dl><dt>任务编号</dt><dd><TaskNumber :task-id="item.record.taskId" :number="item.record.taskNumber" /></dd><dt>存储登记</dt><dd>{{ text(item.record.sourceOssPrefix) || '本条未返回存储登记' }}</dd></dl><p>此处展示已读取的登记资料，图片与结果在检测记录中核对。</p></details>
           </article>
         </li>
       </ol>
@@ -47,7 +47,7 @@ const visible = computed(() => {
     const occurrence = occurrences.get(record.taskId) || 0
     occurrences.set(record.taskId, occurrence + 1)
     return { record, key: record.taskId + ':' + occurrence }
-  }).filter(({record}) => !trimmedQuery.value || [record.taskId, record.folderName, record.captureDate, record.region, props.counterpart === 'collector' ? record.collector : record.deviceName].some(value => text(value).toLocaleLowerCase('zh-CN').includes(trimmedQuery.value)))
+  }).filter(({record}) => !trimmedQuery.value || [record.taskId, record.taskNumber, record.folderName, record.captureDate, record.region, props.counterpart === 'collector' ? record.collector : record.deviceName].some(value => text(value).toLocaleLowerCase('zh-CN').includes(trimmedQuery.value)))
 })
 watch(() => props.contextKey, () => { query.value = '' }, { flush: 'sync' })
 </script>

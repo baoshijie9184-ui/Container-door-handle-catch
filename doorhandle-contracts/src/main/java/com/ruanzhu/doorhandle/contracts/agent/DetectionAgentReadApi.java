@@ -8,7 +8,9 @@ import java.util.Map;
 public interface DetectionAgentReadApi {
     record TaskView(String taskId, String status, String flowStatus, String deviceName,
                     Integer totalImages, Integer processedImages, Integer defectCount,
-                    String reviewStatus, String reviewConclusion, LocalDateTime createdAt) {}
+                    String reviewStatus, String reviewConclusion, LocalDateTime createdAt,String taskNumber,String uploadNumber,String detectionNumber,String verificationNumber) {
+        public TaskView(String taskId,String status,String flowStatus,String deviceName,Integer totalImages,Integer processedImages,Integer defectCount,String reviewStatus,String reviewConclusion,LocalDateTime createdAt){this(taskId,status,flowStatus,deviceName,totalImages,processedImages,defectCount,reviewStatus,reviewConclusion,createdAt,null,null,null,null);}
+    }
     record TaskPage(List<TaskView> items, long total, int page, int size) {}
     record Metrics(Map<String, Object> counts, LocalDateTime from, LocalDateTime to, String scope) {}
 

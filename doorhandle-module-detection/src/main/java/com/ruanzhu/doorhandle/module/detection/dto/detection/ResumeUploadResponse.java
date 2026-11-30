@@ -10,6 +10,10 @@ import java.util.List;
 @lombok.extern.jackson.Jacksonized
 public class ResumeUploadResponse {
     private String taskId;
+    private String taskNumber;
+    private String uploadNumber;
+    private String detectionNumber;
+    private String verificationNumber;
     private String version;
     private List<DetectionUploadUrlItem> uploadUrls;
 }

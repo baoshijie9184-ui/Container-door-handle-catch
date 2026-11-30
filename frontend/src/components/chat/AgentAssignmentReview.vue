@@ -2,7 +2,7 @@
   <section class="assignment-review" aria-label="质检分派参数对照">
     <h4><AppIcon name="User" :size="16" />质检分派参数</h4>
     <p class="assignment-review-note">对照本提议保存的原登记与拟修改值，未重新读取任务当前状态。账号权限和任务版本仍在确认时重新核对。</p>
-    <dl class="assignment-review-facts"><dt>检测任务</dt><dd>{{ action.command.taskId }}</dd></dl>
+    <dl class="assignment-review-facts"><dt>检测任务</dt><dd><TaskNumber :resolve="false" :task-id="action.command.taskId" :number="action.command.taskNumber" /></dd></dl>
     <div class="assignment-review-columns" aria-hidden="true"><span>提议前登记</span><span>拟分派设置</span></div>
     <div v-for="row in rows" :key="row.key" class="assignment-review-row">
       <h5>{{ row.label }}</h5>

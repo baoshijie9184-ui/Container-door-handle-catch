@@ -257,11 +257,12 @@ async function loadCompletedTasks() {
       .filter(r => r && r.taskId && r.modelStatus === 'COMPLETED')
       .map(r => ({
         taskId: r.taskId,
+        taskNumber: r.detectionNumber || r.taskNumber,
         model: r.model || '默认模型',
         totalImages: r.totalImages ?? 0,
         processedImages: r.processedImages ?? 0,
         folder: r.folder || r.taskId,
-        label: `${r.folder || r.taskId} · ${r.taskId}（${r.processedImages ?? 0}/${r.totalImages ?? 0} 张 · ${r.model || '已检'}）`
+        label: `${r.folder || r.taskNumber || r.taskId} · ${r.detectionNumber || r.taskNumber || r.taskId}（${r.processedImages ?? 0}/${r.totalImages ?? 0} 张 · ${r.model || '已检'}）`
       }))
   } catch {
     // 非阻塞
@@ -274,7 +275,7 @@ function onSelectCompletedTask(taskId) {
   const picked = completedTaskOptions.value.find(t => t.taskId === taskId)
   if (!picked) return
   metaForm.title = `${picked.folder} 检测结果与元数据审批`
-  metaForm.narrative = `任务编号：${picked.taskId}；检测模型版本：${picked.model}；已完成处理图片 ${picked.processedImages}/${picked.totalImages} 张；OSS 原图与检测结果元数据已核对完整，现提交主管审批通过并进入人工校验归档。`
+  metaForm.narrative = `任务编号：${picked.taskNumber || picked.taskId}；检测模型版本：${picked.model}；已完成处理图片 ${picked.processedImages}/${picked.totalImages} 张；OSS 原图与检测结果元数据已核对完整，现提交主管审批通过并进入人工校验归档。`
 }
 
 async function submitDetectionMetadata() {

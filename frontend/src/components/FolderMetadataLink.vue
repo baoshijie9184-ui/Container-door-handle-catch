@@ -22,7 +22,7 @@
       <details class="metadata-source">
         <summary>{{ Number(metadata.canReadTask) ? '存储信息' : '任务编号' }}</summary>
         <dl class="metadata-fields">
-          <div><dt>任务编号</dt><dd><code>{{ metadata.taskId }}</code></dd></div>
+          <div><dt>任务编号</dt><dd><code><TaskNumber :task-id="metadata.taskId" :number="metadata.taskNumber" /></code></dd></div>
           <div v-if="Number(metadata.canReadTask)"><dt>{{ metadata.prefix?.startsWith('detection/') || metadata.prefix?.startsWith('CDHC/') ? 'OSS 原图目录' : '原图存储路径' }}</dt><dd><code>{{ metadata.prefix || '未登记' }}</code></dd></div>
           <div v-if="metadata.metadataOssKey"><dt>上传元数据</dt><dd><code>{{ metadata.metadataOssKey }}</code></dd></div>
           <div v-if="metadata.detectionMetadataKey"><dt>检测元数据</dt><dd><code>{{ metadata.detectionMetadataKey }}</code></dd></div>

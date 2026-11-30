@@ -31,6 +31,11 @@ public class AgentActionService {
 
     /** Constructed by the trusted FAST run ingress from the original human message, never tool parameters. */
     public record ApprovalContext(String directHumanInput) {
+        public ApprovalContext resolveRetryReferences(java.util.function.Function<String,String> resolver){
+            String reference=FastActionIntent.retryTask(directHumanInput);
+            if(com.ruanzhu.doorhandle.contracts.agent.TaskNumbers.normalize(reference)==null)return this;
+            return new ApprovalContext("重试任务 "+resolver.apply(reference));
+        }
         public boolean requestsRetry() { return FastActionIntent.retryTask(directHumanInput) != null; }
         public boolean requestsCreation() { return FastActionIntent.creation(directHumanInput) != null; }
 

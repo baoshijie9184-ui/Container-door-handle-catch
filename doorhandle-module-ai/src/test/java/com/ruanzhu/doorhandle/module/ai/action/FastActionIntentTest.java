@@ -11,6 +11,13 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
 class FastActionIntentTest {
+    @Test void shortRetryApprovalResolvesOnlyTheTrustedDirectHumanIntent(){
+        var direct=new AgentActionService.ApprovalContext("请重试任务 JC-001");
+        var canonical=direct.resolveRetryReferences(ref->{assertEquals("JC-001",ref);return "existing-task";});
+        assertEquals("existing-task",FastActionIntent.retryTask(canonical.directHumanInput()));
+        var denied=new AgentActionService.ApprovalContext("不要重试任务 JC-001");
+        assertSame(denied,denied.resolveRetryReferences(ref->{fail("Negation must never be resolved as authorization");return "x";}));
+    }
     private static final String UPLOAD = "11111111-1111-1111-1111-111111111111";
     private static final String BUSINESS = "22222222-2222-2222-2222-222222222222";
     private static final String CREATE = """

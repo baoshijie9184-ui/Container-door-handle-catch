@@ -10,6 +10,10 @@ import java.util.Map;
 @Builder
 public class DetectionTaskResultResponse {
     private String taskId;
+    private String taskNumber;
+    private String uploadNumber;
+    private String detectionNumber;
+    private String verificationNumber;
     private String status;
     private String batchNo;
     private String workOrderNo;

@@ -16,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class DetectionTaskClaimService {
+    @org.springframework.beans.factory.annotation.Autowired private TaskStageLedger stageLedger;
     public record Claim(String expectedVersion, String requestId) { }
     public record Candidates(java.util.List<String> candidateUserIds, String expectedVersion, String requestId) { }
     private final DetectionTaskMapper tasks;
@@ -51,6 +52,7 @@ public class DetectionTaskClaimService {
         task.setAssignee(actor.username());
         var identity=identities.getIfAvailable();
         if(identity!=null)identity.recordClaim(task,inspector);
+        if(stageLedger!=null){var saved=tasks.selectOne(new LambdaQueryWrapper<DetectionTask>().eq(DetectionTask::getTaskId,taskId));if(saved.getAssignedAt()!=null){stageLedger.verification(saved);stageLedger.capture(saved);}}
         return views.getTaskProgress(taskId);
     }
     @Transactional(rollbackFor=Exception.class)

@@ -11,6 +11,11 @@ import java.util.Map;
 @Builder
 public class DetectionTaskTraceResponse {
     private String taskId;
+    private String taskNumber;
+    private java.util.List<com.ruanzhu.doorhandle.module.detection.service.TaskStageLedger.Stage> stageHistory;
+    private String uploadNumber;
+    private String detectionNumber;
+    private String verificationNumber;
     private String version;
     private String workflowUuid;
     private String batchNo;

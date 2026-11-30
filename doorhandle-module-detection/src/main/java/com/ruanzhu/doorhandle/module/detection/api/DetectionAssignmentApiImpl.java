@@ -43,7 +43,7 @@ public class DetectionAssignmentApiImpl implements DetectionAssignmentApi {
         checkIdentity(command,assignee,false);
         var due = command.dueAt() == null || command.dueAt().isBlank() ? task.getDueAt() : parseDue(command.dueAt());
         var normalized = new Command(command.taskId(), command.qualityStation().trim(), command.assignee().trim(),
-                due == null ? null : due.toString(), command.assignmentRemark() == null ? "" : command.assignmentRemark().trim(),assignee.userId(),assignee.revision());
+                due == null ? null : due.toString(), command.assignmentRemark() == null ? "" : command.assignmentRemark().trim(),assignee.userId(),assignee.revision(),task.getDetectionNumber());
         return new Preview(normalized, values(task), version(task,assignee));
     }
     @Transactional(noRollbackFor={ResourceChanged.class,SecurityException.class,IllegalArgumentException.class})

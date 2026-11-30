@@ -78,7 +78,7 @@ public class FolderTaskBoard {
         WHEN 'READY' THEN 'READY' WHEN 'FAILED' THEN 'FAILED' ELSE 'DETECTING' END
         """;
     private static final String COLUMNS = """
-        t.task_id AS taskId,t.task_type AS taskType,t.image_folder_name AS folder,t.source_oss_prefix AS prefix,
+        t.task_id AS taskId,COALESCE(t.detection_number,t.upload_number) AS taskNumber,t.upload_number AS uploadNumber,t.detection_number AS detectionNumber,t.verification_number AS verificationNumber,t.task_type AS taskType,t.image_folder_name AS folder,t.source_oss_prefix AS prefix,
         CAST(t.version AS CHAR) AS mutationVersion,
         t.model_version AS model,t.status AS modelStatus,t.flow_status AS flow,t.review_status AS reviewStatus,
         CASE WHEN t.flow_status='RECHECK_REQUIRED' THEN t.original_image_keys_json END AS recheckOriginalKeys,
@@ -142,15 +142,16 @@ public class FolderTaskBoard {
         if (keyword != null && !keyword.isBlank()) {
             if(keyword.length()>255) throw bad("搜索内容过长");
             where+="""
-                 AND (LOCATE(:q,t.task_id)>0 OR LOCATE(:q,t.image_folder_name)>0 OR LOCATE(:q,t.source_oss_prefix)>0
+                 AND (LOCATE(:q,t.task_id)>0 OR LOCATE(UPPER(:q),t.upload_number)>0 OR LOCATE(UPPER(:q),t.detection_number)>0 OR LOCATE(UPPER(:q),t.verification_number)>0 OR EXISTS(SELECT 1 FROM runtime_state sn WHERE sn.namespace='TASK_STAGE' AND sn.owner_id=t.id AND sn.scope_key=UPPER(:q)) OR LOCATE(:q,t.image_folder_name)>0 OR LOCATE(:q,t.source_oss_prefix)>0
                    OR LOCATE(:q,t.created_by)>0 OR LOCATE(:q,w.assigned_user_name)>0 OR LOCATE(:q,t.assignee)>0
                    OR LOCATE(:q,t.reviewer)>0 OR EXISTS (SELECT 1 FROM detection_work_unit a
                        WHERE a.work_unit_id=:q AND a.batch_id=w.work_unit_id AND a.strategy<>'OSS_FOLDER'))
                 """;
-            args.addValue("q",keyword.strip());
+            args.addValue("q",com.ruanzhu.doorhandle.contracts.agent.TaskNumbers.normalize(keyword)==null?keyword.strip():com.ruanzhu.doorhandle.contracts.agent.TaskNumbers.normalize(keyword));
         }
         var result = readPage(columns,SOURCE,where,args,page,size);
         populateStageNames(result.items());
+        if("verification".equals(taskList)||"verification".equals(inboxKind))result.items().forEach(row->{if(row.get("verificationNumber")!=null)row.put("taskNumber",row.get("verificationNumber"));});
         for (var row : result.items()) {
             var originalKeys = (String)row.remove("recheckOriginalKeys");
             if ("RECHECK_REQUIRED".equals(row.get("flow"))) {
@@ -195,8 +196,8 @@ public class FolderTaskBoard {
         }
         if (keyword != null && !keyword.isBlank()) {
             if (keyword.length()>255) throw bad("搜索内容过长");
-            where += " AND (LOCATE(:q,t.task_id)>0 OR LOCATE(:q,t.image_folder_name)>0 OR LOCATE(:q,t.created_by)>0 OR ("+readable+" AND LOCATE(:q,t.source_oss_prefix)>0))";
-            args.addValue("q",keyword.strip());
+            where += " AND (LOCATE(:q,t.task_id)>0 OR LOCATE(UPPER(:q),t.upload_number)>0 OR LOCATE(UPPER(:q),t.detection_number)>0 OR LOCATE(UPPER(:q),t.verification_number)>0 OR EXISTS(SELECT 1 FROM runtime_state sn WHERE sn.namespace='TASK_STAGE' AND sn.owner_id=t.id AND sn.scope_key=UPPER(:q)) OR LOCATE(:q,t.image_folder_name)>0 OR LOCATE(:q,t.created_by)>0 OR ("+readable+" AND LOCATE(:q,t.source_oss_prefix)>0))";
+            args.addValue("q",com.ruanzhu.doorhandle.contracts.agent.TaskNumbers.normalize(keyword)==null?keyword.strip():com.ruanzhu.doorhandle.contracts.agent.TaskNumbers.normalize(keyword));
         }
         if (phase != null && !phase.isBlank()) {
             if (!BOARD_PHASES.contains(phase)) throw bad("未知任务阶段");
@@ -206,7 +207,7 @@ public class FolderTaskBoard {
         // Shared rows expose upload registration only. Folder paths and processing data follow task read access.
         String permitted = "CASE WHEN "+readable+" THEN ";
         String columns = """
-            t.task_id AS taskId,t.task_type AS taskType,t.image_folder_name AS folder,t.created_by AS recordedName,t.created_user_id AS recordedId,t.total_images AS totalImages,
+            t.task_id AS taskId,COALESCE(t.detection_number,t.upload_number) AS taskNumber,t.upload_number AS uploadNumber,t.detection_number AS detectionNumber,t.verification_number AS verificationNumber,t.task_type AS taskType,t.image_folder_name AS folder,t.created_by AS recordedName,t.created_user_id AS recordedId,t.total_images AS totalImages,
             DATE_FORMAT(t.created_at,'%Y-%m-%d %H:%i:%s') AS registeredAt,
             (t.status='UPLOADING') AS uploadPending,
             """+permitted+"1 ELSE 0 END AS canReadTask, "
@@ -225,6 +226,7 @@ public class FolderTaskBoard {
         }
         var result=readPage(columns," FROM detection_task t",where,args,page,size);
         populateUploaderLabels(result.items());
+        result.items().forEach(row->row.put("taskNumber",row.get("uploadNumber")));
         for (var row : result.items()) {
             if (!permittedRow(row)) row.put("folder", shortName((String) row.get("folder")));
             else row.put("usable", DetectionUploadApproval.flag(row.get("usable")));
@@ -328,7 +330,7 @@ public class FolderTaskBoard {
         // Keep shared upload registration public within the board. Only task readers get capture and storage details.
         // A dispatched folder can inherit its upload registration only when the exact OSS prefix identifies one upload.
         String sql = """
-                SELECT t.task_id AS taskId, t.image_folder_name AS folder, t.total_images AS totalImages,
+                SELECT t.task_id AS taskId, t.upload_number AS uploadNumber,t.detection_number AS detectionNumber,t.verification_number AS verificationNumber, COALESCE(t.detection_number,t.upload_number) AS taskNumber, t.image_folder_name AS folder, t.total_images AS totalImages,
                        CASE WHEN t.task_type='OSS_FOLDER' THEN u.created_user_id ELSE t.created_user_id END AS recordedId,
                        CASE WHEN t.task_type='OSS_FOLDER' THEN u.created_by ELSE t.created_by END AS recordedName,
                        DATE_FORMAT(COALESCE(u.created_at,t.created_at),'%%Y-%%m-%%d %%H:%%i:%%s') AS registeredAt,
@@ -540,7 +542,7 @@ public class FolderTaskBoard {
         var source = uploadApproval.requireDispatchable(prefix, sourceId);
         var keys = manifest(source);
         if (keys.size() > requestedCount) throw bad("原图批次的图片数量超过申请上限，请选择较小的批次");
-        detection.registerFolder(id,prefix,keys,actor.username());
+        detection.registerFolder(id,prefix,keys,actor.username(),source.taskId());
         jdbc.update("UPDATE detection_work_unit SET image_count=?,source_batch_id=?,batch_id=? WHERE work_unit_id=?",keys.size(),source.taskId(),id,id);
         workUnitAudit.record(actor, "DETECTION_FOLDER_ASSIGNED", id, id, 0);
         return id;

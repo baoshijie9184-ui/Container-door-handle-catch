@@ -3,6 +3,7 @@ package com.ruanzhu.doorhandle.module.detection.api;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.ruanzhu.doorhandle.contracts.agent.AgentActor;
 import com.ruanzhu.doorhandle.contracts.agent.DetectionAgentReadApi;
+import com.ruanzhu.doorhandle.contracts.agent.TaskNumbers;
 import com.ruanzhu.doorhandle.module.detection.entity.DetectionTask;
 import com.ruanzhu.doorhandle.module.detection.service.BusinessDetectionTasks;
 import com.ruanzhu.doorhandle.module.detection.mapper.DetectionTaskMapper;
@@ -16,9 +17,10 @@ import java.util.Map;
 @Service
 public class DetectionAgentReadApiImpl implements DetectionAgentReadApi {
     private static final String[] SUMMARY_COLUMNS = {
-            "task_id", "status", "flow_status", "device_name", "total_images", "processed_images",
+            "id", "task_id", "upload_number", "detection_number", "verification_number", "status", "flow_status", "device_name", "total_images", "processed_images",
             "defect_count", "review_status", "review_conclusion", "created_at"
     };
+    @Autowired private com.ruanzhu.doorhandle.module.detection.service.TaskStageLedger stages;
     private final DetectionTaskMapper mapper;
     private final DetectionTaskAccessPolicy accessPolicy;
     public DetectionAgentReadApiImpl(DetectionTaskMapper mapper) { this(mapper, new DetectionTaskAccessPolicy()); }
@@ -45,9 +47,13 @@ public class DetectionAgentReadApiImpl implements DetectionAgentReadApi {
         if (taskId == null || !taskId.matches("[A-Za-z0-9_-]{1,128}")) {
             throw new IllegalArgumentException("任务编号格式不正确");
         }
-        DetectionTask task = mapper.selectOne(scope(actor).select(SUMMARY_COLUMNS).eq("task_id", taskId));
+        String number=TaskNumbers.normalize(taskId);
+        DetectionTask historical=number==null||stages==null?null:stages.snapshot(number);
+        if(number!=null && historical==null)throw new SecurityException("任务不存在或无访问权限");
+        DetectionTask task = mapper.selectOne(scope(actor).select(SUMMARY_COLUMNS).eq("task_id",historical==null?taskId:historical.getTaskId()));
         if (task == null) throw new SecurityException("任务不存在或无访问权限");
-        return view(task);
+        if(historical!=null && !java.util.Arrays.asList(task.getUploadNumber(),task.getDetectionNumber(),task.getVerificationNumber()).contains(number))task=historical;
+        return view(task,number);
     }
 
     @Override
@@ -72,10 +78,11 @@ public class DetectionAgentReadApiImpl implements DetectionAgentReadApi {
         return query;
     }
 
-    private TaskView view(DetectionTask t) {
+    private TaskView view(DetectionTask t) {return view(t,null);}
+    private TaskView view(DetectionTask t,String reference) {
         return new TaskView(t.getTaskId(), t.getStatus(), t.getFlowStatus(), t.getDeviceName(),
                 t.getTotalImages(), t.getProcessedImages(), t.getDefectCount(),
-                t.getReviewStatus(), t.getReviewConclusion(), t.getCreatedAt());
+                t.getReviewStatus(), t.getReviewConclusion(), t.getCreatedAt(),reference==null?t.displayNumber():reference,t.getUploadNumber(),t.getDetectionNumber(),t.getVerificationNumber());
     }
 
     private void checkPage(int page, int size) {

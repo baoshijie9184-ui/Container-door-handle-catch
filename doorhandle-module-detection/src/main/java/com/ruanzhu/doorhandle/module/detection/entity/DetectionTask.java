@@ -23,6 +23,14 @@ public class DetectionTask {
 
     @TableField("task_id")
     private String taskId;
+    @com.fasterxml.jackson.annotation.JsonProperty(access=com.fasterxml.jackson.annotation.JsonProperty.Access.WRITE_ONLY)
+    private String uploadNumber;
+    @com.fasterxml.jackson.annotation.JsonProperty(access=com.fasterxml.jackson.annotation.JsonProperty.Access.WRITE_ONLY)
+    private String detectionNumber;
+    @com.fasterxml.jackson.annotation.JsonProperty(access=com.fasterxml.jackson.annotation.JsonProperty.Access.WRITE_ONLY)
+    private String verificationNumber;
+
+    public String displayNumber() { return detectionNumber != null ? detectionNumber : uploadNumber; }
 
     @TableField("workflow_uuid")
     private String workflowUuid;

@@ -9,7 +9,9 @@ public interface DetectionExecutionApi {
     void assertReadable(AgentActor actor, String taskId);
     record RetryPreview(String taskId, String resourceVersion, String status, String flowStatus,
                         String previousDispatchId, Integer modelId, BigDecimal threshold, int imageCount,
-                        String impact) {}
+                        String impact,@com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL) String taskNumber) {
+        public RetryPreview(String taskId,String resourceVersion,String status,String flowStatus,String previousDispatchId,Integer modelId,BigDecimal threshold,int imageCount,String impact){this(taskId,resourceVersion,status,flowStatus,previousDispatchId,modelId,threshold,imageCount,impact,null);}
+    }
     record RetryApproval(String taskId, String resourceVersion) {}
     /** status is the acceptance-time dispatch status, not a fresh detection result. */
     record Receipt(String commandId, String operation, String taskId, String dispatchId, String status) {}

@@ -1,3 +1,4 @@
+import TaskNumber from './TaskNumber';
 import { accountFetch as fetch } from '../../frontend/src/utils/accountFetch';
 import React, { useEffect, useRef, useState } from 'react';
 import { Button } from 'antd';
@@ -89,7 +90,7 @@ export function DetectionCreationReview({ sessionId, base = '', refreshKey, onCh
     {error && <p role="alert" className="transfer-error">{error}</p>}
     {(error || availability) && lastRequest?.scope === scope && <p className="transfer-read-note">操作请求 {operationNames[lastRequest.action]} · 请求 <code>{lastRequest.requestId}</code>。请保留编号核对，不会自动重发。</p>}
     {rows.map(row => <article key={row.commandId} className="transfer-record" data-status={row.status} aria-busy={busy.has(row.commandId)}>
-      <header className="transfer-record-heading"><div><small>检测任务</small><strong>{row.taskId}</strong></div><StatusBadge domain="detectionCreation" code={row.status}/></header>
+      <header className="transfer-record-heading"><div><small>检测任务</small><strong><TaskNumber taskId={row.taskId} number={row.taskNumber}/></strong></div><StatusBadge domain="detectionCreation" code={row.status}/></header>
       <dl className="transfer-metrics"><div><dt>目标图片清单</dt><dd>{row.manifestAvailable ? transferCount(row.images) + ' 张' : '清单不完整'}</dd></div><div><dt>存储已记录</dt><dd>{transferCount(row.acknowledged)} 张</dd></div><div><dt>核对内容一致</dt><dd>{row.checkStatus ? transferCount(row.verified) + ' 张' : '尚未核对'}</dd></div></dl>
       {row.checkStatus && <><div className="transfer-check-line"><StatusBadge domain="transferCheck" code={row.checkStatus}/><span>已检查 {transferCount(row.checked)} / {transferCount(row.images)} 张</span></div><p>最近核对 {formatTime(row.checkedAt)}</p></>}
       <p className="transfer-next-step">{transferNextStep(row, verified)}</p>

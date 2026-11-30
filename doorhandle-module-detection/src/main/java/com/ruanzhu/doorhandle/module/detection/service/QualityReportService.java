@@ -3,6 +3,7 @@ package com.ruanzhu.doorhandle.module.detection.service;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.ruanzhu.doorhandle.contracts.agent.TaskNumbers;
 import com.ruanzhu.doorhandle.common.BusinessException;
 import com.ruanzhu.doorhandle.contracts.security.BusinessUserDirectory;
 import com.ruanzhu.doorhandle.contracts.security.BusinessUserDirectory.Identity;
@@ -70,7 +71,8 @@ public class QualityReportService {
         if(!actor.supervisor())where+=" AND ("+policy.actorPredicate("t.",policy.stableIdentityActive()?":owner":":username",":owner")
                 +" OR EXISTS (SELECT 1 FROM runtime_state g WHERE g.namespace='STAFF_REPORT_TRANSFER' AND g.owner_id=r.owner_user_id AND g.scope_key=BINARY r.report_id AND g.state_code='ASSIGNED'))";
         if(status!=null&&!status.isBlank()){where+=" AND r.status=:status";params.put("status",status);}
-        if(keyword!=null&&!keyword.isBlank()){where+=" AND (r.task_id LIKE :keyword OR r.title LIKE :keyword)";params.put("keyword","%"+keyword.trim()+"%");}
+        if(TaskNumbers.normalize(keyword)!=null){where+=" AND (t.upload_number=:taskNumber OR t.detection_number=:taskNumber OR t.verification_number=:taskNumber OR EXISTS(SELECT 1 FROM runtime_state sn WHERE sn.namespace='TASK_STAGE' AND sn.owner_id=t.id AND sn.scope_key=:taskNumber))";params.put("taskNumber",TaskNumbers.normalize(keyword));}
+        else if(keyword!=null&&!keyword.isBlank()){where+=" AND (r.task_id LIKE :keyword OR r.title LIKE :keyword)";params.put("keyword","%"+keyword.trim()+"%");}
         if(relatedTaskId!=null) {
             DetectionTask related=task(actor,relatedTaskId,false);
             params.put("relatedTaskId",related.getTaskId());
@@ -290,7 +292,9 @@ public class QualityReportService {
     }
     private DetectionTask task(Identity actor,String taskId,boolean lock,Row report) {
         if(taskId==null||!taskId.matches("[A-Za-z0-9_-]{1,128}"))fail(400,"任务编号不正确");
-        var query=new LambdaQueryWrapper<DetectionTask>().eq(DetectionTask::getTaskId,taskId);if(lock)query.last("FOR UPDATE");
+        var query=new LambdaQueryWrapper<DetectionTask>();String number=TaskNumbers.normalize(taskId);
+        if(number==null)query.eq(DetectionTask::getTaskId,taskId);else query.inSql(DetectionTask::getId,"SELECT owner_id FROM runtime_state WHERE namespace='TASK_STAGE' AND scope_key='"+number+"'");
+        if(lock)query.last("FOR UPDATE");
         var task=tasks.selectOne(query);
         var principal=new com.ruanzhu.doorhandle.contracts.agent.AgentActor(actor.userId(),actor.username(),actor.supervisor()?com.ruanzhu.doorhandle.contracts.agent.AgentActor.Role.SUPERVISOR:com.ruanzhu.doorhandle.contracts.agent.AgentActor.Role.INSPECTOR);
         if(task!=null && report!=null && report.ownerUserId()==actor.userId() && !actor.supervisor() &&
@@ -299,7 +303,7 @@ public class QualityReportService {
                     AND owner_id=? AND scope_key=? AND state_code='ASSIGNED')
                     """,Boolean.class,actor.userId(),report.reportId())))return task;
         if(!policy.canAccess(task,principal))fail(404,"任务不存在或无访问权限");
-        if(lock)policy.assertCanMutate(task,principal);return task;
+        if(lock){policy.assertCanMutate(task,principal);if(number!=null&&!java.util.Arrays.asList(task.getUploadNumber(),task.getDetectionNumber(),task.getVerificationNumber()).contains(number))fail(409,"这是历史环节编号，请选择当前检测结果编写报告");}return task;
     }
     private Identity current(Identity actor){if(actor==null)throw new SecurityException("请先登录");return changeHistoryEnabled||collaborationMutationsEnabled?users.lockCurrent(actor.userId(),actor.username()):users.current(actor.userId(),actor.username());}
     private void owner(Identity actor,Row row){if(actor.userId()!=row.ownerUserId())throw new SecurityException("只有报告本人可以修改草稿或撤回");}
@@ -322,7 +326,12 @@ public class QualityReportService {
     private String commandDigest(String operation,String id,Object command){return digest(Map.of("operation",operation,"id",id,"command",command));}
     private String decisionDigest(String decision,String reason){return digest(Map.of("decision",decision,"reason",reason.trim()));}
     private String digest(Object value){try{return sha(canonicalJson.writeValueAsString(value));}catch(Exception error){throw new IllegalStateException("报告摘要计算失败",error);}}
-    private View view(Row r){return new View(r.reportId(),r.previousReportId(),r.ownerUserId(),r.ownerUsername(),r.taskId(),r.title(),r.narrative(),r.status(),r.version(),decode(r.sourceJson()),r.sourceSha256(),r.snapshotSha256(),r.submittedAt(),r.decidedAt(),r.deciderUsername(),r.decisionReason(),r.createdAt(),r.updatedAt());}
+    private String reportTaskNumber(Row row){
+        var source=decode(row.sourceJson());
+        var found=reports.jdbc().queryForList("SELECT s.scope_key FROM runtime_state s JOIN detection_task t ON t.id=s.owner_id WHERE s.namespace='TASK_STAGE' AND s.scope_key LIKE 'JC-%' AND t.task_id=? AND (NULLIF(JSON_UNQUOTE(JSON_EXTRACT(s.payload_json,'$.snapshot.dispatchId')),'null') <=> ?) AND (CAST(NULLIF(JSON_UNQUOTE(JSON_EXTRACT(s.payload_json,'$.snapshot.finishedAt')),'null') AS DATETIME(6)) <=> CAST(? AS DATETIME(6)))",String.class,row.taskId(),source.get("dispatchId"),source.get("finishedAt"));
+        return found.size()==1?found.get(0):null;
+    }
+    private View view(Row r){return new View(r.reportId(),r.previousReportId(),r.ownerUserId(),r.ownerUsername(),r.taskId(),r.title(),r.narrative(),r.status(),r.version(),decode(r.sourceJson()),r.sourceSha256(),r.snapshotSha256(),r.submittedAt(),r.decidedAt(),r.deciderUsername(),r.decisionReason(),r.createdAt(),r.updatedAt(),reportTaskNumber(r));}
     private Map<String,Object> facts(DetectionTask t){
         var facts=new LinkedHashMap<String,Object>();facts.put("taskId",t.getTaskId());facts.put("dispatchId",t.getDispatchId());
         facts.put("modelId",t.getModelId());facts.put("modelVersion",t.getModelVersion());facts.put("detectionStatus",t.getStatus());

@@ -5,7 +5,9 @@ import java.time.LocalDateTime;
 /** 单体内原子分配门面；外部消息、上传和检测重试不属于此事务契约。 */
 public interface DetectionAssignmentApi {
     record Command(String taskId, String qualityStation, String assignee, String dueAt, String assignmentRemark,
-                   Long assigneeUserId,String assigneeRevision) {
+                   Long assigneeUserId,String assigneeRevision,
+                   @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL) String taskNumber) {
+        public Command(String taskId,String qualityStation,String assignee,String dueAt,String remark,Long userId,String revision){this(taskId,qualityStation,assignee,dueAt,remark,userId,revision,null);}
         public Command(String taskId,String qualityStation,String assignee,String dueAt,String remark){this(taskId,qualityStation,assignee,dueAt,remark,null,null);}
     }
     record Values(String qualityStation, String assignee, String dueAt, String assignmentRemark, String flowStatus,

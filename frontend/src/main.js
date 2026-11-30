@@ -17,6 +17,7 @@ import AppIcon from './components/AppIcon.vue'
 import PageHero from './components/PageHero.vue'
 import StatusBadge from './components/StatusBadge.vue'
 import TableReadHint from './components/TableReadHint.vue'
+import TaskNumber from './components/TaskNumber.vue'
 import App from './App.vue'
 import router from './router'
 import './api/request'
@@ -39,6 +40,7 @@ window.addEventListener('unhandledrejection', (event) => {
 
 // 创建应用
 const app = createApp(App)
+app.component('TaskNumber', TaskNumber)
 
 // 全局错误处理
 app.config.errorHandler = (err, vm, info) => {

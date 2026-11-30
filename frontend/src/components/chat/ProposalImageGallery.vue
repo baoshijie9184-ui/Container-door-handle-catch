@@ -13,7 +13,7 @@
     </div>
     <el-dialog v-model="zoomOpen" class="proposal-image-dialog" title="检测原图核对" width="min(1000px, 94vw)" append-to-body @close="close">
       <template v-if="current">
-        <div class="proposal-image-details"><strong>{{ current.name }}</strong><span>{{ current.source }}<template v-if="current.taskId"> · 任务 {{ current.taskId }}</template> · 第 {{ selectedIndex + 1 }} / {{ rows.length }} 张</span></div>
+        <div class="proposal-image-details"><strong>{{ current.name }}</strong><span>{{ current.source }}<template v-if="current.taskId"> · 任务 <TaskNumber :task-id="current.taskId" :number="current.taskNumber" /></template> · 第 {{ selectedIndex + 1 }} / {{ rows.length }} 张</span></div>
         <p class="proposal-preview-note">此处仅查看原图资料，关闭或翻页不会批准检测。请回到卡片核对图片范围、参数及提议版本后明确确认。</p>
         <div v-if="zoomError" class="proposal-image-fallback proposal-zoom-fallback" role="alert"><AppIcon name="Warning" :size="26" /><strong>图片暂不可读取</strong><span>请核对登录与文件权限，或重新读取原预览。</span><el-button @click="retryZoom">重新读取图片</el-button></div>
         <div v-else class="proposal-zoom-frame"><p v-if="!zoomLoaded" role="status" class="proposal-preview-note">正在读取原图…</p><img :key="current.key + ':' + zoomAttempt" :src="current.path" :alt="current.name" :data-key="current.key" :data-attempt="zoomAttempt" referrerpolicy="no-referrer" @load="zoomEvent($event, true)" @error="zoomEvent($event, false)" /></div>

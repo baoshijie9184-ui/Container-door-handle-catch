@@ -77,7 +77,7 @@
           <div class="folder-metadata">
             <span v-if="uploadsOnly">{{ row.totalImages ?? '—' }} 张图片</span>
             <span v-else-if="!supervisor && row.registeredAt">登记 {{ beijingDateTime(row.registeredAt).slice(0, 16) }}</span>
-            <FolderMetadataLink :task-id="row.taskId" />
+            <FolderMetadataLink :task-id="row.taskId" /> <TaskNumber :task-id="row.taskId" :number="row.taskNumber" />
           </div>
         </template></el-table-column>
         <el-table-column v-if="uploadsOnly" label="上传人" min-width="150"><template #default="{row}">
@@ -111,7 +111,7 @@
               <small v-if="row.totalImages != null">{{ row.totalImages }} 张图片</small>
               <small v-if="!supervisor && !uploadsOnly && row.registeredAt" class="card-task-date">登记 {{ beijingDateTime(row.registeredAt).slice(0, 16) }}</small>
             </div>
-            <FolderMetadataLink :task-id="row.taskId" />
+            <FolderMetadataLink :task-id="row.taskId" /> <TaskNumber :task-id="row.taskId" :number="row.taskNumber" />
           </header>
           <dl class="card-facts">
             <template v-if="uploadsOnly">

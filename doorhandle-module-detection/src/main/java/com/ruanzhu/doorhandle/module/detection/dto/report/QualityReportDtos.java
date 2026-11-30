@@ -23,7 +23,9 @@ public final class QualityReportDtos {
             String taskId, String title, String narrative, String status, int version,
             Map<String,Object> source, String sourceSha256, String snapshotSha256,
             LocalDateTime submittedAt, LocalDateTime decidedAt, String deciderUsername, String decisionReason,
-            LocalDateTime createdAt, LocalDateTime updatedAt) {}
+            LocalDateTime createdAt, LocalDateTime updatedAt,String taskNumber) {
+        public View(String reportId,String previousReportId,long ownerUserId,String ownerUsername,String taskId,String title,String narrative,String status,int version,Map<String,Object> source,String sourceSha256,String snapshotSha256,LocalDateTime submittedAt,LocalDateTime decidedAt,String deciderUsername,String decisionReason,LocalDateTime createdAt,LocalDateTime updatedAt){this(reportId,previousReportId,ownerUserId,ownerUsername,taskId,title,narrative,status,version,source,sourceSha256,snapshotSha256,submittedAt,decidedAt,deciderUsername,decisionReason,createdAt,updatedAt,null);}
+    }
     public record Preview(View report, String decision, String reason, String confirmationToken, LocalDateTime expiresAt) {}
     public record EventDelivery(String eventId,String eventType,String deliveryStatus,int attempts,LocalDateTime nextAttemptAt,
             LocalDateTime deliveredAt,String lastErrorCode,LocalDateTime consumedAt,String clockStatus,Map<String,String> sourceWallTimes) {
