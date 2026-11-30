@@ -193,7 +193,7 @@ def prepare():
 
 def main():
     parser=argparse.ArgumentParser()
-    parser.add_argument('op',choices=('prepare','install','restore','retire','final'))
+    parser.add_argument('op',choices=('prepare','precopy','baseline','install','restore','retire','final'))
     op=parser.parse_args().op
     os.umask(0o077);PRIVATE.mkdir(parents=True,exist_ok=True)
     if op=='prepare':print(dump(prepare()));return

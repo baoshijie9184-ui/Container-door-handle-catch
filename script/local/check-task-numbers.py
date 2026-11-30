@@ -45,6 +45,8 @@ def verify():
  checks=[('regression',[sys.executable,__file__,'--regressions']),('mysql',[sys.executable,str(ROOT/'script/local/check-task-number-mysql.py')]),('python',['docker','run','--rm','--network','none','--mount','type=bind,src='+str(ROOT)+',dst=/workspace,readonly','--mount','type=bind,src='+str(HERE)+',dst=/reports','-w','/workspace','-e','PYTHONPATH=/workspace/python/worker:/workspace','--entrypoint','python',(HERE/('worker.iid' if INDEPENDENT else 'worker-check.iid')).read_text().strip(),'-m','pytest','-q','-p','no:cacheprovider','tests_python/test_kafka_event_models.py','tests_python/test_kafka_detection_worker.py','--junitxml=/reports/python-results.xml'])]
  if INDEPENDENT:
   checks=[(name,[*command,'--independent-review']) for name,command in checks if name!='python']
+ if BATCH_STAGES:
+  checks=[(name,[*command[:-1],'tests_python/test_batch_stage_archive.py',command[-1]] if name=='python' else command) for name,command in checks]
  if OWNER_LAYOUT or BATCH_STAGES:
   checks=[(name,command if name=='python' else [*command,'--batch-stages' if BATCH_STAGES else '--oss-owner-layout']) for name,command in checks]
  for name,command in checks:

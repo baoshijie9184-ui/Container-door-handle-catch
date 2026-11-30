@@ -114,6 +114,8 @@ def main():
    assert plan['migrationSha256']==hashlib.sha256(migration.read_bytes()).hexdigest()
   verified=json.loads((here/'mysql-verification.json').read_text())
   assert verified['passed'] and verified['revision']==revision and verified['migrationSha256']==hashlib.sha256(migration.read_bytes()).hexdigest()
+  if batch_stages:
+   subprocess.run([sys.executable,'script/local/migrate-batch-stage-numbers.py','precopy'],cwd=root,check=True)
   # Stop request ingress and both writers before reserving historical sequence numbers.
   subprocess.run([compose,'stop','nginx','backend','detection-worker'],cwd=root,check=True)
   archive_started=False
@@ -128,6 +130,7 @@ def main():
     assert sql("SELECT COUNT(*) FROM detection_task WHERE status='UPLOADING' AND source_oss_prefix LIKE 'CDHC/%'")=='0'
    snapshot=backup()
    if batch_stages:
+    subprocess.run([sys.executable,'script/local/migrate-batch-stage-numbers.py','baseline'],cwd=root,check=True)
     archive_started=True
     subprocess.run([sys.executable,'script/local/migrate-batch-stage-numbers.py','install'],cwd=root,check=True)
    subprocess.run(['docker','exec','-i',mysql,'sh','-c','MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql --protocol=socket -uroot -BN --default-character-set=utf8mb4 "$1"','mysql-cli',schema],cwd=root,input=migration.read_bytes(),check=True)

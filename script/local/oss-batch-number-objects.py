@@ -20,6 +20,14 @@ def apply_batch(plan,op):
         if not entry or entry['size']!=obj['size']:return False
         if not obj['size']:return True
         return digest(bounded_get(key,entry['etag'],entry['size'])[0])==obj['sha256']
+    def replace_existing(key,expected,body,headers):
+        # OSS accepts forbid-overwrite on creation but does not implement If-Match on PutObject.
+        # Check the exact old version, delete that version, and create without replacing a competing writer.
+        head=writer().head_object(key)
+        if head.etag!=expected['etag'] or head.content_length!=expected['size']:
+            raise ValueError('Object changed before replacement: '+key)
+        writer().delete_object(key,headers={'If-Match':'"'+expected['etag'].strip('"')+'"'})
+        create((key,body,headers))
     def put(item):
         key,obj=item
         if not owner_key(key):raise ValueError('Invalid target '+key)
@@ -33,22 +41,39 @@ def apply_batch(plan,op):
         if not old or actual[key]!={'size':old['size'],'etag':old['etag']}:
             raise ValueError('Concurrent archive modification: '+key)
         # The business writers are stopped while an existing catalog entry changes.
-        writer().put_object(key,raw,headers={**headers,'If-Match':'"'+old['etag'].strip('"')+'"'})
+        replace_existing(key,actual[key],raw,headers)
     if op=='restore':
-        for key,obj in before.items():
-            if matches(key,obj):continue
-            if key not in actual or key not in target or not matches(key,target[key]):
-                raise ValueError('Unexpected object during recovery: '+key)
+        def recover(item):
+            key,obj=item
+            if actual.get(key)=={'size':obj['size'],'etag':obj['etag']} or matches(key,obj):return
             headers=dict(obj.get('headers',{}))
             if obj.get('acl'):headers['x-oss-object-acl']=obj['acl']
-            writer().put_object(key,content(key,obj),headers={**headers,'If-Match':'"'+actual[key]['etag'].strip('"')+'"'})
-        for key in actual.keys()-before.keys():
+            body=content(key,obj)
+            if key not in actual:
+                create((key,body,headers));return
+            if key not in target or not matches(key,target[key]):
+                raise ValueError('Unexpected object during recovery: '+key)
+            replace_existing(key,actual[key],body,headers)
+        parallel(recover,before.items())
+        def undo_new(key):
             if key not in target or not matches(key,target[key]):raise ValueError('Unexpected new object: '+key)
             writer().delete_object(key,headers={'If-Match':'"'+actual[key]['etag'].strip('"')+'"'})
+        parallel(undo_new,actual.keys()-before.keys())
         actual=inventory()
         if actual.keys()!=before.keys() or not all(parallel(lambda item:matches(*item),before.items())):
             raise ValueError('Source archive recovery incomplete')
         return {'restored':len(before)}
+    if op in ('precopy','baseline'):
+        for key,obj in before.items():
+            if actual.get(key)!={'etag':obj['etag'],'size':obj['size']} and not matches(key,obj):
+                raise ValueError('Business object changed since snapshot: '+key)
+        extra=target.keys()-before.keys()
+        if op=='precopy':
+            parallel(put,((key,target[key]) for key in extra))
+            actual=inventory()
+        if not all(parallel(lambda key:matches(key,target[key]),extra)):
+            raise ValueError('Staged objects incomplete')
+        return {'source':len(before),'preCopied':len(extra)}
     if op=='install':
         for key,obj in before.items():
             if actual.get(key)=={'etag':obj['etag'],'size':obj['size']}:continue
@@ -75,5 +100,6 @@ def apply_batch(plan,op):
     return {'verified':len(target),'metadata':sum(k.endswith('/metadata.json') for k in target),
             'images':sum('/images/' in k and not k.endswith('/') for k in target),'remainingOldOnly':len(extra)}
 
-request=json.load(sys.stdin)
-print(json.dumps(batch_capture() if sys.argv[1]=='capture' else apply_batch(request,sys.argv[1]),ensure_ascii=False))
+if __name__=='__main__':
+    request=json.load(sys.stdin)
+    print(json.dumps(batch_capture() if sys.argv[1]=='capture' else apply_batch(request,sys.argv[1]),ensure_ascii=False))
