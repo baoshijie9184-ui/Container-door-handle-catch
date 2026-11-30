@@ -37,7 +37,7 @@ COPY --from=stage-mysql-check /stage-reports/ /
  tag='doorhandle-build/worker:task-numbers-base'
  subprocess.run(['docker','tag',current,tag],check=True)
  (HERE/'worker-base.iid').write_text(current+'\n')
- (HERE/'Dockerfile.worker').write_text('FROM '+tag+' AS worker-runtime\nCOPY --chown=10001:10001 python/worker/kafka_event_models.py python/worker/detection_worker_receipts.py python/worker/kafka_detection_worker.py /app/\nFROM worker-runtime AS worker-check-env\nUSER root\nRUN pip install --no-cache-dir --index-url https://pypi.org/simple pytest==8.3.5\n')
+ (HERE/'Dockerfile.worker').write_text('FROM '+tag+' AS worker-runtime\nCOPY --chown=10001:10001 python/worker/kafka_event_models.py python/worker/detection_worker_receipts.py python/worker/kafka_detection_worker.py python/worker/oss_result_uploader.py /app/\nFROM worker-runtime AS worker-check-env\nUSER root\nRUN pip install --no-cache-dir --index-url https://pypi.org/simple pytest==8.3.5\n')
 def verify():
  revision=flow.command('git','rev-parse','HEAD');assert not flow.command('git','status','--porcelain')
  stages={}

@@ -300,3 +300,17 @@ def test_cdhc_archive_uses_actual_detector_even_with_local_results_configured(mo
     assert process_folder(task,bucket,lambda *args: pytest.fail("must not infer"),106,None,None).status == "FAILED"
     task.result_prefix = None
     assert process_folder(task,bucket,lambda *args: pytest.fail("must not infer"),106,None,None).status == "FAILED"
+
+
+def test_agent_batch_archive_exposes_stage_numbers_alongside_the_original_summary():
+    from oss_result_uploader import OssResultUploader
+    class Bucket:
+        def put_object(self, key, data):
+            self.key, self.document = key, json.loads(data)
+    bucket = Bucket()
+    summary = {"taskId": "det_batch_1", "uploadNumber": "SC-296", "detectionNumber": "JC-312",
+               "stage": "检测图片", "operator": {"employeeNumber": "DET-001"}}
+    prefix = "CDHC/员工/DET-001/JC/JC-312/"
+    OssResultUploader(bucket).upload_detection_results(prefix, [], summary, split_layout=True)
+    assert bucket.key == prefix + "metadata.json"
+    assert bucket.document == {**summary, "summary": summary, "results": []}

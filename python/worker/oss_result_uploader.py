@@ -51,11 +51,10 @@ class OssResultUploader:
             )
 
         result_json_key = result_prefix + ("metadata.json" if split_layout else "detection_results.json")
-        self.upload_json(
-            result_json_key,
-            {
-                "summary": summary,
-                "results": result_items,
-            },
-        )
+        document = {"summary": summary, "results": result_items}
+        if split_layout and result_prefix.startswith("CDHC/"):
+            for name in ("taskId", "dispatchId", "stage", "operator", "sourcePrefix", "uploadNumber", "detectionNumber"):
+                if name in summary:
+                    document[name] = summary[name]
+        self.upload_json(result_json_key, document)
         return result_prefix, result_json_key, preview_keys

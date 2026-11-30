@@ -79,7 +79,6 @@ class DetectionTaskUploadTest {
         request.setCaptureInfo(info);
         request.setFiles(List.of(file));
         when(fixture.ossStorageService.isConfigured()).thenReturn(true);
-        when(fixture.ossStorageService.normalizeBasePrefix()).thenReturn("detection");
         when(fixture.ossStorageService.generatePutUrl(any(), any(), any())).thenReturn(new URL("http://example.com/upload"));
         if (region == null || region.isBlank()) {
             assertThrows(BusinessException.class, () -> fixture.service.createTask(request));
@@ -118,7 +117,6 @@ class DetectionTaskUploadTest {
         modelInfo.setVersion("v1");
 
         when(fixture.ossStorageService.isConfigured()).thenReturn(true);
-        when(fixture.ossStorageService.normalizeBasePrefix()).thenReturn("detection");
         when(fixture.ossStorageService.generatePutUrl(any(), any(), any())).thenReturn(new URL("http://example.com/upload"));
         when(fixture.modelService.getAllModels()).thenReturn(List.of(modelInfo));
 
@@ -158,7 +156,6 @@ class DetectionTaskUploadTest {
         request.setFiles(List.of(file));
 
         when(fixture.ossStorageService.isConfigured()).thenReturn(true);
-        when(fixture.ossStorageService.normalizeBasePrefix()).thenReturn("detection");
         when(fixture.ossStorageService.generatePutUrl(any(), any(), any())).thenReturn(new URL("http://example.com/upload"));
         when(fixture.modelService.getAllModels()).thenReturn(List.of());
 
@@ -197,7 +194,6 @@ class DetectionTaskUploadTest {
         modelInfo.setModelId(7);
         modelInfo.setVersion("v1");
         when(fixture.ossStorageService.isConfigured()).thenReturn(true);
-        when(fixture.ossStorageService.normalizeBasePrefix()).thenReturn("detection");
         when(fixture.ossStorageService.generatePutUrl(any(), any(), any())).thenReturn(new URL("http://example.com/upload"));
         when(fixture.modelInfoMapper.selectByModelId(7)).thenReturn(modelInfo);
 

@@ -126,8 +126,11 @@ def main():
     finally:
         # Preserve the owned fixture and terminal evidence even when an assertion fails.
         if sql('SELECT 1','mysql',False).returncode==0:
-            with gzip.open(HERE/('private/stage-terminal-'+revision[:12]+'.sql.gz'),'wb') as output:
-                subprocess.run(['docker','exec',name,'mysqldump','--protocol=socket','-uroot','--single-transaction','--skip-lock-tables','--no-tablespaces','--set-gtid-purged=OFF',database],stdout=output,check=False)
+            terminal=HERE/('private/stage-terminal-'+revision[:12]+'.sql.gz')
+            with gzip.open(terminal,'wb') as output,subprocess.Popen(['docker','exec',name,'mysqldump','--protocol=socket','-uroot','--single-transaction','--skip-lock-tables','--no-tablespaces','--set-gtid-purged=OFF',database],stdout=subprocess.PIPE) as process:
+                shutil.copyfileobj(process.stdout,output)
+                if process.wait()!=0:raise RuntimeError('Disposable MySQL evidence backup failed')
+            terminal.chmod(0o600)
         subprocess.run(['docker','rm' ,'-f',name],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
         subprocess.run(['docker','network','rm',network],check=True,stdout=subprocess.DEVNULL)
 

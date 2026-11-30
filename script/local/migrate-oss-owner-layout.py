@@ -182,12 +182,12 @@ def prepare():
             after=metadata(doc,records[rec['upload_number']],paths)
         if after!=doc:
             where='namespace='+hexstr(r['ns'])+' AND owner_id='+str(r['owner'])+' AND scope_key='+hexstr(r['scope'])
-            statements+=checked_update('runtime_state',where,{'payload_json':(doc,after),'revision':(r['revision'],r['revision']+1)}, {'payload_json'})
+            statements+=checked_update('runtime_state',where,{'payload_json':(r['doc'],dump(after)),'revision':(r['revision'],r['revision']+1)})
     for old,new in aliases.items():
         doc=hexstr(dump({'source':old,'target':new}))
         scope=hexstr(sha(old.encode()))
         statements+=["INSERT INTO runtime_state(namespace,owner_id,scope_key,payload_json,created_at,updated_at) VALUES('OSS_KEY_ALIAS',0,"+scope+','+doc+",UTC_TIMESTAMP(6),UTC_TIMESTAMP(6)) ON DUPLICATE KEY UPDATE owner_id=owner_id;",
-                     "INSERT INTO layout_guard SELECT COUNT(*)=1 FROM runtime_state WHERE namespace='OSS_KEY_ALIAS' AND owner_id=0 AND scope_key="+scope+' AND payload_json=CAST('+doc+' AS JSON);']
+                     "INSERT INTO layout_guard SELECT COUNT(*)=1 FROM runtime_state WHERE namespace='OSS_KEY_ALIAS' AND owner_id=0 AND scope_key="+scope+' AND CAST(payload_json AS JSON)=CAST('+doc+' AS JSON);']
     statements+=['COMMIT;','DROP TEMPORARY TABLE layout_guard;']
     script='\n'.join(statements)+'\n'
     plan={**backup,'records':records,'roots':folders.owner_directories(records,sql),'files':files,'aliases':aliases,
