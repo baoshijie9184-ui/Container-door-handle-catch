@@ -135,12 +135,12 @@ def catalog(plan):
     for m in plan['moves']:
         id=m['id']; t=literal(m['task']);n=literal(m['number']);old=literal(m['prefix']);new=literal(m['target']+'images/')
         array=literal(pack([m['mapping'][k] for k in m['keys']]));oldarray=literal(pack(m['keys']));v=m['version']
-        base=f"id={id} AND task_id={t} AND upload_number={n} AND detection_number IS NULL AND status='UPLOADED'"
+        base=f"id={id} AND BINARY task_id=BINARY {t} AND BINARY upload_number=BINARY {n} AND detection_number IS NULL AND status='UPLOADED'"
         verified=f"BINARY source_oss_prefix=BINARY {new} AND JSON_CONTAINS(original_image_keys_json,{array}) AND JSON_LENGTH(original_image_keys_json)=JSON_LENGTH({array})"
         statements.append("UPDATE detection_task SET source_oss_prefix="+new+",original_image_keys_json="+array+
                           f",version=version+1,updated_at=updated_at WHERE {base} AND version={v} AND BINARY source_oss_prefix=BINARY {old} "+
                           f"AND JSON_CONTAINS(original_image_keys_json,{oldarray}) AND JSON_LENGTH(original_image_keys_json)=JSON_LENGTH({oldarray}) "+
-                          f"AND NOT EXISTS(SELECT 1 FROM quality_report WHERE task_id={t});")
+                          f"AND NOT EXISTS(SELECT 1 FROM quality_report WHERE BINARY task_id=BINARY {t});")
         guard(f"SELECT COUNT(*)=1 FROM detection_task WHERE {base} AND {verified} AND version={v+1}")
         statements.append(f"UPDATE runtime_state SET payload_json=JSON_SET(payload_json,'$.snapshot.sourceOssPrefix',{new},'$.snapshot.originalImageKeysJson',{array},'$.snapshot.version',{v+1}),revision=revision+1,updated_at=updated_at "+
                           f"WHERE namespace='BATCH_STAGE' AND owner_id={id} AND scope_key={n} AND state_code='ACTIVE' AND BINARY(payload_json->>'$.snapshot.sourceOssPrefix')=BINARY {old};")

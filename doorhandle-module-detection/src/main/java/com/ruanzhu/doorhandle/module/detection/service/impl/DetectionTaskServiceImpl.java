@@ -450,7 +450,14 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
     @Override
     public DetectionTaskProgressResponse getTaskProgress(String taskId) {
         DetectionTask task = getTask(taskId);
-        return buildProgressResponse(task, null);
+        var response=buildProgressResponse(task, null);
+        String number=TaskNumbers.normalize(taskId);
+        if(number!=null) {
+            response.setTaskNumber(number);
+            response.setFolderName(number);
+            response.setImageFolderName(number);
+        }
+        return response;
     }
 
     @Override
@@ -536,7 +543,13 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
     @Override
     public DetectionTaskTraceResponse getTaskTrace(String taskId) {
         DetectionTask task = getTask(taskId);
-        var response=buildTraceResponse(task);if(TaskNumbers.normalize(taskId)!=null)response.setTaskNumber(TaskNumbers.normalize(taskId));return response;
+        var response=buildTraceResponse(task);
+        String number=TaskNumbers.normalize(taskId);
+        if(number!=null) {
+            response.setTaskNumber(number);
+            response.setImageFolderName(number);
+        }
+        return response;
     }
 
     @Override

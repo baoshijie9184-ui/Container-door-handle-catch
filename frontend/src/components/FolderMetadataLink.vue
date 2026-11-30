@@ -15,7 +15,6 @@
           <div><dt>采集日期</dt><dd>{{ metadata.captureDate || '未登记' }}</dd></div>
           <div><dt>采集员</dt><dd>{{ metadata.collector || '未登记' }}</dd></div>
           <div><dt>采集设备</dt><dd>{{ metadata.device || '未登记' }}</dd></div>
-          <div v-if="metadata.uploadFolder && metadata.uploadFolder!==recordFolderLabel(metadata, number?.slice(0, 2))" class="full"><dt>上传登记名称</dt><dd>{{ metadata.uploadFolder }}</dd></div>
         </template>
       </dl>
       <UploadMetadataContent :notes="metadata.metadataJson?.notes" :images="metadata.metadataJson?.images" />
