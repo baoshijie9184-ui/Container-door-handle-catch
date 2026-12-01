@@ -12,10 +12,6 @@ import java.util.List;
 @Mapper
 public interface DeviceMapper extends BaseMapper<Device> {
 
-    String NUMBER_JOIN = " LEFT JOIN runtime_state n ON n.namespace='CAPTURE_DEVICE_NUMBER' AND n.owner_id=d.id AND n.scope_key='' ";
-    String LEGACY_CODE = "(SELECT n.payload_json->>'$.legacyDeviceCode' FROM runtime_state n WHERE n.namespace='CAPTURE_DEVICE_NUMBER' "
-            + "AND n.owner_id=device_management.id AND n.scope_key='')";
-
     /** Hold a new usage reference against concurrent device deletion until the write commits. */
     @Select("SELECT * FROM device_management WHERE id = #{id} AND device_type = 'IMAGE_CAPTURE' FOR SHARE")
     Device selectForUsageReference(Long id);
@@ -32,13 +28,11 @@ public interface DeviceMapper extends BaseMapper<Device> {
     List<Device> findByEmployeeId(Long employeeId);
     
     @Select("SELECT EXISTS(SELECT 1 FROM runtime_state n WHERE n.namespace='CAPTURE_DEVICE_NUMBER' AND n.scope_key='' "
-            + "AND (n.current_ref COLLATE utf8mb4_unicode_ci=#{deviceCode} OR n.payload_json->>'$.legacyDeviceCode' COLLATE utf8mb4_unicode_ci=#{deviceCode}) "
+            + "AND n.current_ref=#{deviceCode} "
             + "AND (#{excludeId,jdbcType=BIGINT} IS NULL OR n.owner_id<>#{excludeId,jdbcType=BIGINT}))")
     boolean numberExists(@Param("deviceCode") String deviceCode, @Param("excludeId") Long excludeId);
 
-    @Select("SELECT d.* FROM device_management d WHERE d.device_type='IMAGE_CAPTURE' AND "
-            + "(d.device_code=#{deviceCode} OR EXISTS (SELECT 1 FROM runtime_state n WHERE n.namespace='CAPTURE_DEVICE_NUMBER' "
-            + "AND n.owner_id=d.id AND n.scope_key='' AND n.payload_json->>'$.legacyDeviceCode' COLLATE utf8mb4_unicode_ci=#{deviceCode})) FOR UPDATE")
+    @Select("SELECT * FROM device_management WHERE device_type='IMAGE_CAPTURE' AND device_code=#{deviceCode} FOR UPDATE")
     Device findByDeviceCodeForUpdate(String deviceCode);
     
     /**
@@ -63,7 +57,7 @@ public interface DeviceMapper extends BaseMapper<Device> {
      * @param id 设备ID
      * @return 设备详情
      */
-    @Select("SELECT d.*, n.payload_json->>'$.legacyDeviceCode' AS legacy_device_code, e.name as employee_name, e.employee_number, e.employee_type FROM device_management d" + NUMBER_JOIN + "LEFT JOIN employee e ON d.employee_id = e.id WHERE d.id = #{id} AND d.device_type = 'IMAGE_CAPTURE'")
+    @Select("SELECT d.*, e.name as employee_name, e.employee_number, e.employee_type FROM device_management d LEFT JOIN employee e ON d.employee_id = e.id WHERE d.id = #{id} AND d.device_type = 'IMAGE_CAPTURE'")
     @Results({
         @Result(property = "id", column = "id"),
         @Result(property = "employeeId", column = "employee_id"),

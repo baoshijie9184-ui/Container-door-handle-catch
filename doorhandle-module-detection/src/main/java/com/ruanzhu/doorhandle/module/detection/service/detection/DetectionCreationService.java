@@ -80,6 +80,7 @@ public class DetectionCreationService implements DetectionCreationApi {
         for(String value:Arrays.asList(capture.region(),capture.collector(),capture.deviceName(),capture.imageFolderName()))
             if(value==null||value.isBlank()||value.length()>64||value.chars().anyMatch(Character::isISOControl))throw new IllegalArgumentException("请补齐区域、采集人、设备和批次文件夹，每项最多 64 字");
         if((capture.captureDate()+"_"+capture.region()+"_"+capture.deviceName()+"_"+capture.imageFolderName()).length()>128)throw new IllegalArgumentException("采集日期、区域、设备及批次文件夹组合不能超过 128 字");
+        tasks.requireCaptureDevice(capture.deviceName());
         BigDecimal threshold=request.threshold()==null?new BigDecimal("0.5"):request.threshold().stripTrailingZeros();
         if(threshold.compareTo(BigDecimal.ZERO)<0||threshold.compareTo(BigDecimal.ONE)>0)throw new IllegalArgumentException("阈值应在 0 到 1 之间");
         var source=images.getIfAvailable();if(source==null)throw new IllegalStateException("会话文件服务未启用");
@@ -95,6 +96,7 @@ public class DetectionCreationService implements DetectionCreationApi {
     @Override public void assertReadable(AgentActor actor,Preview approved){current(actor);var source=images.getIfAvailable();if(source==null)throw new IllegalStateException("会话文件服务未启用");source.assertUnchanged(actor,approved.sessionId(),approved.images());}
     @Override public void revalidate(AgentActor actor,Preview approved){
         assertReadable(actor,approved);
+        tasks.requireCaptureDevice(approved.capture().deviceName());
         requireDispatchedSources(approved.images());
         if(approved.images().isEmpty()||approved.images().size()>maxImages||approved.images().stream().anyMatch(file->file.bytes()<1||file.bytes()>maxImageBytes)||!models.select(approved.model().id()).equals(approved.model())||!resourceVersion(approved.sessionId(),approved.images(),approved.model(),approved.threshold(),approved.capture()).equals(approved.resourceVersion()))throw new DetectionExecutionApi.ResourceChanged();
     }

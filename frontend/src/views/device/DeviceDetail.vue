@@ -69,7 +69,6 @@
         <div><dt>设备类型</dt><dd><el-tag type="primary" effect="plain">{{ getDeviceTypeName(device.deviceType) || '未记录' }}</el-tag></dd></div>
         <div><dt>业务登记状态</dt><dd><StatusBadge domain="device" :code="device.status" :label="getStatusName(device.status)" /></dd></div>
         <div><dt>设备型号</dt><dd>{{ device.modelName || '未记录' }}</dd></div>
-        <div v-if="device.legacyDeviceCode"><dt>旧设备编号</dt><dd>{{ device.legacyDeviceCode }}</dd></div>
         <div><dt>厂家序列号</dt><dd>{{ device.serialNumber || '未记录' }}</dd></div>
         <div><dt>创建时间</dt><dd>{{ formatDate(device.createdTime) }}</dd></div>
         <div><dt>更新时间</dt><dd>{{ formatDate(device.updatedTime) }}</dd></div>

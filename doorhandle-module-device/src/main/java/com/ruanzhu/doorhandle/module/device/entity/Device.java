@@ -38,8 +38,6 @@ public class Device {
     @TableField(value = "device_code", updateStrategy = com.baomidou.mybatisplus.annotation.FieldStrategy.NEVER)
     private String deviceCode;
 
-    @TableField(exist = false)
-    private String legacyDeviceCode;
     
     /**
      * 设备类型

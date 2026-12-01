@@ -407,9 +407,9 @@ const missingCaptureFields = computed(() => [
 ].filter(([key]) => {
   if (!String(folderInfo[key] || '').trim()) return true
   if (key==='region') return !collectionCities.value.includes(folderInfo.region)
+  if (key==='deviceName') return !deviceList.value.some(item => item.deviceCode === folderInfo.deviceName)
   if (!metadataName.value) return false
   if (key==='collector') return !employeeList.value.some(item=>item.employeeNumber===folderInfo.collector)
-  if (key==='deviceName') return !deviceList.value.some(item=>item.deviceCode===folderInfo.deviceName || !!item.legacyDeviceCode && item.legacyDeviceCode===folderInfo.deviceName)
   return false
 }).map(([, label]) => label))
 
@@ -514,6 +514,7 @@ async function readMetadata(file) {
     if (!current()) return
     const {captureInfo,notes,images}=parseUploadMetadata(contents,folderInfo.files,folderRoot(folderInfo.files))
     if (captureInfo.region) captureInfo.region=cityFromFolder(captureInfo.region) || captureInfo.region
+    if (captureInfo.deviceName && !/^CAM-(?!000)[0-9]{3}$/.test(captureInfo.deviceName)) captureInfo.deviceName = ''
     Object.assign(folderInfo,captureInfo)
     batchMetadata.value={notes,images}
     metadataName.value=file.name
@@ -568,7 +569,7 @@ const handleFolderSelect = (event) => {
   const collectorField = autoParse ? dirSegments[2] : ''
   const candidates = employeeList.value.filter(person => person.employeeNumber===collectorField || person.name===collectorField)
   folderInfo.collector = candidates.length===1 ? candidates[0].employeeNumber : ''
-  folderInfo.deviceName = autoParse ? (dirSegments[3] || '') : ''
+  folderInfo.deviceName = autoParse && /^CAM-(?!000)[0-9]{3}$/.test(dirSegments[3] || '') ? dirSegments[3] : ''
   folderInfo.imageFolderName = autoParse ? (dirSegments[4] || '') : ''
 
   folderInfo.files = imageFiles.map(file => ({

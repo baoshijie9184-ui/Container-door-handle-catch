@@ -172,7 +172,7 @@
             <template #default="{ row }">
               <div class="cell-stack">
                 <strong class="primary-line">
-                  {{ row.captureNumber || row.deviceCode || '—' }}<span v-if="row.modelName"> · {{ row.modelName }}</span>
+                  {{ row.deviceCode || '—' }}<span v-if="row.modelName"> · {{ row.modelName }}</span>
                 </strong>
                 <small class="muted-line">{{ row.stationCode ? '工位 ' + row.stationCode : '未登记工位' }}</small>
               </div>

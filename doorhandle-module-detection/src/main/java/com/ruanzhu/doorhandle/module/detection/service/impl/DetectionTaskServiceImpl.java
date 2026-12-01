@@ -251,10 +251,18 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         }
         validateUploadFiles(request.getFiles());
 
+        DetectionCaptureInfo captureInfo = normalizeCaptureInfo(request.getCaptureInfo());
+        detectionTaskMapper.requireCaptureDevice(captureInfo.getDeviceName());
+        if (request.getMetadata() != null && request.getMetadata().images() != null) {
+            request.getMetadata().images().stream().filter(Objects::nonNull)
+                    .filter(image -> image.attributes() != null && image.attributes().containsKey("采集设备"))
+                    .map(image -> image.attributes().get("采集设备")).distinct()
+                    .filter(code -> !captureInfo.getDeviceName().equals(code))
+                    .forEach(detectionTaskMapper::requireCaptureDevice);
+        }
         ModelInfo modelInfo = resolveModelInfo(request.getModelId());
         String taskId = buildTaskId();
         LocalDateTime now = LocalDateTime.now();
-        DetectionCaptureInfo captureInfo = normalizeCaptureInfo(request.getCaptureInfo());
         var uploader = assignmentActors.authenticated();
         String uploadPrefix = UploadFolders.batch(uploader.supervisor(),
                 assignmentActors.employeeNumber(uploader.userId()),stageLedger.reserveUpload(taskId));
@@ -699,12 +707,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
 
         // 设备名过滤
         if (org.springframework.util.StringUtils.hasText(deviceName)) {
-            String code = deviceName.trim();
-            wrapper.and(q -> q.like(DetectionTask::getDeviceName, code).or().apply(
-                    "EXISTS (SELECT 1 FROM runtime_state n WHERE n.namespace='CAPTURE_DEVICE_NUMBER' AND n.scope_key='' "
-                    + "AND (n.current_ref COLLATE utf8mb4_unicode_ci={0} OR n.payload_json->>'$.legacyDeviceCode' COLLATE utf8mb4_unicode_ci={0}) "
-                    + "AND (LOCATE(n.current_ref COLLATE utf8mb4_unicode_ci,detection_task.device_name)>0 "
-                    + "OR LOCATE(n.payload_json->>'$.legacyDeviceCode' COLLATE utf8mb4_unicode_ci,detection_task.device_name)>0))", code));
+            wrapper.like(DetectionTask::getDeviceName, deviceName);
         }
 
         // 地区过滤
@@ -1718,7 +1721,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         if (!StringUtils.hasText(region)) throw new BusinessException(400, "地区不能为空");
         target.setRegion(normalizePathSegment(region, "unknown-region"));
         target.setCollector(normalizePathSegment(source == null ? null : source.getCollector(), "unknown-collector"));
-        target.setDeviceName(normalizePathSegment(source == null ? null : source.getDeviceName(), "unknown-device"));
+        target.setDeviceName(source == null ? null : source.getDeviceName());
         target.setImageFolderName(normalizePathSegment(source == null ? null : source.getImageFolderName(), "unknown-folder"));
         return target;
     }

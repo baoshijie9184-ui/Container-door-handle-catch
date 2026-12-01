@@ -121,7 +121,7 @@ public class ResourceAgentReadApiImpl implements ResourceAgentReadApi {
 
     private QueryWrapper<DeviceCaptureAlert> alertSummaryColumns() {
         return new QueryWrapper<DeviceCaptureAlert>()
-                .select("id", "alert_id", "device_id", "COALESCE(" + DeviceCaptureAlertMapper.NUMBER + ",device_code) AS device_code",
+                .select("id", "alert_id", "device_id", "device_code",
                         "alert_type", "alert_level", "status", "created_at", "updated_at")
                 .eq("device_type", Device.IMAGE_CAPTURE);
     }

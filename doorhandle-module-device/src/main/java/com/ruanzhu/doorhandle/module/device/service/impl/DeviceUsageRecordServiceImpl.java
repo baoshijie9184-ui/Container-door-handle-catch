@@ -352,6 +352,10 @@ public class DeviceUsageRecordServiceImpl extends ServiceImpl<DeviceUsageRecordM
             record.setSerialNumber(existing.getSerialNumber());
             record.setDeviceType(existing.getDeviceType());
         } else {
+            if (StringUtils.hasText(record.getDeviceCode())) {
+                throw new BusinessException(400, "请从采集设备名录选择设备");
+            }
+            record.setDeviceCode(null);
             record.setDeviceType(Device.IMAGE_CAPTURE);
         }
         return employee;

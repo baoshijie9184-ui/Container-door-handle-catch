@@ -4,10 +4,21 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.ruanzhu.doorhandle.module.detection.entity.DetectionTask;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
+import com.ruanzhu.doorhandle.common.BusinessException;
 
 @Mapper
 public interface DetectionTaskMapper extends BaseMapper<DetectionTask> {
+    @Select("SELECT EXISTS(SELECT 1 FROM device_management WHERE device_type='IMAGE_CAPTURE' AND device_code=#{code})")
+    boolean hasCaptureDevice(String code);
+
+    default void requireCaptureDevice(String code) {
+        if (code == null || !code.matches("CAM-(?!000)[0-9]{3}") || !hasCaptureDevice(code)) {
+            throw new BusinessException(400, "请选择已登记的采集设备编号（例如 CAM-001）");
+        }
+    }
+
     @Update("""
             UPDATE detection_work_unit SET status=#{status},completed_at=#{finished},completed_count=#{count}
             WHERE work_unit_id=#{taskId} AND strategy='OSS_FOLDER' AND status='PROCESSING'

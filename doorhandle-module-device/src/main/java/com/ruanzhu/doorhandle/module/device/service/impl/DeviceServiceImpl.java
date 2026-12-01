@@ -48,7 +48,7 @@ public class DeviceServiceImpl implements DeviceService {
     private final ObjectMapper objectMapper = new ObjectMapper();
     
     @Override
-    @Cacheable(cacheNames = "device", key = "'cam:all'")
+    @Cacheable(cacheNames = "device", key = "'cam-only:all'")
     public List<Device> getAllDevices() {
         return deviceMapper.selectList(captureDevices());
     }
@@ -61,13 +61,11 @@ public class DeviceServiceImpl implements DeviceService {
     @Override
     public Map<String, Object> getDevicesByPage(String deviceCode, String deviceType, String modelName, String serialNumber, String status, Integer page, Integer size) {
         // 创建查询条件
-        QueryWrapper<Device> queryWrapper = captureDevices().select("device_management.*", DeviceMapper.LEGACY_CODE + " AS legacy_device_code");
+        QueryWrapper<Device> queryWrapper = captureDevices();
         
         // 添加各个筛选条件
         if (StringUtils.hasText(deviceCode)) {
-            String code = deviceCode.trim();
-            queryWrapper.and(q -> q.like("device_code", code).or().apply(
-                    DeviceMapper.LEGACY_CODE + " COLLATE utf8mb4_unicode_ci LIKE CONCAT('%',{0},'%')", code));
+            queryWrapper.like("device_code", deviceCode.trim());
         }
         if (StringUtils.hasText(deviceType)) {
             queryWrapper.eq("device_type", deviceType);
@@ -114,7 +112,7 @@ public class DeviceServiceImpl implements DeviceService {
     }
     
     @Override
-    @Cacheable(cacheNames = "device", key = "'cam:unassigned'")
+    @Cacheable(cacheNames = "device", key = "'cam-only:unassigned'")
     public List<Device> getUnassignedDevices() {
         // 查询employee_id为null的设备，不再限制status
         QueryWrapper<Device> queryWrapper = captureDevices();
@@ -124,7 +122,7 @@ public class DeviceServiceImpl implements DeviceService {
     }
     
     @Override
-    @Cacheable(cacheNames = "device", key = "'cam:detail:' + #id", unless = "#result == null")
+    @Cacheable(cacheNames = "device", key = "'cam-only:detail:' + #id", unless = "#result == null")
     public Device getDeviceById(Long id) {
         // 使用关联查询获取设备及其关联的员工信息
         return deviceMapper.getDeviceWithEmployee(id);
@@ -226,7 +224,7 @@ public class DeviceServiceImpl implements DeviceService {
     }
 
     @Override
-    @Cacheable(cacheNames = "device", key = "'cam:stats'")
+    @Cacheable(cacheNames = "device", key = "'cam-only:stats'")
     public Map<String, Object> getDeviceStats() {
         long total = deviceMapper.selectCount(captureDevices());
         long assigned = deviceMapper.selectCount(captureDevices().isNotNull("employee_id"));
@@ -269,7 +267,7 @@ public class DeviceServiceImpl implements DeviceService {
             throw new AccessDeniedException("仅可上报本人当前领用的设备");
         }
         if (device == null) {
-            throw new RuntimeException("设备不存在");
+            throw new BusinessException(404, "采集设备不存在");
         }
 
         device.setOnlineStatus("ONLINE");
@@ -300,11 +298,10 @@ public class DeviceServiceImpl implements DeviceService {
     }
 
     @Override
-    @Cacheable(cacheNames = "device", key = "'cam:capture-alerts:' + T(java.util.Objects).toString(#status, '') + ':' + T(java.util.Objects).toString(#alertLevel, '') + ':' + T(java.util.Objects).toString(#deviceCode, '') + ':' + #page + ':' + #size")
+    @Cacheable(cacheNames = "device", key = "'cam-only:capture-alerts:' + T(java.util.Objects).toString(#status, '') + ':' + T(java.util.Objects).toString(#alertLevel, '') + ':' + T(java.util.Objects).toString(#deviceCode, '') + ':' + #page + ':' + #size")
     public Map<String, Object> listCaptureAlerts(String status, String alertLevel, String deviceCode, Integer page, Integer size) {
         Page<DeviceCaptureAlert> pageParam = new Page<>(page == null ? 1 : page, size == null ? 20 : size);
         QueryWrapper<DeviceCaptureAlert> wrapper = new QueryWrapper<DeviceCaptureAlert>()
-                .select("device_alert.*", DeviceCaptureAlertMapper.NUMBER + " AS capture_number")
                 .eq("device_type", Device.IMAGE_CAPTURE).orderByDesc("created_at");
         if (StringUtils.hasText(status)) {
             wrapper.eq("status", status.trim().toUpperCase());
@@ -313,11 +310,7 @@ public class DeviceServiceImpl implements DeviceService {
             wrapper.eq("alert_level", alertLevel.trim().toUpperCase());
         }
         if (StringUtils.hasText(deviceCode)) {
-            String code = deviceCode.trim();
-            wrapper.and(q -> q.like("device_code", code).or().apply(
-                    "EXISTS (SELECT 1 FROM runtime_state n WHERE " + DeviceCaptureAlertMapper.NUMBER_MATCH
-                    + " AND (n.current_ref COLLATE utf8mb4_unicode_ci LIKE CONCAT('%',{0},'%') "
-                    + "OR n.payload_json->>'$.legacyDeviceCode' COLLATE utf8mb4_unicode_ci LIKE CONCAT('%',{0},'%')))", code));
+            wrapper.like("device_code", deviceCode.trim());
         }
         Page<DeviceCaptureAlert> pageResult = deviceCaptureAlertMapper.selectPage(pageParam, wrapper);
         Map<String, Object> result = new LinkedHashMap<>();

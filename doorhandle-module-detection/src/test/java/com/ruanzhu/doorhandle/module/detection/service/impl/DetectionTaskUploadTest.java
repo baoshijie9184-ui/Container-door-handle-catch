@@ -42,6 +42,8 @@ class DetectionTaskUploadTest {
     void setUp() {
         fixture = new DetectionTaskServiceFixture();
         fixture.setUp();
+        Mockito.lenient().doCallRealMethod().when(fixture.detectionTaskMapper).requireCaptureDevice(any());
+        Mockito.lenient().when(fixture.detectionTaskMapper.hasCaptureDevice("CAM-001")).thenReturn(true);
     }
 
     @AfterEach
@@ -87,19 +89,40 @@ class DetectionTaskUploadTest {
                 ReflectionTestUtils.getField(fixture.service, "stageLedger"));
     }
 
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"DEV-0001", "海康Cam01", "CAM-000", "CAM-999"})
+    void unregisteredCaptureDeviceCannotReserveAnUpload(String deviceCode) {
+        var capture = new DetectionCaptureInfo();
+        capture.setRegion("上海");
+        capture.setDeviceName(deviceCode);
+        var file = new DetectionUploadFileRequest();
+        file.setFileName("image.jpg");
+        file.setContentType("image/jpeg");
+        file.setFileSize(128L);
+        var request = new CreateDetectionTaskRequest();
+        request.setCaptureInfo(capture);
+        request.setFiles(List.of(file));
+        when(fixture.ossStorageService.isConfigured()).thenReturn(true);
+
+        var error = assertThrows(BusinessException.class, () -> fixture.service.createTask(request));
+        assertEquals(400, error.getCode());
+        assertTrue(error.getMessage().contains("已登记的采集设备"));
+        Mockito.verifyNoInteractions(fixture.modelService, ReflectionTestUtils.getField(fixture.service, "stageLedger"));
+    }
+
     @Test
     void createTaskBuildsTraceableOssKeyFromCaptureInfoAndRelativePath() throws Exception {
         DetectionCaptureInfo captureInfo = new DetectionCaptureInfo();
         captureInfo.setCaptureDate("2026-05-20");
         captureInfo.setRegion("上海");
         captureInfo.setCollector("张三");
-        captureInfo.setDeviceName("海康Cam01");
+        captureInfo.setDeviceName("CAM-001");
         captureInfo.setImageFolderName("批次A");
 
         DetectionUploadFileRequest file = new DetectionUploadFileRequest();
         file.setFileName("img001.jpg");
         file.setContentType("image/jpeg");
-        file.setRelativePath("2026-05-20/上海/张三/海康Cam01/批次A/车间A/相机2/img001.jpg");
+        file.setRelativePath("2026-05-20/上海/张三/CAM-001/批次A/车间A/相机2/img001.jpg");
 
         CreateDetectionTaskRequest request = new CreateDetectionTaskRequest();
         request.setTaskType("BATCH");
@@ -124,7 +147,7 @@ class DetectionTaskUploadTest {
         assertEquals("2026-05-20", savedTask.getCaptureDate());
         assertEquals("上海", savedTask.getRegion());
         assertEquals("张三", savedTask.getCollector());
-        assertEquals("海康Cam01", savedTask.getDeviceName());
+        assertEquals("CAM-001", savedTask.getDeviceName());
         assertEquals("批次A", savedTask.getImageFolderName());
         assertEquals("CDHC/主管/SUP-001/SC/SC-015/images/", savedTask.getSourceOssPrefix());
 
@@ -139,7 +162,7 @@ class DetectionTaskUploadTest {
         captureInfo.setCaptureDate("2026-05-20");
         captureInfo.setRegion("上海");
         captureInfo.setCollector("张三");
-        captureInfo.setDeviceName("CAM-01");
+        captureInfo.setDeviceName("CAM-001");
         captureInfo.setImageFolderName("批次A");
 
         DetectionUploadFileRequest file = new DetectionUploadFileRequest();
@@ -160,7 +183,7 @@ class DetectionTaskUploadTest {
         verify(fixture.detectionTaskMapper).insert(taskCaptor.capture());
         DetectionTask savedTask = taskCaptor.getValue();
 
-        assertEquals("2026-05-20_上海_CAM-01_批次A", savedTask.getBatchNo());
+        assertEquals("2026-05-20_上海_CAM-001_批次A", savedTask.getBatchNo());
         assertTrue(savedTask.getWorkOrderNo().startsWith("WO-"));
         assertEquals("UPLOADING", savedTask.getFlowStatus());
     }
@@ -171,7 +194,7 @@ class DetectionTaskUploadTest {
         captureInfo.setCaptureDate("2026-05-20");
         captureInfo.setRegion("上海");
         captureInfo.setCollector("张三");
-        captureInfo.setDeviceName("海康Cam01");
+        captureInfo.setDeviceName("CAM-001");
         captureInfo.setImageFolderName("批次A");
 
         DetectionUploadFileRequest file = new DetectionUploadFileRequest();
@@ -204,7 +227,7 @@ class DetectionTaskUploadTest {
         captureInfo.setCaptureDate("2026-05-20");
         captureInfo.setRegion("上海");
         captureInfo.setCollector("张三");
-        captureInfo.setDeviceName("CAM-01");
+        captureInfo.setDeviceName("CAM-001");
         captureInfo.setImageFolderName("批次A");
 
         DetectionUploadFileRequest file = new DetectionUploadFileRequest();
@@ -229,7 +252,7 @@ class DetectionTaskUploadTest {
         captureInfo.setCaptureDate("2026-05-20");
         captureInfo.setRegion("上海");
         captureInfo.setCollector("张三");
-        captureInfo.setDeviceName("CAM-01");
+        captureInfo.setDeviceName("CAM-001");
         captureInfo.setImageFolderName("批次A");
 
         DetectionUploadFileRequest file = new DetectionUploadFileRequest();

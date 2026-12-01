@@ -30,7 +30,7 @@
           @reset="reset"
         />
       </template>
-      <el-table-column label="采集设备编号" min-width="130" show-overflow-tooltip><template #default="{row}">{{ row.captureNumber || row.deviceCode }}</template></el-table-column>
+      <el-table-column label="采集设备编号" min-width="130" show-overflow-tooltip><template #default="{row}">{{ row.deviceCode }}</template></el-table-column>
       <el-table-column label="告警" min-width="220">
         <template #default="{ row }">
           <div>{{ alertType(row.alertType) }}</div>

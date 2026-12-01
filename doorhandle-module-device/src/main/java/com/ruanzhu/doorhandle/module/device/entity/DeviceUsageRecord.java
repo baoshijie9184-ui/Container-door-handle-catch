@@ -36,8 +36,9 @@ public class DeviceUsageRecord {
     @TableField("device_code")
     private String deviceCode;
 
-    @TableField(exist = false)
-    private String captureNumber;
+    public String getCaptureNumber() {
+        return deviceCode;
+    }
 
     /** 设备类型（快照字段） */
     @TableField("device_type")
