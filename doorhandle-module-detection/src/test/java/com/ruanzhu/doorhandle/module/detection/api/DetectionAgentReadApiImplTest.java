@@ -59,7 +59,7 @@ class DetectionAgentReadApiImplTest {
         assertThat(view.toString()).doesNotContain("private/key", "private-session", "private-review-note", "private-evidence");
         assertThat(Arrays.stream(view.getClass().getRecordComponents()).map(RecordComponent::getName).toList())
                 .containsExactlyInAnyOrder("taskId", "status", "flowStatus", "deviceName", "totalImages",
-                        "processedImages", "defectCount", "reviewStatus", "reviewConclusion", "createdAt", "taskNumber", "uploadNumber", "detectionNumber", "verificationNumber");
+                        "processedImages", "defectCount", "reviewStatus", "reviewConclusion", "createdAt", "taskNumber", "uploadNumber", "detectionNumber", "verificationNumber", "historicalSelfReview");
     }
 
     @Test void staleSupervisorReadsInCurrentScopeIncludingLiveFolderAssignment() {

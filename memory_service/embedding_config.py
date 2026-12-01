@@ -118,8 +118,10 @@ class FreeBgeEmbedder:
             result.append(text.replace("\n", " "))
         return result
 
-    def _request(self, texts):
-        if not self._slot.acquire(blocking=False):
+    def _request(self, texts, memory_action):
+        # A brief overlap between lookups should fit within the caller's five-second read budget.
+        # Acquire before dispatch so waiting never replays a provider request or bypasses its rate bound.
+        if not self._slot.acquire(timeout=2.0 if memory_action == "search" else 0):
             raise RuntimeError("Embedding request busy; retry a new read later")
         try:
             now = self._clock()
@@ -147,13 +149,13 @@ class FreeBgeEmbedder:
             self._slot.release()
 
     def embed(self, text, memory_action=None):
-        return self._request(self._texts([text]))[0]
+        return self._request(self._texts([text]), memory_action)[0]
 
     def embed_batch(self, texts, memory_action="add"):
         texts = self._texts(texts)  # Validate every input before the first provider request.
         result = []
         for offset in range(0, len(texts), self.batch_size):
-            result.extend(self._request(texts[offset:offset + self.batch_size]))
+            result.extend(self._request(texts[offset:offset + self.batch_size], memory_action))
         return result
 
 

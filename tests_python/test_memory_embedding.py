@@ -1,5 +1,7 @@
 """Real OpenAI/Mem0 serialization against an in-process transport, on ECS only."""
 import json
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from types import SimpleNamespace
 
 import httpx
@@ -115,6 +117,44 @@ def test_rate_limit_rejects_without_sleeping_and_recovers_after_the_window():
         subject.embed("检验")
         assert len(calls) == 2
     finally: native.client.close()
+
+
+@pytest.mark.parametrize("batched", [False, True])
+def test_search_can_wait_for_an_inflight_request_without_replaying_it(batched):
+    started, release = threading.Event(), threading.Event()
+    calls = []
+
+    def handler(request):
+        calls.append(json.loads(request.content)["input"])
+        if len(calls) == 1:
+            started.set()
+            assert release.wait(4)
+        return response(request)
+
+    native = native_client(handler)
+    try:
+        subject = embedding.FreeBgeEmbedder(native, settings=settings())
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            first = pool.submit(subject.embed, "第一张", "add")
+            try:
+                assert started.wait(2)
+                with pytest.raises(RuntimeError, match="busy"):
+                    subject.embed("未派发", "add")
+                timer = threading.Timer(0.1, release.set)
+                timer.start()
+                try:
+                    if batched:
+                        assert len(subject.embed_batch(["第二张"], "search")[0]) == embedding.DIMENSIONS
+                    else:
+                        assert len(subject.embed("第二张", "search")) == embedding.DIMENSIONS
+                finally:
+                    timer.join()
+            finally:
+                release.set()
+            assert len(first.result()) == embedding.DIMENSIONS
+        assert calls == [["第一张"], ["第二张"]]
+    finally:
+        native.client.close()
 
 
 def test_provider_error_is_not_retried_and_cannot_select_a_paid_model():
