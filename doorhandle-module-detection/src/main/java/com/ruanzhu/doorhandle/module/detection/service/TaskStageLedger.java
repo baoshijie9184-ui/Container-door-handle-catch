@@ -96,8 +96,20 @@ public class TaskStageLedger {
         if(batch==null)detection(task);else openDetection(task,batch);
     }
     private void saveNumbers(DetectionTask task){
-        if(db.update("UPDATE detection_task SET upload_number=?,detection_number=?,verification_number=?,updated_at=updated_at WHERE id=?",task.getUploadNumber(),task.getDetectionNumber(),task.getVerificationNumber(),task.getId())!=1)
+        if(task.getUploadNumber()!=null && ((task.getBatchNo()!=null && !task.getUploadNumber().equals(task.getBatchNo()))
+                || (task.getImageFolderName()!=null && !task.getUploadNumber().equals(task.getImageFolderName())))){
+            db.update("""
+                    INSERT INTO runtime_state(namespace,owner_id,scope_key,payload_json)
+                    VALUES('ORIGINAL_BATCH_REFERENCE',?,'SOURCE',JSON_OBJECT('batchNo',?,'folder',?))
+                    ON DUPLICATE KEY UPDATE owner_id=owner_id
+                    """,task.getId(),task.getBatchNo(),task.getImageFolderName());
+        }
+        if(db.update("UPDATE detection_task SET upload_number=?,detection_number=?,verification_number=?,batch_no=COALESCE(?,batch_no),registered_folder_name=COALESCE(?,registered_folder_name),updated_at=updated_at WHERE id=?",task.getUploadNumber(),task.getDetectionNumber(),task.getVerificationNumber(),task.getUploadNumber(),task.getUploadNumber(),task.getId())!=1)
             throw new IllegalStateException("Missing task for business numbering");
+        if(task.getUploadNumber()!=null){
+            task.setBatchNo(task.getUploadNumber());
+            task.setImageFolderName(task.getUploadNumber());
+        }
     }
     public void capture(DetectionTask task){
         for(String number:Arrays.asList(task.getUploadNumber(),task.getDetectionNumber(),task.getVerificationNumber())){

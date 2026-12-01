@@ -15,7 +15,7 @@
     <div v-if="applicationId" class="application-dispatch" aria-live="polite">
       <div v-if="application">
         <strong>{{ application.status==='WAITING' ? '为检测申请选择原图批次' : '为已批准的申请补选原图批次' }}</strong>
-        <p>{{ application.applicantUserId }} · {{ application.workUnitId }} · 最多 {{ application.imageCount }} 张</p>
+        <p>{{ application.applicantUserId }} · 申请 #{{ application.id }} · 最多 {{ application.imageCount }} 张</p>
       </div>
       <p v-else>{{ applicationError || '正在读取检测申请…' }}</p>
       <router-link to="/home">返回工作台</router-link>

@@ -42,7 +42,7 @@
             <div class="history-cell">
               <strong>{{ row.applicantUserId || '工号未记录' }}</strong>
               <small>申请 {{ knownCount(row.imageCount) ?? '—' }} 张 · {{ formatTime(row.createdAt) }}</small>
-              <code>{{ row.workUnitId }}</code>
+              <small>申请 #{{ row.id }}</small>
             </div>
           </template>
         </el-table-column>

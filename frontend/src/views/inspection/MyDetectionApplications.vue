@@ -109,7 +109,7 @@
           <el-table-column label="申请号与时间" min-width="230">
             <template #default="{ row }">
               <div class="management-row-identity">
-                <strong>{{ row.workUnitId }}</strong>
+                <strong>申请 #{{ row.id }}</strong>
                 <small>提交时间：{{ formatTime(row.createdAt) }}</small>
               </div>
             </template>
@@ -181,7 +181,7 @@
       :close-on-click-modal="false"
     >
       <p class="withdraw-summary">
-        确认撤回申请 <code>{{ withdrawDialog.row?.workUnitId }}</code>（{{ withdrawDialog.row?.imageCount }} 张图片）？撤回后主管端将不再显示该待办。
+        确认撤回申请 <code>#{{ withdrawDialog.row?.id }}</code>（{{ withdrawDialog.row?.imageCount }} 张图片）？撤回后主管端将不再显示该待办。
       </p>
       <el-form label-position="top" @submit.prevent="confirmWithdraw">
         <el-form-item label="撤回原因（选填）">

@@ -689,6 +689,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
                     .like(DetectionTask::getTaskId, keyword)
                     .or()
                     .like(DetectionTask::getImageFolderName, keyword)
+                    .or().apply("EXISTS (SELECT 1 FROM runtime_state original WHERE original.namespace='ORIGINAL_BATCH_REFERENCE' AND original.owner_id=detection_task.id AND original.scope_key='SOURCE' AND (LOCATE({0},original.payload_json->>'$.batchNo')>0 OR LOCATE({0},original.payload_json->>'$.folder')>0))",keyword)
                     .or()
                     .like(DetectionTask::getBatchNo, keyword)
                     .or()

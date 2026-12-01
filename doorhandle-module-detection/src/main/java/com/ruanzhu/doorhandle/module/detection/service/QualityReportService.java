@@ -190,7 +190,7 @@ public class QualityReportService {
         var source=shown.source();
         StringBuilder text=new StringBuilder("# 已审批检测报告\n\n");
         text.append("报告编号：").append(row.reportId()).append("\n\n标题：").append(plain(row.title())).append("\n\n")
-                .append("任务：").append(row.taskId()).append("\n\n编写账号：").append(row.ownerUsername())
+                .append("任务：").append(Objects.toString(reportTaskNumber(row),"未登记")).append("\n\n编写账号：").append(row.ownerUsername())
                 .append("\n\n提交时间：").append(row.submittedAt()).append("\n\n审批账号：").append(row.deciderUsername())
                 .append("\n\n审批时间：").append(row.decidedAt()).append("\n\n审批意见：").append(plain(row.decisionReason()))
                 .append("\n\n快照 SHA-256：").append(row.snapshotSha256()).append("\n\n## 检测依据（提交时快照）\n\n");
@@ -323,8 +323,8 @@ public class QualityReportService {
         if (row.sourceSha256().equals(sourceDigest(task))) return;
         var deltas=reports.jdbc().queryForList("""
                 SELECT payload_json FROM runtime_state WHERE owner_id=0 AND scope_key=?
-                AND namespace IN ('REPORT_STAFF_RENUMBER','REPORT_CAPTURE_RENUMBER','REPORT_SOURCE_RENUMBER')
-                ORDER BY CASE namespace WHEN 'REPORT_STAFF_RENUMBER' THEN 1 WHEN 'REPORT_CAPTURE_RENUMBER' THEN 2 ELSE 3 END
+                AND namespace IN ('REPORT_CANONICAL_REFERENCE','REPORT_STAFF_RENUMBER','REPORT_CAPTURE_RENUMBER','REPORT_SOURCE_RENUMBER')
+                ORDER BY CASE namespace WHEN 'REPORT_CANONICAL_REFERENCE' THEN 0 WHEN 'REPORT_STAFF_RENUMBER' THEN 1 WHEN 'REPORT_CAPTURE_RENUMBER' THEN 2 ELSE 3 END
                 """,String.class,task.getTaskId());
         try {
             var current=task;
@@ -351,7 +351,8 @@ public class QualityReportService {
         var bean=new org.springframework.beans.BeanWrapperImpl(copy);
         var allowed=Set.of("version","sourceOssPrefix","resultOssPrefix","resultJsonOssKey","originalImageKeysJson",
                 "previewImageKeysJson","reviewAnnotationsJson","defectEvidenceJson","statisticsJson",
-                "deviceName","reviewRemark","dispositionRemark");
+                "deviceName","reviewRemark","dispositionRemark","batchNo","imageFolderName","createdBy","assignee","reviewer",
+                "dispositionOperator","reworkOperator","assignmentRemark","reworkRemark");
         for(var fields=after.fieldNames();fields.hasNext();) {
             String name=fields.next();
             if(!allowed.contains(name) || !before.has(name))return null;

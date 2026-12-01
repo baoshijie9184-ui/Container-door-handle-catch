@@ -144,7 +144,7 @@ public class FolderTaskBoard {
         if (keyword != null && !keyword.isBlank()) {
             if(keyword.length()>255) throw bad("搜索内容过长");
             where+="""
-                 AND (LOCATE(:q,t.task_id)>0 OR LOCATE(UPPER(:q),t.upload_number)>0 OR LOCATE(UPPER(:q),t.detection_number)>0 OR LOCATE(UPPER(:q),t.verification_number)>0 OR EXISTS(SELECT 1 FROM runtime_state sn WHERE sn.namespace='BATCH_STAGE' AND sn.owner_id=t.id AND sn.scope_key=UPPER(:q)) OR (LOCATE(:q,t.image_folder_name)>0 OR LOCATE(:q,t.registered_folder_name)>0) OR LOCATE(:q,t.source_oss_prefix)>0
+                 AND (LOCATE(:q,t.task_id)>0 OR LOCATE(UPPER(:q),t.upload_number)>0 OR LOCATE(UPPER(:q),t.detection_number)>0 OR LOCATE(UPPER(:q),t.verification_number)>0 OR EXISTS(SELECT 1 FROM runtime_state sn WHERE sn.namespace='BATCH_STAGE' AND sn.owner_id=t.id AND sn.scope_key=UPPER(:q)) OR (LOCATE(:q,t.image_folder_name)>0 OR LOCATE(:q,t.registered_folder_name)>0 OR EXISTS(SELECT 1 FROM runtime_state original WHERE original.namespace='ORIGINAL_BATCH_REFERENCE' AND original.owner_id=t.id AND original.scope_key='SOURCE' AND (LOCATE(:q,original.payload_json->>'$.folder')>0 OR LOCATE(:q,original.payload_json->>'$.batchNo')>0))) OR LOCATE(:q,t.source_oss_prefix)>0
                    OR LOCATE(:q,t.created_by)>0 OR LOCATE(:q,w.assigned_user_name)>0 OR LOCATE(:q,t.assignee)>0
                    OR LOCATE(:q,t.reviewer)>0 OR EXISTS (SELECT 1 FROM detection_work_unit a
                        WHERE a.work_unit_id=:q AND a.batch_id=w.work_unit_id AND a.strategy<>'OSS_FOLDER'))
@@ -199,7 +199,7 @@ public class FolderTaskBoard {
         }
         if (keyword != null && !keyword.isBlank()) {
             if (keyword.length()>255) throw bad("搜索内容过长");
-            where += " AND (LOCATE(:q,t.task_id)>0 OR LOCATE(UPPER(:q),t.upload_number)>0 OR LOCATE(UPPER(:q),t.detection_number)>0 OR LOCATE(UPPER(:q),t.verification_number)>0 OR EXISTS(SELECT 1 FROM runtime_state sn WHERE sn.namespace='BATCH_STAGE' AND sn.owner_id=t.id AND sn.scope_key=UPPER(:q)) OR (LOCATE(:q,t.image_folder_name)>0 OR LOCATE(:q,t.registered_folder_name)>0) OR LOCATE(:q,t.created_by)>0 OR ("+readable+" AND LOCATE(:q,t.source_oss_prefix)>0))";
+            where += " AND (LOCATE(:q,t.task_id)>0 OR LOCATE(UPPER(:q),t.upload_number)>0 OR LOCATE(UPPER(:q),t.detection_number)>0 OR LOCATE(UPPER(:q),t.verification_number)>0 OR EXISTS(SELECT 1 FROM runtime_state sn WHERE sn.namespace='BATCH_STAGE' AND sn.owner_id=t.id AND sn.scope_key=UPPER(:q)) OR (LOCATE(:q,t.image_folder_name)>0 OR LOCATE(:q,t.registered_folder_name)>0 OR EXISTS(SELECT 1 FROM runtime_state original WHERE original.namespace='ORIGINAL_BATCH_REFERENCE' AND original.owner_id=t.id AND original.scope_key='SOURCE' AND (LOCATE(:q,original.payload_json->>'$.folder')>0 OR LOCATE(:q,original.payload_json->>'$.batchNo')>0))) OR LOCATE(:q,t.created_by)>0 OR ("+readable+" AND LOCATE(:q,t.source_oss_prefix)>0))";
             args.addValue("q",com.ruanzhu.doorhandle.contracts.agent.TaskNumbers.normalize(keyword)==null?keyword.strip():com.ruanzhu.doorhandle.contracts.agent.TaskNumbers.normalize(keyword));
         }
         if (phase != null && !phase.isBlank()) {
@@ -348,7 +348,7 @@ public class FolderTaskBoard {
                        CASE WHEN %1$s THEN COALESCE(NULLIF(u.collector,''),t.collector) END AS collector,
                        CASE WHEN %1$s THEN COALESCE(NULLIF(u.device_name,''),t.device_name) END AS device,
                        CASE WHEN %1$s THEN COALESCE(u.task_id,t.task_id) END AS metadataTaskId,
-                       CASE WHEN %1$s THEN u.registered_folder_name END AS uploadFolder
+                       CASE WHEN %1$s THEN COALESCE(u.upload_number,t.upload_number,u.registered_folder_name) END AS uploadFolder
                 %2$s
                 LEFT JOIN detection_task u ON t.task_type='OSS_FOLDER' AND t.source_oss_prefix<>'' AND u.id=(
                     SELECT CASE WHEN COUNT(*)=1 THEN MIN(s.id) END FROM detection_task s

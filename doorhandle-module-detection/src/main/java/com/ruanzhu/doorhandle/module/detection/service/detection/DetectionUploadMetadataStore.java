@@ -54,7 +54,11 @@ public class DetectionUploadMetadataStore {
 
     private void saveDocument(String taskId, ObjectNode document) {
         var numbers=jdbc.queryForList("SELECT upload_number FROM detection_task WHERE task_id=?",String.class,taskId);
-        if(!numbers.isEmpty()&&numbers.get(0)!=null)document.put("uploadNumber",numbers.get(0));
+        if(!numbers.isEmpty()&&numbers.get(0)!=null){
+            String number=numbers.get(0);
+            document.put("uploadNumber",number);
+            if(document.get("captureInfo") instanceof ObjectNode info) info.put("imageFolderName",number);
+        }
         String contents = document.toString();
         if (contents.getBytes(StandardCharsets.UTF_8).length > MAX_BYTES) {
             throw new BusinessException(400, "元数据内容不能超过 256 KB，请缩短备注或拆分批次");

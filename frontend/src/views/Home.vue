@@ -71,7 +71,7 @@
             <div>
               <strong>{{ row.applicantUserId }}</strong>
               <small>{{ row.status==='WAITING' ? '待审批' : '待补原图批次' }} · 最多 {{ row.imageCount }} 张</small>
-              <small :title="row.workUnitId">申请单 #{{ String(row.workUnitId || '').slice(-6) }}</small>
+              <small>申请 #{{ row.id }}</small>
               <small v-if="row.remark">{{ row.remark }}</small>
             </div>
             <div class="application-row-actions">

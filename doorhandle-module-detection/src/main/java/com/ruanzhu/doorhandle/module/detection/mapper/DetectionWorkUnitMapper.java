@@ -67,16 +67,26 @@ public interface DetectionWorkUnitMapper extends BaseMapper<DetectionWorkUnit> {
         """)
     int recordApplicationDecision(@Param("unit") DetectionWorkUnit unit, @Param("expectedVersion") int expectedVersion);
 
-    @Select("SELECT * FROM detection_work_unit WHERE strategy <> 'OSS_FOLDER' AND status IN ('WAITING','ASSIGNED','PROCESSING','SUBMITTED') ORDER BY created_at ASC")
+    String PUBLIC_UNITS = """
+        SELECT u.id,u.work_unit_id,s.upload_number AS source_batch_id,f.detection_number AS batch_id,
+               u.applicant_user_id,u.assignee_user_id,u.image_count,u.completed_count,u.strategy,u.status,
+               u.model_version,u.version,u.remark,u.decision_reason,u.submitted_at,u.assigned_at,u.completed_at,
+               u.created_at,u.updated_at
+        FROM detection_work_unit u
+        LEFT JOIN detection_task s ON s.task_id=u.source_batch_id COLLATE utf8mb4_unicode_ci AND BINARY s.task_id=BINARY u.source_batch_id
+        LEFT JOIN detection_task f ON f.task_id=u.batch_id COLLATE utf8mb4_unicode_ci AND BINARY f.task_id=BINARY u.batch_id
+        WHERE u.strategy <> 'OSS_FOLDER'
+        """;
+    @Select(PUBLIC_UNITS + " AND u.status IN ('WAITING','ASSIGNED','PROCESSING','SUBMITTED') ORDER BY u.created_at ASC")
     List<DetectionWorkUnit> findActive();
-    @Select("SELECT * FROM detection_work_unit WHERE strategy <> 'OSS_FOLDER' AND (applicant_user_id = #{userId} OR assignee_user_id = #{userId}) ORDER BY created_at DESC")
+    @Select(PUBLIC_UNITS + " AND (u.applicant_user_id=#{userId} OR u.assignee_user_id=#{userId}) ORDER BY u.created_at DESC")
     List<DetectionWorkUnit> findMine(String userId);
 
     @Select("""
         <script>
         SELECT CAST(u.id AS CHAR) AS id, u.work_unit_id, u.applicant_user_id, u.assignee_user_id, u.image_count, u.status,
-               u.source_batch_id, (source_task.task_id IS NOT NULL) AS source_available,
-               u.batch_id, (formal_task.task_id IS NOT NULL) AS task_available,
+               source_task.upload_number AS source_batch_id, (source_task.upload_number IS NOT NULL) AS source_available,
+               formal_task.detection_number AS batch_id, (formal_task.detection_number IS NOT NULL) AS task_available,
                formal_task.work_order_no, u.created_at, u.assigned_at,
                COALESCE(DATE_ADD(decision.occurred_at, INTERVAL 8 HOUR),
                         CASE WHEN u.status IN ('REJECTED','WITHDRAWN') THEN u.updated_at END) AS decision_at,
@@ -88,7 +98,7 @@ public interface DetectionWorkUnitMapper extends BaseMapper<DetectionWorkUnit> {
              AND source_task.task_type IN ('BATCH','BATCH_DIRECT')
         LEFT JOIN detection_task formal_task ON formal_task.task_id=u.batch_id COLLATE utf8mb4_unicode_ci
              AND BINARY formal_task.task_id=BINARY u.batch_id
-             AND formal_task.task_type='OSS_FOLDER'
+             AND formal_task.task_type IN ('BATCH','BATCH_DIRECT','OSS_FOLDER')
         LEFT JOIN audit_event decision ON decision.id=(
             SELECT MAX(a.id) FROM audit_event a
             WHERE a.kind='OPERATIONS' AND a.operation_domain='DETECTION' AND a.operation_scope='ENTERPRISE'
@@ -101,10 +111,12 @@ public interface DetectionWorkUnitMapper extends BaseMapper<DetectionWorkUnit> {
         LEFT JOIN users decision_user ON decision_user.id=COALESCE(decision.actor_user_id,u.decision_actor_user_id)
         WHERE u.strategy&lt;&gt;'OSS_FOLDER' AND u.work_unit_id REGEXP '^WU-[a-f0-9]{32}$'
         <if test="keyword != ''">
-            AND (LOCATE(#{keyword}, u.applicant_user_id)&gt;0 OR LOCATE(#{keyword}, u.work_unit_id)&gt;0)
+            AND (LOCATE(#{keyword}, u.applicant_user_id)&gt;0 OR LOCATE(#{keyword}, u.work_unit_id)&gt;0
+                 OR source_task.upload_number=UPPER(#{keyword}) OR formal_task.detection_number=UPPER(#{keyword}))
         </if>
         <if test="taskId != ''">
-            AND (BINARY u.source_batch_id=BINARY #{taskId} OR BINARY u.batch_id=BINARY #{taskId})
+            AND (BINARY u.source_batch_id=BINARY #{taskId} OR BINARY u.batch_id=BINARY #{taskId}
+                 OR source_task.upload_number=UPPER(#{taskId}) OR formal_task.detection_number=UPPER(#{taskId}))
         </if>
         ORDER BY u.created_at DESC, u.id DESC
         </script>

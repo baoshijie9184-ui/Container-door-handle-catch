@@ -32,7 +32,10 @@ public class DetectionTraceQuery {
             FROM detection_task t WHERE %s
         ), anchors AS (
             SELECT id,task_id,task_type,source_oss_prefix,status
-            FROM detection_task o WHERE o.batch_no=:reference AND %s
+            FROM detection_task o WHERE (o.batch_no=:reference OR EXISTS (
+                SELECT 1 FROM runtime_state original WHERE original.namespace='ORIGINAL_BATCH_REFERENCE'
+                AND original.owner_id=o.id AND original.scope_key='SOURCE'
+                AND BINARY (original.payload_json->>'$.batchNo')=BINARY :reference)) AND %s
         ), pairs AS (
             SELECT f.id AS formal_id,o.task_id AS source_id
             FROM detection_work_unit fw
