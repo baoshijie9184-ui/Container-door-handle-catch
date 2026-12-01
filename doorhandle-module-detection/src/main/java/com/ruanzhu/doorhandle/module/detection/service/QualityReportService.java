@@ -404,7 +404,17 @@ public class QualityReportService {
         var source=decode(row.sourceJson());
         Object dispatch = source.get("dispatchId");
         Object finished = source.get("finishedAt");
-        if (dispatch == null && finished == null) return null;
+        if (dispatch == null && finished == null) {
+            if (nativeReportId(row.reportId()) || !row.taskId().equals(source.get("taskId"))) return null;
+            // Imported approvals identified the owning task. A batch number remains unambiguous across reruns.
+            var historical=reports.jdbc().queryForList("""
+                    SELECT CASE WHEN COUNT(s.scope_key)=1 THEN MAX(s.scope_key) ELSE t.upload_number END
+                    FROM detection_task t LEFT JOIN runtime_state s ON s.namespace='BATCH_STAGE' AND s.owner_id=t.id
+                         AND s.scope_key LIKE 'JC-%'
+                    WHERE t.task_id=? GROUP BY t.id,t.upload_number
+                    """,String.class,row.taskId());
+            return historical.size()==1?historical.get(0):null;
+        }
         String select = """
                 SELECT s.scope_key FROM runtime_state s JOIN detection_task t ON t.id=s.owner_id
                 WHERE s.namespace='BATCH_STAGE' AND s.scope_key LIKE 'JC-%' AND t.task_id=?
