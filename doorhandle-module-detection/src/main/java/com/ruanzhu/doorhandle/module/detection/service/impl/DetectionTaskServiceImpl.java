@@ -1646,7 +1646,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
                 .eq(DetectionTask::getTaskId, taskId)
                 .last("limit 1"));
         if (task == null) {
-            throw new BusinessException("检测任务不存在");
+            throw new BusinessException(404, "检测任务不存在");
         }
         return task;
     }
@@ -1656,7 +1656,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
                 .eq(DetectionTask::getTaskId, taskId)
                 .last("limit 1 for update"));
         if (task == null) {
-            throw new BusinessException("检测任务不存在");
+            throw new BusinessException(404, "检测任务不存在");
         }
         return task;
     }

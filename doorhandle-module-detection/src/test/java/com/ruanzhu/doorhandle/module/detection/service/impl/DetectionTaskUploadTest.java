@@ -65,6 +65,14 @@ class DetectionTaskUploadTest {
                 () -> fixture.service.getTaskProgress("det_private"));
     }
 
+    @Test
+    void retiredTaskReferencesReturnNotFound() {
+        var missingId = "det_retired";
+        assertEquals(404, assertThrows(BusinessException.class, () -> fixture.service.getTaskResult(missingId)).getCode());
+        assertEquals(404, assertThrows(BusinessException.class, () -> fixture.service.getTaskProgress(missingId)).getCode());
+        assertEquals(404, assertThrows(BusinessException.class, () -> fixture.service.getTaskResult("JC-314")).getCode());
+    }
+
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.ValueSource(strings = {"SINGLE", " single "})
     void singlePreviewCannotCreateAnUploadOrReserveANumber(String type) {
