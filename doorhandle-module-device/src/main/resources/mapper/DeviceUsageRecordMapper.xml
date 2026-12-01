@@ -18,7 +18,7 @@
             <if test="deviceCode != null and deviceCode != ''">
                 AND (u.device_code LIKE CONCAT('%', #{deviceCode}, '%')
                      OR n.current_ref COLLATE utf8mb4_unicode_ci LIKE CONCAT('%', #{deviceCode}, '%')
-                     OR n.state_key COLLATE utf8mb4_unicode_ci LIKE CONCAT('%', #{deviceCode}, '%'))
+                     OR n.payload_json->>'$.legacyDeviceCode' COLLATE utf8mb4_unicode_ci LIKE CONCAT('%', #{deviceCode}, '%'))
             </if>
             <if test="employeeName != null and employeeName != ''">
                 AND employee_name LIKE CONCAT('%', #{employeeName}, '%')
@@ -55,7 +55,7 @@
             <if test="deviceCode != null and deviceCode != ''">
                 AND (u.device_code LIKE CONCAT('%', #{deviceCode}, '%')
                      OR n.current_ref COLLATE utf8mb4_unicode_ci LIKE CONCAT('%', #{deviceCode}, '%')
-                     OR n.state_key COLLATE utf8mb4_unicode_ci LIKE CONCAT('%', #{deviceCode}, '%'))
+                     OR n.payload_json->>'$.legacyDeviceCode' COLLATE utf8mb4_unicode_ci LIKE CONCAT('%', #{deviceCode}, '%'))
             </if>
             <if test="employeeName != null and employeeName != ''">
                 AND employee_name LIKE CONCAT('%', #{employeeName}, '%')

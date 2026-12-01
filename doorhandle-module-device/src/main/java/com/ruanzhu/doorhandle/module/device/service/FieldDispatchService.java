@@ -125,7 +125,7 @@ public class FieldDispatchService {
         List<Object> params = new ArrayList<>();
         if (!term.isEmpty()) {
             sql.append("AND (LOCATE(LOWER(?), LOWER(COALESCE(device_code, ''))) > 0 "
-                    + "OR LOCATE(LOWER(?), LOWER(COALESCE(n.state_key, ''))) > 0 "
+                    + "OR LOCATE(LOWER(?), LOWER(COALESCE(n.payload_json->>'$.legacyDeviceCode', ''))) > 0 "
                     + "OR LOCATE(LOWER(?), LOWER(COALESCE(model_name, ''))) > 0 "
                     + "OR LOCATE(LOWER(?), LOWER(COALESCE(station_code, ''))) > 0) ");
             params.add(term);
@@ -164,7 +164,7 @@ public class FieldDispatchService {
 
         var rows = jdbc.queryForList(
                 "SELECT r.scope_key, r.owner_id, r.revision, r.state_code, r.payload_json, r.created_at, r.updated_at, "
-                        + "n.current_ref AS capture_number, n.state_key AS legacy_device_code FROM runtime_state r "
+                        + "n.current_ref AS capture_number, n.payload_json->>'$.legacyDeviceCode' AS legacy_device_code FROM runtime_state r "
                         + "LEFT JOIN runtime_state n ON n.namespace='CAPTURE_DEVICE_NUMBER' AND n.scope_key='' "
                         + "AND n.owner_id=CAST(r.payload_json->>'$.deviceId' AS UNSIGNED) "
                         + "WHERE r.namespace=? ORDER BY r.created_at DESC, r.scope_key DESC",

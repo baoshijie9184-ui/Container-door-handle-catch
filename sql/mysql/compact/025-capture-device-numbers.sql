@@ -1,6 +1,6 @@
 -- Apply with inventory writers stopped. Device IDs, serials and business snapshots stay intact.
 -- The register uses owner_id for the original device ID, current_ref for the assigned
--- number and state_key for the legacy inventory code. It survives device retirement.
+-- number and payload_json.legacyDeviceCode for the original code. It survives retirement.
 SET NAMES utf8mb4;
 DELIMITER $$
 DROP PROCEDURE IF EXISTS compact_025_number_cameras$$
@@ -38,8 +38,8 @@ BEGIN
   IF last_number+pending>999 THEN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Capture device number range exhausted';
   END IF;
-  INSERT INTO runtime_state(namespace,owner_id,scope_key,current_ref,state_key,created_at)
-    SELECT 'CAPTURE_DEVICE_NUMBER',id,'',CONCAT('CAM-',LPAD(seq,3,'0')),old_code,UTC_TIMESTAMP(6)
+  INSERT INTO runtime_state(namespace,owner_id,scope_key,current_ref,payload_json,created_at)
+    SELECT 'CAPTURE_DEVICE_NUMBER',id,'',CONCAT('CAM-',LPAD(seq,3,'0')),JSON_OBJECT('legacyDeviceCode',old_code),UTC_TIMESTAMP(6)
       FROM compact_camera_seed;
   UPDATE device_management d JOIN compact_camera_seed s ON s.id=d.id
      SET d.device_code=CONCAT('CAM-',LPAD(s.seq,3,'0')),d.version=d.version+1,d.updated_at=d.updated_at;

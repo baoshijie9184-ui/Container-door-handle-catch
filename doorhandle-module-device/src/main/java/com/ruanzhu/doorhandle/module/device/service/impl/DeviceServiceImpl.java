@@ -317,7 +317,7 @@ public class DeviceServiceImpl implements DeviceService {
             wrapper.and(q -> q.like("device_code", code).or().apply(
                     "EXISTS (SELECT 1 FROM runtime_state n WHERE " + DeviceCaptureAlertMapper.NUMBER_MATCH
                     + " AND (n.current_ref COLLATE utf8mb4_unicode_ci LIKE CONCAT('%',{0},'%') "
-                    + "OR n.state_key COLLATE utf8mb4_unicode_ci LIKE CONCAT('%',{0},'%')))", code));
+                    + "OR n.payload_json->>'$.legacyDeviceCode' COLLATE utf8mb4_unicode_ci LIKE CONCAT('%',{0},'%')))", code));
         }
         Page<DeviceCaptureAlert> pageResult = deviceCaptureAlertMapper.selectPage(pageParam, wrapper);
         Map<String, Object> result = new LinkedHashMap<>();

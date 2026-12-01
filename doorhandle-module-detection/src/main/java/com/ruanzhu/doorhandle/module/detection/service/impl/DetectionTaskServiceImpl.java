@@ -702,9 +702,9 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
             String code = deviceName.trim();
             wrapper.and(q -> q.like(DetectionTask::getDeviceName, code).or().apply(
                     "EXISTS (SELECT 1 FROM runtime_state n WHERE n.namespace='CAPTURE_DEVICE_NUMBER' AND n.scope_key='' "
-                    + "AND (n.current_ref COLLATE utf8mb4_unicode_ci={0} OR n.state_key COLLATE utf8mb4_unicode_ci={0}) "
+                    + "AND (n.current_ref COLLATE utf8mb4_unicode_ci={0} OR n.payload_json->>'$.legacyDeviceCode' COLLATE utf8mb4_unicode_ci={0}) "
                     + "AND (LOCATE(n.current_ref COLLATE utf8mb4_unicode_ci,detection_task.device_name)>0 "
-                    + "OR LOCATE(n.state_key COLLATE utf8mb4_unicode_ci,detection_task.device_name)>0))", code));
+                    + "OR LOCATE(n.payload_json->>'$.legacyDeviceCode' COLLATE utf8mb4_unicode_ci,detection_task.device_name)>0))", code));
         }
 
         // 地区过滤
