@@ -57,9 +57,20 @@ class DeviceServiceImplTest {
     @Test
     void registrationDefaultsToCaptureAndRejectsOtherHardwareBeforeWriting() {
         Device camera = new Device();
-        camera.setDeviceCode("CAMERA-A");
-        assertEquals(Device.IMAGE_CAPTURE, deviceService.createDevice(camera).getDeviceType());
-        verify(deviceMapper).insert(camera);
+        Device registered = new Device(); registered.setId(9L);
+        registered.setDeviceType(Device.IMAGE_CAPTURE); registered.setDeviceCode("CAM-046");
+        org.mockito.Mockito.doAnswer(call -> { camera.setId(9L); return 1; }).when(deviceMapper).insert(camera);
+        when(deviceMapper.selectById(9L)).thenReturn(registered);
+        assertEquals("CAM-046", deviceService.createDevice(camera).getDeviceCode());
+        assertEquals(Device.IMAGE_CAPTURE, camera.getDeviceType());
+
+        Device supplied = new Device(); supplied.setDeviceCode("CAM-001"); supplied.setVersion(0);
+        assertEquals(400, assertThrows(com.ruanzhu.doorhandle.common.BusinessException.class,
+                () -> deviceService.createDevice(supplied)).getCode());
+        assertEquals(400, assertThrows(com.ruanzhu.doorhandle.common.BusinessException.class,
+                () -> deviceService.updateDevice(9L, supplied)).getCode());
+        verify(deviceMapper, never()).insert(supplied);
+        verify(deviceMapper, never()).updateById(supplied);
 
         Device unsupported = new Device();
         unsupported.setDeviceType("DETECTION");

@@ -120,13 +120,15 @@ public class FieldDispatchService {
             throw new BusinessException(400, "设备搜索关键字过长");
         }
         StringBuilder sql = new StringBuilder(
-                "SELECT id, device_code, device_type, model_name, status, online_status, station_code "
-                        + "FROM device_management WHERE device_type = 'IMAGE_CAPTURE' ");
+                "SELECT d.id, device_code, device_type, model_name, status, online_status, station_code "
+                        + "FROM device_management d" + DeviceMapper.NUMBER_JOIN + "WHERE device_type = 'IMAGE_CAPTURE' ");
         List<Object> params = new ArrayList<>();
         if (!term.isEmpty()) {
             sql.append("AND (LOCATE(LOWER(?), LOWER(COALESCE(device_code, ''))) > 0 "
+                    + "OR LOCATE(LOWER(?), LOWER(COALESCE(n.state_key, ''))) > 0 "
                     + "OR LOCATE(LOWER(?), LOWER(COALESCE(model_name, ''))) > 0 "
                     + "OR LOCATE(LOWER(?), LOWER(COALESCE(station_code, ''))) > 0) ");
+            params.add(term);
             params.add(term);
             params.add(term);
             params.add(term);
@@ -161,8 +163,11 @@ public class FieldDispatchService {
         String term = keyword == null ? "" : keyword.trim().toLowerCase(Locale.ROOT);
 
         var rows = jdbc.queryForList(
-                "SELECT scope_key, owner_id, revision, state_code, payload_json, created_at, updated_at "
-                        + "FROM runtime_state WHERE namespace = ? ORDER BY created_at DESC, scope_key DESC",
+                "SELECT r.scope_key, r.owner_id, r.revision, r.state_code, r.payload_json, r.created_at, r.updated_at, "
+                        + "n.current_ref AS capture_number, n.state_key AS legacy_device_code FROM runtime_state r "
+                        + "LEFT JOIN runtime_state n ON n.namespace='CAPTURE_DEVICE_NUMBER' AND n.scope_key='' "
+                        + "AND n.owner_id=CAST(r.payload_json->>'$.deviceId' AS UNSIGNED) "
+                        + "WHERE r.namespace=? ORDER BY r.created_at DESC, r.scope_key DESC",
                 NAMESPACE);
 
         List<Map<String, Object>> filtered = new ArrayList<>();
@@ -170,6 +175,8 @@ public class FieldDispatchService {
 
         for (var row : rows) {
             Map<String, Object> item = parsePayload(row);
+            item.put("captureNumber", row.get("capture_number"));
+            item.put("legacyDeviceCode", row.get("legacy_device_code"));
             if (!taskType.equals(String.valueOf(item.getOrDefault("taskType", "")))) {
                 continue;
             }
@@ -449,7 +456,7 @@ public class FieldDispatchService {
 
     private static boolean matchesKeyword(Map<String, Object> item, String term) {
         for (String key : List.of("dispatchId", "title", "employeeNumber", "employeeName", "department",
-                "deviceCode", "modelName", "portLocation", "faultSummary", "remarks")) {
+                "deviceCode", "captureNumber", "legacyDeviceCode", "modelName", "portLocation", "faultSummary", "remarks")) {
             Object val = item.get(key);
             if (val != null && String.valueOf(val).toLowerCase(Locale.ROOT).contains(term)) {
                 return true;

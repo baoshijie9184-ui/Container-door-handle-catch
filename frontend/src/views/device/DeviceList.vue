@@ -51,7 +51,7 @@
 
     <p class="management-scope-note"><AppIcon name="Monitor" :size="15" />设备数按采集设备台账统计。“使用中”指领用状态。</p>
     <form class="toolbar-panel management-filter-form" @submit.prevent="searchDevices">
-      <label for="device-code-query">设备编号<el-input id="device-code-query" v-model="filters.deviceCode" placeholder="输入设备编号" clearable /></label>
+      <label for="device-code-query">采集设备编号<el-input id="device-code-query" v-model="filters.deviceCode" placeholder="输入 CAM 编号或旧编号" clearable /></label>
       <label for="device-model-query">设备型号<el-input id="device-model-query" v-model="filters.modelName" placeholder="输入设备型号" clearable /></label>
       <div class="management-filter-actions"><el-button type="primary" native-type="submit" :loading="loading"><AppIcon name="Search" :size="15" />查询</el-button><el-button native-type="button" :aria-expanded="moreFilters" aria-controls="advanced-filters" @click="moreFilters=!moreFilters"><AppIcon name="Filter" :size="14" />更多筛选<span v-if="extraFilterCount">（{{ extraFilterCount }}）</span></el-button><el-button @click="resetFilters"><AppIcon name="Refresh" :size="15" />重置</el-button></div>
       <div v-show="moreFilters" id="advanced-filters" class="management-advanced-filters">

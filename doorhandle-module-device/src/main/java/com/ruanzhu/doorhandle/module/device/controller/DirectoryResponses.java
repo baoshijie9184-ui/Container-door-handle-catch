@@ -43,6 +43,7 @@ final class DirectoryResponses {
         response.setId(device.getId());
         response.setVersion(device.getVersion());
         response.setDeviceCode(device.getDeviceCode());
+        response.setLegacyDeviceCode(device.getLegacyDeviceCode());
         response.setDeviceType(device.getDeviceType());
         response.setModelName(device.getModelName());
         response.setSerialNumber(device.getSerialNumber());

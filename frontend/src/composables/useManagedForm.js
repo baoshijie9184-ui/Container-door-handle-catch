@@ -10,7 +10,7 @@ const resourceId=value=>typeof value==='number' && Number.isSafeInteger(value) &
 const versionKnown=value=>decimalVersion(value)!==null
 
 // UI state for the existing versioned employee/device forms, not a command-receipt store.
-export function useManagedForm({endpoint,defaults,formRef,listRoute,label}) {
+export function useManagedForm({endpoint,defaults,formRef,listRoute,label,assignedField,createdRoute}) {
   const route=useRoute(),router=useRouter(),userStore=useUserStore()
   const form=reactive(defaults()),keys=Object.keys(form)
   const blankEdit=()=>{const initial=defaults();return Object.fromEntries(keys.map(key=>[key,typeof initial[key]==='string'?'':null]))}
@@ -96,6 +96,7 @@ export function useManagedForm({endpoint,defaults,formRef,listRoute,label}) {
       if(!current(stamp,version))return
       const data=dataOf(response),returnedId=resourceId(data?.id)
       if(!returnedId || editing && returnedId!==target){const error=new Error('未收到可核对的资料编号');error.unknown=true;throw error}
+      if(assignedField && typeof data[assignedField]==='string')form[assignedField]=data[assignedField]
       receipt.value={state:'SUCCEEDED',resourceId:returnedId,message:`已收到${label}${editing?'更新':'新增'}成功回执。`}
       baseline.value=JSON.stringify(snapshot());saved.value=true;acknowledged=true
     } catch(error) {
@@ -108,8 +109,9 @@ export function useManagedForm({endpoint,defaults,formRef,listRoute,label}) {
       receipt.value={state:unknown?'UNKNOWN':'REJECTED',message:saveError.value}
     } finally {if(current(stamp,version))phase.value='IDLE'}
     if(acknowledged && current(stamp,version)){
-      const navigationFailed=()=>{if(current(stamp,version))saveError.value='资料已保存，返回列表未完成，可使用返回列表按钮。'}
-      router.push({name:listRoute}).then(failure=>{if(failure)navigationFailed()}).catch(navigationFailed)
+      const destination=!editing && createdRoute ? {name:createdRoute,params:{id:receipt.value.resourceId}} : {name:listRoute}
+      const navigationFailed=()=>{if(current(stamp,version))saveError.value='资料已保存，页面跳转未完成，可使用返回列表按钮。'}
+      router.push(destination).then(failure=>{if(failure)navigationFailed()}).catch(navigationFailed)
     }
   }
   function uniqueValidator(field,url,param,labelText,minLength=1) {

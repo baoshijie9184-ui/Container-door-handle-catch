@@ -1,7 +1,7 @@
 package com.ruanzhu.doorhandle.module.device.api;
 
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ruanzhu.doorhandle.common.BusinessException;
@@ -40,7 +40,7 @@ class ResourceAgentAlertApiTest {
         var result=api.alerts(boss,new ResourceAgentReadApi.AlertQuery("OPEN","CRITICAL","9","100",2));
         assertThat(result.items()).extracting(ResourceAgentReadApi.AlertView::alertId).containsExactly("99","98");
         assertThat(result.hasMore()).isTrue();assertThat(result.nextCursor()).isEqualTo("98");assertThat(result.queriedAt()).isNotNull();
-        @SuppressWarnings("unchecked") ArgumentCaptor<LambdaQueryWrapper<DeviceCaptureAlert>> query=ArgumentCaptor.forClass(LambdaQueryWrapper.class);
+        @SuppressWarnings("unchecked") ArgumentCaptor<QueryWrapper<DeviceCaptureAlert>> query=ArgumentCaptor.forClass(QueryWrapper.class);
         verify(mapper).selectList(query.capture());var wrapper=query.getValue();
         assertThat(wrapper.getSqlSegment()).contains("device_type =", "status =", "alert_level =", "device_id =", "id <", "ORDER BY id DESC", "LIMIT 3").doesNotContain("OFFSET");
         assertThat(wrapper.getParamNameValuePairs().values()).containsExactlyInAnyOrder("IMAGE_CAPTURE","OPEN","CRITICAL",9L,100L);

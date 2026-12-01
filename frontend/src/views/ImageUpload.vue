@@ -409,7 +409,7 @@ const missingCaptureFields = computed(() => [
   if (key==='region') return !collectionCities.value.includes(folderInfo.region)
   if (!metadataName.value) return false
   if (key==='collector') return !employeeList.value.some(item=>item.employeeNumber===folderInfo.collector)
-  if (key==='deviceName') return !deviceList.value.some(item=>item.deviceCode===folderInfo.deviceName)
+  if (key==='deviceName') return !deviceList.value.some(item=>item.deviceCode===folderInfo.deviceName || !!item.legacyDeviceCode && item.legacyDeviceCode===folderInfo.deviceName)
   return false
 }).map(([, label]) => label))
 

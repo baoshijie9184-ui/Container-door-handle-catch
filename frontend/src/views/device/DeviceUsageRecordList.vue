@@ -12,7 +12,7 @@
 
     <section class="toolbar-panel app-panel">
       <form class="usage-filter-grid" @submit.prevent="searchRecords">
-        <div class="usage-filter-field"><label for="usage-device-code">设备编号</label><el-input id="usage-device-code" v-model="filters.deviceCode" placeholder="设备编号" clearable /></div>
+        <div class="usage-filter-field"><label for="usage-device-code">设备编号</label><el-input id="usage-device-code" v-model="filters.deviceCode" placeholder="CAM 编号或历史编号" clearable /></div>
         <div class="usage-filter-field"><label for="usage-employee-name">员工姓名</label><el-input id="usage-employee-name" v-model="filters.employeeName" placeholder="员工姓名" clearable /></div>
         <div class="usage-filter-field"><label for="usage-employee-number">员工编号</label><el-input id="usage-employee-number" v-model="filters.employeeNumber" placeholder="员工编号" clearable /></div>
         <div class="usage-filter-field"><label for="usage-status">使用状态</label><el-select id="usage-status" v-model="filters.status" placeholder="使用状态" clearable>
@@ -48,7 +48,7 @@
         <template #empty>
           <CollectionEmptyState :loading="loading" :error="listError" :filtered="!!hasFilters" empty-title="暂无设备使用记录" :empty-description="deviceIdFromRoute ? '当前设备与已查询条件下未找到使用记录。' : '设备使用登记后，可在这里查看使用人与归还情况。'" @retry="retryRecords" @reset="resetFilters" />
         </template>
-        <el-table-column label="设备资料" min-width="185"><template #default="{row}"><div class="usage-cell"><strong>{{ row.deviceCode||'设备编号未记录' }}</strong><small>{{ getDeviceTypeName(row.deviceType)||'类型未记录' }} · {{ row.modelName||'型号未记录' }}</small></div></template></el-table-column>
+        <el-table-column label="设备资料" min-width="185"><template #default="{row}"><div class="usage-cell"><strong>{{ row.captureNumber||row.deviceCode||'设备编号未记录' }}</strong><small>{{ getDeviceTypeName(row.deviceType)||'类型未记录' }} · {{ row.modelName||'型号未记录' }}</small></div></template></el-table-column>
         <el-table-column label="使用人" min-width="140"><template #default="{row}"><div class="usage-cell"><strong>{{ row.employeeName||'姓名未记录' }}</strong><small>{{ row.employeeNumber||'员工编号未记录' }}</small></div></template></el-table-column>
         <el-table-column v-if="userStore.capabilities?.changeHistory" label="最近修改" min-width="205"><template #default="{row}"><ResourceMutationSummary :latest="usageChanges[String(row.id)]" :revision="row.version" resource-type="DEVICE_USAGE" :resource-id="row.id" domain="DEVICE_USAGE" /></template></el-table-column>
         <el-table-column label="使用时间" min-width="235"><template #default="{row}"><div class="usage-cell"><strong>开始 {{ formatDateTime(row.startTime) }}</strong><small>结束 {{ row.endTime ? formatDateTime(row.endTime) : ['IN_USE','使用中'].includes(row.status) ? '使用中，尚无结束时间' : '未记录' }}</small></div></template></el-table-column>
@@ -115,7 +115,7 @@
       </template>
     </el-dialog>
     <el-dialog class="usage-detail-dialog" append-to-body v-model="detailVisible" title="设备使用记录详情" width="min(720px,94vw)">
-      <template v-if="selectedRecord"><div class="usage-detail-heading"><AppIcon name="Monitor" :size="25" /><div><strong>{{ selectedRecord.deviceCode||'设备编号未记录' }}</strong><p>使用记录 {{ selectedRecord.id??'未记录' }}</p></div><StatusBadge domain="usage" :code="selectedRecord.status" :label="getStatusLabel(selectedRecord.status)" /></div><p class="usage-form-note">设备和员工资料为记录创建时的历史快照，可能与当前资料不同。</p>
+      <template v-if="selectedRecord"><div class="usage-detail-heading"><AppIcon name="Monitor" :size="25" /><div><strong>{{ selectedRecord.captureNumber||selectedRecord.deviceCode||'设备编号未记录' }}</strong><p>使用记录 {{ selectedRecord.id??'未记录' }}</p></div><StatusBadge domain="usage" :code="selectedRecord.status" :label="getStatusLabel(selectedRecord.status)" /></div><p class="usage-form-note">设备和员工资料为记录创建时的历史快照，可能与当前资料不同。</p>
        <dl class="usage-detail-facts"><template v-for="field in detailFacts" :key="field.label"><dt>{{ field.label }}</dt><dd>{{ field.value }}</dd></template></dl>
        <ResourceChangeHistory v-if="userStore.capabilities?.changeHistory" resource-type="DEVICE_USAGE" :resource-id="selectedRecord.id" domain="DEVICE_USAGE" compact />
       </template>
@@ -225,7 +225,7 @@ const backToDeviceList=()=>router.push({name:'devices'})
 function openDetails(row){if(!records.value.some(item=>resourceId(item.id)===resourceId(row?.id)))return;selectedRecord.value=Object.freeze({...row});detailVisible.value=true}
 const detailFacts=computed(()=>{
   const row=selectedRecord.value || {}
-  const facts=[['设备 ID',row.deviceId],['设备类型',getDeviceTypeName(row.deviceType)],['设备型号',row.modelName],['设备序列号',row.serialNumber],
+  const facts=[['领用时设备编号',row.deviceCode],['设备 ID',row.deviceId],['设备类型',getDeviceTypeName(row.deviceType)],['设备型号',row.modelName],['设备序列号',row.serialNumber],
     ['员工姓名',row.employeeName],['员工编号',row.employeeNumber],['员工 ID',row.employeeId]]
   if(isSupervisor.value)facts.push(['联系方式',row.contact])
   facts.push(['开始时间',formatDateTime(row.startTime)],

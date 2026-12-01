@@ -25,6 +25,9 @@ public class DeviceCaptureAlert {
     @TableField("device_code")
     private String deviceCode;
 
+    @TableField(exist = false)
+    private String captureNumber;
+
     @TableField("device_type")
     private String deviceType;
 

@@ -65,11 +65,12 @@
       <el-alert v-if="loadError && device" :title="loadError+'；以下保留先前读取的资料，请刷新核对。'" type="error" show-icon :closable="false" />
       <CollectionEmptyState v-if="!device" :loading="loading" :error="loadError" empty-title="未找到设备资料" empty-description="请返回列表核对设备编号及当前账号的访问范围。" @retry="refreshDevice" />
       <dl v-else class="device-facts">
-        <div class="device-fact-wide"><dt>设备编号</dt><dd><code class="info-code">{{ device.deviceCode || '未记录' }}</code></dd></div>
+        <div class="device-fact-wide"><dt>采集设备编号</dt><dd><code class="info-code">{{ device.deviceCode || '未记录' }}</code></dd></div>
         <div><dt>设备类型</dt><dd><el-tag type="primary" effect="plain">{{ getDeviceTypeName(device.deviceType) || '未记录' }}</el-tag></dd></div>
         <div><dt>业务登记状态</dt><dd><StatusBadge domain="device" :code="device.status" :label="getStatusName(device.status)" /></dd></div>
         <div><dt>设备型号</dt><dd>{{ device.modelName || '未记录' }}</dd></div>
-        <div><dt>序列号</dt><dd>{{ device.serialNumber || '未记录' }}</dd></div>
+        <div v-if="device.legacyDeviceCode"><dt>旧设备编号</dt><dd>{{ device.legacyDeviceCode }}</dd></div>
+        <div><dt>厂家序列号</dt><dd>{{ device.serialNumber || '未记录' }}</dd></div>
         <div><dt>创建时间</dt><dd>{{ formatDate(device.createdTime) }}</dd></div>
         <div><dt>更新时间</dt><dd>{{ formatDate(device.updatedTime) }}</dd></div>
       </dl>

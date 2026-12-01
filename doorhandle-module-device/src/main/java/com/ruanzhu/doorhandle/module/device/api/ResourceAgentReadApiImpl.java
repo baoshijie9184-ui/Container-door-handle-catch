@@ -1,6 +1,5 @@
 package com.ruanzhu.doorhandle.module.device.api;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ruanzhu.doorhandle.module.device.entity.Employee;
@@ -101,11 +100,11 @@ public class ResourceAgentReadApiImpl implements ResourceAgentReadApi {
         requireSupervisor(actor);
         Objects.requireNonNull(query, "缺少查询参数");
         var wrapper = alertSummaryColumns();
-        if (!query.status().equals("ALL")) wrapper.eq(DeviceCaptureAlert::getStatus, query.status());
-        if (!query.level().equals("ALL")) wrapper.eq(DeviceCaptureAlert::getAlertLevel, query.level());
-        if (query.deviceId() != null) wrapper.eq(DeviceCaptureAlert::getDeviceId, Long.parseLong(query.deviceId()));
-        if (query.beforeId() != null) wrapper.lt(DeviceCaptureAlert::getId, Long.parseLong(query.beforeId()));
-        var rows = alerts.selectList(wrapper.orderByDesc(DeviceCaptureAlert::getId).last("LIMIT " + (query.size() + 1)));
+        if (!query.status().equals("ALL")) wrapper.eq("status", query.status());
+        if (!query.level().equals("ALL")) wrapper.eq("alert_level", query.level());
+        if (query.deviceId() != null) wrapper.eq("device_id", Long.parseLong(query.deviceId()));
+        if (query.beforeId() != null) wrapper.lt("id", Long.parseLong(query.beforeId()));
+        var rows = alerts.selectList(wrapper.orderByDesc("id").last("LIMIT " + (query.size() + 1)));
         boolean more = rows.size() > query.size();
         var items = rows.stream().limit(query.size()).map(this::alertView).toList();
         return new AlertPage(items, more ? items.get(items.size() - 1).alertId() : null, more, LocalDateTime.now());
@@ -115,16 +114,16 @@ public class ResourceAgentReadApiImpl implements ResourceAgentReadApi {
     public AlertView alert(AgentActor actor, long alertId) {
         requireSupervisor(actor);
         if (alertId < 1) throw new IllegalArgumentException("告警 ID 不合法");
-        var alert = alerts.selectOne(alertSummaryColumns().eq(DeviceCaptureAlert::getId, alertId));
+        var alert = alerts.selectOne(alertSummaryColumns().eq("id", alertId));
         if (alert == null) throw new BusinessException(404, "告警不存在");
         return alertView(alert);
     }
 
-    private LambdaQueryWrapper<DeviceCaptureAlert> alertSummaryColumns() {
-        return new LambdaQueryWrapper<DeviceCaptureAlert>().select(DeviceCaptureAlert::getId, DeviceCaptureAlert::getAlertId,
-                DeviceCaptureAlert::getDeviceId, DeviceCaptureAlert::getDeviceCode, DeviceCaptureAlert::getAlertType,
-                DeviceCaptureAlert::getAlertLevel, DeviceCaptureAlert::getStatus, DeviceCaptureAlert::getCreatedAt, DeviceCaptureAlert::getUpdatedAt)
-                .eq(DeviceCaptureAlert::getDeviceType, Device.IMAGE_CAPTURE);
+    private QueryWrapper<DeviceCaptureAlert> alertSummaryColumns() {
+        return new QueryWrapper<DeviceCaptureAlert>()
+                .select("id", "alert_id", "device_id", "COALESCE(" + DeviceCaptureAlertMapper.NUMBER + ",device_code) AS device_code",
+                        "alert_type", "alert_level", "status", "created_at", "updated_at")
+                .eq("device_type", Device.IMAGE_CAPTURE);
     }
 
     private AlertView alertView(DeviceCaptureAlert alert) {

@@ -28,7 +28,7 @@ EMPLOYEES = [dict(id=i, name='演示·'+name, departmentId=1 if i < 4 else 2,
                  (1,'采集员甲','COLLECTION','ACTIVE'),(2,'采集员乙','COLLECTION','ACTIVE'),
                  (3,'巡检员','COLLECTION','VACATION'),(4,'质检员甲','DETECTION','ACTIVE'),
                  (5,'质检员乙','DETECTION','ACTIVE'),(6,'维修员','MAINTENANCE','ACTIVE')]]
-DEVICES = [dict(id=i, deviceCode=f'DEMO-{i:03}', deviceType='IMAGE_CAPTURE',
+DEVICES = [dict(id=i, deviceCode=f'CAM-{i:03}', legacyDeviceCode=f'DEMO-{i:03}', deviceType='IMAGE_CAPTURE',
                 modelName='演示·'+name, serialNumber=f'PREVIEW-20261025-{i:03}', status=status,
                 onlineStatus='OFFLINE' if status=='OFFLINE' else 'ONLINE', plcStatus='CONNECTED',
                 cameraStatus='CONNECTED', captureStatus='IDLE', purchaseDate='2026-09-01',

@@ -1,6 +1,5 @@
 package com.ruanzhu.doorhandle.module.device.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
@@ -49,7 +48,7 @@ public class DeviceServiceImpl implements DeviceService {
     private final ObjectMapper objectMapper = new ObjectMapper();
     
     @Override
-    @Cacheable(cacheNames = "device", key = "'capture:all'")
+    @Cacheable(cacheNames = "device", key = "'cam:all'")
     public List<Device> getAllDevices() {
         return deviceMapper.selectList(captureDevices());
     }
@@ -62,11 +61,13 @@ public class DeviceServiceImpl implements DeviceService {
     @Override
     public Map<String, Object> getDevicesByPage(String deviceCode, String deviceType, String modelName, String serialNumber, String status, Integer page, Integer size) {
         // 创建查询条件
-        QueryWrapper<Device> queryWrapper = captureDevices();
+        QueryWrapper<Device> queryWrapper = captureDevices().select("device_management.*", DeviceMapper.LEGACY_CODE + " AS legacy_device_code");
         
         // 添加各个筛选条件
         if (StringUtils.hasText(deviceCode)) {
-            queryWrapper.like("device_code", deviceCode);
+            String code = deviceCode.trim();
+            queryWrapper.and(q -> q.like("device_code", code).or().apply(
+                    DeviceMapper.LEGACY_CODE + " COLLATE utf8mb4_unicode_ci LIKE CONCAT('%',{0},'%')", code));
         }
         if (StringUtils.hasText(deviceType)) {
             queryWrapper.eq("device_type", deviceType);
@@ -93,7 +94,7 @@ public class DeviceServiceImpl implements DeviceService {
         Page<Device> pageParam = new Page<>(page, size);
         
         // 执行分页查询
-        Page<Device> pageResult = deviceMapper.selectPage(pageParam, queryWrapper);
+        Page<Device> pageResult = deviceMapper.selectPage(pageParam, queryWrapper.orderByAsc("id"));
         
         // 加载每个设备关联的员工信息
         for (Device device : pageResult.getRecords()) {
@@ -113,7 +114,7 @@ public class DeviceServiceImpl implements DeviceService {
     }
     
     @Override
-    @Cacheable(cacheNames = "device", key = "'capture:unassigned'")
+    @Cacheable(cacheNames = "device", key = "'cam:unassigned'")
     public List<Device> getUnassignedDevices() {
         // 查询employee_id为null的设备，不再限制status
         QueryWrapper<Device> queryWrapper = captureDevices();
@@ -123,7 +124,7 @@ public class DeviceServiceImpl implements DeviceService {
     }
     
     @Override
-    @Cacheable(cacheNames = "device", key = "'capture:detail:' + #id", unless = "#result == null")
+    @Cacheable(cacheNames = "device", key = "'cam:detail:' + #id", unless = "#result == null")
     public Device getDeviceById(Long id) {
         // 使用关联查询获取设备及其关联的员工信息
         return deviceMapper.getDeviceWithEmployee(id);
@@ -135,18 +136,26 @@ public class DeviceServiceImpl implements DeviceService {
     @com.ruanzhu.doorhandle.contracts.agent.BusinessMutation(domain="DEVICE",action="createDevice",resource="result.id",version="result.version",supervisorOnly=true)
     public Device createDevice(Device device) {
         Device.requireCaptureType(device.getDeviceType());
-        device.setDeviceType(Device.IMAGE_CAPTURE);
-        device.setVersion(0);
-        // 检查设备编号是否已存在
-        Device existingDevice = deviceMapper.findByDeviceCode(device.getDeviceCode());
-        if (existingDevice != null) {
-            throw new RuntimeException("设备编号已存在");
+        if (StringUtils.hasText(device.getDeviceCode())) {
+            throw new BusinessException(400, "采集设备编号由系统自动分配，请留空");
         }
-        
-        deviceMapper.insert(device);
-        return device;
+        device.setDeviceType(Device.IMAGE_CAPTURE);
+        device.setId(null);
+        device.setDeviceCode(null);
+        device.setVersion(0);
+        try {
+            deviceMapper.insert(device);
+        } catch (org.springframework.dao.DuplicateKeyException duplicate) {
+            throw new BusinessException(400, "设备登记信息重复，请核对实物序列号");
+        } catch (org.springframework.dao.DataAccessException error) {
+            if (error.getMostSpecificCause() instanceof java.sql.SQLException sql && sql.getErrorCode() == 30025) {
+                throw new BusinessException(400, "三位采集设备编号已用完");
+            }
+            throw error;
+        }
+        return deviceMapper.selectById(device.getId());
     }
-    
+
     @Override
     @Transactional(rollbackFor = Exception.class)
     @CacheEvict(cacheNames = {"device", "dashboard"}, allEntries = true)
@@ -162,14 +171,10 @@ public class DeviceServiceImpl implements DeviceService {
             throw new com.ruanzhu.doorhandle.common.BusinessException(400, "更新设备必须提供版本号");
         }
         
-        // 检查设备编号是否与其他设备冲突
-        if (!existingDevice.getDeviceCode().equals(device.getDeviceCode())) {
-            Device deviceWithSameCode = deviceMapper.findByDeviceCode(device.getDeviceCode());
-            if (deviceWithSameCode != null) {
-                throw new RuntimeException("设备编号已被其他设备使用");
-            }
+        if (StringUtils.hasText(device.getDeviceCode()) && !existingDevice.getDeviceCode().equals(device.getDeviceCode())) {
+            throw new BusinessException(400, "采集设备编号分配后不能修改");
         }
-        
+
         // 设置ID确保更新正确的记录
         device.setId(id);
         if (deviceMapper.updateById(device) != 1) {
@@ -221,7 +226,7 @@ public class DeviceServiceImpl implements DeviceService {
     }
 
     @Override
-    @Cacheable(cacheNames = "device", key = "'capture:stats'")
+    @Cacheable(cacheNames = "device", key = "'cam:stats'")
     public Map<String, Object> getDeviceStats() {
         long total = deviceMapper.selectCount(captureDevices());
         long assigned = deviceMapper.selectCount(captureDevices().isNotNull("employee_id"));
@@ -241,12 +246,7 @@ public class DeviceServiceImpl implements DeviceService {
 
     @Override
     public boolean existsByDeviceCode(String deviceCode, Long excludeId) {
-        LambdaQueryWrapper<Device> wrapper = new LambdaQueryWrapper<Device>()
-                .eq(Device::getDeviceCode, deviceCode);
-        if (excludeId != null) {
-            wrapper.ne(Device::getId, excludeId);
-        }
-        return deviceMapper.selectCount(wrapper) > 0;
+        return StringUtils.hasText(deviceCode) && deviceMapper.numberExists(deviceCode.trim(), excludeId);
     }
 
     @Override
@@ -300,20 +300,24 @@ public class DeviceServiceImpl implements DeviceService {
     }
 
     @Override
-    @Cacheable(cacheNames = "device", key = "'capture:capture-alerts:' + T(java.util.Objects).toString(#status, '') + ':' + T(java.util.Objects).toString(#alertLevel, '') + ':' + T(java.util.Objects).toString(#deviceCode, '') + ':' + #page + ':' + #size")
+    @Cacheable(cacheNames = "device", key = "'cam:capture-alerts:' + T(java.util.Objects).toString(#status, '') + ':' + T(java.util.Objects).toString(#alertLevel, '') + ':' + T(java.util.Objects).toString(#deviceCode, '') + ':' + #page + ':' + #size")
     public Map<String, Object> listCaptureAlerts(String status, String alertLevel, String deviceCode, Integer page, Integer size) {
         Page<DeviceCaptureAlert> pageParam = new Page<>(page == null ? 1 : page, size == null ? 20 : size);
-        LambdaQueryWrapper<DeviceCaptureAlert> wrapper = new LambdaQueryWrapper<DeviceCaptureAlert>()
-                .eq(DeviceCaptureAlert::getDeviceType, Device.IMAGE_CAPTURE)
-                .orderByDesc(DeviceCaptureAlert::getCreatedAt);
+        QueryWrapper<DeviceCaptureAlert> wrapper = new QueryWrapper<DeviceCaptureAlert>()
+                .select("device_alert.*", DeviceCaptureAlertMapper.NUMBER + " AS capture_number")
+                .eq("device_type", Device.IMAGE_CAPTURE).orderByDesc("created_at");
         if (StringUtils.hasText(status)) {
-            wrapper.eq(DeviceCaptureAlert::getStatus, status.trim().toUpperCase());
+            wrapper.eq("status", status.trim().toUpperCase());
         }
         if (StringUtils.hasText(alertLevel)) {
-            wrapper.eq(DeviceCaptureAlert::getAlertLevel, alertLevel.trim().toUpperCase());
+            wrapper.eq("alert_level", alertLevel.trim().toUpperCase());
         }
         if (StringUtils.hasText(deviceCode)) {
-            wrapper.like(DeviceCaptureAlert::getDeviceCode, deviceCode.trim());
+            String code = deviceCode.trim();
+            wrapper.and(q -> q.like("device_code", code).or().apply(
+                    "EXISTS (SELECT 1 FROM runtime_state n WHERE " + DeviceCaptureAlertMapper.NUMBER_MATCH
+                    + " AND (n.current_ref COLLATE utf8mb4_unicode_ci LIKE CONCAT('%',{0},'%') "
+                    + "OR n.state_key COLLATE utf8mb4_unicode_ci LIKE CONCAT('%',{0},'%')))", code));
         }
         Page<DeviceCaptureAlert> pageResult = deviceCaptureAlertMapper.selectPage(pageParam, wrapper);
         Map<String, Object> result = new LinkedHashMap<>();

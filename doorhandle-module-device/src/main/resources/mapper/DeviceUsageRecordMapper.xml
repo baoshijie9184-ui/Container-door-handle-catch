@@ -2,16 +2,23 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.ruanzhu.doorhandle.module.device.mapper.DeviceUsageRecordMapper">
 
+    <sql id="numberJoin">
+        LEFT JOIN runtime_state n ON n.namespace='CAPTURE_DEVICE_NUMBER' AND n.owner_id=u.device_id AND n.scope_key=''
+    </sql>
+
     <!-- 根据条件查询设备使用记录 -->
     <select id="selectRecordsByConditions" parameterType="java.util.Map" resultType="com.ruanzhu.doorhandle.module.device.entity.DeviceUsageRecord">
-        SELECT *
-        FROM device_usage
+        SELECT u.*, n.current_ref AS capture_number
+        FROM device_usage u
+        <include refid="numberJoin"/>
         <where>
             <if test="deviceId != null">
                 AND device_id = #{deviceId}
             </if>
             <if test="deviceCode != null and deviceCode != ''">
-                AND device_code LIKE CONCAT('%', #{deviceCode}, '%')
+                AND (u.device_code LIKE CONCAT('%', #{deviceCode}, '%')
+                     OR n.current_ref COLLATE utf8mb4_unicode_ci LIKE CONCAT('%', #{deviceCode}, '%')
+                     OR n.state_key COLLATE utf8mb4_unicode_ci LIKE CONCAT('%', #{deviceCode}, '%'))
             </if>
             <if test="employeeName != null and employeeName != ''">
                 AND employee_name LIKE CONCAT('%', #{employeeName}, '%')
@@ -39,13 +46,16 @@
     <!-- 根据条件统计设备使用记录数量 -->
     <select id="countRecordsByConditions" parameterType="java.util.Map" resultType="java.lang.Integer">
         SELECT COUNT(*)
-        FROM device_usage
+        FROM device_usage u
+        <include refid="numberJoin"/>
         <where>
             <if test="deviceId != null">
                 AND device_id = #{deviceId}
             </if>
             <if test="deviceCode != null and deviceCode != ''">
-                AND device_code LIKE CONCAT('%', #{deviceCode}, '%')
+                AND (u.device_code LIKE CONCAT('%', #{deviceCode}, '%')
+                     OR n.current_ref COLLATE utf8mb4_unicode_ci LIKE CONCAT('%', #{deviceCode}, '%')
+                     OR n.state_key COLLATE utf8mb4_unicode_ci LIKE CONCAT('%', #{deviceCode}, '%'))
             </if>
             <if test="employeeName != null and employeeName != ''">
                 AND employee_name LIKE CONCAT('%', #{employeeName}, '%')

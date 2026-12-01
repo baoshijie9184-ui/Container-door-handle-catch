@@ -28,7 +28,9 @@ public interface DeviceUsageRecordMapper extends BaseMapper<DeviceUsageRecord> {
      * @param deviceId 设备ID
      * @return 使用记录列表
      */
-    @Select("SELECT * FROM device_usage WHERE device_id = #{deviceId} ORDER BY start_time DESC")
+    @Select("SELECT u.*, n.current_ref AS capture_number FROM device_usage u LEFT JOIN runtime_state n "
+            + "ON n.namespace='CAPTURE_DEVICE_NUMBER' AND n.owner_id=u.device_id AND n.scope_key='' "
+            + "WHERE u.device_id = #{deviceId} ORDER BY u.start_time DESC")
     List<DeviceUsageRecord> findByDeviceId(Long deviceId);
 
     /**

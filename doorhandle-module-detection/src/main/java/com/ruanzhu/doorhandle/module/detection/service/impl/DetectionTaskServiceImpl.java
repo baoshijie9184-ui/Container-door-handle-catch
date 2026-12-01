@@ -699,7 +699,12 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
 
         // 设备名过滤
         if (org.springframework.util.StringUtils.hasText(deviceName)) {
-            wrapper.like(DetectionTask::getDeviceName, deviceName);
+            String code = deviceName.trim();
+            wrapper.and(q -> q.like(DetectionTask::getDeviceName, code).or().apply(
+                    "EXISTS (SELECT 1 FROM runtime_state n WHERE n.namespace='CAPTURE_DEVICE_NUMBER' AND n.scope_key='' "
+                    + "AND (n.current_ref COLLATE utf8mb4_unicode_ci={0} OR n.state_key COLLATE utf8mb4_unicode_ci={0}) "
+                    + "AND (LOCATE(n.current_ref COLLATE utf8mb4_unicode_ci,detection_task.device_name)>0 "
+                    + "OR LOCATE(n.state_key COLLATE utf8mb4_unicode_ci,detection_task.device_name)>0))", code));
         }
 
         // 地区过滤

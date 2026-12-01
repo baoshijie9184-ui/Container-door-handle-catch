@@ -636,7 +636,7 @@ class Runner:
             require(self.descriptor['fixtures'].get('deviceOwned') is True, 'provided_device_ownership_required')
         else:
             await self.goto(page, '/devices/add')
-            await page.get_by_placeholder('填写设备登记编号').fill('BW' + sha(self.marker)[:14])
+            await page.get_by_text('保存后自动分配', exact=True).wait_for()
             await page.get_by_placeholder('填写实物型号或登记型号').fill(self.marker + '-initial')
             await page.get_by_placeholder('填写实物序列号').fill(self.marker + '-serial')
             await page.get_by_placeholder('选择业务状态').click()
@@ -646,6 +646,7 @@ class Runner:
             response = await pending.value
             require(response.status == 200, 'actual_device_creation_failed')
             self.device = unwrap(await response.json())
+            require(re.fullmatch(r'CAM-[0-9]{3}', self.device.get("deviceCode", "")), "assigned_capture_number_required")
             require(self.device.get("deviceType") == "IMAGE_CAPTURE", "capture_device_type_required")
         require(self.device and str(self.device.get('id', '')).isdigit(), 'actual_device_id_required')
         await self.device_list(page)

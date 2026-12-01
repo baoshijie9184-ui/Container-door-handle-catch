@@ -8,11 +8,11 @@
       <ManagedFormFeedback :phase="phase" :dirty="dirty" :loaded="loaded" :is-edit="isEdit" :resource-id="deviceId" :version="form.version" :receipt="receipt" :permission-error="permissionError" :load-error="loadError" :save-error="saveError" :validation-error="validationError" :lookup-notice="lookupNotice" :can-reload="supervisor && isEdit && !!deviceId" @reload="reload" />
       <el-form id="device-maintenance-form" ref="formRef" :model="form" :rules="rules" label-position="top" scroll-to-error :disabled="disabled" @submit.prevent="submit">
         <section class="managed-form-section" aria-labelledby="device-identity-heading">
-          <div class="managed-form-section-heading"><AppIcon name="Monitor" :size="19" /><div><h2 id="device-identity-heading">设备识别信息</h2><p>编号用于查找设备，序列号用于核对实物；带星号为必填项。</p></div></div>
+          <div class="managed-form-section-heading"><AppIcon name="Monitor" :size="19" /><div><h2 id="device-identity-heading">设备识别信息</h2><p>设备编号由系统分配。请按实物铭牌登记型号和厂家序列号。</p></div></div>
           <div class="device-form-grid">
-            <el-form-item label="设备编号" prop="deviceCode"><el-input v-model="form.deviceCode" placeholder="填写设备登记编号" maxlength="20" show-word-limit aria-describedby="device-code-help" /><p id="device-code-help" class="managed-field-help">4–20 个字符，保存时仍由服务端校验唯一性。</p></el-form-item>
+            <el-form-item label="采集设备编号"><output class="info-code">{{ form.deviceCode || '保存后自动分配' }}</output></el-form-item>
             <el-form-item label="设备型号" prop="modelName"><el-input v-model="form.modelName" placeholder="填写实物型号或登记型号" /></el-form-item>
-            <el-form-item label="序列号" prop="serialNumber"><el-input v-model="form.serialNumber" placeholder="填写实物序列号" /></el-form-item>
+            <el-form-item label="厂家序列号" prop="serialNumber"><el-input v-model="form.serialNumber" placeholder="填写实物序列号" /></el-form-item>
           </div>
         </section>
         <section class="managed-form-section" aria-labelledby="device-state-heading">
@@ -37,17 +37,11 @@ import { useManagedForm } from '../../composables/useManagedForm'
 import CollaborationRefreshNotice from '../../components/CollaborationRefreshNotice.vue'
 import ManagedFormFeedback from '../../components/ManagedFormFeedback.vue'
 const formRef=ref(null)
-const {form,id:deviceId,isEdit,supervisor,phase,loading,loaded,permissionError,loadError,saveError,validationError,lookupNotice,receipt,uncertain,saved,dirty,disabled,canSubmit,externalChanged,reload,reset,submit,goBack,uniqueValidator}=useManagedForm({
-  endpoint:'/api/devices',listRoute:'devices',label:'设备',formRef,
+const {form,id:deviceId,isEdit,supervisor,phase,loading,loaded,permissionError,loadError,saveError,validationError,lookupNotice,receipt,uncertain,saved,dirty,disabled,canSubmit,externalChanged,reload,reset,submit,goBack}=useManagedForm({
+  endpoint:'/api/devices',listRoute:'devices',label:'设备',formRef,assignedField:'deviceCode',createdRoute:'deviceDetail',
   defaults:()=>({version:null,deviceCode:'',deviceType:'IMAGE_CAPTURE',modelName:'',serialNumber:'',status:'',lastMaintenanceDate:null})
 })
-const validateDeviceCode=uniqueValidator('deviceCode','/api/devices/check-code','deviceCode','该设备编号',4)
 const rules = {
-  deviceCode: [
-    { required: true, message: '请输入设备编号', trigger: 'blur' },
-    { min: 4, max: 20, message: '长度在 4 到 20 个字符', trigger: 'blur' },
-    { validator: validateDeviceCode, trigger: 'blur' }
-  ],
   modelName: [
     { required: true, message: '请输入设备型号', trigger: 'blur' }
   ],
