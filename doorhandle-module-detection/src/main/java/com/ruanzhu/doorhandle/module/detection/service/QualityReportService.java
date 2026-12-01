@@ -387,7 +387,7 @@ public class QualityReportService {
     private void verifyImportedExport(Row row){
         Boolean verified=reports.jdbc().queryForObject("""
                 SELECT EXISTS(SELECT 1 FROM quality_report r JOIN runtime_state a ON a.namespace='REPORT_ARCHIVE_EXPORT'
-                   AND a.owner_id=r.owner_user_id AND a.scope_key=r.report_id AND a.state_code='VERIFIED'
+                   AND a.owner_id=r.owner_user_id AND BINARY a.scope_key=BINARY r.report_id AND a.state_code='VERIFIED'
                    WHERE r.report_id=? AND r.status='APPROVED' AND BINARY (a.payload_json->>'$.rowSha256')=BINARY SHA2(
                      JSON_ARRAY(r.report_id,r.owner_user_id,r.task_id,r.title,r.narrative,r.source_json,r.source_sha256,
                                 r.snapshot_sha256,r.version,r.status,r.submitted_at,r.decided_at,r.decider_user_id,r.decision_reason),256))

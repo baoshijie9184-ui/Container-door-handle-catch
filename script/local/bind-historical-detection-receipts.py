@@ -24,7 +24,7 @@ def db(schema, sql):
 
 
 def quote(value):
-    return "CONVERT(UNHEX('"+str(value).encode().hex()+"') USING utf8mb4)"
+    return "BINARY CONVERT(UNHEX('"+str(value).encode().hex()+"') USING utf8mb4)"
 
 
 def archive_rows(schema):
@@ -70,8 +70,8 @@ def apply(schema,area,proof):
         target=quote(a['task']);user=str(int(a['user']))
         join=""" JOIN users u ON u.id="""+user+""" AND BINARY u.username=BINARY t.assignee AND u.enabled=1
                  JOIN employee e ON e.id=u.employee_id AND e.employee_type='DETECTION' AND e.status='ACTIVE'
-                 JOIN runtime_state jc ON jc.namespace='BATCH_STAGE' AND jc.owner_id=t.id AND jc.scope_key=t.detection_number
-                 JOIN runtime_state a ON a.namespace='ARCHIVE_CUSTODIAN' AND a.owner_id=t.id AND a.scope_key=t.verification_number
+                 JOIN runtime_state jc ON jc.namespace='BATCH_STAGE' AND jc.owner_id=t.id AND BINARY jc.scope_key=BINARY t.detection_number
+                 JOIN runtime_state a ON a.namespace='ARCHIVE_CUSTODIAN' AND a.owner_id=t.id AND BINARY a.scope_key=BINARY t.verification_number
                  JOIN users boss ON boss.username='SUP-001' AND boss.role='SUPERVISOR' AND boss.enabled=1 """
         where=' WHERE t.task_id='+target+' AND t.verification_number='+quote(n)+' AND BINARY t.assignee=BINARY '+quote(a['employee'])+'''
                  AND t.assigned_at IS NOT NULL AND t.review_status='PENDING' AND t.flow_status='REVIEWING'
@@ -84,7 +84,7 @@ def apply(schema,area,proof):
     # A published report may also name its upstream upload in the narrative.
     # The immutable report identifies the original parent and pins the display source hash.
     lines.append("""
-        UPDATE runtime_state p JOIN quality_report r ON r.report_id=p.scope_key
+        UPDATE runtime_state p JOIN quality_report r ON BINARY r.report_id=BINARY p.scope_key
         JOIN detection_task src ON BINARY src.task_id=BINARY JSON_UNQUOTE(JSON_EXTRACT(r.source_json,'$.sourceBatchId'))
         SET p.payload_json=JSON_SET(p.payload_json,'$.narrative',REPLACE(p.payload_json->>'$.narrative',
              CONCAT('原图批次 ',src.task_id),CONCAT('原图批次 ',src.upload_number))),p.revision=p.revision+1,p.updated_at=p.updated_at
