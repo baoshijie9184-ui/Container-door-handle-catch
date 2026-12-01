@@ -9,7 +9,7 @@
     </PageHero>
 
     <el-radio-group v-model="versions" aria-label="模型管理视图">
-      <el-radio-button :value="false">调用配置</el-radio-button>
+      <el-radio-button :value="false">模型目录</el-radio-button>
       <el-radio-button :value="true">模型版本</el-radio-button>
     </el-radio-group>
     <ModelCallCatalog v-if="!versions" ref="callCatalog" :supervisor="isSupervisor" />

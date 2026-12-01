@@ -14,7 +14,7 @@ export function useModelCalls() {
     error.value = ''
     try {
       const { data } = await captureAccountRequest().get(callConfigUrl)
-      if (data?.code !== 200 || !Array.isArray(data.data)) throw Error(data?.message || '模型调用配置读取失败')
+      if (data?.code !== 200 || !Array.isArray(data.data)) throw Error(data?.message || '模型目录读取失败')
       if (attempt === generation) rows.value = data.data
     } catch (cause) {
       if (attempt === generation) error.value = cause.response?.data?.message || cause.message

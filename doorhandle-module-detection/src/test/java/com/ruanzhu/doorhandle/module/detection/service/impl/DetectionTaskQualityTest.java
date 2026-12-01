@@ -180,7 +180,7 @@ class DetectionTaskQualityTest {
         task.setOriginalImageKeysJson("[\"original/images/one.jpg\"]");
         when(fixture.detectionTaskMapper.selectOne(any())).thenReturn(task);
         when(calls.invocation("chosen",107,threshold,106,task.getThreshold())).thenReturn(
-                new com.ruanzhu.doorhandle.module.model.service.DetectionModelCalls.Invocation(107, "v5-wacga-s3", threshold));
+                new com.ruanzhu.doorhandle.module.model.service.DetectionModelCalls.Invocation(107, "WACGA Shrinkage", "v5-wacga-s3", threshold));
         fixture.service.dispatchAssignedFolder(task.getTaskId(), "chosen", 107, threshold);
         verify(fixture.detectionTaskMapper).updateById(task);
         var queued = fixture.service.buildCreatedEvent(task);

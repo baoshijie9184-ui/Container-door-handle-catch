@@ -684,7 +684,7 @@ const handleSingleDetection = async () => {
   const controller = new AbortController()
   singleRequest = controller
   const file = form.imageFile
-  const {modelId, threshold = 0.5, callConfigId, name} = callSelection.value || {}
+  const {modelId, threshold = 0.5, name} = callSelection.value || {}
   singleSubmission.value = {fileName:file.name, threshold, modelLabel:name || '默认模型'}
   detectionResult.value = null
   annotatedImageUrl.value = ''
@@ -692,7 +692,7 @@ const handleSingleDetection = async () => {
   singleDetectionMessage.value = '正在处理图片'
 
   try {
-    const result = await previewSingleImage({ file, modelId, threshold, callConfigId, signal: controller.signal })
+    const result = await previewSingleImage({ file, modelId, threshold, signal: controller.signal })
     if (!detectionPageActive || runVersion !== singleRunVersion) return
     detectionResult.value = result
     annotatedImageUrl.value = result.annotatedImagePath

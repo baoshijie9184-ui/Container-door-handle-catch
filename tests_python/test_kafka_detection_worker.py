@@ -78,7 +78,7 @@ def test_single_image_preview_uses_the_selected_live_detector():
     server = start_image_preview("private-preview", {
         106: detector(106, [{"label": "Bent", "confidence": 0.73}]),
         107: detector(107, []),
-    }, port=0)
+    }, port=0, revisions={106: "a" * 64, 107: "b" * 64})
 
     def request(model, data=image_bytes, threshold="0.5", token="private-preview"):
         with closing(HTTPConnection("127.0.0.1", server.server_port, timeout=3)) as connection:
@@ -88,6 +88,14 @@ def test_single_image_preview_uses_the_selected_live_detector():
             return response.status, json.loads(response.read())
 
     try:
+        for token, status in [("incorrect", 403), ("private-preview", 200)]:
+            with closing(HTTPConnection("127.0.0.1", server.server_port, timeout=3)) as connection:
+                connection.request("GET", "/models", headers={"Authorization": "Bearer " + token})
+                inventory = connection.getresponse()
+                assert inventory.status == status
+                if status == 200:
+                    assert json.loads(inventory.read()) == [{"modelId": 106, "revision": "a" * 16},
+                                                            {"modelId": 107, "revision": "b" * 16}]
         assert request(106, token="incorrect")[0] == 403
         assert request(110)[0] == 404
         assert request(106, threshold="nan")[0] == 400

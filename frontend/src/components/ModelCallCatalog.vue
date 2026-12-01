@@ -1,14 +1,12 @@
 <template>
   <section class="table-panel">
-    <div class="collection-heading"><h2>模型调用配置</h2><span>{{ rows.length }} 项</span></div>
+    <div class="collection-heading"><h2>模型目录</h2><span>{{ rows.length }} 项</span></div>
     <el-alert v-if="error || failure" :title="error || failure" type="error" :closable="false" />
-    <el-table :data="rows" v-loading="loading" aria-label="模型调用配置" empty-text="暂无可用的检测模型">
-      <el-table-column label="配置名称" min-width="190"><template #default="{row}"><strong>{{ row.name }}</strong></template></el-table-column>
-      <el-table-column label="推理模型" min-width="180"><template #default="{row}">{{ row.modelName }} · #{{ row.modelId }}</template></el-table-column>
-      <el-table-column prop="version" label="版本" min-width="130"/>
-      <el-table-column prop="threshold" label="置信度阈值" width="120"/>
-      <el-table-column label="状态" width="110"><template #default="{row}"><el-tag :type="row.available ? 'success':'info'">{{ row.available ? '可调用':'不可用' }}</el-tag></template></el-table-column>
-      <el-table-column v-if="supervisor" label="操作" width="110"><template #default="{row}"><el-button v-if="!row.builtIn" link type="danger" :disabled="removing" @click="remove(row)">移除</el-button></template></el-table-column>
+    <el-table :data="rows" v-loading="loading" aria-label="模型目录" empty-text="暂无检测模型">
+      <el-table-column prop="modelId" label="模型编号" width="130" />
+      <el-table-column label="模型名称" min-width="190"><template #default="{row}"><strong>{{ row.modelName }}</strong></template></el-table-column>
+      <el-table-column label="服务状态" width="130"><template #default="{row}"><el-tag :type="row.available ? 'success':'info'">{{ row.available ? '可调用':'待映射' }}</el-tag></template></el-table-column>
+      <el-table-column v-if="supervisor" label="操作" width="110"><template #default="{row}"><el-button v-if="!row.builtIn && !row.available" link type="danger" :disabled="removing" @click="remove(row)">移除</el-button></template></el-table-column>
     </el-table>
   </section>
 </template>
@@ -22,7 +20,7 @@ const {rows,loading,error,load}=useModelCalls(), failure=ref(''), removing=ref(f
 const api=captureAccountRequest()
 defineExpose({load})
 async function remove(row){
-  try {await ElMessageBox.confirm('移除“'+row.name+'”调用配置？','移除调用配置',{confirmButtonText:'移除',cancelButtonText:'取消'})}
+  try {await ElMessageBox.confirm('移除“'+row.modelName+'”的模型登记？','移除模型登记',{confirmButtonText:'移除',cancelButtonText:'取消'})}
   catch{return}
   removing.value=true;failure.value=''
   try{

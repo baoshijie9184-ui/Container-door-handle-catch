@@ -30,9 +30,11 @@ ORIGINAL_IMAGE_SUFFIX = "/Original/images/"
 PREVIEW_MAX_BYTES = 10 * 1024 * 1024
 
 
-def start_image_preview(token, detectors, port=9087):
+def start_image_preview(token, detectors, port=9087, revisions=None):
     from PIL import Image
 
+    inventory = [{"modelId": model_id, "revision": revisions[model_id][:16]}
+                 for model_id in detectors if revisions and model_id in revisions]
     slots = threading.BoundedSemaphore(2)
     authorization = f"Bearer {token}".encode("utf-8")
 
@@ -52,6 +54,13 @@ def start_image_preview(token, detectors, port=9087):
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
+
+        def do_GET(self):
+            if not hmac.compare_digest(self.headers.get("Authorization", "").encode("utf-8"), authorization):
+                return self.respond(403, {})
+            if self.path != "/models":
+                return self.respond(404, {})
+            return self.respond(200, inventory)
 
         def do_POST(self):
             if not hmac.compare_digest(self.headers.get("Authorization", "").encode("utf-8"), authorization):
@@ -575,6 +584,7 @@ def run_worker() -> None:
     from worker_health import write_health
     write_health(False)
     expected_model_id = None
+    revisions = {}
     if os.getenv("DETECTION_ENGINE", "deim") in {"onnx", "pth"}:
         if os.getenv("DETECTION_ENGINE") == "pth":
             from pth_detection_engine import ensure_model_loaded
@@ -583,7 +593,7 @@ def run_worker() -> None:
         expected_model_id = int(os.environ["DETECTION_MODEL_ID"])
         if expected_model_id <= 0:
             raise ValueError("DETECTION_MODEL_ID must identify the deployed model")
-        ensure_model_loaded()
+        revisions[expected_model_id] = ensure_model_loaded().sha256
     secondary_id = os.getenv("DETECTION_SECONDARY_MODEL_ID")
     secondary = None
     if secondary_id:
@@ -592,7 +602,8 @@ def run_worker() -> None:
         if os.getenv("DETECTION_ENGINE") != "pth" or secondary_id <= 0 or secondary_id == expected_model_id:
             raise ValueError("The secondary PTH model requires a distinct positive model ID")
         secondary = PthDetectionEngine(os.environ["DETECTION_SECONDARY_MODEL_MANIFEST"])
-        if secondary.sha256 == ensure_model_loaded().sha256:
+        revisions[secondary_id] = secondary.sha256
+        if secondary.sha256 == revisions[expected_model_id]:
             raise ValueError("The two deployed checkpoints must be distinct")
     inference_lock = threading.Lock()
 
@@ -694,7 +705,7 @@ def run_worker() -> None:
     preview = None
     try:
         if token := os.getenv("DETECTION_PREVIEW_TOKEN"):
-            preview = start_image_preview(token, detectors)
+            preview = start_image_preview(token, detectors, revisions=revisions)
         while not stopped.is_set():
             message = consumer.poll(1.0)
             heartbeat()

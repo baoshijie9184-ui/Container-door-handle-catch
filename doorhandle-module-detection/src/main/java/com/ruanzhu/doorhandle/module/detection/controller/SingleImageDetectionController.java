@@ -43,8 +43,7 @@ public class SingleImageDetectionController {
             @RequestParam(required = false) java.math.BigDecimal threshold,
             @RequestParam(required = false) String callConfigId) throws IOException {
         var call = calls.invocation(callConfigId, modelId, threshold, null, null);
-        var result = previewService.detect(request.getInputStream(), request.getContentLengthLong(),
-                call.modelId(), call.threshold().doubleValue());
+        var result = previewService.detect(request.getInputStream(), request.getContentLengthLong(), call);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(Result.success(result));
     }
 

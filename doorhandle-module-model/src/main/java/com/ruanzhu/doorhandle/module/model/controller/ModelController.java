@@ -34,7 +34,7 @@ public class ModelController {
     @GetMapping("/single-test-models")
     @PreAuthorize("hasAnyRole('SUPERVISOR','INSPECTOR','ADMIN')")
     public Result<List<TestModel>> singleTestModels() {
-        var models = calls.deployed().stream()
+        var models = calls.list().stream().filter(m -> m.available())
                 .map(m -> new TestModel(m.modelId(), m.modelName(), m.version()))
                 .toList();
         return Result.success(models);

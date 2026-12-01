@@ -21,7 +21,7 @@
       <router-link to="/home">返回工作台</router-link>
     </div>
     <DetectionCallFields v-if="!uploadsOnly && rows.some(row=>Number(row.mine) && row.modelStatus==='READY' && row.flow!=='RECHECK_REQUIRED')"
-      v-model="callSelection" fallback="沿用工单的检测参数" :disabled="busy" />
+      v-model="callSelection" fallback="沿用工单模型" :disabled="busy" />
     <section class="board-panel" :aria-label="uploadsOnly ? '上传记录' : '任务列表'">
       <div v-if="uploadsOnly" class="upload-navigation">
         <nav class="upload-scopes" aria-label="上传记录范围">
@@ -381,8 +381,8 @@ async function start(row){
   busy.value=true
   const origin=route.fullPath
   try {
-    const {modelId, threshold, callConfigId} = row.modelStatus==='READY' && callSelection.value || {}
-    data(await api.post(url+'/'+row.taskId+'/start',null,{params:{version:row.assignmentVersion,modelId,threshold,callConfigId}}))
+    const {modelId, threshold} = row.modelStatus==='READY' && callSelection.value || {}
+    data(await api.post(url+'/'+row.taskId+'/start',null,{params:{version:row.assignmentVersion,modelId,threshold}}))
     if(route.fullPath!==origin)return
     ElMessage.success('模型检测已提交')
     if(inbox.value)await router.push({path:'/inspection/tasks',query:{inbox:'0',assignedTaskId:row.taskId}})

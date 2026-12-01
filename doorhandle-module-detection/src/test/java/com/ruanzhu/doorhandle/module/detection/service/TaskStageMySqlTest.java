@@ -60,29 +60,54 @@ class TaskStageMySqlTest {
  }
  @AfterAll static void close(){if(context!=null)context.close();}
  private DetectionTask task(){var t=new DetectionTask();t.setTaskId("stage_"+UUID.randomUUID().toString().replace("-",""));t.setTaskType("BATCH");t.setStatus("UPLOADED");t.setCreatedBy("stage-owner");t.setTotalImages(2);t.setProcessedImages(0);t.setCreatedAt(LocalDateTime.now());t.setUpdatedAt(t.getCreatedAt());mapper.insert(t);return t;}
- @Test void savedModelCallsPinPublishedVersionAndInferenceThreshold() {
-  var actors=mock(BusinessUserDirectory.class);
-  var actor=new BusinessUserDirectory.Identity(19L,"SUP-001",true);
+ @Test void modelRegistrationFollowsWorkerMappingAndThresholdBelongsToEachCall() {
+  var actors = mock(BusinessUserDirectory.class);
+  var actor = new BusinessUserDirectory.Identity(19L, "SUP-001", true);
   when(actors.authenticated()).thenReturn(actor);
-  when(actors.lockCurrent(19L,"SUP-001")).thenReturn(actor);
-  var identity=new com.ruanzhu.doorhandle.module.model.service.ModelMutationIdentity(actors);
-  var calls=new com.ruanzhu.doorhandle.module.model.service.DetectionModelCalls(
-      db,actors,identity,context.getBeanProvider(OperationsAuditApi.class),930731,null);
+  when(actors.lockCurrent(19L, "SUP-001")).thenReturn(actor);
+  var identity = org.mockito.Mockito.spy(new com.ruanzhu.doorhandle.module.model.service.ModelMutationIdentity(actors));
+  org.mockito.Mockito.doReturn("register-731").when(identity).requestId();
+  var worker = mock(com.ruanzhu.doorhandle.module.model.service.DetectionWorkerModels.class);
+  var loaded = new java.util.LinkedHashMap<Integer,String>();
+  when(worker.loaded()).thenReturn(loaded);
+  var calls = new com.ruanzhu.doorhandle.module.model.service.DetectionModelCalls(
+      db, actors, identity, context.getBeanProvider(OperationsAuditApi.class), worker);
   tx.executeWithoutResult(status -> {
-   db.update("INSERT INTO model_management(model_id,model_name,model_path,version,status) VALUES(930731,'Capture engine','registered.pth','v1','PUBLISHED')");
-   var threshold=new java.math.BigDecimal("0.7315");
-   var input=new com.ruanzhu.doorhandle.module.model.service.DetectionModelCalls.Input("细部复核",930731,"v1",threshold);
-   var config=calls.create(input);
-   assertThat(calls.list()).contains(config);
-   var call=calls.invocation(config.id(),930731,threshold,null,null);
-   assertThat(call.modelId()).isEqualTo(930731);
-   assertThat(call.threshold()).isEqualByComparingTo(threshold);
-   assertThatThrownBy(()->calls.invocation(config.id(),930731,java.math.BigDecimal.ZERO,null,null)).hasMessageContaining("不一致");
-   assertThatThrownBy(()->calls.create(input)).hasMessageContaining("名称已存在");
-   db.update("UPDATE model_management SET version='v2' WHERE model_id=930731");
-   assertThatThrownBy(()->calls.resolve(config.id())).hasMessageContaining("不可用");
-   calls.remove(UUID.fromString(config.id()));
-   assertThat(calls.list()).noneMatch(c->c.id().equals(config.id()));
+   int id = 930731;
+   var input = new com.ruanzhu.doorhandle.module.model.service.DetectionModelCalls.Input(
+       java.math.BigDecimal.valueOf(id), "细部复核");
+   var registered = calls.create(input);
+   assertThat(registered.available()).isFalse();
+   assertThat(calls.create(input)).isEqualTo(registered);
+   assertThat(calls.list()).contains(registered);
+   assertThatThrownBy(() -> calls.invocation(null,id,null,null,null)).hasMessageContaining("尚未映射");
+   org.mockito.Mockito.doReturn("another-command").when(identity).requestId();
+   assertThatThrownBy(() -> calls.create(input)).hasMessageContaining("编号已存在");
+   loaded.put(id,"abcdef0123456789");
+   assertThat(calls.list()).filteredOn(row -> row.modelId()==id).singleElement()
+       .satisfies(row -> { assertThat(row.modelName()).isEqualTo("细部复核"); assertThat(row.available()).isTrue(); });
+   var threshold = new java.math.BigDecimal("0.7315");
+   for (var value : java.util.List.of(threshold, java.math.BigDecimal.ZERO, java.math.BigDecimal.ONE)) {
+    var single = calls.invocation(null,id,value,null,null);
+    var folder = calls.invocation(null,null,null,id,value);
+    assertThat(single).isEqualTo(folder);
+    assertThat(single.threshold()).isEqualByComparingTo(value);
+    assertThat(single.version()).isEqualTo(loaded.get(id));
+   }
+   assertThat(calls.invocation(registered.id(),id,null,null,null).threshold()).isEqualByComparingTo("0.5");
+   assertThatThrownBy(() -> calls.invocation(registered.id(),id+1,null,null,null)).hasMessageContaining("不一致");
+   assertThatThrownBy(() -> calls.invocation(null,id,new java.math.BigDecimal("1.01"),null,null)).hasMessageContaining("阈值");
+   assertThatThrownBy(() -> calls.remove(UUID.fromString(registered.id()))).hasMessageContaining("解除模型映射");
+   loaded.put(id,"fedcba9876543210");
+   assertThat(calls.invocation(null,id,null,null,null).version()).isEqualTo(loaded.get(id));
+   loaded.clear();
+   var linked = task();
+   db.update("UPDATE detection_task SET model_id=? WHERE task_id=?", id,linked.getTaskId());
+   assertThatThrownBy(() -> calls.remove(UUID.fromString(registered.id()))).hasMessageContaining("引用");
+   db.update("DELETE FROM detection_task WHERE task_id=?",linked.getTaskId());
+   calls.remove(UUID.fromString(registered.id()));
+   assertThat(calls.list()).noneMatch(row -> row.modelId()==id);
+   assertThat(db.queryForObject("SELECT COUNT(*) FROM model_management WHERE model_id=?",Integer.class,id)).isZero();
    status.setRollbackOnly();
   });
  }
