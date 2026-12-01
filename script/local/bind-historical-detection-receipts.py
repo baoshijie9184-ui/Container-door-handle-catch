@@ -24,7 +24,7 @@ def db(schema, sql):
 
 
 def quote(value):
-    return "BINARY CONVERT(UNHEX('"+str(value).encode().hex()+"') USING utf8mb4)"
+    return "CONVERT(UNHEX('"+str(value).encode().hex()+"') USING utf8mb4) COLLATE utf8mb4_bin"
 
 
 def archive_rows(schema):
