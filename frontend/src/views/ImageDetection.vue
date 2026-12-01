@@ -6,7 +6,10 @@
       <div>
         <h1 class="page-hero-title">{{ workspacePresentation.title }}</h1>
       </div>
-      <router-link v-if="activeTab === 'history'" class="upload-route" to="/upload"><AppIcon name="Upload" :size="16" />批量上传图片</router-link>
+      <template #actions>
+        <router-link v-if="activeTab === 'workspace' && folderInferenceRoute" class="upload-route" :to="folderInferenceRoute"><AppIcon name="FolderOpened" :size="16" />图片文件夹推理</router-link>
+        <router-link v-else-if="activeTab === 'history'" class="upload-route" to="/upload"><AppIcon name="Upload" :size="16" />批量上传图片</router-link>
+      </template>
     </PageHero>
 
     <el-tabs v-model="activeTab" class="workspace-tabs" :class="{'single-test-tabs':activeTab === 'workspace'}" @tab-change="handleTabChange">
@@ -396,6 +399,7 @@ import DetectionHistoryCard from '@/components/DetectionHistoryCard.vue'
 import { useUserStore } from '../stores/user'
 import { beijingDateTime as formatBusinessTime } from '../utils/beijingTime'
 import { detectionPresentation } from '../utils/pagePresentation'
+import { folderInferenceLocation } from '../utils/workspaceActions'
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -430,6 +434,11 @@ import '@/assets/task-trace-dialog.css'
 const props=defineProps({boardRequest:Object})
 const emit=defineEmits(['dismiss'])
 const userStore = useUserStore()
+const folderInferenceRoute = computed(() => {
+  if (userStore.role === 'SUPERVISOR') return folderInferenceLocation(true)
+  if (userStore.identity?.employeeType === 'DETECTION') return folderInferenceLocation(false)
+  return null
+})
 const singleMode = ref('compare')
 const comparisonBusy = ref(false)
 const comparisonScope = computed(() => JSON.stringify([userStore.identity?.userId, userStore.username, userStore.role, userStore.isAuthenticated]))

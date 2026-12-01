@@ -19,7 +19,7 @@
       </template>
       <template v-else>
         <router-link v-if="row.myDetectionTaskId && ['READY','FAILED'].includes(row.myDetectionStatus)" class="next-action"
-          :to="{ path: '/inspection/tasks', query: { assignedTaskId: row.myDetectionTaskId } }">去完成检测任务</router-link>
+          :to="{ path: '/inspection/tasks', query: { assignedTaskId: row.myDetectionTaskId } }">前往图片文件夹推理</router-link>
         <router-link v-else-if="row.myDetectionTaskId && row.myDetectionStatus !== 'CANCELLED'" :to="assignedTrace(row.myDetectionTaskId)">
           {{ ['COMPLETED','PARTIAL_FAILED'].includes(row.myDetectionStatus) ? '查看检测结果' : '查看检测进度' }}
         </router-link>
@@ -28,7 +28,7 @@
     </template>
     <template v-else>
       <el-button v-if="Number(row.mine) && row.flow !== 'RECHECK_REQUIRED' && ['READY','FAILED'].includes(row.modelStatus)" size="small" type="primary" :disabled="busy" @click="emit('start', row)">
-        {{ row.modelStatus === 'FAILED' ? '重试模型检测' : '启动模型检测' }}
+        {{ row.modelStatus === 'FAILED' ? '重试图片文件夹推理' : '开始图片文件夹推理' }}
       </el-button>
       <el-button v-if="supervisor && row.taskType === 'OSS_FOLDER' && row.phase === 'READY'" size="small" @click="emit('assign', row)">改派检测</el-button>
       <template v-if="canReview(row)">

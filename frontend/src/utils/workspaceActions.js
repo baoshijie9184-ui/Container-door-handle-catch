@@ -7,8 +7,8 @@ export const productionDispatch = {
 
 // The visible navigation groups are the source of pages for the current account.
 const keywords = {
-  '/inspection/tasks': '任务总表 我的任务 接单 派发检测 质检任务 OSS 文件夹 进度',
-  '/inspection/tasks/detection': '任务总表 派发检测 模型检测 进度 改派检测',
+  '/inspection/tasks': '任务总表 我的任务 接单 派发检测 质检任务 OSS 图片文件夹推理 进度',
+  '/inspection/tasks/detection': '任务总表 派发检测 模型检测 图片文件夹推理 进度 改派检测',
   '/operations/collection-dispatch': '图片采集 采集派发任务',
   '/inspection/uploads/dispatch': '派发检测 批次审批 批准使用',
   '/inspection/tasks/verification': '任务总表 校验任务列表 质检任务 复核 分派校验 派发校验 核对模型结果',
@@ -38,14 +38,19 @@ const actions = {
   budgets: { label:'分配员工额度', keywords:'分配额度 员工限额 设置预算 分配限额', icon:'DataAnalysis', path:'/agent/model-quotas' },
   approve: { label:'审批质检报告', keywords:'审批报告 审核报告 待审批', icon:'DocumentChecked', path:'/quality/reports', query:{status:'SUBMITTED',awaitingMyApproval:'1'} }
 }
+export function folderInferenceLocation(supervisor) {
+  return supervisor
+    ? { path: '/inspection/tasks/detection' }
+    : { path: '/inspection/tasks', query: { inbox: '1', kind: 'detection' } }
+}
+
 export function inspectionActions(supervisor) {
   const upload = { key:'upload', label:'上传图片', icon:'Upload', path:'/upload' }
   const records = supervisor
     ? { key:'records', ...productionDispatch.detection }
     : { key:'records', label:'上传记录', icon:'FolderOpened', path:'/inspection/uploads/mine' }
   const detection = { key:'detection', label:supervisor ? '跟进检测' : '待我检测', icon:'Tickets',
-    path:supervisor ? '/inspection/tasks/detection' : '/inspection/tasks',
-    query:supervisor ? undefined : {inbox:'1',kind:'detection'} }
+    ...folderInferenceLocation(supervisor) }
   const verification = supervisor
     ? { key:'verification', ...productionDispatch.verification }
     : { key:'verification', label:'待我校验', icon:'CircleCheck', path:'/inspection/tasks', query:{inbox:'1',kind:'verification'} }

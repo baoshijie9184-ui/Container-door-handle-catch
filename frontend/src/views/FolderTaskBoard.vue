@@ -99,7 +99,7 @@
               <small class="batch-rejection">退回原因 {{ row.uploadApprovalReason }}</small>
             </el-tooltip>
           </template></el-table-column>
-          <el-table-column v-if="!uploadsOnly" label="模型检测" min-width="148"><template #default="{row}">
+          <el-table-column v-if="!uploadsOnly" :label="inboxKind==='detection' || taskList==='detection' ? '图片文件夹推理' : '模型检测'" min-width="148"><template #default="{row}">
             <TaskBoardStage :row="row" />
           </template></el-table-column>
           <el-table-column v-if="!uploadsOnly && taskList!=='detection'" label="人工校验" min-width="145"><template #default="{row}">
@@ -128,7 +128,7 @@
                 <div v-if="row.uploadApprovalStatus === 'REJECTED' && row.uploadApprovalReason"><dt>退回原因</dt><dd>{{ row.uploadApprovalReason }}</dd></div>
               </template>
               <template v-else>
-                <div><dt>模型检测</dt><dd><TaskBoardStage :row="row" /></dd></div>
+                <div><dt>{{ row.taskType === 'OSS_FOLDER' ? '图片文件夹推理' : '模型检测' }}</dt><dd><TaskBoardStage :row="row" /></dd></div>
                 <div v-if="taskList!=='detection'"><dt>人工校验</dt><dd><TaskBoardStage :row="row" verification /></dd></div>
               </template>
             </dl>
@@ -226,7 +226,7 @@ const emptyMessage=computed(()=>{
   if(reviewingUploads.value)return '没有符合条件的待审批批次。'
   if(awaitingDispatch.value)return '没有符合条件的可使用批次。'
   if(inbox.value && !keyword.value && !phase.value) {
-    return { detection:'当前没有待你启动或重试的检测。', verification:'当前没有分派给你的待校验结果。' }[inboxKind.value] || '当前没有待你处理的任务。'
+    return { detection:'当前没有待你处理的图片文件夹推理任务。', verification:'当前没有分派给你的待校验结果。' }[inboxKind.value] || '当前没有待你处理的任务。'
   }
   if(uploadsOnly.value && uploadScope.value==='mine' && !keyword.value && !phase.value)return '你还没有上传记录。'
   return uploadsOnly.value ? '没有符合条件的上传记录。' : '当前筛选下没有任务。'
@@ -384,7 +384,7 @@ async function start(row){
     const {modelId, threshold} = row.modelStatus==='READY' && callSelection.value || {}
     data(await api.post(url+'/'+row.taskId+'/start',null,{params:{version:row.assignmentVersion,modelId,threshold}}))
     if(route.fullPath!==origin)return
-    ElMessage.success('模型检测已提交')
+    ElMessage.success('图片文件夹推理任务已提交')
     if(inbox.value)await router.push({path:'/inspection/tasks',query:{inbox:'0',assignedTaskId:row.taskId}})
     else await load()
   }
