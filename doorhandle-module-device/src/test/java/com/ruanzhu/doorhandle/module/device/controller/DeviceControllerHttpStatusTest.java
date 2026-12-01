@@ -30,6 +30,12 @@ class DeviceControllerHttpStatusTest {
             put("/api/devices/1").contentType(MediaType.APPLICATION_JSON).content("{}"),delete("/api/devices/1"),delete("/api/devices/1/employee"),
             post("/api/devices/device-one/heartbeat").contentType(MediaType.APPLICATION_JSON).content("{}"));}
     @ParameterizedTest @ValueSource(booleans={true,false})
+    void missingHeartbeatDeviceReturnsNotFound(boolean enabled) throws Exception {
+        http(enabled,new BusinessException(404,"采集设备不存在"))
+                .perform(post("/api/devices/DEV-0001/heartbeat").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value(404));
+    }
+    @ParameterizedTest @ValueSource(booleans={true,false})
     void unsupportedHardwareReportsBadRequestInBothModes(boolean enabled) throws Exception {
         var http = http(enabled, new BusinessException(400, "只能登记图像采集设备"));
         for (var write : List.of(post("/api/devices"), put("/api/devices/1"))) {

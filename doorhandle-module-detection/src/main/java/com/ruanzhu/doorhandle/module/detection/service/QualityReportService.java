@@ -279,8 +279,14 @@ public class QualityReportService {
             servlet.getResponse().setHeader("X-Resource-Version",receipt.resourceVersion());
         }
     }
+    // Imported reports retain their published identifiers. Reads still check the owner and source task below.
+    static boolean readableReportId(String id) {
+        return id != null && id.length() <= 64 && (id.matches("qr-[a-f0-9-]{36}") ||
+                id.matches("qr-(?:seed[0-9]+|mi-[0-9]+)-[0-9]+|RPT-DET_(?:SUP_[0-9]{8}_[0-9]+|FOLDER_S[0-9]+_ST[0-9]+_CHECKED)"));
+    }
+
     private Row authorized(Identity actor,String id,boolean lock) {
-        if(id==null||!id.matches("qr-[a-f0-9-]{36}"))fail(404,"报告不存在或无访问权限");
+        if (!readableReportId(id) || (lock && !id.matches("qr-[a-f0-9-]{36}"))) fail(404,"报告不存在或无访问权限");
         var row=reports.get(id,lock);
         if(row==null||(row.ownerUserId()!=actor.userId()&&(!actor.supervisor()||"DRAFT".equals(row.status()))))fail(404,"报告不存在或无访问权限");
         reportTask(actor,row,lock);return row;

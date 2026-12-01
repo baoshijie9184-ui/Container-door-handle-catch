@@ -6,6 +6,13 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ReportDirectoryNumberTest {
+    @Test void importedReportNumbersAreRecognizedForHistoricalDetail() {
+        for (String id : java.util.List.of("qr-seed2611-015", "qr-mi-2-1", "RPT-DET_SUP_20261126_05", "RPT-DET_FOLDER_S1_ST5_CHECKED"))
+            assertTrue(QualityReportService.readableReportId(id));
+        for (String id : java.util.List.of("RPT-DET_FOLDER", "qr-mi-2-1/next", "EMP-0001", "not-a-report"))
+            assertFalse(QualityReportService.readableReportId(id));
+    }
+
     @Test void directoryMigrationCanVerifyTheOriginalReportOnlyForTheUnchangedTask() throws Exception {
         var json = new ObjectMapper();
         var device = json.readTree("""

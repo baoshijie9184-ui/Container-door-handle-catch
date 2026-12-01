@@ -178,6 +178,7 @@ public class DeviceController {
         } catch (org.springframework.security.access.AccessDeniedException denied) {
             throw denied;
         } catch (Exception e) {
+            if (e instanceof BusinessException failure && Integer.valueOf(404).equals(failure.getCode())) throw failure;
             if(mutationProtectionEnabled)throw originalFailure(e);
             return Result.error("设备心跳失败: " + e.getMessage());
         }
