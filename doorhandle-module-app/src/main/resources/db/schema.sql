@@ -333,16 +333,16 @@ INSERT INTO `employee` (
 SELECT seed.id, seed.name, seed.employee_number, seed.contact, seed.department, seed.employee_type,
        seed.gender, seed.id_card, seed.hire_date, seed.status
 FROM (
-    SELECT 1 AS id, '张三' AS name, 'EMP-0001' AS employee_number, '13800138001' AS contact, '检测部一组' AS department, 'DETECTION' AS employee_type, '男' AS gender, '110101199001011234' AS id_card, '2024-01-15' AS hire_date, 'ACTIVE' AS status
-    UNION ALL SELECT 2, '李四', 'EMP-0002', '13800138002', '采集部一组', 'COLLECTION', '男', '110101199102022345', '2024-02-20', 'ACTIVE'
-    UNION ALL SELECT 3, '王五', 'EMP-0003', '13800138003', '维修部', 'MAINTENANCE', '男', '110101199203033456', '2024-03-10', 'ACTIVE'
-    UNION ALL SELECT 4, '赵六', 'EMP-0004', '13800138004', '检测部二组', 'DETECTION', '女', '110101199304044567', '2024-01-05', 'ACTIVE'
-    UNION ALL SELECT 5, '钱七', 'EMP-0005', '13800138005', '采集部二组', 'COLLECTION', '女', '110101199405055678', '2023-12-20', 'RESIGNED'
-    UNION ALL SELECT 6, '孙八', 'EMP-0006', '13800138006', '维修部', 'MAINTENANCE', '男', '110101199506066789', '2024-02-01', 'ACTIVE'
-    UNION ALL SELECT 7, '周九', 'EMP-0007', '13800138007', '检测部一组', 'DETECTION', '男', '110101199607077890', '2024-04-01', 'VACATION'
-    UNION ALL SELECT 8, '吴十', 'EMP-0008', '13800138008', '采集部一组', 'COLLECTION', '女', '110101199708088901', '2024-04-18', 'ACTIVE'
-    UNION ALL SELECT 9, '郑十一', 'EMP-0009', '13800138009', '检测部二组', 'DETECTION', '男', '110101199809099012', '2024-05-12', 'ACTIVE'
-    UNION ALL SELECT 10, '冯十二', 'EMP-0010', '13800138010', '维修部', 'MAINTENANCE', '女', '110101199910100123', '2024-05-20', 'ACTIVE'
+    SELECT 1 AS id, '张三' AS name, 'DET-001' AS employee_number, '13800138001' AS contact, '检测部一组' AS department, 'DETECTION' AS employee_type, '男' AS gender, '110101199001011234' AS id_card, '2024-01-15' AS hire_date, 'ACTIVE' AS status
+    UNION ALL SELECT 2, '李四', 'COL-002', '13800138002', '采集部一组', 'COLLECTION', '男', '110101199102022345', '2024-02-20', 'ACTIVE'
+    UNION ALL SELECT 3, '王五', 'MNT-003', '13800138003', '维修部', 'MAINTENANCE', '男', '110101199203033456', '2024-03-10', 'ACTIVE'
+    UNION ALL SELECT 4, '赵六', 'DET-004', '13800138004', '检测部二组', 'DETECTION', '女', '110101199304044567', '2024-01-05', 'ACTIVE'
+    UNION ALL SELECT 5, '钱七', 'COL-005', '13800138005', '采集部二组', 'COLLECTION', '女', '110101199405055678', '2023-12-20', 'RESIGNED'
+    UNION ALL SELECT 6, '孙八', 'MNT-006', '13800138006', '维修部', 'MAINTENANCE', '男', '110101199506066789', '2024-02-01', 'ACTIVE'
+    UNION ALL SELECT 7, '周九', 'DET-007', '13800138007', '检测部一组', 'DETECTION', '男', '110101199607077890', '2024-04-01', 'VACATION'
+    UNION ALL SELECT 8, '吴十', 'COL-008', '13800138008', '采集部一组', 'COLLECTION', '女', '110101199708088901', '2024-04-18', 'ACTIVE'
+    UNION ALL SELECT 9, '郑十一', 'DET-009', '13800138009', '检测部二组', 'DETECTION', '男', '110101199809099012', '2024-05-12', 'ACTIVE'
+    UNION ALL SELECT 10, '冯十二', 'MNT-010', '13800138010', '维修部', 'MAINTENANCE', '女', '110101199910100123', '2024-05-20', 'ACTIVE'
 ) AS seed
 WHERE NOT EXISTS (SELECT 1 FROM `employee` LIMIT 1);
 
@@ -479,51 +479,51 @@ SELECT seed.id, seed.device_id, seed.device_code, seed.device_type, seed.model_n
        seed.start_time, seed.end_time, seed.status, seed.remarks
 FROM (
     SELECT 1 AS id, 1 AS device_id, 'DEV-0001' AS device_code, 'DETECTION' AS device_type, 'Model-D400' AS model_name, 'SN-DET-0001' AS serial_number,
-           1 AS employee_id, '张三' AS employee_name, 'EMP-0001' AS employee_number, '13800138001' AS contact,
+           1 AS employee_id, '张三' AS employee_name, 'DET-001' AS employee_number, '13800138001' AS contact,
            '2025-06-18 08:00:00' AS start_time, '2025-06-18 17:30:00' AS end_time, 'RETURNED' AS status, '检测任务 A 班次' AS remarks
     UNION ALL
     SELECT 2, 2, 'DEV-0002', 'IMAGE_CAPTURE', 'Model-C300', 'SN-CAP-0002',
-           2, '李四', 'EMP-0002', '13800138002',
+           2, '李四', 'COL-002', '13800138002',
            '2025-06-18 08:30:00', '2025-06-18 18:00:00', 'RETURNED', '采集任务 A 班次'
     UNION ALL
     SELECT 3, 3, 'DEV-0003', 'DETECTION', 'Model-D420', 'SN-DET-0003',
-           3, '王五', 'EMP-0003', '13800138003',
+           3, '王五', 'MNT-003', '13800138003',
            '2025-06-19 09:00:00', '2025-06-19 12:00:00', 'RETURNED', '维护巡检'
     UNION ALL
     SELECT 4, 5, 'DEV-0005', 'DETECTION', 'Model-D450', 'SN-DET-0005',
-           4, '赵六', 'EMP-0004', '13800138004',
+           4, '赵六', 'DET-004', '13800138004',
            '2025-06-20 08:10:00', '2025-06-20 17:40:00', 'RETURNED', '检测任务 B 班次'
     UNION ALL
     SELECT 5, 7, 'DEV-0007', 'IMAGE_CAPTURE', 'Model-C360', 'SN-CAP-0007',
-           8, '吴十', 'EMP-0008', '13800138008',
+           8, '吴十', 'COL-008', '13800138008',
            '2025-06-20 09:20:00', '2025-06-20 18:10:00', 'RETURNED', '采集任务 B 班次'
     UNION ALL
     SELECT 6, 8, 'DEV-0008', 'DETECTION', 'Model-D460', 'SN-DET-0008',
-           9, '郑十一', 'EMP-0009', '13800138009',
+           9, '郑十一', 'DET-009', '13800138009',
            '2025-06-21 08:00:00', '2025-06-21 17:00:00', 'RETURNED', '检测任务 C 班次'
     UNION ALL
     SELECT 7, 9, 'DEV-0009', 'DETECTION', 'Model-D470', 'SN-DET-0009',
-           10, '冯十二', 'EMP-0010', '13800138010',
+           10, '冯十二', 'MNT-010', '13800138010',
            '2025-06-21 13:00:00', '2025-06-21 16:20:00', 'RETURNED', '维护校准'
     UNION ALL
     SELECT 8, 1, 'DEV-0001', 'DETECTION', 'Model-D400', 'SN-DET-0001',
-           1, '张三', 'EMP-0001', '13800138001',
+           1, '张三', 'DET-001', '13800138001',
            '2025-06-22 08:05:00', NULL, 'IN_USE', '当前检测任务'
     UNION ALL
     SELECT 9, 2, 'DEV-0002', 'IMAGE_CAPTURE', 'Model-C300', 'SN-CAP-0002',
-           2, '李四', 'EMP-0002', '13800138002',
+           2, '李四', 'COL-002', '13800138002',
            '2025-06-22 08:20:00', NULL, 'IN_USE', '当前采集任务'
     UNION ALL
     SELECT 10, 3, 'DEV-0003', 'DETECTION', 'Model-D420', 'SN-DET-0003',
-           3, '王五', 'EMP-0003', '13800138003',
+           3, '王五', 'MNT-003', '13800138003',
            '2025-06-22 09:15:00', NULL, 'IN_USE', '当前维护任务'
     UNION ALL
     SELECT 11, 5, 'DEV-0005', 'DETECTION', 'Model-D450', 'SN-DET-0005',
-           4, '赵六', 'EMP-0004', '13800138004',
+           4, '赵六', 'DET-004', '13800138004',
            '2025-06-23 08:00:00', NULL, 'IN_USE', '复检任务'
     UNION ALL
     SELECT 12, 7, 'DEV-0007', 'IMAGE_CAPTURE', 'Model-C360', 'SN-CAP-0007',
-           8, '吴十', 'EMP-0008', '13800138008',
+           8, '吴十', 'COL-008', '13800138008',
            '2025-06-23 09:00:00', NULL, 'IN_USE', '补采任务'
 ) AS seed
 WHERE NOT EXISTS (SELECT 1 FROM `device_usage_record` LIMIT 1);

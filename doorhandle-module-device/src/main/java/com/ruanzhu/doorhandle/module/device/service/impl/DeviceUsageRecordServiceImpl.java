@@ -340,6 +340,13 @@ public class DeviceUsageRecordServiceImpl extends ServiceImpl<DeviceUsageRecordM
             if (employee == null)
                 throw new BusinessException(400, "关联员工不存在，请重新选择");
         }
+        if (employee != null) {
+            record.setEmployeeNumber(employee.getEmployeeNumber());
+        } else if (existing != null) {
+            record.setEmployeeNumber(existing.getEmployeeNumber());
+        } else if (StringUtils.hasText(record.getEmployeeNumber())) {
+            throw new BusinessException(400, "请从人员名录选择领用人");
+        }
         Device.requireCaptureType(record.getDeviceType());
         Long deviceId = record.getDeviceId();
         if (deviceId != null && (existing == null || !deviceId.equals(existing.getDeviceId()))) {

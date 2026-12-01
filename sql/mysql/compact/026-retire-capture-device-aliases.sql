@@ -9,7 +9,7 @@ BEGIN
        AND NEW.namespace=OLD.namespace AND NEW.owner_id=OLD.owner_id AND BINARY NEW.scope_key=BINARY OLD.scope_key
        AND BINARY NEW.current_ref=BINARY OLD.current_ref AND NEW.created_at<=>OLD.created_at
        AND COALESCE(JSON_CONTAINS_PATH(OLD.payload_json,'one','$.legacyDeviceCode'),0)=1
-       AND NEW.payload_json <=> JSON_REMOVE(OLD.payload_json,'$.legacyDeviceCode')
+       AND CAST(NEW.payload_json AS JSON) <=> JSON_REMOVE(OLD.payload_json,'$.legacyDeviceCode')
   ) THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Capture device numbers must be retained';
   END IF;
   IF OLD.namespace='CAPTURE_DEVICE_SEQUENCE' AND
@@ -75,6 +75,13 @@ BEGIN
     WHERE r.namespace='FIELD_DISPATCH_TASK' AND JSON_TYPE(r.payload_json->'$.deviceCode')='STRING'
       AND NOT(BINARY(r.payload_json->>'$.deviceCode') <=> BINARY COALESCE(n.current_ref,m.cam));
 
+  -- A report signs the entire task, including its version. Keep its pre-migration verification evidence.
+  INSERT INTO runtime_state(namespace,owner_id,scope_key,payload_json)
+    SELECT 'REPORT_CAPTURE_RENUMBER',0,t.task_id,JSON_OBJECT(
+      'before',JSON_OBJECT('version',t.version,'deviceName',t.device_name),
+      'after',JSON_OBJECT('version',t.version+1,'deviceName',m.cam))
+    FROM detection_task t LEFT JOIN compact_camera_names m ON m.name=BINARY t.device_name
+    WHERE NOT(BINARY t.device_name <=> BINARY m.cam) AND EXISTS(SELECT 1 FROM quality_report q WHERE q.task_id=t.task_id);
   UPDATE detection_task t LEFT JOIN compact_camera_names m ON m.name=BINARY t.device_name
     SET t.device_name=m.cam,t.version=t.version+1,t.updated_at=t.updated_at
     WHERE NOT(BINARY t.device_name <=> BINARY m.cam);
@@ -105,7 +112,7 @@ BEGIN
   END WHILE;
   UPDATE runtime_state r JOIN compact_camera_metadata u ON BINARY r.scope_key=BINARY u.task_key
     SET r.payload_json=u.doc,r.revision=r.revision+1,r.updated_at=r.updated_at
-    WHERE r.namespace='DETECTION_UPLOAD_METADATA' AND r.owner_id=0 AND NOT(r.payload_json <=> u.doc);
+    WHERE r.namespace='DETECTION_UPLOAD_METADATA' AND r.owner_id=0 AND NOT(CAST(r.payload_json AS JSON) <=> u.doc);
 
   UPDATE runtime_state SET payload_json=JSON_REMOVE(payload_json,'$.legacyDeviceCode'),updated_at=updated_at
     WHERE namespace='CAPTURE_DEVICE_NUMBER' AND JSON_CONTAINS_PATH(payload_json,'one','$.legacyDeviceCode');

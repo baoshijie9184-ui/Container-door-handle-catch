@@ -6,6 +6,8 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 from threading import local
 
+from personnel_numbers import PersonnelNumbers
+
 import oss2
 from kafka_detection_worker import create_oss_bucket
 from kafka_settings import KafkaWorkerSettings
@@ -56,7 +58,9 @@ def headers(source):
     return {k: v for k, v in source.items() if k.lower() in keep or k.lower().startswith('x-oss-meta-')}
 
 
-def make_plan(numbers, pool):
+def make_plan(directory, pool):
+    numbers = directory["cameras"]
+    staff = PersonnelNumbers(directory["employees"])
     entries = [o for prefix in ('CDHC/', 'detection/') for o in oss2.ObjectIterator(bucket(), prefix=prefix)
                if metadata_key(o.key)]
 
@@ -66,7 +70,7 @@ def make_plan(numbers, pool):
         obj = content(entry.key, entry.etag)
         before = obj.read()
         doc = json.loads(before)
-        after = normalize(doc, numbers)
+        after = staff.fields(normalize(doc, numbers))
         if after == doc:
             return None
         encoded = json.dumps(after, ensure_ascii=False, separators=(',', ':')).encode()

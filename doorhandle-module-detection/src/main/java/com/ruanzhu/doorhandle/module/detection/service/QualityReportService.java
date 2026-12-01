@@ -157,7 +157,7 @@ public class QualityReportService {
         version(row,request.expectedVersion());
         if(!Set.of("REJECTED","WITHDRAWN","APPROVED").contains(row.status()))fail(409,"仅已审批或撤回报告可以创建修订草稿");
         var task=reportTask(actor,row,true);eligible(task);
-        return newDraft(actor,task,id,row.title(),row.narrative(),request.requestId(),digest);
+        return newDraft(actor,task,id,row.title(),display(row).narrative(),request.requestId(),digest);
     }
     public Preview preview(Identity actor,String id,DecisionPreview request) {
         actor=current(actor);supervisor(actor);var row=authorized(actor,id,true);independent(actor,row);
@@ -186,7 +186,8 @@ public class QualityReportService {
     private String exportText(Identity actor,String id,String reason) {
         actor=current(actor);var row=authorized(actor,id,true);state(row,"APPROVED");integrity(row);
         writeAudit(actor,row,"EXPORT",row.status(),reason);
-        var source=decode(row.sourceJson());
+        var shown=display(row);
+        var source=shown.source();
         StringBuilder text=new StringBuilder("# 已审批检测报告\n\n");
         text.append("报告编号：").append(row.reportId()).append("\n\n标题：").append(plain(row.title())).append("\n\n")
                 .append("任务：").append(row.taskId()).append("\n\n编写账号：").append(row.ownerUsername())
@@ -194,7 +195,7 @@ public class QualityReportService {
                 .append("\n\n审批时间：").append(row.decidedAt()).append("\n\n审批意见：").append(plain(row.decisionReason()))
                 .append("\n\n快照 SHA-256：").append(row.snapshotSha256()).append("\n\n## 检测依据（提交时快照）\n\n");
         source.forEach((key,value)->text.append("- ").append(SOURCE_LABELS.getOrDefault(key,key)).append("：").append(plain(Objects.toString(value,"未记录"))).append("\n"));
-        text.append("\n## 编写意见\n\n").append(plain(row.narrative())).append("\n\n本报告记录人工审批结果，产品放行与公开发布按相应业务流程办理。\n");
+        text.append("\n## 编写意见\n\n").append(plain(shown.narrative())).append("\n\n本报告记录人工审批结果，产品放行与公开发布按相应业务流程办理。\n");
         return text.toString();
     }
     public ReportDocumentRenderer.File exportDocument(Identity actor,String id,String format) {
@@ -314,19 +315,27 @@ public class QualityReportService {
     private void eligible(DetectionTask task){if(!Set.of("COMPLETED","PARTIAL_FAILED").contains(Objects.toString(task.getStatus(),"")))fail(409,"只有已完成或部分失败的检测任务可以编写报告");}
     private void sameSource(Row row,DetectionTask task){
         if (row.sourceSha256().equals(sourceDigest(task))) return;
-        var deltas=reports.jdbc().queryForList("SELECT payload_json FROM runtime_state WHERE namespace='REPORT_SOURCE_RENUMBER' AND owner_id=0 AND scope_key=?",String.class,task.getTaskId());
-        if (deltas.size()==1) {
-            try {
-                var previous=beforeRenumbering(task,json.readTree(deltas.get(0)));
-                if (previous!=null && row.sourceSha256().equals(sourceDigest(previous))) return;
-            } catch (com.fasterxml.jackson.core.JsonProcessingException invalid) {
-                throw new IllegalStateException("Invalid report migration evidence",invalid);
+        var deltas=reports.jdbc().queryForList("""
+                SELECT payload_json FROM runtime_state WHERE owner_id=0 AND scope_key=?
+                AND namespace IN ('REPORT_STAFF_RENUMBER','REPORT_CAPTURE_RENUMBER','REPORT_SOURCE_RENUMBER')
+                ORDER BY CASE namespace WHEN 'REPORT_STAFF_RENUMBER' THEN 1 WHEN 'REPORT_CAPTURE_RENUMBER' THEN 2 ELSE 3 END
+                """,String.class,task.getTaskId());
+        try {
+            var current=task;
+            for(String delta:deltas){
+                var previous=beforeRenumbering(current,json.readTree(delta));
+                if(previous!=null){
+                    if(row.sourceSha256().equals(sourceDigest(previous)))return;
+                    current=previous;
+                }
             }
+        } catch (com.fasterxml.jackson.core.JsonProcessingException invalid) {
+            throw new IllegalStateException("Invalid report migration evidence",invalid);
         }
         fail(409,"任务依据已变化，请保存草稿更新依据或撤回后创建修订");
     }
 
-    /** Reconstruct only address/version fields actually changed by the catalog migration.
+    /** Reconstruct only fields recorded by the catalog and directory migrations.
      * All business facts, including human decisions and model results, still enter the original signature. */
     static DetectionTask beforeRenumbering(DetectionTask current,com.fasterxml.jackson.databind.JsonNode delta) {
         var before=delta.path("before");var after=delta.path("after");
@@ -335,7 +344,8 @@ public class QualityReportService {
         org.springframework.beans.BeanUtils.copyProperties(current,copy);
         var bean=new org.springframework.beans.BeanWrapperImpl(copy);
         var allowed=Set.of("version","sourceOssPrefix","resultOssPrefix","resultJsonOssKey","originalImageKeysJson",
-                "previewImageKeysJson","reviewAnnotationsJson","defectEvidenceJson","statisticsJson");
+                "previewImageKeysJson","reviewAnnotationsJson","defectEvidenceJson","statisticsJson",
+                "deviceName","reviewRemark","dispositionRemark");
         for(var fields=after.fieldNames();fields.hasNext();) {
             String name=fields.next();
             if(!allowed.contains(name) || !before.has(name))return null;
@@ -382,7 +392,27 @@ public class QualityReportService {
                       """,String.class,row.taskId(),finished);
         return found.size()==1?found.get(0):null;
     }
-    private View view(Row r){return new View(r.reportId(),r.previousReportId(),r.ownerUserId(),r.ownerUsername(),r.taskId(),r.title(),r.narrative(),r.status(),r.version(),decode(r.sourceJson()),r.sourceSha256(),r.snapshotSha256(),r.submittedAt(),r.decidedAt(),r.deciderUsername(),r.decisionReason(),r.createdAt(),r.updatedAt(),reportTaskNumber(r));}
+    private record Display(String narrative, Map<String,Object> source) {}
+    private Display display(Row row) {
+        var entries=reports.jdbc().queryForList("""
+                SELECT payload_json FROM runtime_state WHERE namespace='REPORT_DIRECTORY_DISPLAY' AND owner_id=0 AND scope_key=?
+                """,String.class,row.reportId());
+        var source=decode(row.sourceJson());
+        String narrative=row.narrative();
+        if(!entries.isEmpty()){
+            try {
+                var entry=json.readTree(entries.get(0));
+                if(entry.has("narrative") && Objects.equals(sha(narrative),entry.path("narrativeHash").asText()))
+                    narrative=entry.get("narrative").asText();
+                if(entry.has("source") && Objects.equals(sha(row.sourceJson()),entry.path("sourceHash").asText()))
+                    source=decode(entry.get("source").toString());
+            } catch (com.fasterxml.jackson.core.JsonProcessingException invalid) {
+                throw new IllegalStateException("报告编号迁移资料无效",invalid);
+            }
+        }
+        return new Display(narrative,source);
+    }
+    private View view(Row r){var shown=display(r);return new View(r.reportId(),r.previousReportId(),r.ownerUserId(),r.ownerUsername(),r.taskId(),r.title(),shown.narrative(),r.status(),r.version(),shown.source(),r.sourceSha256(),r.snapshotSha256(),r.submittedAt(),r.decidedAt(),r.deciderUsername(),r.decisionReason(),r.createdAt(),r.updatedAt(),reportTaskNumber(r));}
     private Map<String,Object> facts(DetectionTask t){
         var facts=new LinkedHashMap<String,Object>();facts.put("taskId",t.getTaskId());facts.put("dispatchId",t.getDispatchId());
         facts.put("modelId",t.getModelId());facts.put("modelVersion",t.getModelVersion());facts.put("detectionStatus",t.getStatus());
