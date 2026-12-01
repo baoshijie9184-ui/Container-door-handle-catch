@@ -6,7 +6,7 @@
       </el-select>
     </label>
     <label v-if="modelValue?.modelId || fallbackThreshold != null">置信度阈值
-      <el-input-number :model-value="modelValue?.threshold ?? fallbackThreshold" :min="0" :max="1" :step="0.05" :precision="4"
+      <el-input-number :model-value="modelValue?.threshold ?? fallbackThreshold" :min="0" :max="1" :step="0.0001" :precision="4" :controls="false"
         :disabled="disabled || !!modelValue?.callConfigId" aria-label="置信度阈值" @update:model-value="setThreshold" />
     </label>
     <p v-if="error" role="alert">{{ error }} <el-button link type="primary" :disabled="loading" @click="load">重新读取</el-button></p>

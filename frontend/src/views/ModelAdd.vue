@@ -9,7 +9,7 @@
             <el-option v-for="item in deployed" :key="item.id" :value="item.id" :label="item.modelName+' · '+item.version+' · #'+item.modelId" />
           </el-select>
         </el-form-item>
-        <el-form-item label="置信度阈值" required><el-input-number v-model="threshold" aria-label="置信度阈值" :min="0" :max="1" :step="0.05" :precision="4" /></el-form-item>
+        <el-form-item label="置信度阈值" required><el-input-number v-model="threshold" aria-label="置信度阈值" :min="0" :max="1" :step="0.0001" :precision="4" :controls="false" /></el-form-item>
         <p v-if="error" role="alert">{{ error }} <el-button link type="primary" @click="load">重新读取</el-button></p>
         <p v-else-if="!loading && !deployed.length" role="status">当前没有已部署的检测模型。</p>
         <el-alert v-if="failure" :title="failure" type="error" :closable="false" show-icon />
