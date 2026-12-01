@@ -124,6 +124,7 @@ import '@/assets/agent-unified.css'
 import ChatAssistantDrawer from '@/components/chat/ChatAssistantDrawer.vue'
 import ChatAssistantLauncher from '@/components/chat/ChatAssistantLauncher.vue'
 import WorkspaceFinder from '@/components/WorkspaceFinder.vue'
+import { productionDispatch } from '@/utils/workspaceActions.js'
 import WorkspaceNavigation from '@/components/WorkspaceNavigation.vue'
 import AppAccountMenu from '@/components/AppAccountMenu.vue'
 import AppBreadcrumbs from '@/components/AppBreadcrumbs.vue'
@@ -189,7 +190,6 @@ const navGroups = [
     label: '审批中心',
     icon: Checked,
     items: [
-      { path: '/inspection/uploads/dispatch', label: '检测派单', desc: '审批图片批次并派发检测任务', supervisorOnly: true },
       { path: '/inspection/applications', label: '检测申请记录', desc: '查看已派发与驳回的检测申请', supervisorOnly: true },
       { path: '/quality/reports', label: '质检报告审批', desc: '审批员工提交的质检报告', supervisorOnly: true },
       { path: '/agent/model-quotas', label: '模型额度审批', desc: '审批员工提交的模型额度申请', supervisorOnly: true },
@@ -216,7 +216,6 @@ const navGroups = [
       { path: '/inspection/tasks', label: '我的任务', desc: '受派检测和人工校验', inspectorOnly: true },
       { path: '/inspection/uploads/mine', label: '我的上传记录', desc: '查看本人上传的图片批次', inspectorOnly: true },
       { path: '/inspection/tasks/detection', label: '检测任务列表', desc: '检测派单与模型进度', supervisorOnly: true },
-      { path: '/inspection/tasks/verification', label: '校验任务列表', desc: '分派校验与核对检测结果', supervisorOnly: true },
       { path: '/inspection/workbench', label: '单图检测与对比', desc: '单张图片与双模型对比' },
       { path: '/inspection/history', label: '检测记录', desc: '历史结果与明细', inspectorOnly: true }
     ]
@@ -225,10 +224,7 @@ const navGroups = [
     key: 'fieldDispatch',
     label: '产线派单',
     icon: Operation,
-    items: [
-      { path: '/operations/collection-dispatch', label: '采集派发任务', desc: '向在岗采集人员派发产线采图任务', supervisorOnly: true },
-      { path: '/operations/maintenance-dispatch', label: '设备维修派发', desc: '向在岗设备维修人员派发维修工单', supervisorOnly: true }
-    ]
+    items: Object.values(productionDispatch)
   },
   {
     key: 'quality',

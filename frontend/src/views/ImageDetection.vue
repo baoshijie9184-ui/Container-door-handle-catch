@@ -281,7 +281,7 @@
       </template>
     </el-dialog>
 
-    <el-dialog v-model="assignmentDialogVisible" :top="boardRequest ? '4dvh' : undefined" :append-to-body="!!boardRequest" class="quality-operation-dialog" :class="{ 'board-calibration-dialog': boardRequest }" :title="boardRequest ? (assignmentTask?.assignee ? '改派校验任务' : '分派校验任务') : '分派质检任务'" width="min(640px, 96vw)" :close-on-click-modal="!assignmentSubmitting" :close-on-press-escape="!assignmentSubmitting" :show-close="!assignmentSubmitting">
+    <el-dialog v-model="assignmentDialogVisible" :top="boardRequest ? '4dvh' : undefined" :append-to-body="!!boardRequest" class="quality-operation-dialog" :class="{ 'board-calibration-dialog': boardRequest }" :title="boardRequest ? (assignmentTask?.assignee ? '改派复检任务' : '分派复检任务') : '分派质检任务'" width="min(640px, 96vw)" :close-on-click-modal="!assignmentSubmitting" :close-on-press-escape="!assignmentSubmitting" :show-close="!assignmentSubmitting">
       <QualityTaskContext :compact="!!boardRequest" :task="assignmentTask" operation="assignment" />
       <el-form :model="assignmentForm" label-position="top" :disabled="assignmentSubmitting||qualityActionAcknowledged.assignment||assignmentTask?.mutationConflicted">
         <el-form-item label="质检站点">

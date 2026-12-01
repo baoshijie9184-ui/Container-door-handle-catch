@@ -1,8 +1,18 @@
+export const productionDispatch = {
+  collection: { path: '/operations/collection-dispatch', label: '采集派单', icon: 'Picture', desc: '向采集员分派图片采集任务', supervisorOnly: true },
+  detection: { path: '/inspection/uploads/dispatch', label: '检测派单', icon: 'FolderOpened', desc: '从可用上传批次分派检测任务', supervisorOnly: true },
+  verification: { path: '/inspection/tasks/verification', label: '复检派单', icon: 'CircleCheck', desc: '将检测结果交给另一名检测员人工核对', supervisorOnly: true, query: { phase: 'WAITING_CHECK' } },
+  maintenance: { path: '/operations/maintenance-dispatch', label: '维修派单', icon: 'Setting', desc: '向维修人员分派采集设备维修工单', supervisorOnly: true }
+}
+
 // The visible navigation groups are the source of pages for the current account.
 const keywords = {
   '/inspection/tasks': '任务总表 我的任务 接单 派发检测 质检任务 OSS 文件夹 进度',
   '/inspection/tasks/detection': '任务总表 派发检测 模型检测 进度 改派检测',
-  '/inspection/tasks/verification': '任务总表 质检任务 复核 校验 派发校验 核对模型结果',
+  '/operations/collection-dispatch': '图片采集 采集派发任务',
+  '/inspection/uploads/dispatch': '派发检测 批次审批 批准使用',
+  '/inspection/tasks/verification': '任务总表 校验任务列表 质检任务 复核 分派校验 派发校验 核对模型结果',
+  '/operations/maintenance-dispatch': '设备维修派发 维修工单',
   '/inspection/uploads/mine': '我的上传 个人上传记录 我上传的图片 我的上传历史 本人上传',
   '/inspection/uploads/all': '图片上传记录 全部上传 按工号查询 上传历史 已上传图片 OSS 原图文件夹 上传批次 上传人',
   '/upload': '批量上传 上传图片 上传文件夹 图像采集 创建任务',
@@ -30,14 +40,15 @@ const actions = {
 }
 export function inspectionActions(supervisor) {
   const upload = { key:'upload', label:'上传图片', icon:'Upload', path:'/upload' }
-  const records = { key:'records', label:supervisor ? '派发检测' : '上传记录', icon:'FolderOpened',
-    path:supervisor ? '/inspection/uploads/dispatch' : '/inspection/uploads/mine' }
+  const records = supervisor
+    ? { key:'records', ...productionDispatch.detection }
+    : { key:'records', label:'上传记录', icon:'FolderOpened', path:'/inspection/uploads/mine' }
   const detection = { key:'detection', label:supervisor ? '跟进检测' : '待我检测', icon:'Tickets',
     path:supervisor ? '/inspection/tasks/detection' : '/inspection/tasks',
     query:supervisor ? undefined : {inbox:'1',kind:'detection'} }
-  const verification = { key:'verification', label:supervisor ? '分派校验' : '待我校验', icon:'CircleCheck',
-    path:supervisor ? '/inspection/tasks/verification' : '/inspection/tasks',
-    query:supervisor ? undefined : {inbox:'1',kind:'verification'} }
+  const verification = supervisor
+    ? { key:'verification', ...productionDispatch.verification }
+    : { key:'verification', label:'待我校验', icon:'CircleCheck', path:'/inspection/tasks', query:{inbox:'1',kind:'verification'} }
   return supervisor ? [upload,records,detection,verification] : [detection,verification,upload,records]
 }
 export function homeActions(supervisor) {
@@ -52,7 +63,8 @@ export function findWorkspaceActions(groups, role, search) {
     ...item, group:group.label, symbol:group.icon, keywords:keywords[item.path] || ''
   })))
   const visible = new Map(pages.map(page => [page.path,page]))
-  const extra = [...inspectionActions(role==='SUPERVISOR'),...homeActions(role==='SUPERVISOR'),actions.detect,actions.quotas]
+  const inspectionShortcuts = inspectionActions(role==='SUPERVISOR').filter(item => visible.get(item.path)?.label !== item.label)
+  const extra = [...inspectionShortcuts,...homeActions(role==='SUPERVISOR'),actions.detect,actions.quotas]
   if (role==='SUPERVISOR') {
     extra.push({label:'新增人员',icon:'User',path:'/employees/add',parent:'/employees',keywords:'登记员工 添加人员'},
                {label:'新增设备',icon:'Monitor',path:'/devices/add',parent:'/devices',keywords:'登记设备 添加设备'})

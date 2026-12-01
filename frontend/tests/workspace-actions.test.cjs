@@ -25,3 +25,22 @@ test('主管按上传、派单、检测、校验导航，员工优先进入本�
   assert.deepEqual(employee.slice(0,2).map(actionLocation),['detection','verification'].map(kind=>({path:'/inspection/tasks',query:{inbox:'1',kind}})))
   assert.deepEqual(employee.slice(2).map(a=>a.path),['/upload','/inspection/uploads/mine'])
 })
+
+test('主管产线派单按采集、检测、人工复检和维修排列，搜索保留待复检筛选', async () => {
+  const {productionDispatch, findWorkspaceActions, inspectionActions, actionLocation} = await actions
+  const {pagePresentation} = await importFrontendModule('src','utils','pagePresentation.js')
+  const items = Object.values(productionDispatch)
+  const expected = ['采集派单','检测派单','复检派单','维修派单']
+  assert.deepEqual(items.map(item => item.label), expected)
+  assert.ok(items.every(item => item.supervisorOnly))
+  const groups = [{label:'产线派单',items}]
+  assert.deepEqual(findWorkspaceActions(groups,'SUPERVISOR','产线派单').map(item => item.label),expected)
+  for (const item of items) {
+    const matches = findWorkspaceActions(groups,'SUPERVISOR',item.label)
+    assert.deepEqual(matches.map(actionLocation),[actionLocation(item)])
+    assert.equal(pagePresentation({path:item.path}).group,'产线派单')
+  }
+  const pending = {path:'/inspection/tasks/verification',query:{phase:'WAITING_CHECK'}}
+  assert.deepEqual(actionLocation(productionDispatch.verification),pending)
+  assert.deepEqual(actionLocation(inspectionActions(true).find(item => item.key==='verification')),pending)
+})

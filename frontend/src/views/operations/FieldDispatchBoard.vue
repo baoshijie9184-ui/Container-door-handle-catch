@@ -7,7 +7,7 @@
         </span>
         <div class="dispatch-heading-copy">
           <div class="dispatch-title-row">
-            <h1>{{ pageConfig.title }}</h1>
+            <h1>{{ route.meta.title }}</h1>
             <span class="duty-badge" :class="isCollection ? 'is-collection' : 'is-maintenance'">
               <AppIcon name="Lock" :size="14" />
               {{ pageConfig.badge }}
@@ -504,13 +504,12 @@ const isCollection = computed(() => dispatchType.value === 'COLLECTION')
 const pageConfig = computed(() => {
   if (isCollection.value) {
     return {
-      title: '采集派发任务',
       icon: 'Picture',
       badge: '仅限在岗采集人员（COLLECTION）',
       roleShortLabel: '采集人员',
       subtitle: '向在岗采集人员派发产线图像采集任务，系统自动校验岗位职责与图像采集设备绑定关系。',
-      createLabel: '新建采集派发',
-      dialogTitle: '新建采集派发任务',
+      createLabel: '新建采集派单',
+      dialogTitle: '新建采集派单',
       dutyAlert: '职责隔离：仅限在岗采集人员（COLLECTION）接单，且仅可选图像采集设备（IMAGE_CAPTURE）。',
       employeePlaceholder: '输入工号、姓名或部门搜索在岗采集人员',
       employeeHint: '下拉列表已自动过滤为“在岗 · 采集人员（COLLECTION）”，支持工号与姓名实时检索。',
@@ -518,17 +517,16 @@ const pageConfig = computed(() => {
       titlePlaceholder: '例如：A1 产线门把手批次原图采集',
       locationLabel: '采集地点 / 工位',
       locationPlaceholder: '例如：A1-CAM-01 工位（留空默认取设备工位）',
-      emptyText: '暂无采集派发任务，点击右上角按钮创建首条采集派单。'
+      emptyText: '暂无采集派单。'
     }
   }
   return {
-    title: '设备维修派发',
     icon: 'Setting',
     badge: '仅限在岗设备维修人员（MAINTENANCE）',
     roleShortLabel: '设备维修人员',
     subtitle: '向在岗设备维修人员派发故障排查与维护工单，标记完成后自动更新设备最近维护日期。',
-    createLabel: '新建维修派发',
-    dialogTitle: '新建设备维修派发任务',
+    createLabel: '新建维修派单',
+    dialogTitle: '新建维修派单',
     dutyAlert: '职责隔离：仅限在岗设备维修人员（MAINTENANCE）接单，任务完工后自动同步设备维护记录。',
     employeePlaceholder: '输入工号、姓名或部门搜索在岗设备维修人员',
     employeeHint: '下拉列表已自动过滤为“在岗 · 设备维修人员（MAINTENANCE）”，支持工号与姓名实时检索。',
@@ -536,7 +534,7 @@ const pageConfig = computed(() => {
     titlePlaceholder: '例如：CAM-03 工业相机光源闪烁故障排查',
     locationLabel: '设备所在工位',
     locationPlaceholder: '例如：B2-ST-04 工位（留空默认取设备工位）',
-    emptyText: '暂无设备维修派发任务，点击右上角按钮创建首条维修工单。'
+    emptyText: '暂无维修派单。'
   }
 })
 

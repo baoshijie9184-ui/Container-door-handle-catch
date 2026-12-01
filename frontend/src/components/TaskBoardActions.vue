@@ -32,22 +32,22 @@
       </el-button>
       <el-button v-if="supervisor && row.taskType === 'OSS_FOLDER' && row.phase === 'READY'" size="small" @click="emit('assign', row)">改派检测</el-button>
       <template v-if="canReview(row)">
-        <router-link v-if="supervisor && !row.qualityAssignee" class="next-action" :to="actionLink(row.taskId, 'assign')">分派校验任务</router-link>
+        <router-link v-if="supervisor && !row.qualityAssignee" class="next-action" :to="actionLink(row.taskId, 'assign')">分派复检任务</router-link>
         <router-link v-if="canOperateQuality && Number(row.independentVerifier)" :class="{ 'next-action': !!row.qualityAssignee }"
           :to="actionLink(row.taskId, 'review')">核对模型结果</router-link>
-        <router-link v-if="supervisor && row.qualityAssignee" :to="actionLink(row.taskId, 'assign')">改派校验</router-link>
+        <router-link v-if="supervisor && row.qualityAssignee" :to="actionLink(row.taskId, 'assign')">改派复检</router-link>
       </template>
       <template v-if="row.listPhase === 'FOLLOW_UP'">
         <template v-if="canOperateQuality">
           <router-link v-if="row.flow === 'REWORK_REQUIRED'" class="next-action" :to="actionLink(row.taskId, 'rework')">登记返工结果</router-link>
           <template v-else-if="row.flow === 'RECHECK_REQUIRED'">
-            <el-button type="primary" size="small" :disabled="busy || !!row.recheckBlockedReason" @click="emit('recheck', row)">启动复检</el-button>
+            <el-button type="primary" size="small" :disabled="busy || !!row.recheckBlockedReason" @click="emit('recheck', row)">重新运行模型检测</el-button>
             <small v-if="row.recheckBlockedReason" class="action-note">{{ row.recheckBlockedReason }}</small>
           </template>
           <router-link v-else-if="row.flow === 'HOLD' || row.flow === 'CONFIRMED'" class="next-action"
-            :to="actionLink(row.taskId, 'disposition')">{{ row.flow === 'HOLD' ? '处理暂挂' : '安排复检' }}</router-link>
+            :to="actionLink(row.taskId, 'disposition')">{{ row.flow === 'HOLD' ? '处理暂挂' : '安排重新检测' }}</router-link>
         </template>
-        <router-link v-if="supervisor" :to="actionLink(row.taskId, 'assign')">{{ row.qualityAssignee ? '改派校验' : '分派校验任务' }}</router-link>
+        <router-link v-if="supervisor" :to="actionLink(row.taskId, 'assign')">{{ row.qualityAssignee ? '改派复检' : '分派复检任务' }}</router-link>
       </template>
       <router-link :to="actionLink(row.taskId, 'trace')">任务详情</router-link>
     </template>

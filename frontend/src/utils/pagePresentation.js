@@ -1,5 +1,8 @@
+import { productionDispatch } from './workspaceActions.js'
+
 // Presentation metadata only: route guards and API permissions remain authoritative.
 const sections = [
+  ...Object.values(productionDispatch).map(({path, label, icon}) => [path, label, icon, '产线派单']),
   ['/personal-profile', '个人信息', 'User', '产线资源'],
   ['/profile-approvals', '个人资料审核', 'User', '审批中心'],
   ['/inspection/tasks', '任务列表', 'Tickets', '检测业务'],
@@ -16,8 +19,6 @@ const sections = [
   ['/models', '检测模型', 'Tickets', '模型中心'],
   ['/operations/identity', '任务账号关联', 'Key', '业务治理'],
   ['/operations/audit', '操作审计', 'DocumentChecked', '业务治理'],
-  ['/operations/collection-dispatch', '采集派发任务', 'Picture', '产线派单'],
-  ['/operations/maintenance-dispatch', '设备维修派发', 'Setting', '产线派单'],
   ['/agent/chat', '智能对话', 'ChatDotRound', '智能助手'],
   ['/agent/trace', '执行追溯', 'Connection', '智能助手'],
   ['/agent/actions', '操作确认', 'CircleCheck', '智能助手'],

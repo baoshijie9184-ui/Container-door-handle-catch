@@ -1,5 +1,6 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
 import {systemPageTitle} from '../utils/systemBrand'
+import { productionDispatch } from '../utils/workspaceActions.js'
 import { useUserStore } from '../stores/user'
 import { recordNavigationFailure, clearNavigationFailure } from '../utils/navigationFeedback'
 
@@ -41,7 +42,7 @@ const routes = [
       {
         path: 'inspection/uploads/dispatch', name: 'awaitingDetectionDispatch',
         component: () => import('../views/FolderTaskBoard.vue'),
-        meta: { title:'检测派单', requiresAuth:true, supervisorOnly:true, uploadScope:'team', awaitingDispatch:true }
+        meta: { title:productionDispatch.detection.label, requiresAuth:true, supervisorOnly:true, uploadScope:'team', awaitingDispatch:true }
       },
       {
         path: 'inspection/uploads/mine', name: 'myUploadRecords',
@@ -71,7 +72,7 @@ const routes = [
       {
         path: 'inspection/tasks/verification', name: 'supervisorVerificationTasks',
         component: () => import('../views/FolderTaskBoard.vue'),
-        meta: { title: '校验任务列表', requiresAuth: true, supervisorOnly: true, taskList: 'verification' }
+        meta: { title: productionDispatch.verification.label, requiresAuth: true, supervisorOnly: true, taskList: 'verification' }
       },
       {
         path: 'inspection/applications', name: 'detectionApplicationHistory',
@@ -243,13 +244,13 @@ const routes = [
         path: 'operations/collection-dispatch',
         name: 'collectionDispatch',
         component: () => import('../views/operations/FieldDispatchBoard.vue'),
-        meta: { title: '采集派发任务', requiresAuth: true, supervisorOnly: true, dispatchType: 'COLLECTION' }
+        meta: { title: productionDispatch.collection.label, requiresAuth: true, supervisorOnly: true, dispatchType: 'COLLECTION' }
       },
       {
         path: 'operations/maintenance-dispatch',
         name: 'maintenanceDispatch',
         component: () => import('../views/operations/FieldDispatchBoard.vue'),
-        meta: { title: '设备维修派发', requiresAuth: true, supervisorOnly: true, dispatchType: 'MAINTENANCE' }
+        meta: { title: productionDispatch.maintenance.label, requiresAuth: true, supervisorOnly: true, dispatchType: 'MAINTENANCE' }
       },
       {path:'agent/memory',name:'agentMemory',component:()=>import('../views/AgentMemory.vue'),meta:{title:'个人记忆',requiresAuth:true}},
       { path:'agent/mcp',name:'agentMcp',component:()=>import('../views/AgentMcp.vue'),meta:{title:'MCP 工具',requiresAuth:true,icon:'Operation'} },

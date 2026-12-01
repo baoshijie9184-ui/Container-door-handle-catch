@@ -71,7 +71,7 @@
             <p>{{ emptyMessage }}</p>
             <router-link v-if="awaitingDispatch || (uploadsOnly && uploadScope==='mine' && !keyword && !phase)" to="/inspection/uploads/all">查看全部上传</router-link>
             <router-link v-else-if="inbox && !keyword && !phase" :to="employeeScopeLink(false)">查看全部任务</router-link>
-            <router-link v-else-if="taskList==='detection' && keyword" :to="{path:'/inspection/tasks/verification',query:{keyword}}">在校验列表查找</router-link>
+            <router-link v-else-if="taskList==='detection' && keyword" :to="{path:'/inspection/tasks/verification',query:{keyword}}">在复检派单中查找</router-link>
           </template>
         </div>
         <el-table v-else class="board-table" :data="rows" row-key="taskId">
@@ -209,7 +209,7 @@ const directory=computed(()=>typeof route.query.directory==='string' ? route.que
 const phases={'':'全部',READY:'未检测',DETECTING:'检测中',MODEL_DONE:'检测完成',VERIFYING:'校验核对中',DONE:'完成校验核对'}
 const detectionPhases={'':'全部',READY:'未检测',DETECTING:'检测中',MODEL_DONE:'检测完成'}
 const inboxPhases={'':'全部待办',READY:'未检测',VERIFYING:'校验核对中'}
-const verificationPhases={'':'全部',WAITING_CHECK:'检测完成',VERIFYING:'校验核对中',CHECKED:'完成校验核对'}
+const verificationPhases={'':'全部',WAITING_CHECK:'待复检',VERIFYING:'复检中',CHECKED:'已复检'}
 const pendingDetectionPhases={'':'全部未检测',READY:'未检测'}
 const listPhases=computed(()=>inboxKind.value==='verification' ? {} : inboxKind.value==='detection' ? pendingDetectionPhases : verificationList.value ? verificationPhases : taskList.value==='detection' ? detectionPhases : inbox.value ? inboxPhases : phases)
 const phase=computed(()=>Object.hasOwn(listPhases.value,route.query.phase) ? route.query.phase : '')
@@ -389,8 +389,8 @@ async function startRecheck(row){
   busy.value=true
   const origin=route.fullPath
   try {
-    await ElMessageBox.confirm('将沿用此任务的原图和检测参数重新检测，当前检测结果、校验结论和处置状态将重置。', '启动复检', {
-      confirmButtonText:'确认启动复检', cancelButtonText:'取消', type:'warning'
+    await ElMessageBox.confirm('将沿用此任务的原图和检测参数重新检测，当前检测结果、校验结论和处置状态将重置。', '重新运行模型检测', {
+      confirmButtonText:'确认重新检测', cancelButtonText:'取消', type:'warning'
     })
     if(route.fullPath!==origin)return
     data(await api.post('/api/detection/tasks/'+encodeURIComponent(row.taskId)+'/retry',null,{headers:mutationHeaders(row.mutationVersion)}))
