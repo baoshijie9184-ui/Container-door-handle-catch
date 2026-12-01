@@ -222,7 +222,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         var task = getTaskForSystemLocked(taskId);
         if (!"OSS_FOLDER".equals(task.getTaskType()) || !Set.of("READY","FAILED").contains(task.getStatus()))
             throw new BusinessException(409, "任务已启动，请刷新进度");
-        if (DetectionQualityWorkflow.recheckRequired(task))throw new BusinessException(409, "请由校验责任人或主管从待跟进入口启动复检");
+        if (DetectionQualityWorkflow.recheckRequired(task))throw new BusinessException(409, "请由复检责任人或主管从待跟进入口重新检测");
         var call = modelCalls.invocation(callConfigId, modelId, threshold, task.getModelId(), task.getThreshold());
         if ("FAILED".equals(task.getStatus()) && (!java.util.Objects.equals(task.getModelId(), call.modelId())
                 || !java.util.Objects.equals(task.getModelVersion(), call.version())
@@ -867,7 +867,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
     @CacheEvict(cacheNames = {"detection-task", "dashboard"}, allEntries = true)
     @com.ruanzhu.doorhandle.contracts.agent.BusinessMutation(domain="DETECTION",action="assignQualityTask",supervisorOnly=true)
     public DetectionTaskProgressResponse assignQualityTask(String taskId, DetectionTaskAssignmentRequest request) {
-        if(!assignmentWrites)throw new BusinessException(503,"当前兼容模式暂停质检分派，请保留草稿并查询已有结果");
+        if(!assignmentWrites)throw new BusinessException(503,"当前兼容模式暂停复检派单，请保留草稿并查询已有结果");
         var authentication=SecurityContextHolder.getContext().getAuthentication();
         var query=new LambdaQueryWrapper<DetectionTask>().eq(DetectionTask::getTaskId,taskId);
         accessPolicy.applyScope(query,authentication);query.last("FOR UPDATE");
@@ -877,7 +877,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         assignmentUsers.assertSupervisor(new com.ruanzhu.doorhandle.contracts.agent.AgentActor(operator.userId(),operator.username(),operator.supervisor()?com.ruanzhu.doorhandle.contracts.agent.AgentActor.Role.SUPERVISOR:com.ruanzhu.doorhandle.contracts.agent.AgentActor.Role.INSPECTOR));
         DetectionQualityWorkflow.assertAssignable(task);
         if (request == null || !StringUtils.hasText(request.getQualityStation()) || !StringUtils.hasText(request.getAssignee())) {
-            throw new BusinessException("质检站点和责任人不能为空");
+            throw new BusinessException("请选择复检站点和责任人");
         }
         var recipient=assignmentUsers.inspector(request.getAssignee().trim());
         verification.check(taskId, recipient.userId());
@@ -904,9 +904,9 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         detectionTaskMapper.clearClaimCandidates(taskId);task.setClaimCandidateIds(null);
         if(identities!=null)identities.recordAssignment(task,recipient);
         else if(detectionTaskMapper.bindQualityAssignment(taskId,recipient.userId(),recipient.username(),operator.userId(),operator.username())!=1)
-            throw new BusinessException(409,"校验责任人登记失败，请刷新任务后重试");
+            throw new BusinessException(409,"复检责任人登记失败，请刷新任务后重试");
         saveIdentity(task);
-        return buildProgressResponse(task, "质检任务已分派");
+        return buildProgressResponse(task, "复检任务已分派");
     }
 
     @Override
@@ -938,7 +938,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         detectionTaskMapper.updateById(task);
         if(identities!=null)identities.recordPerformed(task,"reviewer");
         saveIdentity(task);
-        return buildProgressResponse(task, "人工复核已完成");
+        return buildProgressResponse(task, "复检已完成");
     }
 
     @Override
@@ -997,7 +997,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         if(identities!=null)identities.clearPerformed(task,"disposition");
         if(identities!=null)identities.recordPerformed(task,"rework");
         saveIdentity(task);
-        return buildProgressResponse(task, recheckRequired ? "返工结果已提交，等待复检" : "返工结果已提交，等待复核");
+        return buildProgressResponse(task, recheckRequired ? "返工结果已提交，等待重新检测" : "返工结果已提交，等待复检");
     }
 
     @Override
@@ -1304,14 +1304,14 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
                 "模型版本 " + safeText(task.getModelVersion()) + " 开始推理");
         addTraceEvent(events, "FINISHED", "检测完成", task.getFinishedAt(), "检测服务",
                 "成功 " + defaultInt(task.getSuccessfulImages()) + " 张，失败 " + defaultInt(task.getFailedImages()) + " 张");
-        addTraceEvent(events, "ASSIGNED", "质检分派", task.getAssignedAt(), task.getAssignee(),
+        addTraceEvent(events, "ASSIGNED", "复检派单", task.getAssignedAt(), task.getAssignee(),
                 "站点 " + safeText(task.getQualityStation()) + "，截止 " + safeText(formatDateTime(task.getDueAt())));
-        addTraceEvent(events, "REVIEWED", "人工复核", task.getReviewedAt(), task.getReviewer(),
+        addTraceEvent(events, "REVIEWED", "复检", task.getReviewedAt(), task.getReviewer(),
                 "结论 " + safeText(task.getReviewConclusion()) + "，严重等级 " + safeText(task.getSeverityLevel()));
         addTraceEvent(events, "DISPOSED", "质检处置", task.getDisposedAt(), task.getDispositionOperator(),
                 "动作 " + safeText(task.getDispositionAction()) + "，备注 " + safeText(task.getDispositionRemark()));
         addTraceEvent(events, "REWORK_COMPLETED", "返工回填", task.getReworkCompletedAt(), task.getReworkOperator(),
-                "结果 " + safeText(task.getReworkResult()) + "，复检 " + (Boolean.TRUE.equals(task.getRecheckRequired()) ? "需要" : "不需要"));
+                "结果 " + safeText(task.getReworkResult()) + "，重新检测 " + (Boolean.TRUE.equals(task.getRecheckRequired()) ? "需要" : "不需要"));
         return events;
     }
 
@@ -1677,7 +1677,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
             if(action.supervisorRequired()?supervisor:quality)return action;
             return new com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionQualityAction(
                     action.action(),false,action.supervisorRequired(),action.supervisorRequired()
-                    ?"仅主管可办理":"仅当前校验责任人或主管可办理");
+                    ?"仅主管可办理":"仅当前复检责任人或主管可办理");
         }).toList();
     }
 
@@ -1792,13 +1792,13 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
     private void validateReviewPayload(String reviewConclusion, String severityLevel,
                                        int confirmedDefectCount, int falsePositiveCount) {
         if (!SUPPORTED_REVIEW_CONCLUSIONS.contains(reviewConclusion)) {
-            throw new BusinessException("不支持的复核结论: " + reviewConclusion);
+            throw new BusinessException("不支持的复检结论: " + reviewConclusion);
         }
         if (!SUPPORTED_SEVERITY_LEVELS.contains(severityLevel)) {
             throw new BusinessException("不支持的严重等级: " + severityLevel);
         }
         if (confirmedDefectCount < 0 || falsePositiveCount < 0) {
-            throw new BusinessException("复核数量不能为负数");
+            throw new BusinessException("复检数量不能为负数");
         }
     }
 

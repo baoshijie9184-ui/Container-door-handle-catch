@@ -116,7 +116,7 @@ public class DashboardController {
 
     /**
      * 获取质检待办工作量
-     * @return 待复核、待处置、需复检、返工、隔离和失败任务队列
+     * @return 待复检、待处置、需重新检测、返工、隔离和失败任务队列
      */
     @GetMapping("/quality-workload")
     public Result getQualityWorkload() {

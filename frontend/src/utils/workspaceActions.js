@@ -1,17 +1,17 @@
 export const productionDispatch = {
   collection: { path: '/operations/collection-dispatch', label: '采集派单', icon: 'Picture', desc: '向采集员分派图片采集任务', supervisorOnly: true },
   detection: { path: '/inspection/uploads/dispatch', label: '检测派单', icon: 'FolderOpened', desc: '从可用上传批次分派检测任务', supervisorOnly: true },
-  verification: { path: '/inspection/tasks/verification', label: '复检派单', icon: 'CircleCheck', desc: '将检测结果交给另一名检测员人工核对', supervisorOnly: true, query: { phase: 'WAITING_CHECK' } },
+  verification: { path: '/inspection/tasks/verification', label: '复检派单', icon: 'CircleCheck', desc: '将检测结果交给另一名检测员复检', supervisorOnly: true, query: { phase: 'WAITING_CHECK' } },
   maintenance: { path: '/operations/maintenance-dispatch', label: '维修派单', icon: 'Setting', desc: '向维修人员分派采集设备维修工单', supervisorOnly: true }
 }
 
 // The visible navigation groups are the source of pages for the current account.
 const keywords = {
-  '/inspection/tasks': '任务总表 我的任务 接单 派发检测 质检任务 OSS 图片文件夹推理 进度',
+  '/inspection/tasks': '任务总表 我的任务 接单 派发检测 质检任务 待我复检 OSS 图片文件夹推理 进度',
   '/inspection/tasks/detection': '任务总表 派发检测 模型检测 图片文件夹推理 进度 改派检测',
   '/operations/collection-dispatch': '图片采集 采集派发任务',
   '/inspection/uploads/dispatch': '派发检测 批次审批 批准使用',
-  '/inspection/tasks/verification': '任务总表 校验任务列表 质检任务 复核 分派校验 派发校验 核对模型结果',
+  '/inspection/tasks/verification': '任务总表 复检任务 复检派单 办理复检 校验任务列表 复核 核对模型结果',
   '/operations/maintenance-dispatch': '设备维修派发 维修工单',
   '/inspection/uploads/mine': '我的上传 个人上传记录 我上传的图片 我的上传历史 本人上传',
   '/inspection/uploads/all': '图片上传记录 全部上传 按工号查询 上传历史 已上传图片 OSS 原图文件夹 上传批次 上传人',
@@ -53,7 +53,7 @@ export function inspectionActions(supervisor) {
     ...folderInferenceLocation(supervisor) }
   const verification = supervisor
     ? { key:'verification', ...productionDispatch.verification }
-    : { key:'verification', label:'待我校验', icon:'CircleCheck', path:'/inspection/tasks', query:{inbox:'1',kind:'verification'} }
+    : { key:'verification', label:'待我复检', icon:'CircleCheck', path:'/inspection/tasks', query:{inbox:'1',kind:'verification'} }
   return supervisor ? [upload,records,detection,verification] : [detection,verification,upload,records]
 }
 export function homeActions(supervisor) {

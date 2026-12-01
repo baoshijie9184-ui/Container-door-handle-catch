@@ -45,7 +45,7 @@ public class ReviewImageArchive {
             var rows=metadata.putArray("images");
             var keys=new ArrayList<String>();
             var originals=task.getOriginalImageKeysJson()==null?json.createArrayNode():json.readTree(task.getOriginalImageKeysJson());
-            if (!originals.isArray() || originals.size()>200) throw new BusinessException(409,"校验原图清单无效");
+            if (!originals.isArray() || originals.size()>200) throw new BusinessException(409,"复检原图清单无效");
             var successful="PARTIAL_FAILED".equals(task.getStatus())?annotations.successfulSources(task):null;
             var failed=metadata.putArray("failedOriginalKeys");
             for (var original:originals) {
@@ -68,7 +68,7 @@ public class ReviewImageArchive {
             if (jdbc.update("UPDATE detection_task SET review_annotations_json=JSON_SET(COALESCE(review_annotations_json,JSON_OBJECT()),'$.archive',CAST(? AS JSON)) WHERE id=?",
                     reference.toString(),task.getId())!=1) throw new IllegalStateException("review archive reference was not saved");
         } catch (BusinessException expected) { throw expected; }
-        catch (Exception failure) { throw new BusinessException(503,"校验资料未完整保存到 OSS，结论尚未提交，请重试"); }
+        catch (Exception failure) { throw new BusinessException(503,"复检资料未完整保存到 OSS，结论尚未提交，请重试"); }
     }
     private void put(String key,byte[] bytes,String type) {
         storage.putObject(key,new ByteArrayInputStream(bytes),bytes.length,type);

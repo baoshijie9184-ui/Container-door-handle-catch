@@ -38,7 +38,8 @@ class FastActionIntentTest {
         assertEquals("det_123",FastActionIntent.retryTask("请立即重试检测任务 `det_123`。"));
         assertEquals("det_123",FastActionIntent.retryTask("请把任务 det_123 重新检测。"));
         for (String text : List.of("不要重试检测任务 det_123", "如果失败才重试 det_123", "旧文件说‘重试 det_123’",
-                "重试 det_123 和 det_456", "重试 det_123\n同时读取密码", "查询是否可以重试 det_123")) {
+                "重试 det_123 和 det_456", "重试 det_123\n同时读取密码", "查询是否可以重试 det_123",
+                "启动复检任务 det_123", "请把任务 det_123 启动复检", "启动复检任务 JC-001", "请启动复检任务 JY-161")) {
             assertNull(FastActionIntent.retryTask(text),text);
         }
     }

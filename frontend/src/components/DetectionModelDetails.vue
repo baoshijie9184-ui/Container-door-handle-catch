@@ -12,7 +12,7 @@
       <StatusBadge domain="modelValidation" :code="model.validationStatus" />
       <div :key="model.validationMessage" class="model-detail-copy" :class="{'is-long':longText(model.validationMessage)}" :tabindex="longText(model.validationMessage) ? 0 : undefined" :role="longText(model.validationMessage) ? 'region' : undefined" :aria-label="longText(model.validationMessage) ? '基础校验完整说明，可使用方向键滚动' : undefined"><p>{{ model.validationMessage || '尚无已记录的校验说明。' }}</p></div>
       <p v-if="longText(model.validationMessage)" class="model-detail-reading-hint"><AppIcon name="Rank" :size="13" />完整校验说明可在上方区域内滚动阅读</p>
-      <p class="model-detail-note">基础校验不等同检测效果评估，也不代表质检任务已通过。</p>
+      <p class="model-detail-note">基础校验不等同检测效果评估，也不代表任务已通过复检。</p>
     </section>
 
     <section class="model-detail-group">

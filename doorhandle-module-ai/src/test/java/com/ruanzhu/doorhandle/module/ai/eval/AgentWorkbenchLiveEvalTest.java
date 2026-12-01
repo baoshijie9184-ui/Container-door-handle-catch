@@ -62,7 +62,7 @@ class AgentWorkbenchLiveEvalTest {
             try {
                 for(var actor:List.of(f.employee,f.supervisor)) {
                     String session="live-plan-"+actor.userId();
-                    String question="/plan 只读查询任务 "+f.task(actor)+" 的检测状态、缺陷总数和当前质检复核状态。计划批准后使用且仅使用一个检测专业子任务获取一次详情并汇总，不查询历史列表，不修改业务。";
+                    String question="/plan 只读查询任务 "+f.task(actor)+" 的检测状态、缺陷总数和当前复检状态。计划批准后使用且仅使用一个检测专业子任务获取一次详情并汇总，不查询历史列表，不修改业务。";
                     f.start(actor,session,UUID.randomUUID().toString(),question).result().get(100,TimeUnit.SECONDS);
                     f.waitFor(actor,session,"WAITING_PLAN",15);
                     assertThat(f.calls(actor)).isZero();
@@ -86,7 +86,7 @@ class AgentWorkbenchLiveEvalTest {
                     String reply=Objects.toString(f.item(actor,session,"EXECUTION").data().get("result"),"");
                     assertThat(reply).contains(f.task(actor));
                     assertThat(reply).containsPattern(actor.supervisor()?"(?<![0-9])13(?![0-9])":"(?<![0-9])7(?![0-9])");
-                    assertThat(reply).containsPattern("(?i)COMPLETED|已完成|完成");assertThat(reply).containsPattern("(?i)PENDING|待.*复核|尚未.*复核|未.*审核");
+                    assertThat(reply).containsPattern("(?i)COMPLETED|已完成|完成");assertThat(reply).containsPattern("(?i)PENDING|待.*复[检核]|尚未.*复[检核]|未.*审核");
                     assertThat(reply).doesNotContain(f.task(actor.supervisor()?f.employee:f.supervisor));
                     checks.add(actor.role()+":APPROVED_ASYNC_CHILD_RETURNED_OWN_FACTS_ONCE");
                     org.awaitility.Awaitility.await().atMost(Duration.ofSeconds(15)).until(()->{

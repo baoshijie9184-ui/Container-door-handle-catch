@@ -7,11 +7,11 @@ const FLOW_STATUS_TEXT = {
   UPLOADING: '上传中',
   PENDING_DETECTION: '待检测',
   DETECTING: '检测中',
-  PENDING_REVIEW: '待复核',
-  REVIEWING: '复核中',
+  PENDING_REVIEW: '待复检',
+  REVIEWING: '复检中',
   CONFIRMED: '已确认',
   REWORK_REQUIRED: '待返工',
-  RECHECK_REQUIRED: '待复检',
+  RECHECK_REQUIRED: '待重新检测',
   RELEASED: '已放行',
   SCRAPPED: '已报废',
   HOLD: '暂挂观察',
@@ -27,15 +27,15 @@ const DISPOSITION_STATUS_TEXT = {
 const DISPOSITION_ACTION_TEXT = {
   RELEASE: '正常放行',
   REWORK: '返工处理',
-  RECHECK: '安排复检',
+  RECHECK: '安排重新检测',
   HOLD: '暂挂观察',
   SCRAP: '报废隔离'
 }
 
 const REVIEW_STATUS_TEXT = {
-  PENDING: '待复核',
-  REVIEWED: '已复核',
-  SKIPPED: '已跳过'
+  PENDING: '待复检',
+  REVIEWED: '已复检',
+  SKIPPED: '已跳过复检'
 }
 
 const REVIEW_STATUS_TAG_TYPE = {

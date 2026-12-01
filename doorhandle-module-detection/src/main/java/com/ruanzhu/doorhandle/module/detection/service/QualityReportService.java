@@ -23,7 +23,7 @@ import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
 
-/** 私人草稿、冻结提交及独立人工审批；不修改任务推理结果、复核或放行状态。 */
+/** 私人草稿、冻结提交及独立人工审批；不修改任务推理结果、复检或放行状态。 */
 @Service
 @Transactional(isolation=Isolation.READ_COMMITTED,rollbackFor=Exception.class)
 public class QualityReportService {
@@ -381,7 +381,7 @@ public class QualityReportService {
         if(!"COMPLETED".equals(task.getStatus())||number(task.getTotalImages())<=0||number(task.getFailedImages())!=0
                 ||number(task.getSuccessfulImages())!=number(task.getTotalImages())||number(task.getProcessedImages())!=number(task.getTotalImages())
                 ||!"REVIEWED".equals(task.getReviewStatus())||Set.of("RECHECK","NEEDS_RECHECK").contains(Objects.toString(task.getReviewConclusion(),""))
-                ||Boolean.TRUE.equals(task.getRecheckRequired())||"REWORK_REQUIRED".equals(task.getFlowStatus()))fail(409,"报告依据尚有未完成检测、复核或复检事项");
+                ||Boolean.TRUE.equals(task.getRecheckRequired())||"REWORK_REQUIRED".equals(task.getFlowStatus()))fail(409,"报告依据尚有未完成的检测、复检或重新检测事项");
     }
     /** An imported report is exportable only while every frozen field matches the independently verified archive. */
     private void verifyImportedExport(Row row){
@@ -463,9 +463,9 @@ public class QualityReportService {
     private static final Map<String,String> SOURCE_LABELS=Map.ofEntries(
             Map.entry("taskId","任务编号"),Map.entry("dispatchId","检测运行编号"),Map.entry("modelId","模型编号"),Map.entry("modelVersion","模型版本"),
             Map.entry("detectionStatus","检测状态"),Map.entry("totalImages","图片总数"),Map.entry("processedImages","已处理图片"),Map.entry("successfulImages","成功图片"),
-            Map.entry("failedImages","失败图片"),Map.entry("defectCount","缺陷数量"),Map.entry("reviewStatus","人工复核状态"),Map.entry("reviewConclusion","复核结论"),
-            Map.entry("reviewer","复核账号"),Map.entry("reviewedAt","复核时间"),Map.entry("confirmedDefectCount","确认缺陷数"),Map.entry("falsePositiveCount","误报数"),
-            Map.entry("flowStatus","流转状态"),Map.entry("dispositionStatus","处置状态"),Map.entry("dispositionAction","处置措施"),Map.entry("recheckRequired","是否需要复检"),Map.entry("finishedAt","检测完成时间"));
+            Map.entry("failedImages","失败图片"),Map.entry("defectCount","缺陷数量"),Map.entry("reviewStatus","复检状态"),Map.entry("reviewConclusion","复检结论"),
+            Map.entry("reviewer","复检账号"),Map.entry("reviewedAt","复检时间"),Map.entry("confirmedDefectCount","确认缺陷数"),Map.entry("falsePositiveCount","误报数"),
+            Map.entry("flowStatus","流转状态"),Map.entry("dispositionStatus","处置状态"),Map.entry("dispositionAction","处置措施"),Map.entry("recheckRequired","是否需要重新检测"),Map.entry("finishedAt","检测完成时间"));
     private static LocalDateTime now(){return LocalDateTime.now(ReportTime.BEIJING).truncatedTo(ChronoUnit.SECONDS);}
     private static void validateText(String title,String narrative){if(title==null||title.isBlank()||title.length()>120||narrative==null||narrative.isBlank()||narrative.length()>10000)fail(400,"报告标题或意见不正确");}
     private static void validateDecision(String decision,String reason){if(!Set.of("APPROVE","REJECT").contains(Objects.toString(decision,""))||reason==null||reason.isBlank()||reason.length()>500)fail(400,"审批决定及意见不正确");}

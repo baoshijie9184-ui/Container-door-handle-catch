@@ -1,11 +1,11 @@
 <template>
-  <section v-if="task && compact" class="board-context" aria-label="当前校验任务">
+  <section v-if="task && compact" class="board-context" aria-label="当前复检任务">
     <header><strong>{{ folderName }}</strong><span>{{ value('assignee') || '待分派' }}</span><StatusBadge domain="flow" :code="value('flowStatus')" /></header>
     <details><summary>任务信息</summary><div>任务号 <TaskNumber :task-id="task.taskId" :number="task.verificationNumber || task.taskNumber" stage="JY" /><span v-if="value('dueAt')"> · 截止 {{ deadline }}</span></div></details>
   </section>
-  <section v-else-if="task" class="quality-task-context" aria-label="当前质检任务">
+  <section v-else-if="task" class="quality-task-context" aria-label="当前复检任务">
     <header><span class="quality-context-icon"><AppIcon :name="operationIcon" :size="20" /></span><div><small>当前任务</small><strong><TaskNumber :task-id="task.taskId" :number="task.verificationNumber || task.taskNumber" stage="JY" /></strong></div><StatusBadge domain="flow" :code="value('flowStatus')" /></header>
-    <dl><div><dt>责任人</dt><dd>{{ value('assignee') || '未记录责任人' }}</dd></div><div><dt>截止时间</dt><dd>{{ deadline }}</dd></div><div><dt>人工复核</dt><dd><StatusBadge domain="review" :code="value('reviewStatus')" /></dd></div><div><dt>已记录的确认缺陷数</dt><dd>{{ confirmedDefects }}</dd></div></dl>
+    <dl><div><dt>责任人</dt><dd>{{ value('assignee') || '未记录责任人' }}</dd></div><div><dt>截止时间</dt><dd>{{ deadline }}</dd></div><div><dt>复检</dt><dd><StatusBadge domain="review" :code="value('reviewStatus')" /></dd></div><div><dt>已记录的确认缺陷数</dt><dd>{{ confirmedDefects }}</dd></div></dl>
     <p>{{ operationNote }}</p>
   </section>
 </template>
@@ -24,10 +24,10 @@ const deadline=computed(()=>{const due=value('dueAt');return due?beijingDateTime
 const confirmedDefects=computed(()=>qualityReviewCountText(value('reviewStatus'),value('confirmedDefectCount')))
 const operationIcon=computed(()=>({review:'Search',assignment:'User',disposition:'DocumentChecked',rework:'Edit'})[props.operation]||'Tickets')
 const operationNote=computed(()=>({
-  review:'对照原图、模型输出及人工判断后提交复核。复核结论与任务放行、报告审批分别记录。',
+  review:'对照原图、模型输出及人工判断后提交复检。复检结论与任务放行、报告审批分别记录。',
   assignment:'从员工账号中选择责任人，文字姓名不代替账号选择；核对站点、截止时间与本次分派对象。',
-  disposition:'按人工复核结论选择后续处置；不满足条件时不能直接放行，报告仍需独立审批。',
-  rework:'回填返工事实与证据。原处置要求复检时，返工记录不能代替实际复检。'
+  disposition:'按复检结论选择后续处置；不满足条件时不能直接放行，报告仍需独立审批。',
+  rework:'回填返工事实与证据。原处置要求重新检测时，返工记录不能代替实际重新检测。'
 })[props.operation]||'提交前请核对当前任务与操作内容。')
 </script>
 

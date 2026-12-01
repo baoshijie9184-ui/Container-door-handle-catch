@@ -20,7 +20,7 @@ function CreationDetails({preview,result,base,scopeKey}){
  const p=preview;
  return <><ProposalImageGallery images={p.images} base={base} scopeKey={scopeKey} label="拟检测原图"/>
  <dl><dt>图片数量</dt><dd>{p.images.length} 张</dd><dt>采集日期</dt><dd>{p.capture.captureDate}</dd><dt>采集区域</dt><dd>{p.capture.region}</dd><dt>采集人</dt><dd>{p.capture.collector}</dd><dt>采集设备</dt><dd>{p.capture.deviceName}</dd><dt>批次文件夹</dt><dd>{p.capture.imageFolderName}</dd><dt>检测模型</dt><dd>{p.model.name} · {p.model.version}</dd><dt>阈值</dt><dd>{p.threshold}</dd><dt>提议版本</dt><dd>{p.resourceVersion}</dd>{result&&<><dt>检测任务</dt><dd><TaskNumber resolve={false} taskId={result.taskId} number={result.taskNumber}/></dd></>}</dl>
- <p>仅检测本卡片列出的会话上传或已关联业务原图 不自动复核、放行或审批报告</p></>;
+ <p>仅检测本卡片列出的会话上传或已关联业务原图 不自动复检、放行或审批报告</p></>;
 }
 export function AgentActionList({sessionId,base='',refreshKey}) {
  const [groups,setGroups]=useState(emptyGroups),[error,setError]=useState(''),[loading,setLoading]=useState(false);
@@ -109,9 +109,9 @@ export function AgentActionList({sessionId,base='',refreshKey}) {
  const hasActions=!!(needsAttention||hasHistory||recent.length);
  const title=needsAttention||error?'待确认':'操作记录';
  function renderAction(action){const retry=action.operation==='RETRY_DETECTION',create=action.operation==='CREATE_DETECTION',p=action.retry;return <article key={action.actionId} data-operation={action.operation} data-status={action.status} aria-busy={busy.has(action.actionId)}>
-  <header><strong><LockKeyhole size={16} aria-hidden="true"/>{create?'创建检测任务':retry?'重新检测任务':'分配质检任务'}</strong><StatusBadge domain="confirmation" code={action.status} label={action.status==='SUCCEEDED'?(retry||create?'已提交检测':'已分配'):labels[action.status]} /></header>
+  <header><strong><LockKeyhole size={16} aria-hidden="true"/>{create?'创建检测任务':retry?'重新检测任务':'分派复检任务'}</strong><StatusBadge domain="confirmation" code={action.status} label={action.status==='SUCCEEDED'?(retry||create?'已提交检测':'已分配'):labels[action.status]} /></header>
   <p className="action-review-meta">业务操作确认 · 提议 V{action.version}{action.status==='PENDING'&&<span> · 有效至 {beijingDateTime(action.expiresAt??null)||'时间未记录'}</span>}</p>
-  {action.status==='PENDING'&&<p className="action-impact"><TriangleAlert size={16} aria-hidden="true"/><span>{create?'确认将复制本卡片的已授权图片并创建检测任务。':retry?'确认将提交新的检测，并重置当前检测结果与复核处置。':'确认将修改下方任务的质检分配信息。'}请核对本卡片参数，计划批准或普通回答不代替此处确认。</span></p>}
+  {action.status==='PENDING'&&<p className="action-impact"><TriangleAlert size={16} aria-hidden="true"/><span>{create?'确认将复制本卡片的已授权图片并创建检测任务。':retry?'确认将提交新的检测，并重置当前检测结果以及复检和处置记录。':'确认将修改下方任务的复检分派信息。'}请核对本卡片参数，计划批准或普通回答不代替此处确认。</span></p>}
   {retry&&<DetectionProposalImages taskId={p.taskId} count={p.imageCount} proposalVersion={action.version} base={base} refreshKey={generation.current}/>}
   {create?<CreationDetails preview={action.creation} result={action.creationResult} base={base} scopeKey={JSON.stringify([sessionId,action.actionId,action.version])}/>:retry?<dl><dt>检测任务</dt><dd><TaskNumber resolve={false} taskId={p.taskId} number={p.taskNumber}/></dd><dt>提议时状态</dt><dd className="action-status-pair"><StatusBadge domain="detection" code={p.status}/>{p.flowStatus&&<StatusBadge domain="flow" code={p.flowStatus}/>}</dd><dt>沿用原图</dt><dd>{p.imageCount} 张</dd><dt>检测模型</dt><dd>{p.modelId??'未知'} · 阈值 {p.threshold??'未知'}</dd><dt>任务版本</dt><dd>{p.resourceVersion}</dd><dt>重试影响</dt><dd>{p.impact}</dd>{action.execution&&<><dt>新派发编号</dt><dd>{action.execution.dispatchId}</dd></>}</dl>:<AgentAssignmentReview key={action.actionId+':'+action.version} action={action}/>}
   {create&&action.status==='EXECUTING'&&<p>已保存批准 正在准备检测文件 可刷新核对状态 不要重复提交</p>}

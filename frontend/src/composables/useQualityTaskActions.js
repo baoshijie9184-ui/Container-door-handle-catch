@@ -143,13 +143,13 @@ export function useQualityTaskActions({
   const submitTaskReview = async () => {
     if (reviewSubmitting.value || qualityActionAcknowledged.review) return
     if (!reviewTask.value?.taskId) {
-      ElMessage.error('请选择需要复核的任务')
+      ElMessage.error('请选择需要复检的任务')
       return
     }
 
     if (!allowed(reviewTask.value, 'REVIEW', canReviewTask)) return
     if (!reviewForm.reviewConclusion) {
-      ElMessage.warning('请选择复核结论')
+      ElMessage.warning('请选择复检结论')
       return
     }
     reviewSubmitting.value = true
@@ -165,12 +165,12 @@ export function useQualityTaskActions({
       if (response.data?.code === 200) {
         qualityActionAcknowledged.review=true
         const data = response.data.data
-        await applyTaskProgressUpdate(reviewTask.value.taskId, data, '人工复核已完成')
+        await applyTaskProgressUpdate(reviewTask.value.taskId, data, '复检已完成')
         await refreshQualityQueue()
         reviewDialogVisible.value = false
-        ElMessage.success('人工复核已提交')
+        ElMessage.success('复检已提交')
       } else {
-        actionFailure('review',response.data?.message || '人工复核未返回成功回执')
+        actionFailure('review',response.data?.message || '复检未返回成功回执')
       }
     } catch (error) {
       if(error.response?.status===409 && reviewTask.value)reviewTask.value.mutationConflicted=true
@@ -201,7 +201,7 @@ export function useQualityTaskActions({
       return
     }
     if (!assignmentForm.qualityStation.trim() || !assignmentForm.assignee.trim()) {
-      ElMessage.warning('请填写质检站点和责任人')
+      ElMessage.warning('请填写复检站点和责任人')
       return
     }
     if(!assignmentForm.assigneeUserId || !assignmentForm.assigneeRevision){ElMessage.warning('请从员工账号列表重新选择责任人，以固定账号 ID');return}
@@ -221,12 +221,12 @@ export function useQualityTaskActions({
       }))
       if (response.data?.code === 200) {
         qualityActionAcknowledged.assignment=true
-        await applyTaskProgressUpdate(assignmentTask.value.taskId, response.data.data, '质检任务已分派')
+        await applyTaskProgressUpdate(assignmentTask.value.taskId, response.data.data, '复检任务已分派')
         await refreshQualityQueue()
         assignmentDialogVisible.value = false
-        ElMessage.success('质检任务已分派')
+        ElMessage.success('复检任务已分派')
       } else {
-        actionFailure('assignment',response.data?.message || '质检分派未返回成功回执')
+        actionFailure('assignment',response.data?.message || '复检分派未返回成功回执')
       }
     } catch (error) {
       if(error.response?.status===409 && assignmentTask.value)assignmentTask.value.mutationConflicted=true
@@ -253,7 +253,7 @@ export function useQualityTaskActions({
       return
     }
     if (dispositionForm.dispositionAction === 'RELEASE' && !canReleaseDisposition(dispositionTask.value)) {
-      ElMessage.warning('确认缺陷或待复检任务不能直接放行，请选择返工、复检、暂挂或报废')
+      ElMessage.warning('确认缺陷或待重新检测任务不能直接放行，请选择返工、重新检测、暂挂或报废')
       return
     }
 
@@ -263,7 +263,7 @@ export function useQualityTaskActions({
       return
     }
     if (['RELEASE', 'SCRAP'].includes(dispositionForm.dispositionAction) && dispositionForm.recheckRequired) {
-      ElMessage.warning('放行或报废不能同时安排复检，请重新核对处置方式')
+      ElMessage.warning('放行或报废不能同时安排重新检测，请重新核对处置方式')
       return
     }
     dispositionSubmitting.value = true
@@ -315,7 +315,7 @@ export function useQualityTaskActions({
 
     if (!allowed(reworkTask.value, 'SUBMIT_REWORK', canSubmitReworkResult)) return
     if ((reworkTask.value.recheckRequired ?? reworkTask.value.result?.recheckRequired) === true && !reworkForm.recheckRequired) {
-      ElMessage.warning('原处置已要求返工后复检，不能跳过')
+      ElMessage.warning('原处置已要求返工后重新检测，不能跳过')
       return
     }
     reworkSubmitting.value = true

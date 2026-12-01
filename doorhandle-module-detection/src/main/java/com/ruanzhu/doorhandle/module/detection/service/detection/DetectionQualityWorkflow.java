@@ -41,7 +41,7 @@ public final class DetectionQualityWorkflow {
 
     private static String recheckReason(DetectionTask task, ObjectMapper json) {
         if (!recheckRequired(task) || !(ready(task) || "FAILED".equals(task.getStatus()))) {
-            return "仅待复检任务可启动复检";
+            return "只有等待重新检测的任务可以再次运行模型";
         }
         return value(DetectionRetryPolicy.originalImageEvidenceReason(task.getOriginalImageKeysJson(),json));
     }
@@ -55,18 +55,18 @@ public final class DetectionQualityWorkflow {
     }
 
     private static String assignmentReason(DetectionTask task) {
-        if (!ready(task)) return "只有已完成检测的任务才能分派质检";
+        if (!ready(task)) return "只有已完成检测的任务才能分派复检";
         if (!ASSIGNABLE_FLOWS.contains(value(task.getFlowStatus()))) return "当前业务阶段不允许重新分派";
         return "";
     }
 
     private static String reviewReason(DetectionTask task) {
-        if (!ready(task)) return "检测尚未完成，不能进行人工复核";
+        if (!ready(task)) return "检测尚未完成，不能进行复检";
         if (!Set.of("PENDING_REVIEW", "REVIEWING").contains(value(task.getFlowStatus()))) {
-            return "仅待复核或复核中的任务可以提交结论；待复检任务须先完成实际检测";
+            return "只有待复检或复检中的任务可以提交结论。等待重新检测的任务须先完成模型检测";
         }
         if (!"PENDING".equals(task.getReviewStatus()) || "DISPOSED".equals(task.getDispositionStatus())) {
-            return "本轮复核已提交或状态异常，请刷新核对";
+            return "本轮复检已提交或状态异常，请刷新核对";
         }
         return "";
     }
@@ -80,7 +80,7 @@ public final class DetectionQualityWorkflow {
         if (!ready(task)) return "检测尚未完成，不能处置";
         if (!"REVIEWED".equals(task.getReviewStatus()) || task.getReviewedAt() == null
                 || value(task.getReviewConclusion()).isBlank()) {
-            return "须先通过人工复核保存完整结论，才能处置";
+            return "请先提交完整的复检结论，再办理处置";
         }
         if (held(task)) return "";
         if (!"CONFIRMED".equals(task.getFlowStatus()) || "DISPOSED".equals(task.getDispositionStatus())) {
@@ -104,12 +104,12 @@ public final class DetectionQualityWorkflow {
         }
         if (!"REVIEWED".equals(task.getReviewStatus()) || task.getReviewedAt() == null
                 || !"DISPOSED".equals(task.getDispositionStatus()) || task.getDisposedAt() == null) {
-            return "缺少完整复核或处置记录，不能归档";
+            return "缺少完整复检或处置记录，不能归档";
         }
-        if (Boolean.TRUE.equals(task.getRecheckRequired())) return "仍有复检要求，不能归档";
+        if (Boolean.TRUE.equals(task.getRecheckRequired())) return "仍有重新检测要求，不能归档";
         if ("RELEASED".equals(task.getFlowStatus()) && (!"RELEASE".equals(task.getDispositionAction())
                 || !RELEASE_CONCLUSIONS.contains(value(task.getReviewConclusion())))) {
-            return "放行状态与复核、处置记录不一致，不能归档";
+            return "放行状态与复检、处置记录不一致，不能归档";
         }
         if ("SCRAPPED".equals(task.getFlowStatus()) && !"SCRAP".equals(task.getDispositionAction())) {
             return "报废状态与处置记录不一致，不能归档";
@@ -137,10 +137,10 @@ public final class DetectionQualityWorkflow {
         }
         if ("RELEASE".equals(action) && (!RELEASE_CONCLUSIONS.contains(value(task.getReviewConclusion()))
                 || recheck || Boolean.TRUE.equals(task.getRecheckRequired()))) {
-            throw new BusinessException(409, "确认缺陷或仍需复检的任务不能直接放行");
+            throw new BusinessException(409, "确认缺陷或仍需重新检测的任务不能直接放行");
         }
         if ("SCRAP".equals(action) && recheck) {
-            throw new BusinessException(409, "报废不能同时安排后续复检，请明确选择处置方式");
+            throw new BusinessException(409, "报废不能同时安排后续重新检测，请明确选择处置方式");
         }
         if (held(task) && "HOLD".equals(action)) {
             throw new BusinessException(409, "任务已经暂挂，请选择后续处置或继续保持现状");
@@ -150,13 +150,13 @@ public final class DetectionQualityWorkflow {
     public static void assertRework(DetectionTask task, boolean recheck) {
         require(reworkReason(task));
         if (Boolean.TRUE.equals(task.getRecheckRequired()) && !recheck) {
-            throw new BusinessException(409, "原处置已要求返工后复检，不能在回填结果时跳过");
+            throw new BusinessException(409, "原处置已要求返工后重新检测，不能在回填结果时跳过");
         }
     }
 
     public static void assertGenericTransition(DetectionTask task, String target) {
         if (!"ARCHIVED".equals(target)) {
-            throw new BusinessException(409, "状态必须由分派、复核、处置或实际复检动作产生，通用流转仅支持已闭环任务归档");
+            throw new BusinessException(409, "状态必须由分派、复检、处置或重新检测产生，通用流转仅支持已闭环任务归档");
         }
         if (!"ARCHIVED".equals(task.getFlowStatus())) require(archiveReason(task));
     }

@@ -84,7 +84,7 @@ public class A2uiService {
         nodes.add(node("updated","Text","text","读取时间 "+Objects.toString(view.updatedAt(),"未提供")+"（服务器时间）","variant","caption"));children.add("updated");
         nodes.add(node("refresh-"+index,"Button","label","刷新数据","action",Map.of("event",Map.of("name","REFRESH","context",Map.of("referenceIndex",index)))));children.add("refresh-"+index);
         if("OK".equals(view.status())){
-            data.put("followup","");nodes.add(node("question","TextField","label","继续分析","value",Map.of("path","/followup"),"placeholder","例如：优先复核哪些任务","required",true));
+            data.put("followup","");nodes.add(node("question","TextField","label","继续分析","value",Map.of("path","/followup"),"placeholder","例如：优先复检哪些任务","required",true));
             nodes.add(node("followup-"+index,"Button","label","发送给助手","action",Map.of("event",Map.of("name","FOLLOW_UP","context",Map.of("referenceIndex",index,"question",Map.of("path","/followup"))))));
             nodes.add(node("form","Form","children",List.of("question","followup-"+index)));children.add("form");
         }
@@ -96,7 +96,7 @@ public class A2uiService {
     }
     private static Map<String,Object> envelope(String operation,Map<String,Object> value){return Map.of("version",VERSION,operation,value);}
     private static Map<String,Object> node(String id,String type,Object... fields){var value=new LinkedHashMap<String,Object>();value.put("id",id);value.put("component",type);for(int i=0;i<fields.length;i+=2)value.put((String)fields[i],fields[i+1]);return value;}
-    private static String title(String type){return switch(type){case "METRICS"->"工作统计";case "TASKS"->"检测与质检任务";case "REPORTS"->"质检报告";case "DEVICES"->"设备资料";case "DEVICE_ALERTS"->"设备告警";case "MODELS","MODEL_OPERATIONS"->"检测模型";default->"业务结果";};}
+    private static String title(String type){return switch(type){case "METRICS"->"工作统计";case "TASKS"->"检测与复检任务";case "REPORTS"->"质检报告";case "DEVICES"->"设备资料";case "DEVICE_ALERTS"->"设备告警";case "MODELS","MODEL_OPERATIONS"->"检测模型";default->"业务结果";};}
     private static List<Map<String,String>> columns(String type){
         var values=switch(type){case "TASKS"->new String[]{"taskId","任务编号","deviceName","设备","status","执行状态","totalImages","图片","processedImages","已处理","defectCount","缺陷目标"};case "REPORTS"->new String[]{"reportId","报告编号","title","标题","status","状态"};case "DEVICES"->new String[]{"deviceCode","采集设备编号","deviceId","设备 ID","status","状态","onlineStatus","连接状态"};case "DEVICE_ALERTS"->new String[]{"alertId","告警编号","deviceCode","采集设备编号","level","级别","status","状态"};default->new String[]{"modelId","模型编号","name","模型名称","status","状态"};};
         var result=new ArrayList<Map<String,String>>();for(int i=0;i<values.length;i+=2)result.add(Map.of("key",values[i],"label",values[i+1]));return result;

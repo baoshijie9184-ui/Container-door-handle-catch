@@ -14,7 +14,7 @@
         </el-button>
         <router-link v-if="!awaitingDispatch && row.formalVerificationTaskId" :to="assignedTrace(row.formalVerificationTaskId)">查看已派任务</router-link>
         <router-link v-else-if="row.taskType !== 'SINGLE' && (['WAITING_CHECK','VERIFYING','FOLLOW_UP'].includes(row.listPhase) || ['COMPLETED','PARTIAL_FAILED'].includes(row.modelStatus) || Number(row.processedImages) > 0)"
-          class="next-action" :to="{ path: '/inspection/tasks/verification', query: { keyword: row.taskId } }">前往结果审核</router-link>
+          class="next-action" :to="{ path: '/inspection/tasks/verification', query: { keyword: row.taskId } }">查看复检任务</router-link>
         <small v-if="dispatchReason" class="action-note">{{ dispatchReason }}</small>
       </template>
       <template v-else>
@@ -34,7 +34,7 @@
       <template v-if="canReview(row)">
         <router-link v-if="supervisor && !row.qualityAssignee" class="next-action" :to="actionLink(row.taskId, 'assign')">分派复检任务</router-link>
         <router-link v-if="canOperateQuality && Number(row.independentVerifier)" :class="{ 'next-action': !!row.qualityAssignee }"
-          :to="actionLink(row.taskId, 'review')">核对模型结果</router-link>
+          :to="actionLink(row.taskId, 'review')">办理复检</router-link>
         <router-link v-if="supervisor && row.qualityAssignee" :to="actionLink(row.taskId, 'assign')">改派复检</router-link>
       </template>
       <template v-if="row.listPhase === 'FOLLOW_UP'">

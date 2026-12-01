@@ -7,8 +7,8 @@ import '../../frontend/src/assets/assignment-review.css';
 const sides = [{key:'before',label:'提议前登记'},{key:'proposed',label:'拟分派设置'}];
 export default function AgentAssignmentReview({action}) {
  const rows=assignmentReviewRows(action.before,action.command),after=action.result?.after;
- return <section className="assignment-review" aria-label="质检分派参数对照">
-  <h4><UserRound size={16} aria-hidden="true"/>质检分派参数</h4>
+ return <section className="assignment-review" aria-label="复检派单参数对照">
+  <h4><UserRound size={16} aria-hidden="true"/>复检派单参数</h4>
   <p className="assignment-review-note">对照本提议保存的原登记与拟修改值，未重新读取任务当前状态。账号权限和任务版本仍在确认时重新核对。</p>
   <dl className="assignment-review-facts"><dt>检测任务</dt><dd><TaskNumber resolve={false} taskId={action.command.taskId} number={action.command.taskNumber}/></dd></dl>
   <div className="assignment-review-columns" aria-hidden="true"><span>提议前登记</span><span>拟分派设置</span></div>

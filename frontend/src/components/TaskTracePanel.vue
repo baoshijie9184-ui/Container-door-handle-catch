@@ -1,14 +1,14 @@
 <template>
   <div ref="root" class="task-trace-panel" :aria-busy="loading">
-    <CollectionEmptyState v-if="!detail" :loading="loading" :error="error" empty-title="尚未读取任务详情" empty-description="读取完成后可核对图片、人工复核和处置记录。" @retry="$emit('refresh')" />
+    <CollectionEmptyState v-if="!detail" :loading="loading" :error="error" empty-title="尚未读取任务详情" empty-description="读取完成后可核对图片、复检和处置记录。" @retry="$emit('refresh')" />
     <template v-else>
-      <header class="task-trace-heading"><span class="task-trace-symbol"><AppIcon name="Tickets" :size="22" /></span><div><h3><TaskNumber :task-id="detail.taskId" :number="detail.taskNumber" /></h3><p>本次已读任务资料，检测、人工复核、放行与报告审批分别核对。</p></div></header>
+      <header class="task-trace-heading"><span class="task-trace-symbol"><AppIcon name="Tickets" :size="22" /></span><div><h3><TaskNumber :task-id="detail.taskId" :number="detail.taskNumber" /></h3><p>本次已读任务资料，检测、复检、放行与报告审批分别核对。</p></div></header>
       <p v-if="loading" class="task-trace-read-note" role="status">正在重新读取，当前保留上次资料；读取成功后再核对最新状态。</p>
       <el-alert v-if="error" :title="error" description="当前仍是上次已读资料，不能据此判断本次读取已成功。" type="warning" :closable="false" show-icon />
       <nav ref="navigation" class="task-trace-navigation" aria-label="任务详情分区"><button v-for="section in sections" :key="section.key" type="button" @click="go(section.key)"><AppIcon :name="section.icon" :size="15" />{{ section.label }}</button></nav>
       <section :ref="node => targets.overview = node" tabindex="-1" aria-label="任务概览">
         <QualityStageGuidance :task="detail" />
-        <dl class="task-trace-responsibility"><div><dt>记录责任人</dt><dd>{{ detail.assignee || '未记录责任人' }}</dd></div><div><dt>质检截止</dt><dd>{{ time(detail.dueAt) }}</dd></div><div><dt>分派时间</dt><dd>{{ time(detail.assignedAt) }}</dd></div></dl>
+        <dl class="task-trace-responsibility"><div><dt>记录责任人</dt><dd>{{ detail.assignee || '未记录责任人' }}</dd></div><div><dt>复检截止</dt><dd>{{ time(detail.dueAt) }}</dd></div><div><dt>分派时间</dt><dd>{{ time(detail.assignedAt) }}</dd></div></dl>
         <p v-if="detail.version!=null" class="task-trace-version">已读资料版本 V{{ detail.version }}</p>
         <p v-if="Number.isSafeInteger(detail.assignmentRevision) && detail.assignmentRevision >= 0" class="task-trace-version">已读分派版本 V{{ detail.assignmentRevision }}</p>
         <p v-if="detail.assignmentRemark" class="task-trace-assignment-note"><strong>分派说明</strong>{{ detail.assignmentRemark }}</p>

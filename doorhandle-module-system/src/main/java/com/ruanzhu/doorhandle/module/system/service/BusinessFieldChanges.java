@@ -34,13 +34,13 @@ final class BusinessFieldChanges {
             Map.entry("model_id","检测模型编号"),Map.entry("model_version","检测模型版本"),Map.entry("threshold","检测阈值"),
             Map.entry("total_images","图片总数"),Map.entry("processed_images","已处理图片数"),Map.entry("successful_images","成功图片数"),
             Map.entry("failed_images","失败图片数"),Map.entry("defect_count","缺陷数量"),Map.entry("primary_defect_type","主要缺陷类型"),
-            Map.entry("max_defect_severity","最高缺陷级别"),Map.entry("review_status","复核状态"),Map.entry("review_conclusion","复核结论"),
+            Map.entry("max_defect_severity","最高缺陷级别"),Map.entry("review_status","复检状态"),Map.entry("review_conclusion","复检结论"),
             Map.entry("severity_level","确认缺陷级别"),Map.entry("confirmed_defect_count","确认缺陷数量"),Map.entry("false_positive_count","误报数量"),
-            Map.entry("review_remark","复核说明"),Map.entry("reviewer","复核账号"),Map.entry("disposition_status","处置状态"),
+            Map.entry("review_remark","复检说明"),Map.entry("reviewer","复检账号"),Map.entry("disposition_status","处置状态"),
             Map.entry("disposition_action","处置动作"),Map.entry("disposition_remark","处置说明"),Map.entry("disposition_operator","处置账号"),
-            Map.entry("recheck_required","是否需要复检"),Map.entry("rework_result","返工结果"),Map.entry("rework_operator","返工账号"),
+            Map.entry("recheck_required","是否需要重新检测"),Map.entry("rework_result","返工结果"),Map.entry("rework_operator","返工账号"),
             Map.entry("rework_remark","返工说明"),Map.entry("created_user_id","创建账号 ID"),Map.entry("assignee_user_id","负责人账号 ID"),
-            Map.entry("reviewer_user_id","复核账号 ID"),Map.entry("disposition_user_id","处置账号 ID"),Map.entry("rework_user_id","返工账号 ID"),
+            Map.entry("reviewer_user_id","复检账号 ID"),Map.entry("disposition_user_id","处置账号 ID"),Map.entry("rework_user_id","返工账号 ID"),
             Map.entry("assigned_by_user_id","分派主管账号 ID"),Map.entry("assignment_identity_revision","分派身份版本"));
     static List<Change> compare(Snapshot before,Snapshot after) {
         Map<String,Object> old=before==null?Map.of():before.fields(),next=after==null?Map.of():after.fields();

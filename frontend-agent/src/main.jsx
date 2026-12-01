@@ -327,7 +327,7 @@ function App() {
   const activeSession = sessions.find(session => session.sessionId === threadId);
   const prompts = [
     { icon: ScanLine, title: '查看检测进度', query: '查询最近的检测任务和处理进度' },
-    { icon: ClipboardCheck, title: '查询校验结果', query: '查询我有权限查看的校验结果' },
+    { icon: ClipboardCheck, title: '查询复检结果', query: '查询我有权限查看的复检结果' },
   ];
   const prepareQuestion = query => { setDraft(query); senderRef.current?.focus?.(); };
   const traceHref=TRACE+(threadId?'?sessionId='+encodeURIComponent(threadId):'');
@@ -389,7 +389,7 @@ function App() {
       <main className="agent-main">
         <header className="agent-header">
           <Button ref={sidebarToggleRef} type="text" aria-label={sidebarOpen?'收起会话列表':'展开会话列表'} title={sidebarOpen?'收起会话列表':'展开会话列表'} aria-expanded={sidebarOpen} aria-controls="agent-sessions" icon={<PanelLeft size={18} aria-hidden="true" />} onClick={()=>setSidebarOpen(!sidebarOpen)} />
-          <div className="conversation-heading"><h1>{activeSession?.title||'智能对话助手'}</h1><span className="composer-a11y-only">{catalog?.role === 'SUPERVISOR' ? '主管工作助手' : catalog ? '员工工作助手' : '检测与质检工作助手'}</span></div>
+          <div className="conversation-heading"><h1>{activeSession?.title||'智能对话助手'}</h1><span className="composer-a11y-only">{catalog?.role === 'SUPERVISOR' ? '主管工作助手' : catalog ? '员工工作助手' : '检测与复检工作助手'}</span></div>
           {window.self === window.top && <BeijingClock />}
           <Button ref={infoToggleRef} className="info-toggle" type="text" aria-label="任务与资料" title="任务与资料" aria-expanded={infoOpen&&!showModels} aria-controls="agent-info" icon={<PanelRight size={17} aria-hidden="true"/>} onClick={showWorkbench}><span className="agent-toolbar-label">任务与资料</span></Button>
           <Dropdown autoFocus trigger={['click']} menu={{items:moreActions,onClick:selectMoreAction}}>

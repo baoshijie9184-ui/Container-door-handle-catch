@@ -1,5 +1,5 @@
 <template>
-  <el-button v-if="user.role==='INSPECTOR'" size="small" link type="primary" :loading="busy" :disabled="!pending&&!eligible" :title="eligible?'领取主管显式授权给本人的任务':'仅当前领取候选可以领取无人负责的待复核任务'" @click="claim">{{ pending?'重试原领取':'领取任务' }}</el-button>
+  <el-button v-if="user.role==='INSPECTOR'" size="small" link type="primary" :loading="busy" :disabled="!pending&&!eligible" :title="eligible?'领取主管显式授权给本人的任务':'仅当前领取候选可以领取无人负责的待复检任务'" @click="claim">{{ pending?'重试原领取':'领取任务' }}</el-button>
 </template>
 <script setup>
 import { computed, ref } from 'vue'
@@ -22,7 +22,7 @@ async function claim(){
  try{
   if(!pending.value){
    const snapshot=captureTaskMutation(props.task)
-   try{await ElMessageBox.confirm(`领取任务 ${snapshot.taskId} 后由本人账号负责复核`,'领取当前任务',{confirmButtonText:'确认领取',cancelButtonText:'保留原状态'})}catch{return}
+   try{await ElMessageBox.confirm(`领取任务 ${snapshot.taskId} 后由本人账号负责复检`,'领取当前任务',{confirmButtonText:'确认领取',cancelButtonText:'保留原状态'})}catch{return}
    if(!scope.current(token))return
    pending.value=Object.freeze({taskId:snapshot.taskId,body:taskMutationPayload(snapshot,{})})
   }

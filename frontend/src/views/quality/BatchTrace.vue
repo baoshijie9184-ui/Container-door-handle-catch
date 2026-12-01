@@ -11,7 +11,7 @@
         <div class="detection-flow-chips">
           <span class="metric-chip">OSS 原图直传</span>
           <span class="metric-chip">远程模型推理</span>
-          <span class="metric-chip">质检复核闭环</span>
+          <span class="metric-chip">复检闭环</span>
         </div>
       </div>
       <div class="hero-side-note">
@@ -124,11 +124,11 @@
                 <div class="batch-panel">
                   <h3>质检闭环</h3>
                   <div class="batch-quality-list">
-                    <div><span>待复核</span><strong>{{ batchTraceReport.quality?.pendingReview || 0 }}</strong></div>
-                    <div><span>已复核</span><strong>{{ batchTraceReport.quality?.reviewed || 0 }}</strong></div>
+                    <div><span>待复检</span><strong>{{ batchTraceReport.quality?.pendingReview || 0 }}</strong></div>
+                    <div><span>已复检</span><strong>{{ batchTraceReport.quality?.reviewed || 0 }}</strong></div>
                     <div><span>已处置</span><strong>{{ batchTraceReport.quality?.disposed || 0 }}</strong></div>
                     <div><span>需返工</span><strong>{{ batchTraceReport.quality?.reworkRequired || 0 }}</strong></div>
-                    <div><span>需复检</span><strong>{{ batchTraceReport.quality?.recheckRequired || 0 }}</strong></div>
+                    <div><span>需重新检测</span><strong>{{ batchTraceReport.quality?.recheckRequired || 0 }}</strong></div>
                     <div><span>已关闭</span><strong>{{ batchTraceReport.quality?.closed || 0 }}</strong></div>
                   </div>
                 </div>
@@ -198,7 +198,7 @@
             </template>
           </div>
         </el-card>
-    <el-dialog v-model="reviewDialogVisible" title="人工复核" width="560px">
+    <el-dialog v-model="reviewDialogVisible" title="复检" width="560px">
       <el-alert
         v-if="reviewTask"
         type="info"
@@ -208,8 +208,8 @@
         :message="`任务 ${reviewTask.taskNumber || reviewTask.taskId} 将记录质检结论、严重等级与误报反馈。`"
       />
       <el-form :model="reviewForm" label-width="110px">
-        <el-form-item label="复核结论">
-          <el-select v-model="reviewForm.reviewConclusion" placeholder="请选择复核结论" style="width: 100%">
+        <el-form-item label="复检结论">
+          <el-select v-model="reviewForm.reviewConclusion" placeholder="请选择复检结论" style="width: 100%">
             <el-option label="确认缺陷" value="CONFIRMED_DEFECT" />
             <el-option label="误报" value="FALSE_POSITIVE" />
             <el-option label="正常放行" value="NORMAL_RELEASE" />
@@ -229,7 +229,7 @@
         <el-form-item label="误报数量">
           <el-input-number v-model="reviewForm.falsePositiveCount" :min="0" :precision="0" style="width: 100%" />
         </el-form-item>
-        <el-form-item label="复核备注">
+        <el-form-item label="复检备注">
           <el-input
             v-model="reviewForm.reviewRemark"
             type="textarea"
@@ -242,22 +242,22 @@
       </el-form>
       <template #footer>
         <el-button @click="reviewDialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="reviewSubmitting" :disabled="!reviewForm.reviewConclusion" @click="submitTaskReview">提交复核</el-button>
+        <el-button type="primary" :loading="reviewSubmitting" :disabled="!reviewForm.reviewConclusion" @click="submitTaskReview">提交复检</el-button>
       </template>
     </el-dialog>
 
-    <el-dialog v-model="assignmentDialogVisible" title="分派质检任务" width="560px">
+    <el-dialog v-model="assignmentDialogVisible" title="分派复检任务" width="560px">
       <el-alert
         v-if="assignmentTask"
         type="info"
         show-icon
         :closable="false"
         style="margin-bottom: 14px;"
-        :message="`任务 ${assignmentTask.taskNumber || assignmentTask.taskId} 将分派到质检站点，后续由责任人完成复核与处置。`"
+        :message="`任务 ${assignmentTask.taskNumber || assignmentTask.taskId} 将分派到复检站点，后续由责任人完成复检与处置。`"
       />
       <el-form :model="assignmentForm" label-width="110px">
-        <el-form-item label="质检站点">
-          <el-input v-model="assignmentForm.qualityStation" placeholder="例如：质检站-1 / 产线A复核位" />
+        <el-form-item label="复检站点">
+          <el-input v-model="assignmentForm.qualityStation" placeholder="例如：质检站-1 / 产线A复检位" />
         </el-form-item>
         <el-form-item label="责任人">
           <QualityAssigneePicker :task-id="assignmentTask?.taskId" v-model="assignmentForm.assignee" v-model:user-id="assignmentForm.assigneeUserId" v-model:revision="assignmentForm.assigneeRevision" />
@@ -268,7 +268,7 @@
             type="datetime"
             value-format="YYYY-MM-DD HH:mm:ss"
             format="YYYY-MM-DD HH:mm"
-            placeholder="选择质检截止时间"
+            placeholder="选择复检截止时间"
             style="width: 100%"
           />
         </el-form-item>
@@ -279,7 +279,7 @@
             :rows="3"
             maxlength="1000"
             show-word-limit
-            placeholder="补充复核重点、缺陷疑点或产线要求"
+            placeholder="补充复检重点、缺陷疑点或产线要求"
           />
         </el-form-item>
       </el-form>
@@ -296,20 +296,20 @@
         show-icon
         :closable="false"
         style="margin-bottom: 14px;"
-        :message="`任务 ${dispositionTask.taskNumber || dispositionTask.taskId} 已完成复核，请选择放行、返工、复检、暂挂或报废。`"
+        :message="`任务 ${dispositionTask.taskNumber || dispositionTask.taskId} 已完成复检，请选择放行、返工、重新检测、暂挂或报废。`"
       />
       <el-form :model="dispositionForm" label-width="110px">
         <el-form-item label="处置动作">
           <el-select v-model="dispositionForm.dispositionAction" style="width: 100%">
             <el-option label="正常放行" value="RELEASE" :disabled="!canReleaseDisposition(dispositionTask)" />
             <el-option label="返工处理" value="REWORK" />
-            <el-option label="安排复检" value="RECHECK" />
+            <el-option label="安排重新检测" value="RECHECK" />
             <el-option label="暂挂观察" value="HOLD" :disabled="dispositionTask?.dispositionAction === 'HOLD'" />
             <el-option label="报废隔离" value="SCRAP" />
           </el-select>
         </el-form-item>
-        <el-form-item label="需要复检">
-          <el-switch v-model="dispositionForm.recheckRequired" :disabled="['RELEASE', 'SCRAP', 'RECHECK'].includes(dispositionForm.dispositionAction)" /><span v-if="dispositionForm.dispositionAction === 'REWORK'" class="quality-flow-hint">先回填返工结果，再进入复检</span>
+        <el-form-item label="需要重新检测">
+          <el-switch v-model="dispositionForm.recheckRequired" :disabled="['RELEASE', 'SCRAP', 'RECHECK'].includes(dispositionForm.dispositionAction)" /><span v-if="dispositionForm.dispositionAction === 'REWORK'" class="quality-flow-hint">先回填返工结果，再进入重新检测</span>
         </el-form-item>
         <el-form-item label="处置备注">
           <el-input
@@ -335,7 +335,7 @@
         show-icon
         :closable="false"
         style="margin-bottom: 14px;"
-        :message="`任务 ${reworkTask.taskNumber || reworkTask.taskId} 当前待返工，请回填结果；原处置要求复检时须保留该要求。`"
+        :message="`任务 ${reworkTask.taskNumber || reworkTask.taskId} 当前待返工，请回填结果；原处置要求重新检测时须保留该要求。`"
       />
       <el-form :model="reworkForm" label-width="110px">
         <el-form-item label="返工结果">
@@ -349,15 +349,15 @@
         <el-form-item label="返工人员">
           <el-input model-value="按当前登录账号记录" disabled />
         </el-form-item>
-        <el-form-item label="需要复检">
-          <el-switch v-model="reworkForm.recheckRequired" :disabled="(reworkTask?.recheckRequired ?? reworkTask?.result?.recheckRequired) === true" /><span v-if="(reworkTask?.recheckRequired ?? reworkTask?.result?.recheckRequired) === true" class="quality-flow-hint">原处置要求复检，回填后仍需实际检测</span>
+        <el-form-item label="需要重新检测">
+          <el-switch v-model="reworkForm.recheckRequired" :disabled="(reworkTask?.recheckRequired ?? reworkTask?.result?.recheckRequired) === true" /><span v-if="(reworkTask?.recheckRequired ?? reworkTask?.result?.recheckRequired) === true" class="quality-flow-hint">原处置要求重新检测，回填后仍需实际检测</span>
         </el-form-item>
         <el-form-item label="返工备注">
           <el-input
             v-model="reworkForm.reworkRemark"
             type="textarea"
             :rows="3"
-            placeholder="补充返工证据、复检要求或异常说明"
+            placeholder="补充返工证据、重新检测要求或异常说明"
           />
         </el-form-item>
       </el-form>
@@ -382,24 +382,24 @@
             <el-descriptions-item label="采集人">{{ traceDetail.collector || '--' }}</el-descriptions-item>
             <el-descriptions-item label="设备">{{ traceDetail.deviceName || '--' }}</el-descriptions-item>
             <el-descriptions-item label="图片批次">{{ traceDetail.imageFolderName || '--' }}</el-descriptions-item>
-            <el-descriptions-item label="质检站点">{{ traceDetail.qualityStation || '--' }}</el-descriptions-item>
+            <el-descriptions-item label="复检站点">{{ traceDetail.qualityStation || '--' }}</el-descriptions-item>
             <el-descriptions-item label="责任人">{{ traceDetail.assignee || '--' }}</el-descriptions-item>
             <el-descriptions-item label="分派时间">{{ traceDetail.assignedAt || '--' }}</el-descriptions-item>
-            <el-descriptions-item label="质检截止">{{ traceDetail.dueAt || '--' }}</el-descriptions-item>
+            <el-descriptions-item label="复检截止">{{ traceDetail.dueAt || '--' }}</el-descriptions-item>
             <el-descriptions-item label="模型">
               {{ traceDetail.modelId ? `#${traceDetail.modelId}` : '--' }}
               <span v-if="traceDetail.modelVersion"> / {{ traceDetail.modelVersion }}</span>
             </el-descriptions-item>
             <el-descriptions-item label="置信度阈值">{{ traceDetail.threshold ?? '--' }}</el-descriptions-item>
-            <el-descriptions-item label="复核结论">{{ reviewConclusionText(traceDetail.reviewConclusion) }}</el-descriptions-item>
+            <el-descriptions-item label="复检结论">{{ reviewConclusionText(traceDetail.reviewConclusion) }}</el-descriptions-item>
             <el-descriptions-item label="严重等级">
               <el-tag :type="severityTagType(traceDetail.severityLevel)">{{ severityText(traceDetail.severityLevel) }}</el-tag>
             </el-descriptions-item>
             <el-descriptions-item label="缺陷/误报">
               {{ traceDetail.confirmedDefectCount || 0 }} / {{ traceDetail.falsePositiveCount || 0 }}
             </el-descriptions-item>
-            <el-descriptions-item label="复核人">{{ traceDetail.reviewer || '--' }}</el-descriptions-item>
-            <el-descriptions-item v-if="traceDetail.reviewRemark" label="复核备注" :span="2">
+            <el-descriptions-item label="复检人">{{ traceDetail.reviewer || '--' }}</el-descriptions-item>
+            <el-descriptions-item v-if="traceDetail.reviewRemark" label="复检备注" :span="2">
               {{ traceDetail.reviewRemark }}
             </el-descriptions-item>
           </el-descriptions>
@@ -561,11 +561,11 @@ const form = reactive({
 
 
 const qualityQueues = [
-  { label: '全部待处理', value: 'ALL_ACTIONABLE', hint: '复核/处置/异常' },
-  { label: '待复核', value: 'PENDING_REVIEW', hint: '检测完成待确认' },
-  { label: '待处置', value: 'PENDING_DISPOSITION', hint: '复核后需决策' },
+  { label: '全部待处理', value: 'ALL_ACTIONABLE', hint: '复检/处置/异常' },
+  { label: '待复检', value: 'PENDING_REVIEW', hint: '检测完成待确认' },
+  { label: '待处置', value: 'PENDING_DISPOSITION', hint: '复检后需决策' },
   { label: '待返工', value: 'REWORK_REQUIRED', hint: '产线返修' },
-  { label: '待复检', value: 'RECHECK_REQUIRED', hint: '二次确认' },
+  { label: '待重新检测', value: 'RECHECK_REQUIRED', hint: '二次确认' },
   { label: '暂挂', value: 'HOLD', hint: '人工保留' },
   { label: '失败', value: 'FAILED', hint: '异常处理' }
 ]
@@ -1021,8 +1021,8 @@ const flowStatusText = (status) => {
     UPLOADING: '上传中',
     PENDING_DETECTION: '待检测',
     DETECTING: '检测中',
-    PENDING_REVIEW: '待复核',
-    REVIEWING: '复核中',
+    PENDING_REVIEW: '待复检',
+    REVIEWING: '复检中',
     CONFIRMED: '已确认',
     ARCHIVED: '已归档',
     FAILED: '失败'
@@ -1042,7 +1042,7 @@ const dispositionActionText = (action) => {
   const map = {
     RELEASE: '正常放行',
     REWORK: '返工处理',
-    RECHECK: '安排复检',
+    RECHECK: '安排重新检测',
     HOLD: '暂挂观察',
     SCRAP: '报废隔离'
   }
@@ -1051,9 +1051,9 @@ const dispositionActionText = (action) => {
 
 const reviewStatusText = (status) => {
   const map = {
-    PENDING: '待复核',
-    REVIEWED: '已复核',
-    SKIPPED: '已跳过'
+    PENDING: '待复检',
+    REVIEWED: '已复检',
+    SKIPPED: '已跳过复检'
   }
   return map[status] || status || '--'
 }

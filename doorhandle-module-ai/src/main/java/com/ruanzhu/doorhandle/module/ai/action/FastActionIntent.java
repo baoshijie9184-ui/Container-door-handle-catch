@@ -15,7 +15,7 @@ final class FastActionIntent {
     private static final String TASK_ID = "[A-Za-z0-9_-]{1,128}";
     private static final String FILE_ID = "[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}";
     private static final String PREFIX = "(?:请(?:你|帮我)?\\h*)?(?:现在\\h*)?(?:(?:立即|直接)\\h*)?";
-    private static final String RETRY = "(?:重试(?:检测)?|重新检测|启动复检)";
+    private static final String RETRY = "(?:重试(?:检测)?|重新检测)";
     private static final Pattern RETRY_FIRST = Pattern.compile("^" + PREFIX + RETRY + "\\h*(?:任务\\h*)?[:：]?\\h*`?(" + TASK_ID + ")`?[。！.!]?$");
     private static final Pattern TASK_FIRST = Pattern.compile("^" + PREFIX + "(?:把\\h*)?(?:任务\\h*)?`?(" + TASK_ID + ")`?\\h+" + RETRY + "[。！.!]?$");
     private static final Pattern CREATE = Pattern.compile("^" + PREFIX + "(?:创建(?:新)?检测(?:任务)?|新建检测任务|提交检测任务)[:：。！.!]?$");

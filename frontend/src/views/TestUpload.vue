@@ -1,7 +1,7 @@
 <template>
   <div class="page-shell form-page compatibility-upload-page">
     <PageHero icon="Operation" title="兼容上传诊断" description="核对兼容上传入口的参数与受理回执。发送会保存图片并创建异步检测任务。"><template #actions><el-button :disabled="busy" @click="$router.push('/inspection/workbench')"><AppIcon name="ArrowRight" :size="16" />正式检测工作台</el-button></template></PageHero>
-    <p class="management-scope-note"><AppIcon name="Warning" :size="16" /><span>此页为隐藏的辅助入口。完整采集信息、上传进度及质检流程请使用正式工作台；兼容回执不代表推理、人工复核或报告审批完成。</span></p>
+    <p class="management-scope-note"><AppIcon name="Warning" :size="16" /><span>此页为隐藏的辅助入口。完整采集信息、上传进度及质检流程请使用正式工作台；兼容回执不代表推理、复检或报告审批完成。</span></p>
     <section class="test-upload-surface app-panel">
       <el-form id="compatibility-upload-form" :model="form" :rules="rules" ref="formRef" label-position="top" scroll-to-error :disabled="busy || !!proposal || attempted || !userStore.isAuthenticated" @submit.prevent="prepareRequest">
         <div class="test-upload-layout">

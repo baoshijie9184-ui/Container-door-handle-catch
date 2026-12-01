@@ -44,13 +44,13 @@ public interface DashboardService {
 
     /**
      * 获取质检处置统计
-     * @return 人工复核后的待处置、已处置、复检以及处置动作分布
+     * @return 复检后的待处置、已处置、重新检测以及处置动作分布
      */
     Map<String, Object> getQualityDispositionStats();
 
     /**
      * 获取质检待办工作量
-     * @return 待复核、待处置、需复检、返工、隔离和失败任务队列
+     * @return 待复检、待处置、需重新检测、返工、隔离和失败任务队列
      */
     Map<String, Object> getQualityWorkload();
 }

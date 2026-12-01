@@ -11,18 +11,10 @@ export function modelStep(row) {
   return statusPresentation('detection', row.modelStatus || 'UNKNOWN').label
 }
 
-const humanStages = {
-  WAITING_CHECK: '检测完成',
-  VERIFYING: '校验核对中',
-  CHECKED: '完成校验核对',
-  FOLLOW_UP: '校验核对中',
-  MODEL_DONE: '检测完成'
-}
-
 export function humanStep(row) {
-  if (!QUALITY_READY_STATUSES.includes(row.modelStatus)) return '未检测'
-  if (row.reviewStatus === 'SKIPPED') return '完成校验核对'
-  return humanStages[row.listPhase] || '检测完成'
+  if (['REVIEWED', 'SKIPPED'].includes(row.reviewStatus)) return statusPresentation('review', row.reviewStatus).label
+  if (!QUALITY_READY_STATUSES.includes(row.modelStatus)) return '未开始复检'
+  return statusPresentation('boardVerification', row.listPhase || 'MODEL_DONE').label
 }
 
 export function canReview(row) {

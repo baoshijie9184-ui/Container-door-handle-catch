@@ -198,7 +198,7 @@ public class ReviewAnnotations {
 
     /** Called with a locked, authorized task by final review submission. */
     public Exported exportImage(DetectionTask task, String sourceKey) {
-        if (!contains(task.getOriginalImageKeysJson(),sourceKey)) throw new BusinessException(409,"校验图片不属于当前任务");
+        if (!contains(task.getOriginalImageKeysJson(),sourceKey)) throw new BusinessException(409,"复检图片不属于当前任务");
         var model=model(task,sourceKey);
         var saved=edition(task,sourceKey);
         var targets=saved==null?model.targets():saved.targets();
@@ -233,7 +233,7 @@ public class ReviewAnnotations {
             var out=new ByteArrayOutputStream();
             if (!ImageIO.write(image,"jpg",out)) throw new IOException("JPEG encoder unavailable");
             return new Exported(out.toByteArray(),saved==null?0:saved.revision(),targets);
-        } catch (IOException error) { throw new BusinessException(409,"校验原图读取或生成失败，请核对图片后重试"); }
+        } catch (IOException error) { throw new BusinessException(409,"复检原图读取或生成失败，请核对图片后重试"); }
     }
 
     private InputStream open(DetectionTask task, String key) throws IOException {

@@ -129,5 +129,5 @@ public class DetectionAssignmentApiImpl implements DetectionAssignmentApi {
         boolean present=command.assigneeUserId()!=null||command.assigneeRevision()!=null;
         if(required&&!present || present&&(!java.util.Objects.equals(command.assigneeUserId(),target.userId())||!java.util.Objects.equals(command.assigneeRevision(),target.revision())))throw new ResourceChanged();
     }
-    private void requireWritable(){if(!assignmentWrites)throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE,"当前兼容模式暂停质检分派，可继续查询历史、拒绝或取消提议");}
+    private void requireWritable(){if(!assignmentWrites)throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE,"当前兼容模式暂停复检派单，可继续查询历史、拒绝或取消提议");}
 }

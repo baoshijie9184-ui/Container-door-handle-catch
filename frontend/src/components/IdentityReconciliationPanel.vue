@@ -80,7 +80,7 @@ const items = ref([]), itemsBusy = ref(false), itemsMore = ref(false), itemsCurs
 let itemsGeneration = 0
 function resetItems() { itemsGeneration++; items.value = []; itemsBusy.value = false; itemsMore.value = false; itemsCursor.value = 0; itemsError.value = '' }
 const history = ref([]), historyBusy = ref(false), historyMore = ref(false), historyCursor = ref(0), historyError = ref('')
-const roles = { created: '创建人', assignee: '责任人', reviewer: '复核人', disposition: '处置人', rework: '返工人' }
+const roles = { created: '创建人', assignee: '责任人', reviewer: '复检人', disposition: '处置人', rework: '返工人' }
 const reasons = { MISSING_NAME: '缺少名称', UNMAPPED: '尚未映射', INVALID_ID: '账号 ID 无效', SNAPSHOT_MISMATCH: '名称快照不一致', ACCOUNT_UNAVAILABLE: '账号已不可用', STALE_BINDING: '残留身份关联', SOURCE_UNVERIFIED: '来源待核对', SOURCE_INVALID: '来源异常', SOURCE_MISMATCH: '来源与任务不一致' }
 const changes = { UNKNOWN: '没有对照', UNCHANGED: '摘要一致', CHANGED: '摘要发生变化' }
 const validId = value => typeof value === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(value)

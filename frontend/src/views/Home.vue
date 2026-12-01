@@ -17,7 +17,7 @@
       </button>
       <router-link v-else class="focus-action" :to="{path:'/inspection/tasks',query:{inbox:'1',kind:nextInboxKind}}">
         <span class="focus-stat">我的任务待办<span><strong>{{ formatNumber(folderInbox) }}</strong>项</span></span>
-        <span class="focus-cta">{{ nextInboxKind==='detection' ? '去处理检测' : nextInboxKind==='verification' ? '去校验结果' : '查看我的任务' }}<AppIcon name="ArrowRight" :size="16" /></span>
+        <span class="focus-cta">{{ nextInboxKind==='detection' ? '去处理检测' : nextInboxKind==='verification' ? '办理复检' : '查看我的任务' }}<AppIcon name="ArrowRight" :size="16" /></span>
       </router-link>
       <div class="work-entry">
         <InspectionFlowNav overview :counts="inboxCounts" />
@@ -359,7 +359,7 @@
             </div>
           </div>
         </template>
-        <div ref="detectionDistributionChartRef" class="chart" role="img" aria-label="六类检测目标累计分布，不代表人工复核结果"></div>
+        <div ref="detectionDistributionChartRef" class="chart" role="img" aria-label="六类检测目标累计分布，不代表复检结果"></div>
         <ChartDataDetails title="查看分类目标数" :columns="targetColumns" :rows="chartReadouts.distribution.rows" scope="企业累计完成任务（含部分失败），按检测目标计数" :loaded="chartReadouts.distribution.loaded" :loading="refreshing" :read-error="failedSections.includes('检测分布')?'分类统计暂不可读取。':''" />
       </el-card>
 

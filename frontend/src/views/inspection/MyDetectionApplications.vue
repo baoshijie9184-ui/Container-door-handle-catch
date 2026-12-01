@@ -69,7 +69,7 @@
               :rows="3"
               maxlength="1500"
               show-word-limit
-              placeholder="包含检测模型版本、阈值、图片总数/成功数、主要缺陷分布及自检结论，提交后由主管审批通过进入校验归档…"
+              placeholder="包含检测模型版本、阈值、图片总数/成功数、主要缺陷分布及自检结论，提交后由主管审批通过进入复检归档…"
             />
           </el-form-item>
 
@@ -275,7 +275,7 @@ function onSelectCompletedTask(taskId) {
   const picked = completedTaskOptions.value.find(t => t.taskId === taskId)
   if (!picked) return
   metaForm.title = `${picked.folder} 检测结果与元数据审批`
-  metaForm.narrative = `任务编号：${picked.taskNumber || picked.taskId}；检测模型版本：${picked.model}；已完成处理图片 ${picked.processedImages}/${picked.totalImages} 张；OSS 原图与检测结果元数据已核对完整，现提交主管审批通过并进入人工校验归档。`
+  metaForm.narrative = `任务编号：${picked.taskNumber || picked.taskId}；检测模型版本：${picked.model}；已完成处理图片 ${picked.processedImages}/${picked.totalImages} 张；OSS 原图与检测结果元数据已核对完整，现提交主管审批通过并进入复检归档。`
 }
 
 async function submitDetectionMetadata() {

@@ -102,7 +102,7 @@
           <el-table-column v-if="!uploadsOnly" :label="inboxKind==='detection' || taskList==='detection' ? '图片文件夹推理' : '模型检测'" min-width="148"><template #default="{row}">
             <TaskBoardStage :row="row" />
           </template></el-table-column>
-          <el-table-column v-if="!uploadsOnly && taskList!=='detection'" label="人工校验" min-width="145"><template #default="{row}">
+          <el-table-column v-if="!uploadsOnly && taskList!=='detection'" label="复检" min-width="145"><template #default="{row}">
             <TaskBoardStage :row="row" verification />
           </template></el-table-column>
           <el-table-column label="操作" width="320"><template #default="{row}">
@@ -129,7 +129,7 @@
               </template>
               <template v-else>
                 <div><dt>{{ row.taskType === 'OSS_FOLDER' ? '图片文件夹推理' : '模型检测' }}</dt><dd><TaskBoardStage :row="row" /></dd></div>
-                <div v-if="taskList!=='detection'"><dt>人工校验</dt><dd><TaskBoardStage :row="row" verification /></dd></div>
+                <div v-if="taskList!=='detection'"><dt>复检</dt><dd><TaskBoardStage :row="row" verification /></dd></div>
               </template>
             </dl>
             <TaskBoardActions v-bind="rowActions(row)" class="board-card-actions" @start="start" @assign="openAssign" @dispatch="openNew" @recheck="startRecheck" @approval="openUploadApproval" />
@@ -208,11 +208,11 @@ const taskList=computed(()=>route.meta.taskList)
 const verificationList=computed(()=>taskList.value==='verification')
 const inbox=computed(()=>!uploadsOnly.value && !supervisor.value && employeeInbox(route.query))
 const inboxKind=computed(()=>inbox.value && ['detection','verification'].includes(route.query.kind) ? route.query.kind : undefined)
-const inboxTitle=computed(()=>({detection:'待我检测',verification:'待我校验'})[inboxKind.value])
+const inboxTitle=computed(()=>({detection:'待我检测',verification:'待我复检'})[inboxKind.value])
 const directory=computed(()=>typeof route.query.directory==='string' ? route.query.directory : '')
-const phases={'':'全部',READY:'未检测',DETECTING:'检测中',MODEL_DONE:'检测完成',VERIFYING:'校验核对中',DONE:'完成校验核对'}
+const phases={'':'全部',READY:'未检测',DETECTING:'检测中',MODEL_DONE:'检测完成',VERIFYING:'复检',DONE:'已复检'}
 const detectionPhases={'':'全部',READY:'未检测',DETECTING:'检测中',MODEL_DONE:'检测完成'}
-const inboxPhases={'':'全部待办',READY:'未检测',VERIFYING:'校验核对中'}
+const inboxPhases={'':'全部待办',READY:'未检测',VERIFYING:'复检'}
 const verificationPhases={'':'全部',WAITING_CHECK:'待复检',VERIFYING:'复检中',CHECKED:'已复检'}
 const pendingDetectionPhases={'':'全部未检测',READY:'未检测'}
 const listPhases=computed(()=>inboxKind.value==='verification' ? {} : inboxKind.value==='detection' ? pendingDetectionPhases : verificationList.value ? verificationPhases : taskList.value==='detection' ? detectionPhases : inbox.value ? inboxPhases : phases)
@@ -226,7 +226,7 @@ const emptyMessage=computed(()=>{
   if(reviewingUploads.value)return '没有符合条件的待审批批次。'
   if(awaitingDispatch.value)return '没有符合条件的可使用批次。'
   if(inbox.value && !keyword.value && !phase.value) {
-    return { detection:'当前没有待你处理的图片文件夹推理任务。', verification:'当前没有分派给你的待校验结果。' }[inboxKind.value] || '当前没有待你处理的任务。'
+    return { detection:'当前没有待你处理的图片文件夹推理任务。', verification:'当前没有分派给你的复检任务。' }[inboxKind.value] || '当前没有待你处理的任务。'
   }
   if(uploadsOnly.value && uploadScope.value==='mine' && !keyword.value && !phase.value)return '你还没有上传记录。'
   return uploadsOnly.value ? '没有符合条件的上传记录。' : '当前筛选下没有任务。'
@@ -395,12 +395,12 @@ async function startRecheck(row){
   busy.value=true
   const origin=route.fullPath
   try {
-    await ElMessageBox.confirm('将沿用此任务的原图和检测参数重新检测，当前检测结果、校验结论和处置状态将重置。', '重新运行模型检测', {
+    await ElMessageBox.confirm('将沿用此任务的原图和检测参数重新检测，当前检测结果、复检结论和处置状态将重置。', '重新运行模型检测', {
       confirmButtonText:'确认重新检测', cancelButtonText:'取消', type:'warning'
     })
     if(route.fullPath!==origin)return
     data(await api.post('/api/detection/tasks/'+encodeURIComponent(row.taskId)+'/retry',null,{headers:mutationHeaders(row.mutationVersion)}))
-    ElMessage.success('复检已提交')
+    ElMessage.success('重新检测任务已提交')
     if(route.fullPath===origin)await load()
   }catch(e){
     if(e==='cancel'||e==='close')return

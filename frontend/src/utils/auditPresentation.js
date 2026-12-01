@@ -21,9 +21,9 @@ const actions = {
   DETECTION_RESULT_SUBMITTED: '员工提交检测结果与检测元数据审批',
   DETECTION_RESULT_APPROVED: '主管审批通过检测结果与元数据',
   DETECTION_RESULT_REJECTED: '主管驳回检测结果（需重检）',
-  assignQualityTask: '主管分派人工校验核对',
-  reviewTask: '员工提交人工校验核对结论',
-  QUALITY_VERIFICATION_APPROVED: '主管终审通过校验核对',
+  assignQualityTask: '主管分派复检',
+  reviewTask: '员工提交复检结论',
+  QUALITY_VERIFICATION_APPROVED: '主管终审通过复检',
   FIELD_COLLECTION_DISPATCHED: '主管派发采集任务',
   FIELD_MAINTENANCE_DISPATCHED: '主管派发设备维修任务',
   FIELD_DISPATCH_STATUS_UPDATED: '主管更新现场派发任务状态'

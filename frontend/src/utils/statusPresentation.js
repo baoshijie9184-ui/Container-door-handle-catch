@@ -74,20 +74,20 @@ const domains = {
     FAILED: entry('检测异常', 'danger', 'Warning'), CANCELLED: entry('已取消')
   },
   review: {
-    PENDING: entry('校验核对中', 'warning', 'Clock'), REVIEWING: entry('校验核对中', 'info', 'Search'),
-    REVIEWED: entry('完成校验核对', 'success', 'CircleCheck')
+    PENDING: entry('待复检', 'warning', 'Clock'), REVIEWING: entry('复检中', 'info', 'Search'),
+    REVIEWED: entry('已复检', 'success', 'CircleCheck'), SKIPPED: entry('已跳过复检', 'info', 'DocumentChecked')
   },
   boardVerification: {
-    WAITING_CHECK: entry('检测完成', 'info', 'DocumentChecked'),
-    VERIFYING: entry('校验核对中', 'progress', 'Search'),
-    CHECKED: entry('完成校验核对', 'success', 'CircleCheck'),
-    FOLLOW_UP: entry('校验核对中', 'warning', 'Search'),
-    MODEL_DONE: entry('检测完成', 'info', 'DocumentChecked')
+    WAITING_CHECK: entry('待复检', 'info', 'DocumentChecked'),
+    VERIFYING: entry('复检中', 'progress', 'Search'),
+    CHECKED: entry('已复检', 'success', 'CircleCheck'),
+    FOLLOW_UP: entry('待跟进', 'warning', 'Search'),
+    MODEL_DONE: entry('暂无复检记录', 'info', 'DocumentChecked')
   },
   qualityDisposition: { PENDING: entry('待处置', 'warning', 'Clock'), DISPOSED: entry('已记录处置', 'info', 'DocumentChecked') },
   dispositionAction: {
     RELEASE: entry('正常放行处置', 'info', 'CircleCheck'), REWORK: entry('返工处理', 'warning', 'Edit'),
-    RECHECK: entry('安排复检', 'warning', 'Search'), HOLD: entry('暂挂观察', 'warning', 'Clock'),
+    RECHECK: entry('安排重新检测', 'warning', 'Search'), HOLD: entry('暂挂观察', 'warning', 'Clock'),
     SCRAP: entry('报废隔离', 'danger', 'Warning')
   },
   report: {
@@ -117,9 +117,9 @@ const domains = {
   },
   reviewConclusion: {
     CONFIRMED_DEFECT: entry('人工确认缺陷', 'warning', 'Search'), FALSE_POSITIVE: entry('人工判为误报', 'info', 'DocumentChecked'),
-    NORMAL_RELEASE: entry('复核判为正常', 'info', 'CircleCheck'), NEEDS_RECHECK: entry('需进一步复查', 'warning', 'Search'),
-    PASS: entry('历史复核通过', 'info', 'DocumentChecked'), DEFECT: entry('人工确认缺陷', 'warning', 'Search'),
-    RECHECK: entry('需进一步复查', 'warning', 'Search'), REJECT: entry('复核拒绝', 'danger', 'Warning')
+    NORMAL_RELEASE: entry('复检判为正常', 'info', 'CircleCheck'), NEEDS_RECHECK: entry('需进一步复查', 'warning', 'Search'),
+    PASS: entry('历史复检通过', 'info', 'DocumentChecked'), DEFECT: entry('人工确认缺陷', 'warning', 'Search'),
+    RECHECK: entry('需进一步复查', 'warning', 'Search'), REJECT: entry('复检拒绝', 'danger', 'Warning')
   },
   reportDelivery: {
     PENDING: entry('等待发送', 'warning', 'Clock'), PROCESSING: entry('发送中', 'info', 'Connection'),
@@ -216,9 +216,9 @@ const domains = {
   },
   flow: {
     UPLOADING: entry('上传中', 'info', 'Upload'), PENDING_DETECTION: entry('待检测', 'warning', 'Clock'),
-    DETECTING: entry('检测中', 'info', 'Connection'), PENDING_REVIEW: entry('待复核', 'warning', 'Clock'),
-    REVIEWING: entry('复核中', 'info', 'Search'), CONFIRMED: entry('已确认', 'info', 'CircleCheck'),
-    REWORK_REQUIRED: entry('待返工', 'warning', 'Clock'), RECHECK_REQUIRED: entry('待复检', 'warning', 'Clock'),
+    DETECTING: entry('检测中', 'info', 'Connection'), PENDING_REVIEW: entry('待复检', 'warning', 'Clock'),
+    REVIEWING: entry('复检中', 'info', 'Search'), CONFIRMED: entry('已确认', 'info', 'CircleCheck'),
+    REWORK_REQUIRED: entry('待返工', 'warning', 'Clock'), RECHECK_REQUIRED: entry('待重新检测', 'warning', 'Clock'),
     RELEASED: entry('已放行', 'success', 'CircleCheck'), HOLD: entry('暂挂', 'warning', 'Clock'),
     SCRAPPED: entry('已报废', 'danger', 'Warning'), ARCHIVED: entry('已归档'), FAILED: entry('失败', 'danger', 'Warning')
   },

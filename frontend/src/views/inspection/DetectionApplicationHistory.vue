@@ -144,6 +144,10 @@ const states = {
   COMPLETED: { badge: 'APPROVED', label: '已完成' },
   CANCELLED: { badge: 'CANCELLED', label: '已取消' }
 }
+// Older decisions stored the review stage in the reason text.
+function reviewInProgress(row) {
+  return /复检中|校验核对中/.test(row.decisionReason || '')
+}
 function applicationState(row) {
   if (row.status === 'ASSIGNED' && row.batchId && row.sourceBatchId) return { badge:'APPROVED', label:'未检测 · 已派单' }
   if (row.status === 'ASSIGNED' && row.assigneeUserId === row.applicantUserId && !row.batchId && !row.sourceBatchId) {
@@ -151,26 +155,24 @@ function applicationState(row) {
   }
   if (row.status === 'PROCESSING') return { badge:'SUBMITTED', label:'检测中' }
   if (row.status === 'SUBMITTED') {
-    const r = String(row.decisionReason || '')
-    if (r.includes('校验核对中')) return { badge:'SUBMITTED', label:'校验核对中' }
+    if (reviewInProgress(row)) return { badge:'SUBMITTED', label:'复检中' }
     return { badge:'APPROVED', label:'检测完成 · 元数据已审' }
   }
-  if (row.status === 'COMPLETED') return { badge:'APPROVED', label:'完成校验核对' }
+  if (row.status === 'COMPLETED') return { badge:'APPROVED', label:'已复检' }
   return states[row.status] || { badge:'UNKNOWN', label:'状态待核对' }
 }
 
 function approvalChain(row) {
   if (['WAITING', 'REJECTED', 'WITHDRAWN', 'CANCELLED'].includes(row.status)) return []
-  const reason = String(row.decisionReason || '')
   let level = 1
   if (row.status === 'PROCESSING') level = 2
-  else if (row.status === 'SUBMITTED') level = reason.includes('校验核对中') ? 4 : 3
+  else if (row.status === 'SUBMITTED') level = reviewInProgress(row) ? 4 : 3
   else if (row.status === 'COMPLETED') level = 5
   const steps = [
     { key: 'apply', label: '① 申请审批与检测分配', min: 1 },
     { key: 'meta', label: '② 检测元数据提交与审批', min: 3 },
-    { key: 'verify', label: '③ 校验核对分派', min: 4 },
-    { key: 'done', label: '④ 校验终审通过', min: 5 }
+    { key: 'verify', label: '③ 复检派单', min: 4 },
+    { key: 'done', label: '④ 完成复检', min: 5 }
   ]
   return steps.map(s => ({
     ...s,

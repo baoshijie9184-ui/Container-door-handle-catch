@@ -67,7 +67,7 @@ public class DetectionTaskClaimService {
         try{ids=com.ruanzhu.doorhandle.module.detection.security.DetectionClaimCandidates.canonical(command.candidateUserIds());}
         catch(IllegalArgumentException invalid){throw new BusinessException(400,invalid.getMessage());}
         var task=tasks.selectOne(new LambdaQueryWrapper<DetectionTask>().eq(DetectionTask::getTaskId,taskId).last("FOR UPDATE"));
-        if(!com.ruanzhu.doorhandle.module.detection.security.DetectionClaimCandidates.vacant(task))throw new BusinessException(409,"仅无人负责且待复核的已完成任务可以授权领取");
+        if(!com.ruanzhu.doorhandle.module.detection.security.DetectionClaimCandidates.vacant(task))throw new BusinessException(409,"仅无人负责且待复检的已完成任务可以授权领取");
         if(command.expectedVersion()==null||task.getVersion()==null||!task.getVersion().toString().equals(command.expectedVersion()))throw new BusinessException(409,"任务版本已变化，请刷新后重试");
         Long detector = ids.isEmpty() ? null : verification.detector(taskId);
         for(String id:ids){

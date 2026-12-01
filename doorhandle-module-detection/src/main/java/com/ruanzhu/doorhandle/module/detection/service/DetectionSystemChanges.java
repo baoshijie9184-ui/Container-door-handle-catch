@@ -30,7 +30,7 @@ public class DetectionSystemChanges {
             "defect_count","primary_defect_type","max_defect_severity","review_status","started_at","finished_at","result_present","statistics_sha256","defect_evidence_sha256","error_sha256");
     private static final Map<String,String> LABELS=Map.ofEntries(Map.entry("status","检测状态"),Map.entry("stage","执行阶段"),Map.entry("flow_status","业务流程"),
             Map.entry("total_images","图片总数"),Map.entry("processed_images","已处理图片"),Map.entry("successful_images","成功图片"),Map.entry("failed_images","失败图片"),
-            Map.entry("defect_count","缺陷数量"),Map.entry("primary_defect_type","主要缺陷"),Map.entry("max_defect_severity","最高缺陷级别"),Map.entry("review_status","复核状态"),
+            Map.entry("defect_count","缺陷数量"),Map.entry("primary_defect_type","主要缺陷"),Map.entry("max_defect_severity","最高缺陷级别"),Map.entry("review_status","复检状态"),
             Map.entry("started_at","开始时间"),Map.entry("finished_at","结束时间"),Map.entry("result_present","结果已登记"),Map.entry("statistics_sha256","统计摘要指纹"),
             Map.entry("defect_evidence_sha256","缺陷证据指纹"),Map.entry("error_sha256","错误信息指纹"));
     public record Snapshot(String taskId,long version,String dispatchId,Map<String,Object> fields,SystemChangeAuditApi.Initiator initiator) {

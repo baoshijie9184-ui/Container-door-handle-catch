@@ -203,7 +203,7 @@
       </template>
     </el-dialog>
 
-    <el-dialog v-model="reviewDialogVisible" :top="boardRequest ? '4dvh' : undefined" :append-to-body="!!boardRequest" class="quality-operation-dialog" :class="{ 'board-calibration-dialog': boardRequest }" :title="boardRequest ? '核对模型结果' : '人工复核'" width="min(1100px, 96vw)" :close-on-click-modal="!reviewSubmitting" :close-on-press-escape="!reviewSubmitting" :show-close="!reviewSubmitting">
+    <el-dialog v-model="reviewDialogVisible" :top="boardRequest ? '4dvh' : undefined" :append-to-body="!!boardRequest" class="quality-operation-dialog" :class="{ 'board-calibration-dialog': boardRequest }" title="复检" width="min(1100px, 96vw)" :close-on-click-modal="!reviewSubmitting" :close-on-press-escape="!reviewSubmitting" :show-close="!reviewSubmitting">
       <QualityTaskContext :compact="!!boardRequest" :task="reviewTask" operation="review" />
       <div class="quality-review-layout" :class="{ 'has-evidence': reviewImages && (reviewImages.originals.length || reviewImages.annotations.length) }">
       <div v-if="reviewImages" :class="{'board-review-evidence':boardRequest}"><ModelMaintenanceSummary :summary="reviewImages.maintenance" />
@@ -212,8 +212,8 @@
         <el-button v-if="reviewImageError" link type="primary" @click="reviewImageAttempt++">重新读取图片</el-button>
       </div>
       <el-form :model="reviewForm" label-position="top" :class="{ 'board-calibration-form': boardRequest }" :disabled="reviewSubmitting||qualityActionAcknowledged.review||reviewTask?.mutationConflicted">
-        <el-form-item label="复核结论">
-          <el-select v-model="reviewForm.reviewConclusion" placeholder="请选择复核结论" style="width: 100%">
+        <el-form-item label="复检结论">
+          <el-select v-model="reviewForm.reviewConclusion" placeholder="请选择复检结论" style="width: 100%">
             <el-option label="确认缺陷" value="CONFIRMED_DEFECT" />
             <el-option label="误报" value="FALSE_POSITIVE" />
             <el-option label="正常放行" value="NORMAL_RELEASE" />
@@ -233,7 +233,7 @@
         <el-form-item label="误报数量">
           <el-input-number v-model="reviewForm.falsePositiveCount" :min="0" :precision="0" style="width: 100%" />
         </el-form-item>
-        <el-form-item class="calibration-notes" label="复核备注">
+        <el-form-item class="calibration-notes" label="复检备注">
           <el-input
             v-model="reviewForm.reviewRemark"
             type="textarea"
@@ -250,15 +250,15 @@
       <template #footer>
         <el-button :disabled="reviewSubmitting||reviewTask?.mutationConflicted" @click="reviewDialogVisible = false"><AppIcon name="Close" :size="16" />取消</el-button>
         <el-button :disabled="reviewSubmitting||!reviewTask?.taskId" @click="openTraceDialog(reviewTask.taskId)"><AppIcon name="Search" :size="15" />核对任务依据</el-button>
-        <el-button type="primary" :loading="reviewSubmitting" :disabled="!reviewForm.reviewConclusion||qualityActionAcknowledged.review||reviewTask?.mutationConflicted||!canReviewTask(reviewTask)" @click="submitTaskReview"><AppIcon name="DocumentChecked" :size="15" />提交复核</el-button>
+        <el-button type="primary" :loading="reviewSubmitting" :disabled="!reviewForm.reviewConclusion||qualityActionAcknowledged.review||reviewTask?.mutationConflicted||!canReviewTask(reviewTask)" @click="submitTaskReview"><AppIcon name="DocumentChecked" :size="15" />提交复检</el-button>
       </template>
     </el-dialog>
 
-    <el-dialog v-model="assignmentDialogVisible" :top="boardRequest ? '4dvh' : undefined" :append-to-body="!!boardRequest" class="quality-operation-dialog" :class="{ 'board-calibration-dialog': boardRequest }" :title="boardRequest ? (assignmentTask?.assignee ? '改派复检任务' : '分派复检任务') : '分派质检任务'" width="min(640px, 96vw)" :close-on-click-modal="!assignmentSubmitting" :close-on-press-escape="!assignmentSubmitting" :show-close="!assignmentSubmitting">
+    <el-dialog v-model="assignmentDialogVisible" :top="boardRequest ? '4dvh' : undefined" :append-to-body="!!boardRequest" class="quality-operation-dialog" :class="{ 'board-calibration-dialog': boardRequest }" :title="assignmentTask?.assignee ? '改派复检任务' : '分派复检任务'" width="min(640px, 96vw)" :close-on-click-modal="!assignmentSubmitting" :close-on-press-escape="!assignmentSubmitting" :show-close="!assignmentSubmitting">
       <QualityTaskContext :compact="!!boardRequest" :task="assignmentTask" operation="assignment" />
       <el-form :model="assignmentForm" label-position="top" :disabled="assignmentSubmitting||qualityActionAcknowledged.assignment||assignmentTask?.mutationConflicted">
-        <el-form-item label="质检站点">
-          <el-input v-model="assignmentForm.qualityStation" aria-label="例如：质检站-1 / 产线A复核位" placeholder="例如：质检站-1 / 产线A复核位" />
+        <el-form-item label="复检站点">
+          <el-input v-model="assignmentForm.qualityStation" aria-label="例如：质检站-1 / 产线A复检位" placeholder="例如：质检站-1 / 产线A复检位" />
         </el-form-item>
         <el-form-item label="责任人">
           <QualityAssigneePicker :task-id="assignmentTask?.taskId" v-model="assignmentForm.assignee" v-model:user-id="assignmentForm.assigneeUserId" v-model:revision="assignmentForm.assigneeRevision" :disabled="assignmentSubmitting||qualityActionAcknowledged.assignment||assignmentTask?.mutationConflicted" />
@@ -269,7 +269,7 @@
             type="datetime"
             value-format="YYYY-MM-DD HH:mm:ss"
             format="YYYY-MM-DD HH:mm"
-            aria-label="选择质检截止时间" placeholder="选择质检截止时间"
+            aria-label="选择复检截止时间" placeholder="选择复检截止时间"
             style="width: 100%"
           />
         </el-form-item>
@@ -280,7 +280,7 @@
             :rows="3"
             maxlength="1000"
             show-word-limit
-            aria-label="补充复核重点、缺陷疑点或产线要求" placeholder="补充复核重点、缺陷疑点或产线要求"
+            aria-label="补充复检重点、缺陷疑点或产线要求" placeholder="补充复检重点、缺陷疑点或产线要求"
           />
         </el-form-item>
       </el-form>
@@ -300,13 +300,13 @@
           <el-select v-model="dispositionForm.dispositionAction" style="width: 100%">
             <el-option label="正常放行" value="RELEASE" :disabled="!canReleaseDisposition(dispositionTask)" />
             <el-option label="返工处理" value="REWORK" />
-            <el-option label="安排复检" value="RECHECK" />
+            <el-option label="安排重新检测" value="RECHECK" />
             <el-option label="暂挂观察" value="HOLD" :disabled="dispositionTask?.dispositionAction === 'HOLD'" />
             <el-option label="报废隔离" value="SCRAP" />
           </el-select>
         </el-form-item>
-        <el-form-item label="需要复检">
-          <el-switch v-model="dispositionForm.recheckRequired" :disabled="['RELEASE', 'SCRAP', 'RECHECK'].includes(dispositionForm.dispositionAction)" /><span v-if="dispositionForm.dispositionAction === 'REWORK'" class="quality-flow-hint">先回填返工结果，再进入复检</span>
+        <el-form-item label="需要重新检测">
+          <el-switch v-model="dispositionForm.recheckRequired" :disabled="['RELEASE', 'SCRAP', 'RECHECK'].includes(dispositionForm.dispositionAction)" /><span v-if="dispositionForm.dispositionAction === 'REWORK'" class="quality-flow-hint">先回填返工结果，再进入重新检测</span>
         </el-form-item>
         <el-form-item label="处置备注">
           <el-input
@@ -319,7 +319,7 @@
           />
         </el-form-item>
       </el-form>
-      <p v-if="!canReleaseDisposition(dispositionTask)" class="quality-feedback-note"><AppIcon name="Lock" :size="15" />当前条件不允许直接放行，请核对复核结论及复检要求，并选择其他可用处置。</p>
+      <p v-if="!canReleaseDisposition(dispositionTask)" class="quality-feedback-note"><AppIcon name="Lock" :size="15" />当前条件不允许直接放行，请核对复检结论及重新检测要求，并选择其他可用处置。</p>
       <p v-if="dispositionForm.dispositionAction==='SCRAP'" class="quality-danger-note"><AppIcon name="Warning" :size="15" />本次将记录报废隔离处置，提交前请再次核对任务对象与隔离说明。</p>
       <el-alert v-if="qualityActionErrors.disposition" :title="qualityActionErrors.disposition" type="warning" show-icon :closable="false" />
       <p v-if="!canDisposeTask(dispositionTask)" class="quality-feedback-note">{{ qualityActionReason(dispositionTask,'DISPOSE') }}</p>
@@ -344,15 +344,15 @@
         <el-form-item label="返工人员">
           <el-input model-value="按当前登录账号记录" disabled />
         </el-form-item>
-        <el-form-item label="需要复检">
-          <el-switch v-model="reworkForm.recheckRequired" :disabled="(reworkTask?.recheckRequired ?? reworkTask?.result?.recheckRequired) === true" /><span v-if="(reworkTask?.recheckRequired ?? reworkTask?.result?.recheckRequired) === true" class="quality-flow-hint">原处置要求复检，回填后仍需实际检测</span>
+        <el-form-item label="需要重新检测">
+          <el-switch v-model="reworkForm.recheckRequired" :disabled="(reworkTask?.recheckRequired ?? reworkTask?.result?.recheckRequired) === true" /><span v-if="(reworkTask?.recheckRequired ?? reworkTask?.result?.recheckRequired) === true" class="quality-flow-hint">原处置要求重新检测，回填后仍需实际检测</span>
         </el-form-item>
         <el-form-item label="返工备注">
           <el-input
             v-model="reworkForm.reworkRemark"
             type="textarea"
             :rows="3"
-            aria-label="补充返工证据、复检要求或异常说明" placeholder="补充返工证据、复检要求或异常说明"
+            aria-label="补充返工证据、重新检测要求或异常说明" placeholder="补充返工证据、重新检测要求或异常说明"
           />
         </el-form-item>
       </el-form>

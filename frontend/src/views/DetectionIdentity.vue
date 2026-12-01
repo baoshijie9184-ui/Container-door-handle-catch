@@ -84,9 +84,9 @@ const includeAligned = ref(false), acknowledged = ref(false), pending = ref(null
 const confirming = ref(false)
 const batches = ref([]), historyBusy = ref(false), historyError = ref(''), historyMore = ref(false), historyCursor = ref(0)
 const receiptQuery = ref(''), receiptDetail = ref(null), receiptBusy = ref(false), receiptError = ref('')
-const roles = { created: '创建人', assignee: '责任人', reviewer: '复核人', disposition: '处置人', rework: '返工人' }
+const roles = { created: '创建人', assignee: '责任人', reviewer: '复检人', disposition: '处置人', rework: '返工人' }
 const roleNames = { ADMIN: '管理员', SUPERVISOR: '主管', INSPECTOR: '检测员', OPERATOR: '操作员' }
-const flowNames = { PENDING_DETECTION: '等待检测', DETECTING: '检测中', PENDING_REVIEW: '等待复核', RECHECK_REQUIRED: '等待复检', REWORK_REQUIRED: '等待返工', RELEASED: '已放行', REJECTED: '已拒绝', FAILED: '检测失败' }
+const flowNames = { PENDING_DETECTION: '等待检测', DETECTING: '检测中', PENDING_REVIEW: '等待复检', RECHECK_REQUIRED: '等待重新检测', REWORK_REQUIRED: '等待返工', RELEASED: '已放行', REJECTED: '已拒绝', FAILED: '检测失败' }
 const states = { ALREADY_ALIGNED: '已有 ID 关联', MISSING_NAME: '历史名称缺失', MISSING_NAME_CONFIRMED: '缺失名称已明确确认', SOURCE_UNVERIFIED: '身份来源待核对', ORIGINAL_ACCOUNT_UNAVAILABLE: '原账号不可用', UNMATCHED: '待手动核对', DIFFERENT_CURRENT_ACCOUNT: '同名候选 ID 不同', CANDIDATE_ONLY: '仅有同名候选' }
 const sourceKinds = { NEW_CREATION: '实际创建操作', QUALITY_ASSIGNMENT: '实际分派操作', PERFORMED_OPERATION: '实际人工操作', SUPERVISOR_MAPPING: '主管回填确认', SUPERVISOR_MISSING_NAME: '主管核实缺失名称', OBSERVED_CLEAR: '业务字段已清空' }
 const bases = { SOURCE_RECORD_CHECKED: '已核对原始业务记录', ORGANIZATION_RECORD_CHECKED: '已核对组织人员记录', ACCOUNT_RENAME_VERIFIED: '已核实账号更名关联', MANUAL_RECONCILIATION: '主管另行核对确认' }

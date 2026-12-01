@@ -174,7 +174,7 @@ class QualityReportServiceTest {
         var row=submitted();jdbc.update("UPDATE detection_task SET review_status='PENDING' WHERE task_id='task-1'");
         var withdrawn=service.withdraw(alice,row.reportId(),new Command(row.version(),key()));var draft=service.revise(alice,row.reportId(),new Command(withdrawn.version(),key()));
         var pending=service.submit(alice,draft.reportId(),new Command(draft.version(),key()));
-        assertThatThrownBy(()->service.preview(boss,pending.reportId(),new DecisionPreview(pending.version(),"APPROVE","意见"))).hasMessageContaining("复核");
+        assertThatThrownBy(()->service.preview(boss,pending.reportId(),new DecisionPreview(pending.version(),"APPROVE","意见"))).hasMessageContaining("复检");
         assertThat(service.preview(boss,pending.reportId(),new DecisionPreview(pending.version(),"REJECT","请先复核")).decision()).isEqualTo("REJECT");
     }
     @Test void tokenIsBoundToActorDecisionReasonVersionAndExpiry(){

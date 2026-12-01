@@ -213,7 +213,7 @@ const navGroups = [
     icon: Picture,
     items: [
       { path: '/upload', label: '上传图片', desc: '批量上传原图', supervisorOnly: true },
-      { path: '/inspection/tasks', label: '我的任务', desc: '受派检测和人工校验', inspectorOnly: true },
+      { path: '/inspection/tasks', label: '我的任务', desc: '受派检测和复检', inspectorOnly: true },
       { path: '/inspection/uploads/mine', label: '我的上传记录', desc: '查看本人上传的图片批次', inspectorOnly: true },
       { path: '/inspection/tasks/detection', label: '检测任务列表', desc: '检测派单与模型进度', supervisorOnly: true },
       { path: '/inspection/workbench', label: '单图检测与对比', desc: '单张图片与双模型对比' },
@@ -358,7 +358,7 @@ const activeMenu = computed(() => {
 const currentNavItem = computed(() => menuTitleMap.value[activeMenu.value])
 const currentPageTitle = computed(() => (route.meta.parent ? route.meta.title : currentNavItem.value?.label) || route.meta.title || '数据总览')
 const accountPresentation = computed(() => {
-  if(userStore.role==='SUPERVISOR')return {role:'企业主管',scope:'企业业务',workspace:'企业质量工作空间',description:'查看企业任务，安排复核与处置'}
+  if(userStore.role==='SUPERVISOR')return {role:'企业主管',scope:'企业业务',workspace:'企业质量工作空间',description:'查看企业任务，安排复检与处置'}
   if(['INSPECTOR','OPERATOR'].includes(userStore.role))return {role:({DETECTION:'检测员工',COLLECTION:'采集员工',MAINTENANCE:'维修员工'})[userStore.identity?.employeeType]||'业务员工',scope:'本人及分派任务',workspace:'我的检测工作空间',description:'查看本人及分派任务，跟进检测结果'}
   return {role:userStore.role==='ADMIN'?'管理员':'角色尚未确认',scope:'按账号授权范围',workspace:'当前账号工作空间',description:'资料范围和可用操作以当前账号授权为准'}
 })

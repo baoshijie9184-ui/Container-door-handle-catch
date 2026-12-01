@@ -68,10 +68,10 @@
           <span>模型 {{ contextList(payload.summary?.models).join('、') || '未知' }}</span>
         </div>
         <div class="trace-quality">
-          <span>待复核 {{ count(payload.quality?.pendingReview) }}</span>
+          <span>待复检 {{ count(payload.quality?.pendingReview) }}</span>
           <span>已处置 {{ count(payload.quality?.disposed) }}</span>
           <span>需返工 {{ count(payload.quality?.reworkRequired) }}</span>
-          <span>需复检 {{ count(payload.quality?.recheckRequired) }}</span>
+          <span>需重新检测 {{ count(payload.quality?.recheckRequired) }}</span>
         </div>
         <div v-if="batchRecords.length" class="task-list">
           <article v-for="task in batchRecords" :key="task.taskId" class="task-card">
@@ -105,9 +105,9 @@
             <span>责任人 {{ task.assignee }}</span>
           </div>
           <div class="task-status">
-            <span>{{ task.flowStatus }}</span>
-            <span>复核 {{ task.reviewStatus }}</span>
-            <span>处置 {{ task.dispositionStatus }}</span>
+            <StatusBadge domain="flow" :code="task.flowStatus" />
+            <StatusBadge domain="review" :code="task.reviewStatus" />
+            <StatusBadge domain="qualityDisposition" :code="task.dispositionStatus" />
             <span>缺陷 {{ count(task.defectCount) }}</span>
           </div>
           <p v-if="task.primaryDefectType && task.primaryDefectType !== '未知'" class="task-defect">
@@ -196,7 +196,7 @@ const traceRouteText = computed(() => {
   if (isAgentHealth.value) return '查看健康详情'
   if (isBatchTrace.value) return '进入批次追溯'
   if (isWorkOrderTrace.value) return '查看工单任务'
-  return '查看校验任务'
+  return '查看复检任务'
 })
 const tracePrimaryLabel = computed(() => isWorkOrderTrace.value ? '工单' : '批次')
 const tracePrimaryValue = computed(() => isWorkOrderTrace.value

@@ -6,8 +6,8 @@ import org.springframework.stereotype.Service;
 
 @Service
 public class IndependentVerification {
-    public static final String SAME_OPERATOR = "本轮检测与校验必须由不同人员完成，请选择其他校验人";
-    public static final String UNKNOWN_OPERATOR = "本轮检测人尚未核实，暂不能分派或提交校验";
+    public static final String SAME_OPERATOR = "本轮检测与复检必须由不同人员完成，请选择其他复检人";
+    public static final String UNKNOWN_OPERATOR = "本轮检测人尚未核实，暂不能分派或提交复检";
     private final JdbcTemplate jdbc;
 
     public IndependentVerification(JdbcTemplate jdbc) {

@@ -142,7 +142,7 @@ class DetectionTaskQualityTest {
                 () -> fixture.service.reviewTask("det_review", request)
         );
 
-        assertEquals("复核数量不能为负数", exception.getMessage());
+        assertEquals("复检数量不能为负数", exception.getMessage());
     }
 
     @Test

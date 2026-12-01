@@ -27,7 +27,7 @@
           <div v-if="Number(metadata.canReadTask) && !metadata.stageFolders?.length"><dt>{{ metadata.prefix?.startsWith('detection/') || metadata.prefix?.startsWith('CDHC/') ? 'OSS 原图目录' : '原图存储路径' }}</dt><dd><code>{{ metadata.prefix || '未登记' }}</code></dd></div>
           <div v-if="metadata.metadataOssKey"><dt>上传元数据</dt><dd><code>{{ metadata.metadataOssKey }}</code></dd></div>
           <div v-if="metadata.detectionMetadataKey"><dt>检测元数据</dt><dd><code>{{ metadata.detectionMetadataKey }}</code></dd></div>
-          <div v-if="metadata.reviewArchive"><dt>校验元数据</dt><dd><code>{{ metadata.reviewArchive.metadataKey }}</code></dd></div>
+          <div v-if="metadata.reviewArchive"><dt>复检元数据</dt><dd><code>{{ metadata.reviewArchive.metadataKey }}</code></dd></div>
         </dl>
       </details>
     </template>

@@ -120,7 +120,7 @@ class DashboardServiceImplTest {
         assertEquals(5, series.size());
         assertTrue(series.contains(Map.of("name", "返工", "value", 2)));
         assertTrue(series.contains(Map.of("name", "放行", "value", 3)));
-        assertTrue(series.contains(Map.of("name", "复检", "value", 0)));
+        assertTrue(series.contains(Map.of("name", "重新检测", "value", 0)));
         assertTrue(series.contains(Map.of("name", "隔离", "value", 0)));
         assertTrue(series.contains(Map.of("name", "报废", "value", 0)));
     }
@@ -155,7 +155,7 @@ class DashboardServiceImplTest {
         @SuppressWarnings("unchecked")
         List<Map<String, Object>> queues = (List<Map<String, Object>>) workload.get("queues");
         assertEquals(6, queues.size());
-        assertEquals(Map.of("name", "待复核", "status", "PENDING_REVIEW", "count", 4), queues.get(0));
+        assertEquals(Map.of("name", "待复检", "status", "PENDING_REVIEW", "count", 4), queues.get(0));
         assertEquals(Map.of("name", "待处置", "status", "PENDING_DISPOSITION", "count", 3), queues.get(1));
 
         var query = ArgumentCaptor.forClass(String.class);

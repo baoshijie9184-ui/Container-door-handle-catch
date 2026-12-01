@@ -34,7 +34,7 @@ public class DetectionAgentReadApiImpl implements DetectionAgentReadApi {
     public TaskPage tasks(AgentActor actor, int page, int size, boolean qualityOnly) {
         checkPage(page, size);
         QueryWrapper<DetectionTask> query = scope(actor);
-        // 质检查询包括待复核及已有复核状态的记录；不把此列表解释为仅待办。
+        // 复检查询包括待复检及已有复检状态的记录；不把此列表解释为仅待办。
         if (qualityOnly) query.apply(BusinessDetectionTasks.FILTER).isNotNull("review_status");
         long total = mapper.selectCount(query);
         query.select(SUMMARY_COLUMNS).orderByDesc("created_at").orderByDesc("id")

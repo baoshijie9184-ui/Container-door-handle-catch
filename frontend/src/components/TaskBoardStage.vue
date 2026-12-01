@@ -1,7 +1,7 @@
 <template>
   <div class="task-stage">
-    <StatusBadge :domain="verification ? 'boardVerification' : 'detection'"
-      :code="verification ? row.listPhase : modelCode" :label="stageLabel">
+    <StatusBadge :domain="badgeDomain"
+      :code="badgeCode" :label="stageLabel">
       {{ status }}<template v-if="employee">（{{ name }}{{ name && number ? ' · ' : '' }}<span v-if="number" class="stage-employee-number">{{ number }}</span>）</template>
     </StatusBadge>
     <template v-if="!verification">
@@ -25,6 +25,9 @@ const props = defineProps({
 })
 const modelCode = computed(() => Number(props.row.totalImages) > 0 &&
   Number(props.row.failedImages) === Number(props.row.totalImages) ? 'FAILED' : props.row.modelStatus)
+const completedReview = computed(() => ['REVIEWED', 'SKIPPED'].includes(props.row.reviewStatus))
+const badgeDomain = computed(() => !props.verification ? 'detection' : completedReview.value ? 'review' : 'boardVerification')
+const badgeCode = computed(() => !props.verification ? modelCode.value : completedReview.value ? props.row.reviewStatus : props.row.listPhase)
 const status = computed(() => props.verification ? humanStep(props.row) : modelStep(props.row))
 const name = computed(() => (props.verification ? props.row.verifierName : props.row.detectorName)?.trim())
 const number = computed(() => (props.verification ? props.row.verifierEmployeeNumber : props.row.detectorEmployeeNumber)?.trim())

@@ -5,15 +5,15 @@ const { importFrontendModule } = require('./helpers/project-source.cjs')
 test('canonical stage labels preserve the independent model and review action boundaries', async () => {
   const { modelStep, humanStep, canReview } = await importFrontendModule('src','utils','taskBoardStages.js')
   for (const [modelStatus, listPhase, reviewStatus, flow, model, human, actionable] of [
-    ['READY','READY','PENDING','PENDING_DETECTION','未检测','未检测',false],
-    ['DETECTING','DETECTING','PENDING','PENDING_REVIEW','检测中','未检测',false],
-    ['FAILED','FAILED','PENDING','PENDING_REVIEW','检测异常','未检测',false],
-    ['COMPLETED','MODEL_DONE',null,null,'检测完成','检测完成',false],
-    ['COMPLETED','MODEL_DONE','SKIPPED',null,'检测完成','完成校验核对',false],
-    ['PARTIAL_FAILED','WAITING_CHECK','PENDING','PENDING_REVIEW','检测完成','检测完成',true],
-    ['COMPLETED','VERIFYING','PENDING','REVIEWING','检测完成','校验核对中',true],
-    ['COMPLETED','CHECKED','REVIEWED','CONFIRMED','检测完成','完成校验核对',false],
-    ['COMPLETED','FOLLOW_UP','REVIEWED','RECHECK_REQUIRED','检测完成','校验核对中',false]
+    ['READY','READY','PENDING','PENDING_DETECTION','未检测','未开始复检',false],
+    ['DETECTING','DETECTING','PENDING','PENDING_REVIEW','检测中','未开始复检',false],
+    ['FAILED','FAILED','PENDING','PENDING_REVIEW','检测异常','未开始复检',false],
+    ['COMPLETED','MODEL_DONE',null,null,'检测完成','暂无复检记录',false],
+    ['COMPLETED','MODEL_DONE','SKIPPED',null,'检测完成','已跳过复检',false],
+    ['PARTIAL_FAILED','WAITING_CHECK','PENDING','PENDING_REVIEW','检测完成','待复检',true],
+    ['COMPLETED','VERIFYING','PENDING','REVIEWING','检测完成','复检中',true],
+    ['COMPLETED','CHECKED','REVIEWED','CONFIRMED','检测完成','已复检',false],
+    ['COMPLETED','FOLLOW_UP','REVIEWED','RECHECK_REQUIRED','检测完成','已复检',false]
   ]) {
     const row = {modelStatus,listPhase,reviewStatus,flow}
     assert.equal(modelStep(row),model)

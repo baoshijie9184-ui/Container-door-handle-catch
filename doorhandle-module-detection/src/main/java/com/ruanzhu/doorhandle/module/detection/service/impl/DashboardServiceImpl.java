@@ -500,9 +500,9 @@ public class DashboardServiceImpl implements DashboardService {
                                                                   int holdCount,
                                                                   int failedCount) {
         List<Map<String, Object>> queues = new ArrayList<>();
-        queues.add(queueItem("待复核", "PENDING_REVIEW", pendingReviewCount));
+        queues.add(queueItem("待复检", "PENDING_REVIEW", pendingReviewCount));
         queues.add(queueItem("待处置", "PENDING_DISPOSITION", pendingDispositionCount));
-        queues.add(queueItem("需复检", "RECHECK_REQUIRED", recheckRequiredCount));
+        queues.add(queueItem("需重新检测", "RECHECK_REQUIRED", recheckRequiredCount));
         queues.add(queueItem("需返工", "REWORK_REQUIRED", reworkRequiredCount));
         queues.add(queueItem("隔离中", "HOLD", holdCount));
         queues.add(queueItem("检测失败", "FAILED", failedCount));
@@ -521,7 +521,7 @@ public class DashboardServiceImpl implements DashboardService {
         List<Map<String, Object>> series = new ArrayList<>();
         series.add(dispositionItem("放行", actionCounts.getOrDefault("RELEASE", 0)));
         series.add(dispositionItem("返工", actionCounts.getOrDefault("REWORK", 0)));
-        series.add(dispositionItem("复检", actionCounts.getOrDefault("RECHECK", 0)));
+        series.add(dispositionItem("重新检测", actionCounts.getOrDefault("RECHECK", 0)));
         series.add(dispositionItem("隔离", actionCounts.getOrDefault("HOLD", 0)));
         series.add(dispositionItem("报废", actionCounts.getOrDefault("SCRAP", 0)));
         return series;

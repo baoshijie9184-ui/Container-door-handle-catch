@@ -127,10 +127,10 @@
         </el-form-item>
         <el-form-item label="编写意见" required>
           <el-input id="quality-report-narrative" v-model="form.narrative" type="textarea" :rows="7" maxlength="10000" show-word-limit
-            aria-label="记录复核说明、风险和建议，检测数量以系统依据为准"
+            aria-label="记录复检说明、风险和建议，检测数量以系统依据为准"
             :aria-invalid="editorFieldError?.field === 'narrative' || undefined"
             :aria-describedby="editorFieldError?.field === 'narrative' ? 'quality-report-narrative-error' : undefined"
-            placeholder="记录复核说明、风险和建议，检测数量以系统依据为准" :disabled="busy"
+            placeholder="记录复检说明、风险和建议，检测数量以系统依据为准" :disabled="busy"
             @update:model-value="clearEditorFieldError('narrative')" />
           <p v-if="editorFieldError?.field === 'narrative'" id="quality-report-narrative-error" class="report-field-error" role="alert">{{ editorFieldError.message }}</p>
         </el-form-item></section>

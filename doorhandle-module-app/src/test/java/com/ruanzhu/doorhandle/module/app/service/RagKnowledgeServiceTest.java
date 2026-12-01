@@ -36,11 +36,11 @@ class RagKnowledgeServiceTest {
         RagKnowledgeService service = new RagKnowledgeService(properties, new DefaultResourceLoader(), mock(ChromaRagStoreService.class), ragModelService);
         service.loadKnowledgeBase();
 
-        String context = service.retrieveContext("怎么在校验任务列表分派校验，员工在哪里校验");
+        String context = service.retrieveContext("主管怎么分派复检，员工在哪里复检");
 
         assertThat(service.chunkCount()).isGreaterThan(0);
         assertThat(context).contains("系统知识库检索结果");
-        assertThat(context).contains("校验任务列表", "待我校验").doesNotContain("质检队列");
+        assertThat(context).contains("复检派单", "待我复检").doesNotContain("质检队列");
     }
 
     @Test

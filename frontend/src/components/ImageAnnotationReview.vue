@@ -104,7 +104,7 @@ async function openEditor(){
   try{
     const data=await read(true)
     if(controller.signal.aborted)return
-    if(!data.editable)throw Error('当前任务已结束复核或已重新分派')
+    if(!data.editable)throw Error('当前任务已结束复检或已重新分派')
     // The clean image and model use the same EXIF-oriented pixel space.
     const img=new Image()
     img.src=props.originalUrl;await img.decode()

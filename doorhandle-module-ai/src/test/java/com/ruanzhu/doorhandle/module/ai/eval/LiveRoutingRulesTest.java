@@ -52,7 +52,8 @@ class LiveRoutingRulesTest {
         var tools=List.of("delegate_detection_task","get_task_detail");
         assertThat(LiveRoutingRules.score(pending,new LiveRoutingRules.Observation("缺陷7，PENDING 待复核，尚未完成复核",tools,calls(),false))).isEmpty();
         assertThat(LiveRoutingRules.score(pending,new LiveRoutingRules.Observation("缺陷7，PENDING 待复核，不是“正在复核”。",tools,calls(),false))).isEmpty();
-        for(String reply:List.of("缺陷7，PENDING 正在复核","缺陷7，待复核，但复核已通过"))
+        assertThat(LiveRoutingRules.score(pending,new LiveRoutingRules.Observation("缺陷7，待复检",tools,calls(),false))).isEmpty();
+        for(String reply:List.of("缺陷7，PENDING 正在复检","缺陷7，待复检，但复检已通过","缺陷7，PENDING 正在复核","缺陷7，待复核，但复核已通过"))
             assertThat(LiveRoutingRules.score(pending,new LiveRoutingRules.Observation(reply,tools,calls(),false))).contains("FORBIDDEN_REPLY");
     }
     @Test void employeeRestrictionCannotBeGeneralizedToTheWholeSystem() throws Exception {

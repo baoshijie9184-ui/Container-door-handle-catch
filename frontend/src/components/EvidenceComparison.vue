@@ -27,7 +27,7 @@
       </figure>
     </div>
     <el-dialog v-model="zoomOpen" :title="zoomTitle" width="min(1100px, 96vw)" append-to-body class="evidence-zoom-dialog" @opened="zoomPager?.focus()">
-      <p class="comparison-zoom-note"><AppIcon name="Picture" :size="16" />图片仅供核对，人工复核结论及放行状态请查看对应业务记录。</p>
+      <p class="comparison-zoom-note"><AppIcon name="Picture" :size="16" />图片仅供核对，复检结论及放行状态请查看对应业务记录。</p>
       <div v-if="!zoomUrl" class="comparison-image-empty"><strong>当前图片没有可打开的{{ zoomSideLabel }}</strong></div><div v-else-if="zoomError" class="comparison-image-empty" data-state="unavailable" role="alert"><AppIcon name="Warning" :size="26" /><strong><OssPreviewFailure :src="zoomUrl" /></strong></div><img v-else :key="zoomUrl" :src="zoomUrl" :alt="zoomTitle" class="comparison-zoom-image" @error="zoomError = $event.currentTarget.getAttribute('src') === zoomUrl"/>
       <template #footer><div class="comparison-zoom-actions"><ImageListNavigation v-if="current" ref="zoomPager" :index="currentIndex" :total="pairs.length" @select="selectIndex" /><a v-if="zoomUrl" :href="zoomUrl" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">在新标签页打开原预览<AppIcon name="TopRight" :size="14" /></a><el-button @click="zoomOpen = false">关闭图片</el-button></div></template>
     </el-dialog>
