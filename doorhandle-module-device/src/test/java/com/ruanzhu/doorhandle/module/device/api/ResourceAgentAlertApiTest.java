@@ -42,8 +42,8 @@ class ResourceAgentAlertApiTest {
         assertThat(result.hasMore()).isTrue();assertThat(result.nextCursor()).isEqualTo("98");assertThat(result.queriedAt()).isNotNull();
         @SuppressWarnings("unchecked") ArgumentCaptor<LambdaQueryWrapper<DeviceCaptureAlert>> query=ArgumentCaptor.forClass(LambdaQueryWrapper.class);
         verify(mapper).selectList(query.capture());var wrapper=query.getValue();
-        assertThat(wrapper.getSqlSegment()).contains("status =", "alert_level =", "device_id =", "id <", "ORDER BY id DESC", "LIMIT 3").doesNotContain("OFFSET");
-        assertThat(wrapper.getParamNameValuePairs().values()).containsExactlyInAnyOrder("OPEN","CRITICAL",9L,100L);
+        assertThat(wrapper.getSqlSegment()).contains("device_type =", "status =", "alert_level =", "device_id =", "id <", "ORDER BY id DESC", "LIMIT 3").doesNotContain("OFFSET");
+        assertThat(wrapper.getParamNameValuePairs().values()).containsExactlyInAnyOrder("IMAGE_CAPTURE","OPEN","CRITICAL",9L,100L);
         assertThat(wrapper.getSqlSelect()).contains("id","alert_id","device_id","status").doesNotContain("alert_message","runtime_snapshot_json","ack_","resolved_");
         verifyNoInteractions(devices);
     }
