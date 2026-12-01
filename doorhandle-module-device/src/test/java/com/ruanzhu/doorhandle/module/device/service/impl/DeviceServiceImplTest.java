@@ -54,6 +54,22 @@ class DeviceServiceImplTest {
     @InjectMocks
     private DeviceServiceImpl deviceService;
 
+    @Test
+    void registrationDefaultsToCaptureAndRejectsOtherHardwareBeforeWriting() {
+        Device camera = new Device();
+        camera.setDeviceCode("CAMERA-A");
+        assertEquals(Device.IMAGE_CAPTURE, deviceService.createDevice(camera).getDeviceType());
+        verify(deviceMapper).insert(camera);
+
+        Device unsupported = new Device();
+        unsupported.setDeviceType("DETECTION");
+        assertEquals(400, assertThrows(com.ruanzhu.doorhandle.common.BusinessException.class,
+                () -> deviceService.createDevice(unsupported)).getCode());
+        assertEquals(400, assertThrows(com.ruanzhu.doorhandle.common.BusinessException.class,
+                () -> deviceService.updateDevice(1L, unsupported)).getCode());
+        verify(deviceMapper, never()).insert(unsupported);
+    }
+
     @BeforeEach
     void startWithEmptySecurityContext() {
         SecurityContextHolder.clearContext();

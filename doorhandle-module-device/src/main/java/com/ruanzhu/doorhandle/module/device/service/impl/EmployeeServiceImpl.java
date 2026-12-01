@@ -261,34 +261,15 @@ public class EmployeeServiceImpl extends ServiceImpl<EmployeeMapper, Employee> i
             return false;
         }
         
-        // 实现业务规则：
-        // 1. 检测设备(DETECTION)只能分配给图片检测人员(DETECTION)或维修人员(MAINTENANCE)
-        // 2. 采集设备(IMAGE_CAPTURE)只能分配给图片采集人员(COLLECTION)或维修人员(MAINTENANCE)
-        String employeeType = employee.getEmployeeType();
-        String deviceType = device.getDeviceType();
-        
-        if ("DETECTION".equals(deviceType) && 
-            !("DETECTION".equals(employeeType) || "MAINTENANCE".equals(employeeType))) {
-            // 检测设备只能分配给检测人员或维修人员
-            return false;
+        if (!Device.IMAGE_CAPTURE.equals(device.getDeviceType())) {
+            throw new com.ruanzhu.doorhandle.common.BusinessException(400, "只能分配图像采集设备");
         }
-        
-        if ("IMAGE_CAPTURE".equals(deviceType) && 
-            !("COLLECTION".equals(employeeType) || "MAINTENANCE".equals(employeeType))) {
-            // 采集设备只能分配给采集人员或维修人员
-            return false;
+        boolean maintenance = "MAINTENANCE".equals(employee.getEmployeeType());
+        if (!maintenance && !"COLLECTION".equals(employee.getEmployeeType())) {
+            throw new com.ruanzhu.doorhandle.common.BusinessException(400, "采集设备只能分配给采集人员或维修人员");
         }
-        
-        // 根据员工类型设置设备状态
-        String newStatus;
-        if ("MAINTENANCE".equals(employee.getEmployeeType())) {
-            // 维修人员
-            newStatus = "MAINTENANCE";
-        } else {
-            // 检测人员或采集人员
-            newStatus = "IN_USE";
-        }
-        
+        String newStatus = maintenance ? "MAINTENANCE" : "IN_USE";
+
         // 更新设备状态
         device.setEmployeeId(employeeId);
         device.setStatus(newStatus);
@@ -300,25 +281,13 @@ public class EmployeeServiceImpl extends ServiceImpl<EmployeeMapper, Employee> i
             throw new com.ruanzhu.doorhandle.common.BusinessException(409, "设备已被其他主管分配，请刷新后重试");
         }
         
-        // 创建设备使用记录
-        if (result) {
-            String remarks = "设备分配给员工";
-            if ("MAINTENANCE".equals(employee.getEmployeeType())) {
-                remarks = "设备分配给维修人员进行维护";
-            } else if ("DETECTION".equals(employee.getEmployeeType())) {
-                remarks = "设备分配给检测人员进行使用";
-            } else if ("COLLECTION".equals(employee.getEmployeeType())) {
-                remarks = "设备分配给采集人员进行使用";
-            }
-            
-            if (!deviceUsageRecordService.createRecordOnAssign(deviceId, employeeId, remarks)) {
-                throw new com.ruanzhu.doorhandle.common.BusinessException(409, "设备领用记录未保存，请刷新后重试");
-            }
+        String remarks = maintenance ? "设备分配给维修人员进行维护" : "设备分配给采集人员进行使用";
+        if (!deviceUsageRecordService.createRecordOnAssign(deviceId, employeeId, remarks)) {
+            throw new com.ruanzhu.doorhandle.common.BusinessException(409, "设备领用记录未保存，请刷新后重试");
         }
-        
-        return result;
+        return true;
     }
-    
+
     @Override
     @Transactional(rollbackFor = Exception.class)
     @CacheEvict(cacheNames = {"employee", "device", "dashboard"}, allEntries = true)

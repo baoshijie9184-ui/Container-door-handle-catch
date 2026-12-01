@@ -28,14 +28,13 @@ EMPLOYEES = [dict(id=i, name='演示·'+name, departmentId=1 if i < 4 else 2,
                  (1,'采集员甲','COLLECTION','ACTIVE'),(2,'采集员乙','COLLECTION','ACTIVE'),
                  (3,'巡检员','COLLECTION','VACATION'),(4,'质检员甲','DETECTION','ACTIVE'),
                  (5,'质检员乙','DETECTION','ACTIVE'),(6,'维修员','MAINTENANCE','ACTIVE')]]
-DEVICES = [dict(id=i, deviceCode=f'DEMO-{i:03}', deviceType='IMAGE_CAPTURE' if i <= 4 else 'DETECTION',
+DEVICES = [dict(id=i, deviceCode=f'DEMO-{i:03}', deviceType='IMAGE_CAPTURE',
                 modelName='演示·'+name, serialNumber=f'PREVIEW-20261025-{i:03}', status=status,
                 onlineStatus='OFFLINE' if status=='OFFLINE' else 'ONLINE', plcStatus='CONNECTED',
                 cameraStatus='CONNECTED', captureStatus='IDLE', purchaseDate='2026-09-01',
-                employee=EMPLOYEES[(i-1)%6], employeeId=(i-1)%6+1, version=0)
+                employee=EMPLOYEES[{1:0,2:1,3:5}[i]] if i<4 else None, employeeId={1:1,2:2,3:6}.get(i), version=0)
            for i,name,status in [(1,'东区采集相机','IN_USE'),(2,'西区采集相机','IN_USE'),
-                                 (3,'返工采集相机','MAINTENANCE'),(4,'备用采集相机','IDLE'),
-                                 (5,'CPU 检测工作站甲','IN_USE'),(6,'CPU 检测工作站乙','OFFLINE')]]
+                                 (3,'返工采集相机','MAINTENANCE'),(4,'备用采集相机','IDLE')]]
 MODELS = []
 for i,name,status,ap,train,images,empty,fps in [
         (1,'六类检测基线','PUBLISHED',0.625,3200,98,3,12.3456),
@@ -224,7 +223,7 @@ def response(path, method='GET', role='SUPERVISOR', url='', body=None):
         return wrapped(next((m for m in MODELS if str(m['modelId'])==path.split('/')[3]),None))
     if path=='/api/devices': return wrapped(page(DEVICES,query))
     if path=='/api/employees': return wrapped(page(EMPLOYEES,query))
-    if path=='/api/devices/stats': return wrapped(dict(total=6,inUse=3,offline=1,maintenance=1,idle=1,imageCapture=4,imageCaptureInUse=2,detection=2,detectionInUse=1))
+    if path=='/api/devices/stats': return wrapped(dict(total=4,inUse=2,offline=0,maintenance=1,idle=1,imageCapture=4,imageCaptureInUse=2,assigned=3,unassigned=1))
     if path=='/api/employees/stats': return wrapped(dict(total=6,active=5,vacation=1,resigned=0,detection=2,collection=3,maintenance=1))
     if path.startswith('/api/devices/') or path.startswith('/api/employees/'):
         rows=DEVICES if '/devices/' in path else EMPLOYEES

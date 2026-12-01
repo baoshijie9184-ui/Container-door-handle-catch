@@ -255,7 +255,7 @@ const navGroups = [
     label: '产线资源',
     icon: Operation,
     items: [
-      { path: '/devices', label: '设备管理', employeeLabel: '设备目录', desc: '采集与检测设备' },
+      { path: '/devices', label: '设备管理', employeeLabel: '设备目录', desc: '图像采集设备' },
       { path: '/device-records', label: '设备使用记录', desc: '设备调用与维护记录' },
       { path: '/employees', label: '人员管理', employeeLabel: '人员目录', desc: '采集、检测、维修人员' },
       { path: '/personal-profile', label: '个人信息', desc: '查看本人资料并申请修改', inspectorOnly: true },

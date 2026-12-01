@@ -169,7 +169,7 @@ function resourceList(value){
   return value
 }
 const denied=error=>[401,403].includes(error.response?.status || error.httpStatus)
-const getDeviceTypeName=type=>({DETECTION:'图像检测设备',IMAGE_CAPTURE:'图片采集设备'})[type] || type || '类型未记录'
+const getDeviceTypeName=type=>({IMAGE_CAPTURE:'图片采集设备'})[type] || type || '类型未记录'
 const getStatusLabel=status=>({IN_USE:'使用中','使用中':'使用中',RETURNED:'已归还','已归还':'已归还'})[status] || status || '状态未记录'
 const formatDateTime=value=>value?beijingDateTime(value) || '时间格式未知':'未记录'
 function filterSnapshot(){
@@ -259,7 +259,7 @@ async function loadOptions(){
     const [deviceRead,employeeRead]=await Promise.all([request.get('/api/devices',{params:{page:1,size:999}}),request.get('/api/employees',{params:{page:1,size:999}})])
     if(!active(context) || generation!==optionsGeneration || !dialogVisible.value)return
     const devices=resourceList(readData(deviceRead)?.records),employees=resourceList(readData(employeeRead)?.records)
-    deviceOptions.value=devices;employeeOptions.value=employees;optionsLoaded.value=true
+    deviceOptions.value=devices;employeeOptions.value=employees.filter(row=>row.status==='ACTIVE' && ['COLLECTION','MAINTENANCE'].includes(row.employeeType));optionsLoaded.value=true
   }catch(error){
     if(active(context) && generation===optionsGeneration && dialogVisible.value)optionsError.value=error.response?.data?.message || error.message || '设备或人员候选暂不可读取'
   }finally{if(active(context) && generation===optionsGeneration)optionsLoading.value=false}

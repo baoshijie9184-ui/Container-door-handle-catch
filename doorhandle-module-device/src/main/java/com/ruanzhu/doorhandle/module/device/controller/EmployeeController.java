@@ -128,19 +128,6 @@ public class EmployeeController {
             return Result.error("设备不存在");
         }
 
-        String employeeType = employee.getEmployeeType();
-        String deviceType = device.getDeviceType();
-
-        if ("DETECTION".equals(deviceType)
-                && !("DETECTION".equals(employeeType) || "MAINTENANCE".equals(employeeType))) {
-            return Result.error("检测设备只能分配给检测人员或维修人员");
-        }
-
-        if ("IMAGE_CAPTURE".equals(deviceType)
-                && !("COLLECTION".equals(employeeType) || "MAINTENANCE".equals(employeeType))) {
-            return Result.error("采集设备只能分配给采集人员或维修人员");
-        }
-
         boolean success = employeeService.assignDeviceToEmployee(employeeId, deviceId);
         if (!success) {
             return Result.error("设备分配失败");

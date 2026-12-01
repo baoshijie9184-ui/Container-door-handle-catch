@@ -1,6 +1,6 @@
 <template>
   <div class="page-shell device-page">
-    <PageHero :title="isSupervisor ? '设备管理' : '设备目录'" icon="Monitor">
+    <PageHero :title="isSupervisor ? '采集设备管理' : '采集设备目录'" icon="Monitor">
       <template v-if="isSupervisor" #actions>
         <DeviceCaptureAlerts />
         <el-button type="primary" :disabled="writeBusy" @click="createDevice"><AppIcon name="Plus" :size="16" />新增设备</el-button>
@@ -49,13 +49,12 @@
 
     <div v-if="statsError" class="statistics-notice" role="alert"><AppIcon name="Warning" :size="17" /><span>{{ statsError }}</span><el-button size="small" :loading="statsLoading" @click="fetchDeviceStats">重新读取统计</el-button></div>
 
-    <p class="management-scope-note"><AppIcon name="Monitor" :size="15" />设备数按全部登记记录统计。“使用中”指领用状态。</p>
+    <p class="management-scope-note"><AppIcon name="Monitor" :size="15" />设备数按采集设备台账统计。“使用中”指领用状态。</p>
     <form class="toolbar-panel management-filter-form" @submit.prevent="searchDevices">
       <label for="device-code-query">设备编号<el-input id="device-code-query" v-model="filters.deviceCode" placeholder="输入设备编号" clearable /></label>
       <label for="device-model-query">设备型号<el-input id="device-model-query" v-model="filters.modelName" placeholder="输入设备型号" clearable /></label>
       <div class="management-filter-actions"><el-button type="primary" native-type="submit" :loading="loading"><AppIcon name="Search" :size="15" />查询</el-button><el-button native-type="button" :aria-expanded="moreFilters" aria-controls="advanced-filters" @click="moreFilters=!moreFilters"><AppIcon name="Filter" :size="14" />更多筛选<span v-if="extraFilterCount">（{{ extraFilterCount }}）</span></el-button><el-button @click="resetFilters"><AppIcon name="Refresh" :size="15" />重置</el-button></div>
       <div v-show="moreFilters" id="advanced-filters" class="management-advanced-filters">
-        <label for="device-type-query">设备类型<el-select id="device-type-query" v-model="filters.deviceType" placeholder="全部类型" clearable><el-option v-for="item in deviceTypeOptions" :key="item.value" :label="item.label" :value="item.value" /></el-select></label>
         <label for="device-serial-query">序列号<el-input id="device-serial-query" v-model="filters.serialNumber" placeholder="输入序列号" clearable /></label>
         <label for="device-status-query">设备业务状态<el-select id="device-status-query" v-model="filters.status" placeholder="全部状态" clearable><el-option v-for="item in statusOptions" :key="item.value" :label="item.label" :value="item.value" /></el-select></label>
       </div>
@@ -71,7 +70,7 @@
       <TableReadHint v-if="devices.length" />
       <el-table :scrollbar-tabindex="0" role="region" aria-label="设备记录" :data="devices" row-key="id" v-loading="loading">
         <template #empty><CollectionEmptyState :loading="loading" :error="listError" :filtered="listLoaded ? Object.keys(appliedFilters).length>0 : hasFilters" empty-title="暂无设备记录" :empty-description="isSupervisor ? '可从新增设备登记设备，或调整筛选条件。' : '可调整筛选条件，或联系主管核对设备登记。'" @retry="retryDevices" @reset="resetFilters" /></template>
-        <el-table-column label="设备与型号" min-width="210"><template #default="{row}"><div class="management-row-identity"><button type="button" @click="viewDevice(row.id)">{{ row.deviceCode || '设备编号未记录' }}</button><span>{{ row.modelName || '型号未记录' }} · {{ getDeviceTypeName(row.deviceType) }}</span><details><summary>序列号</summary><code>{{ row.serialNumber || '未记录' }}</code></details></div></template></el-table-column>
+        <el-table-column label="设备与型号" min-width="210"><template #default="{row}"><div class="management-row-identity"><button type="button" @click="viewDevice(row.id)">{{ row.deviceCode || '设备编号未记录' }}</button><span>{{ row.modelName || '型号未记录' }}</span><details><summary>序列号</summary><code>{{ row.serialNumber || '未记录' }}</code></details></div></template></el-table-column>
         <el-table-column label="业务状态与使用人" min-width="195"><template #default="{row}"><div class="management-row-status"><StatusBadge domain="device" :code="row.status" :label="getStatusName(row.status)" /><router-link v-if="row.employee?.id" :to="{name:'employeeDetail',params:{id:row.employee.id}}">{{ row.employee.name || row.employee.employeeNumber || '查看登记使用人' }}</router-link><span v-else-if="row.employee">{{ row.employee.name || row.employee.employeeNumber || '使用人资料不完整' }}</span><span v-else>未领用</span><small v-if="row.employee?.employeeNumber">{{ row.employee.employeeNumber }}</small></div></template></el-table-column>
         <el-table-column label="最近维护" min-width="165"><template #default="{row}"><span class="management-row-time">{{ formatDate(row.lastMaintenanceDate) }}</span></template></el-table-column>
         <el-table-column v-if="userStore.capabilities?.changeHistory" label="最近修改" min-width="190"><template #default="{row}"><ResourceMutationSummary :latest="latestChanges[String(row.id)]" :revision="resourceVersion(row)" resource-type="DEVICE" :resource-id="row.id" domain="DEVICE" /></template></el-table-column>
@@ -101,12 +100,12 @@ import DeviceCaptureAlerts from './DeviceCaptureAlerts.vue'
 const router = useRouter()
 const userStore = useUserStore()
 const isSupervisor = computed(() => userStore.role === 'SUPERVISOR')
-const { records:devices, total, loading, error:listError, loaded:listLoaded, filters, pagination, hasFilters, filtersDirty, appliedFilters, search:searchDevices, reset:resetFilters, refresh:fetchDevices, retry:retryDevices, changePage:handleCurrentChange, changeSize:handleSizeChange } = useManagedList('/api/devices',['deviceCode','deviceType','modelName','serialNumber','status'])
+const { records:devices, total, loading, error:listError, loaded:listLoaded, filters, pagination, hasFilters, filtersDirty, appliedFilters, search:searchDevices, reset:resetFilters, refresh:fetchDevices, retry:retryDevices, changePage:handleCurrentChange, changeSize:handleSizeChange } = useManagedList('/api/devices',['deviceCode','modelName','serialNumber','status'])
 const { latest:latestChanges } = useLatestChanges(devices,'DEVICE')
-const filterLabels = {deviceCode:'设备编号',deviceType:'设备类型',modelName:'设备型号',serialNumber:'序列号',status:'设备状态'}
+const filterLabels = {deviceCode:'设备编号',modelName:'设备型号',serialNumber:'序列号',status:'设备状态'}
 const moreFilters = ref(false)
-const extraFilterCount = computed(() => [filters.deviceType, filters.serialNumber, filters.status].filter(Boolean).length)
-const appliedDescription = computed(() => Object.entries(appliedFilters.value).map(([key,value]) => `${filterLabels[key]}：${key==='status'?getStatusName(value):key==='deviceType'?getDeviceTypeName(value):value}`).join(' · ') || '全部条件')
+const extraFilterCount = computed(() => [filters.serialNumber, filters.status].filter(Boolean).length)
+const appliedDescription = computed(() => Object.entries(appliedFilters.value).map(([key,value]) => `${filterLabels[key]}：${key==='status'?getStatusName(value):value}`).join(' · ') || '全部条件')
 const writeBusy = ref(false), mutationNotice = ref(''), mutationUncertain = ref(false), mutationFailed = ref(false), unconfirmedDeletes = ref(new Set())
 const deleteSnapshots = new Map()
 let pageActive = true, statsVersion = 0
@@ -144,22 +143,12 @@ async function fetchDeviceStats() {
   }
 }
 
-const deviceTypeOptions = [
-  { value: 'IMAGE_CAPTURE', label: '图片采集设备' },
-  { value: 'DETECTION', label: '图像检测设备' }
-]
-
 const statusOptions = [
   { value: 'IN_USE', label: '使用中' },
   { value: 'IDLE', label: '未使用' },
   { value: 'MAINTENANCE', label: '维护中' },
   { value: 'OFFLINE', label: '离线' }
 ]
-
-const getDeviceTypeName = (type) => {
-  const option = deviceTypeOptions.find((opt) => opt.value === type)
-  return option ? option.label : type || '类型未记录'
-}
 
 const getStatusName = (status) => {
   const statusMap = {

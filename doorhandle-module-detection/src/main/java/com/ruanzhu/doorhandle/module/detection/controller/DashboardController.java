@@ -137,7 +137,7 @@ public class DashboardController {
         );
         
         Integer deviceCount = jdbcTemplate.queryForObject(
-            "SELECT COUNT(*) FROM device_management", 
+            "SELECT COUNT(*) FROM device_management WHERE device_type = 'IMAGE_CAPTURE'",
             Integer.class
         );
         

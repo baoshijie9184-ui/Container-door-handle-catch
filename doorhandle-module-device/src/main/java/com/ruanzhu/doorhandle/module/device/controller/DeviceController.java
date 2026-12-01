@@ -68,7 +68,7 @@ public class DeviceController {
     public Result<Device> getDeviceById(@PathVariable Long id) {
         Device device = deviceService.getDeviceById(id);
         if (device == null) {
-            return Result.error("设备不存在");
+            return Result.error(404, "设备不存在");
         }
         return Result.success(DirectoryResponses.visibleDevice(device));
     }
@@ -124,7 +124,7 @@ public class DeviceController {
         try {
             Device device = deviceService.getDeviceById(id);
             if (device == null) {
-                return Result.error("设备不存在");
+                return Result.error(404, "设备不存在");
             }
             return Result.success(DirectoryResponses.includesContacts() ? device.getEmployee()
                     : DirectoryResponses.withoutContact(device.getEmployee()));

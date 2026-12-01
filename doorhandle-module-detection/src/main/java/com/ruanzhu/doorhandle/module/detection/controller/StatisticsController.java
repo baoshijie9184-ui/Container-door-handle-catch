@@ -108,6 +108,7 @@ public class StatisticsController {
                 "COUNT(dur.id) AS usageCount " +
                 "FROM device_management d " +
                 "LEFT JOIN device_usage dur ON d.id = dur.device_id " +
+                "WHERE d.device_type = 'IMAGE_CAPTURE' " +
                 "GROUP BY d.id, d.device_code, d.model_name, d.device_type " +
                 "ORDER BY usageCount DESC";
         
@@ -159,7 +160,7 @@ public class StatisticsController {
         log.info("获取设备状态分布统计");
         
         String sql = "SELECT status, COUNT(*) AS count " +
-                "FROM device_management " +
+                "FROM device_management WHERE device_type = 'IMAGE_CAPTURE' " +
                 "GROUP BY status";
         
         List<Map<String, Object>> result = jdbcTemplate.queryForList(sql);

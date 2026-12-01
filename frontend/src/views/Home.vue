@@ -389,31 +389,29 @@
         <ChartDataDetails title="查看人员状态数" :columns="employeeColumns" :rows="employeeStatusRows" scope="全部登记人员的当前在岗状态" :loaded="employeeStatusRows.every(row=>row.count!==null)" :loading="refreshing" :read-error="failedSections.includes('人员')?'人员统计暂不可读取。':''" />
       </el-card>
 
-      <!-- 设备类型概览 -->
+      <!-- 采集设备领用情况 -->
       <el-card class="chart-card-third">
         <template #header>
           <div class="panel-header">
             <div>
-              <h3 class="app-panel-title">设备类型概览</h3>
+              <h3 class="app-panel-title">采集设备领用情况</h3>
             </div>
           </div>
         </template>
         <div class="summary-list">
-          <router-link v-for="item in topDevices" :key="item.label" class="summary-item interactive" to="/devices">
+          <router-link v-for="item in deviceAllocationRows" :key="item.label" class="summary-item interactive" to="/devices">
             <div class="sm-left">
-              <div class="sm-icon" :class="item.label.includes('采集') ? 'sm-icon-cyan' : 'sm-icon-indigo'">
+              <div class="sm-icon" :class="item.assigned ? 'sm-icon-cyan' : 'sm-icon-indigo'">
                 <el-icon><Monitor /></el-icon>
               </div>
               <div>
                 <div class="summary-name">{{ item.label }}</div>
-                <div class="summary-meta">{{ item.desc }}</div>
-                <div class="summary-meta-second">{{ item.meta }}</div>
               </div>
             </div>
             <div class="sm-value-block">
               <div class="summary-value">{{ formatNumber(item.value) }} <small>台</small></div>
               <div v-if="ratio(item.value, totalDevices) !== null" class="sm-bar-track" aria-hidden="true">
-                <div class="sm-bar-fill" :class="item.label.includes('采集') ? 'sm-bar-cyan' : 'sm-bar-indigo'"
+                <div class="sm-bar-fill" :class="item.assigned ? 'sm-bar-cyan' : 'sm-bar-indigo'"
                   :style="{ width: ratio(item.value, totalDevices) + '%' }"></div>
               </div>
             </div>
@@ -624,26 +622,10 @@ const inUseRate = computed(() => ratio(deviceStatus.inUse, totalDevices.value))
 const employeeActiveRate = computed(() => ratio(employeeStatus.active, totalEmployees.value))
 const maintenanceRate = computed(() => ratio(deviceStatus.maintenance, totalDevices.value))
 
-const deviceTypeStats = reactive({
-  imageCapture: null,
-  imageCaptureInUse: null,
-  detection: null,
-  detectionInUse: null
-})
-
-const topDevices = computed(() => [
-  {
-    label: '图片采集设备',
-    value: deviceTypeStats.imageCapture,
-    desc: '负责图像采集与上传',
-    meta: `使用中 ${formatNumber(deviceTypeStats.imageCaptureInUse)} 台`
-  },
-  {
-    label: '图像检测设备',
-    value: deviceTypeStats.detection,
-    desc: '负责执行图像检测任务',
-    meta: `使用中 ${formatNumber(deviceTypeStats.detectionInUse)} 台`
-  }
+const allocation = reactive({ assigned: null, unassigned: null })
+const deviceAllocationRows = computed(() => [
+  { label: '已分配', value: allocation.assigned, assigned: true },
+  { label: '未分配', value: allocation.unassigned, assigned: false }
 ])
 
 const employeeTypeItems = computed(() => [
@@ -807,11 +789,9 @@ async function fetchDeviceData() {
     deviceStatus.maintenance = knownCount(stats.maintenance)
     deviceStatus.unused = knownCount(stats.idle)
     totalDevices.value = knownCount(stats.total)
-    deviceTypeStats.imageCapture = knownCount(stats.imageCapture)
-    deviceTypeStats.imageCaptureInUse = knownCount(stats.imageCaptureInUse)
-    deviceTypeStats.detection = knownCount(stats.detection)
-    deviceTypeStats.detectionInUse = knownCount(stats.detectionInUse)
-    if ([totalDevices.value, ...Object.values(deviceStatus), ...Object.values(deviceTypeStats)].some(value => value === null)) markSectionFailed('设备')
+    allocation.assigned = knownCount(stats.assigned)
+    allocation.unassigned = knownCount(stats.unassigned)
+    if ([totalDevices.value, ...Object.values(deviceStatus), ...Object.values(allocation)].some(value => value === null)) markSectionFailed('设备')
   } catch { /* 保留旧值。 */ }
 }
 

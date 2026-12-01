@@ -518,7 +518,7 @@ const pageConfig = computed(() => {
     dutyAlert: '职责隔离：仅限在岗设备维修人员（MAINTENANCE）接单，任务完工后自动同步设备维护记录。',
     employeePlaceholder: '输入工号、姓名或部门搜索在岗设备维修人员',
     employeeHint: '下拉列表已自动过滤为“在岗 · 设备维修人员（MAINTENANCE）”，支持工号与姓名实时检索。',
-    devicePlaceholder: '输入设备编号、型号或工位搜索待维修设备',
+    devicePlaceholder: '输入设备编号、型号或工位搜索待维修的采集设备',
     titlePlaceholder: '例如：CAM-03 工业相机光源闪烁故障排查',
     locationLabel: '设备所在工位',
     locationPlaceholder: '例如：B2-ST-04 工位（留空默认取设备工位）',

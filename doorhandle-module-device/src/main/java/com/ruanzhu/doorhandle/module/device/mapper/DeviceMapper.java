@@ -13,10 +13,10 @@ import java.util.List;
 public interface DeviceMapper extends BaseMapper<Device> {
 
     /** Hold a new usage reference against concurrent device deletion until the write commits. */
-    @Select("SELECT * FROM device_management WHERE id = #{id} FOR SHARE")
+    @Select("SELECT * FROM device_management WHERE id = #{id} AND device_type = 'IMAGE_CAPTURE' FOR SHARE")
     Device selectForUsageReference(Long id);
 
-    @Select("SELECT * FROM device_management WHERE id = #{id} FOR UPDATE")
+    @Select("SELECT * FROM device_management WHERE id = #{id} AND device_type = 'IMAGE_CAPTURE' FOR UPDATE")
     Device selectForUsageUpdate(Long id);
     
     /**
@@ -24,7 +24,7 @@ public interface DeviceMapper extends BaseMapper<Device> {
      * @param employeeId 员工ID
      * @return 设备列表
      */
-    @Select("SELECT d.* FROM device_management d WHERE d.employee_id = #{employeeId}")
+    @Select("SELECT d.* FROM device_management d WHERE d.employee_id = #{employeeId} AND d.device_type = 'IMAGE_CAPTURE'")
     List<Device> findByEmployeeId(Long employeeId);
     
     /**
@@ -33,7 +33,7 @@ public interface DeviceMapper extends BaseMapper<Device> {
     @Select("SELECT * FROM device_management WHERE device_code = #{deviceCode}")
     Device findByDeviceCode(String deviceCode);
 
-    @Select("SELECT * FROM device_management WHERE device_code = #{deviceCode} FOR UPDATE")
+    @Select("SELECT * FROM device_management WHERE device_code = #{deviceCode} AND device_type = 'IMAGE_CAPTURE' FOR UPDATE")
     Device findByDeviceCodeForUpdate(String deviceCode);
     
     /**
@@ -58,7 +58,7 @@ public interface DeviceMapper extends BaseMapper<Device> {
      * @param id 设备ID
      * @return 设备详情
      */
-    @Select("SELECT d.*, e.name as employee_name, e.employee_number, e.employee_type FROM device_management d LEFT JOIN employee e ON d.employee_id = e.id WHERE d.id = #{id}")
+    @Select("SELECT d.*, e.name as employee_name, e.employee_number, e.employee_type FROM device_management d LEFT JOIN employee e ON d.employee_id = e.id WHERE d.id = #{id} AND d.device_type = 'IMAGE_CAPTURE'")
     @Results({
         @Result(property = "id", column = "id"),
         @Result(property = "employeeId", column = "employee_id"),
@@ -70,7 +70,7 @@ public interface DeviceMapper extends BaseMapper<Device> {
      * 获取所有设备列表，包括关联的员工信息
      * @return 设备列表
      */
-    @Select("SELECT d.*, e.name as employee_name, e.employee_number FROM device_management d LEFT JOIN employee e ON d.employee_id = e.id")
+    @Select("SELECT d.*, e.name as employee_name, e.employee_number FROM device_management d LEFT JOIN employee e ON d.employee_id = e.id WHERE d.device_type = 'IMAGE_CAPTURE'")
     @Results({
         @Result(property = "id", column = "id"),
         @Result(property = "employeeId", column = "employee_id"),

@@ -123,29 +123,25 @@ public class DeviceUsageRecordServiceImpl extends ServiceImpl<DeviceUsageRecordM
     @CacheEvict(cacheNames = {"device", "dashboard"}, allEntries = true)
     @com.ruanzhu.doorhandle.contracts.agent.BusinessMutation(domain="DEVICE_USAGE",action="createDeviceUsageRecord",resource="arg0.id",supervisorOnly=true)
     public void createDeviceUsageRecord(DeviceUsageRecord deviceUsageRecord) {
-        validateChangedReferences(deviceUsageRecord, null);
-        deviceUsageRecord.setVersion(0L);
-        log.info("创建设备使用记录: {}", deviceUsageRecord);
-        
-        // 设置默认值
         if (deviceUsageRecord.getStartTime() == null) {
             deviceUsageRecord.setStartTime(LocalDateTime.now());
         }
         if (!StringUtils.hasText(deviceUsageRecord.getStatus())) {
             deviceUsageRecord.setStatus("IN_USE");
         }
-        
-        // 保存记录
+        Employee assignee = validateChangedReferences(deviceUsageRecord, null);
+        boolean assign = openUsage(deviceUsageRecord) && deviceUsageRecord.getDeviceId() != null && assignee != null;
+        if (assign && (!"ACTIVE".equals(assignee.getStatus()) ||
+                !("COLLECTION".equals(assignee.getEmployeeType()) || "MAINTENANCE".equals(assignee.getEmployeeType())))) {
+            throw new BusinessException(400, "采集设备只能分配给在岗的采集人员或维修人员");
+        }
+        deviceUsageRecord.setVersion(0L);
         deviceUsageRecordMapper.insert(deviceUsageRecord);
-        
-        // 如果指定了设备ID，更新设备状态
-        if (deviceUsageRecord.getDeviceId() != null) {
+        if (assign) {
             Device device = deviceMapper.selectById(deviceUsageRecord.getDeviceId());
-            if (device != null) {
-                device.setStatus("IN_USE");
-                device.setEmployeeId(deviceUsageRecord.getEmployeeId());
-                deviceMapper.updateById(device);
-            }
+            device.setStatus("MAINTENANCE".equals(assignee.getEmployeeType()) ? "MAINTENANCE" : "IN_USE");
+            device.setEmployeeId(deviceUsageRecord.getEmployeeId());
+            if (deviceMapper.updateById(device) != 1) throw new BusinessException(409, "设备已变化，请刷新后重试");
         }
     }
 
@@ -309,11 +305,8 @@ public class DeviceUsageRecordServiceImpl extends ServiceImpl<DeviceUsageRecordM
         // 创建新的使用记录
         DeviceUsageRecord record = new DeviceUsageRecord();
         record.setDeviceId(deviceId);
-        record.setDeviceCode(device.getDeviceCode());
-        record.setDeviceType(device.getDeviceType());
-        record.setModelName(device.getModelName());
-        record.setSerialNumber(device.getSerialNumber());
-        
+        setDeviceSnapshot(record, device);
+
         record.setEmployeeId(employeeId);
         record.setEmployeeName(employee.getName());
         record.setEmployeeNumber(employee.getEmployeeNumber());
@@ -337,19 +330,38 @@ public class DeviceUsageRecordServiceImpl extends ServiceImpl<DeviceUsageRecordM
         return saved;
     }
 
-    private void validateChangedReferences(DeviceUsageRecord record, DeviceUsageRecord existing) {
+    private Employee validateChangedReferences(DeviceUsageRecord record, DeviceUsageRecord existing) {
         // Old references survive parent deletion. Only introducing a different non-null ID
         // needs a live parent; omitted IDs retain MyBatis' existing partial-update contract.
+        Employee employee = null;
         Long employeeId = record.getEmployeeId();
         if (employeeId != null && (existing == null || !employeeId.equals(existing.getEmployeeId()))) {
-            if (employeeId < 1 || employeeMapper.selectForUsageReference(employeeId) == null)
+            employee = employeeId > 0 ? employeeMapper.selectForUsageReference(employeeId) : null;
+            if (employee == null)
                 throw new BusinessException(400, "关联员工不存在，请重新选择");
         }
+        Device.requireCaptureType(record.getDeviceType());
         Long deviceId = record.getDeviceId();
         if (deviceId != null && (existing == null || !deviceId.equals(existing.getDeviceId()))) {
-            if (deviceId < 1 || deviceMapper.selectForUsageReference(deviceId) == null)
-                throw new BusinessException(400, "关联设备不存在，请重新选择");
+            Device device = deviceId > 0 ? deviceMapper.selectForUsageReference(deviceId) : null;
+            if (device == null) throw new BusinessException(400, "关联设备不存在，请重新选择");
+            setDeviceSnapshot(record, device);
+        } else if (existing != null) {
+            record.setDeviceCode(existing.getDeviceCode());
+            record.setModelName(existing.getModelName());
+            record.setSerialNumber(existing.getSerialNumber());
+            record.setDeviceType(existing.getDeviceType());
+        } else {
+            record.setDeviceType(Device.IMAGE_CAPTURE);
         }
+        return employee;
+    }
+
+    private void setDeviceSnapshot(DeviceUsageRecord record, Device device) {
+        record.setDeviceCode(device.getDeviceCode());
+        record.setModelName(device.getModelName());
+        record.setSerialNumber(device.getSerialNumber());
+        record.setDeviceType(Device.IMAGE_CAPTURE);
     }
 
     private Device lockCurrentAssignment(DeviceUsageRecord record) {

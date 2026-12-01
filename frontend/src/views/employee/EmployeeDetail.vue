@@ -122,7 +122,7 @@
           <el-table-column prop="deviceCode" label="设备编号" width="140" />
           <el-table-column label="设备类型" width="150">
             <template #default="{ row }">
-              {{ row.deviceType === 'IMAGE_CAPTURE' ? '图片采集设备' : row.deviceType === 'DETECTION' ? '图像检测设备' : row.deviceType }}
+              {{ row.deviceType === 'IMAGE_CAPTURE' ? '图片采集设备' : row.deviceType }}
             </template>
           </el-table-column>
           <el-table-column prop="modelName" label="型号" min-width="140" show-overflow-tooltip />

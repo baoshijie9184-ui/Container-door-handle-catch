@@ -63,7 +63,7 @@ public class DashboardServiceImpl implements DashboardService {
         Integer employeeCount = employeeCounts.isEmpty() ? 0 : employeeCounts.get(0);
 
         List<Integer> deviceCounts = jdbcTemplate.queryForList(
-            "SELECT COUNT(*) FROM device_management", Integer.class);
+            "SELECT COUNT(*) FROM device_management WHERE device_type = 'IMAGE_CAPTURE'", Integer.class);
         Integer deviceCount = deviceCounts.isEmpty() ? 0 : deviceCounts.get(0);
 
         stats.put("detectionCount", detectionCounts.get("visibleCount"));

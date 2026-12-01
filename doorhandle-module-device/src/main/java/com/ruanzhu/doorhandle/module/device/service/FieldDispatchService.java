@@ -121,11 +121,8 @@ public class FieldDispatchService {
         }
         StringBuilder sql = new StringBuilder(
                 "SELECT id, device_code, device_type, model_name, status, online_status, station_code "
-                        + "FROM device_management WHERE 1=1 ");
+                        + "FROM device_management WHERE device_type = 'IMAGE_CAPTURE' ");
         List<Object> params = new ArrayList<>();
-        if ("COLLECTION".equals(taskType)) {
-            sql.append("AND UPPER(COALESCE(device_type, '')) = 'IMAGE_CAPTURE' ");
-        }
         if (!term.isEmpty()) {
             sql.append("AND (LOCATE(LOWER(?), LOWER(COALESCE(device_code, ''))) > 0 "
                     + "OR LOCATE(LOWER(?), LOWER(COALESCE(model_name, ''))) > 0 "
@@ -276,13 +273,11 @@ public class FieldDispatchService {
         if (device == null) {
             throw new BusinessException(404, "所选设备不存在");
         }
-        if ("COLLECTION".equals(taskType)) {
-            if (!"IMAGE_CAPTURE".equalsIgnoreCase(device.getDeviceType())) {
-                throw new BusinessException(400, "采集派发任务只能分配图像采集设备（IMAGE_CAPTURE），所选设备类型为：" + device.getDeviceType());
-            }
-            if (isUnavailableForCollection(device.getStatus())) {
-                throw new BusinessException(400, "所选图像采集设备当前处于不可用状态（" + device.getStatus() + "），请先完成设备维修或改派其他可用采集设备");
-            }
+        if (!Device.IMAGE_CAPTURE.equals(device.getDeviceType())) {
+            throw new BusinessException(400, "只能派发图像采集设备");
+        }
+        if ("COLLECTION".equals(taskType) && isUnavailableForCollection(device.getStatus())) {
+            throw new BusinessException(400, "所选图像采集设备当前处于不可用状态（" + device.getStatus() + "），请先完成设备维修或改派其他可用采集设备");
         }
 
         String prefix = "COLLECTION".equals(taskType) ? "COL" : "MNT";

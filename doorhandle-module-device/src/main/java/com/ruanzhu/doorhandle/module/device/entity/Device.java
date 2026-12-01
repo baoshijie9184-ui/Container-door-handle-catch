@@ -14,6 +14,14 @@ import java.time.LocalDateTime;
 @Data
 @TableName("device_management")
 public class Device {
+    public static final String IMAGE_CAPTURE = "IMAGE_CAPTURE";
+
+    public static void requireCaptureType(String deviceType) {
+        if (deviceType != null && !IMAGE_CAPTURE.equals(deviceType)) {
+            throw new com.ruanzhu.doorhandle.common.BusinessException(400, "只能登记图像采集设备");
+        }
+    }
+
     /** 乐观锁版本，避免设备状态和负责人被并发覆盖。 */
     @Version
     @TableField("version")

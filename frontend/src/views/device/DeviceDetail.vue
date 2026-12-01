@@ -66,7 +66,7 @@
       <CollectionEmptyState v-if="!device" :loading="loading" :error="loadError" empty-title="未找到设备资料" empty-description="请返回列表核对设备编号及当前账号的访问范围。" @retry="refreshDevice" />
       <dl v-else class="device-facts">
         <div class="device-fact-wide"><dt>设备编号</dt><dd><code class="info-code">{{ device.deviceCode || '未记录' }}</code></dd></div>
-        <div><dt>设备类型</dt><dd><el-tag :type="getDeviceTypeTag(device.deviceType)" effect="plain">{{ getDeviceTypeName(device.deviceType) || '未记录' }}</el-tag></dd></div>
+        <div><dt>设备类型</dt><dd><el-tag type="primary" effect="plain">{{ getDeviceTypeName(device.deviceType) || '未记录' }}</el-tag></dd></div>
         <div><dt>业务登记状态</dt><dd><StatusBadge domain="device" :code="device.status" :label="getStatusName(device.status)" /></dd></div>
         <div><dt>设备型号</dt><dd>{{ device.modelName || '未记录' }}</dd></div>
         <div><dt>序列号</dt><dd>{{ device.serialNumber || '未记录' }}</dd></div>
@@ -176,21 +176,7 @@ const collectionRecords = ref([])
 const collectionLoading = ref(false)
 const loadError = ref(''), collectionError = ref('')
 
-const deviceTypeOptions = [
-  { value: 'IMAGE_CAPTURE', label: '图片采集设备' },
-  { value: 'DETECTION', label: '图像检测设备' }
-]
-
-const getDeviceTypeName = (type) => {
-  const option = deviceTypeOptions.find(opt => opt.value === type)
-  return option ? option.label : type
-}
-
-const getDeviceTypeTag = (type) => {
-  if (type === 'IMAGE_CAPTURE') return 'primary'
-  if (type === 'DETECTION') return 'success'
-  return 'info'
-}
+const getDeviceTypeName = type => type === 'IMAGE_CAPTURE' ? '图片采集设备' : '未记录'
 
 const getStatusName = status => status === '空闲' ? '未使用' : statusPresentation('device', status).label
 

@@ -57,7 +57,7 @@ const ready=computed(()=>supervisor.value && person.value && !personError.value 
 const canPrepare=action=>!!ready.value && (action==='ASSIGN' ? optionsLoaded.value&&!optionsError.value : assignedLoaded.value&&!assignedError.value)
 const id=value=>typeof value==='number'&&Number.isSafeInteger(value)&&value>0?String(value):typeof value==='string'&&/^[1-9]\d*$/.test(value)?value:''
 const selectedDevice=computed(()=>deviceOptions.value.find(device=>id(device.id)===selectedDeviceId.value) || null)
-const deviceTypeLabel=value=>({DETECTION:'图像检测设备',IMAGE_CAPTURE:'图片采集设备'})[value] || value || '类型未记录'
+const deviceTypeLabel=value=>({IMAGE_CAPTURE:'图片采集设备'})[value] || value || '类型未记录'
 const deviceLabel=device=>`${device?.deviceCode || '编号未记录'} · ${device?.modelName || '型号未记录'}`
 const current=(version,personId,actorId)=>!disposed && visible.value && version===generation && employeeId.value===personId && actor.value===actorId
 function unwrap(response){if(response.data?.code!==200)throw new Error(response.data?.message || '资料读取未成功');return response.data.data}
@@ -71,8 +71,8 @@ function assignmentReason(device){
   if(!device)return '请选择设备'
   if(uncertainDevices.value.has(id(device.id)))return '上次操作结果待核对，当前页面不重发'
   if(!person.value || person.value.status!=='ACTIVE')return '人员在岗状态不允许新增分配'
-  if(device.deviceType==='DETECTION'&&!['DETECTION','MAINTENANCE'].includes(person.value.employeeType))return '检测设备需分配给检测或维护岗位'
-  if(device.deviceType==='IMAGE_CAPTURE'&&!['COLLECTION','MAINTENANCE'].includes(person.value.employeeType))return '采集设备需分配给采集或维护岗位'
+  if(device.deviceType!=='IMAGE_CAPTURE')return '仅可分配采集设备'
+  if(!['COLLECTION','MAINTENANCE'].includes(person.value.employeeType))return '采集设备可分配给采集或维修人员'
   return ''
 }
 async function loadContext(removeDeviceId=''){

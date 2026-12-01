@@ -81,9 +81,9 @@ class DeviceUsageHistoryMySqlTest {
         when(users.current(1, "supervisor")).thenReturn(new BusinessUserDirectory.Identity(1, "supervisor", true));
         participant = new DeviceMutationParticipant(jdbc, users);
         jdbc.update("INSERT INTO employee(id,name,employee_number,hire_date) VALUES(11,'Current employee','E11','2020年春')");
-        jdbc.update("INSERT INTO device_management(id,device_code,employee_id,status) VALUES(9,'Current device',11,'IN_USE')");
+        jdbc.update("INSERT INTO device_management(id,device_code,employee_id,device_type,status) VALUES(9,'Current device',11,'IMAGE_CAPTURE','IN_USE')");
         jdbc.update("INSERT INTO device_usage(id,device_id,employee_id,device_code,device_type,model_name,serial_number,employee_name,employee_number,contact,status,start_time,remarks) "
-                + "VALUES(41,9,11,'Original device','DETECTION','Original model','Original serial','Original employee','Original number','Original contact','IN_USE','2020-01-01','Original note')");
+                + "VALUES(41,9,11,'Original device','IMAGE_CAPTURE','Original model','Original serial','Original employee','Original number','Original contact','IN_USE','2020-01-01','Original note')");
     }
 
     @AfterEach void close() throws Exception { if (fixture != null) fixture.close(); }
@@ -233,11 +233,17 @@ class DeviceUsageHistoryMySqlTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"DETECTION,DETECTION,IN_USE", "IMAGE_CAPTURE,COLLECTION,IN_USE",
-            "DETECTION,MAINTENANCE,MAINTENANCE", "IMAGE_CAPTURE,MAINTENANCE,MAINTENANCE"})
+    @CsvSource({"DETECTION,DETECTION,REJECTED", "IMAGE_CAPTURE,COLLECTION,IN_USE",
+            "DETECTION,MAINTENANCE,REJECTED", "IMAGE_CAPTURE,MAINTENANCE,MAINTENANCE"})
     void assignmentAndReceiptKeepTheIntendedDeviceState(String deviceType, String employeeType, String expectedStatus) {
         jdbc.update("UPDATE employee SET employee_type=?,status='ACTIVE' WHERE id=11", employeeType);
         jdbc.update("UPDATE device_management SET employee_id=NULL,status='IDLE',device_type=? WHERE id=9", deviceType);
+        if ("REJECTED".equals(expectedStatus)) {
+            assertThatThrownBy(() -> tx.executeWithoutResult(status -> employees.assignDeviceToEmployee(11L, 9L)))
+                    .isInstanceOfSatisfying(BusinessException.class, error -> assertThat(error.getCode()).isEqualTo(400));
+            assertThat(jdbc.queryForObject("SELECT employee_id FROM device_management WHERE id=9", Long.class)).isNull();
+            return;
+        }
         assertThat(tx.<Boolean>execute(status -> employees.assignDeviceToEmployee(11L, 9L))).isTrue();
         assertThat(jdbc.queryForObject("SELECT status FROM device_management WHERE id=9", String.class)).isEqualTo(expectedStatus);
         assertThat(jdbc.queryForObject("SELECT employee_id FROM device_management WHERE id=9", Long.class)).isEqualTo(11L);
@@ -248,7 +254,7 @@ class DeviceUsageHistoryMySqlTest {
 
     @Test void receiptFailureRollsBackTheAlreadyWrittenAssignment() {
         jdbc.update("UPDATE employee SET employee_type='MAINTENANCE',status='ACTIVE' WHERE id=11");
-        jdbc.update("UPDATE device_management SET employee_id=NULL,status='IDLE',device_type='DETECTION' WHERE id=9");
+        jdbc.update("UPDATE device_management SET employee_id=NULL,status='IDLE',device_type='IMAGE_CAPTURE' WHERE id=9");
         var before = jdbc.queryForMap("SELECT * FROM device_management WHERE id=9");
         var failingHistory = mock(DeviceUsageRecordService.class);
         when(failingHistory.createRecordOnAssign(eq(9L), eq(11L), anyString())).thenAnswer(call -> {

@@ -1,6 +1,6 @@
 <template>
   <div class="page-shell form-page managed-form-page">
-    <PageHero :title="isEdit ? '编辑设备' : '新增设备'" icon="Monitor">
+    <PageHero :title="isEdit ? '编辑采集设备' : '新增采集设备'" icon="Monitor">
       <template #actions><el-button @click="goBack"><AppIcon name="ArrowLeft" :size="16" />返回列表</el-button></template>
     </PageHero>
     <CollaborationRefreshNotice :changed="externalChanged" :editing="loading" :opened-version="form.version" :history-to="{path:'/operations/audit',query:{resourceType:'DEVICE',resourceId:deviceId}}" @refresh="reload" />
@@ -11,7 +11,6 @@
           <div class="managed-form-section-heading"><AppIcon name="Monitor" :size="19" /><div><h2 id="device-identity-heading">设备识别信息</h2><p>编号用于查找设备，序列号用于核对实物；带星号为必填项。</p></div></div>
           <div class="device-form-grid">
             <el-form-item label="设备编号" prop="deviceCode"><el-input v-model="form.deviceCode" placeholder="填写设备登记编号" maxlength="20" show-word-limit aria-describedby="device-code-help" /><p id="device-code-help" class="managed-field-help">4–20 个字符，保存时仍由服务端校验唯一性。</p></el-form-item>
-            <el-form-item label="设备类型" prop="deviceType"><el-select v-model="form.deviceType" popper-class="business-select-popper" placeholder="选择设备业务类型"><el-option v-for="item in deviceTypeOptions" :key="item.value" :label="item.label" :value="item.value" /></el-select></el-form-item>
             <el-form-item label="设备型号" prop="modelName"><el-input v-model="form.modelName" placeholder="填写实物型号或登记型号" /></el-form-item>
             <el-form-item label="序列号" prop="serialNumber"><el-input v-model="form.serialNumber" placeholder="填写实物序列号" /></el-form-item>
           </div>
@@ -40,7 +39,7 @@ import ManagedFormFeedback from '../../components/ManagedFormFeedback.vue'
 const formRef=ref(null)
 const {form,id:deviceId,isEdit,supervisor,phase,loading,loaded,permissionError,loadError,saveError,validationError,lookupNotice,receipt,uncertain,saved,dirty,disabled,canSubmit,externalChanged,reload,reset,submit,goBack,uniqueValidator}=useManagedForm({
   endpoint:'/api/devices',listRoute:'devices',label:'设备',formRef,
-  defaults:()=>({version:null,deviceCode:'',deviceType:'',modelName:'',serialNumber:'',status:'',lastMaintenanceDate:null})
+  defaults:()=>({version:null,deviceCode:'',deviceType:'IMAGE_CAPTURE',modelName:'',serialNumber:'',status:'',lastMaintenanceDate:null})
 })
 const validateDeviceCode=uniqueValidator('deviceCode','/api/devices/check-code','deviceCode','该设备编号',4)
 const rules = {
@@ -48,9 +47,6 @@ const rules = {
     { required: true, message: '请输入设备编号', trigger: 'blur' },
     { min: 4, max: 20, message: '长度在 4 到 20 个字符', trigger: 'blur' },
     { validator: validateDeviceCode, trigger: 'blur' }
-  ],
-  deviceType: [
-    { required: true, message: '请选择设备类型', trigger: 'change' }
   ],
   modelName: [
     { required: true, message: '请输入设备型号', trigger: 'blur' }
@@ -62,11 +58,6 @@ const rules = {
     { required: true, message: '请选择设备状态', trigger: 'change' }
   ]
 }
-
-const deviceTypeOptions = [
-  { value: 'IMAGE_CAPTURE', label: '图片采集设备' },
-  { value: 'DETECTION', label: '图像检测设备' }
-]
 
 const statusOptions = [
   { value: 'IN_USE', label: '使用中' },

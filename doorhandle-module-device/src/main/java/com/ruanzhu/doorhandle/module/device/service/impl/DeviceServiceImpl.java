@@ -49,9 +49,9 @@ public class DeviceServiceImpl implements DeviceService {
     private final ObjectMapper objectMapper = new ObjectMapper();
     
     @Override
-    @Cacheable(cacheNames = "device", key = "'all'")
+    @Cacheable(cacheNames = "device", key = "'capture:all'")
     public List<Device> getAllDevices() {
-        return deviceMapper.selectList(null);
+        return deviceMapper.selectList(captureDevices());
     }
     
     @Override
@@ -62,7 +62,7 @@ public class DeviceServiceImpl implements DeviceService {
     @Override
     public Map<String, Object> getDevicesByPage(String deviceCode, String deviceType, String modelName, String serialNumber, String status, Integer page, Integer size) {
         // 创建查询条件
-        QueryWrapper<Device> queryWrapper = new QueryWrapper<>();
+        QueryWrapper<Device> queryWrapper = captureDevices();
         
         // 添加各个筛选条件
         if (StringUtils.hasText(deviceCode)) {
@@ -113,17 +113,17 @@ public class DeviceServiceImpl implements DeviceService {
     }
     
     @Override
-    @Cacheable(cacheNames = "device", key = "'unassigned'")
+    @Cacheable(cacheNames = "device", key = "'capture:unassigned'")
     public List<Device> getUnassignedDevices() {
         // 查询employee_id为null的设备，不再限制status
-        QueryWrapper<Device> queryWrapper = new QueryWrapper<>();
+        QueryWrapper<Device> queryWrapper = captureDevices();
         queryWrapper.isNull("employee_id");
         
         return deviceMapper.selectList(queryWrapper);
     }
     
     @Override
-    @Cacheable(cacheNames = "device", key = "'detail:' + #id", unless = "#result == null")
+    @Cacheable(cacheNames = "device", key = "'capture:detail:' + #id", unless = "#result == null")
     public Device getDeviceById(Long id) {
         // 使用关联查询获取设备及其关联的员工信息
         return deviceMapper.getDeviceWithEmployee(id);
@@ -134,6 +134,8 @@ public class DeviceServiceImpl implements DeviceService {
     @CacheEvict(cacheNames = {"device", "dashboard"}, allEntries = true)
     @com.ruanzhu.doorhandle.contracts.agent.BusinessMutation(domain="DEVICE",action="createDevice",resource="result.id",version="result.version",supervisorOnly=true)
     public Device createDevice(Device device) {
+        Device.requireCaptureType(device.getDeviceType());
+        device.setDeviceType(Device.IMAGE_CAPTURE);
         device.setVersion(0);
         // 检查设备编号是否已存在
         Device existingDevice = deviceMapper.findByDeviceCode(device.getDeviceCode());
@@ -150,11 +152,12 @@ public class DeviceServiceImpl implements DeviceService {
     @CacheEvict(cacheNames = {"device", "dashboard"}, allEntries = true)
     @com.ruanzhu.doorhandle.contracts.agent.BusinessMutation(domain="DEVICE",action="updateDevice",version="result.version",supervisorOnly=true)
     public Device updateDevice(Long id, Device device) {
-        // 检查设备是否存在
+        Device.requireCaptureType(device.getDeviceType());
         Device existingDevice = deviceMapper.selectById(id);
-        if (existingDevice == null) {
-            throw new RuntimeException("设备不存在");
+        if (existingDevice == null || !Device.IMAGE_CAPTURE.equals(existingDevice.getDeviceType())) {
+            throw new BusinessException(404, "设备不存在");
         }
+        device.setDeviceType(Device.IMAGE_CAPTURE);
         if (device.getVersion() == null) {
             throw new com.ruanzhu.doorhandle.common.BusinessException(400, "更新设备必须提供版本号");
         }
@@ -218,67 +221,22 @@ public class DeviceServiceImpl implements DeviceService {
     }
 
     @Override
-    @Cacheable(cacheNames = "device", key = "'stats'")
+    @Cacheable(cacheNames = "device", key = "'capture:stats'")
     public Map<String, Object> getDeviceStats() {
-        Map<String, Object> stats = new HashMap<>();
+        long total = deviceMapper.selectCount(captureDevices());
+        long assigned = deviceMapper.selectCount(captureDevices().isNotNull("employee_id"));
+        long inUse = deviceMapper.selectCount(captureDevices().in("status", "IN_USE", "使用中"));
+        return new LinkedHashMap<>(Map.of(
+                "total", total, "imageCapture", total,
+                "inUse", inUse, "imageCaptureInUse", inUse,
+                "idle", deviceMapper.selectCount(captureDevices().in("status", "IDLE", "未使用")),
+                "maintenance", deviceMapper.selectCount(captureDevices().in("status", "MAINTENANCE", "维修中", "维护中")),
+                "offline", deviceMapper.selectCount(captureDevices().in("status", "OFFLINE", "离线")),
+                "assigned", assigned, "unassigned", total - assigned));
+    }
 
-        // 总设备数
-        long total = deviceMapper.selectCount(null);
-        stats.put("total", total);
-
-        // 各状态设备数量
-        QueryWrapper<Device> inUseWrapper = new QueryWrapper<>();
-        inUseWrapper.in("status", "IN_USE", "使用中");
-        long inUse = deviceMapper.selectCount(inUseWrapper);
-        stats.put("inUse", inUse);
-
-        QueryWrapper<Device> idleWrapper = new QueryWrapper<>();
-        idleWrapper.in("status", "IDLE", "未使用");
-        long idle = deviceMapper.selectCount(idleWrapper);
-        stats.put("idle", idle);
-
-        QueryWrapper<Device> maintenanceWrapper = new QueryWrapper<>();
-        maintenanceWrapper.in("status", "MAINTENANCE", "维修中", "维护中");
-        long maintenance = deviceMapper.selectCount(maintenanceWrapper);
-        stats.put("maintenance", maintenance);
-
-        QueryWrapper<Device> offlineWrapper = new QueryWrapper<>();
-        offlineWrapper.eq("status", "OFFLINE");
-        long offline = deviceMapper.selectCount(offlineWrapper);
-        stats.put("offline", offline);
-
-        // 已分配设备数
-        QueryWrapper<Device> assignedWrapper = new QueryWrapper<>();
-        assignedWrapper.isNotNull("employee_id");
-        long assigned = deviceMapper.selectCount(assignedWrapper);
-        stats.put("assigned", assigned);
-
-        // 未分配设备数
-        stats.put("unassigned", total - assigned);
-
-        // 各类型设备数量
-        QueryWrapper<Device> captureWrapper = new QueryWrapper<>();
-        captureWrapper.eq("device_type", "IMAGE_CAPTURE");
-        long imageCapture = deviceMapper.selectCount(captureWrapper);
-        stats.put("imageCapture", imageCapture);
-
-        QueryWrapper<Device> detectionWrapper = new QueryWrapper<>();
-        detectionWrapper.eq("device_type", "DETECTION");
-        long detection = deviceMapper.selectCount(detectionWrapper);
-        stats.put("detection", detection);
-
-        // 各类型使用中设备数量
-        QueryWrapper<Device> captureInUseWrapper = new QueryWrapper<>();
-        captureInUseWrapper.eq("device_type", "IMAGE_CAPTURE").in("status", "IN_USE", "使用中");
-        long imageCaptureInUse = deviceMapper.selectCount(captureInUseWrapper);
-        stats.put("imageCaptureInUse", imageCaptureInUse);
-
-        QueryWrapper<Device> detectionInUseWrapper = new QueryWrapper<>();
-        detectionInUseWrapper.eq("device_type", "DETECTION").in("status", "IN_USE", "使用中");
-        long detectionInUse = deviceMapper.selectCount(detectionInUseWrapper);
-        stats.put("detectionInUse", detectionInUse);
-
-        return stats;
+    private QueryWrapper<Device> captureDevices() {
+        return new QueryWrapper<Device>().eq("device_type", Device.IMAGE_CAPTURE);
     }
 
     @Override
@@ -342,10 +300,11 @@ public class DeviceServiceImpl implements DeviceService {
     }
 
     @Override
-    @Cacheable(cacheNames = "device", key = "'capture-alerts:' + T(java.util.Objects).toString(#status, '') + ':' + T(java.util.Objects).toString(#alertLevel, '') + ':' + T(java.util.Objects).toString(#deviceCode, '') + ':' + #page + ':' + #size")
+    @Cacheable(cacheNames = "device", key = "'capture:capture-alerts:' + T(java.util.Objects).toString(#status, '') + ':' + T(java.util.Objects).toString(#alertLevel, '') + ':' + T(java.util.Objects).toString(#deviceCode, '') + ':' + #page + ':' + #size")
     public Map<String, Object> listCaptureAlerts(String status, String alertLevel, String deviceCode, Integer page, Integer size) {
         Page<DeviceCaptureAlert> pageParam = new Page<>(page == null ? 1 : page, size == null ? 20 : size);
         LambdaQueryWrapper<DeviceCaptureAlert> wrapper = new LambdaQueryWrapper<DeviceCaptureAlert>()
+                .eq(DeviceCaptureAlert::getDeviceType, Device.IMAGE_CAPTURE)
                 .orderByDesc(DeviceCaptureAlert::getCreatedAt);
         if (StringUtils.hasText(status)) {
             wrapper.eq(DeviceCaptureAlert::getStatus, status.trim().toUpperCase());

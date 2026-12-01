@@ -93,7 +93,7 @@ public class ResourceAgentReadApiImpl implements ResourceAgentReadApi {
 
     private QueryWrapper<Device> deviceSummaryColumns() {
         return new QueryWrapper<Device>().select("id", "device_code", "status", "online_status",
-                "plc_status", "camera_status", "capture_status");
+                "plc_status", "camera_status", "capture_status").eq("device_type", Device.IMAGE_CAPTURE);
     }
 
     @Override
@@ -123,7 +123,8 @@ public class ResourceAgentReadApiImpl implements ResourceAgentReadApi {
     private LambdaQueryWrapper<DeviceCaptureAlert> alertSummaryColumns() {
         return new LambdaQueryWrapper<DeviceCaptureAlert>().select(DeviceCaptureAlert::getId, DeviceCaptureAlert::getAlertId,
                 DeviceCaptureAlert::getDeviceId, DeviceCaptureAlert::getDeviceCode, DeviceCaptureAlert::getAlertType,
-                DeviceCaptureAlert::getAlertLevel, DeviceCaptureAlert::getStatus, DeviceCaptureAlert::getCreatedAt, DeviceCaptureAlert::getUpdatedAt);
+                DeviceCaptureAlert::getAlertLevel, DeviceCaptureAlert::getStatus, DeviceCaptureAlert::getCreatedAt, DeviceCaptureAlert::getUpdatedAt)
+                .eq(DeviceCaptureAlert::getDeviceType, Device.IMAGE_CAPTURE);
     }
 
     private AlertView alertView(DeviceCaptureAlert alert) {

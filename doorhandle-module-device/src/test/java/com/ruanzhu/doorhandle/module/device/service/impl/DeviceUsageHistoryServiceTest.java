@@ -48,7 +48,9 @@ class DeviceUsageHistoryServiceTest {
 
     @Test void newReferencesLockParentsInEmployeeDeviceOrderBeforeInsert() {
         when(employees.selectForUsageReference(11L)).thenReturn(new Employee());
-        when(devices.selectForUsageReference(9L)).thenReturn(new Device());
+        Device camera = new Device();
+        camera.setDeviceCode("CURRENT"); camera.setModelName("Camera"); camera.setSerialNumber("SN-42");
+        when(devices.selectForUsageReference(9L)).thenReturn(camera);
         DeviceUsageRecord value = history();
         service.createDeviceUsageRecord(value);
         var order = inOrder(employees, devices, records);
@@ -56,7 +58,29 @@ class DeviceUsageHistoryServiceTest {
         order.verify(devices).selectForUsageReference(9L);
         order.verify(records).insert(value);
         assertThat(value.getEmployeeName()).isEqualTo("Original employee");
-        assertThat(value.getDeviceCode()).isEqualTo("D-OLD");
+        assertThat(value.getDeviceCode()).isEqualTo("CURRENT");
+        assertThat(value.getDeviceType()).isEqualTo(Device.IMAGE_CAPTURE);
+        assertThat(value.getModelName()).isEqualTo("Camera");
+        assertThat(value.getSerialNumber()).isEqualTo("SN-42");
+    }
+
+    @Test void registeringOpenCaptureUsageRequiresAnEligibleCurrentEmployee() {
+        Employee detector = new Employee();
+        detector.setEmployeeType("DETECTION"); detector.setStatus("ACTIVE");
+        when(employees.selectForUsageReference(11L)).thenReturn(detector);
+        when(devices.selectForUsageReference(9L)).thenReturn(new Device());
+        DeviceUsageRecord value = history(); value.setStatus("IN_USE");
+        assertThatThrownBy(() -> service.createDeviceUsageRecord(value))
+                .isInstanceOfSatisfying(BusinessException.class, error -> assertThat(error.getCode()).isEqualTo(400));
+        verifyNoInteractions(records);
+    }
+
+    @Test void detectionHardwareCannotBeIntroducedThroughAUsageReceipt() {
+        DeviceUsageRecord value = new DeviceUsageRecord();
+        value.setDeviceType("DETECTION");
+        assertThatThrownBy(() -> service.createDeviceUsageRecord(value)).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> service.createRecord(value)).isInstanceOf(BusinessException.class);
+        verifyNoInteractions(devices, employees, records);
     }
 
     @Test void newUnlinkedRecordsRetainTheNullableReferenceContract() {
