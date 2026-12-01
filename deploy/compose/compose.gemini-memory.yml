@@ -1,0 +1,16 @@
+# The qualified extraction model is shared by Mem0 and the initial governance snapshot.
+services:
+  backend:
+    environment:
+      MEM0_LLM_MODEL: &memory_model gemini:${GEMINI_MEMORY_MODEL:-gemini-3.5-flash-lite}
+  mem0:
+    environment:
+      MEM0_LLM_MODEL: *memory_model
+      GEMINI_BASE_URL: https://generativelanguage.googleapis.com
+      GEMINI_API_KEY_FILE: /run/secrets/mem0_gemini_key
+    volumes:
+      - type: bind
+        source: ${GEMINI_KEY_FILE:?Set the Gemini credential file readable by Mem0}
+        target: /run/secrets/mem0_gemini_key
+        read_only: true
+        bind: {create_host_path: false}

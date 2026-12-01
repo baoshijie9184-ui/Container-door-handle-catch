@@ -56,7 +56,7 @@ public class ModelConfigurationService implements ModelConfigurationApi {
         var props=copy(deployed);var configured=new AgentModelService(props,agent);var options=configured.entries().stream().map(model->new Option(model.id(),model.configured())).toList();var fallbacks=configured.fallbackIds();configured.close();
         if (deployed.isFreeTierFallbackOnly()) fallbacks = fallbacks.stream().filter(GeminiFreeTier::shared).toList();
         String memoryId=memoryModel.contains(":")?memoryModel:"dashscope:"+memoryModel;
-        var doc=new Document(options,agent.getModel(),fallbacks,props.isFallbackEnabled(),props.getTimeout().toMillis(),props.getFirstTokenTimeout().toMillis(),props.getMaxOutputTokens(),memoryId);validate(doc,props);
+        var doc=new Document(options,agent.getModel(),fallbacks,props.isFallbackEnabled(),props.getTimeout().toMillis(),props.getFirstTokenTimeout().toMillis(),props.getMaxOutputTokens(),memoryId);validate(doc, props, memoryId);
         long revision=next(control);insert(revision,0,"PUBLISHED",doc,props,null,"bootstrap",sha(write(doc)));jdbc.update("UPDATE llm_configuration SET published_at=UTC_TIMESTAMP(6),memory_state='ENVIRONMENT' WHERE revision=?",revision);store.activate(revision);
     });}
     /** Fail at startup when a restored database and Secret do not belong together; never import over existing encrypted history. */
@@ -89,14 +89,24 @@ public class ModelConfigurationService implements ModelConfigurationApi {
     private String name(String id){provider(id);String name=id.substring(id.indexOf(':')+1);if(!name.matches("[A-Za-z0-9][A-Za-z0-9._/\\-]{0,127}"))throw fail(400,"模型名称无效");return name;}
     private boolean revoked(String provider,String key){return key!=null&&!key.isBlank()&&store.revoked(provider,sha(key));}
     private boolean usable(AgentModelProperties p,String provider){var key=connection(p,provider).getApiKey();return key!=null&&!key.isBlank()&&!revoked(provider,key);}
-    private void validate(Document d,AgentModelProperties p){
+    private void validate(Runtime snapshot) {
+        validate(snapshot.document(), snapshot.properties(), snapshot.document().memoryModel());
+    }
+
+    private void validate(Document d, AgentModelProperties p, String inheritedMemoryModel) {
         if(d==null||d.models()==null||d.models().isEmpty()||d.models().size()>16*AgentModelProperties.PROVIDERS.size()||d.fallbackModels()==null||d.fallbackModels().size()>16*AgentModelProperties.PROVIDERS.size()||d.timeoutMs()<1000||d.timeoutMs()>3600000||d.firstTokenTimeoutMs()<1000||d.firstTokenTimeoutMs()>d.timeoutMs()||d.maxOutputTokens()<16||d.maxOutputTokens()>65536)throw fail(400,"模型策略参数无效");
         if (deployed.isFreeTierFallbackOnly() && !d.fallbackModels().stream().allMatch(GeminiFreeTier::shared))
             throw fail(400, "备用模型仅允许使用共享免费层型号");
         var seen=new HashSet<String>();var enabled=new HashSet<String>();var counts=new HashMap<String,Integer>();
         for(var option:d.models()){if(option==null||!seen.add(option.id()))throw fail(400,"模型重复或无效");String provider=provider(option.id());name(option.id());if(counts.merge(provider,1,Integer::sum)>16)throw fail(400,"每个接入最多 16 个模型");if(option.enabled()){if(!usable(p,provider))throw fail(400,"启用模型需要有效连接凭证");enabled.add(option.id());}}
         if(!enabled.contains(d.defaultModel())||!(d.fallbackEnabled()?enabled:seen).containsAll(d.fallbackModels())||new HashSet<>(d.fallbackModels()).size()!=d.fallbackModels().size())throw fail(400,"默认与备用模型必须已登记，启用备用时须配置有效凭证且不重复");
-        if(d.memoryModel()==null||!enabled.contains(d.memoryModel())||!Set.of("deepseek","dashscope").contains(provider(d.memoryModel())))throw fail(400,"提炼模型须使用已启用的百炼或 DeepSeek 接入");
+        String memoryProvider = provider(d.memoryModel());
+        name(d.memoryModel());
+        // A deployed Mem0 connection can have its own model outside the chat catalogue.
+        boolean retainedMemoryOnly = d.memoryModel().equals(inheritedMemoryModel) && !seen.contains(d.memoryModel());
+        if (!Set.of("deepseek", "dashscope", "gemini").contains(memoryProvider)
+                || !(enabled.contains(d.memoryModel()) || retainedMemoryOnly) || !usable(p, memoryProvider))
+            throw fail(400, "提炼模型须使用已启用的百炼、DeepSeek 或 Gemini 接入");
     }
     private AgentModelProperties properties(Document d,AgentModelProperties original){var p=copy(original);p.setTimeout(java.time.Duration.ofMillis(d.timeoutMs()));p.setFirstTokenTimeout(java.time.Duration.ofMillis(d.firstTokenTimeoutMs()));p.setMaxOutputTokens(d.maxOutputTokens());p.setFallbackEnabled(d.fallbackEnabled());p.setFallbackModels(d.fallbackModels());p.setAdditionalFallbackModels(List.of());
         for(String provider:AgentModelProperties.PROVIDERS){var names=d.models().stream().filter(option->provider(option.id()).equals(provider)).map(option->name(option.id())).toList();if(!names.isEmpty()){connection(p,provider).setModel(names.get(0));connection(p,provider).setAdditionalModels(names.subList(1,names.size()));}}
@@ -113,12 +123,16 @@ public class ModelConfigurationService implements ModelConfigurationApi {
     public List<String> allowedFallbackModels() { return deployed.isFreeTierFallbackOnly() ? GeminiFreeTier.MODELS : null; }
     private View view(long revision){var row=row(revision);var r=runtime(revision);var credentials=new LinkedHashMap<String,Boolean>();for(String provider:AgentModelProperties.PROVIDERS)credentials.put(provider,usable(r.properties(),provider));var probes=store.probes(revision);return new View(revision,number(row,"base_revision"),(String)row.get("status"),r.document(),credentials,(String)row.get("memory_state"),probes,Long.toString(store.changeVersion()));}
     public List<View> list(AgentActor actor){supervisor(actor);var result=new ArrayList<>(jdbc.queryForList("SELECT revision FROM llm_configuration ORDER BY revision DESC LIMIT 30").stream().map(row->view(number(row,"revision"))).toList());long active=active().version();if(result.stream().noneMatch(view->view.revision()==active))result.add(view(active));return List.copyOf(result);}
-    public View draft(AgentActor actor,Draft input){supervisor(actor);if(input==null||input.document()==null)throw fail(400,"模型配置缺失");request(input.requestId());return tx.execute(status->{var current=lockedSupervisor(actor);var control=lock();var keys=input.apiKeys()==null?Map.<String,String>of():input.apiKeys();for(var entry:keys.entrySet())if(!AgentModelProperties.PROVIDERS.contains(entry.getKey())||entry.getValue()==null||entry.getValue().isBlank()||entry.getValue().length()>4096||entry.getValue().chars().anyMatch(Character::isISOControl))throw fail(400,"连接凭证格式无效");
+    public View draft(AgentActor actor, Draft input) {
+        return draft(actor, input, null);
+    }
+
+    private View draft(AgentActor actor, Draft input, String restoredMemoryModel) {supervisor(actor);if(input==null||input.document()==null)throw fail(400,"模型配置缺失");request(input.requestId());return tx.execute(status->{var current=lockedSupervisor(actor);var control=lock();var keys=input.apiKeys()==null?Map.<String,String>of():input.apiKeys();for(var entry:keys.entrySet())if(!AgentModelProperties.PROVIDERS.contains(entry.getKey())||entry.getValue()==null||entry.getValue().isBlank()||entry.getValue().length()>4096||entry.getValue().chars().anyMatch(Character::isISOControl))throw fail(400,"连接凭证格式无效");
         String digest=commandDigest(Map.of("base",input.baseRevision(),"document",input.document(),"keyDigests",keys.entrySet().stream().collect(java.util.stream.Collectors.toMap(Map.Entry::getKey,e->sha(e.getValue())))));
         String target=Long.toString(input.baseRevision());
         if(protectedCommands()){var replay=store.replay(current.userId(),input.requestId(),"DRAFT",target,digest,View.class);if(replay.found())return replay.response();}
         var previous=jdbc.queryForList("SELECT revision,request_sha256 FROM llm_configuration WHERE creator_user_id=? AND request_id=?",current.userId(),input.requestId());if(!previous.isEmpty()){if(!digest.equals(previous.get(0).get("request_sha256")))throw fail(409,"请求编号用于其他配置");if(protectedCommands())throw fail(409,"旧草稿命令缺少原始响应，请保留编号核对");return view(number(previous.get(0),"revision"));}
-        if(number(control,"active_revision")!=input.baseRevision())throw fail(409,"生效版本已变化，请刷新");var base=runtime(input.baseRevision());var p=properties(input.document(),base.properties());keys.forEach((provider,key)->connection(p,provider).setApiKey(key));validate(input.document(),p);
+        if(number(control,"active_revision")!=input.baseRevision())throw fail(409,"生效版本已变化，请刷新");var base=runtime(input.baseRevision());var p=properties(input.document(),base.properties());keys.forEach((provider,key)->connection(p,provider).setApiKey(key));validate(input.document(), p, restoredMemoryModel == null ? base.document().memoryModel() : restoredMemoryModel);
         long beforeCounter=store.changeVersion(),revision=next(control);insert(revision,input.baseRevision(),"DRAFT",input.document(),p,current.userId(),input.requestId(),digest);
         var before=new LinkedHashMap<String,Object>();var after=historyFacts(revision);
         for(String provider:keys.keySet())if(!Objects.equals(connection(base.properties(),provider).getApiKey(),connection(p,provider).getApiKey())){before.put(provider+"Credential",false);after.put(provider+"Credential",true);}
@@ -134,7 +148,7 @@ public class ModelConfigurationService implements ModelConfigurationApi {
     public View validate(AgentActor actor,long revision,String request){supervisor(actor);request(request);return tx.execute(status->{var current=lockedSupervisor(actor);var control=lock();String target=Long.toString(revision),digest=ModelConfigurationStore.digest("VALIDATE",target);
         if(protectedCommands()){var replay=store.replay(current.userId(),request,"VALIDATE",target,digest,View.class);if(replay.found())return replay.response();}
         else {var previous=receipt(current,request,"VALIDATE",target);if(previous!=null)return view(previous);}
-        var row=row(revision);if(!Set.of("DRAFT","VALIDATED").contains(row.get("status")))throw fail(409,"配置不在草稿状态");if(number(control,"active_revision")!=number(row,"base_revision"))throw fail(409,"生效版本已变化，请重新创建草稿");var r=runtime(revision);validate(r.document(),r.properties());var old=runtime(number(row,"base_revision"));
+        var row=row(revision);if(!Set.of("DRAFT","VALIDATED").contains(row.get("status")))throw fail(409,"配置不在草稿状态");if(number(control,"active_revision")!=number(row,"base_revision"))throw fail(409,"生效版本已变化，请重新创建草稿");var r=runtime(revision);validate(r);var old=runtime(number(row,"base_revision"));
         boolean changed=!old.document().memoryModel().equals(r.document().memoryModel())||!Objects.equals(connection(old.properties(),provider(old.document().memoryModel())).getApiKey(),connection(r.properties(),provider(r.document().memoryModel())).getApiKey());
         if(changed&&!store.hasPassedProbe(revision,r.document().memoryModel()))throw fail(409,"新的提炼连接须先通过一次 JSON 兼容检查");
         long counter=store.changeVersion();var before=historyFacts(revision);jdbc.update("UPDATE llm_configuration SET status='VALIDATED' WHERE revision=?",revision);
@@ -153,7 +167,7 @@ public class ModelConfigurationService implements ModelConfigurationApi {
                 return false;
             }
             if(!"DRAFT".equals(stored.get("status"))||number(control,"active_revision")!=number(stored,"base_revision"))throw fail(409,"请对当前版本的草稿执行检查");
-            var snapshot=runtime(revision);validate(snapshot.document(),snapshot.properties());
+            var snapshot=runtime(revision);validate(snapshot);
             if(!Objects.equals(snapshot.document().memoryModel(),modelId))throw fail(400,"仅检查此草稿的提炼候选模型");
             if(!(stored.get("creator_user_id") instanceof Number owner)||owner.longValue()<=0)throw new IllegalStateException("模型草稿缺少可核对的所有者");
             if(!store.startProbe(revision,owner.longValue(),current.userId(),modelId,requestId))return false;
@@ -181,13 +195,13 @@ public class ModelConfigurationService implements ModelConfigurationApi {
             if(protectedCommands())return store.replay(current.userId(),request,"PUBLISH",target,digest,View.class);
             var previous=receipt(current,request,"PUBLISH",target);return new ModelConfigurationStore.Replay<View>(previous!=null,previous==null?null:view(previous));});
         if(completed.found())return completed.response();
-        var r=runtime(revision);validate(r.document(),r.properties());var bridge=memory.getIfAvailable();if(bridge==null)throw fail(503,"记忆配置桥接未启用，未发布新版本");
+        var r=runtime(revision);validate(r);var bridge=memory.getIfAvailable();if(bridge==null)throw fail(503,"记忆配置桥接未启用，未发布新版本");
         var candidate=row(revision);if(!Set.of("VALIDATED","PUBLISHED").contains(candidate.get("status")))throw fail(409,"配置尚未校验，未提交记忆应用");bridge.prepare(revision,(String)candidate.get("memory_envelope"));
         var response=tx.execute(status->{var fresh=lockedSupervisor(current);var control=lock();
             if(protectedCommands()){var replay=store.replay(fresh.userId(),request,"PUBLISH",target,digest,View.class);if(replay.found())return replay.response();}
             else {var previous=receipt(fresh,request,"PUBLISH",target);if(previous!=null)return view(previous);}
             var stored=row(revision);
-            var latestSnapshot=runtime(revision);validate(latestSnapshot.document(),latestSnapshot.properties());
+            var latestSnapshot=runtime(revision);validate(latestSnapshot);
             OperationsAuditApi.ChangeReceipt changeReceipt=null;
             if(!(number(control,"active_revision")==revision&&"PUBLISHED".equals(stored.get("status")))){
                 if(!"VALIDATED".equals(stored.get("status"))||number(control,"active_revision")!=number(stored,"base_revision"))throw fail(409,"配置状态或当前版本已变化");
@@ -222,7 +236,7 @@ public class ModelConfigurationService implements ModelConfigurationApi {
         if(!Set.of("ENVIRONMENT","APPLIED").contains(stored.get("memory_state"))||!usable(snapshot.properties(),provider(snapshot.document().memoryModel())))
             throw fail(503,"记忆提炼模型配置尚未应用或凭证已撤销，本次不会开始提炼");
     }
-    public View restore(AgentActor actor,long revision,long base,String request){supervisor(actor);var old=runtime(revision);return draft(actor,new Draft(base,request,old.document(),Map.of()));}
+    public View restore(AgentActor actor,long revision,long base,String request){supervisor(actor);var old=runtime(revision);return draft(actor,new Draft(base,request,old.document(),Map.of()),old.document().memoryModel());}
     public void revoke(AgentActor actor,String provider,long revision,String request){supervisor(actor);request(request);tx.executeWithoutResult(status->{var current=lockedSupervisor(actor);var control=lock();String target=provider+":"+revision,digest=ModelConfigurationStore.digest("REVOKE_KEY",target);
         if(protectedCommands()){var replay=store.replay(current.userId(),request,"REVOKE_KEY",target,digest,Void.class);if(replay.found())return;}
         else if(receipt(current,request,"REVOKE_KEY",target)!=null)return;

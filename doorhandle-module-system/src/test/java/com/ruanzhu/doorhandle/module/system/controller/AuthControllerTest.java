@@ -26,6 +26,24 @@ import static org.mockito.Mockito.when;
 
 class AuthControllerTest {
 
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.CsvSource({"SUPERVISOR,true", "INSPECTOR,false"})
+    void enabledModelManagementIsAdvertisedOnlyToSupervisors(String role, boolean expected) {
+        var controller = new AuthController(mock(AuthService.class), mock(LoginRateLimiter.class),
+                mock(com.ruanzhu.doorhandle.module.system.service.AccountIdentityService.class));
+        ReflectionTestUtils.setField(controller, "agentModelConfig", true);
+        var context = SecurityContextHolder.createEmptyContext();
+        context.setAuthentication(new UsernamePasswordAuthenticationToken("person", null,
+                List.of(new SimpleGrantedAuthority("ROLE_" + role))));
+        SecurityContextHolder.setContext(context);
+        try {
+            var capabilities = (Map<?, ?>) controller.checkAuth().getData().get("capabilities");
+            assertThat(capabilities.get("agentModelConfig")).isEqualTo(expected);
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+    }
+
     @Test
     void checkAuthAdvertisesOptionalBusinessFeaturesIndependently() {
         AuthController controller = new AuthController(mock(AuthService.class), mock(LoginRateLimiter.class),

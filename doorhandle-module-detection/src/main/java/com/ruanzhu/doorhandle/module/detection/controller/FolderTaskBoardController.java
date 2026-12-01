@@ -1,10 +1,13 @@
 package com.ruanzhu.doorhandle.module.detection.controller;
 
+import com.ruanzhu.doorhandle.common.BusinessException;
 import com.ruanzhu.doorhandle.common.Result;
 import com.ruanzhu.doorhandle.module.detection.service.FolderTaskBoard;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
@@ -15,6 +18,14 @@ import org.springframework.web.bind.annotation.*;
 public class FolderTaskBoardController {
     private final FolderTaskBoard board;
     private final com.ruanzhu.doorhandle.module.detection.service.DetectionUploadApproval approval;
+
+    @ExceptionHandler(BusinessException.class)
+    public ResponseEntity<Result<Void>> businessError(BusinessException error) {
+        int status = error.getCode() == null ? 400 : error.getCode();
+        return ResponseEntity.status(status).cacheControl(CacheControl.noStore())
+                .body(Result.error(status, error.getMessage()));
+    }
+
     @GetMapping
     public Result<FolderTaskBoard.PageRows> list(@RequestParam(required=false) String phase,@RequestParam(required=false) String keyword,
             @RequestParam(required=false) String directory, @RequestParam(defaultValue="false") boolean inbox, @RequestParam(defaultValue="false") boolean uploadsOnly,

@@ -169,12 +169,12 @@ public class FolderTaskBoard {
         var actor = users.authenticated();
         if (scope == null) scope = actor.supervisor() ? "team" : "mine";
         if (!Set.of("mine","team").contains(scope)) throw bad("未知上传记录范围");
+        if (awaitingDispatch && !actor.supervisor()) throw new BusinessException(403,"仅主管可查看待派文件夹");
         var taskScope = access.currentSqlScope("t.");
         String readable = "("+taskScope.predicate()+")";
         var args = new MapSqlParameterSource(taskScope.parameters());
         String where = " WHERE "+UPLOAD_TYPES;
         if (awaitingDispatch) {
-            if (!actor.supervisor()) throw new BusinessException(403,"仅主管可查看待派文件夹");
             where += " AND (" + DetectionUploadApproval.USABLE + ")";
         }
         if (approvalStatus != null && !approvalStatus.isBlank()) {

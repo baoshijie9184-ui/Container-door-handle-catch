@@ -201,6 +201,16 @@ public class AgentModelService implements AutoCloseable {
         };
     }
 
+    Model memoryProbeModel(String id) {
+        if (!id.startsWith("gemini:")) return resolve(id);
+        var gemini = connections.getGemini();
+        // Mem0 uses Google's OpenAI-compatible extraction endpoint, through the same gateway as chat.
+        String base = effectiveBaseUrl("gemini", URI.create(gemini.getBaseUrl())).replaceAll("/+$", "");
+        return OpenAIChatModel.builder().apiKey(gemini.getApiKey()).baseUrl(base + "/v1beta/openai")
+                .modelName(gemini.getModel()).stream(false).proxy(proxy())
+                .generateOptions(GenerateOptions.builder().executionConfig(execution()).build()).build();
+    }
+
     private Model create(String id) {
         var entry = entries().stream().filter(e -> e.id().equals(id)).findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("未登记的模型 ID"));

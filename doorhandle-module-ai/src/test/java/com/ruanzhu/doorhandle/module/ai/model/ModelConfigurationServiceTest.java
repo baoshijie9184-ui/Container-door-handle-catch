@@ -49,8 +49,11 @@ class ModelConfigurationServiceTest {
 
     ModelConfigurationService newService(){return newService(jdbc);}
     ModelConfigurationService newService(JdbcTemplate template){
+        return newService(template, "qwen-plus");
+    }
+    ModelConfigurationService newService(JdbcTemplate template, String memoryModel){
         var beans=new StaticListableBeanFactory(Map.of("memory",memory));
-        var result=new ModelConfigurationService(template,new DataSourceTransactionManager(template.getDataSource()),users,audit,json,props,agent,beans.getBeanProvider(MemoryModelConfigApi.class),keyFile.toString(),"qwen-plus");
+        var result=new ModelConfigurationService(template,new DataSourceTransactionManager(template.getDataSource()),users,audit,json,props,agent,beans.getBeanProvider(MemoryModelConfigApi.class),keyFile.toString(),memoryModel);
         result.setJsonProbe(probe);return result;
     }
     ModelConfigurationService.Document doc(){return service.get(boss,service.active().version()).document();}
@@ -70,6 +73,38 @@ class ModelConfigurationServiceTest {
         com.ruanzhu.doorhandle.module.ai.testsupport.CompactModelConfigurationFixture.install(jdbc);
         props.setFallbackModels(List.of("dashscope:qwen-plus","dashscope:glm-fixture"));newService().bootstrap();
         assertThat(doc().fallbackModels()).containsExactly("dashscope:qwen-plus","dashscope:glm-fixture");
+    }
+    @Test void importsQualifiedGeminiMemoryModelAndItsOwnCredentialIntoTheMemoryEnvelope() throws Exception {
+        com.ruanzhu.doorhandle.module.ai.testsupport.CompactModelConfigurationFixture.install(jdbc);
+        props.getGemini().setApiKey("fixture-gemini-key");
+        String model = props.getGemini().getModel();
+        service = newService(jdbc, "gemini:" + model);
+        service.bootstrap();
+        assertThat(doc().memoryModel()).isEqualTo("gemini:" + model);
+        String envelope = jdbc.queryForObject("SELECT memory_envelope FROM llm_configuration WHERE revision=1", String.class);
+        var config = json.readTree(new ModelConfigCipher(keyFile).open("mem0-llm", 1, envelope));
+        assertThat(config.path("provider").asText()).isEqualTo("gemini");
+        assertThat(config.path("model").asText()).isEqualTo(model);
+        assertThat(config.path("api_key").asText()).isEqualTo("fixture-gemini-key");
+        assertThat(doc().defaultModel()).isEqualTo(agent.getModel());
+    }
+    @Test void dedicatedMemoryModelSurvivesBootstrapAndDraftWithoutGrantingChatAccess() throws Exception {
+        com.ruanzhu.doorhandle.module.ai.testsupport.CompactModelConfigurationFixture.install(jdbc);
+        service = newService(jdbc, "qwen-flash");
+        service.bootstrap();
+        assertThat(doc().memoryModel()).isEqualTo("dashscope:qwen-flash");
+        assertThat(service.enabledIds(1)).doesNotContain("dashscope:qwen-flash");
+        assertThatThrownBy(() -> service.assertTaskConfiguration(1, "dashscope:qwen-flash")).hasMessageContaining("不可用");
+
+        service = newService(jdbc, "changed-after-bootstrap");
+        service.bootstrap();
+        var candidate = draft("keep-memory", Map.of());
+        assertThat(service.validate(boss, candidate.revision(), "validate-memory").status()).isEqualTo("VALIDATED");
+        var d = doc();
+        var unregistered = new ModelConfigurationService.Document(d.models(), d.defaultModel(), d.fallbackModels(),
+                d.fallbackEnabled(), d.timeoutMs(), d.firstTokenTimeoutMs(), d.maxOutputTokens(), "dashscope:unknown");
+        assertThatThrownBy(() -> service.draft(boss, new ModelConfigurationService.Draft(1, "unknown-memory",
+                unregistered, Map.of()))).hasMessageContaining("提炼模型");
     }
     @Test void freeOnlyDeploymentRechecksDraftPublishAndRestoreAgainstCurrentPolicy() {
         var paid = draft("old-standby", Map.of());

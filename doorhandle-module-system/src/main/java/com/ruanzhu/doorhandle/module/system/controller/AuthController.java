@@ -174,7 +174,8 @@ public class AuthController {
                 "realtime", realtime && sessionProperties.isEnabled() && changeHistory && baseAudit,
                 "qualityDigests", qualityDigests,
                 "detectionIdentity", detectionIdentity,
-                "agentModelConfig", agentModelConfig,
+                "agentModelConfig", agentModelConfig && authentication.getAuthorities().stream()
+                        .anyMatch(authority -> "ROLE_SUPERVISOR".equals(authority.getAuthority())),
                 "reportEventDelivery", reportEventDelivery));
         response.put("username", username);
         response.put("role", authentication.getAuthorities().stream()

@@ -8,6 +8,35 @@ import pytest
 from memory_service import main
 
 
+def test_gemini_extraction_uses_same_gateway_for_environment_and_published_versions(monkeypatch, tmp_path):
+    key = tmp_path / "gemini.key"
+    key.write_text("fixture-gemini-key\n")
+    key.chmod(0o640)
+    monkeypatch.setenv("GEMINI_API_KEY_FILE", str(key))
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("DASHSCOPE_API_KEY", raising=False)
+    monkeypatch.setenv("EMBEDDING_API_KEY", "fixture-embedding")
+    monkeypatch.setenv("MEM0_MODEL_GATEWAY_BASE_URL", "http://owned-gateway:8080")
+    model = "gemini-3.5-flash-lite"
+    monkeypatch.setenv("MEM0_LLM_MODEL", "gemini:" + model)
+    config = main.get_memory_config()
+    options = config["llm"]["config"]
+    route = "http://owned-gateway:8080/llm/gemini/v1beta/openai"
+    assert options == {"model": model, "openai_base_url": route, "api_key": "fixture-gemini-key"}
+    assert config["embedder"]["config"]["api_key"] == "fixture-embedding"
+    llm = main.create_configured_llm({"provider": "gemini", "base_url": main.memory_provider_urls()["gemini"],
+                                     "model": model, "api_key": "fixture-version-key"})
+    try:
+        assert str(llm.client.base_url).rstrip("/") == route
+        assert llm.client.api_key == "fixture-version-key"
+        assert llm.client.max_retries == 0
+    finally:
+        llm.client.close()
+    key.chmod(0o644)
+    with pytest.raises(ValueError, match="credential file"):
+        main.get_memory_config()
+
+
 def test_memory_gateway_changes_transport_and_preserves_frozen_model_credentials_and_embedding(monkeypatch):
     monkeypatch.setenv('MEM0_MODEL_GATEWAY_BASE_URL', 'http://owned-gateway:8099')
     monkeypatch.setenv('DASHSCOPE_API_KEY', 'fixture-not-real')

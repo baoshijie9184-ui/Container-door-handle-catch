@@ -73,6 +73,40 @@ class AgentModelServiceTest {
     }
     @AfterEach void stop() { server.stop(0); }
 
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.CsvSource({
+            "dashscope,qwen-flash,/llm/dashscope/compatible-mode/v1/chat/completions",
+            "gemini,gemini-3.5-flash-lite,/llm/gemini/v1beta/openai/chat/completions"})
+    void compatibilityProbeUsesMemoryTransportForOneRequestOnly(String provider, String model, String route) {
+        String id = provider + ":" + model;
+        connections.getDashscope().setApiKey("fixture-qwen");
+        connections.getGemini().setApiKey("fixture-gemini");
+        connections.setGatewayBaseUrl("http://127.0.0.1:" + server.getAddress().getPort());
+        var options = List.of(new ModelConfigurationService.Option("dashscope:qwen-plus", true));
+        var document = new ModelConfigurationService.Document(options, "dashscope:qwen-plus", List.of(),
+                false, 15000, 5000, 64, id);
+        var snapshot = new ModelConfigurationService.Runtime(1, document, connections);
+        server.createContext(route, exchange -> {
+            var request = json.readTree(exchange.getRequestBody());
+            requests.add(request);
+            boolean stream = request.path("stream").asBoolean();
+            var message = Map.of("role", "assistant", "content", "{\"compatible\":true}");
+            var choice = Map.of("index", 0, stream ? "delta" : "message", message, "finish_reason", "stop");
+            String response = json.writeValueAsString(Map.of("id", "probe", "model", model, "created", 1,
+                    "object", stream ? "chat.completion.chunk" : "chat.completion", "choices", List.of(choice)));
+            byte[] bytes = (stream ? "data: " + response + "\n\ndata: [DONE]\n\n" : response).getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().set("Content-Type", stream ? "text/event-stream" : "application/json");
+            exchange.sendResponseHeaders(200, bytes.length);
+            exchange.getResponseBody().write(bytes);
+            exchange.close();
+        });
+        var probe = new ModelJsonCompatibilityProbe(json.copy().findAndRegisterModules());
+        assertThat(probe.check(snapshot, "dashscope:other")).isFalse();
+        assertThat(probe.check(snapshot, id)).isTrue();
+        assertThat(requests).singleElement().satisfies(request -> assertThat(request.path("model").asText()).isEqualTo(model));
+        assertThat(connections.getDashscope().getModel()).isEqualTo("qwen-plus");
+    }
+
     @Test void chatAndAguiSendTheFrozenModelAndHistoryWithoutWorkbench(@org.junit.jupiter.api.io.TempDir java.nio.file.Path workspace) throws Exception {
         agent.setWorkspace(workspace.toString());
         connections.getDashscope().setBaseUrl("http://127.0.0.1:" + server.getAddress().getPort() + "/compatible-mode/v1");

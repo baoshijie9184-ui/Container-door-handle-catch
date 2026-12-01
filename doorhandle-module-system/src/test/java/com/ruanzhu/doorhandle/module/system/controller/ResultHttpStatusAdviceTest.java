@@ -20,6 +20,9 @@ class ResultHttpStatusAdviceTest {
         @GetMapping("/unknown") public Result<Void> unknown(){throw new IllegalStateException("unknown result");}
         @GetMapping("/created") public ResponseEntity<Result<Void>> created(){return ResponseEntity.status(201).body(Result.success());}
         @GetMapping("/map") public Map<String,Object> map(){return Map.of("code",409);}
+        @GetMapping("/missing-resource") public void missingResource() throws org.springframework.web.servlet.resource.NoResourceFoundException {
+            throw new org.springframework.web.servlet.resource.NoResourceFoundException(org.springframework.http.HttpMethod.GET, "optional-api");
+        }
     }
     @ParameterizedTest @ValueSource(booleans={true,false})
     void onlyTheEnabledFeatureChangesErrorResultTransportStatus(boolean enabled)throws Exception{
@@ -33,6 +36,7 @@ class ResultHttpStatusAdviceTest {
                 http.perform(get("/result").param("code",String.valueOf(code))).andExpect(status().is(enabled?code:200)).andExpect(jsonPath("$.code").value(code));
             http.perform(get("/business")).andExpect(status().is(enabled?409:200)).andExpect(jsonPath("$.code").value(409));
             http.perform(get("/unknown")).andExpect(status().is(enabled?500:200)).andExpect(jsonPath("$.code").value(500));
+            http.perform(get("/missing-resource")).andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value(404));
             for(int code:List.of(200,399,600))http.perform(get("/result").param("code",String.valueOf(code))).andExpect(status().isOk());
             http.perform(get("/created")).andExpect(status().isCreated());http.perform(get("/map")).andExpect(status().isOk());
         }

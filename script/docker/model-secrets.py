@@ -243,7 +243,11 @@ def status(root, runtime):
     return {'enabled':True,'healthy':proof,'backupPresent':True,'decryptionVerified':proof,'keySha256':manifest['keySha256']}
 
 
-def deployment_guard(root, runtime, config, *, pin=False):
+def deployment_guard(root, runtime, config, *, pin=False, compose_project=None):
+    if compose_project is None:
+        compose_project = PROJECT
+    elif config.get('name') != compose_project:
+        raise SecretError('Compose project differs from the selected deployment')
     setting = load_settings(root, runtime)
     services = config.get('services', {})
     if not setting:
@@ -251,7 +255,7 @@ def deployment_guard(root, runtime, config, *, pin=False):
                for name,flag in (('backend','AGENT_MODEL_CONFIG_ENABLED'),('mem0','MODEL_CONFIG_ENABLED'))):
             raise SecretError('Model management requires an external key policy')
         for name in ('backend','mem0'):
-            ids=execute(['docker','ps','-aq','--filter','label=com.docker.compose.project='+PROJECT,'--filter','label=com.docker.compose.service='+name]).decode().split()
+            ids=execute(['docker','ps','-aq','--filter','label=com.docker.compose.project='+compose_project,'--filter','label=com.docker.compose.service='+name]).decode().split()
             if ids:
                 rows=json.loads(execute(['docker','inspect',*ids]))
                 for row in rows:
@@ -278,7 +282,7 @@ def deployment_guard(root, runtime, config, *, pin=False):
         rows=json.loads(execute(['docker','image','inspect',image]))
         if len(rows)!=1 or rows[0].get('Config',{}).get('Labels',{}).get(FORMAT_LABEL) != '1':
             raise SecretError('Selected application image cannot safely read governed credentials; choose a compatible rollback image')
-        current=execute(['docker','ps','-aq','--filter','label=com.docker.compose.project='+PROJECT,'--filter','label=com.docker.compose.service='+service]).decode().split()
+        current=execute(['docker','ps','-aq','--filter','label=com.docker.compose.project='+compose_project,'--filter','label=com.docker.compose.service='+service]).decode().split()
         if len(current)!=1:raise SecretError('Expected one existing application container for compatibility rollback')
         actual=json.loads(execute(['docker','inspect',current[0]]))[0]
         current_image=json.loads(execute(['docker','image','inspect',actual['Image']]))[0]

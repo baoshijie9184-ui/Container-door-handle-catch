@@ -24,8 +24,18 @@ public class ModelJsonCompatibilityProbe {
     }
 
     public boolean check(ModelConfigurationService.Runtime snapshot, String id) {
+        if (id == null || !id.equals(snapshot.document().memoryModel())) return false;
         var settings = json.convertValue(snapshot.properties(), com.ruanzhu.doorhandle.module.ai.config.AgentModelProperties.class);
         if (deployment != null) settings = AgentModelService.deploymentTransport(settings, deployment);
+        var connection = switch (id.split(":", 2)[0]) {
+            case "dashscope" -> settings.getDashscope();
+            case "deepseek" -> settings.getDeepseek();
+            case "gemini" -> settings.getGemini();
+            default -> null;
+        };
+        if (connection == null || !id.contains(":")) return false;
+        connection.setModel(id.substring(id.indexOf(':') + 1));
+        connection.setAdditionalModels(List.of());
         settings.setFallbackEnabled(false);
         settings.setMaxRetries(0);
         settings.setMaxOutputTokens(64);
@@ -34,7 +44,7 @@ public class ModelJsonCompatibilityProbe {
         var agent = new AgentScopeProperties();
         agent.setModel(id);
         try (var client = new AgentModelService(settings, agent)) {
-            var responses = client.resolve(id).stream(
+            var responses = client.memoryProbeModel(id).stream(
                     List.of(new UserMessage("Return only this JSON object: {\"compatible\":true}")), List.of(),
                     GenerateOptions.builder().stream(false).maxTokens(64)
                             .additionalBodyParam("response_format", Map.of("type", "json_object")).build())

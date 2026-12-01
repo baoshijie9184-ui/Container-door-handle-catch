@@ -9,6 +9,7 @@ import logging
 import hmac
 import json
 import re
+import stat
 import threading
 import asyncio
 from functools import wraps
@@ -122,7 +123,7 @@ def llm_transport_url(provider, original):
         return original
     try:
         target, origin = urlsplit(gateway), urlsplit(original)
-        valid = (provider in ("dashscope", "deepseek", "openai")
+        valid = (provider in ("dashscope", "deepseek", "openai", "gemini")
                  and target.scheme in ("http", "https") and target.hostname
                  and not target.username and not target.password and not target.query and not target.fragment
                  and target.path in ("", "/") and origin.scheme in ("http", "https") and origin.hostname
@@ -150,23 +151,54 @@ def memory_collection_name(settings=None):
     return collection
 
 
+def memory_provider_urls():
+    return {"dashscope": os.getenv("DASHSCOPE_BASE_URL", "https://dashscope.aliyuncs.com/compatible-mode/v1"),
+            "deepseek": os.getenv("DEEPSEEK_BASE_URL", "https://api.deepseek.com"),
+            "gemini": os.getenv("GEMINI_BASE_URL", "https://generativelanguage.googleapis.com")}
+
+
+def environment_llm_key(provider):
+    if provider != "gemini" or not os.getenv("GEMINI_API_KEY_FILE"):
+        return required_env(provider.upper() + "_API_KEY")
+    path = Path(os.environ["GEMINI_API_KEY_FILE"])
+    if os.getenv("GEMINI_API_KEY") or not path.is_absolute() or path.resolve(strict=True) != path:
+        raise ValueError("Configure a single canonical Gemini credential source")
+    descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with os.fdopen(descriptor, "rb") as stream:
+        info = os.fstat(stream.fileno())
+        if not stat.S_ISREG(info.st_mode) or info.st_mode & 0o037 or not 1 <= info.st_size <= 4096:
+            raise ValueError("Invalid Gemini credential file")
+        key = stream.read(4097).decode("utf-8").strip()
+    if not key or any(c.isspace() for c in key):
+        raise ValueError("Invalid Gemini credential")
+    return key
+
+
+def memory_llm_options(provider, model, api_key, base_url):
+    url = llm_transport_url(provider, base_url)
+    if provider == "gemini":
+        url = url.rstrip("/") + "/v1beta/openai"
+    options = {"model": model, "api_key": api_key, "openai_base_url": url}
+    if model.rsplit("/", 1)[-1] in {"kimi-k3", "kimi-k2.7-code"}:
+        options.update(temperature=1.0, top_p=0.95)
+    return options
+
+
 def get_memory_config():
     """构建 mem0 配置"""
     collection = memory_collection_name()
-    llm_api_key = required_env("DASHSCOPE_API_KEY")
-    llm_base_url = os.getenv("DASHSCOPE_BASE_URL", "https://dashscope.aliyuncs.com/compatible-mode/v1")
     llm_model = os.getenv("MEM0_LLM_MODEL") or os.getenv("DASHSCOPE_MODEL", "kimi-k3")
+    provider, model = llm_model.split(":", 1) if ":" in llm_model else ("dashscope", llm_model)
+    urls = memory_provider_urls()
+    if provider not in urls or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._/-]{0,127}", model):
+        raise ValueError("Invalid memory extraction model")
     embedding = embedder_config()
     vector = qdrant_config(collection)
 
     config = {
         "llm": {
             "provider": "openai",
-            "config": {
-                "model": llm_model,
-                "api_key": llm_api_key,
-                "openai_base_url": llm_transport_url("dashscope", llm_base_url),
-            }
+            "config": memory_llm_options(provider, model, environment_llm_key(provider), urls[provider])
         },
         "embedder": {
             "provider": "openai",
@@ -177,12 +209,6 @@ def get_memory_config():
             "config": vector
         }
     }
-    # Let the SDK classify the selected model. Forcing every provider model
-    # into its reasoning path drops max_tokens and sampling parameters.
-    if llm_model.rsplit("/", 1)[-1] in {"kimi-k3", "kimi-k2.7-code"}:
-        # Pinned PyPI uses the general-model parameter path for Kimi. Its
-        # default temperature=0.1 is rejected by these thinking-only models.
-        config["llm"]["config"].update(temperature=1.0, top_p=0.95)
     # History/receipts/configuration still require one persistent single-writer SQLite volume.
     storage = Path(os.getenv("MEM0_DATA_DIR", "/data"))
     config["history_db_path"] = str(storage / "history.db")
@@ -257,10 +283,9 @@ async def lifespan(app: FastAPI):
                 from model_config import LlmConfigurationStore
             model_configuration = LlmConfigurationStore(
                 directory.parent / "model_configuration", required_env("MODEL_CONFIG_MASTER_KEY_FILE"),
-                {"dashscope": os.getenv("DASHSCOPE_BASE_URL", "https://dashscope.aliyuncs.com/compatible-mode/v1"),
-                 "deepseek": os.getenv("DEEPSEEK_BASE_URL", "https://api.deepseek.com")},
+                memory_provider_urls(),
                 lambda: memory_instance, memory_write_lock, create_configured_llm)
-            model_configuration.guard_environment(required_env("DASHSCOPE_API_KEY"))
+            model_configuration.guard_environment(config["llm"]["config"]["api_key"])
             model_configuration.restore()
         memory_writer = writer
         telemetry.set_ready(True)
@@ -360,10 +385,7 @@ def internal_embeddings(request: InternalEmbeddingRequest, http_request: Request
 
 def create_configured_llm(data):
     from mem0.utils.factory import LlmFactory
-    config = {"model": data["model"], "api_key": data["api_key"],
-              "openai_base_url": llm_transport_url(data.get("provider", "dashscope"), data["base_url"])}
-    if data["model"].rsplit("/", 1)[-1] in {"kimi-k3", "kimi-k2.7-code"}:
-        config.update(temperature=1.0, top_p=0.95)
+    config = memory_llm_options(data.get("provider", "dashscope"), data["model"], data["api_key"], data["base_url"])
     llm = LlmFactory.create("openai", config)
     return configure_llm_provider(llm)
 

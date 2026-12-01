@@ -81,7 +81,12 @@ const editorBaseline=ref('')
 const active=computed(()=>versions.value.find(v=>v.revision===activeRevision.value))
 const selected=computed(()=>versions.value.find(v=>v.revision===selectedRevision.value))
 const enabled=computed(()=>editor.value?.models.filter(m=>m.enabled)||[])
-const memoryCandidates=computed(()=>enabled.value.filter(m=>m.id.startsWith('dashscope:')||m.id.startsWith('deepseek:')))
+const memoryCandidates = computed(() => {
+  const candidates = enabled.value.filter(m => /^(dashscope|deepseek|gemini):/.test(m.id))
+  const inherited = active.value?.document.memoryModel
+  if (inherited && !editor.value?.models.some(m => m.id === inherited)) return [{id: inherited}, ...candidates]
+  return candidates
+})
 const availableFallbacks=computed(()=>enabled.value.filter(m=>!editor.value.fallbackModels.includes(m.id) && (!allowedFallbackModels.value || allowedFallbackModels.value.includes(m.id))))
 const draftDirty=computed(()=>!!editor.value&&(JSON.stringify(editor.value)!==editorBaseline.value||Object.values(keys.value).some(Boolean)||!!newModel.value.trim()))
 const {changed:modelChanged}=useResourceChanges({resourceType:'LLM_CONFIGURATION',domains:['MODEL_CONFIG'],isEditing:()=>busy.value||draftDirty.value,refresh})

@@ -3,6 +3,7 @@ FROM python:3.12-slim@sha256:a6e34c598f2467ed0e9a8d349809fcd8b5c603269512df273a0
 LABEL io.doorhandle.memory-protocol="2"
 LABEL io.doorhandle.memory-embedding-profile="siliconflow-bge-m3-v1"
 LABEL io.doorhandle.model-config-format="1"
+LABEL io.doorhandle.memory-gemini="1"
 LABEL io.doorhandle.memory-vector-backend="qdrant"
 LABEL io.doorhandle.memory-storage-generation="qdrant-bge-m3-v1"
 LABEL io.doorhandle.memory-id-protocol="doorhandle-vector-sha256-v8-v1"
