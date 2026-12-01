@@ -44,6 +44,7 @@ WHERE f.namespace = 'FIELD_DISPATCH_TASK' AND f.payload_json->>'$.taskType' = 'C
 -- An upload gives a registration time and an actual image count. It does not identify who
 -- originally dispatched the order, its dispatch time or its planned target. Leave those unset.
 -- owner_id=0 retains an unassigned historical record when its collector cannot be identified.
+-- IMAGE_CAPTURE is the required equipment class for these orders. Individual device IDs stay nullable.
 INSERT INTO runtime_state (namespace, owner_id, scope_key, state_code, revision, current_ref,
                            payload_json, created_at, updated_at)
 SELECT 'FIELD_DISPATCH_TASK', COALESCE(e.id, 0), s.payload_json->>'$.collectionNumber', 'COMPLETED', 1,
@@ -55,7 +56,7 @@ SELECT 'FIELD_DISPATCH_TASK', COALESCE(e.id, 0), s.payload_json->>'$.collectionN
            'employeeId', e.id, 'employeeNumber', e.employee_number, 'employeeType', e.employee_type,
            'employeeName', COALESCE(e.name, NULLIF(NULLIF(NULLIF(TRIM(t.collector), ''), 'unknown-collector'), '原采集人未提供')),
            'department', e.department, 'deviceId', d.id, 'deviceCode', d.device_code,
-           'deviceType', d.device_type, 'modelName', d.model_name, 'stationCode', d.station_code,
+           'deviceType', 'IMAGE_CAPTURE', 'modelName', d.model_name, 'stationCode', d.station_code,
            'createdAt', DATE_FORMAT(DATE_SUB(t.created_at, INTERVAL 8 HOUR), '%Y-%m-%dT%H:%i:%sZ')),
        DATE_SUB(t.created_at, INTERVAL 8 HOUR), UTC_TIMESTAMP(6)
 FROM runtime_state s
