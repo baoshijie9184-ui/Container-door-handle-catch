@@ -31,107 +31,111 @@
           </router-link>
           <router-link to="/inspection/uploads/mine">我的上传</router-link>
           <router-link to="/inspection/uploads/all">全部上传</router-link>
+          <router-link v-if="!awaitingDispatch" :to="{name:'recentUploadRecords'}">最近上传</router-link>
         </nav>
         <form v-if="uploadScope==='mine'" class="colleague-search" role="search" aria-label="查他人上传" @submit.prevent="searchColleague">
           <el-input v-model="uploaderInput" maxlength="50" placeholder="输入员工工号" aria-label="上传人工号" clearable/>
           <el-button native-type="submit" :disabled="!uploaderInput.trim()">查他人上传</el-button>
         </form>
       </div>
-      <div v-if="directory" class="directory-filter"><span>图片文件夹 <strong>{{ imageFolderLabel(directory) }}</strong></span><el-button link @click="changeFilters({ directory: undefined, page: undefined })">清除目录筛选</el-button></div>
-      <div v-if="!supervisor && !uploadsOnly" class="upload-navigation">
-        <nav class="upload-scopes" aria-label="我的任务范围">
-          <router-link v-for="scope in employeeScopes" :key="scope.value" :to="employeeScopeLink(scope.value)" custom v-slot="{ href, navigate }">
-            <a :href="href" :aria-current="inbox === scope.value ? 'page' : 'false'" @click="navigate">{{ scope.label }}</a>
-          </router-link>
-        </nav>
-      </div>
-      <div class="board-toolbar">
-        <div v-if="(!uploadsOnly || supervisor || uploadScope==='mine') && !awaitingDispatch && inboxKind!=='verification'" class="phases" role="group" aria-label="按任务阶段筛选">
-          <button v-for="(label,key) in listPhases" :key="key" type="button" :aria-pressed="phase===key" @click="filter(key)">{{ label }}</button>
+      <RecentUploadRecords v-if="recentUploads" :key="user.accountContext" />
+      <template v-else>
+        <div v-if="directory" class="directory-filter"><span>图片文件夹 <strong>{{ imageFolderLabel(directory) }}</strong></span><el-button link @click="changeFilters({ directory: undefined, page: undefined })">清除目录筛选</el-button></div>
+        <div v-if="!supervisor && !uploadsOnly" class="upload-navigation">
+          <nav class="upload-scopes" aria-label="我的任务范围">
+            <router-link v-for="scope in employeeScopes" :key="scope.value" :to="employeeScopeLink(scope.value)" custom v-slot="{ href, navigate }">
+              <a :href="href" :aria-current="inbox === scope.value ? 'page' : 'false'" @click="navigate">{{ scope.label }}</a>
+            </router-link>
+          </nav>
         </div>
-        <form class="task-search" role="search" aria-label="筛选任务" @submit.prevent="search">
-          <el-input v-if="uploadsOnly && uploadScope==='team'" v-model="uploaderInput" maxlength="50" placeholder="上传人工号" aria-label="上传人工号" clearable @clear="search"/>
-          <el-input v-model="query" maxlength="255" :placeholder="uploadsOnly ? '搜文件夹或任务号' : '搜目录、任务或工号'" aria-label="搜索任务" clearable @clear="search">
-            <template #prefix><AppIcon name="Search" :size="15" /></template>
-          </el-input>
-          <el-button native-type="submit" type="primary" plain>查询</el-button>
-        </form>
-      </div>
-      <div v-if="error" class="board-error" role="alert">
-        <AppIcon name="Warning" :size="17" /><span>{{ error }}</span>
-        <el-button link type="primary" :disabled="loading" @click="load()">重新读取</el-button>
-      </div>
-      <div class="board-results" v-loading="loading" :aria-busy="loading">
-      <div v-if="!rows.length" class="board-empty">
-        <template v-if="!loading && !error">
-          <AppIcon name="FolderOpened" :size="26" aria-hidden="true" />
-          <p>{{ emptyMessage }}</p>
-          <router-link v-if="awaitingDispatch || (uploadsOnly && uploadScope==='mine' && !keyword && !phase)" to="/inspection/uploads/all">查看全部上传</router-link>
-          <router-link v-else-if="inbox && !keyword && !phase" :to="employeeScopeLink(false)">查看全部任务</router-link>
-          <router-link v-else-if="taskList==='detection' && keyword" :to="{path:'/inspection/tasks/verification',query:{keyword}}">在校验列表查找</router-link>
-        </template>
-      </div>
-      <el-table v-else class="board-table" :data="rows" row-key="taskId">
-        <el-table-column label="图片文件夹" min-width="195"><template #default="{row}">
-          <strong class="folder-name" :title="recordFolderLabel(row)">{{ recordFolderLabel(row) }}</strong>
-          <div class="folder-metadata">
-            <span v-if="uploadsOnly">{{ row.totalImages ?? '—' }} 张图片</span>
-            <span v-else-if="!supervisor && row.registeredAt">登记 {{ beijingDateTime(row.registeredAt).slice(0, 16) }}</span>
-            <FolderMetadataLink :task-id="row.taskId" :number="row.taskNumber" /> <span v-if="!uploadsOnly && row.verificationNumber" :title="row.taskId">{{ [row.uploadNumber, row.detectionNumber, row.verificationNumber].filter(Boolean).join(' → ') }}</span>
-            <TaskNumber v-else-if="!row.taskNumber" :task-id="row.taskId" />
+        <div class="board-toolbar">
+          <div v-if="(!uploadsOnly || supervisor || uploadScope==='mine') && !awaitingDispatch && inboxKind!=='verification'" class="phases" role="group" aria-label="按任务阶段筛选">
+            <button v-for="(label,key) in listPhases" :key="key" type="button" :aria-pressed="phase===key" @click="filter(key)">{{ label }}</button>
           </div>
-        </template></el-table-column>
-        <el-table-column v-if="uploadsOnly" label="上传人" min-width="150"><template #default="{row}">
-          <div><span class="person-label">工号：</span>{{ row.creator || '未关联' }}</div>
-          <div><span class="person-label">姓名：</span>{{ row.creatorName || '—' }}</div>
-        </template></el-table-column>
-        <el-table-column v-if="uploadsOnly" label="登记时间" min-width="155"><template #default="{row}">
-          {{ row.registeredAt || '—' }}
-        </template></el-table-column>
-        <el-table-column v-if="uploadsOnly" label="可用状态" min-width="188"><template #default="{row}">
-          <strong :class="{ 'batch-available': row.usable === true }">{{ availabilityLabel(row) }}</strong>
-          <el-tooltip v-if="row.uploadApprovalStatus === 'REJECTED' && row.uploadApprovalReason" :content="row.uploadApprovalReason">
-            <small class="batch-rejection">退回原因 {{ row.uploadApprovalReason }}</small>
-          </el-tooltip>
-        </template></el-table-column>
-        <el-table-column v-if="!uploadsOnly" label="模型检测" min-width="148"><template #default="{row}">
-          <TaskBoardStage :row="row" />
-        </template></el-table-column>
-        <el-table-column v-if="!uploadsOnly && taskList!=='detection'" label="人工校验" min-width="145"><template #default="{row}">
-          <TaskBoardStage :row="row" verification />
-        </template></el-table-column>
-        <el-table-column label="操作" width="320"><template #default="{row}">
-          <TaskBoardActions v-bind="rowActions(row)" @start="start" @assign="openAssign" @dispatch="openNew" @recheck="startRecheck" @approval="openUploadApproval" />
-        </template></el-table-column>
-      </el-table>
-      <ul v-if="rows.length" class="board-cards" aria-label="任务与批次">
-        <li v-for="row in rows" :key="row.taskId" class="board-card">
-          <header class="board-card-heading">
-            <div>
-              <h2>{{ recordFolderLabel(row) }}</h2>
-              <small v-if="row.totalImages != null">{{ row.totalImages }} 张图片</small>
-              <small v-if="!supervisor && !uploadsOnly && row.registeredAt" class="card-task-date">登记 {{ beijingDateTime(row.registeredAt).slice(0, 16) }}</small>
+          <form class="task-search" role="search" aria-label="筛选任务" @submit.prevent="search">
+            <el-input v-if="uploadsOnly && uploadScope==='team'" v-model="uploaderInput" maxlength="50" placeholder="上传人工号" aria-label="上传人工号" clearable @clear="search"/>
+            <el-input v-model="query" maxlength="255" :placeholder="uploadsOnly ? '搜文件夹或任务号' : '搜目录、任务或工号'" aria-label="搜索任务" clearable @clear="search">
+              <template #prefix><AppIcon name="Search" :size="15" /></template>
+            </el-input>
+            <el-button native-type="submit" type="primary" plain>查询</el-button>
+          </form>
+        </div>
+        <div v-if="error" class="board-error" role="alert">
+          <AppIcon name="Warning" :size="17" /><span>{{ error }}</span>
+          <el-button link type="primary" :disabled="loading" @click="load()">重新读取</el-button>
+        </div>
+        <div class="board-results" v-loading="loading" :aria-busy="loading">
+        <div v-if="!rows.length" class="board-empty">
+          <template v-if="!loading && !error">
+            <AppIcon name="FolderOpened" :size="26" aria-hidden="true" />
+            <p>{{ emptyMessage }}</p>
+            <router-link v-if="awaitingDispatch || (uploadsOnly && uploadScope==='mine' && !keyword && !phase)" to="/inspection/uploads/all">查看全部上传</router-link>
+            <router-link v-else-if="inbox && !keyword && !phase" :to="employeeScopeLink(false)">查看全部任务</router-link>
+            <router-link v-else-if="taskList==='detection' && keyword" :to="{path:'/inspection/tasks/verification',query:{keyword}}">在校验列表查找</router-link>
+          </template>
+        </div>
+        <el-table v-else class="board-table" :data="rows" row-key="taskId">
+          <el-table-column label="图片文件夹" min-width="195"><template #default="{row}">
+            <strong class="folder-name" :title="recordFolderLabel(row)">{{ recordFolderLabel(row) }}</strong>
+            <div class="folder-metadata">
+              <span v-if="uploadsOnly">{{ row.totalImages ?? '—' }} 张图片</span>
+              <span v-else-if="!supervisor && row.registeredAt">登记 {{ beijingDateTime(row.registeredAt).slice(0, 16) }}</span>
+              <FolderMetadataLink :task-id="row.taskId" :number="row.taskNumber" /> <span v-if="!uploadsOnly && row.verificationNumber" :title="row.taskId">{{ [row.uploadNumber, row.detectionNumber, row.verificationNumber].filter(Boolean).join(' → ') }}</span>
+              <TaskNumber v-else-if="!row.taskNumber" :task-id="row.taskId" />
             </div>
-            <FolderMetadataLink :task-id="row.taskId" :number="row.taskNumber" /> <span v-if="!uploadsOnly && row.verificationNumber" :title="row.taskId">{{ [row.uploadNumber, row.detectionNumber, row.verificationNumber].filter(Boolean).join(' → ') }}</span>
-            <TaskNumber v-else-if="!row.taskNumber" :task-id="row.taskId" />
-          </header>
-          <dl class="card-facts">
-            <template v-if="uploadsOnly">
-              <div><dt>上传人</dt><dd>{{ [row.creator, row.creatorName].filter(Boolean).join(' · ') || '未关联' }}</dd></div>
-              <div><dt>登记时间</dt><dd>{{ row.registeredAt || '—' }}</dd></div>
-              <div><dt>可用状态</dt><dd :class="{ 'batch-available': row.usable === true }">{{ availabilityLabel(row) }}</dd></div>
-              <div v-if="row.uploadApprovalStatus === 'REJECTED' && row.uploadApprovalReason"><dt>退回原因</dt><dd>{{ row.uploadApprovalReason }}</dd></div>
-            </template>
-            <template v-else>
-              <div><dt>模型检测</dt><dd><TaskBoardStage :row="row" /></dd></div>
-              <div v-if="taskList!=='detection'"><dt>人工校验</dt><dd><TaskBoardStage :row="row" verification /></dd></div>
-            </template>
-          </dl>
-          <TaskBoardActions v-bind="rowActions(row)" class="board-card-actions" @start="start" @assign="openAssign" @dispatch="openNew" @recheck="startRecheck" @approval="openUploadApproval" />
-        </li>
-      </ul>
-      </div>
-      <footer><span>{{ loading ? '正在读取…' : '共 '+total+' 项' }}</span><el-pagination v-if="total>20" layout="prev, pager, next" :pager-count="5" :page-size="20" :total="total" :current-page="page" @current-change="turn"/></footer>
+          </template></el-table-column>
+          <el-table-column v-if="uploadsOnly" label="上传人" min-width="150"><template #default="{row}">
+            <div><span class="person-label">工号：</span>{{ row.creator || '未关联' }}</div>
+            <div><span class="person-label">姓名：</span>{{ row.creatorName || '—' }}</div>
+          </template></el-table-column>
+          <el-table-column v-if="uploadsOnly" label="登记时间" min-width="155"><template #default="{row}">
+            {{ row.registeredAt || '—' }}
+          </template></el-table-column>
+          <el-table-column v-if="uploadsOnly" label="可用状态" min-width="188"><template #default="{row}">
+            <strong :class="{ 'batch-available': row.usable === true }">{{ availabilityLabel(row) }}</strong>
+            <el-tooltip v-if="row.uploadApprovalStatus === 'REJECTED' && row.uploadApprovalReason" :content="row.uploadApprovalReason">
+              <small class="batch-rejection">退回原因 {{ row.uploadApprovalReason }}</small>
+            </el-tooltip>
+          </template></el-table-column>
+          <el-table-column v-if="!uploadsOnly" label="模型检测" min-width="148"><template #default="{row}">
+            <TaskBoardStage :row="row" />
+          </template></el-table-column>
+          <el-table-column v-if="!uploadsOnly && taskList!=='detection'" label="人工校验" min-width="145"><template #default="{row}">
+            <TaskBoardStage :row="row" verification />
+          </template></el-table-column>
+          <el-table-column label="操作" width="320"><template #default="{row}">
+            <TaskBoardActions v-bind="rowActions(row)" @start="start" @assign="openAssign" @dispatch="openNew" @recheck="startRecheck" @approval="openUploadApproval" />
+          </template></el-table-column>
+        </el-table>
+        <ul v-if="rows.length" class="board-cards" aria-label="任务与批次">
+          <li v-for="row in rows" :key="row.taskId" class="board-card">
+            <header class="board-card-heading">
+              <div>
+                <h2>{{ recordFolderLabel(row) }}</h2>
+                <small v-if="row.totalImages != null">{{ row.totalImages }} 张图片</small>
+                <small v-if="!supervisor && !uploadsOnly && row.registeredAt" class="card-task-date">登记 {{ beijingDateTime(row.registeredAt).slice(0, 16) }}</small>
+              </div>
+              <FolderMetadataLink :task-id="row.taskId" :number="row.taskNumber" /> <span v-if="!uploadsOnly && row.verificationNumber" :title="row.taskId">{{ [row.uploadNumber, row.detectionNumber, row.verificationNumber].filter(Boolean).join(' → ') }}</span>
+              <TaskNumber v-else-if="!row.taskNumber" :task-id="row.taskId" />
+            </header>
+            <dl class="card-facts">
+              <template v-if="uploadsOnly">
+                <div><dt>上传人</dt><dd>{{ [row.creator, row.creatorName].filter(Boolean).join(' · ') || '未关联' }}</dd></div>
+                <div><dt>登记时间</dt><dd>{{ row.registeredAt || '—' }}</dd></div>
+                <div><dt>可用状态</dt><dd :class="{ 'batch-available': row.usable === true }">{{ availabilityLabel(row) }}</dd></div>
+                <div v-if="row.uploadApprovalStatus === 'REJECTED' && row.uploadApprovalReason"><dt>退回原因</dt><dd>{{ row.uploadApprovalReason }}</dd></div>
+              </template>
+              <template v-else>
+                <div><dt>模型检测</dt><dd><TaskBoardStage :row="row" /></dd></div>
+                <div v-if="taskList!=='detection'"><dt>人工校验</dt><dd><TaskBoardStage :row="row" verification /></dd></div>
+              </template>
+            </dl>
+            <TaskBoardActions v-bind="rowActions(row)" class="board-card-actions" @start="start" @assign="openAssign" @dispatch="openNew" @recheck="startRecheck" @approval="openUploadApproval" />
+          </li>
+        </ul>
+        </div>
+        <footer><span>{{ loading ? '正在读取…' : '共 '+total+' 项' }}</span><el-pagination v-if="total>20" layout="prev, pager, next" :pager-count="5" :page-size="20" :total="total" :current-page="page" @current-change="turn"/></footer>
+      </template>
     </section>
     <TaskDialogs v-if="activeAction" :key="activeAction.action + ':' + activeAction.taskId" :board-request="activeAction" @dismiss="closeAction" />
     <el-dialog v-model="dialog" :title="applicationId ? '确认申请派单' : target ? '改派检测员工' : '派发检测任务'" width="min(620px, 95vw)" destroy-on-close :close-on-click-modal="false" :show-close="!busy" :close-on-press-escape="!busy">
@@ -184,10 +188,12 @@ import {beijingDateTime} from '@/utils/beijingTime'
 import {mutationHeaders} from '@/utils/mutationVersion'
 import {useUserStore} from '@/stores/user'
 const TaskDialogs=defineAsyncComponent(()=>import('./ImageDetection.vue'))
+const RecentUploadRecords=defineAsyncComponent(()=>import('@/components/RecentUploadRecords.vue'))
 const employeeScopes=[{value:true,label:'待我处理'},{value:false,label:'全部任务'}]
 const user=useUserStore(),supervisor=computed(()=>user.role==='SUPERVISOR'),api=captureAccountRequest()
 const router=useRouter(),route=useRoute()
 const uploadScope=computed(()=>route.meta.uploadScope)
+const recentUploads=computed(()=>uploadScope.value==='recent')
 const awaitingDispatch=computed(()=>Boolean(route.meta.awaitingDispatch))
 const applicationId=computed(()=>supervisor.value && awaitingDispatch.value && typeof route.query.application==='string' ? route.query.application : '')
 const reviewingUploads=computed(()=>supervisor.value && awaitingDispatch.value && !applicationId.value && route.query.review==='1')
@@ -233,6 +239,7 @@ function data(response){if(response.data?.code!==200)throw Error(response.data?.
 const message=e=>e.response?.data?.message || e.message || '操作失败，请重试'
 async function load(quiet=false){
   const generation=++read
+  if(recentUploads.value){loading.value=false;return}
   if(!quiet)loading.value=true
   try{
     const params={page:page.value,size:20,keyword:keyword.value,phase:phase.value}

@@ -54,6 +54,11 @@ const routes = [
         meta: { title: '全部上传记录', requiresAuth: true, uploadScope: 'team' }
       },
       {
+        path: 'inspection/uploads/recent', name: 'recentUploadRecords',
+        component: () => import('../views/FolderTaskBoard.vue'),
+        meta: { title: '最近上传', requiresAuth: true, uploadScope: 'recent', parent: '上传记录', parentPath: '/inspection/uploads' }
+      },
+      {
         path: 'inspection/tasks', name: 'folderTaskBoard',
         component: () => import('../views/FolderTaskBoard.vue'),
         meta: { title: '任务总表', requiresAuth: true }

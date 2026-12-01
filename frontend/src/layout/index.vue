@@ -350,6 +350,7 @@ const activeMenu = computed(() => {
     return legacyMap[tab] || '/inspection/workbench'
   }
   if (path === '/detection') return '/inspection/workbench'
+  if (route.name === 'recentUploadRecords') return isSupervisor.value ? '/inspection/uploads/all' : '/inspection/uploads/mine'
   if (path.startsWith('/inspection/')) return path
   if (path.startsWith('/quality/')) return path
   if (path === '/device-records') return '/device-records'
