@@ -116,7 +116,7 @@ def prepare(directory,camera_file):
         if not key.startswith('detection/'):continue
         group='/'.join(key.split('/')[:6])
         if group in legacy_groups:continue
-        matches=[n for n in sorted(retired,key=len,reverse=True) if n in group.split('/')]
+        matches=[n for n in sorted(retired,key=len,reverse=True) if re.search(r'(?<![A-Za-z0-9])'+re.escape(n)+r'(?![A-Za-z0-9])',group)]
         if not matches:continue
         candidate={owners[n] for n in evidence[group] if n in owners}
         primary=next(iter(candidate)) if len(candidate)==1 else None
