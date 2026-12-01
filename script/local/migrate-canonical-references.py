@@ -62,7 +62,7 @@ def prepare(directory,camera_file):
     cameras={old:devices[ident] for ident,old,*rest in read_json(camera_file) if ident in devices}
     if len(cameras)!=len(devices):raise ValueError('Incomplete original device register')
     dbfields=('id task_id task_type version upload_number detection_number verification_number batch_no registered_folder_name '
-              'created_by created_user_id created_identity_name assignee assignee_user_id assignee_identity_name '
+              'collector created_by created_user_id created_identity_name assignee assignee_user_id assignee_identity_name '
               'reviewer reviewer_user_id reviewer_identity_name disposition_operator disposition_identity_name rework_operator '
               'rework_identity_name assigned_by_identity_name assignment_remark review_remark disposition_remark rework_remark '
               'source_oss_prefix result_oss_prefix result_json_oss_key original_image_keys_json preview_image_keys_json '
@@ -99,6 +99,10 @@ def prepare(directory,camera_file):
         tx.lines.append(sql_row('ARCHIVE_CUSTODIAN',task['id'],num,{'employeeNumber':employee,'userId':roster[employee][0],
                        'priorFolder':old,'basis':'existing-assignment' if employee==existing else 'historical-allocation'},'ASSIGNED'))
     ref=References(aliases,cameras,prefixes,bykey)
+    for t in tasks:
+        allocation=allocations.get(t['upload_number'])
+        if allocation and allocation['task']==t['task_id'] and t['created_user_id'] in {1,18,20}:
+            ref.upload_owners[t['task_id']]=(t['created_by'],allocation['employee'])
     inventory=read_json(directory/'oss-inventory.json')
     # The legacy storage layout also contains unregistered image groups. Keep each group
     # together and never turn an unregistered group into a formal detection task.
@@ -180,7 +184,7 @@ def data_changes(tx,ref,tasks,archives,allocations,roster,users,retired):
     byid={t['id']:t for t in tasks}
     fields=('source_oss_prefix result_oss_prefix result_json_oss_key original_image_keys_json preview_image_keys_json '
             'review_annotations_json statistics_json defect_evidence_json assignment_remark review_remark disposition_remark rework_remark '
-            'created_by assignee reviewer disposition_operator rework_operator').split()
+            'collector created_by assignee reviewer disposition_operator rework_operator').split()
     identities=('created_identity_name assignee_identity_name reviewer_identity_name disposition_identity_name rework_identity_name assigned_by_identity_name').split()
     signed=set(fields)|{'batch_no','registered_folder_name'}
     def any_value(value,t,fieldname):

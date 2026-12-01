@@ -351,7 +351,7 @@ public class QualityReportService {
         var bean=new org.springframework.beans.BeanWrapperImpl(copy);
         var allowed=Set.of("version","sourceOssPrefix","resultOssPrefix","resultJsonOssKey","originalImageKeysJson",
                 "previewImageKeysJson","reviewAnnotationsJson","defectEvidenceJson","statisticsJson",
-                "deviceName","reviewRemark","dispositionRemark","batchNo","imageFolderName","createdBy","assignee","reviewer",
+                "deviceName","collector","reviewRemark","dispositionRemark","batchNo","imageFolderName","createdBy","assignee","reviewer",
                 "dispositionOperator","reworkOperator","assignmentRemark","reworkRemark");
         for(var fields=after.fieldNames();fields.hasNext();) {
             String name=fields.next();

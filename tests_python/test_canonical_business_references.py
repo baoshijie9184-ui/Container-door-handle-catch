@@ -23,3 +23,7 @@ def test_numbers_keep_file_members_and_use_their_own_batch():
     group='detection/2026-11-01/东区/inspector.demo/CAM-001/批次'
     refs.legacy_owners[group]=('inspector.demo','DET-007')
     assert refs.path(group+'/Original/a.jpg')==group.replace('inspector.demo','DET-007')+'/Original/a.jpg'
+    refs.directory['inspector.demo']='历史账号-018'
+    refs.upload_owners[task['task_id']]=('inspector.demo','DET-007')
+    assert refs.document({'collector':'原采集人未提供;上传账号 inspector.demo','createdBy':'inspector.demo'},task)=={
+        'collector':'原采集人未提供','createdBy':'DET-007'}

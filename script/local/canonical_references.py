@@ -19,6 +19,7 @@ class References:
         self.tasks=tasks
         self.objects={}
         self.legacy_owners={}
+        self.upload_owners={}
 
     def labels(self,text):
         if not isinstance(text,str):return text
@@ -46,6 +47,13 @@ class References:
             return {k:self.document(v,associated or task,k) for k,v in value.items()}
         if isinstance(value,list):return [self.document(v,task,field) for v in value]
         if not isinstance(value,str):return value
+        if field=='collector':
+            name=re.sub(r'^原采集人未提供[;；]\s*上传账号\s*','',value)
+            if name in self.directory and self.directory[name].startswith('历史账号-'):
+                return '原采集人未提供'
+        if field=='createdBy' and task:
+            original,current=self.upload_owners.get(task['task_id'],(None,None))
+            if value==original:return current
         if field in ('taskId','sessionId','dispatchId','workflowUuid','requestId','previousNumber'):
             return value
         if value.startswith(('CDHC/','detection/')):return self.path(value)
