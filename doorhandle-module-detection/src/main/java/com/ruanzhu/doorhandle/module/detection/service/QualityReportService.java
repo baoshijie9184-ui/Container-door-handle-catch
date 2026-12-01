@@ -184,7 +184,11 @@ public class QualityReportService {
         return exportText(actor,id,null);
     }
     private String exportText(Identity actor,String id,String reason) {
-        actor=current(actor);var row=authorized(actor,id,true);state(row,"APPROVED");integrity(row);
+        actor=current(actor);
+        boolean imported=readableReportId(id)&&!nativeReportId(id);
+        var row=imported?authorized(actor,id,true,true):authorized(actor,id,true);
+        state(row,"APPROVED");
+        if(imported)verifyImportedExport(row);else integrity(row);
         writeAudit(actor,row,"EXPORT",row.status(),reason);
         var shown=display(row);
         var source=shown.source();
@@ -281,15 +285,19 @@ public class QualityReportService {
     }
     // Imported reports retain their published identifiers. Reads still check the owner and source task below.
     static boolean readableReportId(String id) {
-        return id != null && id.length() <= 64 && (id.matches("qr-[a-f0-9-]{36}") ||
+        return id != null && id.length() <= 64 && (nativeReportId(id) ||
                 id.matches("qr-(?:seed[0-9]+|mi-[0-9]+)-[0-9]+|RPT-DET_(?:SUP_[0-9]{8}_[0-9]+|FOLDER_S[0-9]+_ST[0-9]+_CHECKED)"));
     }
 
+    private static boolean nativeReportId(String id){return id!=null&&id.matches("qr-[a-f0-9-]{36}");}
     private Row authorized(Identity actor,String id,boolean lock) {
-        if (!readableReportId(id) || (lock && !id.matches("qr-[a-f0-9-]{36}"))) fail(404,"报告不存在或无访问权限");
+        return authorized(actor,id,lock,false);
+    }
+    private Row authorized(Identity actor,String id,boolean lock,boolean importedExport) {
+        if (!readableReportId(id) || (lock && !importedExport && !nativeReportId(id))) fail(404,"报告不存在或无访问权限");
         var row=reports.get(id,lock);
         if(row==null||(row.ownerUserId()!=actor.userId()&&(!actor.supervisor()||"DRAFT".equals(row.status()))))fail(404,"报告不存在或无访问权限");
-        reportTask(actor,row,lock);return row;
+        reportTask(actor,row,lock&&!importedExport);return row;
     }
     private DetectionTask reportTask(Identity actor,Row row,boolean lock) {
         return task(actor,row.taskId(),lock,row);
@@ -374,6 +382,17 @@ public class QualityReportService {
                 ||number(task.getSuccessfulImages())!=number(task.getTotalImages())||number(task.getProcessedImages())!=number(task.getTotalImages())
                 ||!"REVIEWED".equals(task.getReviewStatus())||Set.of("RECHECK","NEEDS_RECHECK").contains(Objects.toString(task.getReviewConclusion(),""))
                 ||Boolean.TRUE.equals(task.getRecheckRequired())||"REWORK_REQUIRED".equals(task.getFlowStatus()))fail(409,"报告依据尚有未完成检测、复核或复检事项");
+    }
+    /** An imported report is exportable only while every frozen field matches the independently verified archive. */
+    private void verifyImportedExport(Row row){
+        Boolean verified=reports.jdbc().queryForObject("""
+                SELECT EXISTS(SELECT 1 FROM quality_report r JOIN runtime_state a ON a.namespace='REPORT_ARCHIVE_EXPORT'
+                   AND a.owner_id=r.owner_user_id AND a.scope_key=r.report_id AND a.state_code='VERIFIED'
+                   WHERE r.report_id=? AND r.status='APPROVED' AND BINARY (a.payload_json->>'$.rowSha256')=BINARY SHA2(
+                     JSON_ARRAY(r.report_id,r.owner_user_id,r.task_id,r.title,r.narrative,r.source_json,r.source_sha256,
+                                r.snapshot_sha256,r.version,r.status,r.submitted_at,r.decided_at,r.decider_user_id,r.decision_reason),256))
+                """,Boolean.class,row.reportId());
+        if(!Boolean.TRUE.equals(verified))fail(409,"历史报告的已审批快照尚未核验，暂不能导出");
     }
     private void integrity(Row row){if(!Objects.equals(row.snapshotSha256(),snapshotDigest(row)))fail(409,"报告快照校验失败，不能审批或导出");}
     private String sourceDigest(DetectionTask task){return digest(task);}

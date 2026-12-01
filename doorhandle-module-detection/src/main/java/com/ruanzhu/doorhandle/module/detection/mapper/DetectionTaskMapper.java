@@ -32,6 +32,15 @@ public interface DetectionTaskMapper extends BaseMapper<DetectionTask> {
             """)
     int beginFolderRecheck(@Param("taskId") String taskId,@Param("started") java.time.LocalDateTime started);
 
+    @Update("""
+            UPDATE detection_task SET assignee_user_id=#{recipientId},assignee_identity_name=#{recipientName},
+               assigned_by_user_id=#{supervisorId},assigned_by_identity_name=#{supervisorName},updated_at=updated_at
+            WHERE task_id=#{taskId} AND BINARY assignee=BINARY #{recipientName}
+            """)
+    int bindQualityAssignment(@Param("taskId") String taskId,@Param("recipientId") long recipientId,
+            @Param("recipientName") String recipientName,@Param("supervisorId") long supervisorId,
+            @Param("supervisorName") String supervisorName);
+
     @Update("UPDATE detection_task SET claim_candidate_ids=NULL WHERE task_id=#{taskId}")
     int clearClaimCandidates(@Param("taskId") String taskId);
 

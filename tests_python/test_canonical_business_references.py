@@ -27,3 +27,5 @@ def test_numbers_keep_file_members_and_use_their_own_batch():
     refs.upload_owners[task['task_id']]=('inspector.demo','DET-007')
     assert refs.document({'collector':'原采集人未提供;上传账号 inspector.demo','createdBy':'inspector.demo'},task)=={
         'collector':'原采集人未提供','createdBy':'DET-007'}
+    refs.tasks['det_source_24']={'upload_number':'SC-024'}
+    assert refs.report('依据原图批次 det_source_24',task)=='依据原图批次 SC-024'

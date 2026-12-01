@@ -227,7 +227,9 @@ class DetectionTaskQualityTest {
 
         when(fixture.detectionTaskMapper.selectOne(any())).thenReturn(task);
 
+        when(fixture.detectionTaskMapper.bindQualityAssignment("det_assign",2L,"qa-user",1L,"admin")).thenReturn(1);
         DetectionTaskProgressResponse response = fixture.service.assignQualityTask("det_assign", request);
+        verify(fixture.detectionTaskMapper).bindQualityAssignment("det_assign",2L,"qa-user",1L,"admin");
 
         assertEquals("REVIEWING", response.getFlowStatus());
         assertEquals("QC-STATION-01", response.getQualityStation());

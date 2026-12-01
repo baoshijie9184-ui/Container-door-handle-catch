@@ -874,6 +874,8 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         detectionTaskMapper.updateById(task);
         detectionTaskMapper.clearClaimCandidates(taskId);task.setClaimCandidateIds(null);
         if(identities!=null)identities.recordAssignment(task,recipient);
+        else if(detectionTaskMapper.bindQualityAssignment(taskId,recipient.userId(),recipient.username(),operator.userId(),operator.username())!=1)
+            throw new BusinessException(409,"校验责任人登记失败，请刷新任务后重试");
         saveIdentity(task);
         return buildProgressResponse(task, "质检任务已分派");
     }

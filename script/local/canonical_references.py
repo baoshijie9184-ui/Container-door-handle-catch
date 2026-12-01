@@ -74,4 +74,8 @@ class References:
                         (task['registered_folder_name'],task['upload_number'])):
             if old and new and len(old)>3:
                 text=re.sub(r'(?<![A-Za-z0-9])'+re.escape(old)+r'(?![A-Za-z0-9])',lambda _:new,text)
+        def source_number(match):
+            parent=self.tasks.get(match[2])
+            return match[1]+parent['upload_number'] if parent and parent['upload_number'] else match[0]
+        text=re.sub(r'((?:原图批次|原上传批次|上传批次)\s+)([A-Za-z0-9_-]+)',source_number,text)
         return self.labels(text)
