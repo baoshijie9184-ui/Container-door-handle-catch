@@ -1,5 +1,6 @@
 package com.ruanzhu.doorhandle.module.device.controller;
 
+import com.ruanzhu.doorhandle.common.BusinessException;
 import com.ruanzhu.doorhandle.common.Result;
 import com.ruanzhu.doorhandle.module.device.dto.device.DeviceAlertActionRequest;
 import com.ruanzhu.doorhandle.module.device.dto.device.DeviceHeartbeatRequest;
@@ -7,6 +8,8 @@ import com.ruanzhu.doorhandle.module.device.entity.Device;
 import com.ruanzhu.doorhandle.module.device.entity.DeviceCaptureAlert;
 import com.ruanzhu.doorhandle.module.device.entity.Employee;
 import com.ruanzhu.doorhandle.module.device.service.DeviceService;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -88,8 +91,8 @@ public class DeviceController {
     public Result<Device> createDevice(@RequestBody Device device) {
         try {
             return Result.success(deviceService.createDevice(device));
-        } catch (Exception e) {
-            if(mutationProtectionEnabled)throw originalFailure(e);
+        } catch (RuntimeException e) {
+            if (propagateRegistrationFailure(e)) throw e;
             return Result.error("创建设备失败: " + e.getMessage());
         }
     }
@@ -101,9 +104,19 @@ public class DeviceController {
         try {
             return Result.success(deviceService.updateDevice(id, device));
         } catch (RuntimeException e) {
-            if(mutationProtectionEnabled)throw e;
+            if (propagateRegistrationFailure(e)) throw e;
             return Result.error("更新设备失败: " + e.getMessage());
         }
+    }
+
+    private boolean propagateRegistrationFailure(RuntimeException error) {
+        return mutationProtectionEnabled || error instanceof BusinessException business && Integer.valueOf(400).equals(business.getCode());
+    }
+
+    @ExceptionHandler(BusinessException.class)
+    public ResponseEntity<Result<String>> businessError(BusinessException failure) {
+        int code = failure.getCode();
+        return ResponseEntity.status(code).body(Result.error(code, failure.getMessage()));
     }
 
     @DeleteMapping("/devices/{id}")

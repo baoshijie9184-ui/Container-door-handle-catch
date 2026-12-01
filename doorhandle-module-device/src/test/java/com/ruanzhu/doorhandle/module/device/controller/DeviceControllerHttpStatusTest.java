@@ -30,6 +30,16 @@ class DeviceControllerHttpStatusTest {
             put("/api/devices/1").contentType(MediaType.APPLICATION_JSON).content("{}"),delete("/api/devices/1"),delete("/api/devices/1/employee"),
             post("/api/devices/device-one/heartbeat").contentType(MediaType.APPLICATION_JSON).content("{}"));}
     @ParameterizedTest @ValueSource(booleans={true,false})
+    void unsupportedHardwareReportsBadRequestInBothModes(boolean enabled) throws Exception {
+        var http = http(enabled, new BusinessException(400, "只能登记图像采集设备"));
+        for (var write : List.of(post("/api/devices"), put("/api/devices/1"))) {
+            http.perform(write.contentType(MediaType.APPLICATION_JSON).content("{\"deviceType\":\"DETECTION\"}"))
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value(400))
+                    .andExpect(jsonPath("$.message").value("只能登记图像采集设备"));
+        }
+    }
+
+    @ParameterizedTest @ValueSource(booleans={true,false})
     void actualDeviceWriteCatchBlocksPreserveConflictsWhenEnabled(boolean enabled)throws Exception{
         var http=http(enabled,new BusinessException(409,"device version changed"));
         for(var write:writes())http.perform(write).andExpect(status().is(enabled?409:200)).andExpect(jsonPath("$.code").value(enabled?409:500));
