@@ -1,4 +1,4 @@
-import { statusPresentation } from './statusPresentation.js'
+import { statusPresentation, reviewDisplayCode } from './statusPresentation.js'
 import { QUALITY_READY_STATUSES } from './qualityWorkflow.js'
 
 export function modelStep(row) {
@@ -12,7 +12,7 @@ export function modelStep(row) {
 }
 
 export function humanStep(row) {
-  if (['REVIEWED', 'SKIPPED'].includes(row.reviewStatus)) return statusPresentation('review', row.reviewStatus).label
+  if (['REVIEWED', 'SKIPPED'].includes(row.reviewStatus)) return statusPresentation('review', reviewDisplayCode(row.reviewStatus, row.historicalSelfReview)).label
   if (!QUALITY_READY_STATUSES.includes(row.modelStatus)) return '未开始复检'
   return statusPresentation('boardVerification', row.listPhase || 'MODEL_DONE').label
 }

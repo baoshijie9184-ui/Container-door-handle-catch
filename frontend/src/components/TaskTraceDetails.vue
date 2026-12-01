@@ -7,7 +7,7 @@
         <el-table :data="detail.stageHistory" row-key="number" size="small" aria-label="业务环节记录">
           <el-table-column label="编号" width="120"><template #default="{row}"><strong>{{ row.number }}</strong><small v-if="row.historical"> · 历史</small></template></el-table-column>
           <el-table-column label="环节" width="90"><template #default="{row}">{{ {SC:'上传',JC:'检测',JY:'复检'}[row.stage] }}</template></el-table-column>
-          <el-table-column label="结果"><template #default="{row}"><StatusBadge :domain="row.stage==='JY'?'review':'detection'" :code="row.status" /><span v-if="row.stage==='JC'"> · {{ row.result.processedImages ?? '—' }} / {{ row.result.totalImages ?? '—' }} 张</span><StatusBadge v-if="row.stage==='JY'" domain="reviewConclusion" :code="row.result.reviewConclusion" /></template></el-table-column>
+          <el-table-column label="结果"><template #default="{row}"><StatusBadge :domain="row.stage==='JY'?'review':'detection'" :code="row.status" :historical-self-review="row.result.historicalSelfReview" /><span v-if="row.stage==='JC'"> · {{ row.result.processedImages ?? '—' }} / {{ row.result.totalImages ?? '—' }} 张</span><StatusBadge v-if="row.stage==='JY'" domain="reviewConclusion" :code="row.result.reviewConclusion" /></template></el-table-column>
         </el-table>
       </details>
     </section>
@@ -21,7 +21,8 @@
     </section>
     <section aria-label="复检记录">
       <h4><AppIcon name="Search" :size="17" />复检</h4>
-      <dl><div><dt>复检状态</dt><dd><StatusBadge domain="review" :code="detail.reviewStatus" /></dd></div><div><dt>复检结论</dt><dd><StatusBadge domain="reviewConclusion" :code="detail.reviewConclusion" /></dd></div><div><dt>严重等级</dt><dd><StatusBadge domain="severity" :code="detail.severityLevel" /></dd></div><div><dt>已确认缺陷 / 误报数</dt><dd v-if="detail.reviewStatus==='REVIEWED'">{{ qualityReviewCountText(detail.reviewStatus,detail.confirmedDefectCount) }} / {{ qualityReviewCountText(detail.reviewStatus,detail.falsePositiveCount) }}</dd><dd v-else>{{ qualityReviewCountText(detail.reviewStatus) }}</dd></div><div><dt>复检人</dt><dd>{{ detail.reviewer || '未记录' }}</dd></div><div><dt>复检时间</dt><dd>{{ time(detail.reviewedAt) }}</dd></div><div v-if="detail.reviewRemark" class="trace-detail-wide"><dt>复检备注</dt><dd>{{ detail.reviewRemark }}</dd></div></dl>
+      <p v-if="detail.historicalSelfReview">历史签署记录显示，本轮检测和复检由同一人完成。</p>
+      <dl><div><dt>复检状态</dt><dd><StatusBadge domain="review" :code="detail.reviewStatus" :historical-self-review="detail.historicalSelfReview" /></dd></div><div><dt>复检结论</dt><dd><StatusBadge domain="reviewConclusion" :code="detail.reviewConclusion" /></dd></div><div><dt>严重等级</dt><dd><StatusBadge domain="severity" :code="detail.severityLevel" /></dd></div><div><dt>已确认缺陷 / 误报数</dt><dd v-if="detail.reviewStatus==='REVIEWED'">{{ qualityReviewCountText(detail.reviewStatus,detail.confirmedDefectCount) }} / {{ qualityReviewCountText(detail.reviewStatus,detail.falsePositiveCount) }}</dd><dd v-else>{{ qualityReviewCountText(detail.reviewStatus) }}</dd></div><div><dt>复检人</dt><dd>{{ detail.reviewer || '未记录' }}</dd></div><div><dt>复检时间</dt><dd>{{ time(detail.reviewedAt) }}</dd></div><div v-if="detail.reviewRemark" class="trace-detail-wide"><dt>复检备注</dt><dd>{{ detail.reviewRemark }}</dd></div></dl>
     </section>
     <section aria-label="处置与返工记录">
       <h4><AppIcon name="DocumentChecked" :size="17" />处置与返工</h4>

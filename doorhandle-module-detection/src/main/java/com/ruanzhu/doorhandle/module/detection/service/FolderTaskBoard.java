@@ -104,6 +104,7 @@ public class FolderTaskBoard {
         if(!uploadsOnly) where += " AND (t.task_type IS NULL OR NOT ("+UPLOAD_TYPES+" AND t.status IN ('UPLOADING','UPLOADED') AND COALESCE(t.processed_images,0)=0))";
         String otherDetector = "CAST(jc.payload_json->>'$.detectorUserId' AS UNSIGNED) <> :actor";
         String columns = COLUMNS+", CASE WHEN "+otherDetector+" THEN 1 ELSE 0 END AS independentVerifier"+", CASE WHEN "+qualityAssignee+" THEN 1 ELSE 0 END AS qualityMine, "
+                +"CASE WHEN "+TaskStageLedger.HISTORICAL_SELF_REVIEW+" THEN 1 ELSE 0 END AS historicalSelfReview, "
                 +PHASE+" AS phase, "+LIST_PHASE+" AS listPhase";
         String filterPhase = PHASE;
         Set<String> allowedPhases = BOARD_PHASES;
@@ -155,6 +156,7 @@ public class FolderTaskBoard {
         populateStageNames(result.items());
         if("verification".equals(taskList)||"verification".equals(inboxKind))result.items().forEach(row->{if(row.get("verificationNumber")!=null)row.put("taskNumber",row.get("verificationNumber"));});
         for (var row : result.items()) {
+            row.computeIfPresent("historicalSelfReview", (key, flag) -> flag instanceof Number n && n.intValue() == 1);
             var originalKeys = (String)row.remove("recheckOriginalKeys");
             if (row.get("taskNumber") != null) row.put("folder", row.get("taskNumber"));
             if ("RECHECK_REQUIRED".equals(row.get("flow"))) {

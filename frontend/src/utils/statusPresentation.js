@@ -75,6 +75,7 @@ const domains = {
   },
   review: {
     PENDING: entry('待复检', 'warning', 'Clock'), REVIEWING: entry('复检中', 'info', 'Search'),
+    HISTORICAL_SELF_REVIEW: entry('历史同人复检', 'warning', 'Warning'),
     REVIEWED: entry('已复检', 'success', 'CircleCheck'), SKIPPED: entry('已跳过复检', 'info', 'DocumentChecked')
   },
   boardVerification: {
@@ -266,6 +267,10 @@ const domains = {
   }
 }
 const aliases = { '使用中': 'IN_USE', '维护中': 'MAINTENANCE', '离线': 'OFFLINE', '未使用': 'UNUSED', '在岗': 'ACTIVE', '休假': 'ON_LEAVE', '离职': 'RESIGNED' }
+
+export function reviewDisplayCode(code, historicalSelfReview) {
+  return code === 'REVIEWED' && historicalSelfReview === true ? 'HISTORICAL_SELF_REVIEW' : code
+}
 
 export function statusPresentation(domain, code, label) {
   const raw = code == null ? '' : String(code).trim()

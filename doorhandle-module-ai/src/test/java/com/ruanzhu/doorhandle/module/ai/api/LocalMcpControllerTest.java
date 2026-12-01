@@ -16,6 +16,13 @@ class LocalMcpControllerTest {
     final org.springframework.test.web.servlet.MockMvc mvc=MockMvcBuilders.standaloneSetup(new LocalMcpController(service)).build();
     final List<SimpleGrantedAuthority> roles=List.of(new SimpleGrantedAuthority("ROLE_INSPECTOR"));
     final UsernamePasswordAuthenticationToken auth=new UsernamePasswordAuthenticationToken(new TenantPrincipal(1L,"alice","",roles),null,roles);
+    @Test void unavailableStatusReadPreserves503AndDoesNotDiscloseTheException() throws Exception {
+        when(service.view(any())).thenThrow(new IllegalStateException("private detail"));
+        mvc.perform(get("/api/agent/mcp/fetch").principal(auth)).andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.message").value("暂时无法读取 MCP 状态，请刷新重试"));
+        verify(service).view(any());
+        verifyNoMoreInteractions(service);
+    }
     @Test void removalRequiresAuthenticationHeaderExplicitConsentAndMatchingTarget()throws Exception{
         String body="{\"expectedRevision\":2,\"operationId\":\"00000000-0000-0000-0000-000000000001\",\"confirmed\":true}";
         String path="/api/agent/mcp/fetch/registration/remove";

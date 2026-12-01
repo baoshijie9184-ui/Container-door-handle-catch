@@ -27,3 +27,12 @@ test('历史批次已结束但全部图片失败时显示实际图片结果',asy
   assert.equal(modelStep({modelStatus:'COMPLETED',totalImages:1,failedImages:1}),'全部图片检测失败')
   assert.equal(modelStep({modelStatus:'COMPLETED',totalImages:0,failedImages:0}),'检测完成')
 })
+
+test('只有已复检且有历史同人签署证据的记录显示提示', async () => {
+  const { humanStep, canReview } = await importFrontendModule('src','utils','taskBoardStages.js')
+  const row = { reviewStatus:'REVIEWED', modelStatus:'COMPLETED', listPhase:'CHECKED' }
+  assert.equal(humanStep({ ...row, historicalSelfReview:true }), '历史同人复检')
+  assert.equal(humanStep({ ...row, historicalSelfReview:false }), '已复检')
+  assert.equal(humanStep({ ...row, reviewStatus:'PENDING', listPhase:'WAITING_CHECK', historicalSelfReview:true }), '待复检')
+  assert.equal(canReview({ ...row, historicalSelfReview:true }), false)
+})

@@ -40,7 +40,7 @@
           </template>
         </el-table-column>
         <el-table-column label="检测与流转" min-width="165"><template #default="{row}"><div class="trace-record-states"><span>检测 <StatusBadge domain="detection" :code="row.status" /></span><span>流转 <StatusBadge domain="flow" :code="row.flowStatus" /></span></div></template></el-table-column>
-        <el-table-column label="复检" min-width="125"><template #default="{row}"><StatusBadge domain="review" :code="row.reviewStatus" /></template></el-table-column>
+        <el-table-column label="复检" min-width="125"><template #default="{row}"><StatusBadge domain="review" :code="row.reviewStatus" :historical-self-review="row.historicalSelfReview" /></template></el-table-column>
         <el-table-column label="检测缺陷数" width="110"><template #default="{row}">{{ count(row.defectCount) }}</template></el-table-column>
         <el-table-column label="最高等级" min-width="125"><template #default="{row}"><StatusBadge domain="severity" :code="row.maxDefectSeverity" :label="row.maxDefectSeverity ? severityText(row.maxDefectSeverity) : '未记录等级'" /></template></el-table-column>
         <el-table-column label="责任与截止" min-width="180"><template #default="{row}"><div class="trace-record-responsibility"><strong>{{ row.assignee || '未记录责任人' }}</strong><span>{{ row.dueAt ? time(row.dueAt) : '未设置截止时间' }}</span></div></template></el-table-column>

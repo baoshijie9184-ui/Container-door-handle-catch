@@ -47,6 +47,7 @@ public class DetectionTaskResultResponse {
     private String detectionFinishedAt;
     private String errorMessage;
     private String reviewStatus;
+    private boolean historicalSelfReview;
     private String reviewConclusion;
     private String severityLevel;
     private Integer confirmedDefectCount;

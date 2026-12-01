@@ -29,6 +29,35 @@ public class TaskStageLedger {
     }
     public record Stage(String number,String stage,String taskId,String uploadNumber,String detectionNumber,
                         boolean historical,String status,String recordedAt,Map<String,Object> result) {}
+    // A sealed JC keeps its own sign-off even after the task moves to another detection round.
+    // Older imports sometimes recorded the signer's login without the stable account id.
+    static final String HISTORICAL_SELF_REVIEW = """
+            jc.payload_json->>'$.origin' = 'HISTORICAL_EVIDENCE'
+            AND IF(jc.scope_key = t.detection_number, t.review_status, jc.payload_json->>'$.snapshot.reviewStatus') = 'REVIEWED'
+            AND CAST(jc.payload_json->>'$.detectorUserId' AS UNSIGNED) = COALESCE(
+                IF(jc.scope_key = t.detection_number, t.reviewer_user_id, CAST(NULLIF(jc.payload_json->>'$.signedReviewerUserId','null') AS UNSIGNED)),
+                (SELECT u.id FROM users u WHERE BINARY u.username = BINARY IF(jc.scope_key = t.detection_number,
+                     t.reviewer, jc.payload_json->>'$.snapshot.reviewer')))
+            """;
+
+    public Set<String> historicalSelfReviews(Collection<String> detectionNumbers) {
+        if (detectionNumbers.isEmpty()) return Set.of();
+        var params = new org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate(db);
+        return Set.copyOf(params.queryForList("""
+                SELECT jc.scope_key FROM runtime_state jc JOIN detection_task t ON t.id = jc.owner_id
+                WHERE jc.namespace = 'BATCH_STAGE' AND jc.scope_key IN (:numbers) AND
+                """ + HISTORICAL_SELF_REVIEW, Map.of("numbers", detectionNumbers), String.class));
+    }
+
+    public Set<String> historicalSelfReviewNumbers(List<DetectionTask> tasks) {
+        return historicalSelfReviews(tasks.stream().filter(task -> "REVIEWED".equals(task.getReviewStatus()))
+                .map(DetectionTask::getDetectionNumber).filter(Objects::nonNull).distinct().toList());
+    }
+
+    public boolean historicalSelfReview(DetectionTask task) {
+        return "REVIEWED".equals(task.getReviewStatus()) && task.getDetectionNumber() != null
+                && historicalSelfReviews(List.of(task.getDetectionNumber())).contains(task.getDetectionNumber());
+    }
     private ObjectNode snapshotNode(DetectionTask task){
         ObjectNode node=json.valueToTree(task);
         return node.put("uploadNumber",task.getUploadNumber()).put("detectionNumber",task.getDetectionNumber()).put("verificationNumber",task.getVerificationNumber());
@@ -114,8 +143,14 @@ public class TaskStageLedger {
     /** Only a formal new run creates a new JC; delivery retries retain the same JC. */
     public void nextDetection(DetectionTask task){
         capture(task);
-        for(String number:Arrays.asList(task.getDetectionNumber(),task.getVerificationNumber()))if(number!=null)
-            db.update("UPDATE runtime_state SET state_code='SEALED',updated_at=UTC_TIMESTAMP(6) WHERE namespace='BATCH_STAGE' AND owner_id=? AND scope_key=? AND state_code='ACTIVE'",task.getId(),number);
+        db.update("""
+                UPDATE runtime_state s JOIN detection_task t ON t.id=s.owner_id
+                SET s.state_code='SEALED', s.updated_at=UTC_TIMESTAMP(6),
+                    s.payload_json=IF(s.scope_key=t.detection_number AND s.payload_json->>'$.origin'='HISTORICAL_EVIDENCE'
+                        AND t.review_status='REVIEWED' AND t.reviewer_user_id IS NOT NULL,
+                        JSON_SET(s.payload_json,'$.signedReviewerUserId',t.reviewer_user_id), s.payload_json)
+                WHERE s.namespace='BATCH_STAGE' AND s.owner_id=? AND s.scope_key IN (?,?) AND s.state_code='ACTIVE'
+                """, task.getId(), task.getDetectionNumber(), task.getVerificationNumber());
         String batch=task.getDetectionNumber()!=null?task.getDetectionNumber():task.getUploadNumber();
         task.setDetectionNumber(null);task.setVerificationNumber(null);saveNumbers(task);
         if(batch==null)detection(task);else openDetection(task,batch);
@@ -160,7 +195,7 @@ public class TaskStageLedger {
     }
     /** Safe summary only; storage keys, original images and annotations remain behind their existing APIs. */
     public List<Stage> history(DetectionTask task){
-        return db.query("SELECT scope_key,state_code,payload_json,created_at FROM runtime_state WHERE namespace='BATCH_STAGE' AND owner_id=? ORDER BY created_at,scope_key",(row,n)->{
+        var history = db.query("SELECT scope_key,state_code,payload_json,created_at FROM runtime_state WHERE namespace='BATCH_STAGE' AND owner_id=? ORDER BY created_at,scope_key",(row,n)->{
             try{
                 var data=json.readTree(row.getString(3));var snap=data.path("snapshot");var result=new LinkedHashMap<String,Object>();
                 for(String key:List.of("totalImages","processedImages","defectCount","reviewConclusion","reviewStatus","reviewer","reviewedAt","modelVersion","createdBy","assignedAt","assignee","finishedAt","flowStatus"))
@@ -169,5 +204,10 @@ public class TaskStageLedger {
                 return new Stage(row.getString(1),stage,task.getTaskId(),data.path("uploadNumber").asText(null),data.path("detectionNumber").asText(null),"SEALED".equals(row.getString(2)),status,row.getString(4),result);
             }catch(java.io.IOException invalid){throw new IllegalStateException(invalid);}
         },task.getId());
+        var reviews = history.stream().filter(s -> "JY".equals(s.stage()) && "REVIEWED".equals(s.status())
+                && s.detectionNumber() != null).toList();
+        var selfReviews = historicalSelfReviews(reviews.stream().map(Stage::detectionNumber).distinct().toList());
+        reviews.forEach(s -> s.result().put("historicalSelfReview", selfReviews.contains(s.detectionNumber())));
+        return history;
     }
 }

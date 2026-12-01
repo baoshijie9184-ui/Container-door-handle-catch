@@ -66,7 +66,7 @@ public final class RoleAgentCatalog {
                 +"get_task_detail 只有任务缺陷总数，不含六分类分布。工具没有的字段应明确说明未知，不从总数推算类别。";
     }
     public static String taskDetailGuide() {
-        return "单任务的处理状态、缺陷总数、当前复检状态及复检结论已包含在一次 get_task_detail 结果中。"
+        return "单任务的处理状态、缺陷总数、当前复检状态及复检结论已包含在一次 get_task_detail 结果中。historicalSelfReview 为 true 时，说明该历史记录由同一人检测和复检；未标记的记录只能按已有签署证据回答。"
                 +"处理状态和复检状态是不同字段。reviewStatus 为 PENDING 表示待复检或尚未复检，不表示正在复检；处理完成也不等于已经复检、审批通过或业务放行。"
                 +"同一任务同时询问这些字段时，只委派一个具备该工具的专业 Agent 并查询一次，不拆成检测和复检两次委派。"
                 +"仅在用户明确需要历史复检记录列表时才调用 get_my_quality_records/get_quality_records；这些是分页列表工具，没有 taskId 筛选参数，不能为单任务当前复检情况额外读取整个列表。";

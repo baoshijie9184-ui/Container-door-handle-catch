@@ -14,6 +14,7 @@ import java.util.Map;
 @RestController @RequestMapping("/api/agent/mcp/fetch")
 @ConditionalOnProperty(prefix="agentscope.mcp",name="enabled",havingValue="true")
 public class LocalMcpController {
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(LocalMcpController.class);
     private final LocalMcpService service;
     public LocalMcpController(LocalMcpService service){this.service=service;}
     @ModelAttribute public void noCache(jakarta.servlet.http.HttpServletResponse response){response.setHeader("Cache-Control","no-store");}
@@ -37,5 +38,15 @@ public class LocalMcpController {
     @ExceptionHandler(ResponseStatusException.class) public ResponseEntity<?> invalid(ResponseStatusException e){return ResponseEntity.status(e.getStatusCode()).body(Map.of("message",e.getReason()==null?"MCP 请求无效":e.getReason()));}
     @ExceptionHandler({org.springframework.web.bind.MethodArgumentNotValidException.class,org.springframework.http.converter.HttpMessageNotReadableException.class}) public ResponseEntity<?> invalid(){return ResponseEntity.badRequest().body(Map.of("message","请核对安装参数、版本和许可确认项"));}
     @ExceptionHandler({SecurityException.class,org.springframework.security.access.AccessDeniedException.class}) public ResponseEntity<?> denied(){return ResponseEntity.status(403).body(Map.of("message","当前身份不能访问 MCP"));}
-    @ExceptionHandler(RuntimeException.class) public ResponseEntity<?> unavailable(){return ResponseEntity.status(503).body(Map.of("message","MCP 操作结果尚未核实 请刷新后核对"));}
+    @ExceptionHandler(RuntimeException.class)
+    public ResponseEntity<?> unavailable(RuntimeException error, jakarta.servlet.http.HttpServletRequest request) {
+        var location = java.util.Arrays.stream(error.getStackTrace())
+                .filter(frame -> frame.getClassName().startsWith("com.ruanzhu.doorhandle."))
+                .findFirst().map(StackTraceElement::toString).orElse("unknown");
+        // Diagnostics omit the URL, payload, exception message and user data.
+        log.warn("MCP request failed method={} type={} cause={} at={}", request.getMethod(),
+                error.getClass().getSimpleName(), error.getCause() == null ? "-" : error.getCause().getClass().getSimpleName(), location);
+        String message = "GET".equals(request.getMethod()) ? "暂时无法读取 MCP 状态，请刷新重试" : "MCP 操作结果尚未核实 请刷新后核对";
+        return ResponseEntity.status(503).body(Map.of("message", message));
+    }
 }

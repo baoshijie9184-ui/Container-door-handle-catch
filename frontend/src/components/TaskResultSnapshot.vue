@@ -7,7 +7,7 @@
    <dl class="task-result-counts"><div><dt>图片总数</dt><dd>{{ count(result.totalImages) }}</dd></div><div><dt>检测成功图片</dt><dd>{{ count(result.successfulImages) }}</dd></div><div><dt>检测失败图片</dt><dd>{{ count(result.failedImages) }}</dd></div></dl>
    <ModelMaintenanceSummary :summary="result.modelMaintenance" />
    <NoDetectionSummary :result="result" />
-   <dl class="task-result-responsibility"><div><dt>责任人</dt><dd>{{ result.assignee || '未记录' }}</dd></div><div><dt>复检截止</dt><dd>{{ time(result.dueAt) }}</dd></div><div><dt>复检</dt><dd><StatusBadge domain="review" :code="result.reviewStatus" /></dd></div><div><dt>复检结论</dt><dd><StatusBadge domain="reviewConclusion" :code="result.reviewConclusion" /></dd></div></dl>
+   <dl class="task-result-responsibility"><div><dt>责任人</dt><dd>{{ result.assignee || '未记录' }}</dd></div><div><dt>复检截止</dt><dd>{{ time(result.dueAt) }}</dd></div><div><dt>复检</dt><dd><StatusBadge domain="review" :code="result.reviewStatus" :historical-self-review="result.historicalSelfReview" /></dd></div><div><dt>复检结论</dt><dd><StatusBadge domain="reviewConclusion" :code="result.reviewConclusion" /></dd></div></dl>
    <p v-if="result.errorMessage" class="task-result-mismatch">结果记录的异常：{{ result.errorMessage }}</p>
    <EvidenceComparison :task-id="taskId" :maintenance="result.modelMaintenance" :defects="result.defectEvidence" :originals="originals" :annotations="previews" />
    <details class="task-result-disclosure"><summary>任务资料、复检与处置记录</summary><p class="task-result-note">仅展示当前结果已有字段，未返回的模型设置和资料保持未记录。</p><TaskTraceDetails :detail="detail" /></details>

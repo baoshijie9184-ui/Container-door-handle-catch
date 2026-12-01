@@ -56,6 +56,7 @@ public class DetectionTaskTraceResponse {
     private String primaryDefectType;
     private String maxDefectSeverity;
     private String reviewStatus;
+    private boolean historicalSelfReview;
     private String reviewConclusion;
     private String severityLevel;
     private Integer confirmedDefectCount;

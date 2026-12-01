@@ -6,7 +6,7 @@
 <script setup>
 import { computed } from 'vue'
 import AppIcon from './AppIcon.vue'
-import { statusPresentation } from '../utils/statusPresentation'
-const props = defineProps({ domain: { type: String, required: true }, code: [String, Number], label: String })
-const presentation = computed(() => statusPresentation(props.domain, props.code, props.label))
+import { statusPresentation, reviewDisplayCode } from '../utils/statusPresentation'
+const props = defineProps({ domain: { type: String, required: true }, code: [String, Number], label: String, historicalSelfReview: Boolean })
+const presentation = computed(() => statusPresentation(props.domain, props.domain === 'review' ? reviewDisplayCode(props.code, props.historicalSelfReview) : props.code, props.label))
 </script>

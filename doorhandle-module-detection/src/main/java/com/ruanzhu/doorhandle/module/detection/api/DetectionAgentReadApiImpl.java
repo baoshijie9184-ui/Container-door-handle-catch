@@ -13,6 +13,7 @@ import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
 import java.util.Map;
+import java.util.Set;
 
 @Service
 public class DetectionAgentReadApiImpl implements DetectionAgentReadApi {
@@ -39,7 +40,11 @@ public class DetectionAgentReadApiImpl implements DetectionAgentReadApi {
         long total = mapper.selectCount(query);
         query.select(SUMMARY_COLUMNS).orderByDesc("created_at").orderByDesc("id")
                 .last("LIMIT " + size + " OFFSET " + ((page - 1) * size));
-        return new TaskPage(mapper.selectList(query).stream().map(this::view).toList(), total, page, size);
+        var tasks = mapper.selectList(query);
+        Set<String> selfReviews = stages == null ? Set.of() : stages.historicalSelfReviewNumbers(tasks);
+        return new TaskPage(tasks.stream().map(task -> view(task, null,
+                task.getDetectionNumber() != null && "REVIEWED".equals(task.getReviewStatus())
+                        && selfReviews.contains(task.getDetectionNumber()))).toList(), total, page, size);
     }
 
     @Override
@@ -53,7 +58,7 @@ public class DetectionAgentReadApiImpl implements DetectionAgentReadApi {
         DetectionTask task = mapper.selectOne(scope(actor).select(SUMMARY_COLUMNS).eq("task_id",historical==null?taskId:historical.getTaskId()));
         if (task == null) throw new SecurityException("任务不存在或无访问权限");
         if(historical!=null && !java.util.Arrays.asList(task.getUploadNumber(),task.getDetectionNumber(),task.getVerificationNumber()).contains(number))task=historical;
-        return view(task,number);
+        return view(task, number, stages != null && stages.historicalSelfReview(task));
     }
 
     @Override
@@ -78,11 +83,10 @@ public class DetectionAgentReadApiImpl implements DetectionAgentReadApi {
         return query;
     }
 
-    private TaskView view(DetectionTask t) {return view(t,null);}
-    private TaskView view(DetectionTask t,String reference) {
+    private TaskView view(DetectionTask t, String reference, boolean historicalSelfReview) {
         return new TaskView(t.getTaskId(), t.getStatus(), t.getFlowStatus(), t.getDeviceName(),
                 t.getTotalImages(), t.getProcessedImages(), t.getDefectCount(),
-                t.getReviewStatus(), t.getReviewConclusion(), t.getCreatedAt(),reference==null?t.displayNumber():reference,t.getUploadNumber(),t.getDetectionNumber(),t.getVerificationNumber());
+                t.getReviewStatus(), t.getReviewConclusion(), t.getCreatedAt(),reference==null?t.displayNumber():reference,t.getUploadNumber(),t.getDetectionNumber(),t.getVerificationNumber(),historicalSelfReview);
     }
 
     private void checkPage(int page, int size) {

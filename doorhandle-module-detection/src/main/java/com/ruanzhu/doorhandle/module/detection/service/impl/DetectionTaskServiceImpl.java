@@ -527,6 +527,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
                 .toList();
 
         return DetectionTaskResultResponse.builder()
+                .historicalSelfReview(isHistoricalSelfReview(task))
                 .taskId(task.getTaskId())
                 .taskNumber(task.displayNumber())
                 .uploadNumber(task.getUploadNumber()).detectionNumber(task.getDetectionNumber()).verificationNumber(task.getVerificationNumber())
@@ -626,6 +627,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         List<DetectionTraceImage> previewImages = buildTraceImages(readJsonList(task.getPreviewImageKeysJson()));
 
         return DetectionTaskTraceResponse.builder()
+                .historicalSelfReview(isHistoricalSelfReview(task))
                 .collectionNumber(task.getUploadNumber() == null ? null : com.ruanzhu.doorhandle.contracts.agent.TaskNumbers.collectionForUpload(task.getUploadNumber()))
                 .stageHistory(stageLedger==null?List.of():stageLedger.history(task))
                 .taskId(task.getTaskId())
@@ -746,9 +748,9 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         }
 
         detectionTaskMapper.selectPage(taskPage, wrapper);
-        List<DetectionTaskProgressResponse> records = taskPage.getRecords().stream()
-                .map(task -> buildProgressResponse(task, null))
-                .collect(Collectors.toList());
+        var tasks = taskPage.getRecords();
+        var selfReviews = historicalSelfReviewNumbers(tasks);
+        var records = tasks.stream().map(task -> buildProgressResponse(task, null, selfReviews)).toList();
 
         java.util.Map<String, Object> result = new java.util.HashMap<>();
         result.put("records", records);
@@ -769,9 +771,9 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         applyQualityQueueFilter(wrapper, normalizedQueue);
 
         detectionTaskMapper.selectPage(taskPage, wrapper);
-        List<DetectionTaskProgressResponse> records = taskPage.getRecords().stream()
-                .map(task -> buildProgressResponse(task, null))
-                .collect(Collectors.toList());
+        var tasks = taskPage.getRecords();
+        var selfReviews = historicalSelfReviewNumbers(tasks);
+        var records = tasks.stream().map(task -> buildProgressResponse(task, null, selfReviews)).toList();
 
         java.util.Map<String, Object> result = new java.util.HashMap<>();
         result.put("queue", normalizedQueue);
@@ -821,8 +823,9 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         report.put("quality", buildBatchQuality(effective));
         report.put("distribution", buildBatchDistribution(effective));
         report.put("timeRange", buildBatchTimeRange(tasks));
+        var selfReviews = historicalSelfReviewNumbers(snapshot.pageRows().stream().map(DetectionTraceQuery.Row::task).toList());
         report.put("records", snapshot.pageRows().stream().map(row -> {
-            var progress = buildProgressResponse(row.task(), null);
+            var progress = buildProgressResponse(row.task(), null, selfReviews);
             progress.setTraceRole(row.traceRole());
             progress.setSourceTaskId(row.sourceTaskId());
             return progress;
@@ -1366,8 +1369,13 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         return inspection;
     }
 
+    private boolean isHistoricalSelfReview(DetectionTask task) {
+        return stageLedger != null && stageLedger.historicalSelfReview(task);
+    }
+
     private java.util.Map<String, Object> buildReportReviewSection(DetectionTask task) {
         java.util.Map<String, Object> review = new LinkedHashMap<>();
+        review.put("historicalSelfReview", isHistoricalSelfReview(task));
         review.put("reviewStatus", task.getReviewStatus());
         review.put("reviewConclusion", task.getReviewConclusion());
         review.put("severityLevel", task.getSeverityLevel());
@@ -1530,11 +1538,21 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         return ossStorageService.getBucketName();
     }
 
+    private Set<String> historicalSelfReviewNumbers(List<DetectionTask> tasks) {
+        return stageLedger == null ? Set.of() : stageLedger.historicalSelfReviewNumbers(tasks);
+    }
+
     private DetectionTaskProgressResponse buildProgressResponse(DetectionTask task, String messageOverride) {
+        return buildProgressResponse(task, messageOverride, historicalSelfReviewNumbers(List.of(task)));
+    }
+
+    private DetectionTaskProgressResponse buildProgressResponse(DetectionTask task, String messageOverride, Set<String> selfReviews) {
         LocalDateTime updatedAt = task.getUpdatedAt() != null ? task.getUpdatedAt() : task.getCreatedAt();
         String folderName = task.folderNumberOrName();
         var identity=identities==null?null:identities.assignmentIdentity(task.getTaskId());
         return DetectionTaskProgressResponse.builder()
+                .historicalSelfReview("REVIEWED".equals(task.getReviewStatus()) && task.getDetectionNumber() != null
+                        && selfReviews.contains(task.getDetectionNumber()))
                 .taskId(task.getTaskId())
                 .taskNumber(task.displayNumber())
                 .uploadNumber(task.getUploadNumber()).detectionNumber(task.getDetectionNumber()).verificationNumber(task.getVerificationNumber())

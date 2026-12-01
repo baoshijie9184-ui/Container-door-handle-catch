@@ -50,6 +50,7 @@ public class DetectionTaskProgressResponse {
     private String folderName;
     private String errorMessage;
     private String reviewStatus;
+    private boolean historicalSelfReview;
     private String reviewConclusion;
     private String severityLevel;
     private Integer confirmedDefectCount;

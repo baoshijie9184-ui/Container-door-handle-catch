@@ -110,7 +110,38 @@ async function versionAction(item,action){
   }catch(e){if(mounted&&e!=='cancel'&&e!=='close'){await refresh();error.value=e.response?.data?.message||'操作结果尚未核实 请查看最新状态 不会自动重试'}}
   finally{lifecyclePromptOpen=false;if(mounted)busy.value=false}
 }
-async function refresh(){if(!mounted)return;const n=++generation;loading.value=true;error.value='';clearTimeout(timer);try{const result=await request.get('/api/agent/mcp/fetch');if(n!==generation)return;const value=result.data;if(!value||typeof value.name!=='string'||typeof value.status!=='string'||!Number.isSafeInteger(value.revision)||value.revision<0)throw Error('MCP 状态响应不完整');state.value=value;if(state.value.status==='INSTALLING')timer=setTimeout(refresh,4000)}catch(e){if(n===generation){state.value=null;error.value=e.response?.data?.message||'本地 MCP 状态暂不可核对，请核对服务与前后端版本'}}finally{if(n===generation)loading.value=false}}
+async function refresh() {
+  if (!mounted) return
+  const current = ++generation
+  loading.value = true
+  error.value = ''
+  clearTimeout(timer)
+  const read = () => request.get('/api/agent/mcp/fetch')
+  try {
+    let result
+    try {
+      result = await read()
+    } catch (first) {
+      if (first.response?.status !== 503) throw first
+      await new Promise(resolve => setTimeout(resolve, 400))
+      if (current !== generation) return
+      result = await read()
+    }
+    if (current !== generation) return
+    const value = result.data
+    if (!value || typeof value.name !== 'string' || typeof value.status !== 'string'
+        || !Number.isSafeInteger(value.revision) || value.revision < 0) throw Error('MCP 状态响应不完整')
+    state.value = value
+    if (value.status === 'INSTALLING') timer = setTimeout(refresh, 4000)
+  } catch (e) {
+    if (current !== generation) return
+    state.value = null
+    error.value = e.response?.status === 503 ? '暂时无法读取 MCP 状态，请刷新重试'
+      : e.response?.data?.message || '本地 MCP 状态暂不可核对，请核对服务与前后端版本'
+  } finally {
+    if (current === generation) loading.value = false
+  }
+}
 function openInstall(){if(hasPendingExits.value)return;licenseAccepted.value=false;dialogError.value='';requestId=crypto.randomUUID();installOpen.value=true}
 async function install(){if(busy.value||hasPendingExits.value)return;busy.value=true;dialogError.value='';try{state.value=(await request.post('/api/agent/mcp/fetch/install',{expectedRevision:state.value.revision,requestId,licenseAccepted:licenseAccepted.value},{headers})).data;installOpen.value=false;await refresh()}catch(e){dialogError.value=e.response?.data?.message||'安装结果尚未核实 请刷新状态后核对'}finally{busy.value=false}}
 async function probe(){busy.value=true;probeResult.value='';try{const result=await request.post('/api/agent/mcp/fetch/probe',null,{headers,timeout:30000});probeResult.value=result.data.connected?'MCP 握手成功 已发现 fetch 工具':'连接未完成';await refresh()}catch(e){error.value=e.response?.data?.message||'MCP 连接失败'}finally{busy.value=false}}

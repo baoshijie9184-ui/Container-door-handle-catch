@@ -341,6 +341,39 @@ class TaskStageMySqlTest {
   var reserved=new String[1];assertThatThrownBy(()->tx.execute(s->{reserved[0]=sequence.next("JY");throw new IllegalStateException("rollback");})).isInstanceOf(IllegalStateException.class);
   assertThat(Long.parseLong(sequence.next("JY").substring(3))).isGreaterThan(Long.parseLong(reserved[0].substring(3)));
  }
+ @Test void signedHistoricalSelfReviewsUseTheIdentityForThatDetectionRound() {
+  var task = task();
+  ledger.upload(task);
+  ledger.detection(task);
+  String first = task.getDetectionNumber();
+  long detector = db.queryForObject("SELECT id FROM users WHERE username='DET-001'", Long.class);
+  ledger.recordDetector(task, detector);
+  task.setReviewStatus("REVIEWED");
+  task.setReviewer("DET-001");
+  mapper.updateById(task);
+  ledger.verification(task);
+  assertThat(ledger.historicalSelfReview(task)).isFalse();
+
+  db.update("UPDATE runtime_state SET payload_json=JSON_SET(payload_json,'$.origin','HISTORICAL_EVIDENCE') WHERE namespace='BATCH_STAGE' AND owner_id=? AND scope_key=?", task.getId(), first);
+  assertThat(ledger.historicalSelfReview(task)).isTrue();
+  db.update("UPDATE detection_task SET reviewer_user_id=? WHERE id=?", detector + 1, task.getId());
+  assertThat(ledger.historicalSelfReview(task)).isFalse();
+  db.update("UPDATE detection_task SET reviewer_user_id=? WHERE id=?", detector, task.getId());
+  var actor = new AgentActor(1001, "stage-owner", AgentActor.Role.INSPECTOR);
+  var api = new DetectionAgentReadApiImpl(mapper, new DetectionTaskAccessPolicy());
+  ReflectionTestUtils.setField(api, "stages", ledger);
+  assertThat(api.task(actor, first).historicalSelfReview()).isTrue();
+
+  task.setReviewer("historical-login");
+  mapper.updateById(task);
+  ledger.nextDetection(task);
+  assertThat(ledger.historicalSelfReviews(List.of(first, task.getDetectionNumber()))).containsExactly(first);
+  assertThat(api.task(actor, first).historicalSelfReview()).isTrue();
+  assertThat(ledger.history(task)).anySatisfy(stage -> {
+   assertThat(stage.stage()).isEqualTo("JY");
+   assertThat(stage.result()).containsEntry("historicalSelfReview", true);
+  });
+ }
  @Test void historicalBackfillSnapshotsDeserializeAndNoDefaultPendingFlagInventsVerification(){
   var references=db.queryForList("SELECT scope_key FROM runtime_state WHERE namespace='BATCH_STAGE' AND JSON_UNQUOTE(JSON_EXTRACT(payload_json,'$.origin'))='HISTORICAL_EVIDENCE' ORDER BY owner_id LIMIT 1000",String.class);
   assertThat(references).isNotEmpty();for(String number:references)assertThat(ledger.snapshot(number).getTaskId()).isNotBlank();

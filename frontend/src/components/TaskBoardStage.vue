@@ -1,7 +1,7 @@
 <template>
   <div class="task-stage">
     <StatusBadge :domain="badgeDomain"
-      :code="badgeCode" :label="stageLabel">
+      :code="badgeCode" :historical-self-review="verification && row.historicalSelfReview" :label="stageLabel">
       {{ status }}<template v-if="employee">（{{ name }}{{ name && number ? ' · ' : '' }}<span v-if="number" class="stage-employee-number">{{ number }}</span>）</template>
     </StatusBadge>
     <template v-if="!verification">

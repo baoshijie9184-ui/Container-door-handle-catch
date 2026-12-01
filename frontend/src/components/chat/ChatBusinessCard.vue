@@ -87,7 +87,7 @@
             <div class="task-status">
               <StatusBadge domain="detection" :code="task.status" />
               <StatusBadge domain="flow" :code="task.flowStatus" />
-              <StatusBadge domain="review" :code="task.reviewStatus" />
+              <StatusBadge domain="review" :code="task.reviewStatus" :historical-self-review="task.historicalSelfReview" />
             </div>
           </article>
         </div>
@@ -106,7 +106,7 @@
           </div>
           <div class="task-status">
             <StatusBadge domain="flow" :code="task.flowStatus" />
-            <StatusBadge domain="review" :code="task.reviewStatus" />
+            <StatusBadge domain="review" :code="task.reviewStatus" :historical-self-review="task.historicalSelfReview" />
             <StatusBadge domain="qualityDisposition" :code="task.dispositionStatus" />
             <span>缺陷 {{ count(task.defectCount) }}</span>
           </div>
