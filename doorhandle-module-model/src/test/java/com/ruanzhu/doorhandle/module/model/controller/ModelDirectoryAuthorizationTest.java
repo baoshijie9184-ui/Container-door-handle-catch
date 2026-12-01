@@ -32,8 +32,11 @@ class ModelDirectoryAuthorizationTest {
 
     @Configuration
     @EnableMethodSecurity
-    @Import({ModelInfoController.class, ModelController.class})
+    @Import({ModelInfoController.class, ModelController.class, DetectionModelCallController.class})
     static class Config {
+        @Bean com.ruanzhu.doorhandle.module.model.service.DetectionModelCalls calls() {
+            return mock(com.ruanzhu.doorhandle.module.model.service.DetectionModelCalls.class);
+        }
         @Bean ModelInfoService modelInfo() { return mock(ModelInfoService.class); }
         @Bean ModelService models() { return mock(ModelService.class); }
     }
@@ -48,6 +51,21 @@ class ModelDirectoryAuthorizationTest {
     private void login(String role) {
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
                 "account", null, List.of(new SimpleGrantedAuthority(role))));
+    }
+
+    @Test void inspectorsCanReadCallConfigurationsAndOnlySupervisorsCanWriteThem() {
+        var controller = context.getBean(DetectionModelCallController.class);
+        var calls = context.getBean(com.ruanzhu.doorhandle.module.model.service.DetectionModelCalls.class);
+        login("ROLE_INSPECTOR");
+        controller.list();
+        verify(calls).list();
+        var id = java.util.UUID.randomUUID();
+        assertThrows(AccessDeniedException.class, () -> controller.create(null));
+        assertThrows(AccessDeniedException.class, () -> controller.remove(id));
+        verifyNoMoreInteractions(calls);
+        login("ROLE_SUPERVISOR");
+        controller.remove(id);
+        verify(calls).remove(id);
     }
 
     @Test void legacyMetadataWritesRequireSupervisorWithoutAuditInfrastructure() {

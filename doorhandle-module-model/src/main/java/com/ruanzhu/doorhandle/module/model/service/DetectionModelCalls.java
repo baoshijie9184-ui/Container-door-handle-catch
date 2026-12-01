@@ -24,7 +24,7 @@ public class DetectionModelCalls {
     private static final String NAMESPACE = "DETECTION_MODEL_CALL";
     private static final BigDecimal DEFAULT_THRESHOLD = new BigDecimal("0.50");
     private static final String SAVED = """
-        SELECT state_key,scope_key,CAST(current_ref AS SIGNED) AS model_id,
+        SELECT payload_json->>'$.id' AS config_id,scope_key,CAST(current_ref AS SIGNED) AS model_id,
                payload_json->>'$.modelName' AS model_name,payload_json->>'$.version' AS model_version,
                CAST(payload_json->>'$.threshold' AS DECIMAL(5,4)) AS threshold
           FROM runtime_state WHERE namespace=? AND owner_id=0
@@ -69,7 +69,7 @@ public class DetectionModelCalls {
         if(id==null || id.isBlank() || id.length()>48)throw new BusinessException(400,"请选择模型调用配置");
         var models=deployed();
         for(var model:models) if(model.id().equals(id)) return model;
-        var rows=saved(models," AND state_key=?",NAMESPACE,id);
+        var rows=saved(models," AND payload_json->>'$.id'=?",NAMESPACE,id);
         if(rows.isEmpty() || !rows.get(0).available())throw new BusinessException(409,"调用配置或对应模型版本已不可用，请重新选择");
         return rows.get(0);
     }
@@ -101,7 +101,7 @@ public class DetectionModelCalls {
             int modelId=rs.getInt("model_id");
             String version=rs.getString("model_version");
             boolean available=models.stream().anyMatch(m->m.modelId()==modelId && version.equals(m.version()));
-            return new Config(rs.getString("state_key"),rs.getString("scope_key"),modelId,rs.getString("model_name"),
+            return new Config(rs.getString("config_id"),rs.getString("scope_key"),modelId,rs.getString("model_name"),
                     version,rs.getBigDecimal("threshold"),false,available);
         },args);
     }
@@ -124,7 +124,7 @@ public class DetectionModelCalls {
             throw new BusinessException(400,"请选择模型版本，置信度阈值须在 0 至 1 之间，最多四位小数");
         var models=deployed();
         String requestId=identity.requestId();
-        var previous=saved(models," AND actor_user_id=? AND request_id=? FOR UPDATE",NAMESPACE,actor.userId(),requestId);
+        var previous=saved(models," AND payload_json->>'$.creatorId'=? AND payload_json->>'$.requestId'=? FOR UPDATE",NAMESPACE,actor.userId(),requestId);
         if(!previous.isEmpty()) {
             var row=previous.get(0);
             if(row.name().equals(name) && row.modelId()==input.modelId() && row.version().equals(input.version())
@@ -136,10 +136,11 @@ public class DetectionModelCalls {
         String id=UUID.randomUUID().toString();
         try {
             db.update("""
-                INSERT INTO runtime_state(namespace,owner_id,scope_key,state_key,current_ref,actor_user_id,request_id,
+                INSERT INTO runtime_state(namespace,owner_id,scope_key,current_ref,
                                           revision,payload_json,created_at,updated_at)
-                VALUES(?,0,?,?,?,?,?,1,JSON_OBJECT('modelName',?,'version',?,'threshold',CAST(? AS DECIMAL(5,4))),UTC_TIMESTAMP(6),UTC_TIMESTAMP(6))
-                """,NAMESPACE,name,id,String.valueOf(model.modelId()),actor.userId(),requestId,model.modelName(),model.version(),input.threshold());
+                VALUES(?,0,?,?,1,JSON_OBJECT('id',?,'creatorId',?,'requestId',?,'modelName',?,'version',?,
+                      'threshold',CAST(? AS DECIMAL(5,4))),UTC_TIMESTAMP(6),UTC_TIMESTAMP(6))
+                """,NAMESPACE,name,String.valueOf(model.modelId()),id,actor.userId(),requestId,model.modelName(),model.version(),input.threshold());
         } catch(DuplicateKeyException duplicate) {
             throw new BusinessException(409,"配置名称已存在，请使用其他名称");
         }
@@ -150,7 +151,7 @@ public class DetectionModelCalls {
     @Transactional
     public void remove(UUID id) {
         var actor=supervisor();
-        if(db.update("DELETE FROM runtime_state WHERE namespace=? AND owner_id=0 AND state_key=?",NAMESPACE,id.toString())==1)
+        if(db.update("DELETE FROM runtime_state WHERE namespace=? AND owner_id=0 AND payload_json->>'$.id'=?",NAMESPACE,id.toString())==1)
             audit.ifAvailable(sink -> sink.append(new OperationsAuditApi.Event(actor,"ENTERPRISE","DETECTION_MODEL","CALL_CONFIG_REMOVED",
                     id.toString(),identity.requestId(),"APPLIED",2L)));
     }
