@@ -205,8 +205,9 @@ public class AgentModelService implements AutoCloseable {
         if (!id.startsWith("gemini:")) return resolve(id);
         var gemini = connections.getGemini();
         // Mem0 uses Google's OpenAI-compatible extraction endpoint, through the same gateway as chat.
-        String base = effectiveBaseUrl("gemini", URI.create(gemini.getBaseUrl())).replaceAll("/+$", "");
-        return OpenAIChatModel.builder().apiKey(gemini.getApiKey()).baseUrl(base + "/v1beta/openai")
+        String base = effectiveBaseUrl("gemini", URI.create(gemini.getBaseUrl()));
+        return OpenAIChatModel.builder().apiKey(gemini.getApiKey()).baseUrl(base)
+                .endpointPath("/v1beta/openai/chat/completions")
                 .modelName(gemini.getModel()).stream(false).proxy(proxy())
                 .generateOptions(GenerateOptions.builder().executionConfig(execution()).build()).build();
     }
