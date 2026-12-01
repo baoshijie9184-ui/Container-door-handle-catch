@@ -637,14 +637,14 @@ public class FolderTaskBoard {
         workUnitAudit.record(actor, "DETECTION_FOLDER_REASSIGNED", id, id + ":" + request.version(), request.version() + 1L);
     }
     @Transactional
-    public void start(String id,int version) {
+    public void start(String id,int version,String callConfigId,Integer modelId,java.math.BigDecimal threshold) {
         var actor=users.authenticated();
         var jdbc=db.getJdbcTemplate();
         var rows=jdbc.queryForList("SELECT * FROM detection_work_unit WHERE work_unit_id=? AND strategy='OSS_FOLDER' AND assignee_user_id=? FOR UPDATE",id,Long.toString(actor.userId()));
         if(rows.isEmpty())throw new BusinessException(403,"仅受派检测员工可启动模型");
         var unit=rows.get(0);
         if(((Number)unit.get("version")).intValue()!=version)throw new BusinessException(409,"任务已更新，请刷新");
-        detection.dispatchAssignedFolder(id);
+        detection.dispatchAssignedFolder(id,callConfigId,modelId,threshold);
         jdbc.update("UPDATE detection_work_unit SET status='PROCESSING',submitted_at=NOW(),completed_at=NULL,completed_count=0,assigned_user_name=?,version=version+1 WHERE work_unit_id=?",actor.username(),id);
     }
     private static BusinessException bad(String reason){return new BusinessException(400,reason);}

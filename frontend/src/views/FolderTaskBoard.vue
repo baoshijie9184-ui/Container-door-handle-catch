@@ -20,6 +20,8 @@
       <p v-else>{{ applicationError || '正在读取检测申请…' }}</p>
       <router-link to="/home">返回工作台</router-link>
     </div>
+    <DetectionCallFields v-if="!uploadsOnly && rows.some(row=>Number(row.mine) && row.modelStatus==='READY' && row.flow!=='RECHECK_REQUIRED')"
+      v-model="callSelection" fallback="沿用工单的检测参数" :disabled="busy" />
     <section class="board-panel" :aria-label="uploadsOnly ? '上传记录' : '任务列表'">
       <div v-if="uploadsOnly" class="upload-navigation">
         <nav class="upload-scopes" aria-label="上传记录范围">
@@ -171,6 +173,8 @@
   </main>
 </template>
 <script setup>
+import DetectionCallFields from '@/components/DetectionCallFields.vue'
+
 import {computed,defineAsyncComponent,onBeforeUnmount,onMounted,ref,watch} from 'vue'
 import {useRoute,useRouter} from 'vue-router'
 import {ElMessage,ElMessageBox} from 'element-plus'
@@ -227,6 +231,7 @@ const emptyMessage=computed(()=>{
   if(uploadsOnly.value && uploadScope.value==='mine' && !keyword.value && !phase.value)return '你还没有上传记录。'
   return uploadsOnly.value ? '没有符合条件的上传记录。' : '当前筛选下没有任务。'
 })
+const callSelection=ref(null)
 const dialog=ref(false),target=ref(null),recipient=ref({}),busy=ref(false),saveError=ref(''),requestId=ref('')
 const sourceUpload=ref(null)
 const approval=ref(null),approvalDialog=ref(false),approvalReason=ref(''),approvalBusy=ref(false),approvalError=ref('')
@@ -376,7 +381,8 @@ async function start(row){
   busy.value=true
   const origin=route.fullPath
   try {
-    data(await api.post(url+'/'+row.taskId+'/start',null,{params:{version:row.assignmentVersion}}))
+    const {modelId, threshold, callConfigId} = row.modelStatus==='READY' && callSelection.value || {}
+    data(await api.post(url+'/'+row.taskId+'/start',null,{params:{version:row.assignmentVersion,modelId,threshold,callConfigId}}))
     if(route.fullPath!==origin)return
     ElMessage.success('模型检测已提交')
     if(inbox.value)await router.push({path:'/inspection/tasks',query:{inbox:'0',assignedTaskId:row.taskId}})
@@ -422,7 +428,7 @@ watch(listPath,()=>{
   dialog.value=false;approvalDialog.value=false;rows.value=[];total.value=0;error.value='';load()
 },{immediate:true})
 onMounted(()=>{timer=setInterval(()=>{if(!document.hidden&&!dialog.value&&!approvalDialog.value&&!activeAction.value&&!busy.value&&!approvalBusy.value&&!loading.value)load(true)},6000)})
-watch(()=>user.accountContext,()=>{read++;rows.value=[];total.value=0;dialog.value=false;approvalDialog.value=false;approval.value=null})
+watch(()=>user.accountContext,()=>{callSelection.value=null;read++;rows.value=[];total.value=0;dialog.value=false;approvalDialog.value=false;approval.value=null})
 onBeforeUnmount(()=>{clearInterval(timer);read++})
 </script>
 <style scoped>

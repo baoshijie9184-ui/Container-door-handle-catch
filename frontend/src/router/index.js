@@ -197,10 +197,11 @@ const routes = [
         meta: { title: '模型管理', employeeTitle: '检测模型目录', requiresAuth: true, icon: 'Tickets' }
       },
       {
-        path: 'models/upload',
-        name: 'modelUpload',
-        component: () => import('../views/ModelUpload.vue'),
-        meta: { title: '上传模型', requiresAuth: true, supervisorOnly:true, parent: '模型管理', parentPath: '/models' }
+        path: 'models/add',
+        alias: '/models/upload',
+        name: 'modelAdd',
+        component: () => import('../views/ModelAdd.vue'),
+        meta: { title: '添加模型', requiresAuth: true, supervisorOnly:true, parent: '模型管理', parentPath: '/models' }
       },
       {
         path: 'device-records',

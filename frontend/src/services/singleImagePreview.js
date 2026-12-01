@@ -2,13 +2,13 @@ import { captureAccountRequest } from '../api/request'
 
 export const fetchSingleImageModels = () => captureAccountRequest().get('/api/models/single-test-models')
 
-export async function previewSingleImage({ file, modelId, threshold, signal }) {
+export async function previewSingleImage({ file, modelId, threshold, callConfigId, signal }) {
   if (!file?.size || file.size > 10 * 1024 * 1024 || !['image/jpeg', 'image/png'].includes(file.type)) {
     throw new Error('请选择 10 MB 以内的 JPG 或 PNG 图片')
   }
 
   const response = await captureAccountRequest().post('/api/image-detection/preview', file, {
-    params: { modelId, threshold },
+    params: { modelId, threshold, callConfigId },
     headers: { 'Content-Type': file.type },
     timeout: 105000,
     signal

@@ -68,5 +68,10 @@ public class FolderTaskBoardController {
     @PostMapping("/{id}/assign")
     public Result<Void> assign(@PathVariable String id,@RequestBody FolderTaskBoard.Assign request){board.assign(id,request);return Result.success(null);}
     @PostMapping("/{id}/start")
-    public Result<Void> start(@PathVariable String id,@RequestParam @Min(0) int version){board.start(id,version);return Result.success(null);}
+    public Result<Void> start(@PathVariable String id,@RequestParam @Min(0) int version,
+                              @RequestParam(required=false) String callConfigId, @RequestParam(required=false) Integer modelId,
+                              @RequestParam(required=false) java.math.BigDecimal threshold) {
+        board.start(id,version,callConfigId,modelId,threshold);
+        return Result.success(null);
+    }
 }

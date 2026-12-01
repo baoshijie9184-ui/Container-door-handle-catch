@@ -243,7 +243,6 @@ const navGroups = [
     icon: Tickets,
     items: [
       { path: '/models', label: '模型管理', employeeLabel: '检测模型目录', desc: '图像检测模型及其版本' },
-      { path: '/models/upload', label: '上传模型', desc: '导入新模型版本', supervisorOnly: true }
     ]
   },
   {
@@ -352,7 +351,6 @@ const activeMenu = computed(() => {
   if (path === '/device-records') return '/device-records'
   if (path.startsWith('/devices')) return '/devices'
   if (path.startsWith('/employees')) return '/employees'
-  if (path === '/models/upload') return '/models/upload'
   if (path.startsWith('/models')) return '/models'
   return path
 })

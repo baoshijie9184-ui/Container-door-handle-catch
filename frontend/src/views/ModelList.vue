@@ -2,12 +2,18 @@
   <div class="page-shell model-page">
     <PageHero :title="isSupervisor ? '检测模型管理' : '检测模型目录'">
       <template #actions>
-        <el-button :loading="loading" @click="fetchModelList"><AppIcon name="Refresh" :size="16" />刷新已查范围</el-button>
-        <ModelFileJournal />
-        <el-button v-if="isSupervisor" type="primary" :disabled="mutationBusy" @click="handleUpload"><AppIcon name="Upload" :size="16" />上传模型</el-button>
+        <el-button :loading="versions && loading" @click="versions ? fetchModelList() : callCatalog?.load()"><AppIcon name="Refresh" :size="16" />刷新</el-button>
+        <ModelFileJournal v-if="versions && isSupervisor" />
+        <el-button v-if="isSupervisor" type="primary" :disabled="mutationBusy" @click="handleUpload"><AppIcon name="Plus" :size="16" />添加模型</el-button>
       </template>
     </PageHero>
 
+    <el-radio-group v-model="versions" aria-label="模型管理视图">
+      <el-radio-button :value="false">调用配置</el-radio-button>
+      <el-radio-button :value="true">模型版本</el-radio-button>
+    </el-radio-group>
+    <ModelCallCatalog v-if="!versions" ref="callCatalog" :supervisor="isSupervisor" />
+    <template v-else>
     <el-alert v-if="modelChanged" title="模型资料可能已更新 当前编辑草稿与读取版本已保留" type="warning" :closable="false"><el-button text type="primary" @click="rereadModelChanges">核对最新模型</el-button></el-alert>
     <p class="management-scope-note"><AppIcon name="Tickets" :size="16" /><span>仅含图像检测模型。对话模型在 LLM 模型管理中配置。</span></p>
     <section class="toolbar-panel app-panel">
@@ -87,7 +93,7 @@
       <TableReadHint v-if="modelList.length" />
       <el-table :scrollbar-tabindex="0" role="region" aria-label="检测模型记录" row-key="modelId" :data="modelList" v-loading="loading" border style="width: 100%">
         <template #empty>
-          <CollectionEmptyState :loading="loading" :error="listError" :filtered="listLoaded ? Object.keys(appliedFilters).length>0 : !!hasSearch" empty-title="暂无检测模型" :empty-description="isSupervisor?'可使用上方上传入口登记模型，发布后供检测任务选择。':'当前账号可查看已登记模型，需要新增时请联系主管。'" @retry="retryModelList" @reset="resetSearch" />
+          <CollectionEmptyState :loading="loading" :error="listError" :filtered="listLoaded ? Object.keys(appliedFilters).length>0 : !!hasSearch" empty-title="暂无检测模型" :empty-description="isSupervisor?'可调整筛选条件查看其他模型版本。':'当前账号可查看已登记模型，需要新增时请联系主管。'" @retry="retryModelList" @reset="resetSearch" />
         </template>
         <el-table-column label="模型与版本" min-width="190"><template #default="{row}"><div class="model-record-cell"><strong>{{ row.modelName||'模型名称未记录' }}</strong><small>v{{ row.version||'未记录' }} · ID {{ row.modelId }}</small><span v-if="modelDefault(row.isDefault)==='是'" class="model-default-marker"><AppIcon name="CircleCheck" :size="14" />默认模型</span></div></template></el-table-column>
         <el-table-column label="状态" width="132">
@@ -142,6 +148,7 @@
       </div>
     </section>
 
+    </template>
     <el-dialog
       class="model-maintenance-dialog"
       v-model="dialogVisible"
@@ -149,7 +156,7 @@
       width="min(680px,94vw)"
       :close-on-click-modal="!editSubmitting" :close-on-press-escape="!editSubmitting" :show-close="!editSubmitting"
     >
-      <p class="model-list-note">修改版本名称与说明，不替换模型文件。更换文件请使用专用上传页登记新模型。</p>
+      <p class="model-list-note">可更新版本名称与说明。</p>
       <el-alert v-if="editError" :title="editError" :type="editUncertain ? 'warning' : 'error'" :closable="false" />
       <p v-if="editUncertain" class="model-list-note">保存结果尚未核对，请先关闭并刷新列表或详情，当前表单不重复提交。</p>
       <el-form ref="modelFormRef" :model="modelForm" label-position="top" :rules="rules" :disabled="editSubmitting||editUncertain" @submit.prevent="submitForm">
@@ -285,6 +292,7 @@ import ResourceChangeHistory from '../components/ResourceChangeHistory.vue'
 import ResourceMutationSummary from '../components/ResourceMutationSummary.vue'
 import { useLatestChanges } from '../composables/useLatestChanges'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import ModelCallCatalog from '@/components/ModelCallCatalog.vue'
 import ModelFileJournal from '@/components/ModelFileJournal.vue'
 import CollectionEmptyState from '@/components/CollectionEmptyState.vue'
 import DetectionModelDetails from '@/components/DetectionModelDetails.vue'
@@ -314,6 +322,7 @@ const detailLoading = ref(false)
 const detailError = ref('')
 const selectedModelId = ref(null)
 const route = useRoute()
+const versions=ref(!!route.query.modelId), callCatalog=ref(null)
 const router=useRouter()
 let detailGeneration = 0,detailReadVersion=0,operationReadVersion=0
 const operationLogs = ref([])
@@ -388,7 +397,7 @@ const formatDateTime=modelTime
 
 const handleUpload = () => {
   if(!isSupervisor.value)return
-  router.push('/models/upload')
+  router.push('/models/add')
 }
 
 const handleEdit = (row) => {
@@ -633,7 +642,7 @@ watch(detailDrawerVisible, visible => {
   }
 }, { flush: 'sync' })
 watch(() => route.query.modelId, id => {
-  if (validResourceId(id, 'MODELS')) handleViewDetails({ modelId: Number(id) })
+  if (validResourceId(id, 'MODELS')) { versions.value=true; handleViewDetails({ modelId: Number(id) }) }
   else {
     detailDrawerVisible.value = false
     if (id != null) ElMessage.warning('模型编号不合法 请从模型列表重新选择')

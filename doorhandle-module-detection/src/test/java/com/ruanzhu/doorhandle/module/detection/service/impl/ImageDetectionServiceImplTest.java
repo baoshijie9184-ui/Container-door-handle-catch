@@ -252,7 +252,7 @@ class ImageDetectionServiceImplTest {
     void multipartPreviewReturnsImageAndAnnotationWithoutPersistingOrCountingUsage() {
         byte[] content = { 1, 2, 3 };
         var file = servletStyleMultipartFile("imageFile", "original.jpg", content);
-        var result = new SingleImagePreviewService.Preview(7, "门把手", "v1", "Bent", 0.73, 1, null, "YWJj");
+        var result = new SingleImagePreviewService.Preview(7, "门把手", "v1", "Bent", 0.73, 1, null, "YWJj", 0.5);
         when(previewService.detect(any(), eq(3L), eq(7), eq(0.5))).thenReturn(result);
 
         var response = imageDetectionService.detectImage(file, 7);

@@ -32,6 +32,7 @@ public class SingleImageDetectionController {
 
     private final ImageDetectionService imageDetectionService;
     private final SingleImagePreviewService previewService;
+    private final com.ruanzhu.doorhandle.module.model.service.DetectionModelCalls calls;
 
     @PostMapping(value = "/preview", consumes = {MediaType.IMAGE_JPEG_VALUE, MediaType.IMAGE_PNG_VALUE})
     @PreAuthorize("hasAnyRole('SUPERVISOR','INSPECTOR','ADMIN')")
@@ -39,8 +40,11 @@ public class SingleImageDetectionController {
     public ResponseEntity<Result<SingleImagePreviewService.Preview>> preview(
             HttpServletRequest request,
             @RequestParam(required = false) Integer modelId,
-            @RequestParam(defaultValue = "0.5") double threshold) throws IOException {
-        var result = previewService.detect(request.getInputStream(), request.getContentLengthLong(), modelId, threshold);
+            @RequestParam(required = false) java.math.BigDecimal threshold,
+            @RequestParam(required = false) String callConfigId) throws IOException {
+        var call = calls.invocation(callConfigId, modelId, threshold, null, null);
+        var result = previewService.detect(request.getInputStream(), request.getContentLengthLong(),
+                call.modelId(), call.threshold().doubleValue());
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(Result.success(result));
     }
 

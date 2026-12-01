@@ -52,38 +52,8 @@
                         <strong>{{ form.imageFile.name }}</strong>
                       </div>
                       <details class="detection-parameters">
-                        <summary><AppIcon name="Operation" :size="16" /><strong>检测参数</strong><span>{{ form.modelId ? (selectedDetectionModel?.modelName || '模型 #'+form.modelId) : '自动选模型' }} · {{ Math.round(form.threshold * 100) }}%</span><AppIcon name="ArrowDown" :size="14" /></summary>
-                        <div class="detection-settings">
-                          <div>
-                            <el-form-item label="选择模型（可选）">
-                              <el-select
-                                v-model="form.modelId"
-                                aria-describedby="detection-model-choice-note"
-                                aria-label="选择检测模型，不选则由服务端选择" placeholder="不选则由服务端选择"
-                                :loading="modelsLoading" :disabled="loadingSingle"
-                                :no-data-text="modelsError ? '目录读取失败，请重新读取' : modelsLoading || !modelsLoaded ? '正在核对模型目录' : '目录没有返回模型，可由服务端选择'"
-                                clearable
-                              >
-                                <el-option
-                                  v-for="model in modelList"
-                                  :key="model.modelId"
-                                  :value="model.modelId"
-                                  :label="detectionModelOptionLabel(model)"
-                                />
-                              </el-select>
-                            </el-form-item>
-                            <p v-if="modelsError" class="detection-input-note is-warning" role="alert">{{ modelsError }}<button type="button" :disabled="modelsLoading || loadingSingle" @click="fetchModels">重新读取目录</button></p>
-                            <div v-if="form.modelId" class="detection-model-selection"><AppIcon name="Tickets" :size="17" /><div><strong>{{ selectedDetectionModel?.modelName || '所选模型名称尚未核对' }}</strong><span>模型 #{{ form.modelId }} · 版本 {{ selectedDetectionModel?.version || '未记录' }}</span><span v-if="!selectedDetectionModel">本次目录未找到此编号，提交时仍需由服务端核对。</span><span v-else-if="modelsError">以上保留上次读取的目录资料。</span></div></div>
-                            <p id="detection-model-choice-note" class="detection-input-note">{{ form.modelId ? '使用所选模型检测。' : '留空将自动选择模型。' }}</p>
-                          </div>
-                          <div>
-                            <el-form-item label="置信度阈值">
-                              <el-slider v-model="form.threshold" :disabled="loadingSingle" :min="0" :max="1" :step="0.01" :format-tooltip="value=>Math.round(value*100)+'%'" :format-value-text="value=>value.toFixed(2)+'，'+Math.round(value*100)+'%'" aria-label="本次检测置信度阈值，范围 0 至 1" aria-describedby="detection-threshold-note" />
-                              <div class="threshold-text"><span>本次提交阈值</span><output aria-label="当前置信度阈值">{{ form.threshold.toFixed(2) }}<small>（{{ Math.round(form.threshold * 100) }}%）</small></output></div>
-                              <p id="detection-threshold-note" class="detection-input-note">按模型分数筛选，仅对新提交生效。</p>
-                            </el-form-item>
-                          </div>
-                        </div>
+                        <summary><AppIcon name="Operation" :size="16" /><strong>检测参数</strong><span>{{ callSelection?.name || '默认模型' }} · {{ callSelection?.threshold ?? 0.5 }}</span><AppIcon name="ArrowDown" :size="14" /></summary>
+                        <DetectionCallFields v-if="activeTab==='workspace' && singleMode==='single'" v-model="callSelection" :fallback-threshold="0.5" :disabled="loadingSingle" />
                       </details>
                       <el-button
                         type="primary"
@@ -431,7 +401,8 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Download, Refresh, VideoPlay } from '@element-plus/icons-vue'
 import { fetchDetectionTaskTrace } from '../api/detection'
-import { fetchSingleImageModels, previewSingleImage } from '../services/singleImagePreview'
+import DetectionCallFields from '@/components/DetectionCallFields.vue'
+import { previewSingleImage } from '../services/singleImagePreview'
 import { useTaskStore, usePollingStore, CATEGORY_LABELS, CATEGORY_COLORS, CATEGORY_ALIASES } from '../stores/detectionTask'
 import { useSingleImageUploadPreview } from '../composables/useSingleImageUploadPreview'
 import {
@@ -570,9 +541,8 @@ const {
 // ==================== 组件本地状态（UI 相关） ====================
 
 const fileList = ref([])
-const modelList = ref([])
-const modelsLoading = ref(false), modelsLoaded = ref(false), modelsError = ref('')
-let modelReadVersion = 0, singleRunVersion = 0, detectionPageActive = true
+const callSelection = ref(null)
+let singleRunVersion = 0, detectionPageActive = true
 const detectionResult = ref(null)
 const annotatedImageUrl = ref('')
 const loadingSingle = ref(false)
@@ -602,15 +572,12 @@ const tabRouteMap = {
   'batch-trace': '/quality/batch-trace'
 }
 const form = reactive({
-  modelId: null,
-  threshold: 0.5,
+
   imageFile: null
 })
-const selectedDetectionModel = computed(()=>modelList.value.find(model=>model.modelId===form.modelId))
 
 const handleTabChange = async (tabName, { fromRoute = false } = {}) => {
   const startingRoute = route.fullPath
-  if (tabName === 'workspace' && !modelsLoaded.value && !modelsLoading.value) fetchModels()
   if (tabName === 'history' && !historyLoaded.value && !historyLoading.value) fetchHistoryWithFilters(1)
   if (tabName === 'work-order-trace' && !workOrderTraceReport.value && !workOrderTraceLoading.value) {
     if (await ensureDefaultWorkOrderNo()) await loadWorkOrderTraceReport()
@@ -701,12 +668,7 @@ watch(() => JSON.stringify([userStore.identity?.userId || userStore.username || 
   singleRequest = undefined
   loadingSingle.value = false
   handleRemove()
-  form.modelId = null
-  modelReadVersion++
-  modelList.value = []
-  modelsLoading.value = false
-  modelsLoaded.value = false
-  modelsError.value = '账号或权限已变化，请重新读取模型目录'
+  callSelection.value = null
   singleDetectionMessage.value = ''
 }, { flush:'sync' })
 
@@ -721,16 +683,16 @@ const handleSingleDetection = async () => {
   const runVersion = ++singleRunVersion
   const controller = new AbortController()
   singleRequest = controller
-  const file = form.imageFile, modelId = form.modelId, threshold = form.threshold
-  const model = modelList.value.find(row => row.modelId === modelId)
-  singleSubmission.value = {fileName:file.name,threshold,modelLabel:modelId ? `${model?.modelName || '模型'} · #${modelId}${model?.version ? ' · '+model.version : ''}` : '自动选择模型'}
+  const file = form.imageFile
+  const {modelId, threshold = 0.5, callConfigId, name} = callSelection.value || {}
+  singleSubmission.value = {fileName:file.name, threshold, modelLabel:name || '默认模型'}
   detectionResult.value = null
   annotatedImageUrl.value = ''
   singleDetectionStage.value = 'DETECTING'
   singleDetectionMessage.value = '正在处理图片'
 
   try {
-    const result = await previewSingleImage({ file, modelId, threshold, signal: controller.signal })
+    const result = await previewSingleImage({ file, modelId, threshold, callConfigId, signal: controller.signal })
     if (!detectionPageActive || runVersion !== singleRunVersion) return
     detectionResult.value = result
     annotatedImageUrl.value = result.annotatedImagePath
@@ -776,26 +738,6 @@ const getCategoryText = (category) => {
   const normalized = normalizeCategory(category)
   return CATEGORY_LABELS[normalized] || normalized || category || '未知'
 }
-
-const fetchModels = async () => {
-  if (!detectionPageActive || modelsLoading.value) return
-  const readVersion = ++modelReadVersion
-  modelsLoading.value = true
-  modelsError.value = ''
-  try {
-    const response = await fetchSingleImageModels()
-    if (!detectionPageActive || readVersion !== modelReadVersion) return
-    const rows = response.data?.data
-    if (response.data?.code !== 200 || !Array.isArray(rows) || rows.some(row => !Number.isSafeInteger(row?.modelId) || row.modelId < 1)) throw new Error('模型目录返回内容不完整')
-    modelList.value = rows
-    modelsLoaded.value = true
-  } catch (error) {
-    if (!detectionPageActive || readVersion !== modelReadVersion) return
-    if ([401,403].includes(error.response?.status)) { modelList.value = []; modelsLoaded.value = false }
-    modelsError.value = '模型目录暂不可读取；留空可自动选择模型。'
-  } finally { if (detectionPageActive && readVersion === modelReadVersion) modelsLoading.value = false }
-}
-const detectionModelOptionLabel = model => `${model.modelName || '未命名模型'}${model.version ? ' · '+model.version : ''} · #${model.modelId}`
 
 // ==================== 生命周期 ====================
 
@@ -936,10 +878,7 @@ onMounted(async () => {
     activeTab.value = 'history'
   }
 
-  if (activeTab.value === 'workspace') {
-    fetchModels()
-    return
-  }
+  if (activeTab.value === 'workspace') return
   await restoreFromSession()
   if (activeTab.value === 'history') readHistoryFromRoute(route.query.keyword, route.query.completedResults === '1', true)
 
@@ -976,7 +915,6 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   detectionPageActive = false
-  modelReadVersion++
   singleRunVersion++
   singleRequest?.abort()
   traceGeneration++

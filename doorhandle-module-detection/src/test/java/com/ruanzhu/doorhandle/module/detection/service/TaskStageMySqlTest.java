@@ -60,6 +60,32 @@ class TaskStageMySqlTest {
  }
  @AfterAll static void close(){if(context!=null)context.close();}
  private DetectionTask task(){var t=new DetectionTask();t.setTaskId("stage_"+UUID.randomUUID().toString().replace("-",""));t.setTaskType("BATCH");t.setStatus("UPLOADED");t.setCreatedBy("stage-owner");t.setTotalImages(2);t.setProcessedImages(0);t.setCreatedAt(LocalDateTime.now());t.setUpdatedAt(t.getCreatedAt());mapper.insert(t);return t;}
+ @Test void savedModelCallsPinPublishedVersionAndInferenceThreshold() {
+  var actors=mock(BusinessUserDirectory.class);
+  var actor=new BusinessUserDirectory.Identity(19L,"SUP-001",true);
+  when(actors.authenticated()).thenReturn(actor);
+  when(actors.lockCurrent(19L,"SUP-001")).thenReturn(actor);
+  var identity=new com.ruanzhu.doorhandle.module.model.service.ModelMutationIdentity(actors);
+  var calls=new com.ruanzhu.doorhandle.module.model.service.DetectionModelCalls(
+      db,actors,identity,context.getBeanProvider(OperationsAuditApi.class),930731,null);
+  tx.executeWithoutResult(status -> {
+   db.update("INSERT INTO model_management(model_id,model_name,model_path,version,status) VALUES(930731,'Capture engine','registered.pth','v1','PUBLISHED')");
+   var threshold=new java.math.BigDecimal("0.7315");
+   var input=new com.ruanzhu.doorhandle.module.model.service.DetectionModelCalls.Input("细部复核",930731,"v1",threshold);
+   var config=calls.create(input);
+   assertThat(calls.list()).contains(config);
+   var call=calls.invocation(config.id(),930731,threshold,null,null);
+   assertThat(call.modelId()).isEqualTo(930731);
+   assertThat(call.threshold()).isEqualByComparingTo(threshold);
+   assertThatThrownBy(()->calls.invocation(config.id(),930731,java.math.BigDecimal.ZERO,null,null)).hasMessageContaining("不一致");
+   assertThatThrownBy(()->calls.create(input)).hasMessageContaining("名称已存在");
+   db.update("UPDATE model_management SET version='v2' WHERE model_id=930731");
+   assertThatThrownBy(()->calls.resolve(config.id())).hasMessageContaining("不可用");
+   calls.remove(UUID.fromString(config.id()));
+   assertThat(calls.list()).noneMatch(c->c.id().equals(config.id()));
+   status.setRollbackOnly();
+  });
+ }
  @Test void collectionOrdersAndConfirmedUploadsShareOneSuffix() throws Exception {
   var people = mock(EmployeeMapper.class);
   var devices = mock(DeviceMapper.class);

@@ -212,10 +212,25 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
 
     /** The board has locked the assignment and verified the employee before calling this method. */
     public void dispatchAssignedFolder(String taskId) {
+        dispatchAssignedFolder(taskId, null, null, null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.ruanzhu.doorhandle.module.model.service.DetectionModelCalls modelCalls;
+
+    public void dispatchAssignedFolder(String taskId, String callConfigId, Integer modelId, BigDecimal threshold) {
         var task = getTaskForSystemLocked(taskId);
         if (!"OSS_FOLDER".equals(task.getTaskType()) || !Set.of("READY","FAILED").contains(task.getStatus()))
             throw new BusinessException(409, "任务已启动，请刷新进度");
         if (DetectionQualityWorkflow.recheckRequired(task))throw new BusinessException(409, "请由校验责任人或主管从待跟进入口启动复检");
+        var call = modelCalls.invocation(callConfigId, modelId, threshold, task.getModelId(), task.getThreshold());
+        if ("FAILED".equals(task.getStatus()) && (!java.util.Objects.equals(task.getModelId(), call.modelId())
+                || !java.util.Objects.equals(task.getModelVersion(), call.version())
+                || task.getThreshold() == null || task.getThreshold().compareTo(call.threshold()) != 0))
+            throw new BusinessException(409, "重试需要沿用原检测参数");
+        task.setModelId(call.modelId());
+        task.setModelVersion(call.version());
+        task.setThreshold(call.threshold());
         if ("FAILED".equals(task.getStatus())) {
             retryPreparedTask(task,null,null);
             return;

@@ -39,7 +39,7 @@ public class SingleImagePreviewService {
     }
 
     public record Preview(int modelId, String modelName, String version, String category, Double confidence,
-                          int targetCount, ModelMaintenance modelMaintenance, String annotationBase64) {}
+                          int targetCount, ModelMaintenance modelMaintenance, String annotationBase64, double threshold) {}
 
     private record WorkerResult(int modelId, String category, Double confidence, int targetCount,
                                 Map<String, Integer> classCounts, String annotationBase64) {}
@@ -71,7 +71,7 @@ public class SingleImagePreviewService {
             if (result.modelId() != model.id() || result.classCounts() == null || result.annotationBase64() == null
                     || result.annotationBase64().isBlank()) throw unavailable();
             return new Preview(model.id(), model.name(), model.version(), result.category(), result.confidence(),
-                result.targetCount(), ModelMaintenance.from(Map.of("classCounts", result.classCounts())), result.annotationBase64());
+                result.targetCount(), ModelMaintenance.from(Map.of("classCounts", result.classCounts())), result.annotationBase64(), threshold);
         } catch (InterruptedException error) {
             Thread.currentThread().interrupt();
             throw unavailable();

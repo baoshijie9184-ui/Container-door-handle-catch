@@ -167,6 +167,29 @@ class DetectionTaskQualityTest {
     }
 
     @Test
+    void folderDispatchPersistsTheSelectedRuntimeAndSendsItsThresholdToTheWorker() {
+        var calls = org.mockito.Mockito.mock(com.ruanzhu.doorhandle.module.model.service.DetectionModelCalls.class);
+        org.springframework.test.util.ReflectionTestUtils.setField(fixture.service, "modelCalls", calls);
+        var threshold = new java.math.BigDecimal("0.7315");
+        var task = new DetectionTask();
+        task.setTaskId("det_folder_model_call");
+        task.setTaskType("OSS_FOLDER");
+        task.setStatus("READY");
+        task.setModelId(106);
+        task.setThreshold(new java.math.BigDecimal("0.5"));
+        task.setOriginalImageKeysJson("[\"original/images/one.jpg\"]");
+        when(fixture.detectionTaskMapper.selectOne(any())).thenReturn(task);
+        when(calls.invocation("chosen",107,threshold,106,task.getThreshold())).thenReturn(
+                new com.ruanzhu.doorhandle.module.model.service.DetectionModelCalls.Invocation(107, "v5-wacga-s3", threshold));
+        fixture.service.dispatchAssignedFolder(task.getTaskId(), "chosen", 107, threshold);
+        verify(fixture.detectionTaskMapper).updateById(task);
+        var queued = fixture.service.buildCreatedEvent(task);
+        assertEquals(107,queued.getModelId());
+        assertEquals(threshold,queued.getThreshold());
+        assertEquals("v5-wacga-s3",task.getModelVersion());
+    }
+
+    @Test
     void assignedReviewerCanRestartAFolderRecheckWithoutLeavingTheOrdinaryRetryPathOpen() {
         var auth=new org.springframework.security.authentication.UsernamePasswordAuthenticationToken("reviewer",null,
                 List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_INSPECTOR")));
