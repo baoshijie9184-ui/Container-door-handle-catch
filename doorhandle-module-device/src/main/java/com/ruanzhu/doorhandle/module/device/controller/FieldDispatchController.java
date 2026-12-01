@@ -31,6 +31,12 @@ public class FieldDispatchController {
         this.service = service;
     }
 
+    @GetMapping("/handoffs")
+    @PreAuthorize("hasAnyRole('SUPERVISOR','INSPECTOR')")
+    public ResponseEntity<Result<List<Map<String,Object>>>> handoffs() {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(Result.success(service.handoffs()));
+    }
+
     @GetMapping("/assignees")
     @PreAuthorize("hasAnyRole('SUPERVISOR','ADMIN')")
     @Operation(summary = "按职责查询在岗可派发员工（支持工号、姓名、部门检索）")

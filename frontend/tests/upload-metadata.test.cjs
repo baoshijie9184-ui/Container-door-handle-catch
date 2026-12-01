@@ -29,3 +29,11 @@ test('rejects invalid dates, unknown keys and image references outside the chose
   assert.throws(()=>parse({images:[{path:'门左/a.jpg'},{path:'门左/a.jpg'}]}), /重复/)
   assert.throws(()=>parse({images:[{path:'门左/a.jpg',attributes:{位置:{latitude:10}}}]}), /文本/)
 })
+
+test('links the collection order to the actual upload batch in metadata', async () => {
+  const {parseUploadMetadata} = await importFrontendModule('src', 'utils', 'uploadMetadata.js')
+  const parse = (collectionNumber, uploadNumber) => parseUploadMetadata(JSON.stringify({collectionNumber, uploadNumber}),files,'批次')
+  assert.equal(parse('cj-161', 'SC-161').collectionNumber, 'CJ-161')
+  assert.throws(() => parse('CJ-161', 'SC-296'), /不对应/)
+  assert.throws(() => parse('JC-161', 'SC-161'), /格式无效/)
+})

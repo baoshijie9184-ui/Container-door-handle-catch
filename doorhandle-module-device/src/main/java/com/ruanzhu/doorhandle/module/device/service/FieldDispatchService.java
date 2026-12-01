@@ -4,6 +4,8 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ruanzhu.doorhandle.common.BusinessException;
 import com.ruanzhu.doorhandle.contracts.agent.AgentActor;
+import com.ruanzhu.doorhandle.contracts.agent.TaskNumbers;
+import com.ruanzhu.doorhandle.framework.sequence.TaskNumberSequence;
 import com.ruanzhu.doorhandle.contracts.agent.OperationsAuditApi;
 import com.ruanzhu.doorhandle.contracts.security.BusinessUserDirectory;
 import com.ruanzhu.doorhandle.module.device.entity.Device;
@@ -46,6 +48,8 @@ public class FieldDispatchService {
     private static final TypeReference<LinkedHashMap<String, Object>> MAP_TYPE = new TypeReference<>() {};
 
     private final JdbcTemplate jdbc;
+    private final TaskNumberSequence numbers;
+    private final CollectionDispatchUploads collectionUploads;
     private final EmployeeMapper employeeMapper;
     private final DeviceMapper deviceMapper;
     private final BusinessUserDirectory businessUsers;
@@ -57,7 +61,11 @@ public class FieldDispatchService {
                                 DeviceMapper deviceMapper,
                                 BusinessUserDirectory businessUsers,
                                 ObjectProvider<OperationsAuditApi> operationsAudit,
-                                ObjectMapper objectMapper) {
+                                ObjectMapper objectMapper,
+                                TaskNumberSequence numbers,
+                                CollectionDispatchUploads collectionUploads) {
+        this.numbers = numbers;
+        this.collectionUploads = collectionUploads;
         this.jdbc = jdbc;
         this.employeeMapper = employeeMapper;
         this.deviceMapper = deviceMapper;
@@ -86,6 +94,13 @@ public class FieldDispatchService {
         public StatusUpdateRequest(String status, String note) {
             this(status, note, null);
         }
+    }
+
+    @Transactional
+    public List<Map<String, Object>> handoffs() {
+        var actor = businessUsers.authenticated();
+        if (!actor.supervisor()) businessUsers.lockDetectionEmployee(actor.userId(), actor.username());
+        return collectionUploads.awaitingUpload();
     }
 
     public List<AssigneeOption> searchAssignees(String rawTaskType, String keyword) {
@@ -151,6 +166,7 @@ public class FieldDispatchService {
         ), params.toArray());
     }
 
+    @Transactional(readOnly = true, isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
     public Map<String, Object> listTasks(String rawTaskType, String rawStatus, String keyword) {
         requireSupervisor();
         String taskType = normalizeTaskType(rawTaskType);
@@ -162,18 +178,28 @@ public class FieldDispatchService {
 
         var rows = jdbc.queryForList(
                 "SELECT scope_key, owner_id, revision, state_code, payload_json, created_at, updated_at "
-                        + "FROM runtime_state WHERE namespace = ? ORDER BY created_at DESC, scope_key DESC",
-                NAMESPACE);
+                        + "FROM runtime_state WHERE namespace = ? AND payload_json->>'$.taskType'= ? ORDER BY created_at DESC, scope_key DESC",
+                NAMESPACE, taskType);
 
-        List<Map<String, Object>> filtered = new ArrayList<>();
-        int total = 0, assigned = 0, inProgress = 0, completed = 0, cancelled = 0;
-
+        boolean collection = "COLLECTION".equals(taskType);
+        Map<String, Map<String, Object>> uploads = collection ? collectionUploads.records() : new LinkedHashMap<>();
+        int uploaded = (int) uploads.values().stream().filter(item -> item.get("uploadNumber") != null).count();
+        List<Map<String, Object>> items = new ArrayList<>();
         for (var row : rows) {
             Map<String, Object> item = parsePayload(row);
-            item.put("captureNumber", item.get("deviceCode"));
-            if (!taskType.equals(String.valueOf(item.getOrDefault("taskType", "")))) {
-                continue;
+            var batch = uploads.remove(String.valueOf(item.get("dispatchId")));
+            if (batch != null) {
+                item.put("uploadNumber", batch.get("uploadNumber"));
+                item.put("imageCount", batch.get("imageCount"));
+                item.put("uploadStarted", true);
             }
+            items.add(item);
+        }
+        items.addAll(uploads.values());
+        List<Map<String, Object>> filtered = new ArrayList<>();
+        int total = 0, assigned = 0, inProgress = 0, completed = 0, cancelled = 0;
+        for (var item : items) {
+            item.put("captureNumber", item.get("deviceCode"));
             String state = String.valueOf(item.getOrDefault("status", "ASSIGNED"));
             total++;
             switch (state) {
@@ -196,6 +222,7 @@ public class FieldDispatchService {
 
         Map<String, Object> summary = new LinkedHashMap<>();
         summary.put("total", total);
+        if (collection) summary.put("uploaded", uploaded);
         summary.put("assigned", assigned);
         summary.put("inProgress", inProgress);
         summary.put("completed", completed);
@@ -281,9 +308,10 @@ public class FieldDispatchService {
             throw new BusinessException(400, "所选图像采集设备当前处于不可用状态（" + device.getStatus() + "），请先完成设备维修或改派其他可用采集设备");
         }
 
-        String prefix = "COLLECTION".equals(taskType) ? "COL" : "MNT";
-        String dispatchId = prefix + "-" + ID_DATE.format(Instant.now()) + "-"
-                + UUID.randomUUID().toString().replace("-", "").substring(0, 6).toUpperCase(Locale.ROOT);
+        String dispatchId = "COLLECTION".equals(taskType)
+                ? TaskNumbers.collectionForUpload(numbers.next("SC"))
+                : "MNT-" + ID_DATE.format(Instant.now()) + "-"
+                        + UUID.randomUUID().toString().replace("-", "").substring(0, 6).toUpperCase(Locale.ROOT);
         String nowIso = Instant.now().toString();
         String requestId = "field-dispatch-" + UUID.randomUUID();
 
@@ -370,6 +398,9 @@ public class FieldDispatchService {
         long ownerId = ((Number) row.get("owner_id")).longValue();
         long nextRevision = currentRevision + 1L;
         Map<String, Object> payload = parsePayload(row);
+        if ("CANCELLED".equals(targetStatus) && "COLLECTION".equals(payload.get("taskType"))
+                && collectionUploads.registered(TaskNumbers.uploadForCollection(trimmedId)))
+            throw new BusinessException(409, "此派单已有上传批次，请在原批次中继续上传");
         String nowIso = Instant.now().toString();
         payload.put("status", targetStatus);
         payload.put("revision", nextRevision);
@@ -449,7 +480,7 @@ public class FieldDispatchService {
     }
 
     private static boolean matchesKeyword(Map<String, Object> item, String term) {
-        for (String key : List.of("dispatchId", "title", "employeeNumber", "employeeName", "department",
+        for (String key : List.of("dispatchId", "uploadNumber", "title", "employeeNumber", "employeeName", "department",
                 "deviceCode", "modelName", "portLocation", "faultSummary", "remarks")) {
             Object val = item.get(key);
             if (val != null && String.valueOf(val).toLowerCase(Locale.ROOT).contains(term)) {

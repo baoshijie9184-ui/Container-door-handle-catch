@@ -1,5 +1,7 @@
 package com.ruanzhu.doorhandle.module.detection.service;
 
+import com.ruanzhu.doorhandle.framework.sequence.TaskNumberSequence;
+import com.ruanzhu.doorhandle.module.device.service.CollectionDispatchUploads;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.ruanzhu.doorhandle.common.BusinessException;
@@ -18,7 +20,13 @@ public class TaskStageLedger {
     private final JdbcTemplate db;
     private final ObjectMapper json;
     private final TaskNumberSequence sequence;
-    public TaskStageLedger(JdbcTemplate db,ObjectMapper json,TaskNumberSequence sequence){this.db=db;this.json=json;this.sequence=sequence;}
+    private final CollectionDispatchUploads collectionUploads;
+    public TaskStageLedger(JdbcTemplate db, ObjectMapper json, TaskNumberSequence sequence, CollectionDispatchUploads collectionUploads) {
+        this.db = db;
+        this.json = json;
+        this.sequence = sequence;
+        this.collectionUploads = collectionUploads;
+    }
     public record Stage(String number,String stage,String taskId,String uploadNumber,String detectionNumber,
                         boolean historical,String status,String recordedAt,Map<String,Object> result) {}
     private ObjectNode snapshotNode(DetectionTask task){
@@ -28,12 +36,22 @@ public class TaskStageLedger {
     private String open(DetectionTask task,String prefix,String parent,String number){
         ObjectNode data=json.createObjectNode().put("schemaVersion",1).put("stage",prefix).put("taskId",task.getTaskId())
                 .put("uploadNumber",task.getUploadNumber()).put("detectionNumber",task.getDetectionNumber()).put("origin","BUSINESS_OPERATION");
+        if ("SC".equals(prefix)) data.put("collectionNumber", TaskNumbers.collectionForUpload(number));
         data.set("snapshot",snapshotNode(task));
         db.update("INSERT INTO runtime_state(namespace,owner_id,scope_key,current_ref,state_code,payload_json,created_at,updated_at) VALUES('BATCH_STAGE',?,?,?,'ACTIVE',?,UTC_TIMESTAMP(6),UTC_TIMESTAMP(6))",task.getId(),number,parent,data.toString());
         return number;
     }
     /** A web upload or durable Agent transfer needs its final object key before the task row exists. */
+    public String reserveForCollection(String taskId, String collectionNumber, String collector, String device) {
+        String assigned = collectionUploads.claim(collectionNumber, collector, device);
+        return reserveUpload(taskId, assigned);
+    }
+
     public String reserveUpload(String taskId) {
+        return reserveUpload(taskId, null);
+    }
+
+    private String reserveUpload(String taskId, String assigned) {
         if (taskId == null || taskId.isBlank()) throw new IllegalArgumentException("缺少上传任务标识");
         db.update("""
                 INSERT INTO runtime_state(namespace,owner_id,scope_key,created_at,updated_at)
@@ -45,10 +63,12 @@ public class TaskStageLedger {
                     AND owner_id=0 AND scope_key=? FOR UPDATE
                 """,String.class,taskId);
         if (number==null) {
-            number=sequence.next("SC");
+            number=assigned == null ? sequence.next("SC") : assigned;
             db.update("UPDATE runtime_state SET current_ref=? WHERE namespace='OSS_UPLOAD_RESERVATION' AND owner_id=0 AND scope_key=?",
                     number,taskId);
         }
+        if (assigned != null && !assigned.equals(number))
+            throw new BusinessException(409, "上传批次已关联其他采集派单");
         return number;
     }
 
@@ -57,6 +77,11 @@ public class TaskStageLedger {
         task.setUploadNumber(open(task,"SC",null,reserveUpload(task.getTaskId())));saveNumbers(task);capture(task);
         db.update("DELETE FROM runtime_state WHERE namespace='OSS_UPLOAD_RESERVATION' AND owner_id=0 AND scope_key=? AND current_ref=?",
                 task.getTaskId(),task.getUploadNumber());
+        if (!"UPLOADING".equals(task.getStatus())) confirmCollectionUpload(task);
+    }
+
+    public void confirmCollectionUpload(DetectionTask task) {
+        collectionUploads.complete(task.getId(), task.getUploadNumber());
     }
     public void detection(DetectionTask task){
         if(task.getDetectionNumber()!=null)return;

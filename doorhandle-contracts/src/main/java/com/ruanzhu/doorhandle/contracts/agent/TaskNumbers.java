@@ -23,6 +23,19 @@ public final class TaskNumbers {
             return round==null?simple:stage+"-R"+round+simple.substring(2);
         } catch (IllegalArgumentException invalid) {return null;}
     }
+    public static String collectionForUpload(String upload) {
+        String normalized = normalize(upload);
+        if (normalized == null || !normalized.startsWith("SC-"))
+            throw new IllegalArgumentException("Invalid upload number");
+        return "CJ" + normalized.substring(2);
+    }
+
+    public static String uploadForCollection(String collection) {
+        if (collection == null || !collection.strip().toUpperCase(Locale.ROOT).startsWith("CJ-")) return null;
+        String number = normalize("SC" + collection.strip().substring(2));
+        return number != null && number.startsWith("SC-") ? number : null;
+    }
+
     public static String suffix(String number) {
         String normalized=normalize(number);
         if (normalized==null) throw new IllegalArgumentException("Invalid batch reference");

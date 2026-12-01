@@ -199,8 +199,14 @@ public class FolderTaskBoard {
         }
         if (keyword != null && !keyword.isBlank()) {
             if (keyword.length()>255) throw bad("搜索内容过长");
-            where += " AND (LOCATE(:q,t.task_id)>0 OR LOCATE(UPPER(:q),t.upload_number)>0 OR LOCATE(UPPER(:q),t.detection_number)>0 OR LOCATE(UPPER(:q),t.verification_number)>0 OR EXISTS(SELECT 1 FROM runtime_state sn WHERE sn.namespace='BATCH_STAGE' AND sn.owner_id=t.id AND sn.scope_key=UPPER(:q)) OR (LOCATE(:q,t.image_folder_name)>0 OR LOCATE(:q,t.registered_folder_name)>0 OR EXISTS(SELECT 1 FROM runtime_state original WHERE original.namespace='ORIGINAL_BATCH_REFERENCE' AND original.owner_id=t.id AND original.scope_key='SOURCE' AND (LOCATE(:q,original.payload_json->>'$.folder')>0 OR LOCATE(:q,original.payload_json->>'$.batchNo')>0))) OR LOCATE(:q,t.created_by)>0 OR ("+readable+" AND LOCATE(:q,t.source_oss_prefix)>0))";
-            args.addValue("q",com.ruanzhu.doorhandle.contracts.agent.TaskNumbers.normalize(keyword)==null?keyword.strip():com.ruanzhu.doorhandle.contracts.agent.TaskNumbers.normalize(keyword));
+            String byDispatch = com.ruanzhu.doorhandle.contracts.agent.TaskNumbers.uploadForCollection(keyword);
+            if (byDispatch != null) {
+                where += " AND t.upload_number=:collectionUpload";
+                args.addValue("collectionUpload", byDispatch);
+            } else {
+                where += " AND (LOCATE(:q,t.task_id)>0 OR LOCATE(UPPER(:q),t.upload_number)>0 OR LOCATE(UPPER(:q),t.detection_number)>0 OR LOCATE(UPPER(:q),t.verification_number)>0 OR EXISTS(SELECT 1 FROM runtime_state sn WHERE sn.namespace='BATCH_STAGE' AND sn.owner_id=t.id AND sn.scope_key=UPPER(:q)) OR (LOCATE(:q,t.image_folder_name)>0 OR LOCATE(:q,t.registered_folder_name)>0 OR EXISTS(SELECT 1 FROM runtime_state original WHERE original.namespace='ORIGINAL_BATCH_REFERENCE' AND original.owner_id=t.id AND original.scope_key='SOURCE' AND (LOCATE(:q,original.payload_json->>'$.folder')>0 OR LOCATE(:q,original.payload_json->>'$.batchNo')>0))) OR LOCATE(:q,t.created_by)>0 OR ("+readable+" AND LOCATE(:q,t.source_oss_prefix)>0))";
+                args.addValue("q", Objects.requireNonNullElse(com.ruanzhu.doorhandle.contracts.agent.TaskNumbers.normalize(keyword), keyword.strip()));
+            }
         }
         if (phase != null && !phase.isBlank()) {
             if (!BOARD_PHASES.contains(phase)) throw bad("未知任务阶段");
@@ -229,7 +235,12 @@ public class FolderTaskBoard {
         }
         var result=readPage(columns," FROM detection_task t",where,args,page,size);
         populateUploaderLabels(result.items());
-        result.items().forEach(row->row.put("taskNumber",row.get("uploadNumber")));
+        addUploadChains(result.items());
+        result.items().forEach(row -> {
+            row.put("taskNumber", row.get("uploadNumber"));
+            if (row.get("uploadNumber") instanceof String upload)
+                row.put("collectionNumber", com.ruanzhu.doorhandle.contracts.agent.TaskNumbers.collectionForUpload(upload));
+        });
         for (var row : result.items()) {
             if (row.get("uploadNumber") != null) row.put("folder",row.get("uploadNumber"));
             if (!permittedRow(row)) row.put("folder", shortName((String) row.get("folder")));
@@ -237,6 +248,34 @@ public class FolderTaskBoard {
         }
         if (!actor.supervisor() && !result.items().isEmpty()) addMyDetectionTasks(result.items(), actor.userId());
         return result;
+    }
+
+    private void addUploadChains(List<Map<String,Object>> rows) {
+        var uploads = rows.stream().map(row -> (String) row.get("uploadNumber"))
+                .filter(Objects::nonNull).distinct().toList();
+        if (uploads.isEmpty()) return;
+        var scope = access.currentSqlScope("t.");
+        var args = new MapSqlParameterSource(scope.parameters()).addValue("uploads", uploads);
+        var latest = new HashMap<String,Map<String,Object>>();
+        for (var run : db.queryForList("""
+                SELECT t.upload_number AS uploadNumber,t.detection_number AS detectionNumber,
+                       t.verification_number AS verificationNumber
+                  FROM detection_task t
+                 WHERE t.upload_number IN (:uploads) AND t.detection_number IS NOT NULL AND (
+                """ + scope.predicate() + ") ORDER BY t.id DESC", args))
+            latest.putIfAbsent((String) run.get("uploadNumber"), run);
+        for (var row : rows) {
+            if (!(row.get("uploadNumber") instanceof String number)) continue;
+            var chain = new ArrayList<String>();
+            chain.add(com.ruanzhu.doorhandle.contracts.agent.TaskNumbers.collectionForUpload(number));
+            chain.add(number);
+            var run = latest.get(number);
+            if (run != null) {
+                chain.add((String) run.get("detectionNumber"));
+                if (run.get("verificationNumber") instanceof String verification) chain.add(verification);
+            }
+            row.put("stageNumbers", chain);
+        }
     }
 
     private void populateUploaderLabels(List<Map<String,Object>> rows) {
@@ -363,6 +402,15 @@ public class FolderTaskBoard {
         if (archive != null) {
             try { row.put("reviewArchive",json.readTree(archive.toString())); }
             catch (java.io.IOException invalid) { throw new BusinessException(409,"校验归档信息无法读取"); }
+        }
+        if (row.get("uploadNumber") instanceof String upload) {
+            if ("OSS_FOLDER".equals(row.get("taskType"))) {
+                row.put("stageNumbers", java.util.stream.Stream.of(
+                        com.ruanzhu.doorhandle.contracts.agent.TaskNumbers.collectionForUpload(upload),
+                        upload, row.get("detectionNumber"), row.get("verificationNumber")).filter(Objects::nonNull).toList());
+            } else {
+                addUploadChains(List.of(row));
+            }
         }
         String metadataTaskId = (String) row.remove("metadataTaskId");
         if (metadataTaskId != null) {

@@ -98,6 +98,7 @@ export const useUploadStore = defineStore('upload', () => {
     try {
       const createResponse = await request.post('/api/detection/tasks', {
         taskType: 'BATCH',
+        collectionNumber: captureInfo.collectionNumber || undefined,
         captureInfo: {
           captureDate: captureInfo.captureDate,
           region: captureInfo.region,

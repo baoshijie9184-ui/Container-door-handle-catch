@@ -57,6 +57,7 @@ public class DetectionUploadMetadataStore {
         if(!numbers.isEmpty()&&numbers.get(0)!=null){
             String number=numbers.get(0);
             document.put("uploadNumber",number);
+            document.put("collectionNumber",com.ruanzhu.doorhandle.contracts.agent.TaskNumbers.collectionForUpload(number));
             if(document.get("captureInfo") instanceof ObjectNode info) info.put("imageFolderName",number);
         }
         String contents = document.toString();

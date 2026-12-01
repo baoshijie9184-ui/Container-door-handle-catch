@@ -111,6 +111,19 @@ class DetectionTaskUploadTest {
     }
 
     @Test
+    void diskUploadNeedsAnExistingCollectionOrder() {
+        var capture = new DetectionCaptureInfo();
+        capture.setDeviceName("CAM-001");
+        var file = new DetectionUploadFileRequest();
+        file.setFileName("image.jpg");file.setContentType("image/jpeg");file.setFileSize(128L);
+        var request = new CreateDetectionTaskRequest();
+        request.setCaptureInfo(capture);request.setFiles(List.of(file));
+        when(fixture.ossStorageService.isConfigured()).thenReturn(true);
+        assertTrue(assertThrows(BusinessException.class, () -> fixture.service.createTask(request)).getMessage().contains("已完成采集派单"));
+        Mockito.verifyNoInteractions(ReflectionTestUtils.getField(fixture.service, "stageLedger"));
+    }
+
+    @Test
     void createTaskBuildsTraceableOssKeyFromCaptureInfoAndRelativePath() throws Exception {
         DetectionCaptureInfo captureInfo = new DetectionCaptureInfo();
         captureInfo.setCaptureDate("2026-05-20");
@@ -125,6 +138,7 @@ class DetectionTaskUploadTest {
         file.setRelativePath("2026-05-20/上海/张三/CAM-001/批次A/车间A/相机2/img001.jpg");
 
         CreateDetectionTaskRequest request = new CreateDetectionTaskRequest();
+        request.setCollectionNumber("CJ-015");
         request.setTaskType("BATCH");
         request.setCaptureInfo(captureInfo);
         request.setFiles(List.of(file));
@@ -170,6 +184,7 @@ class DetectionTaskUploadTest {
         file.setContentType("image/jpeg");
 
         CreateDetectionTaskRequest request = new CreateDetectionTaskRequest();
+        request.setCollectionNumber("CJ-015");
         request.setCaptureInfo(captureInfo);
         request.setFiles(List.of(file));
 
@@ -203,6 +218,7 @@ class DetectionTaskUploadTest {
         file.setRelativePath("img001.jpg");
 
         CreateDetectionTaskRequest request = new CreateDetectionTaskRequest();
+        request.setCollectionNumber("CJ-015");
         request.setTaskType("BATCH");
         request.setCaptureInfo(captureInfo);
         request.setFiles(List.of(file));
@@ -236,6 +252,7 @@ class DetectionTaskUploadTest {
         file.setFileSize(8L);
 
         CreateDetectionTaskRequest request = new CreateDetectionTaskRequest();
+        request.setCollectionNumber("CJ-015");
         request.setCaptureInfo(captureInfo);
         request.setFiles(List.of(file));
 
@@ -260,6 +277,7 @@ class DetectionTaskUploadTest {
         file.setContentType("text/plain");
 
         CreateDetectionTaskRequest request = new CreateDetectionTaskRequest();
+        request.setCollectionNumber("CJ-015");
         request.setCaptureInfo(captureInfo);
         request.setFiles(List.of(file));
 

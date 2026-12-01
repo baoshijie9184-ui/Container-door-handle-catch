@@ -26,7 +26,7 @@ export function parseUploadMetadata(contents, files, root) {
   try { data = JSON.parse(contents.replace(/^\uFEFF/, '')) }
   catch { throw new Error('无法读取 JSON，请检查文件格式') }
   if (!object(data) || (data.schemaVersion !== undefined && data.schemaVersion !== 1)) throw new Error('元数据须使用 schemaVersion 1 的 JSON 对象')
-  knownFields(data, ['schemaVersion', 'captureInfo', 'notes', 'images'], '元数据')
+  knownFields(data, ['schemaVersion', 'collectionNumber', 'uploadNumber', 'captureInfo', 'notes', 'images'], '元数据')
   if (data.captureInfo != null && !object(data.captureInfo)) throw new Error('captureInfo 须为对象')
   if (data.captureInfo) knownFields(data.captureInfo, captureFields, '采集信息')
   const captureInfo = Object.fromEntries(captureFields.map(key => [key, text(data.captureInfo?.[key], 128, key)]).filter(([, value]) => value))
@@ -54,7 +54,11 @@ export function parseUploadMetadata(contents, files, root) {
     }))
     return { path: item.path, ...(notes ? { notes } : {}), ...(Object.keys(attributes).length ? { attributes } : {}) }
   })
-  return { captureInfo, notes: text(data.notes, 1000, '批次备注'), images }
+  const collectionNumber = text(data.collectionNumber, 22, '采集派单号').toUpperCase()
+  if (collectionNumber && !/^CJ-(?!0+$)[0-9]{3,19}$/.test(collectionNumber)) throw new Error('采集派单号格式无效')
+  if (collectionNumber && data.uploadNumber && data.uploadNumber !== 'SC' + collectionNumber.slice(2))
+    throw new Error('采集派单号与上传批次号不对应')
+  return { ...(collectionNumber ? {collectionNumber} : {}), captureInfo, notes: text(data.notes, 1000, '批次备注'), images }
 }
 
 export function downloadMetadata(documentData) {

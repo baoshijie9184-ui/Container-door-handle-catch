@@ -82,6 +82,7 @@ final class DetectionTaskServiceFixture {
         ReflectionTestUtils.setField(service,"verification",verification);
         var stages=Mockito.mock(com.ruanzhu.doorhandle.module.detection.service.TaskStageLedger.class);
         Mockito.lenient().when(stages.reserveUpload(Mockito.anyString())).thenReturn("SC-015");
+        Mockito.lenient().when(stages.reserveForCollection(Mockito.anyString(),Mockito.anyString(),Mockito.anyString(),Mockito.anyString())).thenReturn("SC-015");
         Mockito.lenient().doAnswer(call->{
             var task=call.getArgument(0,com.ruanzhu.doorhandle.module.detection.entity.DetectionTask.class);
             task.setUploadNumber("SC-015");return null;

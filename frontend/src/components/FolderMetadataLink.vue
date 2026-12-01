@@ -7,6 +7,7 @@
     <template v-else-if="metadata">
       <h3 class="metadata-name"><AppIcon name="FolderOpened" :size="20" />{{ recordFolderLabel(metadata, number?.slice(0, 2)) }}</h3>
       <dl class="metadata-fields">
+        <div v-if="metadata.stageNumbers?.length" class="full"><dt>业务链路</dt><dd>{{ metadata.stageNumbers.join(' → ') }}</dd></div>
         <div><dt>图片数量</dt><dd>{{ metadata.totalImages == null ? '未登记' : metadata.totalImages+' 张' }}</dd></div>
         <div><dt>登记时间</dt><dd>{{ metadata.registeredAt || '未登记' }}</dd></div>
         <div><dt>上传人</dt><dd>{{ uploaderLabel }}</dd></div>

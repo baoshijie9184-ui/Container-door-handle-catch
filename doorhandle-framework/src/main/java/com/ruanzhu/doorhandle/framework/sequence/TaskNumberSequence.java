@@ -1,4 +1,4 @@
-package com.ruanzhu.doorhandle.module.detection.service;
+package com.ruanzhu.doorhandle.framework.sequence;
 
 import com.ruanzhu.doorhandle.contracts.agent.TaskNumbers;
 import org.springframework.jdbc.core.JdbcTemplate;

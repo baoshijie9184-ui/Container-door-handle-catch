@@ -80,7 +80,7 @@
             <div class="folder-metadata">
               <span v-if="uploadsOnly">{{ row.totalImages ?? '—' }} 张图片</span>
               <span v-else-if="!supervisor && row.registeredAt">登记 {{ beijingDateTime(row.registeredAt).slice(0, 16) }}</span>
-              <FolderMetadataLink :task-id="row.taskId" :number="row.taskNumber" /> <span v-if="!uploadsOnly && row.verificationNumber" :title="row.taskId">{{ [row.uploadNumber, row.detectionNumber, row.verificationNumber].filter(Boolean).join(' → ') }}</span>
+              <FolderMetadataLink :task-id="row.taskId" :number="row.taskNumber" /> <span v-if="row.uploadNumber" aria-label="业务环节编号">{{ stageChain(row) }}</span>
               <TaskNumber v-else-if="!row.taskNumber" :task-id="row.taskId" />
             </div>
           </template></el-table-column>
@@ -115,7 +115,7 @@
                 <small v-if="row.totalImages != null">{{ row.totalImages }} 张图片</small>
                 <small v-if="!supervisor && !uploadsOnly && row.registeredAt" class="card-task-date">登记 {{ beijingDateTime(row.registeredAt).slice(0, 16) }}</small>
               </div>
-              <FolderMetadataLink :task-id="row.taskId" :number="row.taskNumber" /> <span v-if="!uploadsOnly && row.verificationNumber" :title="row.taskId">{{ [row.uploadNumber, row.detectionNumber, row.verificationNumber].filter(Boolean).join(' → ') }}</span>
+              <FolderMetadataLink :task-id="row.taskId" :number="row.taskNumber" /> <span v-if="row.uploadNumber" aria-label="业务环节编号">{{ stageChain(row) }}</span>
               <TaskNumber v-else-if="!row.taskNumber" :task-id="row.taskId" />
             </header>
             <dl class="card-facts">
@@ -291,6 +291,12 @@ function dispatchUnavailable(row){
 }
 function approvalActions(row) {
   return uploadApprovalActions(row, {supervisor:supervisor.value, ownUpload:uploadScope.value === 'mine' && row.creator === user.username})
+}
+function stageChain(row) {
+  if (row.stageNumbers?.length) return row.stageNumbers.join(' → ')
+  const numbers = [row.collectionNumber || 'CJ' + row.uploadNumber.slice(2), row.uploadNumber]
+  if (!uploadsOnly.value || row.canReadTask) numbers.push(row.detectionNumber, row.verificationNumber)
+  return numbers.filter(Boolean).join(' → ')
 }
 function rowActions(row) {
   return {

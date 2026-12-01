@@ -24,7 +24,7 @@
       </div>
     </header>
 
-    <section class="kpi-grid" aria-label="派发任务统计">
+    <section class="kpi-grid" :class="{ 'collection-kpis': isCollection }" aria-label="派发任务统计">
       <button
         type="button"
         class="kpi-card"
@@ -34,9 +34,16 @@
         <div class="kpi-icon primary"><AppIcon name="Tickets" :size="20" /></div>
         <div class="kpi-body">
           <div class="kpi-value">{{ summary.total }}</div>
-          <div class="kpi-label">任务总数</div>
+          <div class="kpi-label">{{ isCollection ? '采集派单总数' : '任务总数' }}</div>
         </div>
       </button>
+      <div v-if="isCollection" class="kpi-card">
+        <div class="kpi-icon success"><AppIcon name="FolderOpened" :size="20" /></div>
+        <div class="kpi-body">
+          <div class="kpi-value">{{ summary.uploaded }}</div>
+          <div class="kpi-label">已上传批次（SC）</div>
+        </div>
+      </div>
       <button
         type="button"
         class="kpi-card"
@@ -96,7 +103,7 @@
             v-model="keyword"
             maxlength="80"
             clearable
-            placeholder="搜任务编号、标题、工号、姓名或设备编号"
+            :placeholder="isCollection ? '搜索 CJ、SC、员工或设备' : '搜任务编号、标题、工号、姓名或设备编号'"
             aria-label="关键词搜索"
             @clear="loadTasks"
           >
@@ -118,7 +125,7 @@
 
       <div class="table-wrap" v-loading="loading">
         <el-table
-          :data="records"
+          :data="visibleRecords"
           row-key="dispatchId"
           class="dispatch-table"
           :scrollbar-tabindex="0"
@@ -134,11 +141,14 @@
             </div>
           </template>
 
-          <el-table-column label="任务编号" min-width="176">
+          <el-table-column :label="isCollection ? '采集派单号' : '任务编号'" min-width="140">
             <template #default="{ row }">
               <div class="cell-stack">
                 <strong class="code-text">{{ row.dispatchId }}</strong>
-                <small v-if="row.completionNote" class="muted-line" :title="row.completionNote">
+                <small v-if="isCollection" class="muted-line">
+                  {{ row.uploadNumber || (row.status === 'CANCELLED' ? '已取消' : '未上传') }}
+                </small>
+                <small v-else-if="row.completionNote" class="muted-line" :title="row.completionNote">
                   流转备注：{{ row.completionNote }}
                 </small>
                 <small v-else-if="row.remarks" class="muted-line" :title="row.remarks">
@@ -179,10 +189,11 @@
             </template>
           </el-table-column>
 
-          <el-table-column v-if="isCollection" label="目标张数" width="104">
+          <el-table-column v-if="isCollection" label="图片数量" width="110">
             <template #default="{ row }">
               <div class="cell-stack">
-                <strong class="metric-text">{{ row.targetCount ?? '—' }} <span class="metric-unit">张</span></strong>
+                <strong class="metric-text">{{ row.uploadNumber ? row.imageCount : (row.targetCount ?? '—') }} <span class="metric-unit">张</span></strong>
+                <small class="muted-line">{{ row.uploadNumber ? '已上传' : '计划采集' }}</small>
               </div>
             </template>
           </el-table-column>
@@ -218,7 +229,7 @@
           <el-table-column label="派发人 / 时间" min-width="148">
             <template #default="{ row }">
               <div class="cell-stack">
-                <span class="primary-line">{{ row.dispatchedByUsername || '—' }}</span>
+                <span class="primary-line">{{ row.source === 'UPLOAD_REGISTER' ? '上传台账登记' : (row.dispatchedByUsername || '—') }}</span>
                 <small class="muted-line">{{ formatDispatchTime(row.createdAt) }}</small>
               </div>
             </template>
@@ -227,7 +238,10 @@
           <el-table-column label="操作" width="238" fixed="right">
             <template #default="{ row }">
               <div class="row-actions">
-                <template v-if="row.status === 'ASSIGNED'">
+                <router-link v-if="isCollection && !row.uploadNumber && !row.uploadStarted && row.source !== 'UPLOAD_REGISTER' && row.status === 'COMPLETED'"
+                  :to="{name:'upload',query:{cj:row.dispatchId,collector:row.employeeNumber,device:row.deviceCode}}">上传原图</router-link>
+                <span v-if="row.source === 'UPLOAD_REGISTER'" class="terminal-text">{{ row.uploadNumber ? '已归档' : '上传中' }}</span>
+                <template v-else-if="row.status === 'ASSIGNED'">
                   <el-button
                     link
                     type="primary"
@@ -248,7 +262,7 @@
                   <el-button
                     link
                     type="danger"
-                    :disabled="Boolean(rowBusyId)"
+                    :disabled="Boolean(rowBusyId || row.uploadStarted)"
                     @click="promptStatusTransition(row, 'CANCELLED')"
                   >
                     取消
@@ -266,7 +280,7 @@
                   <el-button
                     link
                     type="danger"
-                    :disabled="Boolean(rowBusyId)"
+                    :disabled="Boolean(rowBusyId || row.uploadStarted)"
                     @click="promptStatusTransition(row, 'CANCELLED')"
                   >
                     取消
@@ -282,9 +296,9 @@
       </div>
 
       <footer class="panel-footer">
-        <span>
-          {{ loading ? '正在读取派发任务…' : `当前显示 ${records.length} 条（全部共 ${summary.total} 条，已取消 ${summary.cancelled} 条）` }}
-        </span>
+        <span>{{ loading ? '正在读取派发任务…' : `共 ${records.length} 条` }}</span>
+        <el-pagination v-if="records.length > pageSize" v-model:current-page="page"
+          :page-size="pageSize" :total="records.length" layout="prev, pager, next" />
       </footer>
     </section>
 
@@ -537,8 +551,12 @@ const keyword = ref('')
 const loading = ref(false)
 const listError = ref('')
 const records = ref([])
+const pageSize = 20
+const page = ref(1)
+const visibleRecords = computed(() => records.value.slice((page.value - 1) * pageSize, page.value * pageSize))
 const summary = reactive({
   total: 0,
+  uploaded: 0,
   assigned: 0,
   inProgress: 0,
   completed: 0,
@@ -710,9 +728,11 @@ async function loadTasks() {
       headers: { 'Cache-Control': 'no-cache' }
     }))
     if (gen !== listGen || currentType !== dispatchType.value) return
+    page.value = 1
     records.value = Array.isArray(data?.records) ? data.records : []
     const s = data?.summary || {}
     summary.total = Number(s.total || 0)
+    summary.uploaded = Number(s.uploaded || 0)
     summary.assigned = Number(s.assigned || 0)
     summary.inProgress = Number(s.inProgress || 0)
     summary.completed = Number(s.completed || 0)
@@ -1501,5 +1521,8 @@ onBeforeUnmount(() => {
   .filter-search {
     flex-basis: 100%;
   }
+}
+@media (min-width: 1100px) {
+  .kpi-grid.collection-kpis { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 }
 </style>

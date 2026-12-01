@@ -13,6 +13,7 @@ import java.util.List;
 @Data
 public class CreateDetectionTaskRequest {
     private String taskType = "BATCH";
+    private String collectionNumber;
     @NotEmpty(message = "文件列表不能为空")
     @Valid
     private List<DetectionUploadFileRequest> files;

@@ -263,9 +263,13 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         ModelInfo modelInfo = resolveModelInfo(request.getModelId());
         String taskId = buildTaskId();
         LocalDateTime now = LocalDateTime.now();
-        var uploader = assignmentActors.authenticated();
-        String uploadPrefix = UploadFolders.batch(uploader.supervisor(),
-                assignmentActors.employeeNumber(uploader.userId()),stageLedger.reserveUpload(taskId));
+        var uploader = diskUploader();
+        String uploaderNumber = assignmentActors.employeeNumber(uploader.userId());
+        if (!StringUtils.hasText(request.getCollectionNumber()))
+            throw new BusinessException(400, "请选择这批硬盘图片对应的已完成采集派单");
+        String uploadNumber = stageLedger.reserveForCollection(taskId, request.getCollectionNumber(),
+                captureInfo.getCollector(), captureInfo.getDeviceName());
+        String uploadPrefix = UploadFolders.batch(uploader.supervisor(), uploaderNumber, uploadNumber);
         ossStorageService.ensureOwnerFolders(uploadPrefix);
         List<String> originalKeys = new ArrayList<>();
         List<DetectionUploadUrlItem> uploadUrls = new ArrayList<>();
@@ -350,11 +354,18 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
                 .build();
     }
 
+    private com.ruanzhu.doorhandle.contracts.security.BusinessUserDirectory.Identity diskUploader() {
+        var actor = assignmentActors.authenticated();
+        if (!actor.supervisor()) assignmentActors.lockDetectionEmployee(actor.userId(), actor.username());
+        return actor;
+    }
+
     @Override
     @com.ruanzhu.doorhandle.contracts.agent.BusinessMutation(domain="DETECTION",action="resumeUpload")
     public ResumeUploadResponse resumeUpload(String taskId, ResumeUploadRequest request) {
         DetectionTask task = getTask(taskId);
         accessPolicy.assertCanMutate(task,SecurityContextHolder.getContext().getAuthentication());
+        if ("BATCH".equals(task.getTaskType())) diskUploader();
         if (!"UPLOADING".equals(task.getStatus())) {
             throw new BusinessException("任务状态不支持续传，当前状态: " + task.getStatus());
         }
@@ -395,11 +406,13 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         accessPolicy.assertCanMutate(task,SecurityContextHolder.getContext().getAuthentication());
         if ("OSS_FOLDER".equals(task.getTaskType())) throw new BusinessException(409, "请由受派员工从任务列表启动检测");
         if (Set.of("BATCH","BATCH_DIRECT").contains(task.getTaskType())) {
+            diskUploader();
             if ("UPLOADED".equals(task.getStatus())) return buildProgressResponse(task,"批次已上传，请查看可用状态");
             if (!"UPLOADING".equals(task.getStatus())) throw new BusinessException(409,"此批次不支持重新确认上传");
             if(request==null || request.getUploadedFiles()==null || request.getUploadedFiles().isEmpty())throw new BusinessException(400,"上传文件不能为空");
             var keys=validateUploadedKeys(task,request.getUploadedFiles());
             boolean usable=uploadApproval.completeUpload(taskId,keys,maxImageBytes);
+            stageLedger.confirmCollectionUpload(task);
             storeUploadMetadata(task);
             task.setStatus("UPLOADED");task.setStage("UPLOADED");task.setFlowStatus("PENDING_DETECTION");
             return buildProgressResponse(task,usable?"批次已上传，可用于检测派单":"批次已上传，请提交使用申请");
@@ -598,6 +611,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         List<DetectionTraceImage> previewImages = buildTraceImages(readJsonList(task.getPreviewImageKeysJson()));
 
         return DetectionTaskTraceResponse.builder()
+                .collectionNumber(task.getUploadNumber() == null ? null : com.ruanzhu.doorhandle.contracts.agent.TaskNumbers.collectionForUpload(task.getUploadNumber()))
                 .stageHistory(stageLedger==null?List.of():stageLedger.history(task))
                 .taskId(task.getTaskId())
                 .taskNumber(task.displayNumber())

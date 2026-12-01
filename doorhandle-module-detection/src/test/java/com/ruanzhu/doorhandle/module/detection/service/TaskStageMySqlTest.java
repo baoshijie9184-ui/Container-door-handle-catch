@@ -1,5 +1,13 @@
 package com.ruanzhu.doorhandle.module.detection.service;
 
+import com.ruanzhu.doorhandle.framework.sequence.TaskNumberSequence;
+import com.ruanzhu.doorhandle.module.device.service.CollectionDispatchUploads;
+import com.ruanzhu.doorhandle.module.device.service.FieldDispatchService;
+import com.ruanzhu.doorhandle.module.device.entity.Device;
+import com.ruanzhu.doorhandle.module.device.entity.Employee;
+import com.ruanzhu.doorhandle.module.device.mapper.DeviceMapper;
+import com.ruanzhu.doorhandle.module.device.mapper.EmployeeMapper;
+import com.ruanzhu.doorhandle.contracts.agent.OperationsAuditApi;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.extension.spring.MybatisSqlSessionFactoryBean;
 import com.fasterxml.jackson.databind.*;
@@ -45,13 +53,106 @@ class TaskStageMySqlTest {
   db=new JdbcTemplate(source);assertThat(db.queryForObject("SELECT DATABASE()",String.class)).isEqualTo(config.path("database").asText());
   assertThat(db.queryForObject("SELECT @@server_uuid",String.class)).isEqualTo(config.path("serverUuid").asText());
   var manager=new DataSourceTransactionManager(source);tx=new TransactionTemplate(manager);
-  context=new AnnotationConfigApplicationContext();context.register(Config.class);context.registerBean(DataSource.class,()->source);context.registerBean(JdbcTemplate.class,()->db);context.registerBean(ObjectMapper.class,()->json);context.registerBean(DataSourceTransactionManager.class,()->manager);context.register(TaskNumberSequence.class,TaskStageLedger.class);context.refresh();
+  context=new AnnotationConfigApplicationContext();context.register(Config.class);context.registerBean(DataSource.class,()->source);context.registerBean(JdbcTemplate.class,()->db);context.registerBean(ObjectMapper.class,()->json);context.registerBean(DataSourceTransactionManager.class,()->manager);context.register(TaskNumberSequence.class,TaskStageLedger.class,CollectionDispatchUploads.class);context.refresh();
   ledger=context.getBean(TaskStageLedger.class);sequence=context.getBean(TaskNumberSequence.class);
   var cfg=new MybatisConfiguration();cfg.setMapUnderscoreToCamelCase(true);cfg.addMapper(DetectionTaskMapper.class);
   var factory=new MybatisSqlSessionFactoryBean();factory.setDataSource(source);factory.setConfiguration(cfg);mapper=new SqlSessionTemplate(factory.getObject()).getMapper(DetectionTaskMapper.class);
  }
  @AfterAll static void close(){if(context!=null)context.close();}
  private DetectionTask task(){var t=new DetectionTask();t.setTaskId("stage_"+UUID.randomUUID().toString().replace("-",""));t.setTaskType("BATCH");t.setStatus("UPLOADED");t.setCreatedBy("stage-owner");t.setTotalImages(2);t.setProcessedImages(0);t.setCreatedAt(LocalDateTime.now());t.setUpdatedAt(t.getCreatedAt());mapper.insert(t);return t;}
+ @Test void collectionOrdersAndConfirmedUploadsShareOneSuffix() throws Exception {
+  var people = mock(EmployeeMapper.class);
+  var devices = mock(DeviceMapper.class);
+  var employee = new Employee();
+  employee.setId(731L);employee.setName("采集员");employee.setEmployeeType("COLLECTION");
+  employee.setStatus("ACTIVE");employee.setEmployeeNumber("COL-731");
+  when(people.selectForUsageReference(731L)).thenReturn(employee);
+  var camera = new Device();
+  camera.setId(731L);camera.setDeviceCode("CAM-731");camera.setDeviceType(Device.IMAGE_CAPTURE);
+  when(devices.selectForUsageReference(731L)).thenReturn(camera);
+  var actors = mock(BusinessUserDirectory.class);
+  when(actors.authenticated()).thenReturn(new BusinessUserDirectory.Identity(19,"SUP-001",true));
+  var uploads = context.getBean(CollectionDispatchUploads.class);
+  var service = new FieldDispatchService(db,people,devices,actors,context.getBeanProvider(OperationsAuditApi.class),json,sequence,uploads);
+  var request = new FieldDispatchService.CreateRequest("COLLECTION",731L,731L,"现场采集","上海",2,null,null,null,null);
+  var order = tx.execute(s -> service.createTask(request));
+  String cj = (String) order.get("dispatchId");
+  assertThat(cj).matches("CJ-[0-9]{3,}");
+  assertThat(uploads.records()).doesNotContainKey(cj);
+  assertThatThrownBy(() -> ledger.reserveForCollection("early",cj,"COL-731","CAM-731"))
+      .hasMessageContaining("先完成采集");
+  tx.execute(s->service.updateStatus(cj,new FieldDispatchService.StatusUpdateRequest("COMPLETED","硬盘交接")));
+  assertThat(service.handoffs()).anyMatch(row->cj.equals(row.get("collectionNumber")));
+  when(actors.authenticated()).thenReturn(new BusinessUserDirectory.Identity(28,"DET-001",false));
+  assertThat(service.handoffs()).anyMatch(row->cj.equals(row.get("collectionNumber")));
+  verify(actors).lockDetectionEmployee(28,"DET-001");
+  when(actors.authenticated()).thenReturn(new BusinessUserDirectory.Identity(19,"SUP-001",true));
+  assertThatThrownBy(() -> ledger.reserveForCollection("wrong",cj,"COL-731","CAM-732"))
+      .hasMessageContaining("设备与派单不符");
+  assertThatThrownBy(() -> tx.execute(s -> {
+      ledger.reserveForCollection("aborted",cj,"COL-731","CAM-731");
+      throw new IllegalStateException("abort");
+  })).hasMessage("abort");
+
+  // Two simultaneous uploads for one planned order must produce just one SC.
+  var pool = Executors.newFixedThreadPool(2);
+  var ready = new CountDownLatch(2);
+  Callable<DetectionTask> submit = () -> {
+      ready.countDown();ready.await(5,TimeUnit.SECONDS);
+      try {
+          return tx.execute(s -> {
+              var t = task(); t.setStatus("UPLOADING");mapper.updateById(t);
+              ledger.reserveForCollection(t.getTaskId(),cj,"COL-731","CAM-731");
+              ledger.upload(t);return t;
+          });
+      } catch(com.ruanzhu.doorhandle.common.BusinessException used) {
+          if (used.getCode()!=409) throw used;
+          return null;
+      }
+  };
+  DetectionTask winner;
+  try {
+      var attempts=pool.invokeAll(List.of(submit,submit),18,TimeUnit.SECONDS);
+      var successes=new ArrayList<DetectionTask>();
+      for(var attempt:attempts){var t=attempt.get();if(t!=null)successes.add(t);}
+      assertThat(successes).hasSize(1);winner=successes.get(0);
+  } finally {pool.shutdownNow();}
+  assertThat(winner.getUploadNumber()).isEqualTo("SC"+cj.substring(2));
+  assertThat(uploads.records().get(cj).get("uploadNumber")).isNull();
+  assertThat(service.handoffs()).noneMatch(row->cj.equals(row.get("collectionNumber")));
+  var diskUploader = new BusinessUserDirectory.Identity(28,"DET-001",false);
+  when(actors.authenticated()).thenReturn(diskUploader);
+  var storage = mock(com.ruanzhu.doorhandle.module.infra.service.OssStorageService.class);
+  var approval = new DetectionUploadApproval(db,actors,mock(DetectionWorkUnitAudit.class),storage,json);
+  String prefix = "CDHC/员工/DET-001/SC/"+winner.getUploadNumber()+"/images/";
+  var manifest = List.of(prefix+"front.jpg",prefix+"back.jpg");
+  db.update("UPDATE detection_task SET created_by=?,source_oss_prefix=?,original_image_keys_json=? WHERE id=?",
+      diskUploader.username(),prefix,json.writeValueAsString(manifest),winner.getId());
+  when(storage.objectSize(manifest.get(0))).thenReturn(120L);
+  assertThatThrownBy(() -> tx.execute(s -> {
+      approval.completeUpload(winner.getTaskId(),manifest,1024);
+      ledger.confirmCollectionUpload(winner);return null;
+  })).hasMessageContaining("原图缺失");
+  assertThat(uploads.records().get(cj).get("uploadNumber")).isNull();
+  when(storage.objectSize(manifest.get(1))).thenReturn(180L);
+  tx.executeWithoutResult(s -> {
+      assertThat(approval.completeUpload(winner.getTaskId(),manifest,1024)).isFalse();
+      ledger.confirmCollectionUpload(winner);
+  });
+  assertThat(db.queryForObject("SELECT upload_approval_status FROM detection_task WHERE id=?",String.class,winner.getId())).isEqualTo("DRAFT");
+  ledger.confirmCollectionUpload(winner);
+  when(actors.authenticated()).thenReturn(new BusinessUserDirectory.Identity(19,"SUP-001",true));
+  assertThat(uploads.records().get(cj)).containsEntry("uploadNumber",winner.getUploadNumber());
+  assertThat(db.queryForObject("SELECT state_code FROM runtime_state WHERE namespace='FIELD_DISPATCH_TASK' AND scope_key=?",String.class,cj)).isEqualTo("COMPLETED");
+  var response=service.listTasks("COLLECTION",null,cj);
+  assertThat((List<?>)response.get("records")).hasSize(1);
+  var downstream=task();ledger.linkUpload(downstream,winner.getTaskId());
+  assertThat(uploads.records().get(cj)).containsEntry("imageCount",2);
+  var cancelled=tx.execute(s->service.createTask(request));
+  String voidId=(String)cancelled.get("dispatchId");
+  tx.execute(s->service.updateStatus(voidId,new FieldDispatchService.StatusUpdateRequest("CANCELLED","")));
+  assertThatThrownBy(()->ledger.reserveForCollection("void",voidId,"COL-731","CAM-731")).hasMessageContaining("已取消");
+ }
  @Test void stagesAreIndependentIdempotentAndOldResultsSurviveAnotherModelRound(){
   var t=task();tx.execute(s->{ledger.upload(t);ledger.detection(t);return null;});String upload=t.getUploadNumber(),first=t.getDetectionNumber();
   assertThat(upload).startsWith("SC-");assertThat(first).isEqualTo("JC"+upload.substring(2));assertThat(t.getVerificationNumber()).isNull();

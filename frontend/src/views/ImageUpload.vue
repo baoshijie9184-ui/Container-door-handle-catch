@@ -47,9 +47,21 @@
       @change="handleResumeFolderSelect"
     />
 
-    <el-card class="upload-card" shadow="never">
+    <p v-if="!canUpload && userStore.identity" role="status">图片上传由主管或检测人员办理。</p>
+    <el-card v-if="canUpload" class="upload-card" shadow="never">
       <template #header><h2 class="upload-card-title">新建上传批次</h2></template>
       <el-form label-position="top" @submit.prevent>
+        <el-form-item v-if="folderInfo.imageCount" label="采集派单" required>
+          <el-select v-model="folderInfo.collectionNumber" filterable placeholder="选择这批图片对应的已完成派单"
+            aria-label="选择已完成采集派单" :disabled="uploadingToOss || uploadAttempted" @change="selectHandoff">
+            <el-option v-for="order in handoffs" :key="order.collectionNumber" :value="order.collectionNumber"
+              :label="[order.collectionNumber, order.collectorName, order.deviceCode].filter(Boolean).join(' · ')" />
+          </el-select>
+          <p v-if="handoffError || (folderInfo.collectionNumber && !selectedHandoff)" class="capture-read-error" role="alert">
+            {{ handoffError || '此采集单不在待上传列表。请核对编号、采集完成状态及上传记录。' }}
+            <button type="button" @click="loadHandoffs">刷新派单</button>
+          </p>
+        </el-form-item>
         <section aria-label="本次上传图片">
           <input
             ref="folderInput"
@@ -63,7 +75,7 @@
           <button v-if="!folderInfo.imageCount" type="button" class="folder-picker" aria-labelledby="upload-folder-label" aria-describedby="upload-image-format" :disabled="uploadingToOss" @click="triggerFolderSelect">
             <span class="folder-picker-icon"><el-icon><FolderOpened /></el-icon></span>
             <strong id="upload-folder-label">选择图片文件夹</strong>
-            <span id="upload-image-format">JPG / PNG · 自动读取 metadata.json</span>
+            <span id="upload-image-format">选择采集硬盘中的文件夹 · JPG / PNG · 自动读取 metadata.json</span>
           </button>
           <template v-else>
             <div class="selected-folder">
@@ -153,7 +165,7 @@
               clearable
             >
               <el-option
-                v-for="emp in employeeList"
+                v-for="emp in captureEmployees"
                 :key="emp.id"
                 :value="emp.employeeNumber"
                 :label="`${emp.name} (${emp.employeeNumber || ''})`"
@@ -204,14 +216,16 @@ import { imageFolderLabel, recordFolderLabel } from '@/utils/imageFolderLabel'
 import { downloadMetadata, folderRoot, MAX_METADATA_BYTES, parseUploadMetadata } from '@/utils/uploadMetadata'
 import { computed, onMounted, onBeforeUnmount, reactive, ref, toRaw } from 'vue'
 import { storeToRefs } from 'pinia'
+import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { FolderOpened, UploadFilled } from '@element-plus/icons-vue'
-import { fetchCollectionCities, fetchDevicesForSelect, fetchEmployeesForSelect } from '../api/resourceOptions'
+import { fetchCollectionCities, fetchCollectionHandoffs, fetchDevicesForSelect, fetchEmployeesForSelect } from '../api/resourceOptions'
 import { useTaskStore, useUploadStore, usePollingStore } from '../stores/detectionTask'
 import SelectedImageFiles from '../components/SelectedImageFiles.vue'
 import UploadMetadataContent from '../components/UploadMetadataContent.vue'
 import { useUserStore } from '../stores/user'
 
+const route = useRoute()
 const taskStore = useTaskStore()
 const userStore = useUserStore()
 const uploadStore = useUploadStore()
@@ -243,7 +257,41 @@ onBeforeUnmount(() => { pageActive = false; employeeRequest++; deviceRequest++ }
 // 断点续传相关状态
 const resumeTaskInfo = ref(null) // { taskId, folderName, uploadedCount, totalCount }
 
+const canUpload = computed(() => userStore.role === 'SUPERVISOR' || userStore.identity?.employeeType === 'DETECTION')
+const handoffs = ref([])
+const handoffError = ref('')
+const selectedHandoff = computed(() => handoffs.value.find(row => row.collectionNumber === folderInfo.collectionNumber))
+const captureEmployees = computed(() => {
+  const order = selectedHandoff.value
+  if (!order || employeeList.value.some(person => person.employeeNumber === order.collector)) return employeeList.value
+  return [...employeeList.value, { id: order.collector, employeeNumber: order.collector, name: order.collectorName }]
+})
+function selectHandoff() {
+  if (!selectedHandoff.value) return
+  folderInfo.collector = selectedHandoff.value.collector
+  folderInfo.deviceName = selectedHandoff.value.deviceCode
+}
+function fillHandoffDetails() {
+  if (!selectedHandoff.value) return
+  folderInfo.collector ||= selectedHandoff.value.collector
+  folderInfo.deviceName ||= selectedHandoff.value.deviceCode
+}
+async function loadHandoffs() {
+  const scope = accountScope()
+  try {
+    const res = await fetchCollectionHandoffs()
+    if (!pageActive || scope !== accountScope()) return
+    if (res.data?.code !== 200 || !Array.isArray(res.data.data)) throw new Error()
+    handoffs.value = res.data.data
+    handoffError.value = ''
+    fillHandoffDetails()
+  } catch {
+    if (pageActive && scope === accountScope()) { handoffs.value = []; handoffError.value = '待上传派单暂不可读取。' }
+  }
+}
+const orderFromRoute = () => typeof route.query.cj === 'string' && /^CJ-[0-9]{3,19}$/.test(route.query.cj) ? route.query.cj : ''
 const folderInfo = reactive({
+  collectionNumber: orderFromRoute(),
   name: '',
   imageCount: 0,
   captureDate: '',
@@ -255,14 +303,15 @@ const folderInfo = reactive({
 })
 
 const missingCaptureFields = computed(() => [
-  ['captureDate', '采集日期'], ['region', '城市'], ['collector', '采集员'],
+  ['collectionNumber', '采集派单'], ['captureDate', '采集日期'], ['region', '城市'], ['collector', '采集员'],
   ['deviceName', '采集设备'], ['imageFolderName', '批次名称']
 ].filter(([key]) => {
   if (!String(folderInfo[key] || '').trim()) return true
+  if (key==='collectionNumber') return !selectedHandoff.value
   if (key==='region') return !collectionCities.value.includes(folderInfo.region)
   if (key==='deviceName') return !deviceList.value.some(item => item.deviceCode === folderInfo.deviceName)
   if (!metadataName.value) return false
-  if (key==='collector') return !employeeList.value.some(item=>item.employeeNumber===folderInfo.collector)
+  if (key==='collector') return !captureEmployees.value.some(item=>item.employeeNumber===folderInfo.collector)
   return false
 }).map(([, label]) => label))
 
@@ -324,10 +373,15 @@ async function readMetadata(file) {
     if (file.size>MAX_METADATA_BYTES) throw new Error('JSON 文件不能超过 256 KB')
     const contents=await file.text()
     if (!current()) return
-    const {captureInfo,notes,images}=parseUploadMetadata(contents,folderInfo.files,folderRoot(folderInfo.files))
+    const {captureInfo,collectionNumber,notes,images}=parseUploadMetadata(contents,folderInfo.files,folderRoot(folderInfo.files))
     if (captureInfo.region) captureInfo.region=cityFromFolder(captureInfo.region) || captureInfo.region
     if (captureInfo.deviceName && !/^CAM-(?!000)[0-9]{3}$/.test(captureInfo.deviceName)) captureInfo.deviceName = ''
+    const indicated = orderFromRoute() || diskOrderNumber(folderRoot(folderInfo.files))
+    if (collectionNumber && indicated && collectionNumber !== indicated)
+      throw new Error('元数据中的采集派单号与所选派单不符')
+    if (collectionNumber) folderInfo.collectionNumber = collectionNumber
     Object.assign(folderInfo,captureInfo)
+    fillHandoffDetails()
     batchMetadata.value={notes,images}
     metadataName.value=file.name
   } catch (error) {
@@ -346,10 +400,11 @@ function chooseMetadata(event) {
 function downloadTemplate() {
   const {captureDate,region,collector,deviceName,imageFolderName,files}=folderInfo
   const root=folderRoot(files)
-  downloadMetadata({schemaVersion:1,captureInfo:{captureDate,region,collector,deviceName,imageFolderName},notes:'',
+  downloadMetadata({schemaVersion:1,...(folderInfo.collectionNumber ? {collectionNumber:folderInfo.collectionNumber} : {}),captureInfo:{captureDate,region,collector,deviceName,imageFolderName},notes:'',
     images:files.map(file=>({path:root ? file.relativePath.slice(root.length+1) : file.relativePath,notes:''}))})
 }
 
+const diskOrderNumber = folder => /^CJ-(?!0+$)[0-9]{3,19}$/i.test(folder) ? folder.toUpperCase() : ''
 const handleFolderSelect = (event) => {
   if (uploadingToOss.value) return
   const files = Array.from(event.target.files || [])
@@ -374,6 +429,7 @@ const handleFolderSelect = (event) => {
   }
   const autoParse = dirSegments.length >= 5
   folderInfo.name = dirSegments.join('/')
+  folderInfo.collectionNumber = orderFromRoute()
   folderInfo.imageCount = imageFiles.length
   folderInfo.captureDate = autoParse ? (dirSegments[0] || '') : ''
   folderCityHint = autoParse ? dirSegments[1] : ''
@@ -382,6 +438,10 @@ const handleFolderSelect = (event) => {
   const candidates = employeeList.value.filter(person => person.employeeNumber===collectorField || person.name===collectorField)
   folderInfo.collector = candidates.length===1 ? candidates[0].employeeNumber : ''
   folderInfo.deviceName = autoParse && /^CAM-(?!000)[0-9]{3}$/.test(dirSegments[3] || '') ? dirSegments[3] : ''
+  if (folderInfo.collectionNumber) {
+    folderInfo.collector ||= typeof route.query.collector === 'string' ? route.query.collector : ''
+    folderInfo.deviceName ||= typeof route.query.device === 'string' ? route.query.device : ''
+  }
   folderInfo.imageFolderName = autoParse ? (dirSegments[4] || '') : ''
 
   folderInfo.files = imageFiles.map(file => ({
@@ -392,6 +452,14 @@ const handleFolderSelect = (event) => {
     fileSize: file.size
   }))
   const root=folderRoot(folderInfo.files)
+  const diskNumber = diskOrderNumber(root)
+  if (diskNumber && orderFromRoute() && diskNumber !== orderFromRoute()) {
+    metadataError.value = '硬盘文件夹名与所选派单号不符，请重新选择文件夹'
+    return
+  }
+  folderInfo.collectionNumber = diskNumber || orderFromRoute()
+  folderInfo.imageFolderName ||= root
+  fillHandoffDetails()
   const metadata=files.filter(file => (file.webkitRelativePath || file.name).toLowerCase()===(root ? `${root}/metadata.json` : 'metadata.json').toLowerCase())
   const skipped=files.length-imageFiles.length-metadata.length
   selectionNotice.value=skipped ? `${skipped} 个其他文件未列入上传` : ''
@@ -399,14 +467,14 @@ const handleFolderSelect = (event) => {
   if (metadata.length>1) metadataError.value='文件夹内有多个同名 JSON，请选择其中一份导入'
 }
 
-const handleUploadBatch = () => {
+const handleUploadBatch = async () => {
   if (uploadingToOss.value || uploadAttempted.value || metadataReading.value || metadataError.value) return
   if (!folderInfo.files.length) {
     ElMessage.error('请先选择图片文件夹')
     return
   }
   if (missingCaptureFields.value.length) {
-    ElMessage.error('请先确认采集日期、城市、采集员、采集设备和图片文件夹名称')
+    ElMessage.error('请先选择已完成的采集派单，并补全采集资料')
     return
   }
 
@@ -419,6 +487,7 @@ const handleUploadBatch = () => {
   }))
 
   const captureInfo = {
+    collectionNumber: folderInfo.collectionNumber,
     captureDate: folderInfo.captureDate,
     region: folderInfo.region,
     collector: folderInfo.collector,
@@ -430,9 +499,10 @@ const handleUploadBatch = () => {
 
   uploadAttempted.value = true
   const scope = accountScope()
-  uploadStore.uploadBatchToOss(filesData, captureInfo, taskId => {
+  await uploadStore.uploadBatchToOss(filesData, captureInfo, taskId => {
     if (pageActive && scope === accountScope()) registeredTaskId.value = taskId
   }, { rootDirectory:folderRoot(filesData), ...toRaw(batchMetadata.value) })
+  if (pageActive && scope === accountScope() && !registeredTaskId.value) uploadAttempted.value = false
 }
 
 const resetBatchState = () => {
@@ -444,6 +514,7 @@ const resetBatchState = () => {
   selectionNotice.value = ''
   if (folderInput.value) folderInput.value.value = ''
   folderInfo.name = ''
+  folderInfo.collectionNumber = orderFromRoute()
   folderInfo.imageCount = 0
   folderInfo.captureDate = ''
   folderCityHint = ''
@@ -570,7 +641,7 @@ onMounted(async () => {
   if (!taskList.value.length) await pollingStore.restoreFromSession()
   if (!pageActive) return
   if (!uploadingToOss.value) resumeTaskInfo.value = taskStore.getResumeTaskList()[0] || null
-  await Promise.all([fetchEmployees(), fetchDevices(), loadCities()])
+  await Promise.all([fetchEmployees(), fetchDevices(), loadCities(), ...(canUpload.value ? [loadHandoffs()] : [])])
 })
 </script>
 
