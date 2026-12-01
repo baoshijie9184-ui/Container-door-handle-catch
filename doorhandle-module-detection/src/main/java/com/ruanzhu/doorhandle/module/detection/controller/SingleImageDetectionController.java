@@ -51,49 +51,20 @@ public class SingleImageDetectionController {
      * @return 检测结果
      */
     @PostMapping(value = "/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @Operation(summary = "上传图像并进行检测", description = "上传单张图像进行门把手状态检测")
-    public Result<SingleImageDetectionResponse> uploadImageForDetection(
+    @PreAuthorize("hasAnyRole('SUPERVISOR','INSPECTOR','ADMIN')")
+    @Operation(summary = "上传单张图片并预览检测结果")
+    public ResponseEntity<Result<SingleImageDetectionResponse>> uploadImageForDetection(
             @RequestParam("imageFile") MultipartFile imageFile,
             @RequestParam(value = "modelId", required = false) Integer modelId
     ) {
-        log.info("接收到图像上传检测请求，文件名：{}，文件大小：{}，模型ID：{}", 
-                imageFile.getOriginalFilename(), imageFile.getSize(), modelId);
-        
-        try {
-            // 验证图像文件
-            if (imageFile == null || imageFile.isEmpty()) {
-                log.error("上传的图像文件为空");
-                return Result.error("请上传有效的图像文件");
-            }
-            
-            // 调用服务处理检测
-            log.info("开始处理图像检测，模型ID：{}", modelId);
-            SingleImageDetectionResponse response = imageDetectionService.detectImage(imageFile, modelId);
-            
-            if (response.getErrorMessage() != null) {
-                log.error("图像检测失败: {}", response.getErrorMessage());
-                return Result.error(response.getErrorMessage());
-            }
-            
-            // 确保返回的图像路径是正确的URL格式
-            if (response.getAnnotatedImagePath() != null && !response.getAnnotatedImagePath().startsWith("/")) {
-                response.setAnnotatedImagePath("/" + response.getAnnotatedImagePath());
-                log.info("调整后的标注图像路径: {}", response.getAnnotatedImagePath());
-            }
-            
-            if (response.getProcessedImagePath() != null && !response.getProcessedImagePath().startsWith("/")) {
-                response.setProcessedImagePath("/" + response.getProcessedImagePath());
-                log.info("调整后的处理图像路径: {}", response.getProcessedImagePath());
-            }
-            
-            log.info("图像检测完成，类别：{}，置信度：{}", response.getCategory(), response.getConfidence());
-            return Result.success(response);
-        } catch (Exception e) {
-            log.error("图像检测处理异常", e);
-            return Result.error("图像检测失败: " + e.getMessage());
+        var result = imageDetectionService.detectImage(imageFile, modelId);
+        if (result.getErrorMessage() != null) {
+            return ResponseEntity.badRequest().cacheControl(CacheControl.noStore())
+                    .body(Result.error(400, result.getErrorMessage()));
         }
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(Result.success(result));
     }
-    
+
     /**
      * 上传多个图像进行批量检测
      * @param files 图像文件列表

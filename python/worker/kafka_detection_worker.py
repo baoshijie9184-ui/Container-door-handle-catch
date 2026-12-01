@@ -78,7 +78,7 @@ def start_image_preview(token, detectors, port=9087):
                     if len(data) != size:
                         raise ValueError("Incomplete image")
                     with Image.open(io.BytesIO(data)) as source:
-                        if source.format not in {"JPEG", "PNG"} or source.width * source.height > 40_000_000:
+                        if source.format not in {"JPEG", "PNG", "BMP"} or source.width * source.height > 40_000_000:
                             raise ValueError("Unsupported image")
                         source.verify()
                     image, detections = detectors[model_id](data, threshold)

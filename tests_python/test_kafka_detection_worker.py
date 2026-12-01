@@ -63,12 +63,15 @@ def test_single_image_preview_uses_the_selected_live_detector():
     with io.BytesIO() as buffer:
         Image.new("RGB", (12, 8)).save(buffer, format="JPEG")
         image_bytes = buffer.getvalue()
+    with io.BytesIO() as buffer:
+        Image.new("RGB", (12, 8)).save(buffer, format="BMP")
+        bmp_bytes = buffer.getvalue()
     calls = []
 
     def detector(model, detections):
         def detect(content, threshold):
             calls.append((model, threshold))
-            assert content == image_bytes
+            assert content in (image_bytes, bmp_bytes)
             return Image.new("RGB", (12, 8)), detections
         return detect
 
@@ -99,7 +102,8 @@ def test_single_image_preview_uses_the_selected_live_detector():
         status, second = request(107, threshold="1")
         assert status == 200
         assert (second["modelId"], second["targetCount"], second["confidence"]) == (107, 0, None)
-        assert calls == [(106, 0.5), (107, 1.0)]
+        assert request(106, data=bmp_bytes)[0] == 200
+        assert calls == [(106, 0.5), (107, 1.0), (106, 0.5)]
     finally:
         server.shutdown()
         server.server_close()

@@ -20,7 +20,9 @@ public class WebMvcConfig implements WebMvcConfigurer {
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
-        registry.addInterceptor(operationAuditInterceptor).addPathPatterns("/api/**");
+        // Both preview endpoints read models and return the result within the request.
+        registry.addInterceptor(operationAuditInterceptor).addPathPatterns("/api/**")
+                .excludePathPatterns("/api/image-detection/preview", "/api/image-detection/upload");
     }
 
     @Override

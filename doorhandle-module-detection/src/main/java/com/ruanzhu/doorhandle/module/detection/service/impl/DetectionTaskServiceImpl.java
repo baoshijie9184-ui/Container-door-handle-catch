@@ -233,8 +233,13 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
     @CacheEvict(cacheNames = {"detection-task", "dashboard", "model"}, allEntries = true)
     @com.ruanzhu.doorhandle.contracts.agent.BusinessMutation(domain="DETECTION",action="createTask")
     public CreateDetectionTaskResponse createTask(CreateDetectionTaskRequest request) {
-        String taskType=StringUtils.hasText(request.getTaskType())?request.getTaskType().toUpperCase(Locale.ROOT):"BATCH";
-        if (!Set.of("BATCH","SINGLE").contains(taskType)) throw new BusinessException(400,"请从图片上传或文件夹派单入口创建");
+        String taskType = StringUtils.hasText(request.getTaskType()) ? request.getTaskType().strip() : "BATCH";
+        if ("SINGLE".equalsIgnoreCase(taskType)) {
+            throw new BusinessException(400, "单图检测请使用单图预览入口 /api/image-detection/preview");
+        }
+        if (!"BATCH".equalsIgnoreCase(taskType)) {
+            throw new BusinessException(400, "请从图片上传或文件夹派单入口创建");
+        }
         if (!ossStorageService.isConfigured()) {
             throw new BusinessException("OSS 未配置，暂时无法创建云端检测任务");
         }
@@ -245,12 +250,11 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
             throw new BusinessException("请至少选择一张图片");
         }
         validateUploadFiles(request.getFiles());
-        if("SINGLE".equals(taskType) && request.getFiles().size()!=1)throw new BusinessException(400,"单图入口仅支持一张图片");
 
         ModelInfo modelInfo = resolveModelInfo(request.getModelId());
         String taskId = buildTaskId();
         LocalDateTime now = LocalDateTime.now();
-        DetectionCaptureInfo captureInfo = normalizeCaptureInfo(request.getCaptureInfo(), "SINGLE".equalsIgnoreCase(request.getTaskType()));
+        DetectionCaptureInfo captureInfo = normalizeCaptureInfo(request.getCaptureInfo());
         var uploader = assignmentActors.authenticated();
         String uploadPrefix = UploadFolders.batch(uploader.supervisor(),
                 assignmentActors.employeeNumber(uploader.userId()),stageLedger.reserveUpload(taskId));
@@ -282,7 +286,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         task.setTaskId(taskId);
         task.setVersion(0L);
         task.setWorkflowUuid(workflowUuid);
-        task.setTaskType(StringUtils.hasText(request.getTaskType()) ? request.getTaskType().toUpperCase(Locale.ROOT) : "BATCH");
+        task.setTaskType("BATCH");
         task.setBatchNo(buildBatchNo(captureInfo));
         task.setWorkOrderNo(buildWorkOrderNo());
         task.setFlowStatus("UPLOADING");
@@ -308,7 +312,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         task.setCreatedAt(now);
         task.setUpdatedAt(now);
         detectionTaskMapper.insert(task);
-        if(stageLedger!=null){stageLedger.upload(task);if("SINGLE".equals(taskType))stageLedger.detection(task);}
+        stageLedger.upload(task);
         if (uploadMetadata != null) {
             var imagePaths = originalKeys.stream().map(key -> key.substring(uploadPrefix.length())).toList();
             if (request.getMetadata() == null) {
@@ -1702,15 +1706,12 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         );
     }
 
-    private DetectionCaptureInfo normalizeCaptureInfo(DetectionCaptureInfo source, boolean single) {
+    private DetectionCaptureInfo normalizeCaptureInfo(DetectionCaptureInfo source) {
         DetectionCaptureInfo target = new DetectionCaptureInfo();
         target.setCaptureDate(normalizePathSegment(source == null ? null : source.getCaptureDate(), "unknown-date"));
         String region = source == null ? null : source.getRegion();
-        if (!single && !StringUtils.hasText(region)) throw new BusinessException(400, "地区不能为空");
-        // Older single-image clients sent the operation name in place of a collection location.
-        if (StringUtils.hasText(region) && !(single && "单图检测".equals(region.strip()))) {
-            target.setRegion(normalizePathSegment(region, "unknown-region"));
-        }
+        if (!StringUtils.hasText(region)) throw new BusinessException(400, "地区不能为空");
+        target.setRegion(normalizePathSegment(region, "unknown-region"));
         target.setCollector(normalizePathSegment(source == null ? null : source.getCollector(), "unknown-collector"));
         target.setDeviceName(normalizePathSegment(source == null ? null : source.getDeviceName(), "unknown-device"));
         target.setImageFolderName(normalizePathSegment(source == null ? null : source.getImageFolderName(), "unknown-folder"));

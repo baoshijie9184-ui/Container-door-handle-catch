@@ -1,7 +1,6 @@
 package com.ruanzhu.doorhandle.module.detection.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ruanzhu.doorhandle.common.BusinessException;
 import com.ruanzhu.doorhandle.module.detection.dto.ImageDetectionResponse;
 import com.ruanzhu.doorhandle.module.detection.dto.SingleImageDetectionResponse;
@@ -11,7 +10,7 @@ import com.ruanzhu.doorhandle.module.detection.mapper.DetectionTaskMapper;
 import com.ruanzhu.doorhandle.module.model.mapper.ModelInfoMapper;
 import com.ruanzhu.doorhandle.module.detection.security.DetectionTaskAccessPolicy;
 import com.ruanzhu.doorhandle.module.detection.service.ImageDetectionService;
-import com.ruanzhu.doorhandle.module.detection.service.ImageInferenceService;
+import com.ruanzhu.doorhandle.module.detection.service.SingleImagePreviewService;
 import com.ruanzhu.doorhandle.module.model.service.ModelService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -20,6 +19,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.io.File;
 import java.io.IOException;
@@ -31,23 +32,19 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.LinkedHashMap;
+import java.util.Base64;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Stream;
 
 @Service
-@org.springframework.transaction.annotation.Transactional
+@Transactional
 @RequiredArgsConstructor
 @Slf4j
 public class ImageDetectionServiceImpl implements ImageDetectionService {
     @org.springframework.beans.factory.annotation.Autowired private com.ruanzhu.doorhandle.module.detection.service.TaskStageLedger stageLedger;
     @org.springframework.beans.factory.annotation.Autowired private com.ruanzhu.doorhandle.contracts.security.BusinessUserDirectory actors;
-    private com.ruanzhu.doorhandle.module.detection.service.DetectionSystemChanges systemChanges;
-    @org.springframework.beans.factory.annotation.Autowired
-    public void systemChanges(com.ruanzhu.doorhandle.module.detection.service.DetectionSystemChanges value){systemChanges=value;}
     private com.ruanzhu.doorhandle.module.detection.service.DetectionIdentityService identities;
     @org.springframework.beans.factory.annotation.Autowired(required=false)
     public void setIdentities(com.ruanzhu.doorhandle.module.detection.service.DetectionIdentityService value){identities=value;}
@@ -55,9 +52,8 @@ public class ImageDetectionServiceImpl implements ImageDetectionService {
 
     private final ModelInfoMapper modelInfoMapper;
     private final DetectionTaskMapper detectionTaskMapper;
-    private final ObjectMapper objectMapper;
     private final ModelService modelService;
-    private final ImageInferenceService imageInferenceService;
+    private final SingleImagePreviewService previewService;
     private final ImageDetectionAsyncService imageDetectionAsyncService;
     private final DetectionTaskAccessPolicy detectionTaskAccessPolicy;
 
@@ -69,9 +65,6 @@ public class ImageDetectionServiceImpl implements ImageDetectionService {
 
     @Value("${detection.annotated-dir:${user.dir}/uploads/annotated}")
     private String annotatedDir;
-
-    @Value("${app.upload.dir:${user.dir}/uploads/images}")
-    private String uploadDir;
 
     @Value("${app.models.dir:${user.dir}/uploads/models}")
     private String modelsDir;
@@ -138,7 +131,11 @@ public class ImageDetectionServiceImpl implements ImageDetectionService {
         task.setCreatedAt(LocalDateTime.now());
         task.setUpdatedAt(LocalDateTime.now());
         detectionTaskMapper.insert(task);
-        if(stageLedger!=null){if("BATCH_DIRECT".equals(task.getTaskType()))stageLedger.upload(task);stageLedger.detection(task);stageLedger.recordDetector(task, actors.authenticated().userId());}
+        if (stageLedger != null) {
+            stageLedger.upload(task);
+            stageLedger.detection(task);
+            stageLedger.recordDetector(task, actors.authenticated().userId());
+        }
         if(identities!=null)identities.recordCreation(task);
         if (modelInfo.getModelId() != null) {
             modelService.incrementUsageStats(modelInfo.getModelId(), LocalDateTime.now());
@@ -208,95 +205,28 @@ public class ImageDetectionServiceImpl implements ImageDetectionService {
     }
 
     @Override
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public SingleImageDetectionResponse detectImage(MultipartFile imageFile, Integer modelId) {
-        if (imageFile == null || imageFile.isEmpty()) {
-            return SingleImageDetectionResponse.builder()
-                    .errorMessage("请上传有效的图像文件")
-                    .build();
-        }
-        String imageValidationError = validateImageFile(imageFile);
-        if (imageValidationError != null) {
-            return SingleImageDetectionResponse.builder()
-                    .errorMessage(imageValidationError)
-                    .build();
+        String error = validateImageFile(imageFile);
+        if (error != null) {
+            return SingleImageDetectionResponse.builder().errorMessage(error).build();
         }
 
-        try {
-            ModelInfo modelInfo = resolveModelInfo(modelId);
-            String folderName = "detect_" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"))
-                + "_" + UUID.randomUUID().toString().substring(0, 8);
-            Path uploadPath = Paths.get(uploadDir, folderName).toAbsolutePath().normalize();
-            Path annotatedPath = Paths.get(annotatedDir, folderName).toAbsolutePath().normalize();
-            Files.createDirectories(uploadPath);
-            Files.createDirectories(annotatedPath);
-
-            String savedFileName = UUID.randomUUID() + getExtension(imageFile.getOriginalFilename(), ".jpg");
-            Path filePath = uploadPath.resolve(savedFileName);
-            imageFile.transferTo(filePath.toFile());
-
-            ImageInferenceService.ClassificationResult result =
-                    imageInferenceService.classify(filePath, modelInfo.getModelPath());
-
-            String annotatedFileName = "annotated_" + savedFileName;
-            Path annotatedFilePath = annotatedPath.resolve(annotatedFileName);
-            imageInferenceService.renderAnnotatedImage(
-                    filePath,
-                    result.category(),
-                    result.confidence(),
-                    annotatedFilePath
-            );
-
-            // 将单图检测结果写入 detection_task 表
-            Map<String, Object> classCounts = new LinkedHashMap<>();
-            classCounts.put("Normal", "Normal".equals(result.category()) ? 1 : 0);
-            classCounts.put("Bent", "Bent".equals(result.category()) ? 1 : 0);
-            classCounts.put("Deformed", "Deformed".equals(result.category()) ? 1 : 0);
-            classCounts.put("Rusty", "Rusty".equals(result.category()) ? 1 : 0);
-            classCounts.put("Missing", "Missing".equals(result.category()) ? 1 : 0);
-            classCounts.put("Compromised", "Compromised".equals(result.category()) ? 1 : 0);
-
-            Map<String, Object> statistics = new LinkedHashMap<>();
-            statistics.put("classCounts", classCounts);
-            statistics.put("missDetectionRate", result.confidence() < 0.5 ? 100.0 : 0.0);
-
-            DetectionTask task = new DetectionTask();
-            task.setTaskId(buildTaskId());
-            task.setTaskType("SINGLE");
-            task.setStatus("COMPLETED");
-            task.setStage("COMPLETED");
-            task.setModelId(modelInfo.getModelId());
-            task.setModelVersion(modelInfo.getVersion());
-            task.setTotalImages(1);
-            boolean detected = result.confidence() >= 0.5f;
-            task.setSuccessfulImages(detected ? 1 : 0);
-            task.setFailedImages(detected ? 0 : 1);
-            task.setSourceOssPrefix(uploadPath.toString());
-            task.setResultOssPrefix(annotatedPath.toString());
-            task.setThreshold(BigDecimal.valueOf(0.5f));
-            task.setCreatedBy(currentUsername());
-            task.setStatisticsJson(objectMapper.writeValueAsString(statistics));
-            task.setCreatedAt(LocalDateTime.now());
-            task.setFinishedAt(LocalDateTime.now());
-            task.setUpdatedAt(LocalDateTime.now());
-            detectionTaskMapper.insert(task);
-        if(stageLedger!=null){if("BATCH_DIRECT".equals(task.getTaskType()))stageLedger.upload(task);stageLedger.detection(task);stageLedger.recordDetector(task, actors.authenticated().userId());}
-        if(identities!=null)identities.recordCreation(task);
-            if(systemChanges!=null)systemChanges.createdCompleted(task);
-            if (modelInfo.getModelId() != null) {
-                modelService.incrementUsageStats(modelInfo.getModelId(), LocalDateTime.now());
-            }
-
+        try (var input = imageFile.getInputStream()) {
+            var preview = previewService.detect(input, imageFile.getSize(), modelId, 0.5);
+            String mime = switch (getExtension(imageFile.getOriginalFilename(), "")) {
+                case ".bmp" -> "image/bmp";
+                case ".png" -> "image/png";
+                default -> "image/jpeg";
+            };
             return SingleImageDetectionResponse.builder()
-                    .category(result.category())
-                    .confidence(result.confidence())
-                    .processedImagePath("/api/direct/images/" + folderName + "/" + savedFileName)
-                    .annotatedImagePath("/api/direct/annotated/" + folderName + "/" + annotatedFileName)
+                    .category(preview.category())
+                    .confidence(preview.confidence() == null ? null : preview.confidence().floatValue())
+                    .annotatedImagePath("data:image/jpeg;base64," + preview.annotationBase64())
+                    .processedImagePath("data:" + mime + ";base64," + Base64.getEncoder().encodeToString(imageFile.getBytes()))
                     .build();
-        } catch (Exception e) {
-            log.error("单图检测失败", e);
-            return SingleImageDetectionResponse.builder()
-                    .errorMessage("检测失败: " + e.getMessage())
-                    .build();
+        } catch (IOException errorReadingImage) {
+            throw new BusinessException(400, "无法读取图片，请重新选择文件");
         }
     }
 

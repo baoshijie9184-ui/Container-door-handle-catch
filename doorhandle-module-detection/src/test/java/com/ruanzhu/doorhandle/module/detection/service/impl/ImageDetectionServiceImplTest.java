@@ -1,6 +1,5 @@
 package com.ruanzhu.doorhandle.module.detection.service.impl;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ruanzhu.doorhandle.common.BusinessException;
 import com.ruanzhu.doorhandle.module.detection.dto.ImageDetectionResponse;
 import com.ruanzhu.doorhandle.module.detection.dto.SingleImageDetectionResponse;
@@ -9,7 +8,7 @@ import com.ruanzhu.doorhandle.module.model.entity.ModelInfo;
 import com.ruanzhu.doorhandle.module.detection.mapper.DetectionTaskMapper;
 import com.ruanzhu.doorhandle.module.model.mapper.ModelInfoMapper;
 import com.ruanzhu.doorhandle.module.detection.security.DetectionTaskAccessPolicy;
-import com.ruanzhu.doorhandle.module.detection.service.ImageInferenceService;
+import com.ruanzhu.doorhandle.module.detection.service.SingleImagePreviewService;
 import com.ruanzhu.doorhandle.module.model.service.ModelService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.AfterEach;
@@ -27,14 +26,13 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 
-import java.math.BigDecimal;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.Map;
+import java.util.Base64;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -61,7 +59,7 @@ class ImageDetectionServiceImplTest {
     private ModelService modelService;
 
     @Mock
-    private ImageInferenceService imageInferenceService;
+    private SingleImagePreviewService previewService;
 
     @Mock
     private ImageDetectionAsyncService imageDetectionAsyncService;
@@ -82,7 +80,6 @@ class ImageDetectionServiceImplTest {
                         "admin",
                         "N/A",
                         List.of(new SimpleGrantedAuthority("ROLE_ADMIN"))));
-        ReflectionTestUtils.setField(imageDetectionService, "objectMapper", new ObjectMapper());
         ReflectionTestUtils.setField(imageDetectionService, "maxImagesPerBatch", 200);
         ReflectionTestUtils.setField(imageDetectionService, "maxImageBytes", 10L * 1024L * 1024L);
     }
@@ -110,7 +107,6 @@ class ImageDetectionServiceImplTest {
         ReflectionTestUtils.setField(imageDetectionService, "imageUploadDir", tempDir.resolve("images").toString());
         ReflectionTestUtils.setField(imageDetectionService, "resultDir", tempDir.resolve("results").toString());
         ReflectionTestUtils.setField(imageDetectionService, "annotatedDir", tempDir.resolve("annotated").toString());
-        ReflectionTestUtils.setField(imageDetectionService, "uploadDir", tempDir.resolve("images").toString());
         ReflectionTestUtils.setField(imageDetectionService, "modelsDir", tempDir.resolve("models").toString());
         ReflectionTestUtils.setField(imageDetectionService, "defaultModelFile", "default.onnx");
 
@@ -253,66 +249,28 @@ class ImageDetectionServiceImplTest {
     }
 
     @Test
-    void detectImagePersistsTaskStatisticsConsistentWithConfidenceThreshold() throws Exception {
-        ModelInfo modelInfo = new ModelInfo();
-        modelInfo.setModelId(7);
-        modelInfo.setModelName("demo");
-        modelInfo.setVersion("v1");
-        modelInfo.setModelPath(tempDir.resolve("model.onnx").toString());
-        when(modelInfoMapper.selectByModelId(7)).thenReturn(modelInfo);
-        when(imageInferenceService.classify(any(Path.class), eq(modelInfo.getModelPath())))
-                .thenReturn(new ImageInferenceService.ClassificationResult("Bent", 0.2f, Map.of("Bent", 0.2f)));
+    void multipartPreviewReturnsImageAndAnnotationWithoutPersistingOrCountingUsage() {
+        byte[] content = { 1, 2, 3 };
+        var file = servletStyleMultipartFile("imageFile", "original.jpg", content);
+        var result = new SingleImagePreviewService.Preview(7, "门把手", "v1", "Bent", 0.73, 1, null, "YWJj");
+        when(previewService.detect(any(), eq(3L), eq(7), eq(0.5))).thenReturn(result);
 
-        ArgumentCaptor<DetectionTask> taskCaptor = ArgumentCaptor.forClass(DetectionTask.class);
-        when(detectionTaskMapper.insert(taskCaptor.capture())).thenReturn(1);
-
-        ReflectionTestUtils.setField(imageDetectionService, "annotatedDir", tempDir.resolve("annotated").toString());
-        ReflectionTestUtils.setField(imageDetectionService, "uploadDir", tempDir.resolve("images").toString());
-
-        MockMultipartFile file = new MockMultipartFile(
-                "file",
-                "sample.jpg",
-                "image/jpeg",
-                "demo-image".getBytes()
-        );
-
-        SingleImageDetectionResponse response = imageDetectionService.detectImage(file, 7);
+        var response = imageDetectionService.detectImage(file, 7);
 
         assertEquals("Bent", response.getCategory());
-        DetectionTask persistedTask = taskCaptor.getValue();
-        assertEquals(0, persistedTask.getSuccessfulImages());
-        assertEquals(1, persistedTask.getFailedImages());
-        assertEquals(BigDecimal.valueOf(0.5), persistedTask.getThreshold());
-
-        @SuppressWarnings("unchecked")
-        Map<String, Object> statistics = new ObjectMapper().readValue(persistedTask.getStatisticsJson(), Map.class);
-        assertEquals(100.0, ((Number) statistics.get("missDetectionRate")).doubleValue());
-        assertTrue(persistedTask.getResultOssPrefix().contains("annotated"));
+        assertEquals(0.73f, response.getConfidence());
+        assertEquals("data:image/jpeg;base64,YWJj", response.getAnnotatedImagePath());
+        assertEquals("data:image/jpeg;base64," + Base64.getEncoder().encodeToString(content), response.getProcessedImagePath());
+        org.mockito.Mockito.verifyNoInteractions(detectionTaskMapper, modelInfoMapper, modelService, imageDetectionAsyncService);
     }
 
     @Test
-    void detectImageSupportsRelativeUploadDirectoryWithServletMultipartFile() {
-        ModelInfo modelInfo = new ModelInfo();
-        modelInfo.setModelId(7);
-        modelInfo.setVersion("v1");
-        modelInfo.setModelPath(tempDir.resolve("model.onnx").toString());
-        when(modelInfoMapper.selectByModelId(7)).thenReturn(modelInfo);
-        when(imageInferenceService.classify(any(Path.class), eq(modelInfo.getModelPath())))
-                .thenReturn(new ImageInferenceService.ClassificationResult("Normal", 0.9f, Map.of("Normal", 0.9f)));
+    void failedPreviewCreatesNoTaskOrUsage() {
+        var file = servletStyleMultipartFile("imageFile", "original.jpg", new byte[] { 1 });
+        when(previewService.detect(any(), eq(1L), eq(7), eq(0.5))).thenThrow(new BusinessException(503, "检测暂不可用"));
 
-        Path workingDirectory = Path.of("").toAbsolutePath().normalize();
-        String relativeUploadDir = workingDirectory.relativize(tempDir.resolve("images").toAbsolutePath()).toString();
-        String relativeAnnotatedDir = workingDirectory.relativize(tempDir.resolve("annotated").toAbsolutePath()).toString();
-        ReflectionTestUtils.setField(imageDetectionService, "uploadDir", relativeUploadDir);
-        ReflectionTestUtils.setField(imageDetectionService, "annotatedDir", relativeAnnotatedDir);
-
-        MockMultipartFile file = servletStyleMultipartFile("file", "sample.jpg", "demo-image".getBytes());
-
-        SingleImageDetectionResponse response = imageDetectionService.detectImage(file, 7);
-
-        assertEquals("Normal", response.getCategory());
-        assertEquals(null, response.getErrorMessage());
-        verify(imageInferenceService).classify(any(Path.class), eq(modelInfo.getModelPath()));
+        assertEquals(503, assertThrows(BusinessException.class, () -> imageDetectionService.detectImage(file, 7)).getCode());
+        org.mockito.Mockito.verifyNoInteractions(detectionTaskMapper, modelInfoMapper, modelService, imageDetectionAsyncService);
     }
 
     @Test
