@@ -113,13 +113,17 @@ class DetectionTaskUploadTest {
     @Test
     void diskUploadNeedsAnExistingCollectionOrder() {
         var capture = new DetectionCaptureInfo();
+        capture.setCaptureDate("2026-11-26");
+        capture.setRegion("上海");
         capture.setDeviceName("CAM-001");
+        capture.setCollector("COL-073");
+        capture.setImageFolderName("硬盘交接原图");
         var file = new DetectionUploadFileRequest();
         file.setFileName("image.jpg");file.setContentType("image/jpeg");file.setFileSize(128L);
         var request = new CreateDetectionTaskRequest();
         request.setCaptureInfo(capture);request.setFiles(List.of(file));
         when(fixture.ossStorageService.isConfigured()).thenReturn(true);
-        assertTrue(assertThrows(BusinessException.class, () -> fixture.service.createTask(request)).getMessage().contains("已完成采集派单"));
+        assertEquals("请选择这批硬盘图片对应的已完成采集派单", assertThrows(BusinessException.class, () -> fixture.service.createTask(request)).getMessage());
         Mockito.verifyNoInteractions(ReflectionTestUtils.getField(fixture.service, "stageLedger"));
     }
 
