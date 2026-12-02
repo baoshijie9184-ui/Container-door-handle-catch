@@ -48,6 +48,8 @@ class ModelInfoServiceImplTest {
         existing.setModelPath("/uploads/models/demo.onnx");
         existing.setUploadTime(LocalDateTime.of(2026, 5, 1, 12, 0));
         existing.setUpdateDescription("old");
+        existing.setUsageCount(12);
+        existing.setLastUsedAt(LocalDateTime.of(2026, 5, 2, 9, 0));
 
         ModelInfo patch = new ModelInfo();
         patch.setModelId(8);
@@ -63,6 +65,8 @@ class ModelInfoServiceImplTest {
         ModelInfo merged = captor.getValue();
 
         assertTrue(updated);
+        org.junit.jupiter.api.Assertions.assertNull(merged.getUsageCount());
+        org.junit.jupiter.api.Assertions.assertNull(merged.getLastUsedAt());
         assertEquals("door-handle", merged.getModelName());
         assertEquals("v1", merged.getVersion());
         assertEquals("/uploads/models/demo.onnx", merged.getModelPath());

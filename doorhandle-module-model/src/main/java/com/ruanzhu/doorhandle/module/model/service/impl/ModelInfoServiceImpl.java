@@ -68,6 +68,16 @@ public class ModelInfoServiceImpl extends ServiceImpl<ModelInfoMapper, ModelInfo
         return getOne(queryWrapper);
     }
 
+    private ModelInfo metadataForUpdate(Integer modelId) {
+        ModelInfo model = getModelInfoByModelId(modelId);
+        if (model != null) {
+            // MyBatis omits null fields on update. Only an explicit usage edit may replace a counter.
+            model.setUsageCount(null);
+            model.setLastUsedAt(null);
+        }
+        return model;
+    }
+
     @Override
     @CacheEvict(cacheNames = {"model", "dashboard"}, allEntries = true)
     @com.ruanzhu.doorhandle.contracts.agent.BusinessMutation(domain="DETECTION_MODEL",action="saveModelInfo",supervisorOnly=true)
@@ -84,7 +94,7 @@ public class ModelInfoServiceImpl extends ServiceImpl<ModelInfoMapper, ModelInfo
     @com.ruanzhu.doorhandle.contracts.agent.BusinessMutation(domain="DETECTION_MODEL",action="updateModelInfo",supervisorOnly=true)
     public boolean updateModelInfo(ModelInfo modelInfo) {
         log.info("更新模型信息: modelId={}", modelInfo.getModelId());
-        ModelInfo existing = getModelInfoByModelId(modelInfo.getModelId());
+        ModelInfo existing = metadataForUpdate(modelInfo.getModelId());
         if (existing == null) {
             return false;
         }
@@ -100,7 +110,7 @@ public class ModelInfoServiceImpl extends ServiceImpl<ModelInfoMapper, ModelInfo
     @com.ruanzhu.doorhandle.contracts.agent.BusinessMutation(domain="DETECTION_MODEL",action="RECORD_EVALUATION",supervisorOnly=true)
     public boolean recordEvaluation(Integer modelId, ModelInfo evaluation) {
         log.info("记录模型评估指标: modelId={}, evaluation={}", modelId, evaluation);
-        ModelInfo existing = getModelInfoByModelId(modelId);
+        ModelInfo existing = metadataForUpdate(modelId);
         if (existing == null) {
             return false;
         }
@@ -135,7 +145,7 @@ public class ModelInfoServiceImpl extends ServiceImpl<ModelInfoMapper, ModelInfo
                                     String abGroup, Integer rollbackFromModelId) {
         log.info("配置模型部署策略: modelId={}, strategy={}, canaryPercent={}, abGroup={}, rollbackFrom={}",
                 modelId, deploymentStrategy, canaryPercent, abGroup, rollbackFromModelId);
-        ModelInfo existing = getModelInfoByModelId(modelId);
+        ModelInfo existing = metadataForUpdate(modelId);
         if (existing == null) {
             return false;
         }

@@ -16,8 +16,7 @@ public class DetectionModelSelectionApiImpl implements DetectionModelSelectionAp
     @Override @org.springframework.transaction.annotation.Transactional public void recordUse(Model expected){
         var locked=models.selectOne(new QueryWrapper<ModelInfo>().eq("model_id",expected.id()).last("FOR UPDATE"));
         if(locked==null||!"PUBLISHED".equals(locked.getStatus())||!describe(locked).equals(expected))throw new IllegalStateException("检测模型版本已变化，请重新确认");
-        if(models.update(null,new com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper<ModelInfo>().eq("model_id",expected.id()).eq("status","PUBLISHED")
-                .setSql("usage_count=COALESCE(usage_count,0)+1, last_used_at=CURRENT_TIMESTAMP(6)"))!=1)throw new IllegalStateException("检测模型已不可用");
+        if(models.recordUsage(expected.id(), null)!=1)throw new IllegalStateException("检测模型已不可用");
     }
     @Override public Model select(Integer id){
         var query=new QueryWrapper<ModelInfo>().eq("status","PUBLISHED");

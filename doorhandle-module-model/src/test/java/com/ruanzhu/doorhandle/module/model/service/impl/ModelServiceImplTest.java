@@ -318,7 +318,6 @@ class ModelServiceImplTest {
 
         when(modelInfoMapper.selectOne(any(LambdaQueryWrapper.class)))
                 .thenReturn(model)
-                .thenReturn(model)
                 .thenReturn(model);
         when(modelInfoMapper.updateModelRecord(any(ModelInfo.class))).thenReturn(1);
 
@@ -327,11 +326,13 @@ class ModelServiceImplTest {
         assertEquals(Boolean.FALSE, disabled.getIsDefault());
 
         ModelInfo archived = modelService.archiveModel(9);
-        modelService.incrementUsageStats(9, LocalDateTime.of(2026, 6, 1, 10, 0));
+        LocalDateTime usedAt = LocalDateTime.of(2026, 6, 1, 10, 0);
+        when(modelInfoMapper.recordUsage(9, usedAt)).thenReturn(1);
+        modelService.incrementUsageStats(9, usedAt);
 
         assertEquals("ARCHIVED", archived.getStatus());
-        assertEquals(3, model.getUsageCount());
-        assertEquals(LocalDateTime.of(2026, 6, 1, 10, 0), model.getLastUsedAt());
+        verify(modelInfoMapper).recordUsage(9, usedAt);
+        verify(modelInfoMapper, times(2)).updateModelRecord(any(ModelInfo.class));
         verify(modelOperationAudit, times(2)).append(any(ModelOperationLog.class));
     }
 }

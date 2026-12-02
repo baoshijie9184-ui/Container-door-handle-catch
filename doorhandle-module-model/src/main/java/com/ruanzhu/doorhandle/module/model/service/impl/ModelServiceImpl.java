@@ -218,10 +218,9 @@ public class ModelServiceImpl implements ModelService {
         if (modelId == null) {
             return;
         }
-        ModelInfo modelInfo = requireModel(modelId);
-        modelInfo.setUsageCount(defaultInt(modelInfo.getUsageCount()) + 1);
-        modelInfo.setLastUsedAt(usedAt != null ? usedAt : LocalDateTime.now());
-        saveModel(modelInfo);
+        if (modelInfoMapper.recordUsage(modelId, usedAt != null ? usedAt : LocalDateTime.now()) != 1) {
+            throw new BusinessException("模型不存在");
+        }
     }
 
     @Override

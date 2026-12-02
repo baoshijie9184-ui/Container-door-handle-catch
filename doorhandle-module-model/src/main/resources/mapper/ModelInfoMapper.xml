@@ -96,8 +96,6 @@
             is_default = #{isDefault},
             creator = #{creator},
             published_at = #{publishedAt},
-            last_used_at = #{lastUsedAt},
-            usage_count = #{usageCount},
             validation_status = #{validationStatus},
             validation_message = #{validationMessage},
             mlops_status = #{mlopsStatus},

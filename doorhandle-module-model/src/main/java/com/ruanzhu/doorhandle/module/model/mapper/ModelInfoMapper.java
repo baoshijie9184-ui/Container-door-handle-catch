@@ -6,6 +6,8 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Delete;
+import org.apache.ibatis.annotations.Update;
+import java.time.LocalDateTime;
 import java.util.List;
 
 /**
@@ -22,6 +24,15 @@ public interface ModelInfoMapper extends BaseMapper<ModelInfo> {
     Integer selectNextModelId();
 
     int updateModelRecord(ModelInfo modelInfo);
+
+    @Update("""
+            UPDATE model_management
+            SET usage_count = COALESCE(usage_count, 0) + 1,
+                last_used_at = CASE WHEN last_used_at > COALESCE(#{usedAt,jdbcType=TIMESTAMP}, CURRENT_TIMESTAMP(6))
+                                    THEN last_used_at ELSE COALESCE(#{usedAt,jdbcType=TIMESTAMP}, CURRENT_TIMESTAMP(6)) END
+            WHERE model_id = #{modelId}
+            """)
+    int recordUsage(@Param("modelId") int modelId, @Param("usedAt") LocalDateTime usedAt);
     
     /**
      * 根据模型ID查询模型信息
