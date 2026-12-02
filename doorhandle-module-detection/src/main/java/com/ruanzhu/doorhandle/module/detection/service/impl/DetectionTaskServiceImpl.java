@@ -2327,7 +2327,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
     private DetectionTaskEventCaptureInfo toEventCaptureInfo(DetectionTask task) {
         return DetectionTaskEventCaptureInfo.builder()
                 .captureDate(task.getCaptureDate())
-                .region(task.getRegion() == null ? "" : task.getRegion())
+                .region(Objects.toString(RegisteredRegionNames.lookup(task.getRegion()), ""))
                 .collector(task.getCollector())
                 .deviceName(task.getDeviceName())
                 .imageFolderName(task.folderNumberOrName())

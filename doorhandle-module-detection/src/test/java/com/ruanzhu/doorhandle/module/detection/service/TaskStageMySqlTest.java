@@ -148,6 +148,15 @@ class TaskStageMySqlTest {
       throw new IllegalStateException("abort");
   })).hasMessage("abort");
 
+  // A completed legacy CJ acquires the uploaded city in the same transaction as its SC.
+  tx.executeWithoutResult(status -> {
+      db.update("UPDATE runtime_state SET payload_json=JSON_REMOVE(payload_json,'$.city') WHERE namespace='FIELD_DISPATCH_TASK' AND scope_key=?",cj);
+      ledger.reserveForCollection("legacy-city",cj,"COL-731","CAM-731","宁波");
+      assertThat(db.queryForObject("SELECT payload_json->>'$.city' FROM runtime_state WHERE namespace='FIELD_DISPATCH_TASK' AND scope_key=?",String.class,cj)).isEqualTo("宁波市");
+      status.setRollbackOnly();
+  });
+  assertThat(service.handoffs()).anyMatch(row -> cj.equals(row.get("collectionNumber")) && "上海市".equals(row.get("city")));
+
   // Two simultaneous uploads for one planned order must produce just one SC.
   var pool = Executors.newFixedThreadPool(2);
   var ready = new CountDownLatch(2);

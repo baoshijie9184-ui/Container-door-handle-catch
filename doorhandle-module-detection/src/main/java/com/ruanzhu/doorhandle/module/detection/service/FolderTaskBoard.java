@@ -419,6 +419,10 @@ public class FolderTaskBoard {
         if (metadataTaskId != null) {
             var metadata = uploadMetadata.read(metadataTaskId);
             if (metadata != null) {
+                if (row.get("city") == null) {
+                    String city = RegisteredRegionNames.lookup(metadata.document().path("captureInfo").path("region").asText());
+                    if (city != null) row.put("city", city);
+                }
                 row.put("metadataJson", metadata.document());
                 if (metadata.storedInOss() && UploadFolders.isImagePrefix((String) row.get("prefix"))) row.put("metadataOssKey", UploadFolders.metadataKey((String) row.get("prefix")));
             }
