@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
+import com.ruanzhu.doorhandle.common.BusinessException;
 import com.ruanzhu.doorhandle.module.detection.entity.DetectionTask;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.Test;
@@ -14,6 +15,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
@@ -36,15 +38,17 @@ class DetectionTaskCompletedResultsTest {
                 assertThat(wrapper.getSqlSegment())
                         .contains("detection_task.task_type <> 'SINGLE'", "f.status IN ('COMPLETED','PARTIAL_FAILED')",
                                 "a.source_batch_id=detection_task.task_id", "detection_task.created_by =", "f.created_by =",
-                                "collector LIKE", "region LIKE", "original.owner_id=o.id",
+                                "collector LIKE", "region IN", "original.owner_id=o.id",
                                 "a.source_batch_id=o.task_id", "other_upload.id<>o.id", "COUNT(DISTINCT o.id)=1")
                         .doesNotContain(":scopeUsername", "inspector-owned");
                 assertThat(wrapper.getParamNameValuePairs().values())
-                        .contains("inspector-owned", "COMPLETED", "PARTIAL_FAILED", "%batch%", "batch", "%collector%", "%region%");
+                        .contains("inspector-owned", "COMPLETED", "PARTIAL_FAILED", "%batch%", "batch", "%collector%", "青岛市", "青岛");
                 page.setTotal(7);
                 return page;
             });
-            var result = fixture.service.listTasks(2, 5, "batch", null, "collector", null, "region", false, true);
+            assertThatThrownBy(() -> fixture.service.listTasks(2, 5, "batch", null, "collector", null, "北京市", false, true))
+                    .isInstanceOf(BusinessException.class).hasMessageContaining("名单内的采集城市");
+            var result = fixture.service.listTasks(2, 5, "batch", null, "collector", null, "青岛", false, true);
             assertThat(result).containsEntry("total", 7L);
         } finally {
             fixture.tearDown();
