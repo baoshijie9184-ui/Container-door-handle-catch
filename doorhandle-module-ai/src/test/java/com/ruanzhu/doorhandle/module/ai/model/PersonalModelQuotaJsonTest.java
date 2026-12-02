@@ -40,6 +40,19 @@ class PersonalModelQuotaJsonTest {
         verify(jdbc).queryForObject("SELECT COUNT(*) FROM workflow_instance" + filter, Long.class, "PENDING");
     }
 
+    @Test void analyticsRejectsForeignScopesAndUnboundedDateRangesBeforeReadingLedgers() {
+        var jdbc = mock(JdbcTemplate.class);
+        var users = mock(BusinessUserDirectory.class);
+        var actor = new BusinessUserDirectory.Identity(9, "DET-001", false);
+        when(users.authenticated()).thenReturn(actor);
+        when(users.current(actor.userId(),actor.username())).thenReturn(actor);
+        var service = new PersonalModelQuotaService(jdbc, users, null, json);
+        for (String scope : List.of("team", "employee:10"))
+            assertThrows(com.ruanzhu.doorhandle.common.BusinessException.class, () -> service.analytics(scope, 7));
+        assertThrows(com.ruanzhu.doorhandle.common.BusinessException.class, () -> service.analytics("mine", 60));
+        verifyNoInteractions(jdbc);
+    }
+
     @Test void terminalReceiptsRoundTripWithNullableBalancesAndReasons() throws Exception {
         for (String action : List.of("APPROVE", "REJECT", "CANCEL")) {
             String reason = action.equals("CANCEL") ? null : "review";

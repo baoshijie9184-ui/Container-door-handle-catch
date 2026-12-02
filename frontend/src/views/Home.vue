@@ -137,24 +137,14 @@
         <section class="workflow-summary app-panel">
           <h3>{{ workUnitSummary?.scope === 'DEPARTMENT' ? '部门工作单元概览' : '我的工作单元概览' }}</h3>
           <p>仅含当前工作单元。</p>
-          <div v-if="workUnitSummary" class="hero-telemetry">
-            <span v-if="workUnitSummary.scope === 'DEPARTMENT'" class="metric-chip">待分配 {{ formatNumber(workUnitSummary.counts.WAITING) }}</span>
-            <span class="metric-chip">已分配 {{ formatNumber(workUnitSummary.counts.ASSIGNED) }}</span>
-            <span class="metric-chip">处理中 {{ formatNumber(workUnitSummary.counts.PROCESSING) }}</span>
-            <span class="metric-chip">已提交待审核 {{ formatNumber(workUnitSummary.counts.SUBMITTED) }}</span>
-          </div>
+          <DashboardStageCounts v-if="workUnitSummary" :summary="workUnitSummary" type="work" />
           <p v-else>工作单元数据尚未加载成功。</p>
           <p v-if="workUnitSummary && failedSections.includes('工作单元')" role="status">本次刷新失败，保留上次统计，请刷新核对。</p>
         </section>
         <section class="workflow-summary app-panel">
           <h3>{{ duplicateSummary?.scope === 'DEPARTMENT' ? '部门重复图片复查' : '我的重复图片复查' }}</h3>
           <p v-if="duplicateSummary?.activeCount === 0">暂无未完成的复查工单。</p>
-          <div v-else-if="duplicateSummary" class="hero-telemetry">
-            <span v-if="duplicateSummary.scope === 'DEPARTMENT'" class="metric-chip">待分配 {{ formatNumber(duplicateSummary.counts.OPEN) }}</span>
-            <span class="metric-chip">待对比 {{ formatNumber(duplicateSummary.counts.ASSIGNED) }}</span>
-            <span class="metric-chip">对比中 {{ formatNumber(duplicateSummary.counts.COMPARING) }}</span>
-            <span class="metric-chip">待审批 {{ formatNumber(duplicateSummary.counts.PENDING_APPROVAL) }}</span>
-          </div>
+          <DashboardStageCounts v-else-if="duplicateSummary" :summary="duplicateSummary" type="duplicate" />
           <p v-else>复查工单数据尚未加载成功。</p>
           <p v-if="duplicateSummary && failedSections.includes('复查工单')" role="status">本次刷新失败，保留上次统计，请刷新核对。</p>
         </section>
@@ -223,24 +213,14 @@
     <section class="workflow-summary app-panel">
       <h3>{{ workUnitSummary?.scope === 'DEPARTMENT' ? '部门工作单元概览' : '我的工作单元概览' }}</h3>
       <p>仅含当前工作单元。</p>
-      <div v-if="workUnitSummary" class="hero-telemetry">
-        <span v-if="workUnitSummary.scope === 'DEPARTMENT'" class="metric-chip">待分配 {{ formatNumber(workUnitSummary.counts.WAITING) }}</span>
-        <span class="metric-chip">已分配 {{ formatNumber(workUnitSummary.counts.ASSIGNED) }}</span>
-        <span class="metric-chip">处理中 {{ formatNumber(workUnitSummary.counts.PROCESSING) }}</span>
-        <span class="metric-chip">已提交待审核 {{ formatNumber(workUnitSummary.counts.SUBMITTED) }}</span>
-      </div>
+      <DashboardStageCounts v-if="workUnitSummary" :summary="workUnitSummary" type="work" />
       <p v-else>工作单元数据尚未加载成功。</p>
       <p v-if="workUnitSummary && failedSections.includes('工作单元')" role="status">本次刷新失败，保留上次统计，请刷新核对。</p>
     </section>
     <section class="workflow-summary app-panel">
       <h3>{{ duplicateSummary?.scope === 'DEPARTMENT' ? '部门重复图片复查' : '我的重复图片复查' }}</h3>
       <p v-if="duplicateSummary?.activeCount === 0">暂无未完成的复查工单。</p>
-      <div v-else-if="duplicateSummary" class="hero-telemetry">
-        <span v-if="duplicateSummary.scope === 'DEPARTMENT'" class="metric-chip">待分配 {{ formatNumber(duplicateSummary.counts.OPEN) }}</span>
-        <span class="metric-chip">待对比 {{ formatNumber(duplicateSummary.counts.ASSIGNED) }}</span>
-        <span class="metric-chip">对比中 {{ formatNumber(duplicateSummary.counts.COMPARING) }}</span>
-        <span class="metric-chip">待审批 {{ formatNumber(duplicateSummary.counts.PENDING_APPROVAL) }}</span>
-      </div>
+      <DashboardStageCounts v-else-if="duplicateSummary" :summary="duplicateSummary" type="duplicate" />
       <p v-else>复查工单数据尚未加载成功。</p>
       <p v-if="duplicateSummary && failedSections.includes('复查工单')" role="status">本次刷新失败，保留上次统计，请刷新核对。</p>
     </section>
@@ -480,6 +460,7 @@ import {beijingDateTime} from '@/utils/beijingTime'
 import { knownCount } from '@/utils/countPresentation'
 import { needsDetectionBatch } from '@/utils/workUnitApplications'
 import CollectionEmptyState from '@/components/CollectionEmptyState.vue'
+import DashboardStageCounts from '@/components/DashboardStageCounts.vue'
 import ChartDataDetails from '@/components/ChartDataDetails.vue'
 import HistoricalDetectionOverview from '@/components/HistoricalDetectionOverview.vue'
 import ModelUsageOverview from '@/components/ModelUsageOverview.vue'

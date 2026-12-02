@@ -7,8 +7,10 @@
       </template>
     </PageHero>
 
+    <ModelQuotaInsights ref="insights" :scope="listScope" />
+
     <section v-if="sharedModels.length" class="operation-panel llm-shared" aria-labelledby="gemini-shared-title">
-      <header><h2 id="gemini-shared-title">Gemini 免费模型</h2><p>全员可直接使用，本站不设个人额度。Google 免费层按项目限流。</p></header>
+      <header><h2 id="gemini-shared-title">Gemini 免费模型</h2><p>全员可用 · Google 按项目限流</p></header>
       <ul><li v-for="model in sharedModels" :key="model.modelId">{{ model.model }}</li></ul>
     </section>
     <ProviderBudgetPanel :models="models" :supervisor="supervisor" :self-id="user.userId" @active="nativeBudgets = $event" />
@@ -41,14 +43,14 @@
           <el-tag v-if="!supervisor" :type="quotaStatus(model).tone">{{ quotaStatus(model).label }}</el-tag>
           <el-alert v-if="enterpriseQuotaBlock(model)" class="llm-enterprise-block" :title="enterpriseQuotaBlock(model)" type="warning" :closable="false" />
           <template v-if="!supervisor">
-          <LlmQuotaBar label="个人额度进度" :limit="model.totalTokens" :spent="model.spentTokens" :reserved="model.reservedTokens" :available="model.availableTokens" unit="Tokens" />
-          <div class="operation-metrics">
+          <LlmQuotaBar v-if="model.hasPersonalQuota === true" label="个人额度进度" :limit="model.totalTokens" :spent="model.spentTokens" :reserved="model.reservedTokens" :available="model.availableTokens" unit="Tokens" />
+          <div v-if="model.hasPersonalQuota !== false" class="operation-metrics">
             <div><strong>{{ personalQuotaValue(model, 'totalTokens') }}</strong><span>个人总额度</span></div>
             <div><strong>{{ personalQuotaValue(model, 'availableTokens') }}</strong><span>个人可用额度</span></div>
             <div><strong>{{ personalQuotaValue(model, 'reservedTokens') }}</strong><span>个人额度已预留</span></div>
             <div><strong>{{ personalQuotaValue(model, 'spentTokens') }}</strong><span>个人额度已使用</span></div>
           </div>
-          <p v-if="model.hasPersonalQuota === false">{{ nativeBudgets ? '尚未额外设置单模型 token 限额。厂家的员工限额在上方查看。' : '尚未设置个人额度，继续保留原有模型使用权限；此处个人额度计数不代表历史模型总用量。' }}</p>
+          <p v-if="model.hasPersonalQuota === false">{{ nativeBudgets ? '尚未额外设置单模型 token 限额。厂家的员工限额在上方查看。' : '尚未设置个人限额，已有使用权限继续有效。' }}</p>
           <p v-else-if="model.hasPersonalQuota === true && model.totalTokens === null">未设个人额度上限，无需申请追加个人额度。</p>
           <p v-if="quotaNumber(model.availableTokens) !== null && Number(model.availableTokens) < 0">实际消耗超过可用额度，已完整计入用量；追加额度后仍需满足调用所需的预留量。</p>
           <p v-if="model.hasPersonalQuota === true">个人额度到期时间 {{ model.expiresAt === null ? '未设置' : utcDisplay(model.expiresAt) }}</p>
@@ -136,6 +138,8 @@ import { createUiRequestId } from '../utils/requestIdentity'
 import { canApplyForQuota, enterpriseQuotaBlock, personalQuotaValue, quotaApplicationLabels, quotaApplicationTones, quotaCount, quotaNumber, quotaStatus, readQuotaApplications, readQuotaModels } from '../utils/modelQuotaPresentation'
 import AppIcon from '../components/AppIcon.vue'
 import LlmQuotaBar from '../components/LlmQuotaBar.vue'
+import ModelQuotaInsights from '../components/ModelQuotaInsights.vue'
+const insights = ref(null)
 import ProviderBudgetPanel from '../components/ProviderBudgetPanel.vue'
 const nativeBudgets = ref(false)
 import CollectionEmptyState from '../components/CollectionEmptyState.vue'
@@ -209,7 +213,7 @@ async function loadApplications(which = 'mine', more = false) {
   finally { if (listReads[which].current(token)) list.loading = false }
 }
 
-async function refresh() { await Promise.allSettled([loadModels(), loadApplications(listScope.value)]) }
+async function refresh() { await Promise.allSettled([loadModels(), loadApplications(listScope.value), insights.value?.load()]) }
 function changeStatus(status = allApplicationStatuses) {
   activeList.value.status = status
   activeList.value.items = []
@@ -291,8 +295,9 @@ watch(() => JSON.stringify([user.username, user.role, user.identity?.userId, use
 </script>
 
 <style scoped>
+.llm-shared { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 20px; padding:15px 22px; }
 .llm-shared h2 { margin:0; font-size:1.13rem; }
-.llm-shared p { margin:5px 0 14px; color:var(--el-text-color-secondary); }
+.llm-shared p { margin:4px 0 0; font-size:13px; color:var(--el-text-color-secondary); }
 .llm-shared ul { display:flex; flex-wrap:wrap; gap:8px; list-style:none; padding:0; margin:0; }
 .llm-shared li { padding:6px 12px; border:1px solid var(--el-border-color-light); border-radius:6px; color:var(--el-text-color-primary); background:var(--el-fill-color-light); font-family:var(--el-font-family); }
 

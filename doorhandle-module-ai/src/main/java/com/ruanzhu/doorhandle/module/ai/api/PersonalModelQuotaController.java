@@ -3,6 +3,7 @@ package com.ruanzhu.doorhandle.module.ai.api;
 import com.ruanzhu.doorhandle.common.BusinessException;
 import com.ruanzhu.doorhandle.common.Result;
 import com.ruanzhu.doorhandle.module.ai.model.PersonalModelQuotaService;
+import com.ruanzhu.doorhandle.module.ai.model.ModelQuotaAnalytics;
 import java.util.List;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.web.bind.annotation.*;
@@ -17,6 +18,11 @@ public class PersonalModelQuotaController {
     public void privateResponse(jakarta.servlet.http.HttpServletResponse response){response.setHeader("Cache-Control","private, no-store");}
     @GetMapping("/mine")
     public Result<List<PersonalModelQuotaService.MineModel>> mine(){return Result.success(service.mine());}
+    @GetMapping("/analytics")
+    public Result<ModelQuotaAnalytics> analytics(@RequestParam(defaultValue="mine") String scope,
+            @RequestParam(defaultValue="7") int days) {
+        return Result.success(service.analytics(scope, days));
+    }
     @GetMapping("/applications")
     public Result<PersonalModelQuotaService.Page> applications(@RequestParam(defaultValue="mine")String scope,
             @RequestParam(required=false)String status,@RequestParam(defaultValue="9223372036854775807")long before,

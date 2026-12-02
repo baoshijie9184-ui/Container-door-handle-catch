@@ -89,6 +89,16 @@ public class PersonalModelQuotaService {
         return List.copyOf(result);
     }
 
+    @org.springframework.transaction.annotation.Transactional(readOnly=true)
+    public ModelQuotaAnalytics analytics(String scope, int days) {
+        var actor = current();
+        if (!"mine".equals(scope) && !"team".equals(scope) || days != 7 && days != 30)
+            throw bad("统计范围仅支持本人或团队，时间范围仅支持近 7 天或 30 天");
+        if ("team".equals(scope) && !actor.supervisor()) throw forbidden();
+        return ModelQuotaAnalytics.read(jdbc, "team".equals(scope) ? null : actor.userId(), days,
+                java.time.LocalDate.now(ModelQuotaAnalytics.BEIJING));
+    }
+
     public Page applications(String scope,String status,long before,int limit) {
         return applications(scope,status,before,limit,false);
     }

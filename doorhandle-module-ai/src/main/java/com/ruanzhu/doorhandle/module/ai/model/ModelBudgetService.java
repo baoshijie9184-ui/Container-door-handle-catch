@@ -70,6 +70,7 @@ public class ModelBudgetService {
         LocalDateTime now=workflows.now();
         for(var account:result) {
             String model=account.get("model_id").toString();
+            account.put("limit_unbounded", account.get("total_tokens") == null);
             account.put("shared_free_tier",GeminiFreeTier.shared(model));
             var usage=row("""
                     SELECT COUNT(*) AS attempts,

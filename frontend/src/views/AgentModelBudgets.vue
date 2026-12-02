@@ -8,7 +8,7 @@
       <article v-for="row in rows" :key="row.model_id" class="operation-card">
         <h3>{{ row.model_id }}</h3>
         <el-tag :type="warning(row.alert)?'warning':'info'">{{ labels[row.alert]||row.alert }}</el-tag>
-        <LlmQuotaBar label="企业额度消耗进度" :limit="row.total_tokens" :spent="row.usage?.reportedTokens" :reserved="row.reserved_tokens" :available="row.total_tokens === null ? null : Math.max(0, Number(row.total_tokens) - Number(row.usage?.reportedTokens || 0) - Number(row.reserved_tokens || 0))" :warning-percent="Number(row.warning_percent || 80)" unit="Tokens" />
+        <LlmQuotaBar label="企业额度消耗进度" :limit="row.total_tokens" :spent="row.usage?.reportedTokens" :reserved="row.reserved_tokens" :available="row.available_tokens" :warning-percent="Number(row.warning_percent || 80)" unit="Tokens" />
         <div class="operation-metrics">
           <div><strong>{{ row.providerObservation ? count(row.providerObservation.remaining_tokens) : '尚未核对' }}</strong><span>供应商剩余 · 上次核对值</span></div>
           <div><strong>{{ row.total_tokens === null ? '未设上限' : count(row.total_tokens) }}</strong><span>企业登记总额度 Tokens</span></div>
@@ -56,7 +56,10 @@ import LlmUsageOverviewChart from '../components/LlmUsageOverviewChart.vue'
 import CollectionEmptyState from '../components/CollectionEmptyState.vue'
 import '../assets/quality-operations.css'
 const rows=ref([]),models=ref([]),loading=ref(false),error=ref(''),busy=ref(false),formError=ref(''),policyVisible=ref(false),observationVisible=ref(false),selected=ref(null),expiry=ref(''),observedAt=ref(''),historyVisible=ref(false),observations=ref(null),historyError=ref('')
-const visualItems=computed(()=>rows.value.map(row=>({name:row.model_id,limit:row.total_tokens,spent:row.usage?.reportedTokens??0,reserved:row.reserved_tokens??0,available:row.total_tokens===null?null:Math.max(0,Number(row.total_tokens)-Number(row.usage?.reportedTokens||0)-Number(row.reserved_tokens||0))})))
+const visualItems = computed(() => rows.value.map(row => ({
+  name: row.model_id, limit: row.total_tokens, spent: row.usage?.reportedTokens,
+  reserved: row.reserved_tokens, available: row.available_tokens
+})))
 const user=useUserStore()
 const {latest:budgetChanges}=useLatestChanges(rows,'LLM_MODEL','MODEL_BUDGET','model_id')
 const {changed:budgetChanged}=useResourceChanges({domains:['MODEL_BUDGET'],isEditing:()=>busy.value||policyVisible.value||observationVisible.value,refresh:load})
@@ -66,7 +69,7 @@ const scope=useAccountOperationScope(()=>{rows.value=[];models.value=[];observat
 const base='/api/agent/model-budgets',headers={'X-Budget-Action':'update'},count=value=>knownCount(value)?.toLocaleString('zh-CN')??'未核对'
 const labels={UNCONFIGURED:'尚未登记总额度',USAGE_INCOMPLETE:'本站用量报告不完整',LOCAL_LIMIT_REACHED:'消耗与预留已达登记上限',LOCAL_WARNING:'消耗与预留达到提醒阈值',LOCAL_NORMAL:'本站记录未达提醒阈值',LAST_OBSERVATION_EXHAUSTED:'上次核对额度已耗尽',LAST_OBSERVATION_WARNING:'上次核对剩余达到提醒阈值',EXPIRED:'登记额度已到期'}
 const warning=state=>['USAGE_INCOMPLETE','LOCAL_LIMIT_REACHED','LOCAL_WARNING','LAST_OBSERVATION_EXHAUSTED','LAST_OBSERVATION_WARNING','EXPIRED'].includes(state)
-async function load(){const token=listing.begin();loading.value=true;error.value='';try{const data=operationData(await request.get(base,{signal:token.signal}));if(!listing.current(token))return;if(!Array.isArray(data))throw new Error('额度列表未完整读取');rows.value=data}catch(e){if(listing.current(token)){rows.value=[];error.value=operationError(e,true)}}finally{if(listing.current(token))loading.value=false}}
+async function load(){const token=listing.begin();loading.value=true;error.value='';try{const data=operationData(await request.get(base,{signal:token.signal}));if(!listing.current(token))return;if(!Array.isArray(data))throw new Error('额度列表未完整读取');rows.value=data.map(row => row.limit_unbounded === true ? { ...row, total_tokens: null } : row)}catch(e){if(listing.current(token)){rows.value=[];error.value=operationError(e,true)}}finally{if(listing.current(token))loading.value=false}}
 function configure(row){if(busy.value)return;selected.value=row;Object.assign(policy,{modelId:row?.model_id||'',totalTokens:row?.total_tokens??1000000,warningPercent:row?.warning_percent??80,expectedVersion:row?.version??0,requestId:crypto.randomUUID()});expiry.value=row?.expires_at?utcDisplay(row.expires_at).replace(' ','T').slice(0,16):'';formError.value='';policyVisible.value=true}
 function observe(row){if(busy.value)return;Object.assign(observation,{modelId:row.model_id,remainingTokens:undefined,sourceNote:'',requestId:crypto.randomUUID()});observedAt.value=beijingDateTime().replace(' ','T').slice(0,16);formError.value='';observationVisible.value=true}
 function closePolicy(done){if(!busy.value)done()}function closeObservation(done){if(!busy.value)done()}
