@@ -214,7 +214,7 @@ def response(path, method='GET', role='SUPERVISOR', url='', body=None):
     if path=='/api/agent/workbench/capabilities': return 200,{'enabled':True,**{k:True for k in ('plans','questions','files','children','jobs','usage','recovery','forks','context')}}
     if path=='/api/chat-assistant/agent-health': return wrapped({'enabled':True,'framework':'只读预览（未运行 Agent）','defaultModel':'preview-only','mode':'READ_ONLY'})
     if path=='/agui/models': return 200,{'configVersion':1,'selectedModel':'preview-only','fallbackEnabled':False,'fallbackModels':[],'models':[{'id':'preview-only','model':'只读演示，不连接模型','provider':'preview','configured':False,'healthState':'UNKNOWN'}]}
-    if path=='/agui/catalog': return 200,{'role':role,'mainAgent':'只读演示助手','mode':'READ_ONLY','agents':[{'id':'detection-quality','name':'演示·检测质检专业'},{'id':'resource-management','name':'演示·产线资源专业'}],'reportsEnabled':True,'reportDraftsEnabled':False}
+    if path=='/agui/catalog': return 200,{'role':role,'mainAgent':'只读演示助手','mode':'READ_ONLY','agents':[{'id':'detection-quality','name':'演示·检测质检专业'},{'id':'resource-management','name':'演示·人员设备管理专业'}],'reportsEnabled':True,'reportDraftsEnabled':False}
     if path in ('/api/agent/actions','/api/agent/runs'): return 200,[]
     if path=='/api/model-info': return wrapped(page(MODELS,query))
     if path=='/api/models': return wrapped(MODELS)

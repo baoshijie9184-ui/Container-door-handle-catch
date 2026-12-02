@@ -236,7 +236,7 @@ const navGroups = [
   },
   {
     key: 'resources',
-    label: '产线资源',
+    label: '人员设备管理',
     icon: Operation,
     items: [
       { path: '/devices', label: '设备管理', employeeLabel: '设备目录', desc: '图像采集设备' },

@@ -15,7 +15,7 @@ async function run(){
  try{
   const sup=await login(browser,'SUPERVISOR'),det=await login(browser,'INSPECTOR');const before=await read(det,'/api/personal-profile');
   assert.equal(before.employeeNumber,'DET-001');
-  await det.page.getByText('产线资源',{exact:true}).click();await det.page.getByText('个人信息',{exact:true}).click();
+  await det.page.getByText('人员设备管理',{exact:true}).click();await det.page.getByText('个人信息',{exact:true}).click();
   await det.page.getByRole('heading',{name:'当前正式资料',exact:true}).waitFor();
   assert.equal(await det.page.getByRole('button',{name:'新增人员',exact:true}).count(),0);
   await det.page.getByRole('button',{name:'申请修改',exact:true}).click();const dialog=det.page.getByRole('dialog',{name:'申请修改个人信息',exact:true});

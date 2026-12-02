@@ -30,7 +30,7 @@ async function run(){
   const sup=await login(browser,'SUPERVISOR'),det=await login(browser,'INSPECTOR');
   const before=await get(sup,'/api/employees?page=1&size=100');assert.equal(before.total,before.records.length);
   const errors=[];sup.page.on('pageerror',e=>errors.push(e.message));det.page.on('pageerror',e=>errors.push(e.message));
-  await sup.page.getByText('产线资源',{exact:true}).click();
+  await sup.page.getByText('人员设备管理',{exact:true}).click();
   await sup.page.getByText('人员管理',{exact:true}).click();
   await sup.page.getByRole('button',{name:'新增人员',exact:true}).click();
   await sup.page.waitForURL('**/#/employees/add');
