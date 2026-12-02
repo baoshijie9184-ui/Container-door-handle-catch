@@ -185,28 +185,6 @@ const navGroups = [
     ]
   },
   {
-    key: 'approval',
-    label: '审批中心',
-    icon: Checked,
-    items: [
-      { path: '/inspection/applications', label: '检测申请记录', desc: '查看已派发与驳回的检测申请', supervisorOnly: true },
-      { path: '/quality/reports', label: '质检报告审批', desc: '审批员工提交的质检报告', supervisorOnly: true },
-      { path: '/agent/model-quotas', label: '模型额度审批', desc: '审批员工提交的模型额度申请', supervisorOnly: true },
-      { path: '/profile-approvals', label: '个人资料审核', desc: '审核员工个人信息修改申请', supervisorOnly: true }
-    ]
-  },
-  {
-    key: 'applications',
-    label: '我的申请',
-    icon: DocumentAdd,
-    items: [
-      { path: '/inspection/my-applications', label: '申请与结果记录', desc: '提交检测结果并查看历史申请', inspectorOnly: true },
-      { path: '/upload', label: '上传图片批次', desc: '上传原图文件夹到 OSS', inspectorOnly: true },
-      { path: '/quality/reports', label: '质检报告提交', desc: '编写个人草稿并提交主管审批', inspectorOnly: true },
-      { path: '/agent/model-quotas', label: '模型额度申请', desc: '查看个人模型额度并申请追加', inspectorOnly: true }
-    ]
-  },
-  {
     key: 'inspection',
     label: '检测业务',
     icon: Picture,
@@ -227,33 +205,25 @@ const navGroups = [
     items: Object.values(productionDispatch)
   },
   {
-    key: 'model',
-    label: '模型中心',
-    icon: Tickets,
+    key: 'approval',
+    label: '审批中心',
+    icon: Checked,
     items: [
-      { path: '/models', label: '模型管理', employeeLabel: '检测模型目录', desc: '图像检测模型及其版本' },
+      { path: '/inspection/applications', label: '检测申请记录', desc: '查看已派发与驳回的检测申请', supervisorOnly: true },
+      { path: '/quality/reports', label: '质检报告审批', desc: '审批员工提交的质检报告', supervisorOnly: true },
+      { path: '/agent/model-quotas', label: '模型额度审批', desc: '审批员工提交的模型额度申请', supervisorOnly: true },
+      { path: '/profile-approvals', label: '个人资料审核', desc: '审核员工个人信息修改申请', supervisorOnly: true }
     ]
   },
   {
-    key: 'resources',
-    label: '人员设备管理',
-    icon: Operation,
+    key: 'applications',
+    label: '我的申请',
+    icon: DocumentAdd,
     items: [
-      { path: '/devices', label: '设备管理', employeeLabel: '设备目录', desc: '图像采集设备' },
-      { path: '/device-records', label: '设备使用记录', desc: '设备调用与维护记录' },
-      { path: '/employees', label: '人员管理', employeeLabel: '人员目录', desc: '采集、检测、维修人员' },
-      { path: '/personal-profile', label: '个人信息', desc: '查看本人资料并申请修改', inspectorOnly: true },
-      { path: '/organization', label: '账号与组织', desc: '个人身份与账号关联' }
-    ]
-  },
-  {
-    key: 'governance',
-    label: '审计与日报',
-    icon: DocumentChecked,
-    items: [
-      { path: '/operations/audit', label: '操作审计', desc: '业务变更与交付记录' },
-      { path: '/operations/identity', label: '任务账号关联', desc: '历史身份核对与迁移', supervisorOnly: true },
-      { path: '/quality/digests', label: '质检日报', desc: '定时统计与报告交付', supervisorOnly: true }
+      { path: '/inspection/my-applications', label: '申请与结果记录', desc: '提交检测结果并查看历史申请', inspectorOnly: true },
+      { path: '/upload', label: '上传图片批次', desc: '上传原图文件夹到 OSS', inspectorOnly: true },
+      { path: '/quality/reports', label: '质检报告提交', desc: '编写个人草稿并提交主管审批', inspectorOnly: true },
+      { path: '/agent/model-quotas', label: '模型额度申请', desc: '查看个人模型额度并申请追加', inspectorOnly: true }
     ]
   },
   {
@@ -286,6 +256,36 @@ const navGroups = [
     items: [
       { path: '/agent/model-budgets', label: '企业额度', icon: 'Tickets', advanced: true, desc: '企业用量与供应商核对', supervisorOnly: true },
       { path: '/agent/model-config', label: '模型配置', icon: 'Setting', advanced: true, desc: '版本策略与连接凭证', supervisorOnly: true }
+    ]
+  },
+  {
+    key: 'model',
+    label: '模型中心',
+    icon: Tickets,
+    items: [
+      { path: '/models', label: '模型管理', employeeLabel: '检测模型目录', desc: '图像检测模型及其版本' },
+    ]
+  },
+  {
+    key: 'resources',
+    label: '人员设备管理',
+    icon: Operation,
+    items: [
+      { path: '/devices', label: '设备管理', employeeLabel: '设备目录', desc: '图像采集设备' },
+      { path: '/device-records', label: '设备使用记录', desc: '设备调用与维护记录' },
+      { path: '/employees', label: '人员管理', employeeLabel: '人员目录', desc: '采集、检测、维修人员' },
+      { path: '/personal-profile', label: '个人信息', desc: '查看本人资料并申请修改', inspectorOnly: true },
+      { path: '/organization', label: '账号与组织', desc: '个人身份与账号关联' }
+    ]
+  },
+  {
+    key: 'governance',
+    label: '审计与日报',
+    icon: DocumentChecked,
+    items: [
+      { path: '/operations/audit', label: '操作审计', desc: '业务变更与交付记录' },
+      { path: '/operations/identity', label: '任务账号关联', desc: '历史身份核对与迁移', supervisorOnly: true },
+      { path: '/quality/digests', label: '质检日报', desc: '定时统计与报告交付', supervisorOnly: true }
     ]
   }
 ]
