@@ -3,7 +3,7 @@
     <PageHero title="企业模型额度" icon="DataAnalysis" description="供应商余额以核对时点为准。本站用量仅含已接入的 AgentScope 请求。"><template #actions><el-button @click="$router.push('/agent/model-quotas')">LLM模型管理</el-button><el-button :loading="loading" @click="load">刷新</el-button><el-button type="primary" @click="configure(null)"><AppIcon name="Plus" :size="16" />登记企业额度</el-button></template></PageHero>
     <el-alert v-if="error && rows.length" :title="error" type="warning" :closable="false" />
     <el-alert v-if="budgetChanged" title="模型额度已有新记录 当前登记或核对内容已保留" type="warning" :closable="false"><el-button text :disabled="busy" @click="readLatestBudgets">核对最新额度</el-button></el-alert>
-    <LlmUsageOverviewChart v-if="rows.length" :items="visualItems" unit="Tokens" />
+    <LlmUsageOverviewChart v-if="rows.length" :items="visualItems" unit="token" />
     <section class="operation-cards" aria-label="各模型额度">
       <article v-for="row in rows" :key="row.model_id" class="operation-card">
         <h3>{{ row.model_id }}</h3>
@@ -67,7 +67,7 @@ async function readLatestBudgets(){if(busy.value)return;await load();if(!error.v
 const policy=reactive({modelId:'',totalTokens:1000000,warningPercent:80,expectedVersion:0,requestId:''}),observation=reactive({modelId:'',remainingTokens:undefined,sourceNote:'',requestId:''})
 const scope=useAccountOperationScope(()=>{rows.value=[];models.value=[];observations.value=null;policyVisible.value=false;observationVisible.value=false;historyVisible.value=false;loading.value=false;busy.value=false;error.value='';formError.value='';historyError.value='';selected.value=null;expiry.value='';observedAt.value='';policy.modelId='';policy.requestId='';observation.modelId='';observation.sourceNote='';observation.remainingTokens=undefined;observation.requestId=''}),listing=scope.channel(),historyRead=scope.channel()
 const base='/api/agent/model-budgets',headers={'X-Budget-Action':'update'},count=value=>knownCount(value)?.toLocaleString('zh-CN')??'未核对'
-const labels={UNCONFIGURED:'尚未登记总额度',USAGE_INCOMPLETE:'本站用量报告不完整',LOCAL_LIMIT_REACHED:'消耗与预留已达登记上限',LOCAL_WARNING:'消耗与预留达到提醒阈值',LOCAL_NORMAL:'本站记录未达提醒阈值',LAST_OBSERVATION_EXHAUSTED:'上次核对额度已耗尽',LAST_OBSERVATION_WARNING:'上次核对剩余达到提醒阈值',EXPIRED:'登记额度已到期'}
+const labels={UNCONFIGURED:'未设企业上限',USAGE_INCOMPLETE:'本站用量报告不完整',LOCAL_LIMIT_REACHED:'消耗与预留已达登记上限',LOCAL_WARNING:'消耗与预留达到提醒阈值',LOCAL_NORMAL:'本站记录未达提醒阈值',LAST_OBSERVATION_EXHAUSTED:'上次核对额度已耗尽',LAST_OBSERVATION_WARNING:'上次核对剩余达到提醒阈值',EXPIRED:'登记额度已到期'}
 const warning=state=>['USAGE_INCOMPLETE','LOCAL_LIMIT_REACHED','LOCAL_WARNING','LAST_OBSERVATION_EXHAUSTED','LAST_OBSERVATION_WARNING','EXPIRED'].includes(state)
 async function load(){const token=listing.begin();loading.value=true;error.value='';try{const data=operationData(await request.get(base,{signal:token.signal}));if(!listing.current(token))return;if(!Array.isArray(data))throw new Error('额度列表未完整读取');rows.value=data.map(row => row.limit_unbounded === true ? { ...row, total_tokens: null } : row)}catch(e){if(listing.current(token)){rows.value=[];error.value=operationError(e,true)}}finally{if(listing.current(token))loading.value=false}}
 function configure(row){if(busy.value)return;selected.value=row;Object.assign(policy,{modelId:row?.model_id||'',totalTokens:row?.total_tokens??1000000,warningPercent:row?.warning_percent??80,expectedVersion:row?.version??0,requestId:crypto.randomUUID()});expiry.value=row?.expires_at?utcDisplay(row.expires_at).replace(' ','T').slice(0,16):'';formError.value='';policyVisible.value=true}

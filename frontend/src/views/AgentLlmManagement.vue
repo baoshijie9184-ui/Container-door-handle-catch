@@ -7,7 +7,7 @@
       </template>
     </PageHero>
 
-    <ModelQuotaInsights ref="insights" :scope="listScope" />
+    <ModelQuotaInsights ref="insights" :scope="listScope" @pending="showPending" />
 
     <section v-if="sharedModels.length" class="operation-panel llm-shared" aria-labelledby="gemini-shared-title">
       <header><h2 id="gemini-shared-title">Gemini 免费模型</h2><p>全员可用 · Google 按项目限流</p></header>
@@ -62,7 +62,7 @@
     </section>
 
     <section class="operation-panel llm-applications" aria-labelledby="llm-applications-title">
-      <div class="llm-section-heading"><div><h2 id="llm-applications-title">{{ supervisor ? '员工额度申请' : '我的申请' }}</h2><p>批准后追加员工的个人额度，保留已用与预留记录。</p></div></div>
+      <div class="llm-section-heading"><div><h2 id="llm-applications-title" ref="applicationsTitle" tabindex="-1">{{ supervisor ? '员工额度申请' : '我的申请' }}</h2><p>批准后追加员工的个人额度，保留已用与预留记录。</p></div></div>
       <div class="llm-list-toolbar"><div class="llm-list-filters"><el-select v-model="activeList.status" aria-label="申请状态" :disabled="busy" @change="changeStatus"><el-option label="全部状态" :value="allApplicationStatuses" /><el-option v-for="(label, status) in quotaApplicationLabels" :key="status" :label="label" :value="status" /></el-select><el-button :loading="activeList.loading" :disabled="busy" @click="loadApplications(listScope)">刷新申请</el-button></div></div>
       <el-alert v-if="activeList.error && activeList.items.length" :title="activeList.error" type="error" :closable="false" />
       <TransitionGroup name="quota-record" tag="div" class="llm-application-list" :aria-busy="activeList.loading">
@@ -139,7 +139,7 @@ import { canApplyForQuota, enterpriseQuotaBlock, personalQuotaValue, quotaApplic
 import AppIcon from '../components/AppIcon.vue'
 import LlmQuotaBar from '../components/LlmQuotaBar.vue'
 import ModelQuotaInsights from '../components/ModelQuotaInsights.vue'
-const insights = ref(null)
+const insights = ref(null), applicationsTitle = ref(null)
 import ProviderBudgetPanel from '../components/ProviderBudgetPanel.vue'
 const nativeBudgets = ref(false)
 import CollectionEmptyState from '../components/CollectionEmptyState.vue'
@@ -214,6 +214,11 @@ async function loadApplications(which = 'mine', more = false) {
 }
 
 async function refresh() { await Promise.allSettled([loadModels(), loadApplications(listScope.value), insights.value?.load()]) }
+function showPending() {
+  changeStatus('PENDING')
+  applicationsTitle.value?.focus({ preventScroll: true })
+  applicationsTitle.value?.scrollIntoView({ block: 'start' })
+}
 function changeStatus(status = allApplicationStatuses) {
   activeList.value.status = status
   activeList.value.items = []
@@ -296,6 +301,7 @@ watch(() => JSON.stringify([user.username, user.role, user.identity?.userId, use
 
 <style scoped>
 .llm-shared { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 20px; padding:15px 22px; }
+#llm-applications-title { scroll-margin-top:90px; }
 .llm-shared h2 { margin:0; font-size:1.13rem; }
 .llm-shared p { margin:4px 0 0; font-size:13px; color:var(--el-text-color-secondary); }
 .llm-shared ul { display:flex; flex-wrap:wrap; gap:8px; list-style:none; padding:0; margin:0; }

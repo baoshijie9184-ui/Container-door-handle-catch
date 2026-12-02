@@ -1,6 +1,6 @@
 <template>
  <details class="chart-data-details">
-  <summary><AppIcon name="DataAnalysis" :size="15" /><span>{{ title }}</span><small>{{ loading?'正在读取':readError?'本次读取未完成':loaded?'已读 '+rows.length.toLocaleString('zh-CN')+' 行':'尚未读取' }}</small><AppIcon name="ArrowDown" :size="13" class="chart-data-chevron" /></summary>
+  <summary><AppIcon name="DataAnalysis" :size="15" /><span>{{ title }}</span><small>{{ loading?'正在读取':readError?'本次读取未完成':loaded?(countLabel || '已读 '+rows.length.toLocaleString('zh-CN')+' 行'):'尚未读取' }}</small><AppIcon name="ArrowDown" :size="13" class="chart-data-chevron" /></summary>
   <p v-if="readError" class="chart-data-error" role="status">{{ readError }}{{ rows.length?' 下方仅供核对，可能包含先前读取的值或缺失字段。':'' }}</p>
   <p class="chart-data-basis">使用已读取的统计值，不额外查询；图例显隐不改变明细范围。缺失数量显示“—”，不代表零。</p>
   <div v-if="rows.length" class="chart-data-scroll" tabindex="0" role="region" :aria-label="title+'，可在此区域滚动查看'">
@@ -12,7 +12,7 @@
 <script setup>
 import AppIcon from './AppIcon.vue'
 import {knownCount} from '@/utils/countPresentation'
-defineProps({title:{type:String,default:'查看图表数据'},scope:String,rows:{type:Array,default:()=>[]},columns:{type:Array,required:true},loaded:Boolean,loading:Boolean,readError:String})
+defineProps({title:{type:String,default:'查看图表数据'},scope:String,countLabel:String,rows:{type:Array,default:()=>[]},columns:{type:Array,required:true},loaded:Boolean,loading:Boolean,readError:String})
 function value(row,column){const raw=row?.[column.key];return column.numeric?knownCount(raw)?.toLocaleString('zh-CN')??'—':typeof raw==='string' && raw.trim()?raw:'未记录'}
 </script>
 <style scoped>

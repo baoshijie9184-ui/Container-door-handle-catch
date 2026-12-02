@@ -21,7 +21,7 @@
             <div class="trend-legend"><span><i class="input-key"></i>输入</span><span><i class="output-key"></i>输出</span></div>
             <div class="trend-plot" aria-label="每日输入和输出 token">
               <div class="axis" aria-hidden="true"><span>{{ axisLabel(ceiling) }}</span><span>{{ axisLabel(ceiling / 2) }}</span><span>0</span></div>
-              <div class="columns" :style="{ '--days': days }" @mouseleave="hoverDay = null">
+              <div class="columns" :class="{ dense: days === 30 }" :style="{ '--days': days }" @mouseleave="hoverDay = null">
                 <button v-for="(day, index) in report.daily" :key="day.day" type="button" class="column"
                   :aria-label="dayDescription(day)" :class="{ selected: currentDay?.day === day.day }"
                   @mouseenter="hoverDay = day" @focus="hoverDay = day" @blur="hoverDay = null" @click="selectedDay = day"
@@ -46,25 +46,29 @@
           <p v-else class="empty-copy">暂无可比较的模型用量。</p>
         </div>
       </div>
-      <ChartDataDetails v-if="report.calls" title="查看每日明细" :scope="(team ? '团队' : '本人') + ' · 按北京时间结算日统计'" :rows="report.daily" :columns="columns" loaded />
+      <ChartDataDetails v-if="report.calls" title="查看每日明细" :count-label="days + ' 天'" :scope="(team ? '团队' : '本人') + ' · 按北京时间结算日统计'" :rows="report.daily" :columns="columns" loaded />
     </template>
     <template v-else>
       <div class="insights-grid allocation-grid">
         <div class="trend-section">
-          <h2>{{ team ? '个人额度分配' : '我的模型限额' }}</h2>
+          <h2>{{ team ? '团队成员限额' : '我的模型限额' }}</h2>
           <p class="section-note">当前登记的单模型 token 限额</p>
           <ul v-if="report.allocations.length" class="allocation-list">
             <li v-for="a in report.allocations" :key="JSON.stringify([a.account,a.modelId])">
               <div class="rank-label"><span>{{ team ? a.account + ' · ' : '' }}{{ displayName(a.modelId) }}</span><strong>{{ a.limit === null ? '未设上限' : numberText(a.limit) }}</strong></div>
               <div v-if="a.limit > 0" class="track" aria-hidden="true"><i :style="{width: pct(a.spent, a.limit)}"></i><i class="reserve-key" :style="{width: pct(a.reserved, a.limit)}"></i></div>
-              <small>已用 {{ numberText(a.spent) }} · 预留 {{ numberText(a.reserved) }}<template v-if="a.limit !== null"> · 可用 {{ numberText(a.limit - a.spent - a.reserved) }}</template></small>
+              <small>已用 {{ numberText(a.spent) }} · 预留 {{ numberText(a.reserved) }}<template v-if="a.limit !== null"> · 账面可用 {{ numberText(a.limit - a.spent - a.reserved) }}</template></small>
             </li>
           </ul>
           <p v-else class="allocation-empty"><AppIcon name="Tickets" :size="22" /><span><strong>尚未登记个人限额</strong><small>模型调用仍按现有权限和企业额度执行。</small></span></p>
+          <div v-if="pending.count" class="pending-total">
+            <div><span>待审批追加量</span><strong>{{ numberText(pending.tokens) }} <small>token</small></strong></div>
+            <button type="button" @click="$emit('pending')">查看 {{ numberText(pending.count) }} 笔待审批申请 <AppIcon name="ArrowRight" :size="14" /></button>
+          </div>
         </div>
         <div class="rank-section">
-          <h2>额度追加申请</h2><p class="section-note">全部申请中，已批准与待审批的追加量</p>
-          <div v-if="report.requests.length" class="request-models">
+          <h2>{{ team ? '团队额度追加申请' : '我的额度追加申请' }}</h2><p class="section-note">按模型汇总历次申请 · 单位为 token</p>
+          <div v-if="report.requests.length" class="request-models" :style="requestScale">
             <div v-for="row in report.requests" :key="row.modelId">
               <h3 :title="row.modelId">{{ displayName(row.modelId) }}</h3>
               <div v-for="kind in requestKinds" :key="kind.key" class="request-row">
@@ -88,6 +92,7 @@ import { chartCeiling, modelName, numberText, readModelInsights } from '../utils
 import ChartDataDetails from './ChartDataDetails.vue'
 import AppIcon from './AppIcon.vue'
 
+defineEmits(['pending'])
 const props = defineProps({ scope: { type: String, required: true } })
 const team = computed(() => props.scope === 'team')
 const views = [{ id: 'usage', label: '调用用量' }, { id: 'allocation', label: '额度分配' }]
@@ -110,6 +115,13 @@ watch(days, load)
 const pct = (value, max) => (max > 0 ? Math.min(100, 100 * value / max) : 0) + '%'
 const ceiling = computed(() => chartCeiling(Math.max(0, ...report.value.daily.map(d => d.tokens))))
 const requestMax = computed(() => report.value.requests.reduce((max, r) => Math.max(max, r.pendingTokens, r.approvedTokens), 0))
+const pending = computed(() => report.value.requests.reduce((sum, r) => ({
+  count: sum.count + r.pendingCount, tokens: sum.tokens + r.pendingTokens
+}), { count: 0, tokens: 0 }))
+const requestScale = computed(() => {
+  const maxCount = report.value.requests.reduce((max, r) => Math.max(max, r.pendingCount, r.approvedCount), 0)
+  return { '--amount-width': numberText(requestMax.value).length + 'ch', '--count-width': 'calc(' + String(maxCount).length + 'ch + 1.5em)' }
+})
 const shortDate = date => date.slice(5).replace('-', '/')
 const dayLabel = date => Number(date.slice(5, 7)) + '月' + Number(date.slice(8)) + '日'
 const tick = index => days.value === 7 || [0, 7, 14, 21, 29].includes(index)
@@ -157,8 +169,8 @@ const displayName = id => modelNames.value.get(modelName(id)) > 1 ? id : modelNa
 .column { display:flex; align-items:center; justify-content:flex-end; flex-direction:column; height:100%; min-width:0; position:relative; padding:0; border:0; background:transparent; }
 .column:hover,.column.selected { background:var(--app-primary-glow); }
 .column small { position:absolute; top:calc(100% + 5px); font:11px/1.4 var(--app-font); color:var(--app-text-secondary); white-space:nowrap; }
-.column:first-child small { left:0; }
-.column:last-child small { right:0; }
+.columns.dense .column:first-child small { left:0; }
+.columns.dense .column:last-child small { right:0; }
 .bar-stack { display:flex; flex-direction:column; width:65%; max-width:32px; border-radius:3px 3px 0 0; overflow:hidden; }
 .bar-stack i,.track i { display:block; }
 .day-readout { margin:3px 0 0; font-size:12px; line-height:1.65; color:var(--app-text-secondary); font-variant-numeric:tabular-nums; }
@@ -174,9 +186,14 @@ const displayName = id => modelNames.value.get(modelName(id)) > 1 ? id : modelNa
 .allocation-empty strong,.allocation-empty small { display:block; }
 .allocation-empty strong { font-size:15px; font-weight:600; }
 .allocation-empty small { margin-top:4px; font-size:13px; color:var(--app-text-secondary); }
+.pending-total { display:flex; justify-content:space-between; align-items:center; gap:8px 20px; flex-wrap:wrap; margin-top:18px; border-top:1px solid var(--app-border); padding-top:14px; }
+.pending-total span,.pending-total small { color:var(--app-text-secondary); font-size:13px; font-weight:400; }
+.pending-total strong { display:block; font-size:22px; font-variant-numeric:tabular-nums; }
+.pending-total button { display:inline-flex; align-items:center; gap:4px; padding:6px 0; color:var(--app-primary-active); background:transparent; border:0; font-size:14px; }
+.pending-total button:hover { text-decoration:underline; }
 .request-models { display:grid; gap:16px; margin:16px 0 0; max-height:310px; overflow:auto; }
 .request-models h3 { font-size:14px; line-height:1.5; font-weight:600; margin:0 0 4px; }
-.request-row { display:grid; grid-template-columns:3.4em minmax(24px,1fr) minmax(6ch,auto) minmax(3ch,auto); align-items:center; gap:8px; font-size:13px; line-height:1.8; }
+.request-row { display:grid; grid-template-columns:3.4em minmax(24px,1fr) var(--amount-width) var(--count-width); align-items:center; gap:8px; font-size:13px; line-height:1.8; }
 .request-row strong,.request-row small { text-align:right; }
 .request-row .track { margin:0; }
 .request-row > span,.request-row small { color:var(--app-text-secondary); }
