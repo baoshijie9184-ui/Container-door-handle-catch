@@ -70,7 +70,7 @@
             <div class="selected-folder">
               <span class="selected-folder-icon"><el-icon><FolderOpened /></el-icon></span>
               <div class="selected-folder-name">
-                <strong :title="folderInfo.name">{{ folderInfo.name || folderInfo.imageFolderName || '所选文件夹' }}</strong>
+                <strong :title="selectedFolder">{{ selectedFolder || '所选文件夹' }}</strong>
                 <span id="upload-selection-status" role="status">{{ folderInfo.imageCount }} 张图片 · {{ metadataStatus }}</span>
               </div>
               <el-button class="replace-folder" :disabled="uploadingToOss" @click="triggerFolderSelect">更换文件夹</el-button>
@@ -126,9 +126,8 @@
               <el-input v-model="folderInfo.storageDevice" maxlength="128" aria-label="存储设备"
                 placeholder="硬盘名称、卷标或资产编号" :disabled="formLocked" />
             </el-form-item>
-            <el-form-item label="设备内文件夹位置" required>
-              <el-input v-model="folderInfo.storageFolder" maxlength="1024" aria-label="设备内文件夹位置"
-                placeholder="填写硬盘上的实际路径" :disabled="formLocked" />
+            <el-form-item label="图片文件夹">
+              <output class="capture-folder-name" aria-label="图片文件夹">{{ selectedFolder }}</output>
             </el-form-item>
           </div>
           <p v-if="metadataError || folderError" class="capture-read-error" role="alert">{{ folderError || metadataError }}
@@ -190,7 +189,7 @@
         <div><dt>采集时间</dt><dd>{{ folderInfo.captureTime?.replace('T', ' ') || folderInfo.captureDate || '待填写' }}</dd></div>
         <div><dt>照片数量</dt><dd>{{ folderInfo.imageCount }} 张</dd></div>
         <div><dt>存储设备</dt><dd>{{ folderInfo.storageDevice || '待填写' }}</dd></div>
-        <div><dt>设备内文件夹位置</dt><dd>{{ folderInfo.storageFolder || '待填写' }}</dd></div>
+        <div><dt>图片文件夹</dt><dd>{{ selectedFolder }}</dd></div>
         <div v-if="folderInfo.deviceName"><dt>采集设备</dt><dd>{{ folderInfo.deviceName }}</dd></div>
       </dl>
       <UploadMetadataContent :notes="batchMetadata.notes" :images="batchMetadata.images" />
@@ -288,25 +287,23 @@ async function loadHandoffs() {
 const orderFromRoute = () => typeof route.query.cj === 'string' && /^CJ-[0-9]{3,19}$/.test(route.query.cj) ? route.query.cj : ''
 const folderInfo = reactive({
   collectionNumber: orderFromRoute(),
-  name: '',
   imageCount: 0,
   captureDate: '',
   captureTime: '',
   captureLocation: '',
   photoCount: null,
   storageDevice: '',
-  storageFolder: '',
   region: '',
   collector: '',
   deviceName: '',
-  imageFolderName: '',
   files: []
 })
 
+const selectedFolder = computed(() => folderRoot(folderInfo.files))
 const formLocked = computed(() => uploadingToOss.value || uploadAttempted.value || metadataReading.value)
 const countMismatch = computed(() => folderInfo.photoCount !== folderInfo.imageCount)
-const requiredFields = ['region', 'captureLocation', 'collector', 'captureTime', 'storageDevice', 'storageFolder']
-const canGenerate = computed(() => folderInfo.imageCount > 0 && !metadataReading.value && !metadataError.value && !folderError.value &&
+const requiredFields = ['region', 'captureLocation', 'collector', 'captureTime', 'storageDevice']
+const canGenerate = computed(() => folderInfo.imageCount > 0 && !!selectedFolder.value && !metadataReading.value && !metadataError.value && !folderError.value &&
   !countMismatch.value && requiredFields.every(key => folderInfo[key]?.trim()) && collectionCities.value.includes(folderInfo.region))
 const canUploadBatch = computed(() => canGenerate.value && !!selectedHandoff.value &&
   folderInfo.collector === selectedHandoff.value.collector && folderInfo.deviceName === selectedHandoff.value.deviceCode)
@@ -317,10 +314,10 @@ const captureValues = computed(() => ({
   captureLocation: folderInfo.captureLocation.trim(),
   collector: folderInfo.collector?.trim() || '',
   deviceName: folderInfo.deviceName,
-  imageFolderName: selectedHandoff.value ? 'SC' + selectedHandoff.value.collectionNumber.slice(2) : folderInfo.imageFolderName,
+  imageFolderName: selectedHandoff.value ? 'SC' + selectedHandoff.value.collectionNumber.slice(2) : selectedFolder.value,
   imageCount: folderInfo.photoCount,
   storageDevice: folderInfo.storageDevice.trim(),
-  storageFolder: folderInfo.storageFolder.trim()
+  storageFolder: selectedFolder.value
 }))
 
 const metadataStatus = computed(() => {
@@ -381,17 +378,17 @@ async function readMetadata(file) {
     if (file.size>MAX_METADATA_BYTES) throw new Error('JSON 文件不能超过 256 KB')
     const contents=await file.text()
     if (!current()) return
-    const {captureInfo,collectionNumber,notes,images}=parseUploadMetadata(contents,folderInfo.files,folderRoot(folderInfo.files))
+    const {captureInfo,collectionNumber,notes,images}=parseUploadMetadata(contents,folderInfo.files,selectedFolder.value)
     if (captureInfo.region) captureInfo.region=cityFromFolder(captureInfo.region) || captureInfo.region
     if (captureInfo.deviceName && !/^CAM-(?!000)[0-9]{3}$/.test(captureInfo.deviceName)) captureInfo.deviceName = ''
-    const indicated = orderFromRoute() || diskOrderNumber(folderRoot(folderInfo.files))
+    const indicated = orderFromRoute() || diskOrderNumber(selectedFolder.value)
     if (collectionNumber && indicated && collectionNumber !== indicated)
       throw new Error('元数据中的采集派单号与所选派单不符')
     if (collectionNumber) folderInfo.collectionNumber = collectionNumber
-    const { imageCount, ...fields } = captureInfo
-    delete fields.collectorName
-    if (imageCount != null) folderInfo.photoCount = imageCount
-    Object.assign(folderInfo, fields)
+    if (captureInfo.imageCount != null) folderInfo.photoCount = captureInfo.imageCount
+    for (const key of [...requiredFields, 'captureDate', 'deviceName']) {
+      if (Object.hasOwn(captureInfo, key)) folderInfo[key] = captureInfo[key]
+    }
     fillHandoffDetails()
     batchMetadata.value={notes,images}
     metadataName.value=file.name
@@ -437,7 +434,6 @@ const handleFolderSelect = (event) => {
     dirSegments.length = shared
   }
   const autoParse = dirSegments.length >= 5 && /^\d{4}-\d{2}-\d{2}$/.test(dirSegments[0])
-  folderInfo.name = (imageFiles[0].webkitRelativePath || '').split('/')[0] || dirSegments.join('/')
   folderInfo.collectionNumber = orderFromRoute()
   folderInfo.imageCount = imageFiles.length
   folderInfo.photoCount = imageFiles.length
@@ -452,8 +448,6 @@ const handleFolderSelect = (event) => {
     folderInfo.collector ||= typeof route.query.collector === 'string' ? route.query.collector : ''
     folderInfo.deviceName ||= typeof route.query.device === 'string' ? route.query.device : ''
   }
-  folderInfo.imageFolderName = autoParse ? (dirSegments[4] || '') : ''
-
   folderInfo.files = imageFiles.map(file => ({
     file,
     fileName: file.name,
@@ -461,14 +455,17 @@ const handleFolderSelect = (event) => {
     relativePath: file.webkitRelativePath || file.name,
     fileSize: file.size
   }))
-  const root=folderRoot(folderInfo.files)
+  const root = selectedFolder.value
+  if (!root) {
+    folderError.value = '未能读取图片文件夹名称，请重新选择文件夹'
+    return
+  }
   const diskNumber = diskOrderNumber(root)
   if (diskNumber && orderFromRoute() && diskNumber !== orderFromRoute()) {
     folderError.value = '硬盘文件夹名与所选派单号不符，请重新选择文件夹'
     return
   }
   folderInfo.collectionNumber = diskNumber || orderFromRoute()
-  folderInfo.imageFolderName ||= root
   fillHandoffDetails()
   const metadata=files.filter(file => (file.webkitRelativePath || file.name).toLowerCase()===(root ? `${root}/metadata.json` : 'metadata.json').toLowerCase())
   const skipped=files.length-imageFiles.length-metadata.length
@@ -499,14 +496,14 @@ const handleUploadBatch = async () => {
   const captureInfo = {
     collectionNumber: folderInfo.collectionNumber,
     ...captureValues.value,
-    folderLabel: `${folderInfo.region || '未知'} / ${folderInfo.imageFolderName || '未命名'}`
+    folderLabel: `${folderInfo.region} / ${selectedFolder.value}`
   }
 
   uploadAttempted.value = true
   const scope = accountScope()
   await uploadStore.uploadBatchToOss(filesData, captureInfo, taskId => {
     if (pageActive && scope === accountScope()) registeredTaskId.value = taskId
-  }, { rootDirectory:folderRoot(filesData), ...toRaw(batchMetadata.value) })
+  }, { rootDirectory:selectedFolder.value, ...toRaw(batchMetadata.value) })
   if (pageActive && scope === accountScope() && !registeredTaskId.value) uploadAttempted.value = false
 }
 
@@ -518,7 +515,6 @@ const resetBatchState = () => {
   registeredTaskId.value = ''
   selectionNotice.value = ''
   if (folderInput.value) folderInput.value.value = ''
-  folderInfo.name = ''
   folderInfo.collectionNumber = orderFromRoute()
   folderInfo.imageCount = 0
   folderInfo.captureDate = ''
@@ -526,14 +522,12 @@ const resetBatchState = () => {
   folderInfo.captureLocation = ''
   folderInfo.photoCount = null
   folderInfo.storageDevice = ''
-  folderInfo.storageFolder = ''
   lastHandoffLocation = ''
   folderError.value = ''
   folderCityHint = ''
   folderInfo.region = ''
   folderInfo.collector = ''
   folderInfo.deviceName = ''
-  folderInfo.imageFolderName = ''
   folderInfo.files = []
 }
 
@@ -744,6 +738,7 @@ onMounted(async () => {
 .capture-wide { grid-column:1/-1; }
 .capture-location { display:grid; grid-template-columns:minmax(130px, 1fr) 2fr; gap:10px; width:100%; }
 .capture-count { margin-left:10px; color:var(--app-text-secondary); font-size:12px; }
+.capture-folder-name { min-width:0; max-width:100%; overflow-wrap:anywhere; }
 .capture-summary { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
 .capture-summary dt { color:var(--app-text-secondary); font-size:12px; }
 .capture-summary dd { margin:4px 0 0; overflow-wrap:anywhere; }

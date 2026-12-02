@@ -17,7 +17,7 @@
           <div><dt>采集人</dt><dd>{{ [capture.collectorName, capture.collector].filter(Boolean).join(' · ') || '未登记' }}</dd></div>
           <div><dt>采集设备</dt><dd>{{ metadata.device || '未登记' }}</dd></div>
           <div><dt>存储设备</dt><dd>{{ capture.storageDevice || '未登记' }}</dd></div>
-          <div><dt>设备内文件夹位置</dt><dd>{{ capture.storageFolder || '未登记' }}</dd></div>
+          <div><dt>图片文件夹</dt><dd>{{ capture.storageFolder || '未登记' }}</dd></div>
         </template>
       </dl>
       <UploadMetadataContent :notes="metadata.metadataJson?.notes" :images="metadata.metadataJson?.images" />
