@@ -34,7 +34,7 @@
         aria-label="检测申请记录" :scrollbar-tabindex="0">
         <template #empty>
           <CollectionEmptyState :loading="loading" :error="error" :filtered="hasFilters"
-            empty-title="暂无检测申请记录" empty-description="员工提交检测申请后，可在这里查看处理结果。"
+            empty-title="暂无检测申请记录"
             @retry="retry" @reset="resetFilters" />
         </template>
         <el-table-column label="申请" min-width="248">

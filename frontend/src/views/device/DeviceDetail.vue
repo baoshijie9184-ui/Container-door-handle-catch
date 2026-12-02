@@ -1,6 +1,6 @@
 <template>
   <div class="page-shell detail-page">
-    <PageHero :title="device?.deviceCode || '设备详情'" description="设备登记状态与实时连接状态分别显示。" icon="Monitor">
+    <PageHero :title="device?.deviceCode || '设备详情'" icon="Monitor">
       <template #actions>
         <el-button :loading="loading" :disabled="deleteBusy" @click="refreshDevice"><AppIcon name="Refresh" :size="16" />刷新资料</el-button>
         <el-button :disabled="loading || !device" @click="viewUsageRecords"><AppIcon name="Clock" :size="16" />使用记录</el-button>
@@ -58,7 +58,7 @@
         <div class="panel-header">
           <div>
             <h3 class="app-panel-title">基本信息</h3>
-            <p class="app-panel-subtitle">设备登记信息，不代表实时在线状态</p>
+            <p class="app-panel-subtitle">设备登记状态</p>
           </div>
         </div>
       </template>
@@ -81,7 +81,6 @@
         <div class="panel-header">
           <div>
             <h3 class="app-panel-title">当前使用员工</h3>
-            <p class="app-panel-subtitle">该设备目前分配给的员工信息</p>
           </div>
           <el-button v-if="isSupervisor" type="danger" plain size="small" :disabled="loading || !!loadError || deleteBusy || deleteReceipt?.state==='UNKNOWN' || !device.employee.id" @click="unassignDevice"><AppIcon name="Close" :size="15" />解除分配</el-button>
         </div>
@@ -118,7 +117,7 @@
         <div class="panel-header">
           <div>
             <h3 class="app-panel-title">采集记录</h3>
-            <p class="app-panel-subtitle">按登记设备编号查询，仍受当前账号任务权限约束。最多读取 50 条。</p>
+            <p class="app-panel-subtitle">最近 50 条</p>
           </div>
           <el-button size="small" @click="fetchCollectionRecords" :loading="collectionLoading"><AppIcon name="Refresh" :size="16" />刷新</el-button>
         </div>
@@ -126,7 +125,7 @@
       <el-alert v-if="collectionError && collectionRecords.length" :title="collectionError+'；下方保留先前读取的记录。'" type="error" show-icon :closable="false" />
       <div v-loading="collectionLoading">
         <CollectionTaskRecords v-if="collectionRecords.length > 0" :records="collectionRecords" counterpart="collector" :context-key="deviceId + ':' + actor + ':' + device.deviceCode" />
-        <CollectionEmptyState v-else :loading="collectionLoading" :error="collectionError" empty-title="暂无采集记录" empty-description="设备的采集任务登记后，可在这里查看。" @retry="fetchCollectionRecords" />
+        <CollectionEmptyState v-else :loading="collectionLoading" :error="collectionError" empty-title="暂无采集记录" @retry="fetchCollectionRecords" />
       </div>
     </el-card>
     <EmployeeDeviceAssignment :context-key="deviceId" ref="assignmentPanel" @changed="refreshDevice" />

@@ -1,6 +1,6 @@
 <template>
   <div class="page-shell form-page managed-form-page">
-    <PageHero :title="isEdit ? '编辑人员' : '新增人员'" description="登录权限请到“账号与组织”管理。" icon="User">
+    <PageHero :title="isEdit ? '编辑人员' : '新增人员'" icon="User">
       <template #actions><el-button @click="goBack"><AppIcon name="ArrowLeft" :size="16" />返回列表</el-button></template>
     </PageHero>
     <CollaborationRefreshNotice :changed="externalChanged" :editing="loading" :opened-version="employeeForm.version" :history-to="{path:'/operations/audit',query:{resourceType:'EMPLOYEE',resourceId:employeeId}}" @refresh="reload" />
@@ -9,7 +9,7 @@
       <div class="managed-department-state"><el-alert v-if="departmentError" :title="departmentError" type="error" show-icon :closable="false" /><el-button v-if="departmentError" size="small" :loading="departmentLoading" :disabled="loading || !supervisor" @click="loadDepartments"><AppIcon name="Refresh" :size="14" />重新读取部门</el-button></div>
       <el-form id="employee-maintenance-form" ref="formRef" :model="employeeForm" :rules="rules" label-position="top" scroll-to-error :disabled="disabled" @submit.prevent="submitForm">
         <section class="managed-form-section" aria-labelledby="employee-identity-heading">
-          <div class="managed-form-section-heading"><AppIcon name="User" :size="19" /><div><h2 id="employee-identity-heading">身份与联系方式</h2><p>员工编号用于识别业务人员；登记姓名不作为账号授权依据。</p></div></div>
+          <div class="managed-form-section-heading"><AppIcon name="User" :size="19" /><div><h2 id="employee-identity-heading">身份与联系方式</h2></div></div>
           <div class="device-form-grid">
             <el-form-item label="姓名" prop="name"><el-input v-model="employeeForm.name" placeholder="填写业务人员姓名" maxlength="20" show-word-limit /></el-form-item>
             <el-form-item label="人员类别" prop="employeeType"><el-select v-model="employeeForm.employeeType" :disabled="supervisorRecord" @change="changeNumberPrefix" popper-class="business-select-popper" placeholder="选择检测、采集或维修人员"><el-option v-for="item in positionOptions" :key="item.value" :label="item.label" :value="item.value" /></el-select></el-form-item>
@@ -17,14 +17,14 @@
               <el-input v-model="serial" placeholder="三位序号，如 001" :disabled="!numberPrefix || supervisorRecord" :maxlength="3" inputmode="numeric" aria-describedby="employee-number-help">
                 <template v-if="numberPrefix" #prepend>{{ numberPrefix }}-</template>
               </el-input>
-              <p id="employee-number-help" class="managed-field-help">{{ supervisorRecord ? '主管工号和类别保持原登记。' : '前缀随人员类别固定，填写 001—999 的三位序号。' }}</p>
+              <p id="employee-number-help" class="managed-field-help">{{ supervisorRecord ? '主管工号和类别保持原登记。' : '按类别分配前缀，序号为 001–999。' }}</p>
             </el-form-item>
             <el-form-item label="联系方式" prop="contact"><el-input v-model="employeeForm.contact" placeholder="填写手机号或邮箱" autocomplete="off" aria-describedby="employee-contact-help" /><p id="employee-contact-help" class="managed-field-help">用于业务联系，不会创建登录账号。</p></el-form-item>
             <el-form-item label="性别"><el-select v-model="employeeForm.gender" popper-class="business-select-popper" placeholder="选择已登记性别"><el-option label="男" value="男" /><el-option label="女" value="女" /></el-select></el-form-item>
           </div>
         </section>
         <section class="managed-form-section" aria-labelledby="employee-position-heading">
-          <div class="managed-form-section-heading"><AppIcon name="Collection" :size="19" /><div><h2 id="employee-position-heading">部门与任职信息</h2><p>业务岗位参与设备分配校验，不授予登录角色或主管权限。</p></div></div>
+          <div class="managed-form-section-heading"><AppIcon name="Collection" :size="19" /><div><h2 id="employee-position-heading">部门与任职信息</h2></div></div>
           <div class="device-form-grid">
             <el-form-item label="部门 / 班组" prop="departmentId"><el-select v-model="departmentModel" popper-class="business-select-popper" :disabled="departmentLoading || !departmentsLoaded || !!departmentError" :loading="departmentLoading" filterable placeholder="选择已有部门或班组"><el-option v-if="departmentModel && !departments.some(item=>resourceId(item.id)===departmentModel)" :value="departmentModel" :label="`原登记 ${employeeForm.department || departmentModel}（待核对）`" disabled /><el-option v-for="item in departments" :key="item.id" :label="item.name || '部门名称未记录'" :value="resourceId(item.id)" /></el-select><p class="managed-field-help">{{ departmentLoading ? '正在读取部门' : departmentsLoaded ? `本次读取 ${departments.length} 项，搜索仅在已读取项内进行` : '部门候选尚未读取' }}<router-link v-if="supervisor" :to="{name:'organization'}">维护部门</router-link></p></el-form-item>
             <el-form-item label="入职日期"><el-date-picker v-model="hireDateModel" popper-class="business-date-popper" type="date" placeholder="选择入职日期" format="YYYY-MM-DD" value-format="YYYY-MM-DD" /><p v-if="legacyHireDateText" class="managed-field-help">原登记：{{ legacyHireDateText }}。保持原文，选择日期后替换。</p><p v-else class="managed-field-help">保存日历日期，不按时区转换日期。</p></el-form-item>

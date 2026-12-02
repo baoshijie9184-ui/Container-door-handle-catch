@@ -15,7 +15,7 @@
     <ModelCallCatalog v-if="!versions" ref="callCatalog" :supervisor="isSupervisor" />
     <template v-else>
     <el-alert v-if="modelChanged" title="模型资料可能已更新 当前编辑草稿与读取版本已保留" type="warning" :closable="false"><el-button text type="primary" @click="rereadModelChanges">核对最新模型</el-button></el-alert>
-    <p class="management-scope-note"><AppIcon name="Tickets" :size="16" /><span>仅含图像检测模型。对话模型在 LLM 模型管理中配置。</span></p>
+    <p class="management-scope-note"><AppIcon name="Tickets" :size="16" /><router-link to="/agent/model-quotas">{{ isSupervisor ? '对话模型管理' : '我的对话模型与额度' }}</router-link></p>
     <section class="toolbar-panel app-panel">
       <form class="management-filter-form model-filter-form" @submit.prevent="handleSearch">
         <label for="detection-model-filter-id">模型 ID<el-input id="detection-model-filter-id" v-model="searchForm.modelId" placeholder="正整数编号" inputmode="numeric" clearable /></label>

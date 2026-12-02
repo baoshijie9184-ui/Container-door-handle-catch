@@ -13,7 +13,6 @@
               {{ pageConfig.badge }}
             </span>
           </div>
-          <p class="dispatch-subtitle">{{ pageConfig.subtitle }}</p>
         </div>
       </div>
       <div class="dispatch-header-actions">
@@ -334,7 +333,7 @@
           />
         </el-form-item>
 
-        <el-form-item label="负责员工（工号 / 姓名 / 部门）" prop="employeeId">
+        <el-form-item label="负责员工" prop="employeeId">
           <el-select
             v-model="form.employeeId"
             filterable
@@ -362,7 +361,6 @@
               </div>
             </el-option>
           </el-select>
-          <p class="field-hint">{{ pageConfig.employeeHint }}</p>
         </el-form-item>
 
         <el-form-item label="关联设备" prop="deviceId">
@@ -398,7 +396,7 @@
               </div>
             </el-option>
           </el-select>
-          <p v-if="isCollection" class="field-hint">维护中或离线设备不可用于采集派发，系统已自动标注为不可选。</p>
+          <p v-if="isCollection" class="field-hint">维护中或离线设备不可派单。</p>
         </el-form-item>
 
         <div class="form-row-two">
@@ -505,14 +503,12 @@ const pageConfig = computed(() => {
   if (isCollection.value) {
     return {
       icon: 'Picture',
-      badge: '仅限在岗采集人员（COLLECTION）',
+      badge: '在岗采集人员',
       roleShortLabel: '采集人员',
-      subtitle: '向在岗采集人员派发产线图像采集任务，系统自动校验岗位职责与图像采集设备绑定关系。',
       createLabel: '新建采集派单',
       dialogTitle: '新建采集派单',
-      dutyAlert: '职责隔离：仅限在岗采集人员（COLLECTION）接单，且仅可选图像采集设备（IMAGE_CAPTURE）。',
-      employeePlaceholder: '输入工号、姓名或部门搜索在岗采集人员',
-      employeeHint: '下拉列表已自动过滤为“在岗 · 采集人员（COLLECTION）”，支持工号与姓名实时检索。',
+      dutyAlert: '采集员须绑定可用的采集设备。',
+      employeePlaceholder: '按工号、姓名或部门查找采集员',
       devicePlaceholder: '输入设备编号、型号或工位搜索图像采集设备',
       titlePlaceholder: '例如：A1 产线门把手批次原图采集',
       locationLabel: '采集地点 / 工位',
@@ -522,14 +518,12 @@ const pageConfig = computed(() => {
   }
   return {
     icon: 'Setting',
-    badge: '仅限在岗设备维修人员（MAINTENANCE）',
+    badge: '在岗维修人员',
     roleShortLabel: '设备维修人员',
-    subtitle: '向在岗设备维修人员派发故障排查与维护工单，标记完成后自动更新设备最近维护日期。',
     createLabel: '新建维修派单',
     dialogTitle: '新建维修派单',
-    dutyAlert: '职责隔离：仅限在岗设备维修人员（MAINTENANCE）接单，任务完工后自动同步设备维护记录。',
-    employeePlaceholder: '输入工号、姓名或部门搜索在岗设备维修人员',
-    employeeHint: '下拉列表已自动过滤为“在岗 · 设备维修人员（MAINTENANCE）”，支持工号与姓名实时检索。',
+    dutyAlert: '完工后自动更新设备维护记录。',
+    employeePlaceholder: '按工号、姓名或部门查找维修员',
     devicePlaceholder: '输入设备编号、型号或工位搜索待维修的采集设备',
     titlePlaceholder: '例如：CAM-03 工业相机光源闪烁故障排查',
     locationLabel: '设备所在工位',
@@ -1055,12 +1049,6 @@ onBeforeUnmount(() => {
   border: 1px solid #f5d093;
 }
 
-.dispatch-subtitle {
-  margin: 6px 0 0;
-  font-size: 17px;
-  line-height: 1.55;
-  color: var(--app-text-secondary);
-}
 
 .dispatch-header-actions {
   display: flex;

@@ -2,14 +2,14 @@
   <section class="mcp-page app-panel">
     <header><div><h2><AgentSectionIcon kind="mcp" />MCP 工具</h2></div><el-button :loading="loading" @click="refresh"><AppIcon name="Refresh" :size="16" />刷新状态</el-button></header>
     <p v-if="error&&state" class="error" role="alert">{{ error }}</p>
-    <AgentLifecycleGuide label="固定 Fetch 工具从安装到执行清理的流程" :steps="mcpStages" />
-    <CollectionEmptyState v-if="!state" :loading="loading" :error="error" empty-title="MCP 状态尚未读取" empty-description="请先读取当前账号的固定 Fetch 登记，不根据空资料推断已经安装或未安装。" @retry="refresh" />
+    <AgentLifecycleGuide label="Fetch 安装与使用说明" :steps="mcpStages" />
+    <CollectionEmptyState v-if="!state" :loading="loading" :error="error" empty-title="MCP 状态尚未读取" @retry="refresh" />
     <template v-if="state">
       <p v-if="state.writesEnabled===false" class="execution-panel" role="status">MCP 新安装和新执行已暂停 可以查看历史、停用工具、取消安装及核对原执行退出</p>
       <article class="server-card"><div class="server-title"><el-icon><Connection /></el-icon><h3>{{ state.name }}</h3><StatusBadge domain="mcpInstallation" :code="state.status" :label="statusLabel(state.status)" /><StatusBadge v-if="state.status==='INSTALLED' && typeof state.enabled==='boolean'" domain="mcpEnabled" :code="state.enabled ? 'ENABLED' : 'DISABLED'" /></div>
-        <p class="server-purpose">读取你明确提供的公开网页，调用仍受当前账号权限与工具范围限制</p>
+        <p class="server-purpose">仅可读取你指定的公开网页。</p>
         <details class="agent-technical-disclosure"><summary><AppIcon name="Document" :size="15" />版本、来源与存储说明<AppIcon name="ArrowDown" :size="13" class="technical-chevron" /></summary><p>固定版本 {{ state.version }} · MIT · {{ state.transport }}</p><p>本人文件目录 <code>{{ state.directory }}</code></p><p v-if="state.transport==='STREAMABLE_HTTP'">通过 AI 网关调用隔离容器 本人目录保存版本登记 包与许可证保留在固定运行镜像中</p><p v-else>包与依赖、隔离 Python 环境、版本清单及许可证保留在本人后端 Agent 目录 其他账号独立安装</p></details><p v-if="state.requiresMigration" class="error">运行环境已更新 请重新确认固定版本后启用</p>
-        <p v-if="state.status==='PENDING_CONFIRM'">助手已提出安装提议 尚未下载或执行 请核对来源和许可证后确认</p>
+        <p v-if="state.status==='PENDING_CONFIRM'">等待确认来源和许可证，确认后开始安装。</p>
         <p v-if="state.status==='INSTALLING'" role="status">正在后台准备运行环境并检查 MCP 握手 安装后仍需主动启用 可稍后刷新</p>
         <p v-if="state.status==='INSTALLING'&&state.installQueue==='DURABLE'&&state.installPhase==='QUEUED'" role="status">已保存安装任务，正在等待执行；服务重启后可在确认有效期内恢复等待任务。</p>
         <p v-if="state.status==='INSTALLING'&&state.installQueue==='DURABLE'&&state.installPhase==='RUNNING'" role="status">已开始执行安装；若服务中断，不会自动重复安装。超时后请核对状态，再重新确认。</p>

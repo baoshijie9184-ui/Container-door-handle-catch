@@ -7,10 +7,10 @@
 
     <section class="market-intro" aria-label="资源目录与本系统的关系">
       <div class="market-catalog-summary"><AppIcon name="Compass" :size="22" /><div><strong>{{ catalog ? `${markets.length} 个收录平台` : loading ? '正在读取资源目录' : '平台数量尚未读取' }}</strong><p>{{ catalog?.verifiedOn ? `目录核对日期 ${catalog.verifiedOn}` : '核对日期尚未读取' }}<span v-if="catalog?.version"> · 目录版本 {{ catalog.version }}</span></p></div></div>
-      <p class="integration-note">外部资源，许可及收费见来源详情。收录不代表已审核或安装。</p>
+      <p class="integration-note">外部平台 · 许可与收费见来源详情</p>
       <div class="market-management-links">
-        <router-link to="/agent/skills"><AppIcon name="Collection" :size="18" /><span><strong>Skill 安装与审核</strong><small>从支持的公开链接下载为本人草稿</small></span><AppIcon name="ArrowRight" :size="15" /></router-link>
-        <router-link to="/agent/mcp"><AppIcon name="Connection" :size="18" /><span><strong>固定 Fetch MCP</strong><small>查看本人安装、启用与执行状态</small></span><AppIcon name="ArrowRight" :size="15" /></router-link>
+        <router-link to="/agent/skills"><AppIcon name="Collection" :size="18" /><span><strong>Skill 安装与审核</strong></span><AppIcon name="ArrowRight" :size="15" /></router-link>
+        <router-link to="/agent/mcp"><AppIcon name="Connection" :size="18" /><span><strong>固定 Fetch MCP</strong></span><AppIcon name="ArrowRight" :size="15" /></router-link>
       </div>
       <details class="market-integration-help"><summary>如何将资源用于当前系统</summary><ul><li>Skill：当前支持公开 GitHub 目录、skills.sh 技能详情和魔搭 Skill 链接。下载后仍需评测、独立审核及发布，不执行包内脚本。</li><li>MCP：当前管理入口仅支持已登记的固定 Fetch，不支持从市场任意注册 MCP 服务。</li><li>Agent：产品、模板与托管应用需分别核对部署及兼容方式，目录不提供一键导入。</li></ul></details>
     </section>
@@ -28,7 +28,6 @@
 
     <div class="market-result-heading"><h3>收录平台</h3><p role="status" aria-live="polite">{{ catalogReadLabel }}</p></div>
     <el-alert v-if="error && catalog" class="market-refresh-error" :title="error+'；下方为先前读取的目录，请稍后刷新。'" type="warning" show-icon :closable="false" />
-    <p v-if="catalog" class="market-filter-note">搜索与类型数量仅覆盖本次目录，并沿用当前地区和关键词；不查询外部平台实时库存。</p>
     <TransitionGroup name="market-card" tag="div" class="market-grid" :aria-busy="loading">
       <article v-for="market in filtered" :key="market.id" class="market-item app-panel">
         <div class="card-top"><span class="market-symbol"><AppIcon :name="market.kind === '托管平台' ? 'Cpu' : 'Compass'" :size="21" /></span><span class="kind">{{ market.region }} · {{ market.kind }}</span></div>
@@ -42,13 +41,13 @@
     <el-dialog :model-value="!!selected" append-to-body class="agent-market-dialog" :title="selected ? `${selected.name} · 能力与接入` : '平台能力与接入'" width="min(740px, 94vw)" @close="selected = null">
       <template v-if="selected">
         <p class="market-detail-summary">{{ selected.summary || '简介尚未记录' }}</p>
-        <p class="market-detail-date">目录核对日期 {{ catalog?.verifiedOn || '未记录' }}，不是实时连通性检查。</p>
+        <p class="market-detail-date">目录核对日期 {{ catalog?.verifiedOn || '未记录' }}</p>
         <section v-for="cap in selected.capabilities" :key="cap.type" class="capability-detail">
           <div class="capability-detail-heading"><h3><AppIcon :name="capabilityIcon(cap.type)" :size="17" />{{ capabilityName(cap.type) }}</h3><StatusBadge domain="marketCapability" :code="cap.status" /></div>
           <p>{{ cap.note || '接入条件尚未记录，请核对来源。' }}</p>
           <div class="capability-links"><template v-for="link in cap.links" :key="link.url"><a v-if="safeUrl(link.url)" :href="safeUrl(link.url)" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer" :aria-label="`${selected.name} ${link.label}（${linkHost(link.url)}），新窗口打开`"><span class="market-external-label">{{ link.label }}<small>{{ linkHost(link.url) }}</small></span><AppIcon name="TopRight" :size="14" /></a><span v-else class="market-link-unavailable">{{ link.label }}（入口不可用）</span></template></div>
         </section>
-        <p class="detail-note"><AppIcon name="Lock" :size="16" />浏览外部平台不改变本人已安装资源和工具权限。Skill 安装仍在技能管理中提交，普通提问不能代替敏感操作确认。</p>
+        <p class="detail-note"><AppIcon name="Lock" :size="16" />链接技能需在「技能管理」安装。</p>
         <a v-if="safeUrl(selected.sourceUrl)" class="market-source-link" :href="safeUrl(selected.sourceUrl)" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer" :aria-label="`${selected.name}的目录核对来源（${linkHost(selected.sourceUrl)}），新窗口打开`"><span class="market-external-label">查看目录核对来源<small>{{ linkHost(selected.sourceUrl) }}</small></span><AppIcon name="TopRight" :size="15" /></a><p v-else class="market-link-unavailable">核对来源入口未记录</p>
       </template>
       <template #footer><el-button @click="selected = null">关闭说明</el-button></template>
@@ -142,7 +141,6 @@ onBeforeUnmount(() => { generation++ })
 .market-management-links a > .el-icon:last-child { margin-left:auto; }
 .market-management-links a span { display:grid; gap:5px; min-width:0; }
 .market-management-links strong { font-size:13px; font-weight:600; }
-.market-management-links small { font-size:12px; line-height:1.75; color:var(--app-text-secondary); }
 .market-integration-help { margin-top:15px; color:var(--app-text-secondary); font-size:12px; line-height:1.85; }
 .market-integration-help summary { width:fit-content; cursor:pointer; }
 .market-integration-help ul { padding-left:20px; margin-bottom:0; }
@@ -162,8 +160,7 @@ onBeforeUnmount(() => { generation++ })
 .interface-filter input { accent-color:var(--app-primary); margin-top:4px; }
 .market-result-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:24px 0 8px; }
 .market-result-heading h3 { font-size:15px; margin:0; }
-.market-result-heading p,.market-filter-note { font-size:12px; line-height:1.8; color:var(--app-text-secondary); margin:0; }
-.market-filter-note { margin-bottom:16px; }
+.market-result-heading p { font-size:12px; line-height:1.8; color:var(--app-text-secondary); margin:0; }
 .market-refresh-error { margin-bottom:14px; }
 .market-grid { --market-card-width:calc((100% - 36px) / 3); display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:18px; position:relative; }
 .market-item { padding:20px; border:1px solid var(--app-border); display:flex; flex-direction:column; min-width:0; }

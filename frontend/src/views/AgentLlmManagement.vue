@@ -14,7 +14,6 @@
       <ul><li v-for="model in sharedModels" :key="model.modelId">{{ model.model }}</li></ul>
     </section>
     <ProviderBudgetPanel :models="models" :supervisor="supervisor" :self-id="user.userId" @active="nativeBudgets = $event" />
-    <p v-if="nativeBudgets && !supervisor" class="operation-muted">需要分配额度的模型，可在下方申请追加个人 token 限额。</p>
     <el-alert v-if="supervisor && nativeBudgets && modelsError" :title="modelsError" type="error" :closable="false"><el-button text @click="loadModels">重新读取模型目录</el-button></el-alert>
     <el-alert v-if="quotaChanged" title="额度或申请资料可能已更新 当前未提交内容已保留" type="warning" :closable="false"><el-button text @click="refreshQuotaLatest">核对最新记录</el-button></el-alert>
     <section v-if="supervisor" class="operation-toolbar llm-admin" aria-label="主管管理入口">
@@ -31,10 +30,10 @@
 
     <section v-if="!supervisor || !nativeBudgets" aria-labelledby="llm-models-title" :aria-busy="modelsLoading">
       <div class="llm-section-heading">
-        <div><h2 id="llm-models-title">{{ supervisor ? '已登记模型' : '模型与个人额度' }}</h2><p v-if="!supervisor">额度单位为 token · 预留用于进行中的调用，完成后按实际用量结算</p></div>
+        <div><h2 id="llm-models-title">{{ supervisor ? '已登记模型' : '模型与个人额度' }}</h2></div>
         <el-switch v-model="showUnconfigured" active-text="显示未配置模型" />
       </div>
-      <p v-if="!supervisor && !nativeBudgets" class="operation-muted llm-quota-note">个人未设置额度时保留已有使用权限；设置额度后按个人额度扣减。模型连接、企业额度与有效期仍决定实际能否调用。</p>
+      <p v-if="!supervisor && !nativeBudgets" class="operation-muted llm-quota-note">调用受企业额度、个人限额和有效期约束。</p>
       <p v-if="modelsLoading && models.length" class="operation-muted" role="status">正在刷新，下方为上次读取的额度</p>
       <el-alert v-if="modelsError && models.length" :title="modelsError + '；下方为上次读取的记录'" type="warning" :closable="false" />
       <TransitionGroup name="quota-record" tag="div" class="operation-cards llm-model-cards">
@@ -50,9 +49,9 @@
             <div><strong>{{ personalQuotaValue(model, 'reservedTokens') }}</strong><span>个人额度已预留</span></div>
             <div><strong>{{ personalQuotaValue(model, 'spentTokens') }}</strong><span>个人额度已使用</span></div>
           </div>
-          <p v-if="model.hasPersonalQuota === false">{{ nativeBudgets ? '尚未额外设置单模型 token 限额。厂家的员工限额在上方查看。' : '尚未设置个人限额，已有使用权限继续有效。' }}</p>
-          <p v-else-if="model.hasPersonalQuota === true && model.totalTokens === null">未设个人额度上限，无需申请追加个人额度。</p>
-          <p v-if="quotaNumber(model.availableTokens) !== null && Number(model.availableTokens) < 0">实际消耗超过可用额度，已完整计入用量；追加额度后仍需满足调用所需的预留量。</p>
+          <p v-if="model.hasPersonalQuota === false">{{ nativeBudgets ? '单模型未设限额，适用厂家限额。' : '个人限额未设置' }}</p>
+          <p v-else-if="model.hasPersonalQuota === true && model.totalTokens === null">个人额度无上限</p>
+          <p v-if="quotaNumber(model.availableTokens) !== null && Number(model.availableTokens) < 0">额度已超用，追加后须覆盖本次调用预留。</p>
           <p v-if="model.hasPersonalQuota === true">个人额度到期时间 {{ model.expiresAt === null ? '未设置' : utcDisplay(model.expiresAt) }}</p>
           <div class="operation-actions"><el-button type="primary" plain :disabled="busy || modelsLoading || !!modelsError || !canApplyForQuota(model)" @click="openApply(model)">申请追加额度</el-button><router-link v-if="user.capabilities?.changeHistory && model.quotaId" :to="resourceHistoryLink('LLM_PERSONAL_QUOTA',model.quotaId,'MODEL_BUDGET')">个人额度修改记录</router-link></div>
           </template>
@@ -62,7 +61,7 @@
     </section>
 
     <section class="operation-panel llm-applications" aria-labelledby="llm-applications-title">
-      <div class="llm-section-heading"><div><h2 id="llm-applications-title" ref="applicationsTitle" tabindex="-1">{{ supervisor ? '员工额度申请' : '我的申请' }}</h2><p>批准后追加员工的个人额度，保留已用与预留记录。</p></div></div>
+      <div class="llm-section-heading"><div><h2 id="llm-applications-title" ref="applicationsTitle" tabindex="-1">{{ supervisor ? '员工额度申请' : '我的申请' }}</h2></div></div>
       <div class="llm-list-toolbar"><div class="llm-list-filters"><el-select v-model="activeList.status" aria-label="申请状态" :disabled="busy" @change="changeStatus"><el-option label="全部状态" :value="allApplicationStatuses" /><el-option v-for="(label, status) in quotaApplicationLabels" :key="status" :label="label" :value="status" /></el-select><el-button :loading="activeList.loading" :disabled="busy" @click="loadApplications(listScope)">刷新申请</el-button></div></div>
       <el-alert v-if="activeList.error && activeList.items.length" :title="activeList.error" type="error" :closable="false" />
       <TransitionGroup name="quota-record" tag="div" class="llm-application-list" :aria-busy="activeList.loading">

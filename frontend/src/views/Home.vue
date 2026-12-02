@@ -137,10 +137,9 @@
       <div class="workflow-summaries in-hero-stack">
         <section class="workflow-summary app-panel">
           <h3>{{ workUnitSummary?.scope === 'DEPARTMENT' ? '部门工作单元概览' : '我的工作单元概览' }}</h3>
-          <p>仅含当前工作单元。</p>
           <DashboardStageCounts v-if="workUnitSummary" :summary="workUnitSummary" type="work" />
           <p v-else>工作单元数据尚未加载成功。</p>
-          <p v-if="workUnitSummary && failedSections.includes('工作单元')" role="status">本次刷新失败，保留上次统计，请刷新核对。</p>
+          <p v-if="workUnitSummary && failedSections.includes('工作单元')" role="status">刷新失败，显示上次统计。</p>
         </section>
         <section class="workflow-summary app-panel">
           <h3>{{ duplicateSummary?.scope === 'DEPARTMENT' ? '部门重复图片复查' : '我的重复图片复查' }}</h3>
@@ -156,7 +155,7 @@
         <div class="status-header">
           <div>
             <h3 class="app-panel-title">运行态势</h3>
-            <p class="app-panel-subtitle">按业务登记状态统计</p>
+            <p class="app-panel-subtitle">按登记状态</p>
           </div>
           <el-button text size="small" :loading="refreshing" @click="refreshAll">
             <el-icon><Refresh /></el-icon>
@@ -249,7 +248,7 @@
           <el-radio-button value="targets">目标分布</el-radio-button>
         </el-radio-group>
         <div ref="detectionTrendChartRef" class="chart" role="img" :aria-label="`${trendScopeLabel}检测趋势：${trendMetric === 'targets' ? '各类已记录目标数' : '任务图片数'}`" :aria-busy="trendLoading"></div>
-        <p class="dashboard-data-note">{{ trendMetric === 'targets' ? '仅统计有完整分类记录的任务。各时段的统计覆盖可在明细中核对。' : '没有已完成任务记录的时段保留在时间轴上，明细显示为“—”。' }}</p>
+        <p class="dashboard-data-note">{{ trendMetric === 'targets' ? '仅含分类记录完整的任务。' : '无完成记录的时段显示为“—”。' }}</p>
         <ChartDataDetails title="查看趋势数据" :columns="trendColumns" :rows="chartReadouts.trend.rows" :scope="chartReadouts.trend.scope || trendScopeLabel" :loaded="chartReadouts.trend.loaded" :loading="trendLoading" :read-error="failedSections.includes('检测趋势')?'趋势统计暂不可读取。':''" />
       </el-card>
 

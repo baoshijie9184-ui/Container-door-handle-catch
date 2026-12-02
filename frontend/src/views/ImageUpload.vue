@@ -49,7 +49,7 @@
 
     <p v-if="!canUpload && userStore.identity" role="status">图片上传由主管或检测人员办理。</p>
     <el-card v-if="canUpload" class="upload-card" shadow="never">
-      <template #header><h2 class="upload-card-title">新建上传批次</h2><p v-if="userStore.role !== 'SUPERVISOR'" class="upload-next-step">上传完成后，在「我的上传记录」提交使用申请。主管批准后，这批图片即可用于检测。</p></template>
+      <template #header><h2 class="upload-card-title">新建上传批次</h2><p v-if="userStore.role !== 'SUPERVISOR'" class="upload-next-step">上传后到「我的上传记录」提交使用申请，主管批准后可检测。</p></template>
       <el-form label-position="top" @submit.prevent>
         <section aria-label="本次上传图片">
           <input
@@ -64,7 +64,7 @@
           <button v-if="!folderInfo.imageCount" type="button" class="folder-picker" aria-labelledby="upload-folder-label" aria-describedby="upload-image-format" :disabled="uploadingToOss" @click="triggerFolderSelect">
             <span class="folder-picker-icon"><el-icon><FolderOpened /></el-icon></span>
             <strong id="upload-folder-label">选择图片文件夹</strong>
-            <span id="upload-image-format">JPG / PNG / BMP · 选好文件夹后填写采集信息</span>
+            <span id="upload-image-format">JPG / PNG / BMP</span>
           </button>
           <template v-else>
             <div class="selected-folder">
@@ -161,7 +161,7 @@
           <div v-if="uploadAttempted && !uploadingToOss" class="upload-attempt-note" role="status">
             <el-button v-if="currentBatch?.stage === 'uploading' && currentBatch.uploadConfirmation"
               type="primary" @click="uploadStore.retryUploadConfirmation(registeredTaskId)">重试上传确认</el-button>
-            <router-link :to="{name:'myUploadRecords',query:registeredTaskId ? {keyword:registeredTaskId} : {}}">{{ userStore.role !== 'SUPERVISOR' && currentBatch?.stage === 'uploaded' ? '前往上传记录提交申请' : registeredTaskId ? '查看本次上传记录' : '查看我的上传记录' }}</router-link>
+            <router-link :to="{name:'myUploadRecords',query:registeredTaskId ? {keyword:registeredTaskId} : {}}">{{ userStore.role !== 'SUPERVISOR' && currentBatch?.stage === 'uploaded' ? '去上传记录提交申请' : registeredTaskId ? '查看本次上传记录' : '查看我的上传记录' }}</router-link>
             <el-button @click="resetBatchState">清空本次选择</el-button>
           </div>
         </div>

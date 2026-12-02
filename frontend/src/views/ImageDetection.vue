@@ -114,8 +114,8 @@
           <template #header><div class="card-title-row"><span><AppIcon name="Filter" :size="18" />筛选记录</span><el-tag type="info" effect="plain">{{ historyLoading ? '正在读取任务与结果' : historyError ? '本次读取未完成' : historyTotal!==null ? `共 ${historyTotal} 条` : historyLoaded ? '总数未提供' : '数量尚未读取' }}</el-tag><el-button size="small" :loading="historyLoading" @click="refreshHistory"><AppIcon name="Refresh" :size="15" />刷新已读范围</el-button></div></template>
           <p class="history-scope-note">
             <AppIcon name="Lock" :size="15" />
-            <span v-if="historyCompletedResults">与首页一致的已完成正式任务，含部分失败。</span>
-            <span v-else>{{ userStore.role==='SUPERVISOR' ? '企业业务范围' : userStore.role==='INSPECTOR' ? '本人及分派任务' : '当前账号有权访问的范围' }} · 检测结果与人工结论分别记录。</span>
+            <span v-if="historyCompletedResults">已完成的正式检测，含部分失败</span>
+            <span v-else>{{ userStore.role==='SUPERVISOR' ? '企业业务范围' : userStore.role==='INSPECTOR' ? '本人及分派任务' : '当前账号有权访问的范围' }}</span>
             <router-link v-if="historyCompletedResults" :to="{ path: '/inspection/history', query: { ...route.query, completedResults: undefined } }">切换到全部记录</router-link>
           </p>
           <form class="history-query-form" @submit.prevent="onHistorySearch">
@@ -133,8 +133,8 @@
               <label for="history-region">采集区域<el-input id="history-region" v-model="historyFilterRegion" clearable placeholder="输入采集区域" /></label>
             </div>
           </form>
-          <p v-if="historyLoaded" class="history-applied-query">已读取：{{ historyAppliedDescription }} · 第 {{ historyPage }} 页 · 本页 {{ historyRecords.length }} 条</p>
-          <p v-if="historyFiltersDirty && historyRecords.length" class="history-filter-note" role="status">筛选已改，点击查询更新结果。</p>
+          <p v-if="historyLoaded && Object.keys(historyAppliedFilters).length" class="history-applied-query">当前筛选 · {{ historyAppliedDescription }}</p>
+          <p v-if="historyFiltersDirty && historyRecords.length" class="history-filter-note" role="status">筛选已修改，点击查询生效。</p>
           <el-alert v-if="historyError && historyRecords.length" :title="historyError+'；下方保留已读取资料，请重新核对。'" type="error" show-icon :closable="false" />
           <div v-if="historyError && historyRecords.length" class="history-retry"><el-button size="small" :loading="historyLoading" @click="retryHistoryRead"><AppIcon name="Refresh" :size="14" />重读上次查询</el-button></div>
           <CollectionEmptyState v-if="!historyRecords.length" :loading="historyLoading" :error="historyError" :filtered="historyLoaded ? Object.keys(historyAppliedFilters).length>0 : hasHistoryFilters" empty-title="暂无检测记录" empty-description="可从图片上传创建任务，或核对关键词与当前账号范围后重新查询。" @retry="retryHistoryRead" @reset="onHistoryReset" />

@@ -27,7 +27,6 @@
     <section aria-label="处置与返工记录">
       <h4><AppIcon name="DocumentChecked" :size="17" />处置与返工</h4>
       <dl><div><dt>处置状态</dt><dd><StatusBadge domain="qualityDisposition" :code="detail.dispositionStatus" /></dd></div><div><dt>处置方式</dt><dd><StatusBadge domain="dispositionAction" :code="detail.dispositionAction" /></dd></div><div><dt>处置操作人</dt><dd>{{ detail.dispositionOperator || '未记录' }}</dd></div><div><dt>处置时间</dt><dd>{{ time(detail.disposedAt) }}</dd></div><div><dt>是否仍需重新检测</dt><dd>{{ detail.recheckRequired === true ? '需要重新检测' : detail.recheckRequired === false ? '当前记录未要求重新检测' : '尚未记录' }}</dd></div><div><dt>返工完成时间</dt><dd>{{ time(detail.reworkCompletedAt) }}</dd></div><div><dt>返工操作人</dt><dd>{{ detail.reworkOperator || '未记录' }}</dd></div><div><dt>返工结果</dt><dd>{{ detail.reworkResult || '未记录' }}</dd></div><div v-if="detail.dispositionRemark" class="trace-detail-wide"><dt>处置备注</dt><dd>{{ detail.dispositionRemark }}</dd></div><div v-if="detail.reworkRemark" class="trace-detail-wide"><dt>返工备注</dt><dd>{{ detail.reworkRemark }}</dd></div></dl>
-      <p>任务放行与报告审批分别记录；返工回填不代替实际重新检测。</p>
     </section>
   </div>
 </template>

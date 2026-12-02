@@ -1,8 +1,8 @@
 <template>
   <section class="no-detection-summary" aria-label="整图未检出统计">
     <div class="no-detection-heading"><span><AppIcon name="Picture" :size="16" />整图未检出率</span><strong>{{ summary.value }}</strong></div>
-    <p>{{ summary.description }}</p>
-    <details><summary>统计口径</summary><p>一张图片中没有任何达到本次检测阈值的目标，计为整图未检出；检出 Normal 类也算检出。分母为成功检测的图片数，失败图片不计入。此项描述模型输出，不能据此判定真实目标漏检；AP 仍单独展示。</p></details>
+    <p v-if="summary.value === '待核对'" role="status">{{ summary.description }}</p>
+    <details><summary>统计口径</summary><p v-if="summary.value !== '待核对'">{{ summary.description }}</p><p>整图未检出率 = 无目标达到阈值的图片数 ÷ 成功检测图片数。Normal 也计为检出。实测漏检率与 AP 需另行评估。</p></details>
   </section>
 </template>
 <script setup>

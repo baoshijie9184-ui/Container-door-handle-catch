@@ -15,7 +15,7 @@
         <div><span>员工状态</span><strong><StatusBadge v-if="mine.employeeStatus" domain="employee" :code="mine.employeeStatus" :label="statusLabel(mine.employeeStatus)" /><span v-else>{{ mine.employeeId==null?'尚未关联':'状态未记录' }}</span></strong></div>
         <div><span>业务数据范围</span><strong>{{ scopeLabel(mine.dataScope) }}</strong></div>
       </div>
-      <p v-if="mine" class="organization-scope-note"><AppIcon name="Lock" :size="15" />业务范围以当前账号授权为准，私人聊天、记忆和操作确认按账号隔离。</p>
+      <p v-if="mine" class="organization-scope-note"><AppIcon name="Lock" :size="15" />私人会话、记忆和操作确认按账号隔离。</p>
       <el-alert v-if="error&&mine" :title="error+'；保留先前读取的身份，请刷新核对。'" type="error" :closable="false" show-icon />
       <CollectionEmptyState v-if="!mine" :loading="loading" :error="error" empty-title="身份尚未读取" empty-description="读取成功后显示员工关联及业务范围，不根据空资料推断账号权限。" @retry="retryLoad" />
     </section>

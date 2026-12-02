@@ -22,7 +22,6 @@
       <h3><AgentSectionIcon kind="skills" small />本人经验来源</h3>
       <el-select v-model="sourceRunId" placeholder="选择本人已完成运行" aria-label="本人来源运行"><el-option v-for="run in runs" :key="run.runId" :value="run.runId" :label="skillTime(run.startedAt) + ' · ' + run.runId" /></el-select>
       <el-button :disabled="!sourceRunId || busy" @click="capture">授权提炼此运行</el-button>
-      <p>授权后可让助手将此运行的成功工具步骤整理为个人 SOP。</p>
       <el-button type="primary" :disabled="!sources.length || busy" @click="newDraft">编写个人 SOP</el-button>
     </section>
     <div v-if="supervisor" class="skill-list-controls" role="group" aria-label="技能列表范围">
@@ -90,7 +89,7 @@
           <el-button v-if="!externalLatest" :disabled="busy || !targetVersion || !reason.trim()" @click="rollback">切换到此版本</el-button><el-button type="danger" :disabled="busy || !reason.trim()" @click="archive">停用技能</el-button>
         </section>
       </template>
-      <CollectionEmptyState v-if="!selected" :loading="detailLoading" :error="dialogError" empty-title="技能资料尚未读取" empty-description="核对版本、来源和角色后再操作。" @retry="select({skillId:selectedSkillId})" />
+      <CollectionEmptyState v-if="!selected" :loading="detailLoading" :error="dialogError" empty-title="技能资料尚未读取" @retry="select({skillId:selectedSkillId})" />
       <p v-else-if="dialogError" class="error" role="alert">{{ dialogError }}</p>
     </el-dialog>
     <el-dialog v-model="upgradeOpen" class="learned-skill-dialog" append-to-body title="下载原技能的新版本" width="min(680px,94vw)" :close-on-click-modal="false" :close-on-press-escape="!upgradeBusy" :show-close="!upgradeBusy">

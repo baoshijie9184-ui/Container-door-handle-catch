@@ -5,16 +5,16 @@
     <section class="memory-settings" aria-label="长期记忆设置">
       <h3><AgentSectionIcon kind="memory" small />记忆设置</h3>
       <template v-if="settings">
-        <label><span>允许助手读取长期记忆<small>关闭后不再将已保存的长期记忆加入回答参考</small></span><el-switch v-model="form.readEnabled" aria-label="允许读取长期记忆" :disabled="busy" /></label>
-        <label><span>自动保存新的长期记忆<small>关闭后跳过新记忆提取 现有聊天记录和记忆继续保留</small></span><el-switch v-model="form.saveEnabled" aria-label="自动保存长期记忆" :disabled="busy" /></label>
-        <div class="memory-settings-actions"><el-button type="primary" :loading="busy" :disabled="loading||!changed" @click="saveSettings"><AppIcon name="CircleCheck" :size="15" />保存设置</el-button><span v-if="changed" role="status">有尚未保存的设置，刷新会恢复已保存值</span><span v-else>两个聊天入口共用此设置</span></div><p>已经开始的保存不因关闭开关而撤销</p>
+        <label><span>允许助手读取长期记忆</span><el-switch v-model="form.readEnabled" aria-label="允许读取长期记忆" :disabled="busy" /></label>
+        <label><span>自动保存新的长期记忆</span><el-switch v-model="form.saveEnabled" aria-label="自动保存长期记忆" :disabled="busy" /></label>
+        <div class="memory-settings-actions"><el-button type="primary" :loading="busy" :disabled="loading||!changed" @click="saveSettings"><AppIcon name="CircleCheck" :size="15" />保存设置</el-button><span v-if="changed" role="status">设置尚未保存，保存后适用于两个聊天入口。</span></div><p v-if="settings.saveEnabled && !form.saveEnabled" role="status">关闭后保留已有记忆，已开始的保存会继续。</p>
         <p v-if="settings.clockStatus==='UNRESOLVED'">历史时区未确认 仍可保存当前设置</p>
       </template>
       <p v-else>设置暂不可用 请刷新后重试</p>
     </section>
     <section class="memory-list" aria-label="本人已保存记忆" v-loading="loading">
       <div class="memory-list-heading"><h3><AgentSectionIcon kind="memory" small />已保存记忆</h3><span>{{ loading && !items.length ? '正在读取' : listError && !items.length ? '读取未完成' : `已读取 ${items.length} 条` }}{{ items.length && hasMore ? '，还有更多' : '' }}</span></div><p>编辑或删除前请核对正文 原聊天记录继续保留 如需停止后续提取 请关闭自动保存</p>
-      <CollectionEmptyState v-if="!items.length" :loading="loading" :error="listError" empty-title="暂无已保存记忆" empty-description="助手完成长期记忆提炼后，可在这里核对正文、纠正或停用。" @retry="refresh" />
+      <CollectionEmptyState v-if="!items.length" :loading="loading" :error="listError" empty-title="暂无已保存记忆" @retry="refresh" />
       <p v-if="listError&&items.length" class="memory-error" role="alert">{{ listError }} · 已显示记录不代表全部记忆，请稍后重新读取。</p>
       <div v-if="items.length||memoryQuery" class="memory-local-search"><label for="memory-local-query">查找已读取记忆<el-input id="memory-local-query" v-model="memoryQuery" clearable maxlength="200" placeholder="正文、记忆编号或来源会话" aria-label="仅查找本页已读取记忆，不调用模型"><template #prefix><AppIcon name="Search" :size="16" /></template></el-input></label><p role="status">{{ memoryQuery.trim() ? '匹配 '+visibleItems.length+' / 已读取 '+items.length+' 条' : '当前查找范围为本页已读取的 '+items.length+' 条' }}<span>查找不会读取更多记忆或运行相似分析。</span></p></div>
       <TransitionGroup name="memory" tag="div">

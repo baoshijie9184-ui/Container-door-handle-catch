@@ -13,7 +13,7 @@
           <el-icon class="prompt-arrow"><TopRight /></el-icon>
         </button>
       </div>
-      <p class="welcome-note">按当前账号权限查询 · 输入 / 调用已启用技能</p>
+      <p class="welcome-note">输入 / 查看可用命令和技能</p>
     </div>
 
     <!-- 消息列表 -->

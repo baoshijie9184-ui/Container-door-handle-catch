@@ -36,7 +36,7 @@
           <p v-else class="empty-copy">这段时间还没有已结算的模型调用。</p>
         </div>
         <div class="rank-section">
-          <h2>各模型用量</h2><p class="section-note">按所选时段的已结算 token 排序</p>
+          <header class="metric-title"><h2>各模型用量</h2><small>token</small></header>
           <ol v-if="report.ranking.length" class="ranking">
             <li v-for="row in report.ranking" :key="row.modelId">
               <div class="rank-label"><span :title="row.modelId">{{ displayName(row.modelId) }}</span><strong>{{ numberText(row.tokens) }}</strong></div>
@@ -51,8 +51,7 @@
     <template v-else>
       <div class="insights-grid allocation-grid">
         <div class="trend-section">
-          <h2>{{ team ? '团队成员限额' : '我的模型限额' }}</h2>
-          <p class="section-note">当前登记的单模型 token 限额</p>
+          <header class="metric-title"><h2>{{ team ? '团队成员限额' : '我的模型限额' }}</h2><small>token</small></header>
           <ul v-if="report.allocations.length" class="allocation-list">
             <li v-for="a in report.allocations" :key="JSON.stringify([a.account,a.modelId])">
               <div class="rank-label"><span>{{ team ? a.account + ' · ' : '' }}{{ displayName(a.modelId) }}</span><strong>{{ a.limit === null ? '未设上限' : numberText(a.limit) }}</strong></div>
@@ -67,7 +66,7 @@
           </div>
         </div>
         <div class="rank-section">
-          <h2>{{ team ? '团队额度追加申请' : '我的额度追加申请' }}</h2><p class="section-note">按模型汇总历次申请 · 单位为 token</p>
+          <header class="metric-title"><h2>{{ team ? '团队额度追加申请' : '我的额度追加申请' }}</h2><small>累计 token</small></header>
           <div v-if="report.requests.length" class="request-models" :style="requestScale">
             <div v-for="row in report.requests" :key="row.modelId">
               <h3 :title="row.modelId">{{ displayName(row.modelId) }}</h3>
@@ -152,7 +151,9 @@ const displayName = id => modelNames.value.get(modelName(id)) > 1 ? id : modelNa
 .insights-grid { display:grid; grid-template-columns:minmax(0,1.35fr) minmax(0,1fr); gap:clamp(18px,3vw,46px); padding:23px 0 8px; }
 .insights-grid > div { min-width:0; }
 .insights h2 { color:var(--app-text); margin:0; font-size:17px; font-weight:650; }
-.insights .section-note,.period-stats { color:var(--app-text-secondary); line-height:1.5; font-size:13px; margin:5px 0 0; }
+.metric-title { display:flex; align-items:baseline; gap:7px; flex-wrap:wrap; }
+.metric-title small { color:var(--app-text-secondary); font-size:13px; font-weight:400; }
+.period-stats { color:var(--app-text-secondary); line-height:1.5; font-size:13px; margin:5px 0 0; }
 .main-value { display:flex; gap:8px; align-items:baseline; flex-wrap:wrap; margin-top:3px; }
 .main-value strong { font-size:clamp(27px,2.5vw,39px); line-height:1.35; font-weight:650; letter-spacing:-.04em; font-variant-numeric:tabular-nums; }
 .main-value span { font-size:14px; color:var(--app-text-secondary); }

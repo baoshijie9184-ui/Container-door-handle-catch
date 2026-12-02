@@ -49,7 +49,7 @@
 
     <div v-if="statsError" class="statistics-notice" role="alert"><AppIcon name="Warning" :size="17" /><span>{{ statsError }}</span><el-button size="small" :loading="statsLoading" @click="fetchDeviceStats">重新读取统计</el-button></div>
 
-    <p class="management-scope-note"><AppIcon name="Monitor" :size="15" />设备数按采集设备台账统计。“使用中”指领用状态。</p>
+    <p class="management-scope-note"><AppIcon name="Monitor" :size="15" />“使用中”按领用记录统计。</p>
     <form class="toolbar-panel management-filter-form" @submit.prevent="searchDevices">
       <label for="device-code-query">采集设备编号<el-input id="device-code-query" v-model="filters.deviceCode" placeholder="输入 CAM 编号" clearable /></label>
       <label for="device-model-query">设备型号<el-input id="device-model-query" v-model="filters.modelName" placeholder="输入设备型号" clearable /></label>

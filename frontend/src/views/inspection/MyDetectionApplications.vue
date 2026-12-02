@@ -1,6 +1,6 @@
 <template>
   <section class="page-shell my-applications-page">
-    <PageHero title="申请与结果记录" icon="DocumentAdd" description="图片批次从上传记录提交使用申请；在此提交检测结果并查看历史申请。">
+    <PageHero title="申请与结果记录" icon="DocumentAdd">
       <template #actions>
         <router-link to="/upload" class="hero-upload-link">
           <el-button><AppIcon name="Upload" :size="16" />去上传图片</el-button>
@@ -13,7 +13,7 @@
       <section class="form-panel application-form-card" aria-labelledby="apply-form-title">
         <div class="collection-heading">
           <h2 id="apply-form-title">图片批次使用申请</h2>
-          <span>先上传图片，再从我的上传记录提交申请。主管批准后方可派单检测。</span>
+          <span>主管批准后可派单检测。</span>
         </div>
         <router-link to="/inspection/uploads/mine" class="hero-upload-link"><el-button type="primary">查看批次并提交申请</el-button></router-link>
       </section>
@@ -21,8 +21,7 @@
       <!-- 完成检测后提交检测元数据审批 -->
       <section class="form-panel application-form-card" aria-labelledby="meta-submit-title">
         <div class="collection-heading">
-          <h2 id="meta-submit-title"><AppIcon name="DocumentChecked" :size="18" />提交检测结果与检测元数据审批</h2>
-          <span>检测员工完成任务后，提交模型元数据与结果摘要供主管审批</span>
+          <h2 id="meta-submit-title"><AppIcon name="DocumentChecked" :size="18" />提交检测结果</h2>
         </div>
 
         <el-form
@@ -39,7 +38,7 @@
                 v-model="metaForm.taskId"
                 filterable
                 clearable
-                placeholder="选择本人或可见的已完成检测任务"
+                placeholder="选择已完成的任务"
                 style="width: 100%"
                 :loading="completedTasksLoading"
                 @change="onSelectCompletedTask"
@@ -57,7 +56,7 @@
               <el-input
                 v-model="metaForm.title"
                 maxlength="120"
-                placeholder="自动生成审批标题，也可按批次微调"
+                placeholder="自动生成，可修改"
               />
             </el-form-item>
           </div>
@@ -69,7 +68,7 @@
               :rows="3"
               maxlength="1500"
               show-word-limit
-              placeholder="包含检测模型版本、阈值、图片总数/成功数、主要缺陷分布及自检结论，提交后由主管审批通过进入复检归档…"
+              placeholder="填写模型版本、阈值、图片数量、主要缺陷及自检结论"
             />
           </el-form-item>
 
@@ -77,10 +76,10 @@
           <el-alert v-if="metaSuccess" :title="metaSuccess" type="success" show-icon :closable="true" class="apply-alert" @close="metaSuccess = ''" />
 
           <div class="apply-form-actions">
-            <span class="apply-form-hint">提交后自动进入主管 <strong>审批中心 → 质检报告与结果审批</strong></span>
+            <span class="apply-form-hint">提交给主管审核</span>
             <div class="apply-form-btns">
               <el-button type="primary" native-type="submit" :loading="metaSubmitting" :disabled="!completedTaskOptions.length && !metaForm.taskId">
-                <AppIcon v-if="!metaSubmitting" name="DocumentChecked" :size="16" />提交检测元数据审批
+                <AppIcon v-if="!metaSubmitting" name="DocumentChecked" :size="16" />提交检测结果
               </el-button>
             </div>
           </div>
@@ -101,7 +100,7 @@
               :loading="loading"
               :error="error"
               empty-title="暂无申请记录"
-              empty-description="旧申请记录保留在此；新的图片使用申请请到我的上传记录查看。"
+              empty-description="图片批次申请见「我的上传记录」。"
               @retry="loadApplications"
             />
           </template>

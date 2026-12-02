@@ -1,6 +1,6 @@
 <template>
   <div class="page-shell personal-profile-page">
-    <PageHero :title="supervisor ? '个人资料审核' : '个人信息'" icon="User" :description="supervisor ? '核对员工提出的修改，通过后更新正式资料。' : '修改姓名、性别或联系方式，提交主管审核后生效。'">
+    <PageHero :title="supervisor ? '个人资料审核' : '个人信息'" icon="User" :description="supervisor ? undefined : '个人资料修改经主管审核后生效。'">
       <template #actions><el-button :loading="loading" :disabled="saving" @click="load()"><AppIcon name="Refresh" :size="16" />刷新记录</el-button></template>
     </PageHero>
     <el-alert v-if="error" :title="error" type="error" :closable="false" show-icon />
@@ -10,14 +10,14 @@
       <div class="collection-heading"><h2>当前正式资料</h2><el-button type="primary" :disabled="loading || saving || !!error || pending" @click="openForm()">申请修改</el-button></div>
       <dl class="profile-facts"><div v-for="item in facts" :key="item.label"><dt>{{ item.label }}</dt><dd>{{ item.value || '未填写' }}</dd></div></dl>
       <p class="profile-note">工号、人员类别、部门、入职日期及在岗状态由主管维护。</p>
-      <el-alert v-if="pending" title="已有待主管审核的申请，当前正式资料保持不变。" type="warning" :closable="false" show-icon />
+      <el-alert v-if="pending" title="已有申请待主管审核。" type="warning" :closable="false" show-icon />
     </section>
     <section class="table-panel">
       <div class="collection-heading"><h2>{{ supervisor ? '资料修改申请' : '我的修改记录' }}</h2><span>{{ total===null ? '正在读取' : `共 ${total} 条` }}</span>
         <el-select v-model="status" aria-label="筛选资料申请状态" :disabled="loading || saving" @change="load(1)" style="width:160px"><el-option label="全部状态" value="" /><el-option v-for="(label,key) in profileStatus" :key="key" :label="label" :value="key" /></el-select>
       </div>
       <el-table :data="rows" v-loading="loading" aria-label="个人资料修改记录">
-        <template #empty><CollectionEmptyState :loading="loading" :error="error" empty-title="暂无修改申请" :empty-description="supervisor ? '员工提交个人资料修改后，将在这里等待审核。' : '需要更新个人信息时，点击申请修改。'" @retry="load()" /></template>
+        <template #empty><CollectionEmptyState :loading="loading" :error="error" empty-title="暂无修改申请" @retry="load()" /></template>
         <el-table-column v-if="supervisor" label="申请人" min-width="160"><template #default="{row}"><strong>{{ row.applicantName }}</strong><div class="profile-note">{{ row.employeeNumber }} · {{ typeLabel(row.employeeType) }}</div></template></el-table-column>
         <el-table-column label="修改内容" min-width="180"><template #default="{row}">{{ changedLabels(row).join('、') }}</template></el-table-column>
         <el-table-column label="状态" min-width="140"><template #default="{row}"><el-tag :type="profileStatusType[row.status]">{{ profileStatus[row.status] || row.status }}</el-tag></template></el-table-column>

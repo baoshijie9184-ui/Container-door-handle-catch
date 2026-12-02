@@ -1,9 +1,8 @@
 <template>
   <section class="collection-empty" :aria-busy="loading" :role="error && !loading ? 'alert' : undefined">
     <span class="collection-empty-icon" :data-tone="error && !loading ? 'danger' : 'primary'"><AppIcon :name="loading ? 'Connection' : error ? 'Warning' : filtered ? 'Filter' : 'Files'" :size="25" /></span>
-    <h3>{{ loading ? '正在读取记录' : error ? '记录暂不可读取' : filtered ? filteredTitle : emptyTitle }}</h3>
-    <p v-if="loading" role="status">请稍候，加载完成后显示结果</p>
-    <p v-else>{{ error || (filtered ? filteredDescription : emptyDescription) }}</p>
+    <h3><span :role="loading ? 'status' : undefined">{{ loading ? '正在读取记录…' : error ? '记录暂不可读取' : filtered ? filteredTitle : emptyTitle }}</span></h3>
+    <p v-if="!loading && description">{{ description }}</p>
     <div v-if="!loading && (error || filtered)" class="collection-empty-actions">
       <el-button v-if="error" size="small" @click="$emit('retry')"><AppIcon name="Refresh" :size="15" />重新读取</el-button>
       <el-button v-if="filtered" size="small" :type="error ? 'default' : 'primary'" plain @click="$emit('reset')"><AppIcon name="Filter" :size="15" />清空筛选</el-button>
@@ -15,16 +14,18 @@
 </template>
 
 <script setup>
+import { computed } from 'vue'
 import AppIcon from './AppIcon.vue'
-defineProps({
+const props = defineProps({
   loading: Boolean,
   error: { type: String, default: '' },
   filtered: Boolean,
   filteredTitle: { type: String, default: '没有匹配的记录' },
-  filteredDescription: { type: String, default: '可以调整条件，或清空筛选后重新查看。' },
+  filteredDescription: { type: String, default: '' },
   emptyTitle: { type: String, default: '暂无记录' },
-  emptyDescription: { type: String, default: '创建业务记录后，可在这里查看和处理。' }
+  emptyDescription: { type: String, default: '' }
 })
+const description = computed(() => props.error || (props.filtered ? props.filteredDescription : props.emptyDescription))
 defineEmits(['retry', 'reset'])
 </script>
 
