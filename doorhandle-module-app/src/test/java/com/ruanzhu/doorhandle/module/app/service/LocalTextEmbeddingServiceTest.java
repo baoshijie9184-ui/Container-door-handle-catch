@@ -13,8 +13,8 @@ class LocalTextEmbeddingServiceTest {
         properties.setChromaEmbeddingDimension(64);
         LocalTextEmbeddingService service = new LocalTextEmbeddingService(properties);
 
-        float[] first = service.embed("质检队列返工复检");
-        float[] second = service.embed("质检队列返工复检");
+        float[] first = service.embed("复检任务返工复检");
+        float[] second = service.embed("复检任务返工复检");
 
         assertThat(first).hasSize(64);
         assertThat(first).containsExactly(second);

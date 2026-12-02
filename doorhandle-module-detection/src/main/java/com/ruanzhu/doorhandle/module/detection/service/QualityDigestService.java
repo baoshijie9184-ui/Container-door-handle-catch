@@ -58,7 +58,7 @@ public class QualityDigestService {
     }
     private List<Map<String,Object>> rows(String sql,Object... arguments){return jdbc.query(sql,com.ruanzhu.doorhandle.common.LocalDateTimeRow::read,arguments);}
     private static LocalDateTime now(){return LocalDateTime.now(ZoneOffset.UTC).truncatedTo(java.time.temporal.ChronoUnit.MICROS);}
-    private BusinessUserDirectory.Identity actor(){var actor=users.authenticated();actor=users.current(actor.userId(),actor.username());if(!actor.supervisor())throw fail(403,"仅主管可管理质检日报");return actor;}
+    private BusinessUserDirectory.Identity actor(){var actor=users.authenticated();actor=users.current(actor.userId(),actor.username());if(!actor.supervisor())throw fail(403,"仅主管可管理检测日报");return actor;}
     private Map<String,Object> owned(String id,long user,boolean lock) {
         var found=rows("SELECT "+PLAN_COLUMNS+" FROM scheduled_plan WHERE kind='DIGEST_SCHEDULE' AND plan_id=? AND owner_user_id=?"+(lock?" FOR UPDATE":""),id,user);
         if(found.isEmpty())throw fail(404,"计划不存在或无访问权限");validatePlan(found.get(0));return found.get(0);
@@ -137,7 +137,7 @@ public class QualityDigestService {
     }
     public List<Map<String,Object>> runs(String id){var caller=actor();owned(id,caller.userId(),false);return rows("SELECT workflow_id AS run_id,effective_date AS report_date,status,result_sha256 AS snapshot_sha256,error_code,created_at,finished_at FROM workflow_instance WHERE kind='DIGEST_RUN' AND resource_type='SCHEDULE' AND digest_schedule_id=? AND owner_user_id=? ORDER BY id DESC LIMIT 100",id,caller.userId());}
     @Scheduled(fixedDelayString="${app.quality-automation.poll-ms:30000}")
-    public void pump(){try{for(int i=0;i<3;i++)allocate();for(int i=0;i<2;i++)work();}catch(RuntimeException error){log.warn("质检日报调度暂不可用；保留持久状态等待下一调度周期");}}
+    public void pump(){try{for(int i=0;i<3;i++)allocate();for(int i=0;i<2;i++)work();}catch(RuntimeException error){log.warn("检测日报调度暂不可用；保留持久状态等待下一调度周期");}}
     private void allocate() {
         transactions.executeWithoutResult(status->{
             control();var due=rows("SELECT "+PLAN_COLUMNS+" FROM scheduled_plan WHERE kind='DIGEST_SCHEDULE' AND enabled=TRUE AND next_fire_at<=? ORDER BY next_fire_at,id LIMIT 1 FOR UPDATE SKIP LOCKED",now());
@@ -214,7 +214,7 @@ public class QualityDigestService {
                 "basis","该日创建的正式检测任务，按生成日报时的状态汇总。缺陷目标数取自模型结果。",
                 "generatedAt",Instant.now().toString(),"statusGroups",groups);
     }
-    private String markdown(String encoded,String hash){try{var root=json.readTree(encoded);var text=new StringBuilder("# 质检统计日报\n\n日期："+root.path("reportDate").asText()+"\n时区：Asia/Shanghai\n统计口径："+root.path("basis").asText()+"\n快照 SHA-256："+hash+"\n\n");for(var row:root.path("statusGroups")){text.append("## ").append(Map.of("COMPLETED","已完成","PARTIAL_FAILED","部分失败","FAILED","执行失败","RUNNING","检测中","UPLOADING","上传中","QUEUED","等待调度","DISPATCHING","派发中","CANCELLED","已取消").getOrDefault(row.path("status").asText(),row.path("status").asText())).append("\n");for(var item:Map.of("taskCount","任务数","imageCount","图片数","successfulImages","成功图片","failedImages","失败图片","modelDefectTargets","模型缺陷目标","pendingReviewCount","登记待复检","unrecordedReviewCount","未登记复检状态").entrySet())text.append(item.getValue()).append("：").append(row.path(item.getKey()).asLong()).append("\n");}if(root.path("statusGroups").isEmpty())text.append("该日暂无创建的检测任务\n");return text.append("\n本文件为统计快照，不替代复检、产品放行或报告审批。\n").toString();}catch(Exception error){throw fail(409,"日报快照无法读取");}}
+    private String markdown(String encoded,String hash){try{var root=json.readTree(encoded);var text=new StringBuilder("# 检测统计日报\n\n日期："+root.path("reportDate").asText()+"\n时区：Asia/Shanghai\n统计口径："+root.path("basis").asText()+"\n快照 SHA-256："+hash+"\n\n");for(var row:root.path("statusGroups")){text.append("## ").append(Map.of("COMPLETED","已完成","PARTIAL_FAILED","部分失败","FAILED","执行失败","RUNNING","检测中","UPLOADING","上传中","QUEUED","等待调度","DISPATCHING","派发中","CANCELLED","已取消").getOrDefault(row.path("status").asText(),row.path("status").asText())).append("\n");for(var item:Map.of("taskCount","任务数","imageCount","图片数","successfulImages","成功图片","failedImages","失败图片","modelDefectTargets","模型缺陷目标","pendingReviewCount","登记待复检","unrecordedReviewCount","未登记复检状态").entrySet())text.append(item.getValue()).append("：").append(row.path(item.getKey()).asLong()).append("\n");}if(root.path("statusGroups").isEmpty())text.append("该日暂无创建的检测任务\n");return text.append("\n本文件为统计快照，不替代复检、产品放行或报告审批。\n").toString();}catch(Exception error){throw fail(409,"日报快照无法读取");}}
     private String canonical(String encoded){try{return write(json.readValue(encoded,Object.class));}catch(Exception error){throw fail(409,"日报快照无法读取");}}
     private static CronExpression cron(String value){try{String text=value.strip();if(!text.split("\\s+")[0].equals("0"))throw new IllegalArgumentException();var cron=CronExpression.parse(text);next(cron);return cron;}catch(RuntimeException error){throw fail(400,"请使用六段 Cron，秒位固定为 0；例如每天 08:00：0 0 8 * * *");}}
     private static LocalDateTime next(CronExpression cron){var next=cron.next(ZonedDateTime.now(DISPLAY_ZONE));if(next==null)throw fail(400,"时间表达式没有后续执行时间");return next.withZoneSameInstant(ZoneOffset.UTC).toLocalDateTime();}

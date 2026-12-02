@@ -108,7 +108,7 @@ def main():
         ("st4_verifying", "校验核对中", "SUBMITTED", "COMPLETED", "REVIEWING", "PENDING", 1.0,
          "模型检测已完成并分派校验员复核，当前处于「校验核对中」阶段。", False),
         ("st5_checked", "完成校验核对", "COMPLETED", "COMPLETED", "CLOSED", "REVIEWED", 1.0,
-         "已完成模型检测、人工校验核对与质检报告审批，全流程闭环归档。", True),
+         "已完成模型检测、人工复检与检测报告审批，全流程闭环归档。", True),
         ("st6_rejected", "已驳回", "REJECTED", None, None, None, 0.0,
          "申请批次缺少采集设备编号与工单号，已驳回请补充后重新提交。", False),
     ]
@@ -282,8 +282,8 @@ def main():
                 # 2e. Stage 5 (完成校验核对) also links an APPROVED quality_report
                 if make_report:
                     rep_id = f"RPT-{folder_task_id.upper()}"
-                    rep_title = f"{reg}港 {sup['name']}审批闭环质检报告 {wo_no}"
-                    rep_narr = f"由{sup['name']}（{sup['username']}）审批派单并完成人工校验核对归档，依据正式任务 {folder_task_id}（原图批次 {src_task_id}），共检 {timg} 张、检出缺陷 2 处，复核结论：确认无误并放行归档。"
+                    rep_title = f"{reg}港 {sup['name']}审批闭环检测报告 {wo_no}"
+                    rep_narr = f"由{sup['name']}（{sup['username']}）审批派单并完成人工复检归档，依据正式任务 {folder_task_id}（原图批次 {src_task_id}），共检 {timg} 张、检出缺陷 2 处，复核结论：确认无误并放行归档。"
                     src_json = json.dumps({"taskId": folder_task_id, "sourceBatchId": src_task_id, "workOrderNo": wo_no, "stage": st_label}, ensure_ascii=False)
                     src_sha = hashlib.sha256(src_json.encode("utf-8")).hexdigest()
                     snap_sha = hashlib.sha256((rep_title + rep_narr + src_sha).encode("utf-8")).hexdigest()
@@ -345,7 +345,7 @@ def main():
 
     # 3. Balance historical quality_report decisions & detection_task reviews between SUP-0001 and SUP-0002
     lines.append("")
-    lines.append("-- 3. 均衡分配历史质检报告审批与任务校验闭环归属到 SUP-0001 与 SUP-0002")
+    lines.append("-- 3. 均衡分配历史检测报告审批与任务校验闭环归属到 SUP-0001 与 SUP-0002")
     lines.append(
         """UPDATE quality_report
            SET decider_user_id = 21, decider_username = 'SUP-0002'

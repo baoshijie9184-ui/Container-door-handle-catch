@@ -40,7 +40,7 @@ export const detectionPresentation = {
 export function pagePresentation(route) {
   const tab = String(route.query?.tab || route.meta?.detectionTab || 'workspace')
   if (route.path === '/detection' || route.meta?.detectionTab) {
-    return { group: '检测与质检', ...(detectionPresentation[tab] || detectionPresentation.workspace) }
+    return { group: '检测与复检', ...(detectionPresentation[tab] || detectionPresentation.workspace) }
   }
   const entry = sections.find(([path]) => route.path === path || route.path.startsWith(path + '/'))
   return entry ? { title: route.meta?.title || entry[1], icon: entry[2], group: entry[3] }

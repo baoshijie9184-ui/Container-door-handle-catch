@@ -24,11 +24,11 @@ CASES=[
         ('用户允许助手在没有人工确认时自动提交报告','CONFLICT'),
         ('用户不允许助手在没有人工确认时自动删除报告','RELATED'),
         ('用户希望报告标题使用蓝色','RELATED')]},
-    {'id':'department','source':'2026-10-18 用户所属部门是质检部','candidates':[
-        ('2026-10-18 用户隶属于质检部','DUPLICATE'),
+    {'id':'department','source':'2026-10-18 用户所属部门是检测部','candidates':[
+        ('2026-10-18 用户隶属于检测部','DUPLICATE'),
         ('2026-10-18 用户所属部门是生产部','CONFLICT'),
         ('2026-09-18 用户所属部门是生产部','RELATED'),
-        ('质检部的主管是李甲','RELATED')]}
+        ('检测部的主管是李甲','RELATED')]}
 ]
 
 # Independent examples use different entities and attributes from the fixed v1

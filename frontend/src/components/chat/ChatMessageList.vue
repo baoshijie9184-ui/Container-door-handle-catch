@@ -127,7 +127,7 @@ defineProps({
 const emit = defineEmits(['confirm', 'send'])
 const welcomePrompts = [
   { title: '查看检测进度', description: '找到最近任务与处理状态', query: '查询最近的检测任务和处理进度', icon: Search },
-  { title: '梳理质检记录', description: '汇总有权限查看的质检结果', query: '查询我有权限查看的质检记录', icon: CircleCheck },
+  { title: '梳理复检记录', description: '汇总有权限查看的复检结果', query: '查询我有权限查看的复检记录', icon: CircleCheck },
   { title: '了解工作统计', description: '整理本周检测与缺陷情况', query: '查询本周工作统计和缺陷数量', icon: DataAnalysis },
   { title: '找到业务入口', description: '查看批次、工单与报告入口', query: '显示系统业务地图和功能入口', icon: Guide },
 ]

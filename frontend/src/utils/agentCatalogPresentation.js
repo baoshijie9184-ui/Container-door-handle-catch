@@ -1,7 +1,7 @@
 const record=value=>value && typeof value==='object' && !Array.isArray(value)
 export const agentConfigText=(value,fallback='未记录')=>typeof value==='string' && value.trim()?value.trim():fallback
 export const agentConfigFlag=value=>value===true?'已开启':value===false?'未开启':'未记录'
-const capabilities={'detection-quality':'检测与质检','resource-management':'设备与人员','model-ops':'检测模型资料','department-analytics':'部门业务分析','detection-task':'本人检测任务','quality-review':'质检查询','device-status':'设备状态','personal-analytics':'本人业务分析','report-assistant':'报告助手'}
+const capabilities={'detection-quality':'检测与复检','resource-management':'设备与人员','model-ops':'检测模型资料','department-analytics':'部门业务分析','detection-task':'本人检测任务','quality-review':'复检查询','device-status':'设备状态','personal-analytics':'本人业务分析','report-assistant':'报告助手'}
 export const agentCapabilityLabel=agent=>agentConfigText(agent.name,agentConfigText(agent.label,capabilities[agent.id] || agent.id))
 export const agentConfigNumber=value=>typeof value==='number' && Number.isSafeInteger(value) && value>=0?value:null
 export function agentConfigDuration(value){

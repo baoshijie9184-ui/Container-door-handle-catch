@@ -22,7 +22,7 @@
           <summary><span class="wb-business-group-icon"><AppIcon :name="group.icon" :size="17" /></span><span class="wb-business-group-title"><strong>{{ group.label }}</strong><span>{{ group.resourceId }}</span></span><small>{{ query.trim()?`${group.files.length} / ${group.total}`:group.total }} 项</small><AppIcon name="ArrowRight" :size="13" class="wb-folder-chevron" /></summary>
           <div class="wb-business-list" role="region" tabindex="0" :aria-label="group.label+' '+group.resourceId+' 的已关联文件，可滚动阅读'">
             <article v-for="file in group.files" :key="JSON.stringify([file.kind,file.resourceId,file.fileId])" class="wb-file-row" :aria-label="'业务资料 '+(file.name || file.resourceId)">
-              <div class="wb-file-heading"><span class="wb-file-icon"><AppIcon :name="group.icon" :size="19" /></span><div><strong>{{ file.name || '未记录文件名' }}</strong><small>{{ file.kind==='REPORT'?'质检报告':'检测资料' }}</small></div></div>
+              <div class="wb-file-heading"><span class="wb-file-icon"><AppIcon :name="group.icon" :size="19" /></span><div><strong>{{ file.name || '未记录文件名' }}</strong><small>{{ file.kind==='REPORT'?'检测报告':'检测资料' }}</small></div></div>
               <div class="wb-actions"><button type="button" :disabled="busy" @click="$emit('preview-business',file)"><AppIcon name="Search" :size="14" />预览业务文件</button></div>
               <details class="wb-file-more"><summary :aria-label="(file.name||'业务文件')+'的引用编号'">引用编号</summary><p class="wb-file-id">{{ file.fileId }}</p></details>
             </article>

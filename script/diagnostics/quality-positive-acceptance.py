@@ -105,7 +105,7 @@ try:
                 dialog.get_by_placeholder('记录缺陷位置、人工判断依据或误报原因').fill('系统演示验收：此样本模型未检出缺陷，仅验证流程，不作为实际产品的质量认证。')
                 with page.expect_response(lambda r:r.url.endswith('/review') and r.request.method=='POST') as response:dialog.get_by_role('button',name='提交复核',exact=True).click()
                 assert response.value.ok;expect(dialog).not_to_be_visible();check('employee completes normal sample review through the actual UI')
-                page.get_by_role('button',name='质检处置',exact=True).click();dialog=page.get_by_role('dialog',name='质检处置',exact=True)
+                page.get_by_role('button',name='复检处置',exact=True).click();dialog=page.get_by_role('dialog',name='复检处置',exact=True)
                 dialog.locator('.el-select__wrapper').click();page.get_by_role('option',name='正常放行',exact=True).click();dialog.get_by_placeholder('记录处置依据、返工要求或隔离说明').fill('仅演示验收任务 正常处置流程 不关联真实生产产品')
                 with page.expect_response(lambda r:r.url.endswith('/disposition') and r.request.method=='POST') as response:dialog.get_by_role('button',name='确认正常放行',exact=True).click()
                 assert response.value.ok;expect(dialog).not_to_be_visible();assert api(staff,'GET','/api/detection/tasks/'+release)['flowStatus']=='RELEASED';check('normal demo task release persists through the actual UI')

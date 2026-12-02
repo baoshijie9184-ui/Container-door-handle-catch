@@ -74,7 +74,7 @@ async function core(sup,emp){
  await scenario('supervisor-manual',async()=>{await mode(sup,'MANUAL');await turn(sup,'主管逐工具确认',`请读取检测任务 ${pending} 的图片数量和检测、人工校验状态。`,'get_task_detail',true);await mode(sup,'DEFAULT');});
  await scenario('report-draft',async()=>{
   await chat(emp,'正常放行批次报告',true);const title='正常放行批次说明 '+emp.s.slice(-6),note='本批次共两张图像，人工复核结论为正常放行。';
-  await turn(emp,'保存报告草稿',`请为检测任务 ${task} 保存我本人的质检报告草稿，标题“${title}”，意见原文“${note}”。只保存草稿并告诉我编号。`,'create_report_draft');
+  await turn(emp,'保存报告草稿',`请为检测任务 ${task} 保存我本人的检测报告草稿，标题“${title}”，意见原文“${note}”。只保存草稿并告诉我编号。`,'create_report_draft');
   const rows=await api(emp,'/api/detection/reports?relatedTaskId='+task+'&keyword='+encodeURIComponent(title)+'&page=1&size=10');const draft=rows.records.find(x=>x.title===title);assert(draft);report.reportId=draft.reportId;save();
   const before=await api(emp,'/api/detection/reports/'+draft.reportId);assert.equal(before.status,'DRAFT');assert.equal(before.ownerUsername,'DET-001');assert.equal(before.narrative,note);
   const edit=note+'原图数量与检测完成数量一致。';await turn(emp,'修改报告草稿',`请编辑我本人的报告草稿 ${draft.reportId}，保留标题，将意见原文改为“${edit}”。保存为草稿，告诉我版本。`,'edit_report_draft');
@@ -82,7 +82,7 @@ async function core(sup,emp){
  });
  await scenario('assignment-card',async()=>{
   await chat(sup,'待校验批次分派');const before=await api(sup,'/api/detection/tasks/'+pending);assert.equal(before.reviewStatus,'PENDING');
-  await turn(sup,'主管分派确认卡',`请为检测任务 ${pending} 准备质检分派确认卡。责任人员为 DET-001 张三，校验站点“检修校验站”，备注“核对图片与检测结果”。我会在卡片里决定。`,'propose_quality_assignment');
+  await turn(sup,'主管分派确认卡',`请为检测任务 ${pending} 准备复检分派确认卡。责任人员为 DET-001 张三，复检站点“检修复检站”，备注“核对图片与检测结果”。我会在卡片里决定。`,'propose_quality_assignment');
   const actions=await api(sup,'/api/agent/actions?sessionId='+sup.s);const a=actions.find(a=>a.status==='PENDING'&&a.command?.taskId===pending);assert(a);report.actionId=a.actionId;save();assert.equal(a.sessionId,sup.s);
   for(const react of [false,true]){await open(sup,sup.s,react);await poll(async()=>(await sup.page.locator('body').innerText()).includes('拒绝'),15000);await sup.page.screenshot({path:path.join(out,'分派卡-'+(react?'React':'Vue')+'.png'),fullPage:true});}
   assert(denied(await request(emp,'/api/agent/actions/'+a.actionId)));assert.deepEqual(await api(sup,'/api/detection/tasks/'+pending),before);

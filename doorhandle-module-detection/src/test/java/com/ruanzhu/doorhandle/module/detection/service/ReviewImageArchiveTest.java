@@ -35,6 +35,7 @@ class ReviewImageArchiveTest {
         assertTrue(image.startsWith("CDHC/主管/SUP-002/JY/JY-005/"));
         assertArrayEquals(bytes,writes.get(image));
         var metadata=json.readTree(writes.values().stream().skip(1).findFirst().orElseThrow());
+        assertEquals("复检图片",metadata.path("stage").asText());
         assertEquals("SUP-0002",metadata.path("operator").path("employeeNumber").asText());
         assertEquals(2,metadata.path("images").get(0).path("annotationRevision").asInt());
         var order=inOrder(oss,db);order.verify(oss,times(2)).putObject(anyString(),any(),anyLong(),anyString());

@@ -7,7 +7,7 @@
         <span>{{ SYSTEM_SHORT_NAME }}<small>{{ SYSTEM_TAGLINE }}</small></span>
       </a>
       <div class="showcase-inner">
-        <h1>集装箱门把手盖<br /><em>视觉质检</em></h1>
+        <h1>集装箱门把手盖<br /><em>视觉检测</em></h1>
       </div>
     </section>
     <section class="login-panel" aria-labelledby="login-title">

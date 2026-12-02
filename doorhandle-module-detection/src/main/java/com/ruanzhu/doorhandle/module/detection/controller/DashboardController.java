@@ -106,7 +106,7 @@ public class DashboardController {
     }
 
     /**
-     * 获取质检处置统计
+     * 获取复检处置统计
      * @return 待处置、已处置、复检和处置动作分布
      */
     @GetMapping("/quality-disposition-stats")
@@ -115,7 +115,7 @@ public class DashboardController {
     }
 
     /**
-     * 获取质检待办工作量
+     * 获取复检待办工作量
      * @return 待复检、待处置、需重新检测、返工、隔离和失败任务队列
      */
     @GetMapping("/quality-workload")

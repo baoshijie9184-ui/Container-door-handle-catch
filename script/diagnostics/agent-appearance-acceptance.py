@@ -49,7 +49,7 @@ with sync_playwright() as p:
             checks.append(f'{kind} {size}: welcome, no empty queue, model and upload, no overflow')
             fixture['session']['messages'] = [
                 {'id': 1, 'role': 'user', 'messageType': 'TEXT', 'content': '核对本次检测任务，保留需要复核的项目'},
-                {'id': 2, 'role': 'assistant', 'messageType': 'TEXT', 'content': '已核对当前授权范围内的记录。\n\n**需要关注**\n- 检测结果和人工复核结论分别展示\n- 未完成复核的任务仍需在质检页面处理\n\n可以继续补充任务编号，或添加本会话资料。'}]
+                {'id': 2, 'role': 'assistant', 'messageType': 'TEXT', 'content': '已核对当前授权范围内的记录。\n\n**需要关注**\n- 检测结果和人工复核结论分别展示\n- 未完成复核的任务仍需在复检页面处理\n\n可以继续补充任务编号，或添加本会话资料。'}]
             page.reload()
             page.wait_for_load_state('networkidle')
             expect(page.get_by_text('核对本次检测任务，保留需要复核的项目', exact=True)).to_be_visible()

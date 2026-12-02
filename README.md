@@ -26,7 +26,7 @@ Agent 前端参照本地 DeepSeek Harness：会话侧栏、居中正文、右侧
 
 2026-10-27 完成主站与独立 Agent 的 [UI 视觉与交互升级](https://github.com/baoshijie9184-ui/Container-door-handle-catch/blob/d363b7dec2230a4a17f51877bf0bff1f74f1baeb/docs/UI%E8%A7%86%E8%A7%89%E4%B8%8E%E4%BA%A4%E4%BA%92%E5%8D%87%E7%BA%A7-20261027.md)：统一导航、页面标题、表格/表单/弹层，重排首页入口与统计层级，并同步聊天阅读与输入布局。124 个 Vue 脚本及原事件绑定保持不变；145 项前端检查、两套生产构建和响应式/交互复核通过，尚未部署。
 
-2026-10-27 已补齐质检知识库、已审批报告 Word/PDF/Excel 交付、每模型额度台账和定时质检日报，并按后续要求开展本地隔离测试，修复并发写入、历史时间读取及按钮样式问题。实际结果见 [隔离测试记录](https://github.com/baoshijie9184-ui/Container-door-handle-catch/blob/d363b7dec2230a4a17f51877bf0bff1f74f1baeb/docs/%E8%B4%A8%E6%A3%80%E5%8A%9F%E8%83%BD%E9%9A%94%E7%A6%BB%E6%B5%8B%E8%AF%95-20261027.md)，能力及启用条件见 [本轮实现及边界](https://github.com/baoshijie9184-ui/Container-door-handle-catch/blob/d363b7dec2230a4a17f51877bf0bff1f74f1baeb/docs/%E8%B4%A8%E6%A3%80%E7%9F%A5%E8%AF%86%E5%BA%93%E6%8A%A5%E5%91%8A%E9%A2%9D%E5%BA%A6%E4%B8%8E%E6%97%A5%E6%8A%A5%E7%BB%AD%E5%BC%80%E5%8F%91-20261027.md)。云端候选升级及生产发布尚未完成。
+2026-10-27 已补齐已审批报告 Word/PDF/Excel 交付、每模型额度台账和定时检测日报，并按后续要求开展本地隔离测试，修复并发写入、历史时间读取及按钮样式问题。实际结果见 [隔离测试记录](https://github.com/baoshijie9184-ui/Container-door-handle-catch/blob/d363b7dec2230a4a17f51877bf0bff1f74f1baeb/docs/%E8%B4%A8%E6%A3%80%E5%8A%9F%E8%83%BD%E9%9A%94%E7%A6%BB%E6%B5%8B%E8%AF%95-20261027.md)，能力及启用条件见 [本轮实现及边界](https://github.com/baoshijie9184-ui/Container-door-handle-catch/blob/d363b7dec2230a4a17f51877bf0bff1f74f1baeb/docs/%E8%B4%A8%E6%A3%80%E7%9F%A5%E8%AF%86%E5%BA%93%E6%8A%A5%E5%91%8A%E9%A2%9D%E5%BA%A6%E4%B8%8E%E6%97%A5%E6%8A%A5%E7%BB%AD%E5%BC%80%E5%8F%91-20261027.md)。云端候选升级及生产发布尚未完成。
 
 2026-10-27 已备份并整理实际业务演示数据，归档明确验收夹具，统一实际图片批次、报告草稿及资料名称；保留原图、结果和审批状态。详情及恢复依据见 [业务演示数据整理](https://github.com/baoshijie9184-ui/Container-door-handle-catch/blob/d363b7dec2230a4a17f51877bf0bff1f74f1baeb/docs/%E4%B8%9A%E5%8A%A1%E6%BC%94%E7%A4%BA%E6%95%B0%E6%8D%AE%E6%95%B4%E7%90%86-20261027.md)。
 
@@ -34,7 +34,7 @@ Agent 前端参照本地 DeepSeek Harness：会话侧栏、居中正文、右侧
 
 2026-10-27 继续开发执行证据保护、角色范围、记忆分类 v6 和发布准备参数；本轮按要求不测试、不构建或部署，新增源码待验证，详见 [续开发记录](https://github.com/baoshijie9184-ui/Container-door-handle-catch/blob/d363b7dec2230a4a17f51877bf0bff1f74f1baeb/docs/%E5%8D%95%E4%BD%93%E6%94%B6%E5%B0%BE%E7%BB%AD%E5%BC%80%E5%8F%91-20261027.md)。
 
-2026-10-26 本地收尾修复了 Node 模块加载、后端编译及缓存类型恢复问题，并补齐当前权限、质检、身份回填、MCP 与运维测试夹具。最新验证与云端剩余条件见 [本地收尾验收](https://github.com/baoshijie9184-ui/Container-door-handle-catch/blob/d363b7dec2230a4a17f51877bf0bff1f74f1baeb/docs/%E6%9C%AC%E5%9C%B0%E6%94%B6%E5%B0%BE%E9%AA%8C%E6%94%B6-20261026.md)，本地结果不代表生产已升级。
+2026-10-26 本地收尾修复了 Node 模块加载、后端编译及缓存类型恢复问题，并补齐当前权限、复检、身份回填、MCP 与运维测试夹具。最新验证与云端剩余条件见 [本地收尾验收](https://github.com/baoshijie9184-ui/Container-door-handle-catch/blob/d363b7dec2230a4a17f51877bf0bff1f74f1baeb/docs/%E6%9C%AC%E5%9C%B0%E6%94%B6%E5%B0%BE%E9%AA%8C%E6%94%B6-20261026.md)，本地结果不代表生产已升级。
 
 已实现功能的用途、技术栈、模块划分及交付边界见 [系统功能说明](docs/monolith/系统功能说明.md)。
 
@@ -94,19 +94,19 @@ ssh -F work/cloud/ssh-config -N -L 127.0.0.1:18088:127.0.0.1:8088 doorhandle-bj
 
 两套聊天入口支持本人会话选择 LLM、恢复系统默认、刷新保留和异常后只读核对，使用与验证范围见 [会话模型切换](https://github.com/baoshijie9184-ui/Container-door-handle-catch/blob/d363b7dec2230a4a17f51877bf0bff1f74f1baeb/docs/Agent%E4%BC%9A%E8%AF%9D%E6%A8%A1%E5%9E%8B%E5%88%87%E6%8D%A2.md)。
 
-主管质检分配的提议、人工确认、审计与配置见 [AgentScope 操作确认](docs/agent/agentscope-action-confirmation.md)。
+主管复检分配的提议、人工确认、审计与配置见 [AgentScope 操作确认](docs/agent/agentscope-action-confirmation.md)。
 
 员工读取本人及分派任务、主管读取企业业务数据；聊天、记忆、操作确认仍按账号隔离。开源参考、实现范围和限制见 [多用户权限与数据范围方案](docs/monolith/多用户权限与数据范围方案.md)。
 
 账号与员工、部门关联已支持主管管理、员工查看本人身份、版本冲突和事务审计，入口为“人员设备管理 → 账号与组织”。新开发库先执行 V20；使用与验收见 [账号员工部门关联](docs/monolith/账号员工部门关联.md)。
 
-员工从「我的申请 → 质检报告提交」编写报告，主管从「审批中心 → 质检报告审批」办理。系统支持个人草稿、冻结提交、另一名主管预览确认、驳回/修订和已审批 Markdown 导出。新开发库先执行 V21；实现与边界见 [报告草稿与独立审批](docs/monolith/报告草稿与独立审批.md)。
+员工从「我的申请 → 检测报告提交」编写报告，主管从「审批中心 → 检测报告审批」办理。系统支持个人草稿、冻结提交、另一名主管预览确认、驳回/修订和已审批 Markdown 导出。新开发库先执行 V21；实现与边界见 [报告草稿与独立审批](docs/monolith/报告草稿与独立审批.md)。
 
 报告详情新增“状态同步”，支持 Kafka 交付状态、消费回执、自动重试及主管确认重新发送。需 V30 和 `APP_REPORT_EVENTS_ENABLED=true`，见 [报告事件交付与重试](docs/monolith/报告事件交付与重试.md)。
 
 AgentScope 新增报告专业 Agent，可查询授权报告和保存本人草稿，审批仍到业务页面。V22 保存草稿与原运行的关联，默认 Eval 更新为 30 项 v2 用例；见 [Agent 报告工具接入](https://github.com/baoshijie9184-ui/Container-door-handle-catch/blob/d363b7dec2230a4a17f51877bf0bff1f74f1baeb/docs/Agent%E6%8A%A5%E5%91%8A%E5%B7%A5%E5%85%B7%E6%8E%A5%E5%85%A5.md)。报告迁移脚本现在同时检查/执行 V21、V22。
 
-Agent 聊天已接通检测任务、质检记录、工作统计、报告草稿、主管设备、检测模型及采集告警结果卡片。主站持久保存文字及资源引用，刷新按当前权限重读业务数据；独立 React UI 接收同一版本的 AG-UI 自定义事件。卡片刷新不重放模型或写操作，详见 [Agent 业务卡片接入](https://github.com/baoshijie9184-ui/Container-door-handle-catch/blob/d363b7dec2230a4a17f51877bf0bff1f74f1baeb/docs/Agent%E4%B8%9A%E5%8A%A1%E5%8D%A1%E7%89%87%E6%8E%A5%E5%85%A5.md)。主管还可按状态、级别、设备游标查询采集告警及读取单条处理状态，见 [设备告警查询](https://github.com/baoshijie9184-ui/Container-door-handle-catch/blob/d363b7dec2230a4a17f51877bf0bff1f74f1baeb/docs/Agent%E8%AE%BE%E5%A4%87%E5%91%8A%E8%AD%A6%E6%9F%A5%E8%AF%A2.md)。
+Agent 聊天已接通检测任务、复检记录、工作统计、报告草稿、主管设备、检测模型及采集告警结果卡片。主站持久保存文字及资源引用，刷新按当前权限重读业务数据；独立 React UI 接收同一版本的 AG-UI 自定义事件。卡片刷新不重放模型或写操作，详见 [Agent 业务卡片接入](https://github.com/baoshijie9184-ui/Container-door-handle-catch/blob/d363b7dec2230a4a17f51877bf0bff1f74f1baeb/docs/Agent%E4%B8%9A%E5%8A%A1%E5%8D%A1%E7%89%87%E6%8E%A5%E5%85%A5.md)。主管还可按状态、级别、设备游标查询采集告警及读取单条处理状态，见 [设备告警查询](https://github.com/baoshijie9184-ui/Container-door-handle-catch/blob/d363b7dec2230a4a17f51877bf0bff1f74f1baeb/docs/Agent%E8%AE%BE%E5%A4%87%E5%91%8A%E8%AD%A6%E6%9F%A5%E8%AF%A2.md)。
 
 主管模型专业 Agent 可查询检测模型的登记评估指标、发布配置及使用记录，两套界面支持指标卡片和配置展开。登记指标与配置不能视为在线实测或灰度分流生效证据，见 [检测模型指标与发布配置查询](https://github.com/baoshijie9184-ui/Container-door-handle-catch/blob/d363b7dec2230a4a17f51877bf0bff1f74f1baeb/docs/Agent%E6%A3%80%E6%B5%8B%E6%A8%A1%E5%9E%8B%E6%8C%87%E6%A0%87%E4%B8%8E%E5%8F%91%E5%B8%83%E9%85%8D%E7%BD%AE%E6%9F%A5%E8%AF%A2.md)。
 

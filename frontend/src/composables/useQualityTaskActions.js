@@ -57,7 +57,7 @@ export function useQualityTaskActions({
   })
 
   const assignmentForm = reactive({
-    qualityStation: '质检站-1',
+    qualityStation: '复检站-1',
     assignee: '',
     assigneeUserId: null,
     assigneeRevision: null,
@@ -184,7 +184,7 @@ export function useQualityTaskActions({
     if (!allowed(task, 'ASSIGN', canAssignQualityTask)) return
     resetFeedback('assignment')
     assignmentTask.value = captureTaskMutation(task)
-    assignmentForm.qualityStation = task.qualityStation || task.result?.qualityStation || '质检站-1'
+    assignmentForm.qualityStation = task.qualityStation || task.result?.qualityStation || '复检站-1'
     assignmentForm.assignee = task.assignee || task.result?.assignee || ''
     assignmentForm.assigneeUserId = null
     assignmentForm.assigneeRevision = null
@@ -276,12 +276,12 @@ export function useQualityTaskActions({
       }))
       if (response.data?.code === 200) {
         qualityActionAcknowledged.disposition=true
-        await applyTaskProgressUpdate(dispositionTask.value.taskId, response.data.data, '质检处置已完成')
+        await applyTaskProgressUpdate(dispositionTask.value.taskId, response.data.data, '复检处置已完成')
         await refreshQualityQueue()
         dispositionDialogVisible.value = false
-        ElMessage.success('质检处置已提交')
+        ElMessage.success('复检处置已提交')
       } else {
-        actionFailure('disposition',response.data?.message || '质检处置未返回成功回执')
+        actionFailure('disposition',response.data?.message || '复检处置未返回成功回执')
       }
     } catch (error) {
       if(error.response?.status===409 && dispositionTask.value)dispositionTask.value.mutationConflicted=true

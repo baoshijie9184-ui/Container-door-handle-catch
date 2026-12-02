@@ -142,7 +142,7 @@ def export_apifox_collection(base_url: str, out_path: Path):
             {"id": "hot-read-auth", "name": "热点读-登录态校验", "method": "GET", "path": "/api/auth/check", "targetQps": 300, "targetP95Ms": 100},
             {"id": "hot-read-device-stats", "name": "热点读-设备统计概览", "method": "GET", "path": "/api/devices/stats", "targetQps": 300, "targetP95Ms": 100},
             {"id": "page-read-devices", "name": "分页读-设备列表", "method": "GET", "path": "/api/devices?page=1&size=10", "targetQps": 100, "targetP95Ms": 300},
-            {"id": "page-read-reports", "name": "分页读-质检报告列表", "method": "GET", "path": "/api/detection/reports?page=1&size=20", "targetQps": 100, "targetP95Ms": 300},
+            {"id": "page-read-reports", "name": "分页读-检测报告列表", "method": "GET", "path": "/api/detection/reports?page=1&size=20", "targetQps": 100, "targetP95Ms": 300},
             {"id": "page-read-models", "name": "分页读-检测模型列表", "method": "GET", "path": "/api/models?page=1&size=10", "targetQps": 100, "targetP95Ms": 300},
             {"id": "ai-catalog-read", "name": "AI隔离基线-模型目录", "method": "GET", "path": "/agui/models", "targetQps": 50, "targetP95Ms": 300},
         ],

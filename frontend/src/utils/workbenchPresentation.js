@@ -99,7 +99,7 @@ export function workbenchBusinessFileGroups(files = [], query = '') {
     if (!file || !['DETECTION','REPORT'].includes(file.kind) || typeof file.resourceId !== 'string') continue
     const key = JSON.stringify([file.kind,file.resourceId])
     if (!groups.has(key)) groups.set(key,{
-      key,resourceId:file.resourceId,label:file.kind==='REPORT'?'质检报告':'检测任务',
+      key,resourceId:file.resourceId,label:file.kind==='REPORT'?'检测报告':'检测任务',
       icon:file.kind==='REPORT'?'DocumentChecked':'Picture',total:0,files:[]
     })
     const group = groups.get(key)

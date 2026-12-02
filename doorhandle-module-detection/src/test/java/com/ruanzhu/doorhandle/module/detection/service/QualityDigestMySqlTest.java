@@ -36,7 +36,7 @@ class QualityDigestMySqlTest {
     @AfterAll void close(){if(context!=null)context.close();}
     @BeforeEach void reset(){FeatureMySql.clear(jdbc,"audit_event","workflow_instance","scheduled_plan","runtime_state","detection_task");directory.roles.put(3L,true);directory.account.set(new Identity(3,"boss",true));directory.onCurrent=null;}
     String key(){return UUID.randomUUID().toString();}
-    Map<String,Object> schedule(boolean enabled){return service.save(null,new QualityDigestService.Save("每日质检统计","0 0 8 * * *",enabled,0,key()));}
+    Map<String,Object> schedule(boolean enabled){return service.save(null,new QualityDigestService.Save("每日复检统计","0 0 8 * * *",enabled,0,key()));}
     String id(Map<String,Object> row){return row.get("schedule_id").toString();}
     int version(Map<String,Object> row){return ((Number)row.get("version")).intValue();}
     LocalDate yesterday(){return LocalDate.now(beijing).minusDays(1);}

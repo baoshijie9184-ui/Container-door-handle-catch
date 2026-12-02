@@ -205,7 +205,7 @@ const voiceMimeOptions = [
 const quickChips = [
   { label: '业务地图', text: '显示系统业务地图和功能入口', icon: 'Collection' },
   { label: '缺陷统计', text: '查询最近检测任务的缺陷数量', icon: 'DataAnalysis' },
-  { label: '质检记录', text: '查询我有权限查看的质检记录', icon: 'DocumentChecked' },
+  { label: '复检记录', text: '查询我有权限查看的复检记录', icon: 'DocumentChecked' },
   { label: '按编号查记录', text: '怎么按工单号或批次号查检测记录', icon: 'DocumentCopy' },
   { label: '模型列表', text: '查询我有权限查看的模型列表', icon: 'Tickets' },
   { label: '工作统计', text: '查询本周工作统计', icon: 'DataAnalysis' },

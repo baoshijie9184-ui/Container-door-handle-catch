@@ -170,7 +170,7 @@ public class DetectionTaskController {
 
     @GetMapping("/quality-queue")
     public Result<java.util.Map<String, Object>> listQualityQueue(
-            @RequestParam @NotBlank(message = "质检队列不能为空") String queue,
+            @RequestParam @NotBlank(message = "请选择复检任务范围") String queue,
             @RequestParam(defaultValue = "1") @Min(value = 1, message = "页码不能小于 1") int page,
             @RequestParam(defaultValue = "20") @Min(value = 1, message = "每页数量不能小于 1") @Max(value = 200, message = "每页数量不能超过 200") int size
     ) {

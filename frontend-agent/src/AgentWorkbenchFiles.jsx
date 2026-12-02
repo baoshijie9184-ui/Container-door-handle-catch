@@ -32,7 +32,7 @@ export default function AgentWorkbenchFiles({files=[],businessFiles=[],known=fal
      <summary><span className="wb-business-group-icon"><FileIcon name={group.icon}/></span><span className="wb-business-group-title"><strong>{group.label}</strong><span>{group.resourceId}</span></span><small>{query.trim()?`${group.files.length} / ${group.total}`:group.total} 项</small><ChevronRight size={13} className="wb-folder-chevron" aria-hidden="true"/></summary>
      <div className="wb-business-list" role="region" tabIndex={0} aria-label={group.label+' '+group.resourceId+' 的已关联文件，可滚动阅读'}>
       {group.files.map(file=><article key={JSON.stringify([file.kind,file.resourceId,file.fileId])} className="wb-file-row" aria-label={'业务资料 '+(file.name||file.resourceId)}>
-       <div className="wb-file-heading"><span className="wb-file-icon"><FileIcon name={group.icon}/></span><div><strong>{file.name||'未记录文件名'}</strong><small>{file.kind==='REPORT'?'质检报告':'检测资料'}</small></div></div>
+       <div className="wb-file-heading"><span className="wb-file-icon"><FileIcon name={group.icon}/></span><div><strong>{file.name||'未记录文件名'}</strong><small>{file.kind==='REPORT'?'检测报告':'检测资料'}</small></div></div>
        <div className="wb-actions"><button type="button" disabled={busy} onClick={()=>onPreviewBusiness(file)}><Search size={14} aria-hidden="true"/>预览业务文件</button></div>
        <details className="wb-file-more"><summary aria-label={(file.name||'业务文件')+'的引用编号'}>引用编号</summary><p className="wb-file-id">{file.fileId}</p></details>
       </article>)}

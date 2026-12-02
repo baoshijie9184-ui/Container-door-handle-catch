@@ -210,7 +210,7 @@ const navGroups = [
     icon: Checked,
     items: [
       { path: '/inspection/applications', label: '检测申请记录', desc: '查看已派发与驳回的检测申请', supervisorOnly: true },
-      { path: '/quality/reports', label: '质检报告审批', desc: '审批员工提交的质检报告', supervisorOnly: true },
+      { path: '/quality/reports', label: '检测报告审批', desc: '审批员工提交的检测报告', supervisorOnly: true },
       { path: '/agent/model-quotas', label: '模型额度审批', desc: '审批员工提交的模型额度申请', supervisorOnly: true },
       { path: '/profile-approvals', label: '个人资料审核', desc: '审核员工个人信息修改申请', supervisorOnly: true }
     ]
@@ -221,7 +221,7 @@ const navGroups = [
     icon: DocumentAdd,
     items: [
       { path: '/inspection/my-applications', label: '申请与结果记录', desc: '提交检测结果并查看历史申请', inspectorOnly: true },
-      { path: '/quality/reports', label: '质检报告提交', desc: '编写个人草稿并提交主管审批', inspectorOnly: true },
+      { path: '/quality/reports', label: '检测报告提交', desc: '编写个人草稿并提交主管审批', inspectorOnly: true },
       { path: '/agent/model-quotas', label: '我的模型用量与额度', desc: '查看本人调用用量、个人限额并申请追加', inspectorOnly: true }
     ]
   },
@@ -284,7 +284,7 @@ const navGroups = [
     items: [
       { path: '/operations/audit', label: '操作审计', desc: '业务变更与交付记录' },
       { path: '/operations/identity', label: '任务账号关联', desc: '历史身份核对与迁移', supervisorOnly: true },
-      { path: '/quality/digests', label: '质检日报', desc: '定时统计与报告交付', supervisorOnly: true }
+      { path: '/quality/digests', label: '检测日报', desc: '定时统计与报告交付', supervisorOnly: true }
     ]
   }
 ]

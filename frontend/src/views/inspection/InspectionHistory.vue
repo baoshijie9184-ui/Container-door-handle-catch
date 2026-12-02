@@ -175,7 +175,7 @@
         show-icon
         :closable="false"
         style="margin-bottom: 14px;"
-        :message="`任务 ${reviewTask.taskNumber || reviewTask.taskId} 将记录质检结论、严重等级与误报反馈。`"
+        :message="`任务 ${reviewTask.taskNumber || reviewTask.taskId} 将记录复检结论、严重等级与误报反馈。`"
       />
       <el-form :model="reviewForm" label-width="110px">
         <el-form-item label="复检结论">
@@ -227,7 +227,7 @@
       />
       <el-form :model="assignmentForm" label-width="110px">
         <el-form-item label="复检站点">
-          <el-input v-model="assignmentForm.qualityStation" placeholder="例如：质检站-1 / 产线A复检位" />
+          <el-input v-model="assignmentForm.qualityStation" placeholder="例如：复检站-1 / 产线A复检位" />
         </el-form-item>
         <el-form-item label="责任人">
           <QualityAssigneePicker :task-id="assignmentTask?.taskId" v-model="assignmentForm.assignee" v-model:user-id="assignmentForm.assigneeUserId" v-model:revision="assignmentForm.assigneeRevision" :disabled="assignmentSubmitting||assignmentTask?.mutationConflicted" />
@@ -259,7 +259,7 @@
       </template>
     </el-dialog>
 
-    <el-dialog v-model="dispositionDialogVisible" title="质检处置" width="560px">
+    <el-dialog v-model="dispositionDialogVisible" title="复检处置" width="560px">
       <el-alert
         v-if="dispositionTask"
         type="warning"
@@ -441,7 +441,7 @@
           @click="downloadTaskQualityReport(traceDetail.taskId)"
         >
           <el-icon><Download /></el-icon>
-          导出质检报告
+          导出检测报告
         </el-button>
       </template>
     </el-dialog>
@@ -555,7 +555,7 @@ const reviewForm = reactive({
 })
 
 const assignmentForm = reactive({
-  qualityStation: '质检站-1',
+  qualityStation: '复检站-1',
   assignee: '',
   assigneeUserId:null,assigneeRevision:null,expectedAssignmentRevision:null,
   dueAt: '',
@@ -686,13 +686,13 @@ const downloadTaskQualityReport = async (taskId) => {
     if (response.data?.code === 200) {
       const report = response.data.data
       downloadJsonReport(report, `quality-report-${safeFilePart(taskId)}-${reportTimestamp()}.json`)
-      ElMessage.success('质检报告已导出')
+      ElMessage.success('检测报告已导出')
     } else {
-      ElMessage.error(response.data?.message || '导出质检报告失败')
+      ElMessage.error(response.data?.message || '导出检测报告失败')
     }
   } catch (error) {
-    console.error('导出质检报告失败:', error)
-    ElMessage.error(error.response?.data?.message || '导出质检报告失败')
+    console.error('导出检测报告失败:', error)
+    ElMessage.error(error.response?.data?.message || '导出检测报告失败')
   } finally {
     reportDownloading.value = false
   }
@@ -836,11 +836,11 @@ const loadQualityQueue = async (page = qualityQueuePage.value) => {
       qualityQueueTotal.value = Number(data.total || 0)
       qualityQueuePage.value = targetPage
     } else {
-      ElMessage.error(response.data?.message || '获取质检队列失败')
+      ElMessage.error(response.data?.message || '读取复检任务失败')
     }
   } catch (error) {
-    console.error('获取质检队列失败:', error)
-    ElMessage.error(error.response?.data?.message || '获取质检队列失败')
+    console.error('读取复检任务失败:', error)
+    ElMessage.error(error.response?.data?.message || '读取复检任务失败')
   } finally {
     qualityQueueLoading.value = false
   }
@@ -1190,7 +1190,7 @@ const submitTaskReview = async () => {
 
 const openAssignmentDialog = (task) => {
   assignmentTask.value = captureTaskMutation(task)
-  assignmentForm.qualityStation = task.qualityStation || task.result?.qualityStation || '质检站-1'
+  assignmentForm.qualityStation = task.qualityStation || task.result?.qualityStation || '复检站-1'
   assignmentForm.assignee = task.assignee || task.result?.assignee || ''
   assignmentForm.assigneeUserId=null;assignmentForm.assigneeRevision=null
   assignmentForm.expectedAssignmentRevision=task.assignmentRevision??task.result?.assignmentRevision??null
@@ -1264,17 +1264,17 @@ const submitTaskDisposition = async () => {
       dispositionRemark: dispositionForm.dispositionRemark
     }))
     if (response.data?.code === 200) {
-      await applyTaskProgressUpdate(dispositionTask.value.taskId, response.data.data, '质检处置已完成')
+      await applyTaskProgressUpdate(dispositionTask.value.taskId, response.data.data, '复检处置已完成')
       await refreshQualityQueueIfVisible()
       dispositionDialogVisible.value = false
-      ElMessage.success('质检处置已提交')
+      ElMessage.success('复检处置已提交')
     } else {
-      ElMessage.error(response.data?.message || '质检处置提交失败')
+      ElMessage.error(response.data?.message || '复检处置提交失败')
     }
   } catch (error) {
     if(error.response?.status===409&&dispositionTask.value)dispositionTask.value.mutationConflicted=true
-    console.error('质检处置提交失败:', error)
-    ElMessage.error(error.response?.data?.message || '质检处置提交失败')
+    console.error('复检处置提交失败:', error)
+    ElMessage.error(error.response?.data?.message || '复检处置提交失败')
   } finally {
     dispositionSubmitting.value = false
   }

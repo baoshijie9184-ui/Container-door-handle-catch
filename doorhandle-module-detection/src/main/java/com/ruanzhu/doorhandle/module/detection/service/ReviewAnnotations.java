@@ -98,7 +98,7 @@ public class ReviewAnnotations {
     }
     private void requireEditor(DetectionTask task, BusinessUserDirectory.Identity actor) {
         DetectionQualityWorkflow.assertReviewable(task);
-        if (!access.canOperateQuality(task,actor)) throw new BusinessException(403,"仅受派质检员工或主管可调整标注");
+        if (!access.canOperateQuality(task,actor)) throw new BusinessException(403,"仅受派检测员工或主管可调整标注");
         verification.check(task.getTaskId(), actor.userId());
     }
     private String run(DetectionTask task) {

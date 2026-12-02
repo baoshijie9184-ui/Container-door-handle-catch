@@ -271,7 +271,7 @@ class DetectionTaskTraceTest {
         task.setReviewedAt(LocalDateTime.of(2026, 6, 10, 11, 0));
         task.setDispositionStatus("DISPOSED");
         task.setDispositionAction("RELEASE");
-        task.setDispositionRemark("质检放行");
+        task.setDispositionRemark("复检放行");
         task.setDispositionOperator("leader");
         task.setDisposedAt(LocalDateTime.of(2026, 6, 10, 11, 10));
         task.setOriginalImageKeysJson("[\"detection/source/img001.jpg\"]");

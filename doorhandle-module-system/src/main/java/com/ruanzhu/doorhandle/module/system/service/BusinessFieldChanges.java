@@ -29,7 +29,7 @@ final class BusinessFieldChanges {
             Map.entry("rollback_from_model_id","回滚来源模型"),Map.entry("model_path","模型文件"),
             Map.entry("claim_candidate_ids","领取候选账号 ID"),Map.entry("enabled","登录权限"),Map.entry("role","账号角色"),
             Map.entry("workflow_uuid","业务流程编号"),Map.entry("batch_no","批次号"),Map.entry("work_order_no","工单号"),
-            Map.entry("flow_status","业务流程状态"),Map.entry("quality_station","质检工位"),Map.entry("assignee","负责人账号"),
+            Map.entry("flow_status","业务流程状态"),Map.entry("quality_station","复检工位"),Map.entry("assignee","负责人账号"),
             Map.entry("assignment_remark","分派说明"),Map.entry("due_at","要求完成时间"),Map.entry("stage","执行阶段"),
             Map.entry("model_id","检测模型编号"),Map.entry("model_version","检测模型版本"),Map.entry("threshold","检测阈值"),
             Map.entry("total_images","图片总数"),Map.entry("processed_images","已处理图片数"),Map.entry("successful_images","成功图片数"),

@@ -268,7 +268,7 @@ def main():
             "reviewer": sup,
             "capture_date": "2026-11-23",
             "created_at": "2026-11-23 15:30:00",
-            "notes": "天津东疆港月度核验批次，已完成全流程质检与报告审批。",
+            "notes": "天津东疆港月度核验批次，已完成检测、复检与报告审批。",
             "report_status": "APPROVED",
         },
     ]
@@ -475,7 +475,7 @@ def main():
             rep_status = b["report_status"]
             rep_owner = (assignee or owner)["username"]
             rep_owner_uid = (assignee or owner)["id"]
-            rep_title = f"{b['region']}港 主控抽检质检报告 {b['work_order_no']}"
+            rep_title = f"{b['region']}港 主控抽检检测报告 {b['work_order_no']}"
             rep_narrative = (
                 f"依据检测任务 {b['task_id']}（工单 {b['work_order_no']}，批次 {b['batch_no']}，设备 {b['device_name']}，"
                 f"模型 {b['model_version']}）：共检测 {b['total_images']} 张原图，检出缺陷 {b['defect_count']} 处。{b['notes']}"
@@ -542,7 +542,7 @@ def main():
         }
         meta_json = make_metadata_json(
             capture_info,
-            f"已关联历史质检批次（工单 {wo} / 批次 {bno}），元数据已同步至 OSS。",
+            f"已关联历史检测批次（工单 {wo} / 批次 {bno}），元数据已同步至 OSS。",
             image_names,
         )
         oss_objects_to_write.append((prefix, meta_key, meta_json))

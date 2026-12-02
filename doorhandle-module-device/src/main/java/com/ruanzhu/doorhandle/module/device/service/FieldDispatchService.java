@@ -485,6 +485,9 @@ public class FieldDispatchService {
             } catch (Exception ignored) {
             }
         }
+        if (map.get("department") instanceof String name && name.endsWith("质检班")) {
+            map.put("department", name.substring(0, name.length() - 3) + "检测班");
+        }
         map.putIfAbsent("dispatchId", row.get("scope_key"));
         map.put("status", row.get("state_code"));
         if (row.get("revision") instanceof Number rev) {

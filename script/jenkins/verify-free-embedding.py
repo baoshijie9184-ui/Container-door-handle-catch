@@ -127,7 +127,7 @@ def live(source, output, key):
     native = EmbedderFactory.create("openai", embedding.embedder_config(settings), None)
     native.client = native.client.with_options(timeout=20, max_retries=0)
     adapter = embedding.FreeBgeEmbedder(native, settings=settings)
-    documents = ["集装箱门把手盖涂层出现划痕，需要质检员复核。",
+    documents = ["集装箱门把手盖涂层出现划痕，需要检测员复检。",
                  "周末天气晴朗，准备去公园散步。", "系统界面默认采用白色背景和蓝色操作按钮。"]
     queries = ["门把手表面有刮伤，应该进行质量复检", "请使用浅色页面和蓝色操作按钮"]
     try:

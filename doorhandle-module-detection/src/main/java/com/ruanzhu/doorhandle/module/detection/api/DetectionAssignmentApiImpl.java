@@ -1,5 +1,6 @@
 package com.ruanzhu.doorhandle.module.detection.api;
 
+import com.ruanzhu.doorhandle.module.detection.service.InspectionTerms;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ruanzhu.doorhandle.contracts.agent.*;
@@ -44,7 +45,7 @@ public class DetectionAssignmentApiImpl implements DetectionAssignmentApi {
         checkIdentity(command,assignee,false);
         requireIndependentReviewer(task,assignee);
         var due = command.dueAt() == null || command.dueAt().isBlank() ? task.getDueAt() : parseDue(command.dueAt());
-        var normalized = new Command(command.taskId(), command.qualityStation().trim(), command.assignee().trim(),
+        var normalized = new Command(command.taskId(), InspectionTerms.reviewStation(command.qualityStation().trim()), command.assignee().trim(),
                 due == null ? null : due.toString(), command.assignmentRemark() == null ? "" : command.assignmentRemark().trim(),assignee.userId(),assignee.revision(),task.getDetectionNumber());
         return new Preview(normalized, values(task), version(task,assignee));
     }
@@ -71,7 +72,7 @@ public class DetectionAssignmentApiImpl implements DetectionAssignmentApi {
         service.assignQualityTask(command.taskId(), request);
         var saved = load(command.taskId(), false);
         var expectedDue = command.dueAt() == null ? null : parseDue(command.dueAt());
-        if (!java.util.Objects.equals(saved.getQualityStation(),command.qualityStation())
+        if (!java.util.Objects.equals(saved.getQualityStation(),InspectionTerms.reviewStation(command.qualityStation()))
                 || !java.util.Objects.equals(saved.getAssignee(),command.assignee())
                 || !java.util.Objects.equals(saved.getDueAt(),expectedDue)
                 || !java.util.Objects.equals(saved.getAssignmentRemark(),command.assignmentRemark())
@@ -120,7 +121,7 @@ public class DetectionAssignmentApiImpl implements DetectionAssignmentApi {
     }
     private Values values(DetectionTask t) {
         var identity=identity(t);
-        return new Values(t.getQualityStation(),t.getAssignee(),t.getDueAt()==null?null:t.getDueAt().toString(),t.getAssignmentRemark(),t.getFlowStatus(),identity==null?null:identity.assigneeUserId(),identity==null?null:identity.assignedByUserId(),identity==null?null:identity.assignedByName(),identity==null?null:identity.revision());
+        return new Values(InspectionTerms.reviewStation(t.getQualityStation()),t.getAssignee(),t.getDueAt()==null?null:t.getDueAt().toString(),t.getAssignmentRemark(),t.getFlowStatus(),identity==null?null:identity.assigneeUserId(),identity==null?null:identity.assignedByUserId(),identity==null?null:identity.assignedByName(),identity==null?null:identity.revision());
     }
     private com.ruanzhu.doorhandle.module.detection.service.DetectionIdentityService.AssignmentIdentity identity(DetectionTask task){
         var value=identities==null?null:identities.getIfAvailable();return value==null?null:value.assignmentIdentity(task.getTaskId());

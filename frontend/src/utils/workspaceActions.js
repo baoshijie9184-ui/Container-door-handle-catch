@@ -7,18 +7,18 @@ export const productionDispatch = {
 
 // The visible navigation groups are the source of pages for the current account.
 const keywords = {
-  '/inspection/tasks': '任务总表 我的任务 接单 派发检测 质检任务 待我复检 OSS 图片文件夹推理 进度',
+  '/inspection/tasks': '任务总表 我的任务 接单 派发检测 复检任务 待我复检 OSS 图片文件夹推理 进度',
   '/inspection/tasks/detection': '任务总表 派发检测 模型检测 图片文件夹推理 进度 改派检测',
   '/operations/collection-dispatch': '图片采集 采集派发任务',
   '/inspection/uploads/dispatch': '派发检测 批次审批 批准使用',
-  '/inspection/tasks/verification': '任务总表 复检任务 复检派单 办理复检 校验任务列表 复核 核对模型结果',
+  '/inspection/tasks/verification': '任务总表 复检任务 复检派单 办理复检 复检列表 核对模型结果',
   '/operations/maintenance-dispatch': '设备维修派发 维修工单',
   '/inspection/uploads/mine': '我的上传 个人上传记录 我上传的图片 我的上传历史 本人上传',
   '/inspection/uploads/all': '图片上传记录 全部上传 按工号查询 上传历史 已上传图片 OSS 原图文件夹 上传批次 上传人',
   '/upload': '批量上传 上传图片 上传文件夹 图像采集 创建任务',
   '/inspection/workbench': '单图检测 开始检测 检测图片 阈值',
   '/inspection/history': '看图 浏览图片 历史任务 检测结果 原图 标注 工单号 批次号',
-  '/quality/reports': '编写报告 质检报告 查看报告',
+  '/quality/reports': '编写报告 检测报告 查看报告',
   '/employees': '查人 查员工 员工名册 查工号 人员目录',
   '/personal-profile': '个人信息 我的资料 修改姓名 修改联系方式 修改申请',
   '/profile-approvals': '个人资料审核 资料审批 员工信息修改申请',
@@ -33,10 +33,10 @@ const actions = {
   browse: { label:'浏览检测图片', icon:'Picture', path:'/inspection/history' },
   upload: { label:'批量上传图片', icon:'Upload', path:'/upload' },
   detect: { label:'单图检测', icon:'Search', path:'/inspection/workbench' },
-  reports: { label:'查看质检报告', icon:'DocumentChecked', path:'/quality/reports' },
+  reports: { label:'查看检测报告', icon:'DocumentChecked', path:'/quality/reports' },
   quotas: { label:'查看我的额度', icon:'DataAnalysis', path:'/agent/model-quotas' },
   budgets: { label:'分配员工额度', keywords:'分配额度 员工限额 设置预算 分配限额', icon:'DataAnalysis', path:'/agent/model-quotas' },
-  approve: { label:'审批质检报告', keywords:'审批报告 审核报告 待审批', icon:'DocumentChecked', path:'/quality/reports', query:{status:'SUBMITTED',awaitingMyApproval:'1'} }
+  approve: { label:'审批检测报告', keywords:'审批报告 审核报告 待审批', icon:'DocumentChecked', path:'/quality/reports', query:{status:'SUBMITTED',awaitingMyApproval:'1'} }
 }
 export function folderInferenceLocation(supervisor) {
   return supervisor
@@ -78,7 +78,7 @@ export function actionLocation(item) {
   return { path:item.path, query:item.query }
 }
 export function findWorkspaceActions(groups, role, search) {
-  const terms = search.trim().toLowerCase().split(/\s+/).filter(Boolean)
+  const terms = search.trim().replaceAll('质检报告', '检测报告').replaceAll('质检', '复检').toLowerCase().split(/\s+/).filter(Boolean)
   const pages = groups.flatMap(group => group.items.map(item => ({
     ...item, group:group.label, symbol:group.icon, keywords:keywords[item.path] || ''
   })))

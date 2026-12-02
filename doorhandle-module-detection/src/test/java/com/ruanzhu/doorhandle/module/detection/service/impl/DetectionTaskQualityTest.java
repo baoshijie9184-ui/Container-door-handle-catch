@@ -474,6 +474,6 @@ class DetectionTaskQualityTest {
                 () -> fixture.service.listQualityQueue("UNKNOWN", 1, 20)
         );
 
-        assertEquals("不支持的质检队列: UNKNOWN", exception.getMessage());
+        assertEquals("不支持的复检任务范围: UNKNOWN", exception.getMessage());
     }
 }

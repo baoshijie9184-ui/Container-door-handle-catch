@@ -423,7 +423,12 @@ public class FolderTaskBoard {
                     String city = RegisteredRegionNames.lookup(metadata.document().path("captureInfo").path("region").asText());
                     if (city != null) row.put("city", city);
                 }
-                row.put("metadataJson", metadata.document());
+                var document = metadata.document();
+                String note = document.path("notes").asText("");
+                if (note.startsWith("已关联历史质检批次（工单 ") && document instanceof com.fasterxml.jackson.databind.node.ObjectNode original) {
+                    document = original.deepCopy().put("notes", "已关联历史检测批次" + note.substring("已关联历史质检批次".length()));
+                }
+                row.put("metadataJson", document);
                 if (metadata.storedInOss() && UploadFolders.isImagePrefix((String) row.get("prefix"))) row.put("metadataOssKey", UploadFolders.metadataKey((String) row.get("prefix")));
             }
         }
@@ -500,7 +505,7 @@ public class FolderTaskBoard {
         if (segments.length>=4 && UploadFolders.ROOT.equals(segments[0])
                 && Set.of("JC","JY").contains(segments[3])) throw bad("请选择 SC 原图目录");
         for(String part:segments) {
-            if(Set.of(".","..","result","results","folder-results",UploadFolders.DETECTION,UploadFolders.REVIEW).contains(part.toLowerCase(Locale.ROOT))) throw bad("请选择原图目录");
+            if(Set.of(".","..","result","results","folder-results",UploadFolders.DETECTION,UploadFolders.REVIEW,"质检图片").contains(part.toLowerCase(Locale.ROOT))) throw bad("请选择原图目录");
         }
     }
     static boolean imageKey(String key) {

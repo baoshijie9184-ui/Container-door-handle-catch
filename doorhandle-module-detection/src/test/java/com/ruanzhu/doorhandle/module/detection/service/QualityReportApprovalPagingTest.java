@@ -15,6 +15,13 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.*;
 
 class QualityReportApprovalPagingTest {
+    @Test void reportsAndReviewStationsUseTheCurrentNames() {
+        assertEquals("抽检检测报告", InspectionTerms.reportTitle("抽检质检报告"));
+        assertEquals("人工复检", InspectionTerms.reviewStation("人工校验"));
+        assertEquals("门把手复检", InspectionTerms.reviewStation("门把手校验"));
+        assertEquals("甲板一线", InspectionTerms.reviewStation("甲板一线"));
+    }
+
     @Test void approvalQueueExcludesSelfBeforePagingAndUsesSameFilterForCount() {
         var actor = new BusinessUserDirectory.Identity(9, "supervisor", true);
         var repository = mock(QualityReportRepository.class);

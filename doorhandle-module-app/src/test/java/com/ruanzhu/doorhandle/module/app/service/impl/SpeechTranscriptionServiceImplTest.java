@@ -49,13 +49,13 @@ class SpeechTranscriptionServiceImplTest {
         MockRestServiceServer server = MockRestServiceServer.bindTo(restTemplate).build();
         server.expect(requestTo("http://asr.local/transcribe"))
                 .andExpect(method(HttpMethod.POST))
-                .andRespond(withSuccess("{\"data\":{\"text\":\"查看待复核质检队列\"}}", MediaType.APPLICATION_JSON));
+                .andRespond(withSuccess("{\"data\":{\"text\":\"查看待复核复检任务\"}}", MediaType.APPLICATION_JSON));
         SpeechTranscriptionServiceImpl service = new SpeechTranscriptionServiceImpl(properties, new ObjectMapper(), restTemplate);
         MockMultipartFile file = new MockMultipartFile("file", "voice.webm", "audio/webm", "voice".getBytes());
 
         String text = service.transcribe(file);
 
-        assertThat(text).isEqualTo("查看待复核质检队列");
+        assertThat(text).isEqualTo("查看待复核复检任务");
         server.verify();
     }
 
@@ -68,7 +68,7 @@ class SpeechTranscriptionServiceImplTest {
         MockRestServiceServer server = MockRestServiceServer.bindTo(restTemplate).build();
         server.expect(requestTo("http://asr.local/transcribe"))
                 .andExpect(method(HttpMethod.POST))
-                .andRespond(withSuccess("{\"text\":\"查询上海质检队列\"}", MediaType.APPLICATION_JSON));
+                .andRespond(withSuccess("{\"text\":\"查询上海复检任务\"}", MediaType.APPLICATION_JSON));
         SpeechTranscriptionServiceImpl service = new SpeechTranscriptionServiceImpl(
                 properties, new ObjectMapper(), restTemplate);
         MockMultipartFile file = new MockMultipartFile(
@@ -76,7 +76,7 @@ class SpeechTranscriptionServiceImplTest {
 
         String text = service.transcribe(file);
 
-        assertThat(text).isEqualTo("查询上海质检队列");
+        assertThat(text).isEqualTo("查询上海复检任务");
         server.verify();
     }
 

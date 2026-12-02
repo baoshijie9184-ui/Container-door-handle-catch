@@ -207,7 +207,7 @@
       <QualityTaskContext :compact="!!boardRequest" :task="assignmentTask" operation="assignment" />
       <el-form :model="assignmentForm" label-position="top" :disabled="assignmentSubmitting||qualityActionAcknowledged.assignment||assignmentTask?.mutationConflicted">
         <el-form-item label="复检站点">
-          <el-input v-model="assignmentForm.qualityStation" aria-label="例如：质检站-1 / 产线A复检位" placeholder="例如：质检站-1 / 产线A复检位" />
+          <el-input v-model="assignmentForm.qualityStation" aria-label="例如：复检站-1 / 产线A复检位" placeholder="例如：复检站-1 / 产线A复检位" />
         </el-form-item>
         <el-form-item label="责任人">
           <QualityAssigneePicker :task-id="assignmentTask?.taskId" v-model="assignmentForm.assignee" v-model:user-id="assignmentForm.assigneeUserId" v-model:revision="assignmentForm.assigneeRevision" :disabled="assignmentSubmitting||qualityActionAcknowledged.assignment||assignmentTask?.mutationConflicted" />
@@ -242,7 +242,7 @@
       </template>
     </el-dialog>
 
-    <el-dialog v-model="dispositionDialogVisible" class="quality-operation-dialog" title="质检处置" width="min(640px, 96vw)" :close-on-click-modal="!dispositionSubmitting" :close-on-press-escape="!dispositionSubmitting" :show-close="!dispositionSubmitting">
+    <el-dialog v-model="dispositionDialogVisible" class="quality-operation-dialog" title="复检处置" width="min(640px, 96vw)" :close-on-click-modal="!dispositionSubmitting" :close-on-press-escape="!dispositionSubmitting" :show-close="!dispositionSubmitting">
       <QualityTaskContext :task="dispositionTask" operation="disposition" />
       <el-form :model="dispositionForm" label-position="top" :disabled="dispositionSubmitting||qualityActionAcknowledged.disposition||dispositionTask?.mutationConflicted">
         <el-form-item label="处置动作">

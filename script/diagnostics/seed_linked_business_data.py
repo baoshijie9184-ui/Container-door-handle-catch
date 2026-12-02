@@ -32,22 +32,22 @@ def build_sql():
         "",
         "-- 1. 新增 3 个港口产线班组 (organization_department)",
         "INSERT IGNORE INTO organization_department (name, version, created_at) VALUES",
-        "  ('上海洋山质检班', 0, '2026-09-01 08:30:00'),",
-        "  ('宁波北仑质检班', 0, '2026-09-01 08:35:00'),",
-        "  ('深圳盐田质检班', 0, '2026-09-01 08:40:00');",
+        "  ('上海洋山检测班', 0, '2026-09-01 08:30:00'),",
+        "  ('宁波北仑检测班', 0, '2026-09-01 08:35:00'),",
+        "  ('深圳盐田检测班', 0, '2026-09-01 08:40:00');",
         "",
-        "SET @dept_sh = (SELECT id FROM organization_department WHERE name = '上海洋山质检班' LIMIT 1);",
-        "SET @dept_nb = (SELECT id FROM organization_department WHERE name = '宁波北仑质检班' LIMIT 1);",
-        "SET @dept_sz = (SELECT id FROM organization_department WHERE name = '深圳盐田质检班' LIMIT 1);",
+        "SET @dept_sh = (SELECT id FROM organization_department WHERE name = '上海洋山检测班' LIMIT 1);",
+        "SET @dept_nb = (SELECT id FROM organization_department WHERE name = '宁波北仑检测班' LIMIT 1);",
+        "SET @dept_sz = (SELECT id FROM organization_department WHERE name = '深圳盐田检测班' LIMIT 1);",
         "",
         "-- 2. 新增 6 名强关联员工 (employee -> organization_department)",
         "INSERT IGNORE INTO employee (name, employee_number, contact, department, department_id, employee_type, gender, id_card, hire_date, status, version, created_at) VALUES",
-        "  ('林涛', 'EMP-202601', '13916012026', '上海洋山质检班', @dept_sh, 'COLLECTION', '男', '310115199305120011', '2025-03-10', 'ACTIVE', 0, '2026-09-02 09:00:00'),",
-        "  ('陈静', 'EMP-202602', '13916022026', '上海洋山质检班', @dept_sh, 'DETECTION',  '女', '310115199508210022', '2025-04-15', 'ACTIVE', 0, '2026-09-02 09:05:00'),",
-        "  ('周强', 'EMP-202603', '13957412026', '宁波北仑质检班', @dept_nb, 'MAINTENANCE','男', '330206199111030033', '2024-11-01', 'ACTIVE', 0, '2026-09-02 09:10:00'),",
-        "  ('赵敏', 'EMP-202604', '13957422026', '宁波北仑质检班', @dept_nb, 'COLLECTION', '女', '330206199602180044', '2025-06-01', 'ACTIVE', 0, '2026-09-02 09:15:00'),",
-        "  ('吴磊', 'EMP-202605', '13823112026', '深圳盐田质检班', @dept_sz, 'DETECTION',  '男', '440308199407090055', '2025-01-20', 'ACTIVE', 0, '2026-09-02 09:20:00'),",
-        "  ('孙婷', 'EMP-202606', '13823122026', '深圳盐田质检班', @dept_sz, 'DETECTION',  '女', '440308199709270066', '2025-08-12', 'ACTIVE', 0, '2026-09-02 09:25:00');",
+        "  ('林涛', 'EMP-202601', '13916012026', '上海洋山检测班', @dept_sh, 'COLLECTION', '男', '310115199305120011', '2025-03-10', 'ACTIVE', 0, '2026-09-02 09:00:00'),",
+        "  ('陈静', 'EMP-202602', '13916022026', '上海洋山检测班', @dept_sh, 'DETECTION',  '女', '310115199508210022', '2025-04-15', 'ACTIVE', 0, '2026-09-02 09:05:00'),",
+        "  ('周强', 'EMP-202603', '13957412026', '宁波北仑检测班', @dept_nb, 'MAINTENANCE','男', '330206199111030033', '2024-11-01', 'ACTIVE', 0, '2026-09-02 09:10:00'),",
+        "  ('赵敏', 'EMP-202604', '13957422026', '宁波北仑检测班', @dept_nb, 'COLLECTION', '女', '330206199602180044', '2025-06-01', 'ACTIVE', 0, '2026-09-02 09:15:00'),",
+        "  ('吴磊', 'EMP-202605', '13823112026', '深圳盐田检测班', @dept_sz, 'DETECTION',  '男', '440308199407090055', '2025-01-20', 'ACTIVE', 0, '2026-09-02 09:20:00'),",
+        "  ('孙婷', 'EMP-202606', '13823122026', '深圳盐田检测班', @dept_sz, 'DETECTION',  '女', '440308199709270066', '2025-08-12', 'ACTIVE', 0, '2026-09-02 09:25:00');",
         "",
         "SET @emp_zs = (SELECT id FROM employee WHERE employee_number = 'DET-0001' LIMIT 1);",
         "SET @emp_lt = (SELECT id FROM employee WHERE employee_number = 'EMP-202601' LIMIT 1);",
@@ -169,7 +169,7 @@ def build_sql():
             "disposition_user_id, disposition_identity_name, assigned_by_user_id, assigned_by_identity_name, version"
             ") VALUES ("
             f"{sql_str(tid)}, {sql_str(wf_uuid)}, 'BATCH', {sql_str(batch_no)}, {sql_str(wo_no)}, {sql_str(flow_st)}, {sql_str(station)}, "
-            f"{sql_str(assignee)}, '按港口工单联动分派质检', {sql_str(created_at)}, {sql_str(cdate + ' 20:00:00')}, 'COMPLETED', 'COMPLETED', {sql_str(disp_id)}, "
+            f"{sql_str(assignee)}, '按港口工单联动分派复检', {sql_str(created_at)}, {sql_str(cdate + ' 20:00:00')}, 'COMPLETED', 'COMPLETED', {sql_str(disp_id)}, "
             f"{mid}, {sql_str(mver)}, 0.5000, {sql_str(cdate)}, {sql_str(region)}, {sql_str(collector)}, {sql_str(dcode)}, {sql_str(folder)}, "
             f"{total}, {total}, {total}, 0, "
             f"{sql_str(stats_json)}, {sql_str(evidence_json)}, {defects}, {sql_str(primary)}, {sql_str(max_sev)}, "
@@ -208,17 +208,17 @@ def build_sql():
         )
 
     lines.append("")
-    lines.append("-- 8. 新增 10 份强关联质检报告 (quality_report -> detection_task + DET-0001 / SUP-0001)")
+    lines.append("-- 8. 新增 10 份强关联检测报告 (quality_report -> detection_task + DET-0001 / SUP-0001)")
     reports = [
         # (report_id, task_id, title, narrative, status, version, submitted_at, decided_at, decider_uid, decider_user, reason, created_at)
-        ("qr-seed2611-001", "det_seed2611_sh_01", "上海洋山一期东区门把手质检报告 WO-202611-SH-01", "共检测 120 张，检出弯曲 4 处、锈蚀 3 处、形变 2 处、缺失 2 处、损伤 1 处。已由张三完成人工复核并移交维修部周强完成返工处理。", "APPROVED",  3, "2026-11-18 17:00:00", "2026-11-18 18:10:00", 19, "SUP-0001", "证据链完整，复核结论与返工记录一致，同意归档放行。", "2026-11-18 16:40:00"),
+        ("qr-seed2611-001", "det_seed2611_sh_01", "上海洋山一期东区门把手检测报告 WO-202611-SH-01", "共检测 120 张，检出弯曲 4 处、锈蚀 3 处、形变 2 处、缺失 2 处、损伤 1 处。已由张三完成人工复核并移交维修部周强完成返工处理。", "APPROVED",  3, "2026-11-18 17:00:00", "2026-11-18 18:10:00", 19, "SUP-0001", "证据链完整，复核结论与返工记录一致，同意归档放行。", "2026-11-18 16:40:00"),
         ("qr-seed2611-002", "det_seed2611_sh_02", "上海洋山一期西区严重缺陷复核报告 WO-202611-SH-01", "检出形变 3 处、弯曲 3 处、缺失与严重损伤各 1 处，建议强制隔离返工并在维修完成后二次复检。", "SUBMITTED", 2, "2026-11-19 17:20:00", None, None, None, None, "2026-11-19 16:50:00"),
         ("qr-seed2611-003", "det_seed2611_sh_03", "上海洋山二期冷箱门把手误报放行报告 WO-202611-SH-01", "150 张图片中仅 2 张疑似反光误报，经人工逐张对照原图确认无结构缺陷，建议放行。", "APPROVED",  3, "2026-11-20 17:05:00", "2026-11-20 17:50:00", 19, "SUP-0001", "核对原图确属反光误报，批准放行。", "2026-11-20 16:35:00"),
-        ("qr-seed2611-004", "det_seed2611_nb_01", "宁波北仑三期泊位门把手质检报告 WO-202611-NB-01", "北仑三期 140 张图片检出锈蚀 5 处、弯曲 4 处，已登记维修并完成复检闭环。", "APPROVED",  3, "2026-11-15 17:10:00", "2026-11-15 18:00:00", 19, "SUP-0001", "复核准确，同意审批通过。", "2026-11-15 16:45:00"),
+        ("qr-seed2611-004", "det_seed2611_nb_01", "宁波北仑三期泊位门把手检测报告 WO-202611-NB-01", "北仑三期 140 张图片检出锈蚀 5 处、弯曲 4 处，已登记维修并完成复检闭环。", "APPROVED",  3, "2026-11-15 17:10:00", "2026-11-15 18:00:00", 19, "SUP-0001", "复核准确，同意审批通过。", "2026-11-15 16:45:00"),
         ("qr-seed2611-005", "det_seed2611_nb_02", "宁波北仑四期泊位门把手放行草稿 WO-202611-NB-01", "本批次 110 张整体状态良好，仅 3 处轻微缺陷，待补充最终复核备注后提交主管审批。", "DRAFT",     1, None, None, None, None, None, "2026-11-16 17:00:00"),
         ("qr-seed2611-006", "det_seed2611_sz_01", "深圳盐田高湿盐雾港区锈蚀专项报告 WO-202611-SZ-01", "盐田港区 160 张门把手检出锈蚀 10 处、缺失与损伤各 2 处，锈蚀占比偏高，建议增加港区防锈涂层巡检频次。", "APPROVED",  3, "2026-11-12 17:30:00", "2026-11-12 18:25:00", 19, "SUP-0001", "专项分析翔实，已同步设备与维修部门执行防锈巡检。", "2026-11-12 17:00:00"),
         ("qr-seed2611-007", "det_seed2611_sz_02", "深圳盐田B批次重度缺陷报告 WO-202611-SZ-01", "130 张图片检出 16 处缺陷，主要集中于高湿锈蚀与锁舌形变，现提交主管审批返工方案。", "SUBMITTED", 2, "2026-11-13 17:45:00", None, None, None, None, "2026-11-13 17:10:00"),
-        ("qr-seed2611-008", "det_seed2611_qd_01", "青岛前湾自动化码头月度质检报告 WO-202610-QD-01", "180 张抽检中 14 处缺陷已全部处置，初版缺少维修工单号附件。", "REJECTED",  3, "2026-10-18 17:20:00", "2026-10-18 18:05:00", 19, "SUP-0001", "请补充维修部返工工单编号及复检前后对比说明后重新提交。", "2026-10-18 16:50:00"),
+        ("qr-seed2611-008", "det_seed2611_qd_01", "青岛前湾自动化码头月度检测报告 WO-202610-QD-01", "180 张抽检中 14 处缺陷已全部处置，初版缺少维修工单号附件。", "REJECTED",  3, "2026-10-18 17:20:00", "2026-10-18 18:05:00", 19, "SUP-0001", "请补充维修部返工工单编号及复检前后对比说明后重新提交。", "2026-10-18 16:50:00"),
         ("qr-seed2611-009", "det_seed2611_tj_01", "天津北疆港区秋检专项报告 WO-202610-TJ-01", "150 张检测完毕，检出弯曲 4 处、形变 4 处，已完成维修复检，提交主管复核归档。", "SUBMITTED", 2, "2026-10-28 17:15:00", None, None, None, None, "2026-10-28 16:40:00"),
         ("qr-seed2611-010", "det_seed2611_sh_04", "上海洋山三期夜间采集初检草稿 WO-202611-SH-02", "80 张夜间采集已完成模型初检（9 处疑似缺陷），待人工逐张核对标注后完善意见并提交。", "DRAFT",     1, None, None, None, None, None, "2026-11-24 18:00:00"),
     ]

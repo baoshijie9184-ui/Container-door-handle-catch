@@ -8,7 +8,7 @@ from asr_service import create_app, load_model
 
 
 class FakeWhisperModel:
-    def __init__(self, text="查询质检队列"):
+    def __init__(self, text="查询复检任务"):
         self.text = text
         self.calls = []
         self.audio_path = None
@@ -55,7 +55,7 @@ def test_health_reports_loaded_model():
 
 
 def test_transcribe_uses_chinese_vad_and_removes_temporary_file():
-    model = FakeWhisperModel(text=" 查询质检队列 ")
+    model = FakeWhisperModel(text=" 查询复检任务 ")
 
     with TestClient(create_app(model_loader=lambda: model)) as client:
         response = client.post(
@@ -65,11 +65,11 @@ def test_transcribe_uses_chinese_vad_and_removes_temporary_file():
         )
 
     assert response.status_code == 200
-    assert response.json() == {"text": "查询质检队列"}
+    assert response.json() == {"text": "查询复检任务"}
     assert model.calls[0]["language"] == "zh"
     assert model.calls[0]["vad_filter"] is True
     assert "工业缺陷检测" in model.calls[0]["initial_prompt"]
-    assert "质检队列" in model.calls[0]["hotwords"]
+    assert "复检任务" in model.calls[0]["hotwords"]
     assert model.audio_path.suffix == ".webm"
     assert not model.audio_path.exists()
 

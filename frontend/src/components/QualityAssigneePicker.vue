@@ -50,7 +50,7 @@ const props = defineProps({
   userId: [String, Number],
   revision: String,
   disabled: Boolean,
-  accountLabel: { type: String, default: '质检责任人账号' }
+  accountLabel: { type: String, default: '复检人账号' }
 })
 const emit = defineEmits(['update:modelValue', 'update:userId', 'update:revision'])
 

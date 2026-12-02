@@ -60,7 +60,7 @@ class AgentConfirmationLocalMysqlTest {
         for(String scenario:List.of("approve","reject","expired","changed","browser")) {
             String id="agent-confirm-fixture-"+scenario+"-"+suffix;ids.add(id);
             jdbc.update("INSERT INTO detection_task(task_id,status,flow_status,created_by,total_images,processed_images) VALUES(?,?,?,?,0,0)",id,"COMPLETED","DETECTED",boss.username());
-            pending.add(actions.propose(boss,run.id(),"fixture-"+scenario,new DetectionAssignmentApi.Command(id,"本地测试质检站","inspector.demo","2026-11-01T15:30:00","确认联调固定样本")));
+            pending.add(actions.propose(boss,run.id(),"fixture-"+scenario,new DetectionAssignmentApi.Command(id,"本地测试复检站","inspector.demo","2026-11-01T15:30:00","确认联调固定样本")));
         }
         var a=pending.get(0);
         assertThat(get(client,base,owner,a.actionId()).get("status")).isEqualTo("PENDING");

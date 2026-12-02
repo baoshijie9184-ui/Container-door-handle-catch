@@ -2,6 +2,7 @@ package com.ruanzhu.doorhandle.module.detection.service.impl;
 
 import com.ruanzhu.doorhandle.contracts.detection.CollectionCities;
 import com.ruanzhu.doorhandle.module.detection.service.RegisteredRegionNames;
+import com.ruanzhu.doorhandle.module.detection.service.InspectionTerms;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -544,7 +545,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
                 .workOrderNo(task.getWorkOrderNo())
                 .flowStatus(task.getFlowStatus())
                 .qualityActions(qualityActionsForCurrentActor(task))
-                .qualityStation(task.getQualityStation())
+                .qualityStation(InspectionTerms.reviewStation(task.getQualityStation()))
                 .assignee(task.getAssignee())
                 .claimCandidateUserIds(currentClaimCandidates(task))
                 .claimReadOnly(accessPolicy.readOnlyCandidate(task))
@@ -646,7 +647,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
                 .batchNo(task.getBatchNo())
                 .workOrderNo(task.getWorkOrderNo())
                 .flowStatus(task.getFlowStatus())
-                .qualityStation(task.getQualityStation())
+                .qualityStation(InspectionTerms.reviewStation(task.getQualityStation()))
                 .assignee(task.getAssignee())
                 .claimCandidateUserIds(currentClaimCandidates(task))
                 .claimReadOnly(accessPolicy.readOnlyCandidate(task))
@@ -917,7 +918,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
 
         LocalDateTime now = LocalDateTime.now();
         if(stageLedger!=null)stageLedger.verification(task);
-        task.setQualityStation(request.getQualityStation().trim());
+        task.setQualityStation(InspectionTerms.reviewStation(request.getQualityStation().trim()));
         task.setAssignee(request.getAssignee().trim());
         task.setAssignmentRemark(request.getAssignmentRemark());
         task.setAssignedAt(now);
@@ -988,7 +989,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         if(identities!=null)identities.recordPerformed(task,"disposition");
         saveIdentity(task);
 
-        return buildProgressResponse(task, "质检处置已完成: " + action);
+        return buildProgressResponse(task, "复检处置已完成: " + action);
     }
 
     @Override
@@ -1333,10 +1334,10 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         addTraceEvent(events, "FINISHED", "检测完成", task.getFinishedAt(), "检测服务",
                 "成功 " + defaultInt(task.getSuccessfulImages()) + " 张，失败 " + defaultInt(task.getFailedImages()) + " 张");
         addTraceEvent(events, "ASSIGNED", "复检派单", task.getAssignedAt(), task.getAssignee(),
-                "站点 " + safeText(task.getQualityStation()) + "，截止 " + safeText(formatDateTime(task.getDueAt())));
+                "站点 " + safeText(InspectionTerms.reviewStation(task.getQualityStation())) + "，截止 " + safeText(formatDateTime(task.getDueAt())));
         addTraceEvent(events, "REVIEWED", "复检", task.getReviewedAt(), task.getReviewer(),
                 "结论 " + safeText(task.getReviewConclusion()) + "，严重等级 " + safeText(task.getSeverityLevel()));
-        addTraceEvent(events, "DISPOSED", "质检处置", task.getDisposedAt(), task.getDispositionOperator(),
+        addTraceEvent(events, "DISPOSED", "复检处置", task.getDisposedAt(), task.getDispositionOperator(),
                 "动作 " + safeText(task.getDispositionAction()) + "，备注 " + safeText(task.getDispositionRemark()));
         addTraceEvent(events, "REWORK_COMPLETED", "返工回填", task.getReworkCompletedAt(), task.getReworkOperator(),
                 "结果 " + safeText(task.getReworkResult()) + "，重新检测 " + (Boolean.TRUE.equals(task.getRecheckRequired()) ? "需要" : "不需要"));
@@ -1414,7 +1415,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
 
     private java.util.Map<String, Object> buildReportAssignmentSection(DetectionTask task) {
         java.util.Map<String, Object> assignment = new LinkedHashMap<>();
-        assignment.put("qualityStation", task.getQualityStation());
+        assignment.put("qualityStation", InspectionTerms.reviewStation(task.getQualityStation()));
         assignment.put("assignee", task.getAssignee());
         assignment.put("assignmentRemark", task.getAssignmentRemark());
         assignment.put("assignedAt", formatDateTime(task.getAssignedAt()));
@@ -1590,7 +1591,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
                 .workOrderNo(task.getWorkOrderNo())
                 .flowStatus(task.getFlowStatus())
                 .qualityActions(qualityActionsForCurrentActor(task))
-                .qualityStation(task.getQualityStation())
+                .qualityStation(InspectionTerms.reviewStation(task.getQualityStation()))
                 .assignee(task.getAssignee())
                 .claimCandidateUserIds(currentClaimCandidates(task))
                 .claimReadOnly(accessPolicy.readOnlyCandidate(task))
@@ -2046,7 +2047,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
 
     private String normalizeQualityQueue(String queue) {
         if (!StringUtils.hasText(queue)) {
-            throw new BusinessException("质检队列不能为空");
+            throw new BusinessException("请选择复检任务范围");
         }
         String normalizedQueue = queue.trim().toUpperCase(Locale.ROOT);
         Set<String> supportedQueues = Set.of(
@@ -2059,7 +2060,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
                 "ALL_ACTIONABLE"
         );
         if (!supportedQueues.contains(normalizedQueue)) {
-            throw new BusinessException("不支持的质检队列: " + normalizedQueue);
+            throw new BusinessException("不支持的复检任务范围: " + normalizedQueue);
         }
         return normalizedQueue;
     }
@@ -2095,7 +2096,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
                             .and(disposition -> disposition.isNull(DetectionTask::getDispositionStatus)
                                     .or()
                                     .eq(DetectionTask::getDispositionStatus, "PENDING"))));
-            default -> throw new BusinessException("不支持的质检队列: " + queue);
+            default -> throw new BusinessException("不支持的复检任务范围: " + queue);
         }
     }
 

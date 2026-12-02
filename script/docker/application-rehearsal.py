@@ -344,7 +344,7 @@ except Exception as error:
         row=self.row('mem0')
         require(row['Config']['Labels'].get('io.doorhandle.rehearsal')==self.project,'Seed ownership differs')
         value={'owner':owner,'session':session,'requestId':uuid.uuid4().hex,
-               'content':'隔离升级回滚样本：质检报告先列出缺陷分类，再列出整改建议。'}
+               'content':'隔离升级回滚样本：检测报告先列出缺陷分类，再列出整改建议。'}
         receipt={'owner':owner,'session':session,'requestId':value['requestId'],'mode':'SDK_INFER_FALSE',
                  'contentSha256':hashlib.sha256(value['content'].encode()).hexdigest(),'status':'STARTING',
                  'startedAt':dt.datetime.now(ZONE).isoformat()}
@@ -675,7 +675,7 @@ def verify_memory_marker(run, port, marker, *, legacy=False):
         row = client.request('GET', '/api/agent/memories/'+marker['memoryId'])
         run.check('Excluded policy and revision survive reactivation/restart', row['lifecycle']['state'] == 'EXCLUDED' and row['lifecycle']['revision'] == marker['revision'])
     response = run.bridge('/memories/search', {'user_id': marker['owner'], 'app_id': 'doorhandlecatch',
-                          'run_id': marker['session'], 'query': '我的质检报告偏好是什么', 'scope': 'ACCOUNT', 'top_k': 20})
+                          'run_id': marker['session'], 'query': '我的检测报告偏好是什么', 'scope': 'ACCOUNT', 'top_k': 20})
     rows = response['data']
     if isinstance(rows, dict):
         rows = rows.get('results', [])

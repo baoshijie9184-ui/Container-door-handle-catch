@@ -150,14 +150,14 @@ def build_sql():
             )
 
     lines.append("")
-    lines.append("-- 4. 为 4 位检测员工各新增 3 份质检报告 (+12 quality_report: DRAFT / SUBMITTED / APPROVED)")
+    lines.append("-- 4. 为 4 位检测员工各新增 3 份检测报告 (+12 quality_report: DRAFT / SUBMITTED / APPROVED)")
     rep_modes = ["APPROVED", "SUBMITTED", "DRAFT"]
     for i in range(1, 5):
         my_tasks = [t for t in task_records if t[0] == i]
         for j, rst in enumerate(rep_modes):
             _, eno, name, tid, bno, wno, mid, mver, reg, coll, dcode, folder, total, defects, cdate, cat, prim = my_tasks[j]
             rid = f"qr-mi-{i}-{j+1}"
-            title = f"{reg}港 {name}质检报告 {wno}-{j+1}"
+            title = f"{reg}港 {name}检测报告 {wno}-{j+1}"
             narr = f"{name}（{eno}）负责 {folder} 复核，共 {total} 张，检出 {defects} 处异常（主缺陷 {prim}），已按工单 {wno} 登记。"
             ver = 1 if rst == "DRAFT" else (2 if rst == "SUBMITTED" else 3)
             sub_at = None if rst == "DRAFT" else f"{cdate} 17:00:00"
@@ -190,8 +190,8 @@ def build_sql():
     lines.append("")
     lines.append("-- 5. 为 4 位检测员工各新增 1 条待审批 LLM 额度申请 (+4 workflow_instance)")
     quota_models = [
-        ("openai-official:gpt-6.2-sol", 400000, "洋山批次缺陷归因与质检报告智能草拟"),
-        ("dashscope:qwen-plus",         600000, "盐田港区日常质检问答与工单排查"),
+        ("openai-official:gpt-6.2-sol", 400000, "洋山批次缺陷归因与检测报告智能草拟"),
+        ("dashscope:qwen-plus",         600000, "盐田港区日常复检问答与工单排查"),
         ("deepseek:deepseek-chat",      500000, "青岛前湾多批次对比分析与复核汇总"),
         ("openai-official:gpt-6.2-sol", 350000, "广州南沙冷链箱门把手专项异常分析"),
     ]

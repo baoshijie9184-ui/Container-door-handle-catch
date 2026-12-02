@@ -1512,7 +1512,7 @@ print(json.dumps(acknowledged[0]))
             'requestId': 'runtime-memory-' + self.token, 'expectedDigest': before['digest'], 'expectedRevision': revision,
             'state': 'EXCLUDED', 'autoDelete': False, 'confirmed': True})
         require(changed['state'] == 'EXCLUDED' and changed['revision'] == revision + 1, 'Actual memory governance transition did not persist')
-        search = self.bridge('/memories/search', {'query': '质检报告缺陷整改建议', 'user_id': owner,
+        search = self.bridge('/memories/search', {'query': '检测报告缺陷整改建议', 'user_id': owner,
             'app_id': 'doorhandlecatch', 'run_id': session, 'scope': 'ACCOUNT', 'top_k': 10})
         require(search.get('code') == 200 and isinstance(search.get('data'), list), 'The actual memory read context was unavailable')
         values = search['data']

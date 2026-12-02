@@ -1,6 +1,6 @@
 <template>
   <div class="page-shell reports-page">
-    <PageHero class="report-page-heading" :title="approvalOnly ? '待我审批' : isSupervisor ? '报告与审批' : '我的质检报告'">
+    <PageHero class="report-page-heading" :title="approvalOnly ? '待我审批' : isSupervisor ? '报告与审批' : '我的检测报告'">
       <template #actions>
         <el-button type="primary" :disabled="busy" @click="openCreate"><AppIcon name="Plus" :size="16" />新建报告草稿</el-button>
       </template>
@@ -47,12 +47,12 @@
       </p>
       <el-alert v-if="error && records.length" :title="error + '；下方保留先前读取的记录，请重新查询核对。'" type="error" show-icon :closable="false" />
       <TableReadHint v-if="records.length" id="report-table-scroll-hint" class="report-table-hint" />
-      <el-table :scrollbar-tabindex="0" role="region" aria-label="质检报告记录" :aria-describedby="records.length ? 'report-table-scroll-hint' : undefined" :data="records" v-loading="loading" row-key="reportId">
+      <el-table :scrollbar-tabindex="0" role="region" aria-label="检测报告记录" :aria-describedby="records.length ? 'report-table-scroll-hint' : undefined" :data="records" v-loading="loading" row-key="reportId">
         <template #empty>
           <CollectionEmptyState
             :loading="loading" :error="error"
             :filtered="!!(requestedQuery.keyword || (!approvalOnly && requestedQuery.status))"
-            :empty-title="approvalOnly ? '暂无待你审批的报告' : relatedTaskId ? '该任务暂无可查看的报告' : '暂无质检报告'"
+            :empty-title="approvalOnly ? '暂无待你审批的报告' : relatedTaskId ? '该任务暂无可查看的报告' : '暂无检测报告'"
             :empty-description="approvalOnly ? '可以查看全部报告及其审批结果。' : '选用已完成的检测任务，可以新建并提交报告。'"
             @retry="retryList" @reset="resetSearch"
           >

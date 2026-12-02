@@ -8,7 +8,7 @@ import java.util.regex.Pattern;
 public final class UploadFolders {
     public static final String ROOT = "CDHC";
     public static final String SUPERVISORS = "主管", STAFF = "员工";
-    public static final String UPLOAD = "上传图片", DETECTION = "检测图片", REVIEW = "质检图片";
+    public static final String UPLOAD = "上传图片", DETECTION = "检测图片", REVIEW = "复检图片";
     private static final String ORIGINAL = "/Original/";
     private static final String IMAGES = "images/";
     private static final Pattern NUMBERED_UPLOAD = Pattern.compile(

@@ -406,7 +406,7 @@
           正在读取会话
         </div>
         <div v-else-if="!store.sessions.length && !store.sessionsError" class="session-empty">
-          <AppIcon name="ChatDotRound" :size="24" /><strong>暂无会话历史</strong><span>新建对话，开始检测与质检工作</span>
+          <AppIcon name="ChatDotRound" :size="24" /><strong>暂无会话历史</strong><span>新建对话，开始检测与复检工作</span>
         </div>
         <div v-else-if="searchQuery.trim() && !searchResults.length && !store.sessionsError" class="session-empty">
           <AppIcon name="Search" :size="24" /><strong>没有匹配的会话</strong><button type="button" @click="clearSearch">清空搜索</button>

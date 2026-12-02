@@ -72,7 +72,7 @@ public class QualityReportService {
                 +" OR EXISTS (SELECT 1 FROM runtime_state g WHERE g.namespace='STAFF_REPORT_TRANSFER' AND g.owner_id=r.owner_user_id AND g.scope_key=BINARY r.report_id AND g.state_code='ASSIGNED'))";
         if(status!=null&&!status.isBlank()){where+=" AND r.status=:status";params.put("status",status);}
         if(TaskNumbers.normalize(keyword)!=null){where+=" AND (t.upload_number=:taskNumber OR t.detection_number=:taskNumber OR t.verification_number=:taskNumber OR EXISTS(SELECT 1 FROM runtime_state sn WHERE sn.namespace='BATCH_STAGE' AND sn.owner_id=t.id AND sn.scope_key=:taskNumber))";params.put("taskNumber",TaskNumbers.normalize(keyword));}
-        else if(keyword!=null&&!keyword.isBlank()){where+=" AND (r.task_id LIKE :keyword OR r.title LIKE :keyword)";params.put("keyword","%"+keyword.trim()+"%");}
+        else if(keyword!=null&&!keyword.isBlank()){where+=" AND (r.task_id LIKE :keyword OR r.title LIKE :keyword OR REPLACE(r.title,'质检报告','检测报告') LIKE :keyword)";params.put("keyword","%"+keyword.trim()+"%");}
         if(relatedTaskId!=null) {
             DetectionTask related=task(actor,relatedTaskId,false);
             params.put("relatedTaskId",related.getTaskId());
@@ -157,7 +157,7 @@ public class QualityReportService {
         version(row,request.expectedVersion());
         if(!Set.of("REJECTED","WITHDRAWN","APPROVED").contains(row.status()))fail(409,"仅已审批或撤回报告可以创建修订草稿");
         var task=reportTask(actor,row,true);eligible(task);
-        return newDraft(actor,task,id,row.title(),display(row).narrative(),request.requestId(),digest);
+        return newDraft(actor,task,id,InspectionTerms.reportTitle(row.title()),display(row).narrative(),request.requestId(),digest);
     }
     public Preview preview(Identity actor,String id,DecisionPreview request) {
         actor=current(actor);supervisor(actor);var row=authorized(actor,id,true);independent(actor,row);
@@ -193,7 +193,7 @@ public class QualityReportService {
         var shown=display(row);
         var source=shown.source();
         StringBuilder text=new StringBuilder("# 已审批检测报告\n\n");
-        text.append("报告编号：").append(row.reportId()).append("\n\n标题：").append(plain(row.title())).append("\n\n")
+        text.append("报告编号：").append(row.reportId()).append("\n\n标题：").append(plain(InspectionTerms.reportTitle(row.title()))).append("\n\n")
                 .append("任务：").append(Objects.toString(reportTaskNumber(row),"未登记")).append("\n\n编写账号：").append(row.ownerUsername())
                 .append("\n\n提交时间：").append(row.submittedAt()).append("\n\n审批账号：").append(row.deciderUsername())
                 .append("\n\n审批时间：").append(row.decidedAt()).append("\n\n审批意见：").append(plain(row.decisionReason()))
@@ -448,7 +448,7 @@ public class QualityReportService {
         }
         return new Display(narrative,source);
     }
-    private View view(Row r){var shown=display(r);return new View(r.reportId(),r.previousReportId(),r.ownerUserId(),r.ownerUsername(),r.taskId(),r.title(),shown.narrative(),r.status(),r.version(),shown.source(),r.sourceSha256(),r.snapshotSha256(),r.submittedAt(),r.decidedAt(),r.deciderUsername(),r.decisionReason(),r.createdAt(),r.updatedAt(),reportTaskNumber(r));}
+    private View view(Row r){var shown=display(r);return new View(r.reportId(),r.previousReportId(),r.ownerUserId(),r.ownerUsername(),r.taskId(),InspectionTerms.reportTitle(r.title()),shown.narrative(),r.status(),r.version(),shown.source(),r.sourceSha256(),r.snapshotSha256(),r.submittedAt(),r.decidedAt(),r.deciderUsername(),r.decisionReason(),r.createdAt(),r.updatedAt(),reportTaskNumber(r));}
     private Map<String,Object> facts(DetectionTask t){
         var facts=new LinkedHashMap<String,Object>();facts.put("taskId",t.getTaskId());facts.put("dispatchId",t.getDispatchId());
         facts.put("modelId",t.getModelId());facts.put("modelVersion",t.getModelVersion());facts.put("detectionStatus",t.getStatus());

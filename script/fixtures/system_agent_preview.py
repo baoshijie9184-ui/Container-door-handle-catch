@@ -26,8 +26,8 @@ EMPLOYEES = [dict(id=i, name='演示·'+name, departmentId=1 if i < 4 else 2,
                   email=f'preview-{i}@example.invalid', hireDate='2026-09-01', version=0)
              for i, name, position, status in [
                  (1,'采集员甲','COLLECTION','ACTIVE'),(2,'采集员乙','COLLECTION','ACTIVE'),
-                 (3,'巡检员','COLLECTION','VACATION'),(4,'质检员甲','DETECTION','ACTIVE'),
-                 (5,'质检员乙','DETECTION','ACTIVE'),(6,'维修员','MAINTENANCE','ACTIVE')]]
+                 (3,'巡检员','COLLECTION','VACATION'),(4,'检测员甲','DETECTION','ACTIVE'),
+                 (5,'检测员乙','DETECTION','ACTIVE'),(6,'维修员','MAINTENANCE','ACTIVE')]]
 DEVICES = [dict(id=i, deviceCode=f'CAM-{i:03}', deviceType='IMAGE_CAPTURE',
                 modelName='演示·'+name, serialNumber=f'PREVIEW-20261025-{i:03}', status=status,
                 onlineStatus='OFFLINE' if status=='OFFLINE' else 'ONLINE', plcStatus='CONNECTED',
@@ -110,13 +110,13 @@ for n,(title,status,flow,review,conclusion,success,failed,empty) in enumerate(SC
 
 REPORTS = [dict(reportId='qr-'+uid(400+i),taskId=TASKS[i]['taskId'],title='【演示】'+title,
                 status=status,version=1+i,ownerUsername='demo.preview',ownerUserId=9001,
-                createdAt=at(50+i),updatedAt=at(60+i),narrative='只读演示意见，不是实际审批或质检结论。',
+                createdAt=at(50+i),updatedAt=at(60+i),narrative='只读演示意见，不是实际审批或复检结论。',
                 taskSnapshot=TASKS[i])
            for i,(title,status) in enumerate([('正常批次放行报告','APPROVED'),('缺陷复核报告','SUBMITTED'),('返工处置草稿','DRAFT'),('复检资料补充','REJECTED')])]
 for report in REPORTS:
     report['source']=report['taskSnapshot']
 
-SESSION_TOPICS = ['批次质检总览','缺陷与返工分析','模型训练指标对照','设备异常排查','报告依据整理','文件与专业任务']
+SESSION_TOPICS = ['批次复检总览','缺陷与返工分析','模型训练指标对照','设备异常排查','报告依据整理','文件与专业任务']
 SESSIONS = []
 for i,topic in enumerate(SESSION_TOPICS):
     sid=uid(100+i)
@@ -142,7 +142,7 @@ WORKBENCH = [
     dict(id=uid(202),kind='TASKS',status='ACTIVE',revision=1,updatedAt=at(91),data={'title':'【演示】待办清单','tasks':[{'id':'scope','title':'核对批次范围','status':'DONE','evidence':'演示任务清单'},{'id':'quality','title':'核对返工与复检','status':'IN_PROGRESS'},{'id':'report','title':'整理报告依据','status':'TODO'}]}),
     dict(id=uid(203),kind='QUESTION',status='PENDING',revision=1,updatedAt=at(91),data={'title':'【演示】补充分析范围','text':'这次需要按哪个批次整理？','questionType':'SINGLE','options':['DEMO-BATCH-01','DEMO-BATCH-02','DEMO-BATCH-03']}),
     dict(id=uid(204),kind='QUESTION',status='ANSWERED',revision=2,updatedAt=at(90),data={'title':'【演示】已回答的分析维度','text':'按任务状态还是缺陷类别？','questionType':'TEXT','answer':'先按任务状态，缺陷类别单独列出'}),
-    dict(id=uid(205),kind='CHILD',status='COMPLETED',revision=2,updatedAt=at(90),data={'title':'【演示】质检专业子任务','specialist':'detection-quality','text':'核对返工与复检的差别','result':'预置结果：返工完成后仍需按要求重新检测；没有执行真实专业 Agent。'}),
+    dict(id=uid(205),kind='CHILD',status='COMPLETED',revision=2,updatedAt=at(90),data={'title':'【演示】复检专业子任务','specialist':'detection-quality','text':'核对返工与复检的差别','result':'预置结果：返工完成后仍需按要求重新检测；没有执行真实专业 Agent。'}),
     dict(id=uid(206),kind='EXECUTION',status='COMPLETED',revision=2,updatedAt=at(90),data={'title':'【演示】整理 CSV 产物','text':'文件场景预置','result':'演示 CSV 已随数据包预置，未运行生成工具。'}),
     dict(id=uid(207),kind='EXECUTION',status='NEEDS_REVIEW',revision=2,updatedAt=at(91),data={'title':'【演示】中断待核对','text':'模拟未知写结果；不得自动重放。本样例不对应真实执行，也没有可恢复 SDK 状态。'}),
     dict(id=uid(208),kind='USAGE',status='COMPLETED',revision=1,updatedAt=at(91),data={'title':'【演示】用量未知','attempts':[],'reportedInputTokens':None,'reportedOutputTokens':None})]
@@ -191,7 +191,7 @@ def response(path, method='GET', role='SUPERVISOR', url='', body=None):
     if path.startswith('/api/demo/images/'):
         return 200,image_svg('annotated' in path)
     if path=='/api/auth/check' or path=='/api/organization/me':
-        identity=dict(userId=9001,username='demo.preview',role=role,employeeId=4,employeeName='演示·质检员甲',departmentId=2,departmentName='演示·质量组',bindingRevision=1)
+        identity=dict(userId=9001,username='demo.preview',role=role,employeeId=4,employeeName='演示·检测员甲',departmentId=2,departmentName='演示·质量组',bindingRevision=1)
         return wrapped({**identity,'identity':identity})
     if path=='/api/organization/departments': return wrapped(DEPARTMENTS)
     if path=='/api/organization/accounts': return wrapped({'records':[],'total':0})
@@ -214,7 +214,7 @@ def response(path, method='GET', role='SUPERVISOR', url='', body=None):
     if path=='/api/agent/workbench/capabilities': return 200,{'enabled':True,**{k:True for k in ('plans','questions','files','children','jobs','usage','recovery','forks','context')}}
     if path=='/api/chat-assistant/agent-health': return wrapped({'enabled':True,'framework':'只读预览（未运行 Agent）','defaultModel':'preview-only','mode':'READ_ONLY'})
     if path=='/agui/models': return 200,{'configVersion':1,'selectedModel':'preview-only','fallbackEnabled':False,'fallbackModels':[],'models':[{'id':'preview-only','model':'只读演示，不连接模型','provider':'preview','configured':False,'healthState':'UNKNOWN'}]}
-    if path=='/agui/catalog': return 200,{'role':role,'mainAgent':'只读演示助手','mode':'READ_ONLY','agents':[{'id':'detection-quality','name':'演示·检测质检专业'},{'id':'resource-management','name':'演示·人员设备管理专业'}],'reportsEnabled':True,'reportDraftsEnabled':False}
+    if path=='/agui/catalog': return 200,{'role':role,'mainAgent':'只读演示助手','mode':'READ_ONLY','agents':[{'id':'detection-quality','name':'演示·检测与复检专业'},{'id':'resource-management','name':'演示·人员设备管理专业'}],'reportsEnabled':True,'reportDraftsEnabled':False}
     if path in ('/api/agent/actions','/api/agent/runs'): return 200,[]
     if path=='/api/model-info': return wrapped(page(MODELS,query))
     if path=='/api/models': return wrapped(MODELS)

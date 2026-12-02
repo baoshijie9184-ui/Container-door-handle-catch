@@ -102,7 +102,7 @@ class DetectionTaskEventTest {
         task.setReviewConclusion("NORMAL_RELEASE");
         task.setDispositionStatus("DISPOSED");
         task.setDispositionAction("RELEASE");
-        task.setDispositionRemark("质检放行");
+        task.setDispositionRemark("复检放行");
         task.setDispositionOperator("qa-leader");
         task.setDisposedAt(LocalDateTime.of(2026, 6, 10, 11, 10));
         task.setTotalImages(1);

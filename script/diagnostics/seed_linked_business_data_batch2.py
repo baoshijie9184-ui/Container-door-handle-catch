@@ -37,32 +37,32 @@ def build_sql():
         "",
         "-- 1. 新增 4 个港口班组",
         "INSERT IGNORE INTO organization_department (name, version, created_at) VALUES",
-        "  ('青岛前湾质检班', 0, '2026-01-05 08:30:00'),",
-        "  ('天津东疆质检班', 0, '2026-01-05 08:35:00'),",
-        "  ('广州南沙质检班', 0, '2026-01-05 08:40:00'),",
-        "  ('厦门海沧质检班', 0, '2026-01-05 08:45:00');",
+        "  ('青岛前湾检测班', 0, '2026-01-05 08:30:00'),",
+        "  ('天津东疆检测班', 0, '2026-01-05 08:35:00'),",
+        "  ('广州南沙检测班', 0, '2026-01-05 08:40:00'),",
+        "  ('厦门海沧检测班', 0, '2026-01-05 08:45:00');",
         "",
-        "SET @d_qd = (SELECT id FROM organization_department WHERE name = '青岛前湾质检班' LIMIT 1);",
-        "SET @d_tj = (SELECT id FROM organization_department WHERE name = '天津东疆质检班' LIMIT 1);",
-        "SET @d_gz = (SELECT id FROM organization_department WHERE name = '广州南沙质检班' LIMIT 1);",
-        "SET @d_xm = (SELECT id FROM organization_department WHERE name = '厦门海沧质检班' LIMIT 1);",
+        "SET @d_qd = (SELECT id FROM organization_department WHERE name = '青岛前湾检测班' LIMIT 1);",
+        "SET @d_tj = (SELECT id FROM organization_department WHERE name = '天津东疆检测班' LIMIT 1);",
+        "SET @d_gz = (SELECT id FROM organization_department WHERE name = '广州南沙检测班' LIMIT 1);",
+        "SET @d_xm = (SELECT id FROM organization_department WHERE name = '厦门海沧检测班' LIMIT 1);",
         "",
         "-- 2. 新增 12 名关联员工",
     ]
 
     employees = [
-        ("高明", "EMP-202611", "13953210011", "青岛前湾质检班", "@d_qd", "COLLECTION",  "男", "370211199203110011", "2024-06-01", "ACTIVE"),
-        ("许诺", "EMP-202612", "13953210012", "青岛前湾质检班", "@d_qd", "DETECTION",   "女", "370211199506210012", "2024-08-15", "ACTIVE"),
-        ("韩冰", "EMP-202613", "13953210013", "青岛前湾质检班", "@d_qd", "MAINTENANCE", "男", "370211199010050013", "2023-11-10", "ACTIVE"),
-        ("冯涛", "EMP-202614", "13820110014", "天津东疆质检班", "@d_tj", "COLLECTION",  "男", "120116199302140014", "2024-05-20", "ACTIVE"),
-        ("曹雪", "EMP-202615", "13820110015", "天津东疆质检班", "@d_tj", "DETECTION",   "女", "120116199607180015", "2025-01-12", "ACTIVE"),
-        ("董伟", "EMP-202616", "13820110016", "天津东疆质检班", "@d_tj", "MAINTENANCE", "男", "120116199109030016", "2024-02-28", "VACATION"),
-        ("梁超", "EMP-202617", "13711210017", "广州南沙质检班", "@d_gz", "COLLECTION",  "男", "440115199404220017", "2024-09-01", "ACTIVE"),
-        ("谢琳", "EMP-202618", "13711210018", "广州南沙质检班", "@d_gz", "DETECTION",   "女", "440115199711300018", "2025-03-05", "ACTIVE"),
-        ("宋杰", "EMP-202619", "13711210019", "广州南沙质检班", "@d_gz", "MAINTENANCE", "男", "440115198912190019", "2023-07-15", "ACTIVE"),
-        ("唐悦", "EMP-202620", "13606010020", "厦门海沧质检班", "@d_xm", "COLLECTION",  "女", "350205199505080020", "2025-02-18", "ACTIVE"),
-        ("邓浩", "EMP-202621", "13606010021", "厦门海沧质检班", "@d_xm", "DETECTION",   "男", "350205199308160021", "2024-10-09", "ACTIVE"),
-        ("潘峰", "EMP-202622", "13606010022", "厦门海沧质检班", "@d_xm", "MAINTENANCE", "男", "350205199101250022", "2024-03-14", "ACTIVE"),
+        ("高明", "EMP-202611", "13953210011", "青岛前湾检测班", "@d_qd", "COLLECTION",  "男", "370211199203110011", "2024-06-01", "ACTIVE"),
+        ("许诺", "EMP-202612", "13953210012", "青岛前湾检测班", "@d_qd", "DETECTION",   "女", "370211199506210012", "2024-08-15", "ACTIVE"),
+        ("韩冰", "EMP-202613", "13953210013", "青岛前湾检测班", "@d_qd", "MAINTENANCE", "男", "370211199010050013", "2023-11-10", "ACTIVE"),
+        ("冯涛", "EMP-202614", "13820110014", "天津东疆检测班", "@d_tj", "COLLECTION",  "男", "120116199302140014", "2024-05-20", "ACTIVE"),
+        ("曹雪", "EMP-202615", "13820110015", "天津东疆检测班", "@d_tj", "DETECTION",   "女", "120116199607180015", "2025-01-12", "ACTIVE"),
+        ("董伟", "EMP-202616", "13820110016", "天津东疆检测班", "@d_tj", "MAINTENANCE", "男", "120116199109030016", "2024-02-28", "VACATION"),
+        ("梁超", "EMP-202617", "13711210017", "广州南沙检测班", "@d_gz", "COLLECTION",  "男", "440115199404220017", "2024-09-01", "ACTIVE"),
+        ("谢琳", "EMP-202618", "13711210018", "广州南沙检测班", "@d_gz", "DETECTION",   "女", "440115199711300018", "2025-03-05", "ACTIVE"),
+        ("宋杰", "EMP-202619", "13711210019", "广州南沙检测班", "@d_gz", "MAINTENANCE", "男", "440115198912190019", "2023-07-15", "ACTIVE"),
+        ("唐悦", "EMP-202620", "13606010020", "厦门海沧检测班", "@d_xm", "COLLECTION",  "女", "350205199505080020", "2025-02-18", "ACTIVE"),
+        ("邓浩", "EMP-202621", "13606010021", "厦门海沧检测班", "@d_xm", "DETECTION",   "男", "350205199308160021", "2024-10-09", "ACTIVE"),
+        ("潘峰", "EMP-202622", "13606010022", "厦门海沧检测班", "@d_xm", "MAINTENANCE", "男", "350205199101250022", "2024-03-14", "ACTIVE"),
     ]
     for name, num, phone, dept, dvar, etype, gender, idc, hdate, st in employees:
         lines.append(
@@ -112,7 +112,7 @@ def build_sql():
         )
         lines.append(
             "INSERT INTO device_usage (device_id, device_code, device_type, model_name, serial_number, employee_id, employee_name, employee_number, contact, start_time, end_time, status, remarks, version, created_at) "
-            f"SELECT @dev{idx}, {sql_str(dc)}, {sql_str(dt)}, {sql_str(mn)}, {sql_str(sn)}, {evar}, {sql_str(ename)}, {sql_str(enum)}, {sql_str(eph)}, '2026-10-01 08:00:00', NULL, '使用中', '四季度港口门把手连续质检值守', 0, '2026-10-01 08:00:00' "
+            f"SELECT @dev{idx}, {sql_str(dc)}, {sql_str(dt)}, {sql_str(mn)}, {sql_str(sn)}, {evar}, {sql_str(ename)}, {sql_str(enum)}, {sql_str(eph)}, '2026-10-01 08:00:00', NULL, '使用中', '四季度港口门把手连续复检值守', 0, '2026-10-01 08:00:00' "
             f"FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM device_usage u WHERE u.device_code = {sql_str(dc)} AND u.start_time = '2026-10-01 08:00:00');"
         )
 
@@ -283,13 +283,13 @@ def build_sql():
         )
 
     lines.append("")
-    lines.append("-- 8. 新增 24 份强关联质检报告 (6 DRAFT, 6 SUBMITTED, 9 APPROVED, 3 REJECTED)")
+    lines.append("-- 8. 新增 24 份强关联检测报告 (6 DRAFT, 6 SUBMITTED, 9 APPROVED, 3 REJECTED)")
     rep_states = (["APPROVED"] * 9) + (["SUBMITTED"] * 6) + (["DRAFT"] * 6) + (["REJECTED"] * 3)
     for idx, rst in enumerate(rep_states):
         t = generated_tasks[idx * 2]
         tid, bno, wno, mid, mver, reg, coll, dcode, folder, total, defects, fst, cdate, cat, prim = t
         rid = f"qr-seed2612-{idx+1:03d}"
-        title = f"{reg}港 {folder}质检报告 {wno}"
+        title = f"{reg}港 {folder}检测报告 {wno}"
         narr = f"关联工单 {wno} / 批次 {bno}，由 {coll} 使用设备 {dcode} 采集 {total} 张，模型 {mver} 检出 {defects} 处异常（主缺陷 {prim}），张三已完成核对并形成本版结论。"
         ver = 1 if rst == "DRAFT" else (2 if rst == "SUBMITTED" else 3)
         sub_at = None if rst == "DRAFT" else f"{cdate} 17:00:00"

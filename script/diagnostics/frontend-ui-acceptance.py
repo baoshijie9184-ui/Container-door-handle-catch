@@ -15,9 +15,9 @@ results = []
 failures = []
 sessions = {
     'demo-empty': {'sessionId': 'demo-empty', 'title': '新对话', 'messages': []},
-    'demo-history': {'sessionId': 'demo-history', 'title': '检测任务与质检进度', 'messages': [
+    'demo-history': {'sessionId': 'demo-history', 'title': '检测任务与复检进度', 'messages': [
         {'id': 1, 'role': 'user', 'messageType': 'TEXT', 'content': '查看最近的检测情况', 'createdAt': '2026-10-16T10:00:00'},
-        {'id': 2, 'role': 'assistant', 'messageType': 'TEXT', 'content': '已整理你有权限查看的检测结果。\n\n**下一步建议**\n- 查看任务处理进度\n- 核对质检记录\n\n这是一条界面测试数据，不代表真实业务统计。', 'createdAt': '2026-10-16T10:00:02'},
+        {'id': 2, 'role': 'assistant', 'messageType': 'TEXT', 'content': '已整理你有权限查看的检测结果。\n\n**下一步建议**\n- 查看任务处理进度\n- 核对复检记录\n\n这是一条界面测试数据，不代表真实业务统计。', 'createdAt': '2026-10-16T10:00:02'},
     ]},
 }
 
@@ -30,7 +30,7 @@ def api(route):
     if not path.startswith(('/api/', '/agui/')):
         return route.continue_()
     if path == '/api/auth/check':
-        return reply(route, {'username': '主管', 'role': 'SUPERVISOR', 'accountContext': 'ui-acceptance-supervisor', 'identity': {'employeeId': 'SUP-0001', 'departmentName': '质检中心'}})
+        return reply(route, {'username': '主管', 'role': 'SUPERVISOR', 'accountContext': 'ui-acceptance-supervisor', 'identity': {'employeeId': 'SUP-0001', 'departmentName': '检测中心'}})
     if path == '/api/chat-assistant/sessions':
         if req.method == 'POST':
             sessions['demo-empty']['messages'] = []
@@ -52,7 +52,7 @@ def api(route):
     if path.endswith('/agent-health'):
         return reply(route, {'framework': 'AgentScope', 'mode': 'CONFIRMABLE', 'defaultModel': 'deepseek-flash'})
     if path == '/agui/catalog':
-        return reply(route, {'role': 'SUPERVISOR', 'mainAgent': 'supervisor', 'mode': 'CONFIRMABLE', 'reportsEnabled': True, 'reportDraftsEnabled': True, 'agents': [{'id': 'detection', 'description': '查询检测任务与处理进度'}, {'id': 'quality', 'description': '查询质检记录与工作统计'}]}, raw=True)
+        return reply(route, {'role': 'SUPERVISOR', 'mainAgent': 'supervisor', 'mode': 'CONFIRMABLE', 'reportsEnabled': True, 'reportDraftsEnabled': True, 'agents': [{'id': 'detection', 'description': '查询检测任务与处理进度'}, {'id': 'quality', 'description': '查询复检记录与工作统计'}]}, raw=True)
     if path == '/agui/models':
         return reply(route, {'models': [{'id': 'deepseek:deepseek-flash', 'model': 'deepseek-flash', 'selected': True, 'configured': True, 'healthState': 'CLOSED'}, {'id': 'dashscope:kimi-k3', 'model': 'kimi-k3', 'selected': False, 'configured': True, 'healthState': 'CLOSED'}], 'fallbackEnabled': True, 'firstTokenTimeoutMs': 10000, 'fallbackModels': ['dashscope:kimi-k3']}, raw=True)
     if path in ('/api/chat-assistant/messages/stream', '/agui/run'):

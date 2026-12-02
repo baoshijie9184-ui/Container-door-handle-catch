@@ -43,13 +43,13 @@ public interface DashboardService {
     List<Map<String, Object>> getModelStats(DashboardScope scope);
 
     /**
-     * 获取质检处置统计
+     * 获取复检处置统计
      * @return 复检后的待处置、已处置、重新检测以及处置动作分布
      */
     Map<String, Object> getQualityDispositionStats();
 
     /**
-     * 获取质检待办工作量
+     * 获取复检待办工作量
      * @return 待复检、待处置、需重新检测、返工、隔离和失败任务队列
      */
     Map<String, Object> getQualityWorkload();
