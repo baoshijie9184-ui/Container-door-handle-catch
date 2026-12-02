@@ -719,8 +719,17 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         }
 
         // 关键字搜索：任务ID、文件夹名、批次号或工单号
-        if (TaskNumbers.normalize(keyword)!=null) {
-            wrapper.and(w->w.eq(DetectionTask::getUploadNumber,TaskNumbers.normalize(keyword)).or().eq(DetectionTask::getDetectionNumber,TaskNumbers.normalize(keyword)).or().eq(DetectionTask::getVerificationNumber,TaskNumbers.normalize(keyword)).or().inSql(DetectionTask::getId,"SELECT owner_id FROM runtime_state WHERE namespace='BATCH_STAGE' AND scope_key='"+TaskNumbers.normalize(keyword)+"'"));
+        String taskNumber = TaskNumbers.normalize(keyword);
+        if (taskNumber != null) {
+            wrapper.and(w -> {
+                w.eq(DetectionTask::getUploadNumber, taskNumber)
+                        .or().eq(DetectionTask::getDetectionNumber, taskNumber)
+                        .or().eq(DetectionTask::getVerificationNumber, taskNumber)
+                        .or().apply("id IN (SELECT owner_id FROM runtime_state WHERE namespace='BATCH_STAGE' AND scope_key={0})", taskNumber);
+                if (taskNumber.startsWith("SC-")) {
+                    w.or().apply(BusinessDetectionTasks.formalTaskForBatchNumber("detection_task."), taskNumber);
+                }
+            });
         } else if (org.springframework.util.StringUtils.hasText(keyword)) {
             wrapper.and(w -> w
                     .like(DetectionTask::getTaskId, keyword)
@@ -730,7 +739,8 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
                     .or()
                     .like(DetectionTask::getBatchNo, keyword)
                     .or()
-                    .like(DetectionTask::getWorkOrderNo, keyword));
+                    .like(DetectionTask::getWorkOrderNo, keyword)
+                    .or().apply(BusinessDetectionTasks.formalTaskForBatchNumber("detection_task."), keyword));
         }
 
         // 状态过滤

@@ -8,7 +8,7 @@
     <NoDetectionSummary v-if="task.result" :result="task.result" />
     <p class="history-card-time"><AppIcon name="Clock" :size="14" />{{ task.finishedAt ? '检测结束' : '任务创建' }} {{ time(task.finishedAt || task.createdAt) }}</p>
     <ResourceMutationSummary v-if="showHistory" :latest="latestChange" :revision="task.version" resource-type="DETECTION_TASK" :resource-id="task.taskId" domain="DETECTION" />
-    <dl class="history-capture-fields"><div><dt>工单 / 批次</dt><dd><router-link v-if="task.workOrderNo" :to="{path:'/quality/work-order-trace',query:{workOrderNo:task.workOrderNo}}">{{ task.workOrderNo }}</router-link><span v-else>工单未记录</span><router-link v-if="task.batchNo" :to="{path:'/quality/batch-trace',query:{batchNo:task.batchNo}}">{{ task.batchNo }}</router-link><span v-else>批次未记录</span></dd></div><div><dt>采集人员 / 区域</dt><dd>{{ task.captureInfo?.collector || '人员未记录' }}<span>{{ task.captureInfo?.region || '区域未记录' }}</span></dd></div><div><dt>采集设备</dt><dd>{{ task.captureInfo?.deviceName || '未记录' }}</dd></div><div><dt>采集日期</dt><dd>{{ task.captureInfo?.captureDate || '未记录' }}</dd></div></dl>
+    <dl class="history-capture-fields"><div><dt>工单 / 批次</dt><dd><router-link v-if="task.workOrderNo" :to="detectionHistoryLocation(task.workOrderNo)">{{ task.workOrderNo }}</router-link><span v-else>工单未记录</span><router-link v-if="task.batchNo" :to="detectionHistoryLocation(task.batchNo)">{{ task.batchNo }}</router-link><span v-else>批次未记录</span></dd></div><div><dt>采集人员 / 区域</dt><dd>{{ task.captureInfo?.collector || '人员未记录' }}<span>{{ task.captureInfo?.region || '区域未记录' }}</span></dd></div><div><dt>采集设备</dt><dd>{{ task.captureInfo?.deviceName || '未记录' }}</dd></div><div><dt>采集日期</dt><dd>{{ task.captureInfo?.captureDate || '未记录' }}</dd></div></dl>
     <p v-if="task.errorMessage" class="history-task-error" :data-failed="statusCode==='FAILED'"><AppIcon name="Warning" :size="15" /><span>任务记录的异常说明：{{ task.errorMessage }}</span></p>
     <div v-if="task.resultReadError" class="history-result-read-error" role="status"><AppIcon name="Warning" :size="16" /><div><strong>结果详情读取未完成</strong><p>{{ task.resultReadError }}；上方保留本次列表已返回的统计与检测状态。</p><el-button size="small" :disabled="refreshing" @click="$emit('refresh')"><AppIcon name="Refresh" :size="14" />重新读取列表与结果</el-button></div></div>
     <div v-if="classCounts.length" class="history-class-counts"><span v-for="item in classCounts" :key="item.key">{{ item.label }}<template v-if="item.action"> · {{ item.action }}</template><strong>{{ item.count.toLocaleString('zh-CN') }}</strong></span></div>
@@ -22,6 +22,7 @@
 </template>
 
 <script setup>
+import { detectionHistoryLocation } from '@/utils/workspaceActions.js'
 import OssPreviewFailure from '@/components/OssPreviewFailure.vue'
 import NoDetectionSummary from './NoDetectionSummary.vue'
 import ResourceMutationSummary from './ResourceMutationSummary.vue'

@@ -1,4 +1,3 @@
-import {EXPORT_SOURCE} from '../utils/systemBrand'
 import { ref, onBeforeUnmount } from 'vue'
 import { ElMessage } from 'element-plus'
 import { fetchQualityReport } from '../api/detection'
@@ -23,13 +22,7 @@ export const downloadJsonReport = (payload, fileName) => {
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
-export function useQualityReportDownloads({
-  batchTraceNo,
-  batchTraceReport,
-  workOrderTraceNo,
-  workOrderTraceReport,
-  getAccountScope = () => null
-}) {
+export function useQualityReportDownloads({ getAccountScope = () => null }) {
   const reportDownloading = ref(false)
   const actorScope = () => JSON.stringify(getAccountScope())
   let disposed = false
@@ -61,40 +54,5 @@ export function useQualityReportDownloads({
     }
   }
 
-  const downloadBatchTraceReport = () => {
-    if (disposed) return
-    if (!batchTraceReport.value) {
-      ElMessage.warning('请先读取批次追溯摘要')
-      return
-    }
-    const batchNo = batchTraceReport.value.batchNo || batchTraceNo.value
-    downloadJsonReport({
-      ...batchTraceReport.value,
-      exportedAt: new Date().toISOString(),
-      exportedBy: EXPORT_SOURCE
-    }, `batch-trace-${safeFilePart(batchNo)}-${reportTimestamp()}.json`)
-    ElMessage.success('已发起本次批次摘要下载')
-  }
-
-  const downloadWorkOrderTraceReport = () => {
-    if (disposed) return
-    if (!workOrderTraceReport.value) {
-      ElMessage.warning('请先读取工单追溯摘要')
-      return
-    }
-    const workOrderNo = workOrderTraceReport.value.workOrderNo || workOrderTraceNo.value
-    downloadJsonReport({
-      ...workOrderTraceReport.value,
-      exportedAt: new Date().toISOString(),
-      exportedBy: EXPORT_SOURCE
-    }, `work-order-trace-${safeFilePart(workOrderNo)}-${reportTimestamp()}.json`)
-    ElMessage.success('已发起本次工单摘要下载')
-  }
-
-  return {
-    reportDownloading,
-    downloadTaskQualityReport,
-    downloadBatchTraceReport,
-    downloadWorkOrderTraceReport
-  }
+  return { reportDownloading, downloadTaskQualityReport }
 }

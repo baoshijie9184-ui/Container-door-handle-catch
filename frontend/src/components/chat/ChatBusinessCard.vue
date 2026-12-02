@@ -32,7 +32,7 @@
       </div>
 
       <div class="quality-actions">
-        <a v-if="isRoute(payload.route)" class="route-btn" :href="payload.route">
+        <a v-if="primaryHref" class="route-btn" :href="primaryHref">
           {{ traceRouteText }}
         </a>
         <button
@@ -96,7 +96,7 @@
       <div class="task-list" v-else-if="tasks.length">
         <article v-for="task in tasks" :key="task.taskId" class="task-card">
           <div class="task-main">
-            <a v-if="isRoute(task.route)" class="task-id" :href="task.route"><TaskNumber :task-id="task.taskId" :number="task.taskNumber" /></a><span v-else class="task-id"><TaskNumber :task-id="task.taskId" :number="task.taskNumber" /></span>
+            <a v-if="task.href" class="task-id" :href="task.href"><TaskNumber :task-id="task.taskId" :number="task.taskNumber" /></a><span v-else class="task-id"><TaskNumber :task-id="task.taskId" :number="task.taskNumber" /></span>
             <StatusBadge domain="severity" :code="task.severity" />
           </div>
           <div class="task-meta">
@@ -124,7 +124,7 @@
           <span class="agent-tag">{{ card.agent }}</span>
         </div>
         <p>{{ card.summary }}</p>
-        <a v-if="isRoute(card.route)" class="route-btn" :href="card.route">
+        <a v-if="card.href" class="route-btn" :href="card.href">
           进入页面
           <AppIcon name="ArrowRight" :size="14" />
         </a>
@@ -150,6 +150,7 @@
 <script setup>
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
+import { legacyTraceHistory } from '@/utils/workspaceActions.js'
 import { knownCount } from '@/utils/countPresentation'
 import { beijingDateTime } from '@/utils/beijingTime'
 
@@ -183,19 +184,19 @@ const payload = computed(() => {
   }
 })
 
-const cards = computed(() => objectRows(payload.value.cards))
+const primaryHref = computed(() => businessHref(payload.value))
+const cards = computed(() => objectRows(payload.value.cards).map(card => ({ ...card, href: businessHref(card) })))
 const isQualityQueue = computed(() => payload.value.type === 'quality-queue')
 const isBatchTrace = computed(() => payload.value.type === 'batch-trace')
 const isWorkOrderTrace = computed(() => payload.value.type === 'work-order-trace')
 const isAgentHealth = computed(() => payload.value.type === 'agent-health')
 const metrics = computed(() => objectRows(payload.value.metrics))
-const tasks = computed(() => objectRows(payload.value.tasks))
+const tasks = computed(() => objectRows(payload.value.tasks).map(task => ({ ...task, href: businessHref(task) })))
 const sources = computed(() => objectRows(payload.value.sources))
 const batchRecords = computed(() => objectRows(payload.value.records).slice(0,5))
 const traceRouteText = computed(() => {
   if (isAgentHealth.value) return '查看健康详情'
-  if (isBatchTrace.value) return '进入批次追溯'
-  if (isWorkOrderTrace.value) return '查看工单任务'
+  if (isBatchTrace.value || isWorkOrderTrace.value) return '查看检测记录'
   return '查看复检任务'
 })
 const tracePrimaryLabel = computed(() => isWorkOrderTrace.value ? '工单' : '批次')
@@ -207,9 +208,18 @@ const secondaryContextText = computed(() => {
   return contextList(source).join('、') || '未知'
 })
 
-const isRoute = (route) => {
-  if(typeof route!=='string'||!/^#\/(?!\/)[^\s\\]*$/.test(route))return false
-  try{const target=router.resolve(route.slice(1));return target.matched.length>0&&target.name!=='notFound'}catch{return false}
+function businessHref(card) {
+  const route = card.route
+  if (typeof route !== 'string' || !/^#\/(?!\/)[^\s\\]*$/.test(route)) return ''
+  try {
+    const target = router.resolve(route.slice(1))
+    if (!target.matched.length || target.name === 'notFound') return ''
+    const tab = { workOrderTrace:'work-order-trace', batchTrace:'batch-trace' }[target.name] || (target.meta.detectionTab && target.query.tab)
+    const history = legacyTraceHistory(tab, {workOrderNo:card.workOrderNo, batchNo:card.batchNo, ...target.query})
+    return history ? router.resolve(history).href : route
+  } catch {
+    return ''
+  }
 }
 const legacyTaskRoute=id=>typeof id==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(id)?'#/inspection/workbench?taskId='+encodeURIComponent(id):''
 const contextList = (value) => Array.isArray(value) ? value.filter(item=>typeof item==='string'&&item.trim()).slice(0,3) : []

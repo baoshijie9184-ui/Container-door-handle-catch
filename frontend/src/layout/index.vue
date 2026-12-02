@@ -132,7 +132,6 @@ import {
   HomeFilled,
   Tickets,
   Picture,
-  Search,
   ChatDotRound,
   Operation,
   Checked,
@@ -213,11 +212,12 @@ const navGroups = [
     icon: Picture,
     items: [
       { path: '/upload', label: '上传图片', desc: '批量上传原图', supervisorOnly: true },
+      { path: '/inspection/uploads/all', label: '全部上传记录', desc: '按员工工号查找上传记录', supervisorOnly: true },
       { path: '/inspection/tasks', label: '我的任务', desc: '受派检测和复检', inspectorOnly: true },
       { path: '/inspection/uploads/mine', label: '我的上传记录', desc: '查看本人上传的图片批次', inspectorOnly: true },
       { path: '/inspection/tasks/detection', label: '检测任务列表', desc: '检测派单与模型进度', supervisorOnly: true },
       { path: '/inspection/workbench', label: '单图检测与对比', desc: '单张图片与双模型对比' },
-      { path: '/inspection/history', label: '检测记录', desc: '历史结果与明细', inspectorOnly: true }
+      { path: '/inspection/history', label: '检测记录', desc: '历史结果与明细' }
     ]
   },
   {
@@ -225,17 +225,6 @@ const navGroups = [
     label: '产线派单',
     icon: Operation,
     items: Object.values(productionDispatch)
-  },
-  {
-    key: 'quality',
-    label: '质检追溯',
-    icon: Search,
-    items: [
-      { path: '/inspection/history', label: '检测记录', desc: '历史结果与明细', supervisorOnly: true },
-      { path: '/inspection/uploads/all', label: '全部上传记录', desc: '按员工工号查找上传记录', supervisorOnly: true },
-      { path: '/quality/work-order-trace', label: '工单追溯', desc: '按工单回溯检测链路' },
-      { path: '/quality/batch-trace', label: '批次追溯', desc: '按批次追溯质量结果' }
-    ]
   },
   {
     key: 'model',
@@ -338,9 +327,7 @@ const activeMenu = computed(() => {
   if (path === '/detection' && tab) {
     const legacyMap = {
       workspace: '/inspection/workbench',
-      history: '/inspection/history',
-      'work-order-trace': '/quality/work-order-trace',
-      'batch-trace': '/quality/batch-trace'
+      history: '/inspection/history'
     }
     return legacyMap[tab] || '/inspection/workbench'
   }

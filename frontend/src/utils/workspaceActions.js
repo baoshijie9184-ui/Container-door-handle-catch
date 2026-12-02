@@ -17,7 +17,7 @@ const keywords = {
   '/inspection/uploads/all': '图片上传记录 全部上传 按工号查询 上传历史 已上传图片 OSS 原图文件夹 上传批次 上传人',
   '/upload': '批量上传 上传图片 上传文件夹 图像采集 创建任务',
   '/inspection/workbench': '单图检测 开始检测 检测图片 阈值',
-  '/inspection/history': '看图 浏览图片 历史任务 检测结果 原图 标注',
+  '/inspection/history': '看图 浏览图片 历史任务 检测结果 原图 标注 工单号 批次号',
   '/quality/reports': '编写报告 质检报告 查看报告',
   '/employees': '查人 查员工 员工名册 查工号 人员目录',
   '/personal-profile': '个人信息 我的资料 修改姓名 修改联系方式 修改申请',
@@ -42,6 +42,17 @@ export function folderInferenceLocation(supervisor) {
   return supervisor
     ? { path: '/inspection/tasks/detection' }
     : { path: '/inspection/tasks', query: { inbox: '1', kind: 'detection' } }
+}
+
+export function detectionHistoryLocation(number) {
+  const keyword = typeof number === 'string' ? number.trim() : ''
+  return { path: '/inspection/history', query: keyword ? { keyword } : {} }
+}
+
+export function legacyTraceHistory(tab, query) {
+  if (tab !== 'work-order-trace' && tab !== 'batch-trace') return null
+  const number = tab === 'work-order-trace' ? query.workOrderNo : query.batchNo
+  return detectionHistoryLocation(typeof number === 'string' && number.trim() ? number : query.keyword)
 }
 
 export function inspectionActions(supervisor) {

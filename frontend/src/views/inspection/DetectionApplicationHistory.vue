@@ -68,7 +68,7 @@
             <span v-else>—</span>
           </template>
         </el-table-column>
-        <el-table-column label="正式派单与追溯" min-width="245">
+        <el-table-column label="关联任务与报告" min-width="245">
           <template #default="{row}">
             <div class="history-cell">
               <router-link v-if="row.taskAvailable && row.batchId"
@@ -76,7 +76,7 @@
               <code v-else-if="row.batchId">{{ row.batchId }}</code>
               <span v-else>—</span>
               <router-link v-if="row.workOrderNo"
-                :to="{ path:'/quality/work-order-trace', query:{ workOrderNo:row.workOrderNo } }">工单追溯</router-link>
+                :to="detectionHistoryLocation(row.workOrderNo)">{{ row.workOrderNo }}</router-link>
               <router-link v-if="row.taskAvailable && row.batchId"
                 :to="{ path:'/quality/reports', query:{ relatedTaskId:row.batchId } }">关联报告</router-link>
             </div>
@@ -92,6 +92,7 @@
 </template>
 
 <script setup>
+import { detectionHistoryLocation } from '@/utils/workspaceActions.js'
 import { watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppIcon from '../../components/AppIcon.vue'

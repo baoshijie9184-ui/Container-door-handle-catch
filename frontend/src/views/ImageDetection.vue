@@ -142,57 +142,6 @@
           <div v-if="historyTotal!==null" class="history-pagination"><el-pagination :current-page="historyPage" :page-size="historyPageSize" :total="historyTotal" :page-sizes="[10,20,50]" :disabled="historyLoading || !!historyError" layout="total, sizes, prev, pager, next, jumper" @current-change="onHistoryPageChange" @size-change="onHistorySizeChange" /></div>
         </el-card>
       </el-tab-pane>
-      <el-tab-pane lazy name="work-order-trace" label="工单追溯">
-        <el-card class="detection-card batch-trace-card" shadow="never">
-          <template #header>
-            <div class="card-title-row">
-              <span><AppIcon name="Tickets" :size="18" />工单追溯</span>
-              <el-button
-                v-if="workOrderTraceReport"
-                size="small"
-                type="primary"
-                plain
-                :disabled="workOrderTraceLoading || !!workOrderTraceError"
-                title="导出工单汇总与当前页明细（JSON）"
-                @click="downloadWorkOrderTraceReport"
-              >
-                <el-icon><Download /></el-icon>
-                导出汇总和当前页
-              </el-button>
-            </div>
-          </template>
-
-          <BusinessTraceQuery v-model="workOrderTraceNo" kind="work-order" :requested-no="workOrderTraceRequestedNo" :requested-page="workOrderTraceRequestedPage" :loading="workOrderTraceLoading" :report="workOrderTraceReport" :error="workOrderTraceError" :references="businessWorkOrderNos" :reference-loading="traceReferencesLoading" :reference-error="traceReferencesError" :scope-label="businessTraceScope" @query="loadWorkOrderTraceReport" @refresh="refreshWorkOrderTraceReport" @retry="retryWorkOrderTraceReport" @reference="loadBusinessWorkOrderTrace" @refresh-references="loadTraceReferences" />
-
-          <TraceReportOverview v-if="workOrderTraceReport" :report="workOrderTraceReport" kind="work-order" :page-sizes="tracePageSizes" :report-downloading="reportDownloading" :loading="workOrderTraceLoading" @open-trace="openTraceDialog" @download-task="downloadTaskQualityReport" @page-change="changeWorkOrderTracePage" @size-change="changeWorkOrderTraceSize" />
-        </el-card>
-      </el-tab-pane>
-
-      <el-tab-pane lazy name="batch-trace" label="批次追溯">
-        <el-card class="detection-card batch-trace-card" shadow="never">
-          <template #header>
-            <div class="card-title-row">
-              <span><AppIcon name="Collection" :size="18" />批次追溯</span>
-              <el-button
-                v-if="batchTraceReport"
-                size="small"
-                type="primary"
-                plain
-                :disabled="batchTraceLoading || !!batchTraceError"
-                title="导出批次汇总与当前页明细（JSON）"
-                @click="downloadBatchTraceReport"
-              >
-                <el-icon><Download /></el-icon>
-                导出汇总和当前页
-              </el-button>
-            </div>
-          </template>
-
-          <BusinessTraceQuery v-model="batchTraceNo" kind="batch" :requested-no="batchTraceRequestedNo" :requested-page="batchTraceRequestedPage" :loading="batchTraceLoading" :report="batchTraceReport" :error="batchTraceError" :references="businessBatchNos" :reference-loading="traceReferencesLoading" :reference-error="traceReferencesError" :scope-label="businessTraceScope" @query="loadBatchTraceReport" @refresh="refreshBatchTraceReport" @retry="retryBatchTraceReport" @reference="loadBusinessBatchTrace" @refresh-references="loadTraceReferences" />
-
-          <TraceReportOverview v-if="batchTraceReport" :report="batchTraceReport" kind="batch" :page-sizes="tracePageSizes" :report-downloading="reportDownloading" :loading="batchTraceLoading" @open-trace="openTraceDialog" @download-task="downloadTaskQualityReport" @page-change="changeBatchTracePage" @size-change="changeBatchTraceSize" />
-        </el-card>
-      </el-tab-pane>
     </el-tabs>
     </template>
     <el-dialog v-if="boardRequest && openingBoardDialog" :model-value="true" append-to-body title="读取任务" width="min(420px, 95vw)" @update:model-value="emit('dismiss')">
@@ -393,8 +342,6 @@ import ModelMaintenanceSummary from '@/components/ModelMaintenanceSummary.vue'
 import QualityAssigneePicker from '@/components/QualityAssigneePicker.vue'
 import QualityTaskContext from '@/components/QualityTaskContext.vue'
 import EvidenceComparison from '@/components/EvidenceComparison.vue'
-import TraceReportOverview from '@/components/TraceReportOverview.vue'
-import BusinessTraceQuery from '@/components/BusinessTraceQuery.vue'
 import DetectionHistoryCard from '@/components/DetectionHistoryCard.vue'
 import { useUserStore } from '../stores/user'
 import { beijingDateTime as formatBusinessTime } from '../utils/beijingTime'
@@ -403,7 +350,7 @@ import { folderInferenceLocation } from '../utils/workspaceActions'
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Download, Refresh, VideoPlay } from '@element-plus/icons-vue'
+import { VideoPlay } from '@element-plus/icons-vue'
 import { fetchDetectionTaskTrace } from '../api/detection'
 import DetectionCallFields from '@/components/DetectionCallFields.vue'
 import { previewSingleImage } from '../services/singleImagePreview'
@@ -422,7 +369,6 @@ import {
 } from '../utils/qualityWorkflow'
 import { formatEvidenceConfidence } from '../utils/qualityRecords'
 import { useQualityTaskActions } from '../composables/useQualityTaskActions'
-import { useTraceReports } from '../composables/useTraceReports'
 import { useDetectionHistory } from '../composables/useDetectionHistory'
 import { useQualityReportDownloads } from '../composables/useQualityReportDownloads'
 import CollectionEmptyState from '../components/CollectionEmptyState.vue'
@@ -443,48 +389,12 @@ const singleMode = ref('compare')
 const comparisonBusy = ref(false)
 const comparisonScope = computed(() => JSON.stringify([userStore.identity?.userId, userStore.username, userStore.role, userStore.isAuthenticated]))
 watch(comparisonScope, () => { comparisonBusy.value=false })
-const businessTraceScope = computed(() => userStore.role === 'SUPERVISOR' ? '企业业务范围' : userStore.role === 'INSPECTOR' ? '本人及分派任务' : '当前账号有权查看的业务范围')
 const taskStore = useTaskStore()
 const pollingStore = usePollingStore()
 const {
   removeTask, saveTaskList
 } = taskStore
 const { restoreFromSession, fetchTaskResults } = pollingStore
-const {
-  workOrderTraceNo,
-  workOrderTraceLoading,
-  workOrderTraceReport,
-  workOrderTraceError,
-  batchTraceNo,
-  batchTraceLoading,
-  batchTraceReport,
-  batchTraceError,
-  businessWorkOrderNos,
-  businessBatchNos,
-  traceReferencesLoading,
-  traceReferencesError,
-  loadTraceReferences,
-  ensureDefaultWorkOrderNo,
-  ensureDefaultBatchNo,
-  loadWorkOrderTraceReport,
-  loadBatchTraceReport,
-  refreshWorkOrderTraceReport,
-  workOrderTraceRequestedNo,
-  workOrderTraceRequestedPage,
-  retryWorkOrderTraceReport,
-  changeWorkOrderTracePage,
-  changeWorkOrderTraceSize,
-  refreshBatchTraceReport,
-  batchTraceRequestedNo,
-  batchTraceRequestedPage,
-  retryBatchTraceReport,
-  changeBatchTracePage,
-  changeBatchTraceSize,
-  tracePageSizes,
-  loadBusinessWorkOrderTrace,
-  loadBusinessBatchTrace,
-  forgetTasks:forgetTraceTasks
-} = useTraceReports({ getAccountScope: () => [userStore.identity?.userId || userStore.username || '', userStore.role, userStore.isAuthenticated] })
 const {
   historySearchKeyword,
   historyFilterCollector,
@@ -534,16 +444,7 @@ async function clearHistoryTaskCache(taskId) {
     if (detectionPageActive && !['cancel','close'].includes(error)) ElMessage.error('本机缓存清理未完成，请重新核对')
   } finally { historyCacheBusy.value = false }
 }
-const {
-  reportDownloading,
-  downloadTaskQualityReport,
-  downloadBatchTraceReport,
-  downloadWorkOrderTraceReport
-} = useQualityReportDownloads({
-  batchTraceNo,
-  batchTraceReport,
-  workOrderTraceNo,
-  workOrderTraceReport,
+const { reportDownloading, downloadTaskQualityReport } = useQualityReportDownloads({
   getAccountScope: () => [userStore.identity?.userId || userStore.username || '', userStore.role, userStore.isAuthenticated]
 })
 
@@ -573,36 +474,25 @@ watch(() => JSON.stringify([userStore.identity?.userId || userStore.username || 
 const router = useRouter()
 const activeTab = ref(route.query.keyword ? 'history' : route.meta.detectionTab || 'workspace')
 const workspacePresentation = computed(() => detectionPresentation[activeTab.value] || detectionPresentation.workspace)
-const validTabs = ['workspace', 'history', 'work-order-trace', 'batch-trace']
+const validTabs = ['workspace', 'history']
 const tabRouteMap = {
   workspace: '/inspection/workbench',
-  history: '/inspection/history',
-  'work-order-trace': '/quality/work-order-trace',
-  'batch-trace': '/quality/batch-trace'
+  history: '/inspection/history'
 }
 const form = reactive({
 
   imageFile: null
 })
 
-const handleTabChange = async (tabName, { fromRoute = false } = {}) => {
-  const startingRoute = route.fullPath
+const handleTabChange = (tabName, { fromRoute = false } = {}) => {
   if (tabName === 'history' && !historyLoaded.value && !historyLoading.value) fetchHistoryWithFilters(1)
-  if (tabName === 'work-order-trace' && !workOrderTraceReport.value && !workOrderTraceLoading.value) {
-    if (await ensureDefaultWorkOrderNo()) await loadWorkOrderTraceReport()
-  }
-  if (tabName === 'batch-trace' && !batchTraceReport.value && !batchTraceLoading.value) {
-    if (await ensureDefaultBatchNo()) await loadBatchTraceReport()
-  }
   const targetPath = tabRouteMap[tabName]
-  if (!fromRoute && targetPath && route.path !== targetPath && route.fullPath === startingRoute) {
+  if (!fromRoute && targetPath && route.path !== targetPath) {
     const { tab, ...query } = route.query
     if (tabName !== 'history') {
       delete query.keyword
       delete query.completedResults
     }
-    if (tabName !== 'work-order-trace') delete query.workOrderNo
-    if (tabName !== 'batch-trace') delete query.batchNo
     router.replace({ path: targetPath, query })
   }
 }
@@ -617,18 +507,6 @@ const syncTabFromRoute = async () => {
   if (!validTabs.includes(routeTab)) return
   const changed = activeTab.value !== routeTab
   activeTab.value = routeTab
-  if (routeTab === 'work-order-trace' && text(route.query.workOrderNo)) {
-    const requested = text(route.query.workOrderNo)
-    workOrderTraceNo.value = requested
-    if (workOrderTraceReport.value?.workOrderNo !== requested) await loadWorkOrderTraceReport()
-    return
-  }
-  if (routeTab === 'batch-trace' && text(route.query.batchNo)) {
-    const requested = text(route.query.batchNo)
-    batchTraceNo.value = requested
-    if (batchTraceReport.value?.batchNo !== requested) await loadBatchTraceReport()
-    return
-  }
   if (routeTab === 'history') {
     const historyRead = readHistoryFromRoute(routeKeyword, completedResults)
     if (historyRead) {
@@ -636,11 +514,11 @@ const syncTabFromRoute = async () => {
       return
     }
   }
-  if (changed) await handleTabChange(routeTab, { fromRoute:true })
+  if (changed) handleTabChange(routeTab, { fromRoute:true })
 }
 
 watch(
-  () => [route.path, route.query.tab, route.query.workOrderNo, route.query.batchNo, route.query.keyword, route.query.completedResults],
+  () => [route.path, route.query.tab, route.query.keyword, route.query.completedResults],
   syncTabFromRoute
 )
 
@@ -879,10 +757,6 @@ onMounted(async () => {
   if (validTabs.includes(routeTab)) {
     activeTab.value = routeTab
   }
-  const queryWorkOrderNo = typeof route.query.workOrderNo === 'string' ? route.query.workOrderNo.trim() : ''
-  const queryBatchNo = typeof route.query.batchNo === 'string' ? route.query.batchNo.trim() : ''
-  if (queryWorkOrderNo && activeTab.value === 'work-order-trace') workOrderTraceNo.value = queryWorkOrderNo
-  if (queryBatchNo && activeTab.value === 'batch-trace') batchTraceNo.value = queryBatchNo
   if (typeof route.query.keyword === 'string' && route.query.keyword.trim()) {
     activeTab.value = 'history'
   }
@@ -909,17 +783,6 @@ onMounted(async () => {
     }
   }
 
-  if (route.fullPath === initialNavigation && queryWorkOrderNo && activeTab.value === 'work-order-trace') {
-    activeTab.value = 'work-order-trace'
-    workOrderTraceNo.value = String(queryWorkOrderNo)
-    if (workOrderTraceReport.value?.workOrderNo !== queryWorkOrderNo) await loadWorkOrderTraceReport()
-  }
-
-  if (route.fullPath === initialNavigation && queryBatchNo && activeTab.value === 'batch-trace') {
-    activeTab.value = 'batch-trace'
-    batchTraceNo.value = String(queryBatchNo)
-    if (batchTraceReport.value?.batchNo !== queryBatchNo) await loadBatchTraceReport()
-  }
 })
 
 onBeforeUnmount(() => {
@@ -938,8 +801,6 @@ async function refreshCollaborationView(){
   if(props.boardRequest)return true
   let updated=true
   if(activeTab.value==='history'){await refreshHistory();updated=!historyError.value}
-  else if(activeTab.value==='work-order-trace'&&workOrderTraceReport.value)await refreshWorkOrderTraceReport()
-  else if(activeTab.value==='batch-trace'&&batchTraceReport.value)await refreshBatchTraceReport()
   collaborationChanged.value=updated===false
   return updated
 }
@@ -949,17 +810,13 @@ function discardInaccessibleTasks({requestedIds,missingIds,isCurrent}) {
   const ids=[...new Set(missingIds.filter(id=>requested.has(id)))].slice(0,100)
   if(!ids.length||!accountSession.current(account)||!isCurrent())return
   pollingStore.invalidateTaskReads()
-  for(const forget of [forgetHistoryTasks,forgetTraceTasks]){
-    if(!isCurrent()||!accountSession.current(account))return
-    forget(ids)
-  }
+  if(!isCurrent()||!accountSession.current(account))return
+  forgetHistoryTasks(ids)
   if(isCurrent()&&accountSession.current(account))taskStore.forgetTaskAccess(ids,account)
 }
 const { latest:taskChanges } = useLatestChanges(computed(() => {
-  if(props.boardRequest)return []
-  const rows=activeTab.value==='history'?historyRecords.value
-    :activeTab.value==='work-order-trace'?(workOrderTraceReport.value?.records||[])
-      :activeTab.value==='batch-trace'?(batchTraceReport.value?.records||[]):[]
+  if(props.boardRequest || activeTab.value!=='history')return []
+  const rows=historyRecords.value
   return rows.map(task=>({taskId:task.taskId,version:task.version}))
 }), 'DETECTION_TASK', 'DETECTION', 'taskId', {onInaccessible:discardInaccessibleTasks})
 const collaborationOpenedTask = computed(() => {
@@ -1307,33 +1164,6 @@ async function validateCollaborationAccess(){
   color: #172033;
 }
 
-.batch-trace-card {
-  overflow: hidden;
-}
-
-.batch-trace-search {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 12px;
-  margin-bottom: 10px;
-}
-
-.trace-sample-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 18px;
-  color: #64748b;
-  font-size: 13px;
-}
-
-.trace-examples { margin:12px 0 20px; color:var(--app-text-secondary); font-size:12px; line-height:1.85; }
-.trace-examples summary { width:fit-content; cursor:pointer; }
-.trace-examples p { margin:9px 0; max-width:75ch; }
-.trace-examples summary:focus-visible { outline:2px solid var(--app-primary); outline-offset:4px; border-radius:3px; }
-.batch-trace-card .card-title-row > span:first-child { display:inline-flex; align-items:center; gap:8px; }
-.batch-trace-card .card-title-row > span:first-child .el-icon { color:var(--app-primary); }
 @media (max-width: 1080px) {
   .workspace-grid,
   .input-grid,
@@ -1344,11 +1174,6 @@ async function validateCollaborationAccess(){
   .single-detection-result { padding:20px 0 0; border-left:0; border-top:1px solid var(--app-border); }
 }
 
-@media (max-width: 720px) {
-  .batch-trace-search {
-    grid-template-columns: 1fr;
-  }
-}
 
 .detection-input-note { margin:0 0 14px; color:var(--app-text-secondary); font-size:12px; line-height:1.8; overflow-wrap:anywhere; }
 .detection-input-note.is-warning { padding:9px 11px; border-radius:8px; color:var(--app-warning); background:var(--app-warning-soft); }

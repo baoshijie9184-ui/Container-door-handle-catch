@@ -1,6 +1,6 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
 import {systemPageTitle} from '../utils/systemBrand'
-import { productionDispatch } from '../utils/workspaceActions.js'
+import { legacyTraceHistory, productionDispatch } from '../utils/workspaceActions.js'
 import { useUserStore } from '../stores/user'
 import { recordNavigationFailure, clearNavigationFailure } from '../utils/navigationFeedback'
 
@@ -115,14 +115,12 @@ const routes = [
       {
         path: 'quality/work-order-trace',
         name: 'workOrderTrace',
-        component: () => import('../views/ImageDetection.vue'),
-        meta: { title: '工单追溯', requiresAuth: true, detectionTab: 'work-order-trace' }
+        redirect: to => legacyTraceHistory('work-order-trace', to.query)
       },
       {
         path: 'quality/batch-trace',
         name: 'batchTrace',
-        component: () => import('../views/ImageDetection.vue'),
-        meta: { title: '批次追溯', requiresAuth: true, detectionTab: 'batch-trace' }
+        redirect: to => legacyTraceHistory('batch-trace', to.query)
       },
       {
         path: 'devices',
@@ -284,9 +282,7 @@ const router = createRouter({
 
 const detectionTabTitles = {
   workspace: '单图检测与对比',
-  history: '检测记录',
-  'work-order-trace': '工单追溯',
-  'batch-trace': '批次追溯'
+  history: '检测记录'
 }
 
 // 页面加载进度条
@@ -335,6 +331,11 @@ router.beforeEach(async (to, from, next) => {
   const supervisor = ['SUPERVISOR','ADMIN'].includes(userStore.role)
   document.title = systemPageTitle(detectionTitle || (!supervisor && to.meta.employeeTitle) || to.meta.title)
   const tab = to.query.tab || to.meta.detectionTab
+  const history = to.meta.detectionTab && legacyTraceHistory(tab, to.query)
+  if (history) {
+    next({ ...history, replace: true })
+    return
+  }
   if (to.name === 'legacyQualityQueue' || (to.path === '/detection' && tab === 'quality')) {
     const query = supervisor ? {} : { inbox: '1', kind: 'verification' }
     if (typeof to.query.keyword === 'string') query.keyword = to.query.keyword

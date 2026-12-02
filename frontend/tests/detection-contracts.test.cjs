@@ -64,9 +64,7 @@ test('tests\\single-image-preview-contract.test.cjs', () => {
   const pages = [
     ['src', 'views', 'ImageDetection.vue'],
     ['src', 'views', 'inspection', 'InspectionWorkbench.vue'],
-    ['src', 'views', 'inspection', 'InspectionHistory.vue'],
-    ['src', 'views', 'quality', 'WorkOrderTrace.vue'],
-    ['src', 'views', 'quality', 'BatchTrace.vue']
+    ['src', 'views', 'inspection', 'InspectionHistory.vue']
   ]
 
   for (const pagePath of pages) {

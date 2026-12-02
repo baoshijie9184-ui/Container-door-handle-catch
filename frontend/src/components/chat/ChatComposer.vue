@@ -206,7 +206,7 @@ const quickChips = [
   { label: '业务地图', text: '显示系统业务地图和功能入口', icon: 'Collection' },
   { label: '缺陷统计', text: '查询最近检测任务的缺陷数量', icon: 'DataAnalysis' },
   { label: '质检记录', text: '查询我有权限查看的质检记录', icon: 'DocumentChecked' },
-  { label: '批次追溯', text: '批次追溯在哪个页面操作', icon: 'DocumentCopy' },
+  { label: '按编号查记录', text: '怎么按工单号或批次号查检测记录', icon: 'DocumentCopy' },
   { label: '模型列表', text: '查询我有权限查看的模型列表', icon: 'Tickets' },
   { label: '工作统计', text: '查询本周工作统计', icon: 'DataAnalysis' },
   { label: '执行轨迹', text: '如何查看 AgentScope 调用轨迹', icon: 'Connection' },

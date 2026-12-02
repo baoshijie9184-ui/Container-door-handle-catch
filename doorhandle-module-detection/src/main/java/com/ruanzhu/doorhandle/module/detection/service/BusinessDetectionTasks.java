@@ -64,6 +64,24 @@ public final class BusinessDetectionTasks {
         return uploadLineage(uploadAlias, folderAlias, unambiguous);
     }
 
+    /** History filters the outer task by account before including a formal run linked to this batch. */
+    public static String formalTaskForBatchNumber(String folderAlias) {
+        requireQualifiedAlias(folderAlias);
+        return """
+            %1$stask_type='OSS_FOLDER' AND %1$sstatus<>'CANCELLED' AND EXISTS (
+              SELECT 1 FROM detection_work_unit fw
+              JOIN detection_task o ON o.task_type IN ('BATCH','BATCH_DIRECT') AND o.status<>'CANCELLED'
+              WHERE fw.work_unit_id=%1$stask_id COLLATE utf8mb4_0900_ai_ci
+                AND fw.strategy='OSS_FOLDER' AND COALESCE(fw.assignee_user_id,'')<>''
+                AND (o.batch_no={0} OR EXISTS (SELECT 1 FROM runtime_state original
+                    WHERE original.namespace='ORIGINAL_BATCH_REFERENCE' AND original.owner_id=o.id
+                      AND original.scope_key='SOURCE' AND BINARY (original.payload_json->>'$.batchNo')=BINARY {0}))
+                AND (%2$s)
+              GROUP BY fw.work_unit_id HAVING COUNT(DISTINCT o.id)=1
+            )
+            """.formatted(folderAlias, traceUploadLineage("o.", folderAlias));
+    }
+
     private static String uploadLineage(String uploadAlias, String folderAlias, String legacyConstraint) {
         return """
             EXISTS (SELECT 1 FROM detection_work_unit a WHERE a.batch_id=fw.work_unit_id

@@ -35,10 +35,11 @@ class DetectionTaskCompletedResultsTest {
                 assertThat(wrapper.getSqlSegment())
                         .contains("detection_task.task_type <> 'SINGLE'", "f.status IN ('COMPLETED','PARTIAL_FAILED')",
                                 "a.source_batch_id=detection_task.task_id", "detection_task.created_by =", "f.created_by =",
-                                "collector LIKE", "region LIKE")
+                                "collector LIKE", "region LIKE", "original.owner_id=o.id",
+                                "a.source_batch_id=o.task_id", "other_upload.id<>o.id", "COUNT(DISTINCT o.id)=1")
                         .doesNotContain(":scopeUsername", "inspector-owned");
                 assertThat(wrapper.getParamNameValuePairs().values())
-                        .contains("inspector-owned", "COMPLETED", "PARTIAL_FAILED", "%batch%", "%collector%", "%region%");
+                        .contains("inspector-owned", "COMPLETED", "PARTIAL_FAILED", "%batch%", "batch", "%collector%", "%region%");
                 page.setTotal(7);
                 return page;
             });

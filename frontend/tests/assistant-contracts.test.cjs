@@ -168,7 +168,6 @@ test('tests\\chat-voice-input-contract.test.cjs', () => {
 
 test('tests\\business-trace-presets-contract.test.cjs', () => {
   const presetSource = readFrontendFile('src', 'config', 'businessTracePresets.js')
-  const traceComposableSource = readFrontendFile('src', 'composables', 'useTraceReports.js')
   const businessSeedEmptyHintSource = readFrontendFile('src', 'components', 'BusinessSeedEmptyHint.vue')
   const dbReadmeSource = readProjectFile('doorhandle-module-app', 'src', 'main', 'resources', 'db', 'README.md')
   const userGuideSource = readProjectFile('docs', 'system-user-guide.md')
@@ -181,8 +180,6 @@ test('tests\\business-trace-presets-contract.test.cjs', () => {
   ]
   const normalizedPages = [
     readFrontendFile('src', 'views', 'ImageDetection.vue'),
-    readFrontendFile('src', 'views', 'quality', 'WorkOrderTrace.vue'),
-    readFrontendFile('src', 'views', 'quality', 'BatchTrace.vue'),
     readFrontendFile('src', 'views', 'inspection', 'InspectionHistory.vue'),
     readFrontendFile('src', 'views', 'inspection', 'InspectionWorkbench.vue')
   ]
@@ -194,9 +191,6 @@ test('tests\\business-trace-presets-contract.test.cjs', () => {
   assert.match(presetSource, /Object\.freeze\(\[\]\)/)
   assert.doesNotMatch(presetSource, /DEMO|demo|示例|演示/)
 
-  assert.match(traceComposableSource, /businessWorkOrderNos/)
-  assert.match(traceComposableSource, /businessBatchNos/)
-  assert.doesNotMatch(traceComposableSource, /demoWorkOrderNos|demoBatchNos|loadDemoWorkOrderTrace|loadDemoBatchTrace/)
 
   for (const source of normalizedPages) {
     assert.doesNotMatch(source, /demoWorkOrderNos|demoBatchNos|useDemoWorkOrder|useDemoBatch/)
