@@ -57,7 +57,7 @@
 <script setup>
 import { computed } from 'vue'
 import { assignedTrace } from '@/utils/taskBoardNavigation'
-import { canReview } from '@/utils/taskBoardStages'
+import { canReview, ownsQualityWork } from '@/utils/taskBoardStages'
 
 const props = defineProps({
   row: { type: Object, required: true },
@@ -74,8 +74,7 @@ const props = defineProps({
   busy: Boolean
 })
 const emit = defineEmits(['start', 'assign', 'dispatch', 'recheck', 'approval'])
-const canOperateQuality = computed(() => props.supervisor || (props.row.qualityMine == null
-  ? Boolean(props.username && props.row.qualityAssignee === props.username) : Boolean(Number(props.row.qualityMine))))
+const canOperateQuality = computed(() => props.supervisor || ownsQualityWork(props.row, props.username))
 </script>
 
 <style scoped>

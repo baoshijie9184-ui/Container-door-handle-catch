@@ -1,10 +1,21 @@
 <template>
   <section class="collaboration-todos app-panel" aria-labelledby="collaboration-todos-title">
     <header>
-      <h2 id="collaboration-todos-title">{{ supervisor ? '协同审批待办' : '我的协同进展' }}</h2>
+      <h2 id="collaboration-todos-title">{{ supervisor ? '协同审批待办' : '等待主管审批' }}</h2>
       <el-button text type="primary" :loading="loading" @click="refresh">刷新待办</el-button>
     </header>
-    <div class="collaboration-todo-columns">
+    <div v-if="!supervisor" class="employee-submissions">
+      <details v-for="group in groups" :key="group.key">
+        <summary><AppIcon :name="group.icon" :size="17" /><strong>{{ group.label }}</strong><span>{{ group.error ? '读取失败' : group.total === null ? '读取中' : group.total.toLocaleString('zh-CN')+' 笔' }}</span><AppIcon name="ArrowDown" :size="14" /></summary>
+        <p v-if="group.error" role="status">{{ group.error }}</p>
+        <p v-else-if="group.total === 0">暂无待审批记录。</p>
+        <ul v-else-if="group.items.length">
+          <li v-for="row in group.items" :key="row.id"><router-link :to="row.to"><strong>{{ row.title }}</strong><small>{{ row.description }}</small></router-link></li>
+        </ul>
+        <router-link class="submission-all" :to="group.to">{{ group.link }}<AppIcon name="ArrowRight" :size="13" /></router-link>
+      </details>
+    </div>
+    <div v-else class="collaboration-todo-columns">
       <section v-for="group in groups" :key="group.key">
         <h3><AppIcon :name="group.icon" :size="17" />{{ group.label }}<span v-if="!group.error && group.total !== null">共 {{ group.total }} 条</span></h3>
         <p v-if="group.error" role="status">{{ group.error }}</p>
@@ -75,7 +86,7 @@ async function refresh() {
       const { items, total } = readPreview(response, 'items')
       if (read.current(token)) quota.value = {
         total, error: '', items: items.map(row => ({
-          id: row.id, title: row.modelId, description: '申请追加 ' + row.requestedTokens + ' token',
+          id: row.id, title: row.modelId, description: '申请追加 ' + (knownCount(row.requestedTokens)?.toLocaleString('zh-CN') ?? '—') + ' token',
           to: { path: '/agent/model-quotas', query: { ...quotaFilter, applicationId: row.id } }
         }))
       }
@@ -87,14 +98,27 @@ async function refresh() {
 useResourceChanges({ domains: ['QUALITY_REPORT', 'LLM_QUOTA_APPLICATION', 'MODEL_BUDGET'], refresh })
 onMounted(refresh)
 const groups = computed(() => [{
-  key: 'report', icon: 'DocumentChecked', label: supervisor.value ? '待审报告' : '待主管审批的报告', ...reports.value,
+  key: 'report', icon: 'DocumentChecked', label: supervisor.value ? '待审报告' : '已提交的报告', ...reports.value,
   to: { path: '/quality/reports', query: reportQuery.value }, link: '查看待审批报告', allLabel: '查看全部待审批报告'
 }, {
-  key: 'quota', icon: 'Cpu', label: supervisor.value ? '待审额度申请' : '待主管审批的额度申请', ...quota.value,
+  key: 'quota', icon: 'Cpu', label: supervisor.value ? '待审额度申请' : '模型额度申请', ...quota.value,
   to: { path: '/agent/model-quotas', query: quotaQuery.value }, link: '查看待审批申请', allLabel: '查看全部待审批申请'
 }])
 </script>
-<style scoped>.collaboration-todos{padding:18px 20px;margin:16px 0}.collaboration-todos>header{display:flex;justify-content:space-between;align-items:center;gap:14px}.collaboration-todos h2{font-size:21.5px;font-weight:650;margin:0;color:var(--app-text)}.collaboration-todos p{font-size:16.5px;color:var(--app-text-secondary);line-height:1.55}.collaboration-todo-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:14px}
+<style scoped>
+.employee-submissions {margin-top:7px}
+.employee-submissions details + details {border-top:1px solid var(--app-border)}
+.employee-submissions summary {display:flex;align-items:center;gap:9px;min-height:46px;cursor:pointer;font-size:15px}
+.employee-submissions summary::-webkit-details-marker {display:none}
+.employee-submissions summary .el-icon:first-child {color:var(--app-primary)}
+.employee-submissions summary span {margin-left:auto;font-variant-numeric:tabular-nums;color:var(--app-text-secondary)}
+.employee-submissions details[open] summary .el-icon:last-child {transform:rotate(180deg)}
+.employee-submissions ul {display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.employee-submissions li a {display:block;color:var(--app-text);font-size:14px;text-decoration:none}
+.employee-submissions li small {display:block;color:var(--app-text-secondary)}
+.employee-submissions .submission-all {display:inline-flex;align-items:center;gap:4px;margin:9px 0;color:var(--app-primary-active);font-size:14px}
+.employee-submissions summary:focus-visible {outline:2px solid var(--app-primary)}
+.collaboration-todos{padding:18px 20px;margin:16px 0}.collaboration-todos>header{display:flex;justify-content:space-between;align-items:center;gap:14px}.collaboration-todos h2{font-size:21.5px;font-weight:650;margin:0;color:var(--app-text)}.collaboration-todos p{font-size:16.5px;color:var(--app-text-secondary);line-height:1.55}.collaboration-todo-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:14px}
 .collaboration-todo-columns>section{min-width:0;padding:14px 16px;background:var(--app-surface-muted);border-radius:10px}
 .collaboration-todo-columns h3>.el-icon{color:var(--app-primary)}
 .collaboration-todo-columns h3+p{margin-top:8px}.collaboration-todo-columns h3{display:flex;align-items:center;gap:7px;font-size:19px;font-weight:600;margin:0 0 8px}.collaboration-todo-columns h3 span{font-size:16.5px;color:var(--app-text-secondary);font-weight:500;margin-left:auto}.collaboration-todo-columns ul{list-style:none;padding:0 4px 0 0;margin:0;max-height:310px;overflow-y:auto}.collaboration-todo-columns li{border-top:1px solid var(--app-border)}.collaboration-todo-columns li a{display:grid;grid-template-columns:1fr auto;gap:4px 8px;padding:10px 0;color:var(--app-text);text-decoration:none}.collaboration-todo-columns li strong{font-size:18px;font-weight:550;line-height:1.45}.collaboration-todo-columns li small{grid-row:2;font-size:16px;color:var(--app-text-secondary);line-height:1.45}.collaboration-todo-columns li .el-icon{grid-column:2;grid-row:1/3;align-self:center;color:var(--app-primary)}.collaboration-todo-all{display:inline-flex;margin-top:10px;color:var(--app-primary);font-size:16.5px;font-weight:550}.collaboration-todos a:focus-visible{outline:2px solid var(--app-primary);outline-offset:3px}@media(max-width:650px){.collaboration-todo-columns{grid-template-columns:1fr;gap:10px}.collaboration-todos{padding:14px 16px}}</style>

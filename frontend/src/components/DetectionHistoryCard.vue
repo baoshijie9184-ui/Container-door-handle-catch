@@ -8,7 +8,10 @@
     <NoDetectionSummary v-if="task.result" :result="task.result" />
     <p class="history-card-time"><AppIcon name="Clock" :size="14" />{{ task.finishedAt ? '检测结束' : '任务创建' }} {{ time(task.finishedAt || task.createdAt) }}</p>
     <ResourceMutationSummary v-if="showHistory" :latest="latestChange" :revision="task.version" resource-type="DETECTION_TASK" :resource-id="task.taskId" domain="DETECTION" />
-    <dl class="history-capture-fields"><div><dt>工单 / 批次</dt><dd><router-link v-if="task.workOrderNo" :to="detectionHistoryLocation(task.workOrderNo)">{{ task.workOrderNo }}</router-link><span v-else>工单未记录</span><router-link v-if="task.batchNo" :to="detectionHistoryLocation(task.batchNo)">{{ task.batchNo }}</router-link><span v-else>批次未记录</span></dd></div><div><dt>采集人员 / 区域</dt><dd>{{ task.captureInfo?.collector || '人员未记录' }}<span>{{ task.captureInfo?.region || '区域未记录' }}</span></dd></div><div><dt>采集设备</dt><dd>{{ task.captureInfo?.deviceName || '未记录' }}</dd></div><div><dt>采集日期</dt><dd>{{ task.captureInfo?.captureDate || '未记录' }}</dd></div></dl>
+    <component :is="compact ? 'details' : 'div'" class="capture-disclosure" :class="{compact}">
+      <summary v-if="compact">工单与采集信息<span v-if="task.batchNo"> · {{ task.batchNo }}</span></summary>
+      <dl class="history-capture-fields"><div><dt>工单 / 批次</dt><dd><router-link v-if="task.workOrderNo" :to="detectionHistoryLocation(task.workOrderNo)">{{ task.workOrderNo }}</router-link><span v-else>工单未记录</span><router-link v-if="task.batchNo" :to="detectionHistoryLocation(task.batchNo)">{{ task.batchNo }}</router-link><span v-else>批次未记录</span></dd></div><div><dt>采集人员 / 区域</dt><dd>{{ captureValue(task.captureInfo?.collector, '人员未记录') }}<span>{{ captureValue(task.captureInfo?.region, '区域未记录') }}</span></dd></div><div><dt>采集设备</dt><dd>{{ captureValue(task.captureInfo?.deviceName, '未记录') }}</dd></div><div><dt>采集日期</dt><dd>{{ captureValue(task.captureInfo?.captureDate, '未记录') }}</dd></div></dl>
+    </component>
     <p v-if="task.errorMessage" class="history-task-error" :data-failed="statusCode==='FAILED'"><AppIcon name="Warning" :size="15" /><span>任务记录的异常说明：{{ task.errorMessage }}</span></p>
     <div v-if="task.resultReadError" class="history-result-read-error" role="status"><AppIcon name="Warning" :size="16" /><div><strong>结果详情读取未完成</strong><p>{{ task.resultReadError }}；上方保留本次列表已返回的统计与检测状态。</p><el-button size="small" :disabled="refreshing" @click="$emit('refresh')"><AppIcon name="Refresh" :size="14" />重新读取列表与结果</el-button></div></div>
     <div v-if="classCounts.length" class="history-class-counts"><span v-for="item in classCounts" :key="item.key">{{ item.label }}<template v-if="item.action"> · {{ item.action }}</template><strong>{{ item.count.toLocaleString('zh-CN') }}</strong></span></div>
@@ -35,7 +38,7 @@ import { maintenanceFor } from '@/utils/modelMaintenance'
 import { QUALITY_READY_STATUSES } from '@/utils/qualityWorkflow'
 import { CATEGORY_LABELS } from '@/stores/taskStore'
 import { useUserStore } from '@/stores/user'
-const props = defineProps({ task:{type:Object,required:true}, cached:Boolean, refreshing:Boolean, cacheBusy:Boolean, showHistory:Boolean, latestChange:Object })
+const props = defineProps({compact:Boolean, task:{type:Object,required:true}, cached:Boolean, refreshing:Boolean, cacheBusy:Boolean, showHistory:Boolean, latestChange:Object })
 defineEmits(['trace','browse-images','refresh','remove-cache'])
 const userStore = useUserStore()
 const recordTitle = computed(() => recordFolderLabel(props.task))
@@ -53,9 +56,19 @@ const classCounts = computed(() => {
   const counts=props.task.result?.statistics?.classCounts
   return counts&&typeof counts==='object'&&!Array.isArray(counts)?Object.entries(counts).flatMap(([key,value])=>{const count=knownCount(value);return count!==null&&count>0?[{key,label:CATEGORY_LABELS[key] || key,count,action:maintenanceFor(props.task.result?.modelMaintenance,key)?.action}]:[]}):[]
 })
+function captureValue(value, fallback) {
+  const text = String(value ?? '').trim()
+  return !text || /^unknown(?:[-_](?:collector|date|device|region))?$/i.test(text) ? fallback : text
+}
 </script>
 
 <style scoped>
+.capture-disclosure.compact { margin:8px 0 12px; border-block:1px solid var(--app-border); }
+.capture-disclosure summary { padding:8px 0; cursor:pointer; color:var(--app-text-secondary); font-size:14px; }
+.capture-disclosure summary span { font-variant-numeric:tabular-nums; }
+.capture-disclosure.compact dl { margin:6px 0 10px; }
+.capture-disclosure summary:focus-visible { outline:2px solid var(--app-primary); }
+
 .detection-history-card { min-width:0; padding:20px; border:1px solid var(--app-border); border-radius:12px; background:white; color:var(--app-text); }
 .history-card-heading { display:flex; align-items:flex-start; gap:11px; }
 .history-card-symbol { display:grid; place-items:center; width:36px; height:36px; flex:0 0 36px; border-radius:9px; background:var(--app-primary-soft); color:var(--app-primary); }

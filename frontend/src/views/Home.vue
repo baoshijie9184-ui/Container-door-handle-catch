@@ -2,25 +2,26 @@
   <div class="home-page">
     <header class="dashboard-hero">
       <div>
-        <h1>{{ isSupervisor ? '企业质量工作台' : '我的检测工作台' }}</h1>
+        <h1>{{ isSupervisor ? '企业质量工作台' : employeeTitle }}</h1>
       </div>
       <nav v-if="isSupervisor" class="shared-directories" aria-label="公共资料">
         <router-link to="/employees"><AppIcon name="User" :size="17" />人员目录</router-link>
         <router-link to="/devices"><AppIcon name="Monitor" :size="17" />设备目录</router-link>
         <router-link to="/models"><AppIcon name="Cpu" :size="17" />检测模型</router-link>
       </nav>
+      <div v-else class="employee-heading-actions">
+        <router-link class="employee-profile" to="/personal-profile"><AppIcon name="User" :size="16" />{{ userStore.identity?.employeeName || '个人信息' }}<span v-if="userStore.identity?.employeeNumber">{{ userStore.identity.employeeNumber }}</span></router-link>
+        <router-link v-if="canUpload" class="employee-upload" to="/upload"><AppIcon name="Upload" :size="17" />上传图片文件夹</router-link>
+      </div>
     </header>
-    <section class="action-deck" aria-label="工作台快捷入口">
-      <button v-if="isSupervisor" type="button" class="focus-action" :disabled="pageLoading" @click="focusApplications">
+    <EmployeeWorkdesk v-if="!isSupervisor" :queues="inboxQueues" :usage="employeeUsage" :can-upload="canUpload" :username="userStore.username" @retry="readInboxGroup" />
+    <section v-else class="action-deck" aria-label="工作台快捷入口">
+      <button type="button" class="focus-action" :disabled="pageLoading" @click="focusApplications">
         <span class="focus-stat">申请待办数<span><strong>{{ formatNumber(pendingApplicationCount) }}</strong>项</span></span>
         <span class="focus-cta">员工申请审批<AppIcon name="ArrowRight" :size="16" /></span>
       </button>
-      <router-link v-else class="focus-action" :to="{path:'/inspection/tasks',query:{inbox:'1',kind:nextInboxKind}}">
-        <span class="focus-stat">我的任务待办<span><strong>{{ formatNumber(folderInbox) }}</strong>项</span></span>
-        <span class="focus-cta">{{ nextInboxKind==='detection' ? '去处理检测' : nextInboxKind==='verification' ? '办理复检' : '查看我的任务' }}<AppIcon name="ArrowRight" :size="16" /></span>
-      </router-link>
       <div class="work-entry">
-        <InspectionFlowNav overview :counts="inboxCounts" />
+        <InspectionFlowNav overview />
         <div class="work-tools">
           <router-link to="/inspection/history"><AppIcon name="Picture" :size="15" />检测记录</router-link>
           <router-link to="/inspection/historical-ledger"><AppIcon name="Tickets" :size="15" />我的历史台账</router-link>
@@ -39,7 +40,7 @@
       <el-alert v-if="failedSections.length" type="warning" :closable="false"
         :title="`未更新：${failedSections.join('、')}。显示上次数据或“—”。`" />
     </div>
-    <div class="dashboard-overview" :class="{ 'with-history': historicalSummary && isSupervisor, 'single-panel': !isSupervisor }">
+    <div v-if="isSupervisor" class="dashboard-overview" :class="{ 'with-history': historicalSummary }">
       <section v-if="isSupervisor" ref="taskPanel" class="quality-overview" tabindex="-1" aria-labelledby="quality-overview-title" :aria-busy="applicationsLoading">
         <header>
           <div class="quality-heading">
@@ -89,7 +90,7 @@
       <HistoricalDetectionOverview v-if="historicalSummary && isSupervisor" :summary="historicalSummary" />
       <CollaborationTodos />
     </div>
-    <details class="dashboard-data-note count-scope">
+    <details v-if="isSupervisor" class="dashboard-data-note count-scope">
       <summary>统计口径</summary>
       <p>检测趋势、目标分类、城市和模型按企业汇总，设备与人员按全部登记资料统计。待办与检测记录按当前账号可见范围显示。已完成任务按正式检测结果去重，历史汇总沿用原台账记录。“—”表示数据缺失或无法计算。</p>
     </details>
@@ -209,21 +210,21 @@
       </div>
     </section>
 
-    <div v-if="!isSupervisor" class="workflow-summaries">
-    <section class="workflow-summary app-panel">
-      <h3>{{ workUnitSummary?.scope === 'DEPARTMENT' ? '部门工作单元概览' : '我的工作单元概览' }}</h3>
-      <p>仅含当前工作单元。</p>
-      <DashboardStageCounts v-if="workUnitSummary" :summary="workUnitSummary" type="work" />
-      <p v-else>工作单元数据尚未加载成功。</p>
-      <p v-if="workUnitSummary && failedSections.includes('工作单元')" role="status">本次刷新失败，保留上次统计，请刷新核对。</p>
-    </section>
-    <section class="workflow-summary app-panel">
-      <h3>{{ duplicateSummary?.scope === 'DEPARTMENT' ? '部门重复图片复查' : '我的重复图片复查' }}</h3>
-      <p v-if="duplicateSummary?.activeCount === 0">暂无未完成的复查工单。</p>
-      <DashboardStageCounts v-else-if="duplicateSummary" :summary="duplicateSummary" type="duplicate" />
-      <p v-else>复查工单数据尚未加载成功。</p>
-      <p v-if="duplicateSummary && failedSections.includes('复查工单')" role="status">本次刷新失败，保留上次统计，请刷新核对。</p>
-    </section>
+    <div v-if="!isSupervisor" class="employee-progress">
+      <section class="workflow-summary app-panel">
+        <h2>我的工作单元</h2>
+        <DashboardStageCounts v-if="workUnitSummary" :summary="workUnitSummary" type="work" />
+        <p v-else>工作单元数据尚未加载成功。</p>
+        <p v-if="workUnitSummary && failedSections.includes('工作单元')" role="status">本次刷新失败，显示上次统计。</p>
+        <details class="duplicate-detail">
+          <summary>重复图片复查<span>{{ knownCount(duplicateSummary?.activeCount)?.toLocaleString('zh-CN') ?? '—' }} 项未完成</span></summary>
+          <p v-if="duplicateSummary?.activeCount === 0">暂无未完成的复查工单。</p>
+          <DashboardStageCounts v-else-if="duplicateSummary" :summary="duplicateSummary" type="duplicate" />
+          <p v-else>复查工单数据尚未加载成功。</p>
+          <p v-if="duplicateSummary && failedSections.includes('复查工单')" role="status">本次刷新失败，显示上次统计。</p>
+        </details>
+      </section>
+      <CollaborationTodos />
     </div>
 
     <!-- ── 图表 + 摘要区（主管端展示企业全局分析，员工端聚焦个人待办与快捷入口） ── -->
@@ -435,6 +436,7 @@
     </section>
     <section v-if="!isSupervisor" class="employee-reference" aria-label="企业资料">
       <nav class="shared-directories" aria-label="公共资料">
+        <router-link to="/inspection/historical-ledger"><AppIcon name="Tickets" :size="17" />我的历史台账</router-link>
         <router-link to="/employees"><AppIcon name="User" :size="17" />人员目录</router-link>
         <router-link to="/devices"><AppIcon name="Monitor" :size="17" />设备目录</router-link>
         <router-link to="/models"><AppIcon name="Cpu" :size="17" />检测模型</router-link>
@@ -451,6 +453,8 @@
 <script setup>
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
+import EmployeeWorkdesk from '@/components/EmployeeWorkdesk.vue'
+import { useAccountOperationScope } from '@/composables/useAccountOperationScope'
 import InspectionFlowNav from '@/components/InspectionFlowNav.vue'
 import CollaborationTodos from '../components/CollaborationTodos.vue'
 import { useResourceChanges } from '../composables/useResourceChanges'
@@ -458,6 +462,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } 
 import { useUserStore } from '../stores/user'
 import {beijingDateTime} from '@/utils/beijingTime'
 import { knownCount } from '@/utils/countPresentation'
+import { readModelInsights } from '@/utils/modelQuotaInsights'
 import { needsDetectionBatch } from '@/utils/workUnitApplications'
 import CollectionEmptyState from '@/components/CollectionEmptyState.vue'
 import DashboardStageCounts from '@/components/DashboardStageCounts.vue'
@@ -691,34 +696,51 @@ async function loadApplications() {
   }
 }
 
-const inboxCounts=ref({})
-const folderInbox=computed(()=>{
-  const {detection,verification}=inboxCounts.value
-  return Number.isSafeInteger(detection) && Number.isSafeInteger(verification) ? detection+verification : null
+const canUpload = computed(() => userStore.identity?.employeeType === 'DETECTION')
+const employeeTitle = computed(() => ({DETECTION:'我的检测工作台', COLLECTION:'我的采集工作台', MAINTENANCE:'我的维修工作台'})[userStore.identity?.employeeType] || '我的工作台')
+const emptyQueue = () => ({ total:null, items:[], error:false })
+const inboxQueues = reactive({ detection:emptyQueue(), verification:emptyQueue() })
+const employeeUsage = ref({report:null, error:false})
+const inboxScope = useAccountOperationScope(() => {
+  employeeUsage.value = {report:null, error:false}
+  inboxQueues.detection = emptyQueue()
+  inboxQueues.verification = emptyQueue()
 })
-const nextInboxKind=computed(()=>{
-  const {detection,verification}=inboxCounts.value
-  if(detection>0 && verification===0)return 'detection'
-  if(verification>0 && detection===0)return 'verification'
-  return undefined
-})
-async function readFolderInbox(){
-  if(isSupervisor.value)return
-  const counts=await Promise.all(['detection','verification'].map(async kind=>{
-    try {
-      const response=await request.get('/api/detection/board',{params:{inbox:true,inboxKind:kind,size:1}})
-      return [kind,response.data?.code===200 ? response.data.data.total : null]
-    } catch {return [kind,null]}
-  }))
-  if(!disposed)inboxCounts.value=Object.fromEntries(counts)
+const inboxReads = { detection:inboxScope.channel(), verification:inboxScope.channel() }
+const usageRead = inboxScope.channel()
+async function readEmployeeUsage() {
+  const token = usageRead.begin()
+  try {
+    const response = await request.get('/api/agent/model-quotas/analytics', {params:{scope:'mine',days:7}, signal:token.signal})
+    if (response.data?.code !== 200) throw new Error('个人用量读取失败')
+    const report = readModelInsights(response.data.data, 'mine', 7)
+    if (usageRead.current(token)) employeeUsage.value = {report, error:false}
+  } catch {
+    if (usageRead.current(token)) employeeUsage.value = {report:null, error:true}
+  }
+}
+async function readInboxGroup(kind) {
+  const channel = inboxReads[kind], token = channel.begin()
+  try {
+    const response = await request.get('/api/detection/board', { params:{ inbox:true, inboxKind:kind, size:3 }, signal:token.signal })
+    const result = response.data?.data, total = knownCount(result?.total)
+    if (response.data?.code !== 200 || total === null || !Array.isArray(result.items) ||
+        result.items.length !== Math.min(3,total) || result.items.some(row => !row?.taskId)) throw new Error('任务清单未完整读取')
+    if (channel.current(token)) inboxQueues[kind] = {total, items:result.items, error:false}
+  } catch {
+    if (channel.current(token)) inboxQueues[kind] = {total:null,items:[],error:true}
+  }
 }
 async function refreshAll() {
   if (refreshing.value || disposed) return
   refreshing.value = true
   try {
-    await Promise.all([loadApplications(),readFolderInbox(),fetchDashboardStats(), fetchDeviceData(), fetchEmployeeData(), fetchModelStats(), fetchWorkUnitSummary(), fetchDuplicateSummary()])
-    if (!disposed) await updateChartData()
-    if (!failedSections.value.length && !trendLoading.value && charts.region) lastUpdated.value = beijingDateTime()
+    const roleReads = isSupervisor.value
+      ? [loadApplications(), fetchDeviceData(), fetchEmployeeData(), fetchModelStats()]
+      : [readInboxGroup('detection'), readInboxGroup('verification'), readEmployeeUsage()]
+    await Promise.all([...roleReads, fetchDashboardStats(), fetchWorkUnitSummary(), fetchDuplicateSummary()])
+    if (!disposed && isSupervisor.value) await updateChartData()
+    if (!disposed && !failedSections.value.length && !trendLoading.value && (isSupervisor.value ? charts.region : !inboxQueues.detection.error && !inboxQueues.verification.error)) lastUpdated.value = beijingDateTime()
   } finally {
     pageLoading.value = false
     refreshing.value = false
@@ -728,10 +750,7 @@ async function refreshAll() {
 async function initCharts() {
   await nextTick()
   if (disposed) return
-  if (!isSupervisor.value) {
-    if (!failedSections.value.length && !trendLoading.value) lastUpdated.value = beijingDateTime()
-    return
-  }
+  if (!isSupervisor.value) return
   if (detectionTrendChartRef.value) charts.detectionTrend = echarts.init(detectionTrendChartRef.value)
   if (detectionDistributionChartRef.value) charts.detectionDistribution = echarts.init(detectionDistributionChartRef.value)
   if (deviceStatusChartRef.value) charts.deviceStatus = echarts.init(deviceStatusChartRef.value)
@@ -1088,6 +1107,22 @@ useResourceChanges({refresh:()=>refreshAll()})
 </script>
 
 <style scoped>
+.employee-heading-actions,.employee-heading-actions a { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.employee-heading-actions { gap:14px; }
+.employee-heading-actions a { min-height:38px; padding:5px 10px; text-decoration:none; font-size:15px; border-radius:var(--app-radius-sm); }
+.employee-heading-actions .employee-profile { color:var(--app-text-secondary); }
+.employee-profile span { font-variant-numeric:tabular-nums; }
+.employee-heading-actions .employee-upload { background:var(--app-primary); color:var(--app-surface); padding-inline:14px; font-weight:600; }
+.employee-heading-actions .employee-upload:hover { background:var(--app-primary-hover); }
+.employee-progress { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:16px; align-items:start; }
+.employee-progress .workflow-summary h2 { margin:0; font-size:20px; font-weight:650; }
+.employee-progress > .collaboration-todos { margin:0; }
+.duplicate-detail { margin-top:17px; padding-top:11px; border-top:1px solid var(--app-border); }
+.duplicate-detail summary { cursor:pointer; color:var(--app-text-secondary); font-size:14px; }
+.duplicate-detail summary span { margin-left:9px; font-variant-numeric:tabular-nums; }
+.employee-heading-actions a:focus-visible,.duplicate-detail summary:focus-visible { outline:2px solid var(--app-primary); outline-offset:2px; }
+@container dashboard (max-width:700px) { .employee-progress {grid-template-columns:1fr} .employee-heading-actions{gap:5px} }
+
 .dashboard-hero { display:flex; align-items:center; justify-content:space-between; gap:16px; }
 .dashboard-hero h1 { margin:0; color:var(--app-text); font-size:clamp(30px,2.3vw,35px); font-weight:650; line-height:1.28; letter-spacing:-.025em; }
 .shared-directories { display:flex; flex-wrap:wrap; gap:8px; }

@@ -4,7 +4,7 @@
       :code="badgeCode" :historical-self-review="verification && row.historicalSelfReview" :label="stageLabel">
       {{ status }}<template v-if="employee">（{{ name }}{{ name && number ? ' · ' : '' }}<span v-if="number" class="stage-employee-number">{{ number }}</span>）</template>
     </StatusBadge>
-    <template v-if="!verification">
+    <template v-if="!verification && !compact">
       <small v-if="row.totalImages != null">
         已处理 {{ row.processedImages ?? '—' }} / {{ row.totalImages }} 张<span v-if="row.failedImages"> · {{ row.failedImages }} 张失败</span>
       </small>
@@ -21,6 +21,7 @@ import { humanStep, modelStep } from '@/utils/taskBoardStages'
 
 const props = defineProps({
   row: { type: Object, required: true },
+  compact: Boolean,
   verification: Boolean
 })
 const modelCode = computed(() => Number(props.row.totalImages) > 0 &&

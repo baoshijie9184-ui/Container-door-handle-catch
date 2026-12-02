@@ -7,11 +7,13 @@
       </div>
       <nav class="board-links" aria-label="相关操作">
         <router-link v-if="supervisor && (uploadsOnly || taskList)" to="/inspection/tasks"><AppIcon name="Tickets" :size="16"/>任务总表</router-link>
+        <router-link v-if="!supervisor && uploadsOnly && user.identity?.employeeType === 'DETECTION'" class="new-upload" to="/upload"><AppIcon name="Upload" :size="16"/>上传图片文件夹</router-link>
+        <router-link v-if="employeeTasks" to="/inspection/history"><AppIcon name="DocumentCopy" :size="16"/>检测记录</router-link>
         <router-link v-if="!supervisor && uploadsOnly" :to="employeeScopeLink(true)"><AppIcon name="Tickets" :size="16"/>我的待办</router-link>
         <router-link v-if="supervisor && !uploadsOnly && !verificationList" to="/inspection/uploads/dispatch"><AppIcon name="Plus" :size="16"/>检测派单</router-link>
       </nav>
     </header>
-    <InspectionFlowNav class="board-flow" />
+    <InspectionFlowNav v-if="supervisor" class="board-flow" />
     <div v-if="applicationId" class="application-dispatch" aria-live="polite">
       <div v-if="application">
         <strong>{{ application.status==='WAITING' ? '为检测申请选择原图批次' : '为已批准的申请补选原图批次' }}</strong>
@@ -20,8 +22,7 @@
       <p v-else>{{ applicationError || '正在读取检测申请…' }}</p>
       <router-link to="/home">返回工作台</router-link>
     </div>
-    <DetectionCallFields v-if="!uploadsOnly && rows.some(row=>Number(row.mine) && row.modelStatus==='READY' && row.flow!=='RECHECK_REQUIRED')"
-      v-model="callSelection" fallback="沿用工单模型" :disabled="busy" />
+    <DetectionCallFields v-if="supervisor && hasCallOptions" v-model="callSelection" fallback="沿用工单模型" :disabled="busy" />
     <section class="board-panel" :aria-label="uploadsOnly ? '上传记录' : '任务列表'">
       <div v-if="uploadsOnly" class="upload-navigation">
         <nav class="upload-scopes" aria-label="上传记录范围">
@@ -43,15 +44,13 @@
       <RecentUploadRecords v-if="recentUploads" :key="user.accountContext" />
       <template v-else>
         <div v-if="directory" class="directory-filter"><span>图片文件夹 <strong>{{ imageFolderLabel(directory) }}</strong></span><el-button link @click="changeFilters({ directory: undefined, page: undefined })">清除目录筛选</el-button></div>
-        <div v-if="!supervisor && !uploadsOnly" class="upload-navigation">
-          <nav class="upload-scopes" aria-label="我的任务范围">
-            <router-link v-for="scope in employeeScopes" :key="scope.value" :to="employeeScopeLink(scope.value)" custom v-slot="{ href, navigate }">
-              <a :href="href" :aria-current="inbox === scope.value ? 'page' : 'false'" @click="navigate">{{ scope.label }}</a>
+        <div class="board-toolbar">
+          <nav v-if="employeeTasks" class="upload-scopes worker-scopes" aria-label="我的任务范围">
+            <router-link v-for="scope in employeeScopes" :key="scope.label" :to="employeeScopeLink(scope.inbox, scope.kind)" custom v-slot="{ href, navigate }">
+              <a :href="href" :aria-current="inbox === scope.inbox && inboxKind === scope.kind ? 'page' : undefined" @click="navigate">{{ scope.label }}</a>
             </router-link>
           </nav>
-        </div>
-        <div class="board-toolbar">
-          <div v-if="(!uploadsOnly || supervisor || uploadScope==='mine') && !awaitingDispatch && inboxKind!=='verification'" class="phases" role="group" aria-label="按任务阶段筛选">
+          <div v-else-if="(!uploadsOnly || supervisor || uploadScope==='mine') && !awaitingDispatch && inboxKind!=='verification'" class="phases" role="group" aria-label="按任务阶段筛选">
             <button v-for="(label,key) in listPhases" :key="key" type="button" :aria-pressed="phase===key" @click="filter(key)">{{ label }}</button>
           </div>
           <form class="task-search" role="search" aria-label="筛选任务" @submit.prevent="search">
@@ -61,6 +60,18 @@
             </el-input>
             <el-button native-type="submit" type="primary" plain>查询</el-button>
           </form>
+        </div>
+        <div v-if="employeeTasks" class="employee-board-options">
+          <details v-if="inboxKind !== 'verification'" :open="!!phase">
+            <summary>阶段筛选<span v-if="phase">{{ listPhases[phase] }}</span></summary>
+            <div class="phases" role="group" aria-label="按任务阶段筛选">
+              <button v-for="(label,key) in listPhases" :key="key" type="button" :aria-pressed="phase===key" @click="filter(key)">{{ label }}</button>
+            </div>
+          </details>
+          <details v-if="hasCallOptions">
+            <summary>检测参数<span>{{ callSelection?.name || (callSelection?.threshold != null ? '已选阈值' : '沿用工单设置') }}</span></summary>
+            <DetectionCallFields v-model="callSelection" fallback="沿用工单模型" :disabled="busy" />
+          </details>
         </div>
         <div v-if="error" class="board-error" role="alert">
           <AppIcon name="Warning" :size="17" /><span>{{ error }}</span>
@@ -102,7 +113,7 @@
           <el-table-column v-if="!uploadsOnly" :label="inboxKind==='detection' || taskList==='detection' ? '图片文件夹推理' : '模型检测'" min-width="148"><template #default="{row}">
             <TaskBoardStage :row="row" />
           </template></el-table-column>
-          <el-table-column v-if="!uploadsOnly && taskList!=='detection'" label="复检" min-width="145"><template #default="{row}">
+          <el-table-column v-if="!uploadsOnly && taskList!=='detection' && inboxKind!=='detection'" label="复检" min-width="145"><template #default="{row}">
             <TaskBoardStage :row="row" verification />
           </template></el-table-column>
           <el-table-column label="操作" width="320"><template #default="{row}">
@@ -129,14 +140,14 @@
               </template>
               <template v-else>
                 <div><dt>{{ row.taskType === 'OSS_FOLDER' ? '图片文件夹推理' : '模型检测' }}</dt><dd><TaskBoardStage :row="row" /></dd></div>
-                <div v-if="taskList!=='detection'"><dt>复检</dt><dd><TaskBoardStage :row="row" verification /></dd></div>
+                <div v-if="taskList!=='detection' && inboxKind!=='detection'"><dt>复检</dt><dd><TaskBoardStage :row="row" verification /></dd></div>
               </template>
             </dl>
             <TaskBoardActions v-bind="rowActions(row)" class="board-card-actions" @start="start" @assign="openAssign" @dispatch="openNew" @recheck="startRecheck" @approval="openUploadApproval" />
           </li>
         </ul>
         </div>
-        <footer><span>{{ loading ? '正在读取…' : '共 '+total+' 项' }}</span><el-pagination v-if="total>20" layout="prev, pager, next" :pager-count="5" :page-size="20" :total="total" :current-page="page" @current-change="turn"/></footer>
+        <footer><span>{{ loading ? '正在读取…' : error ? '条数待核对' : '共 '+total+' 项' }}</span><el-pagination v-if="total>20" layout="prev, pager, next" :pager-count="5" :page-size="20" :total="total" :current-page="page" @current-change="turn"/></footer>
       </template>
     </section>
     <TaskDialogs v-if="activeAction" :key="activeAction.action + ':' + activeAction.taskId" :board-request="activeAction" @dismiss="closeAction" />
@@ -193,7 +204,10 @@ import {mutationHeaders} from '@/utils/mutationVersion'
 import {useUserStore} from '@/stores/user'
 const TaskDialogs=defineAsyncComponent(()=>import('./ImageDetection.vue'))
 const RecentUploadRecords=defineAsyncComponent(()=>import('@/components/RecentUploadRecords.vue'))
-const employeeScopes=[{value:true,label:'待我处理'},{value:false,label:'全部任务'}]
+const employeeScopes = [
+  {inbox:true, label:'全部待办'}, {inbox:true, kind:'detection', label:'待我检测'},
+  {inbox:true, kind:'verification', label:'待我复检'}, {inbox:false, label:'全部任务'}
+]
 const user=useUserStore(),supervisor=computed(()=>user.role==='SUPERVISOR'),api=captureAccountRequest()
 const router=useRouter(),route=useRoute()
 const uploadScope=computed(()=>route.meta.uploadScope)
@@ -231,6 +245,9 @@ const emptyMessage=computed(()=>{
   if(uploadsOnly.value && uploadScope.value==='mine' && !keyword.value && !phase.value)return '你还没有上传记录。'
   return uploadsOnly.value ? '没有符合条件的上传记录。' : '当前筛选下没有任务。'
 })
+const employeeTasks = computed(() => !supervisor.value && !uploadsOnly.value)
+const hasCallOptions = computed(() => !uploadsOnly.value && rows.value.some(row => Number(row.mine) &&
+  ['READY','FAILED'].includes(row.modelStatus) && row.flow !== 'RECHECK_REQUIRED'))
 const callSelection=ref(null)
 const dialog=ref(false),target=ref(null),recipient=ref({}),busy=ref(false),saveError=ref(''),requestId=ref('')
 const sourceUpload=ref(null)
@@ -275,7 +292,7 @@ function changeFilters(values){
   const scope=!uploadsOnly.value && !supervisor.value ? {inbox:inbox.value ? '1' : '0'} : {}
   return router.push({path:route.path,query:{...route.query,...scope,...values}})
 }
-function employeeScopeLink(pending){return {path:'/inspection/tasks',query:{inbox:pending ? '1' : '0'}}}
+function employeeScopeLink(pending, kind) { return {path:'/inspection/tasks',query:{inbox:pending ? '1' : '0',kind}} }
 function filter(key){changeFilters({phase:key || undefined,page:undefined})}
 function searchColleague(){
   const uploader=uploaderInput.value.trim()
@@ -432,6 +449,16 @@ watch(()=>user.accountContext,()=>{callSelection.value=null;read++;rows.value=[]
 onBeforeUnmount(()=>{clearInterval(timer);read++})
 </script>
 <style scoped>
+.employee-board-options { display:flex; align-items:flex-start; gap:6px 22px; flex-wrap:wrap; padding:0 17px; }
+.employee-board-options:empty { display:none; }
+.employee-board-options details { max-width:100%; }
+.employee-board-options summary { cursor:pointer; padding:9px 0; font-size:14px; color:var(--app-text-secondary); }
+.employee-board-options summary span { margin-left:8px; color:var(--app-primary-active); }
+.employee-board-options details[open]>:last-child { padding-bottom:12px; }
+.employee-board-options summary:focus-visible { outline:2px solid var(--app-primary); outline-offset:2px; }
+.worker-scopes a { white-space:nowrap; }
+.board-links .new-upload { background:var(--app-primary); color:var(--app-surface); border-color:var(--app-primary); }
+
 .batch-available { color:var(--el-color-success-dark-2,#23815b); }
 .batch-rejection { display:block; max-width:230px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--app-text-secondary); }
 .approval-actions { display:flex; justify-content:flex-end; gap:8px; margin-top:24px; }

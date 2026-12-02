@@ -36,3 +36,11 @@ test('只有已复检且有历史同人签署证据的记录显示提示', async
   assert.equal(humanStep({ ...row, reviewStatus:'PENDING', listPhase:'WAITING_CHECK', historicalSelfReview:true }), '待复检')
   assert.equal(canReview({ ...row, historicalSelfReview:true }), false)
 })
+
+test('employee review actions use the ownership result and handle historical rows without it', async () => {
+  const { ownsQualityWork } = await importFrontendModule('src','utils','taskBoardStages.js')
+  assert.equal(ownsQualityWork({qualityMine:'0',qualityAssignee:'DET-001'},'DET-001'),false)
+  assert.equal(ownsQualityWork({qualityMine:1},'DET-001'),true)
+  assert.equal(ownsQualityWork({qualityAssignee:'DET-001'},'DET-001'),true)
+  assert.equal(ownsQualityWork({qualityAssignee:'DET-004'},'DET-001'),false)
+})

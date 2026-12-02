@@ -95,7 +95,7 @@ import AppIcon from './AppIcon.vue'
 defineEmits(['pending'])
 const props = defineProps({ scope: { type: String, required: true } })
 const team = computed(() => props.scope === 'team')
-const views = [{ id: 'usage', label: '调用用量' }, { id: 'allocation', label: '额度分配' }]
+const views = computed(() => [{ id:'usage', label:'调用用量' }, { id:'allocation', label:team.value ? '额度分配' : '我的额度' }])
 const view = ref('usage'), days = ref(7), report = ref(null), error = ref('')
 const selectedDay = ref(null), hoverDay = ref(null)
 const currentDay = computed(() => hoverDay.value || selectedDay.value)

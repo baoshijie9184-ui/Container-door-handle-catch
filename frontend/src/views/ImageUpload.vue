@@ -1,11 +1,11 @@
 <template>
   <div class="page-shell upload-container">
     <PageHero title="图片上传">
-      <template v-if="userStore.role === 'SUPERVISOR'" #actions>
-        <router-link class="records-link" :to="{name:'allUploadRecords'}">全部上传记录<AppIcon name="ArrowRight" :size="16" /></router-link>
+      <template #actions>
+        <router-link class="records-link" :to="{name:userStore.role === 'SUPERVISOR' ? 'allUploadRecords' : 'myUploadRecords'}">{{ userStore.role === 'SUPERVISOR' ? '全部上传记录' : '我的上传记录' }}<AppIcon name="ArrowRight" :size="16" /></router-link>
       </template>
     </PageHero>
-    <InspectionFlowNav />
+    <InspectionFlowNav v-if="userStore.role === 'SUPERVISOR'" />
 
     <!-- 断点续传提示卡片 -->
     <el-alert
@@ -49,7 +49,7 @@
 
     <p v-if="!canUpload && userStore.identity" role="status">图片上传由主管或检测人员办理。</p>
     <el-card v-if="canUpload" class="upload-card" shadow="never">
-      <template #header><h2 class="upload-card-title">新建上传批次</h2></template>
+      <template #header><h2 class="upload-card-title">新建上传批次</h2><p v-if="userStore.role !== 'SUPERVISOR'" class="upload-next-step">上传完成后，在「我的上传记录」提交使用申请。主管批准后，这批图片即可用于检测。</p></template>
       <el-form label-position="top" @submit.prevent>
         <section aria-label="本次上传图片">
           <input
@@ -161,7 +161,7 @@
           <div v-if="uploadAttempted && !uploadingToOss" class="upload-attempt-note" role="status">
             <el-button v-if="currentBatch?.stage === 'uploading' && currentBatch.uploadConfirmation"
               type="primary" @click="uploadStore.retryUploadConfirmation(registeredTaskId)">重试上传确认</el-button>
-            <router-link :to="{name:'myUploadRecords',query:registeredTaskId ? {keyword:registeredTaskId} : {}}">{{ registeredTaskId ? '查看本次上传记录' : '查看我的上传记录' }}</router-link>
+            <router-link :to="{name:'myUploadRecords',query:registeredTaskId ? {keyword:registeredTaskId} : {}}">{{ userStore.role !== 'SUPERVISOR' && currentBatch?.stage === 'uploaded' ? '前往上传记录提交申请' : registeredTaskId ? '查看本次上传记录' : '查看我的上传记录' }}</router-link>
             <el-button @click="resetBatchState">清空本次选择</el-button>
           </div>
         </div>
@@ -624,6 +624,7 @@ onMounted(async () => {
 .records-link:hover { text-decoration:underline; }
 
 .upload-card { min-width:0; }
+.upload-next-step { margin:5px 0 0; font-size:14px; line-height:1.55; color:var(--app-text-secondary); }
 .upload-card-title {
   margin:0;
   color:var(--app-text);

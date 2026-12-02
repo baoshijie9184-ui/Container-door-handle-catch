@@ -170,7 +170,7 @@ watch(() => route.path, () => {
 }, {flush:'post'})
 const showBackTop = ref(false)
 const isAgentChatRoute = computed(() => route.path === '/agent/chat')
-const isAgentSection = computed(() => route.path.startsWith('/agent/'))
+const isAgentSection = computed(() => route.path.startsWith('/agent/') && (route.path !== '/agent/model-quotas' || isSupervisor.value))
 
 const isSupervisor = computed(() => ['SUPERVISOR', 'ADMIN'].includes(userStore.role))
 
@@ -181,7 +181,7 @@ const navGroups = [
     icon: HomeFilled,
     desc: '全局态势',
     items: [
-      { path: '/home', label: '首页总览', desc: '平台运行态势' }
+      { path: '/home', label: '首页总览', employeeLabel: '我的工作台', desc: '查看工作台与当前待办' }
     ]
   },
   {
@@ -189,7 +189,7 @@ const navGroups = [
     label: '检测业务',
     icon: Picture,
     items: [
-      { path: '/upload', label: '上传图片', desc: '批量上传原图', supervisorOnly: true },
+      { path: '/upload', label: '上传图片', employeeLabel: '上传图片文件夹', desc: '批量上传原图', detectionEmployeeOnly: true },
       { path: '/inspection/uploads/all', label: '全部上传记录', desc: '按员工工号查找上传记录', supervisorOnly: true },
       { path: '/inspection/tasks', label: '我的任务', desc: '受派检测和复检', inspectorOnly: true },
       { path: '/inspection/uploads/mine', label: '我的上传记录', desc: '查看本人上传的图片批次', inspectorOnly: true },
@@ -221,9 +221,8 @@ const navGroups = [
     icon: DocumentAdd,
     items: [
       { path: '/inspection/my-applications', label: '申请与结果记录', desc: '提交检测结果并查看历史申请', inspectorOnly: true },
-      { path: '/upload', label: '上传图片批次', desc: '上传原图文件夹到 OSS', inspectorOnly: true },
       { path: '/quality/reports', label: '质检报告提交', desc: '编写个人草稿并提交主管审批', inspectorOnly: true },
-      { path: '/agent/model-quotas', label: '模型额度申请', desc: '查看个人模型额度并申请追加', inspectorOnly: true }
+      { path: '/agent/model-quotas', label: '我的模型用量与额度', desc: '查看本人调用用量、个人限额并申请追加', inspectorOnly: true }
     ]
   },
   {
@@ -294,6 +293,7 @@ const visibleNavGroups = computed(()=>{
   const supervisor = isSupervisor.value
   return navGroups.map(group=>({...group,items:group.items
     .filter(item=>supervisor ? !item.inspectorOnly : !item.supervisorOnly)
+    .filter(item=>supervisor || !item.detectionEmployeeOnly || userStore.identity?.employeeType === 'DETECTION')
     .filter(item=>hasCapability(router.resolve(item.path).meta.requiresCapability))
     .map(item=>!supervisor && item.employeeLabel ? {...item,label:item.employeeLabel} : item)
   })).filter(group=>group.items.length)

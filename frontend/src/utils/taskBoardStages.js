@@ -23,3 +23,7 @@ export function canReview(row) {
     && ['PENDING_REVIEW', 'REVIEWING'].includes(row.flow)
     && row.reviewStatus === 'PENDING'
 }
+
+export function ownsQualityWork(row, username) {
+  return row.qualityMine == null ? Boolean(username && row.qualityAssignee === username) : Boolean(Number(row.qualityMine))
+}
