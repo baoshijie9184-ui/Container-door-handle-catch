@@ -1,5 +1,5 @@
 <template>
-  <el-select v-model="value" v-bind="$attrs" aria-label="采集城市" filterable clearable
+  <el-select v-model="value" v-bind="$attrs" aria-label="采集城市" filterable clearable value-on-clear=""
     :loading="loading" :disabled="disabled || !cities.length">
     <el-option v-for="city in cities" :key="city" :label="city" :value="city" />
   </el-select>
