@@ -37,3 +37,28 @@ test('links the collection order to the actual upload batch in metadata', async 
   assert.throws(() => parse('CJ-161', 'SC-296'), /不对应/)
   assert.throws(() => parse('JC-161', 'SC-161'), /格式无效/)
 })
+
+test('generates and reimports a full folder manifest with disk provenance and counted photos', async () => {
+  const { createFolderMetadata, parseUploadMetadata } = await importFrontendModule('src', 'utils', 'uploadMetadata.js')
+  const captureInfo = {captureDate:'2026-05-20', captureTime:'2026-05-20T07:38:09', region:'上海市', captureLocation:'装配线',
+    collector:'COL-002', collectorName:'李明', imageCount:2, storageDevice:'采集硬盘 B', storageFolder:'E:\\原图\\批次'}
+  const annotated = {path:'门右/a.jpg',notes:'右门'}
+  const manifest = createFolderMetadata(captureInfo, files, 'CJ-015', {notes:'交接',images:[annotated]})
+  assert.deepEqual(manifest.images, [{path:'门左/a.jpg'}, annotated])
+  assert.equal(manifest.rootDirectory, '批次')
+  const imported = parseUploadMetadata(JSON.stringify({...manifest,taskId:'opaque',stage:'SC',operator:{},sourcePrefix:'CDHC/员工/'}),files,'批次')
+  assert.deepEqual(imported.captureInfo,captureInfo)
+  assert.equal(imported.collectionNumber,'CJ-015')
+  assert.deepEqual(imported.images,manifest.images)
+  for (const change of [{captureTime:'2026-05-20T24:00:00'},{captureDate:'2026-05-19'},{imageCount:-1}])
+    assert.throws(() => parseUploadMetadata(JSON.stringify({...manifest, captureInfo:{...captureInfo,...change}}),files,'批次'))
+})
+
+test('counts supported picture files regardless of browser MIME and resumes separate same-named photos', async () => {
+  const {imageContentType,remainingFolderImages} = await importFrontendModule('src','utils','uploadMetadata.js')
+  const folder = files.map(item => ({name:'a.jpg',webkitRelativePath:item.relativePath}))
+  assert.deepEqual(['A.JPEG','B.PNG','C.BMP','metadata.json','jpg'].map(name => imageContentType({name})),
+    ['image/jpeg','image/png','image/bmp','',''])
+  assert.deepEqual(remainingFolderImages(folder,[{fileName:'a.jpg',relativePath:folder[0].webkitRelativePath}]),[folder[1]])
+  assert.deepEqual(remainingFolderImages(folder,[{fileName:'a.jpg'}]),folder)
+})

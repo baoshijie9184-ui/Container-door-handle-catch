@@ -51,17 +51,6 @@
     <el-card v-if="canUpload" class="upload-card" shadow="never">
       <template #header><h2 class="upload-card-title">新建上传批次</h2></template>
       <el-form label-position="top" @submit.prevent>
-        <el-form-item v-if="folderInfo.imageCount" label="采集派单" required>
-          <el-select v-model="folderInfo.collectionNumber" filterable placeholder="选择这批图片对应的已完成派单"
-            aria-label="选择已完成采集派单" :disabled="uploadingToOss || uploadAttempted" @change="selectHandoff">
-            <el-option v-for="order in handoffs" :key="order.collectionNumber" :value="order.collectionNumber"
-              :label="[order.collectionNumber, order.collectorName, order.deviceCode].filter(Boolean).join(' · ')" />
-          </el-select>
-          <p v-if="handoffError || (folderInfo.collectionNumber && !selectedHandoff)" class="capture-read-error" role="alert">
-            {{ handoffError || '此采集单不在待上传列表。请核对编号、采集完成状态及上传记录。' }}
-            <button type="button" @click="loadHandoffs">刷新派单</button>
-          </p>
-        </el-form-item>
         <section aria-label="本次上传图片">
           <input
             ref="folderInput"
@@ -75,13 +64,13 @@
           <button v-if="!folderInfo.imageCount" type="button" class="folder-picker" aria-labelledby="upload-folder-label" aria-describedby="upload-image-format" :disabled="uploadingToOss" @click="triggerFolderSelect">
             <span class="folder-picker-icon"><el-icon><FolderOpened /></el-icon></span>
             <strong id="upload-folder-label">选择图片文件夹</strong>
-            <span id="upload-image-format">选择采集硬盘中的文件夹 · JPG / PNG · 自动读取 metadata.json</span>
+            <span id="upload-image-format">JPG / PNG / BMP · 选好文件夹后填写采集信息</span>
           </button>
           <template v-else>
             <div class="selected-folder">
               <span class="selected-folder-icon"><el-icon><FolderOpened /></el-icon></span>
               <div class="selected-folder-name">
-                <strong :title="folderInfo.name">{{ folderInfo.imageFolderName || imageFolderLabel(folderInfo.name) || '所选文件夹' }}</strong>
+                <strong :title="folderInfo.name">{{ folderInfo.name || folderInfo.imageFolderName || '所选文件夹' }}</strong>
                 <span id="upload-selection-status" role="status">{{ folderInfo.imageCount }} 张图片 · {{ metadataStatus }}</span>
               </div>
               <el-button class="replace-folder" :disabled="uploadingToOss" @click="triggerFolderSelect">更换文件夹</el-button>
@@ -90,18 +79,76 @@
           </template>
         </section>
 
+        <section v-if="folderInfo.imageCount" class="capture-section" aria-labelledby="capture-heading">
+          <h3 id="capture-heading">采集信息</h3>
+          <div class="capture-meta-form">
+            <el-form-item label="采集派单">
+              <el-select v-model="folderInfo.collectionNumber" filterable clearable aria-label="采集派单"
+                placeholder="上传前选择已完成的采集单" :disabled="formLocked" @change="selectHandoff">
+                <el-option v-for="order in handoffs" :key="order.collectionNumber" :value="order.collectionNumber"
+                  :label="[order.collectionNumber, order.collectorName, order.deviceCode].filter(Boolean).join(' · ')" />
+              </el-select>
+              <p v-if="handoffError || (folderInfo.collectionNumber && !selectedHandoff)" class="capture-read-error" role="alert">
+                {{ handoffError || '此派单不在待上传列表，请核对采集状态。' }}<button type="button" @click="loadHandoffs">刷新派单</button>
+              </p>
+              <span v-else-if="canGenerate && !selectedHandoff" class="capture-count">可先生成元数据，上传需关联已完成的采集单。</span>
+            </el-form-item>
+            <el-form-item label="采集人" required>
+              <el-select v-model="folderInfo.collector" filterable allow-create default-first-option clearable
+                aria-label="采集人" placeholder="选择或填写采集人" :disabled="formLocked || !!selectedHandoff" :loading="loadingEmployees">
+                <el-option v-for="emp in captureEmployees" :key="emp.employeeNumber"
+                  :label="[emp.name, emp.employeeNumber].filter(Boolean).join(' · ')" :value="emp.employeeNumber" />
+              </el-select>
+              <p v-if="employeeError && !selectedHandoff" class="capture-read-error">人员列表暂不可用，可填写采集人或<button type="button" @click="fetchEmployees">重新读取</button></p>
+            </el-form-item>
+            <el-form-item label="采集地" required class="capture-wide">
+              <div class="capture-location">
+                <el-select v-model="folderInfo.region" filterable aria-label="采集城市" placeholder="城市"
+                  :loading="loadingCities" :disabled="formLocked || !collectionCities.length">
+                  <el-option v-for="city in collectionCities" :key="city" :label="city" :value="city" />
+                </el-select>
+                <el-input v-model="folderInfo.captureLocation" aria-label="具体采集地点" maxlength="200"
+                  placeholder="具体地点，例如车间、产线或工位" :disabled="formLocked" />
+              </div>
+              <p v-if="cityError" class="capture-read-error" role="alert">城市列表读取失败<button type="button" @click="loadCities">重新读取</button></p>
+            </el-form-item>
+            <el-form-item label="采集时间" required>
+              <el-date-picker v-model="folderInfo.captureTime" type="datetime" value-format="YYYY-MM-DDTHH:mm:ss"
+                format="YYYY-MM-DD HH:mm:ss" aria-label="采集时间" :placeholder="folderInfo.captureDate || '选择实际采集日期和时间'" :disabled="formLocked" />
+            </el-form-item>
+            <el-form-item label="采集照片数" required>
+              <el-input-number v-model="folderInfo.photoCount" :min="1" :step="1" step-strictly :controls="false"
+                aria-label="采集照片数" :disabled="formLocked" />
+              <span class="capture-count">所选文件夹共 {{ folderInfo.imageCount }} 张</span>
+              <p v-if="countMismatch" class="capture-read-error" role="alert">填写的照片数与所选图片数量不一致。</p>
+            </el-form-item>
+            <el-form-item label="存储设备" required>
+              <el-input v-model="folderInfo.storageDevice" maxlength="128" aria-label="存储设备"
+                placeholder="硬盘名称、卷标或资产编号" :disabled="formLocked" />
+            </el-form-item>
+            <el-form-item label="设备内文件夹位置" required>
+              <el-input v-model="folderInfo.storageFolder" maxlength="1024" aria-label="设备内文件夹位置"
+                placeholder="填写硬盘上的实际路径" :disabled="formLocked" />
+            </el-form-item>
+          </div>
+          <p v-if="metadataError || folderError" class="capture-read-error" role="alert">{{ folderError || metadataError }}
+            <button v-if="metadataError && !folderError" type="button" :disabled="formLocked" @click="clearMetadata">移除 JSON 后填写</button>
+          </p>
+        </section>
+
         <div v-if="folderInfo.imageCount || uploadingToOss" class="upload-footer">
           <div v-if="folderInfo.imageCount" class="upload-submit-row">
             <div class="selected-folder-actions">
               <SelectedImageFiles :key="selectionVersion" :files="folderInfo.files" :scope-key="accountScope()" />
               <el-button aria-haspopup="dialog" @click="captureDetailsOpen=true">详细数据</el-button>
+              <el-button :disabled="!canGenerate" @click="exportFolderMetadata">生成元数据</el-button>
             </div>
             <el-button v-if="!uploadAttempted || uploadingToOss" type="primary" class="upload-action" size="large"
               aria-describedby="upload-selection-status"
-              :disabled="uploadingToOss || metadataReading || !!metadataError || !!missingCaptureFields.length || uploadAttempted"
+              :disabled="formLocked || !canUploadBatch"
               :loading="uploadingToOss" @click="handleUploadBatch">
               <el-icon v-if="!uploadingToOss"><UploadFilled /></el-icon>
-              {{ uploadingToOss ? '正在上传原图…' : '上传原图' }}
+              {{ uploadingToOss ? '正在上传…' : '上传原图和元数据' }}
             </el-button>
           </div>
           <Transition name="upload-feedback"><div v-if="uploadingTask" class="upload-progress-card">
@@ -132,78 +179,20 @@
         </div>
         <div class="capture-json-actions">
           <el-button link type="primary" :disabled="uploadingToOss || uploadAttempted || metadataReading" @click="metadataInput?.click()">{{ metadataName ? '更换 JSON' : '导入 JSON' }}</el-button>
-          <el-button v-if="!metadataName" link :disabled="metadataReading" @click="downloadTemplate">下载模板</el-button>
+          <el-button v-if="!metadataName" link :disabled="metadataReading" @click="exportFolderMetadata">下载模板</el-button>
           <el-button v-if="metadataName || metadataError" link :disabled="uploadingToOss || uploadAttempted" @click="clearMetadata">移除 JSON</el-button>
         </div>
       </div>
       <p v-if="metadataError" class="capture-read-error" role="alert">{{ metadataError }}</p>
-      <el-form label-position="top" @submit.prevent>
-        <div class="capture-meta-form">
-          <el-form-item label="采集日期" required>
-            <el-date-picker
-              v-model="folderInfo.captureDate"
-              :disabled="uploadingToOss || uploadAttempted"
-              value-format="YYYY-MM-DD"
-              aria-label="采集日期" placeholder="选择采集日期"
-            />
-          </el-form-item>
-          <el-form-item label="城市" required>
-            <el-select v-model="folderInfo.region" filterable aria-label="采集城市" placeholder="选择采集城市"
-              :loading="loadingCities" :disabled="uploadingToOss || uploadAttempted || !collectionCities.length">
-              <el-option v-for="city in collectionCities" :key="city" :label="city" :value="city" />
-            </el-select>
-            <p v-if="cityError" class="capture-read-error" role="alert">采集城市读取失败<button type="button" @click="loadCities">重新读取</button></p>
-          </el-form-item>
-          <el-form-item label="采集员" required>
-            <el-select
-              v-model="folderInfo.collector"
-              aria-label="选择采集员" placeholder="选择采集员"
-              filterable
-              :disabled="uploadingToOss || uploadAttempted"
-              :no-data-text="employeeError ? '候选读取失败，请重新读取' : loadingEmployees || !employeeLoaded ? '正在核对候选' : '当前已加载范围无候选'"
-              :loading="loadingEmployees"
-              clearable
-            >
-              <el-option
-                v-for="emp in captureEmployees"
-                :key="emp.id"
-                :value="emp.employeeNumber"
-                :label="`${emp.name} (${emp.employeeNumber || ''})`"
-              >
-                <span>{{ emp.name }}</span>
-                <span class="capture-option-detail">{{ emp.employeeNumber }}</span>
-              </el-option>
-            </el-select>
-            <p v-if="employeeError" class="capture-read-error" role="alert">{{ employeeError }}<button type="button" :disabled="loadingEmployees || uploadingToOss" @click="fetchEmployees">重新读取</button></p>
-          </el-form-item>
-          <el-form-item label="采集设备" required>
-            <el-select
-              v-model="folderInfo.deviceName"
-              aria-label="选择采集设备" placeholder="选择采集设备"
-              filterable
-              :disabled="uploadingToOss || uploadAttempted"
-              :no-data-text="deviceError ? '候选读取失败，请重新读取' : loadingDevices || !deviceLoaded ? '正在核对候选' : '当前已加载范围无候选'"
-              :loading="loadingDevices"
-              clearable
-            >
-              <el-option
-                v-for="dev in deviceList"
-                :key="dev.id"
-                :value="dev.deviceCode"
-                :label="`${dev.deviceCode} ${dev.modelName || ''}`"
-              >
-                <span>{{ dev.deviceCode }}</span>
-                <span class="capture-option-detail">{{ dev.modelName }}</span>
-              </el-option>
-            </el-select>
-            <p v-if="deviceError" class="capture-read-error" role="alert">{{ deviceError }}<button type="button" :disabled="loadingDevices || uploadingToOss" @click="fetchDevices">重新读取</button></p>
-          </el-form-item>
-          <el-form-item label="批次名称" required class="capture-batch-name">
-            <el-input v-model="folderInfo.imageFolderName" :disabled="uploadingToOss || uploadAttempted" aria-label="图片文件夹名称" placeholder="输入批次名称" />
-          </el-form-item>
-        </div>
-      </el-form>
-      <p v-if="missingCaptureFields.length" class="capture-read-error" role="status">请补全{{ missingCaptureFields.join('、') }}</p>
+      <dl class="capture-summary">
+        <div><dt>采集地</dt><dd>{{ [folderInfo.region, folderInfo.captureLocation].filter(Boolean).join(' · ') || '待填写' }}</dd></div>
+        <div><dt>采集人</dt><dd>{{ collectorLabel || '待填写' }}</dd></div>
+        <div><dt>采集时间</dt><dd>{{ folderInfo.captureTime?.replace('T', ' ') || folderInfo.captureDate || '待填写' }}</dd></div>
+        <div><dt>照片数量</dt><dd>{{ folderInfo.imageCount }} 张</dd></div>
+        <div><dt>存储设备</dt><dd>{{ folderInfo.storageDevice || '待填写' }}</dd></div>
+        <div><dt>设备内文件夹位置</dt><dd>{{ folderInfo.storageFolder || '待填写' }}</dd></div>
+        <div v-if="folderInfo.deviceName"><dt>采集设备</dt><dd>{{ folderInfo.deviceName }}</dd></div>
+      </dl>
       <UploadMetadataContent :notes="batchMetadata.notes" :images="batchMetadata.images" />
       <template #footer><el-button type="primary" @click="captureDetailsOpen=false">完成</el-button></template>
     </el-dialog>
@@ -212,14 +201,14 @@
 
 <script setup>
 import InspectionFlowNav from '@/components/InspectionFlowNav.vue'
-import { imageFolderLabel, recordFolderLabel } from '@/utils/imageFolderLabel'
-import { downloadMetadata, folderRoot, MAX_METADATA_BYTES, parseUploadMetadata } from '@/utils/uploadMetadata'
+import { recordFolderLabel } from '@/utils/imageFolderLabel'
+import { createFolderMetadata, downloadMetadata, folderRoot, imageContentType, MAX_METADATA_BYTES, parseUploadMetadata, remainingFolderImages } from '@/utils/uploadMetadata'
 import { computed, onMounted, onBeforeUnmount, reactive, ref, toRaw } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { FolderOpened, UploadFilled } from '@element-plus/icons-vue'
-import { fetchCollectionCities, fetchCollectionHandoffs, fetchDevicesForSelect, fetchEmployeesForSelect } from '../api/resourceOptions'
+import { fetchCollectionCities, fetchCollectionHandoffs, fetchEmployeesForSelect } from '../api/resourceOptions'
 import { useTaskStore, useUploadStore, usePollingStore } from '../stores/detectionTask'
 import SelectedImageFiles from '../components/SelectedImageFiles.vue'
 import UploadMetadataContent from '../components/UploadMetadataContent.vue'
@@ -244,15 +233,12 @@ const loadingCities = ref(false)
 const cityError = ref(false)
 let folderCityHint = ''
 const employeeList = ref([])
-const deviceList = ref([])
 const loadingEmployees = ref(false)
-const loadingDevices = ref(false)
-const employeeError = ref(''), deviceError = ref(''), selectionNotice = ref(''), uploadAttempted = ref(false)
+const employeeError = ref(''), folderError = ref(''), selectionNotice = ref(''), uploadAttempted = ref(false)
 const registeredTaskId = ref('')
-const employeeLoaded = ref(false), deviceLoaded = ref(false)
-let pageActive = true, employeeRequest = 0, deviceRequest = 0
+let pageActive = true, employeeRequest = 0
 const accountScope=()=>JSON.stringify([userStore.identity?.userId || userStore.username || '',userStore.role,userStore.isAuthenticated])
-onBeforeUnmount(() => { pageActive = false; employeeRequest++; deviceRequest++ })
+onBeforeUnmount(() => { pageActive = false; employeeRequest++ })
 
 // 断点续传相关状态
 const resumeTaskInfo = ref(null) // { taskId, folderName, uploadedCount, totalCount }
@@ -261,20 +247,30 @@ const canUpload = computed(() => userStore.role === 'SUPERVISOR' || userStore.id
 const handoffs = ref([])
 const handoffError = ref('')
 const selectedHandoff = computed(() => handoffs.value.find(row => row.collectionNumber === folderInfo.collectionNumber))
+let lastHandoffLocation = ''
 const captureEmployees = computed(() => {
   const order = selectedHandoff.value
-  if (!order || employeeList.value.some(person => person.employeeNumber === order.collector)) return employeeList.value
-  return [...employeeList.value, { id: order.collector, employeeNumber: order.collector, name: order.collectorName }]
+  const people = employeeList.value.filter(person => person.employeeType === 'COLLECTION' || /^COL-/.test(person.employeeNumber))
+  if (!order || people.some(person => person.employeeNumber === order.collector)) return people
+  return [...people, { employeeNumber: order.collector, name: order.collectorName }]
 })
+const collectorName = computed(() => captureEmployees.value.find(person => person.employeeNumber === folderInfo.collector)?.name)
+const collectorLabel = computed(() => [collectorName.value, folderInfo.collector].filter(Boolean).join(' · '))
 function selectHandoff() {
-  if (!selectedHandoff.value) return
-  folderInfo.collector = selectedHandoff.value.collector
-  folderInfo.deviceName = selectedHandoff.value.deviceCode
+  const order = selectedHandoff.value
+  folderInfo.deviceName = order?.deviceCode || ''
+  if (!folderInfo.captureLocation || folderInfo.captureLocation === lastHandoffLocation)
+    folderInfo.captureLocation = order?.captureLocation || ''
+  lastHandoffLocation = order?.captureLocation || ''
+  if (order) folderInfo.collector = order.collector
 }
 function fillHandoffDetails() {
-  if (!selectedHandoff.value) return
-  folderInfo.collector ||= selectedHandoff.value.collector
-  folderInfo.deviceName ||= selectedHandoff.value.deviceCode
+  const order = selectedHandoff.value
+  if (!order) return
+  folderInfo.collector = order.collector
+  folderInfo.deviceName = order.deviceCode
+  folderInfo.captureLocation ||= order.captureLocation || ''
+  lastHandoffLocation = order.captureLocation || ''
 }
 async function loadHandoffs() {
   const scope = accountScope()
@@ -295,6 +291,11 @@ const folderInfo = reactive({
   name: '',
   imageCount: 0,
   captureDate: '',
+  captureTime: '',
+  captureLocation: '',
+  photoCount: null,
+  storageDevice: '',
+  storageFolder: '',
   region: '',
   collector: '',
   deviceName: '',
@@ -302,23 +303,30 @@ const folderInfo = reactive({
   files: []
 })
 
-const missingCaptureFields = computed(() => [
-  ['collectionNumber', '采集派单'], ['captureDate', '采集日期'], ['region', '城市'], ['collector', '采集员'],
-  ['deviceName', '采集设备'], ['imageFolderName', '批次名称']
-].filter(([key]) => {
-  if (!String(folderInfo[key] || '').trim()) return true
-  if (key==='collectionNumber') return !selectedHandoff.value
-  if (key==='region') return !collectionCities.value.includes(folderInfo.region)
-  if (key==='deviceName') return !deviceList.value.some(item => item.deviceCode === folderInfo.deviceName)
-  if (!metadataName.value) return false
-  if (key==='collector') return !captureEmployees.value.some(item=>item.employeeNumber===folderInfo.collector)
-  return false
-}).map(([, label]) => label))
+const formLocked = computed(() => uploadingToOss.value || uploadAttempted.value || metadataReading.value)
+const countMismatch = computed(() => folderInfo.photoCount !== folderInfo.imageCount)
+const requiredFields = ['region', 'captureLocation', 'collector', 'captureTime', 'storageDevice', 'storageFolder']
+const canGenerate = computed(() => folderInfo.imageCount > 0 && !metadataReading.value && !metadataError.value && !folderError.value &&
+  !countMismatch.value && requiredFields.every(key => folderInfo[key]?.trim()) && collectionCities.value.includes(folderInfo.region))
+const canUploadBatch = computed(() => canGenerate.value && !!selectedHandoff.value &&
+  folderInfo.collector === selectedHandoff.value.collector && folderInfo.deviceName === selectedHandoff.value.deviceCode)
+const captureValues = computed(() => ({
+  captureDate: folderInfo.captureTime?.slice(0, 10) || folderInfo.captureDate,
+  captureTime: folderInfo.captureTime || '',
+  region: folderInfo.region,
+  captureLocation: folderInfo.captureLocation.trim(),
+  collector: folderInfo.collector?.trim() || '',
+  deviceName: folderInfo.deviceName,
+  imageFolderName: selectedHandoff.value ? 'SC' + selectedHandoff.value.collectionNumber.slice(2) : folderInfo.imageFolderName,
+  imageCount: folderInfo.photoCount,
+  storageDevice: folderInfo.storageDevice.trim(),
+  storageFolder: folderInfo.storageFolder.trim()
+}))
 
 const metadataStatus = computed(() => {
   if (metadataReading.value) return '正在读取元数据'
-  if (metadataError.value) return '元数据读取失败'
-  if (missingCaptureFields.value.length) return '采集信息待补全'
+  if (metadataError.value || folderError.value) return '元数据读取失败'
+  if (!canGenerate.value) return '采集信息待补全'
   return metadataName.value ? '元数据已导入' : '采集信息已填写'
 })
 
@@ -380,7 +388,10 @@ async function readMetadata(file) {
     if (collectionNumber && indicated && collectionNumber !== indicated)
       throw new Error('元数据中的采集派单号与所选派单不符')
     if (collectionNumber) folderInfo.collectionNumber = collectionNumber
-    Object.assign(folderInfo,captureInfo)
+    const { imageCount, ...fields } = captureInfo
+    delete fields.collectorName
+    if (imageCount != null) folderInfo.photoCount = imageCount
+    Object.assign(folderInfo, fields)
     fillHandoffDetails()
     batchMetadata.value={notes,images}
     metadataName.value=file.name
@@ -397,27 +408,25 @@ function chooseMetadata(event) {
   if (file && !uploadingToOss.value && !uploadAttempted.value) readMetadata(file)
 }
 
-function downloadTemplate() {
-  const {captureDate,region,collector,deviceName,imageFolderName,files}=folderInfo
-  const root=folderRoot(files)
-  downloadMetadata({schemaVersion:1,...(folderInfo.collectionNumber ? {collectionNumber:folderInfo.collectionNumber} : {}),captureInfo:{captureDate,region,collector,deviceName,imageFolderName},notes:'',
-    images:files.map(file=>({path:root ? file.relativePath.slice(root.length+1) : file.relativePath,notes:''}))})
+function exportFolderMetadata() {
+  const capture = { ...captureValues.value }
+  if (collectorName.value) capture.collectorName = collectorName.value
+  downloadMetadata(createFolderMetadata(capture, folderInfo.files, folderInfo.collectionNumber, batchMetadata.value))
 }
 
 const diskOrderNumber = folder => /^CJ-(?!0+$)[0-9]{3,19}$/i.test(folder) ? folder.toUpperCase() : ''
 const handleFolderSelect = (event) => {
   if (uploadingToOss.value) return
   const files = Array.from(event.target.files || [])
-  const imageFiles = files.filter(file => ['image/jpeg', 'image/png', 'image/jpg'].includes(file.type))
+  const imageFiles = files.filter(file => imageContentType(file))
+  if (!files.length) return
   if (!imageFiles.length) {
+    resetBatchState()
     ElMessage.warning('所选文件夹中没有可用图片')
     return
   }
-  clearMetadata()
-  captureDetailsOpen.value = false
+  resetBatchState()
   selectionVersion.value++
-  uploadAttempted.value = false
-  registeredTaskId.value = ''
 
   // Only the shared directory describes the selection when several subfolders are chosen.
   const dirSegments = (imageFiles[0].webkitRelativePath || '').split('/').slice(0, -1)
@@ -427,10 +436,11 @@ const handleFolderSelect = (event) => {
     while (shared < dirSegments.length && dirSegments[shared] === parts[shared]) shared++
     dirSegments.length = shared
   }
-  const autoParse = dirSegments.length >= 5
-  folderInfo.name = dirSegments.join('/')
+  const autoParse = dirSegments.length >= 5 && /^\d{4}-\d{2}-\d{2}$/.test(dirSegments[0])
+  folderInfo.name = (imageFiles[0].webkitRelativePath || '').split('/')[0] || dirSegments.join('/')
   folderInfo.collectionNumber = orderFromRoute()
   folderInfo.imageCount = imageFiles.length
+  folderInfo.photoCount = imageFiles.length
   folderInfo.captureDate = autoParse ? (dirSegments[0] || '') : ''
   folderCityHint = autoParse ? dirSegments[1] : ''
   folderInfo.region = cityFromFolder(folderCityHint)
@@ -447,14 +457,14 @@ const handleFolderSelect = (event) => {
   folderInfo.files = imageFiles.map(file => ({
     file,
     fileName: file.name,
-    contentType: file.type || 'image/jpeg',
+    contentType: imageContentType(file),
     relativePath: file.webkitRelativePath || file.name,
     fileSize: file.size
   }))
   const root=folderRoot(folderInfo.files)
   const diskNumber = diskOrderNumber(root)
   if (diskNumber && orderFromRoute() && diskNumber !== orderFromRoute()) {
-    metadataError.value = '硬盘文件夹名与所选派单号不符，请重新选择文件夹'
+    folderError.value = '硬盘文件夹名与所选派单号不符，请重新选择文件夹'
     return
   }
   folderInfo.collectionNumber = diskNumber || orderFromRoute()
@@ -473,7 +483,7 @@ const handleUploadBatch = async () => {
     ElMessage.error('请先选择图片文件夹')
     return
   }
-  if (missingCaptureFields.value.length) {
+  if (!canUploadBatch.value) {
     ElMessage.error('请先选择已完成的采集派单，并补全采集资料')
     return
   }
@@ -488,12 +498,7 @@ const handleUploadBatch = async () => {
 
   const captureInfo = {
     collectionNumber: folderInfo.collectionNumber,
-    captureDate: folderInfo.captureDate,
-    region: folderInfo.region,
-    collector: folderInfo.collector,
-    deviceName: folderInfo.deviceName,
-    imageFolderName: folderInfo.imageFolderName,
-    imageCount: folderInfo.imageCount,
+    ...captureValues.value,
     folderLabel: `${folderInfo.region || '未知'} / ${folderInfo.imageFolderName || '未命名'}`
   }
 
@@ -517,6 +522,13 @@ const resetBatchState = () => {
   folderInfo.collectionNumber = orderFromRoute()
   folderInfo.imageCount = 0
   folderInfo.captureDate = ''
+  folderInfo.captureTime = ''
+  folderInfo.captureLocation = ''
+  folderInfo.photoCount = null
+  folderInfo.storageDevice = ''
+  folderInfo.storageFolder = ''
+  lastHandoffLocation = ''
+  folderError.value = ''
   folderCityHint = ''
   folderInfo.region = ''
   folderInfo.collector = ''
@@ -535,7 +547,7 @@ const triggerResumeFolderSelect = () => {
 const handleResumeFolderSelect = (event) => {
   if (uploadingToOss.value) return
   const files = Array.from(event.target.files || [])
-  const imageFiles = files.filter(file => ['image/jpeg', 'image/png', 'image/jpg'].includes(file.type))
+  const imageFiles = files.filter(file => imageContentType(file))
   if (!imageFiles.length) {
     ElMessage.warning('所选文件夹中没有可用图片')
     return
@@ -544,29 +556,17 @@ const handleResumeFolderSelect = (event) => {
   const info = resumeTaskInfo.value
   if (!info) return
 
-  // 加载已完成的文件列表
-  const fileState = taskStore.loadFileState(info.taskId)
-  const completedNames = new Set(fileState?.completed || [])
-
-  // 按文件名匹配，筛选出未完成的文件
-  const remainingFiles = imageFiles.filter(f => !completedNames.has(f.name))
-  const skippedCount = imageFiles.length - remainingFiles.length
-
-  if (!remainingFiles.length) {
-    ElMessage.success('所有文件已上传完成，无需续传')
-    taskStore.removeFileState(info.taskId)
-    resumeTaskInfo.value = null
+  const task = taskList.value.find(item => item.taskId === info.taskId)
+  if (imageFiles.length !== task?.imageCount) {
+    ElMessage.warning('请选择登记时的完整图片文件夹')
     return
   }
-
-  ElMessage.info(`匹配到 ${skippedCount} 个已完成文件，剩余 ${remainingFiles.length} 个待上传`)
-
-  // 使用原任务的捕获信息（从 taskList 中获取）
-  const originalTask = taskList.value.find(t => t.taskId === info.taskId)
+  const remainingFiles = remainingFolderImages(imageFiles, task.uploadedFiles || [])
+  ElMessage.info(`已匹配 ${imageFiles.length - remainingFiles.length} 张，剩余 ${remainingFiles.length} 张待上传`)
   const filesData = remainingFiles.map(file => ({
     file: file, // File 对象不需要 toRaw，resumeUploadToOss 内部处理
     fileName: file.name,
-    contentType: file.type || 'image/jpeg',
+    contentType: imageContentType(file),
     relativePath: file.webkitRelativePath || file.name,
     fileSize: file.size
   }))
@@ -604,34 +604,12 @@ const fetchEmployees = async () => {
     const page = res.data?.data, rows = Array.isArray(page) ? page : page?.records
     if (res.data?.code !== 200 || !Array.isArray(rows) || rows.some(row => !row || typeof row.name !== 'string')) throw new Error('员工候选格式不完整')
     employeeList.value = rows
-    employeeLoaded.value = true
   } catch (err) {
     if (!pageActive || request !== employeeRequest) return
-    if ([401, 403].includes(err.response?.status)) { employeeList.value = []; employeeLoaded.value = false }
+    if ([401, 403].includes(err.response?.status)) employeeList.value = []
     employeeError.value = '采集员候选暂不可读取，原有采集信息保留。'
   } finally {
     if (pageActive && request === employeeRequest) loadingEmployees.value = false
-  }
-}
-
-const fetchDevices = async () => {
-  if (!pageActive) return
-  const request = ++deviceRequest
-  loadingDevices.value = true
-  deviceError.value = ''
-  try {
-    const res = await fetchDevicesForSelect()
-    if (!pageActive || request !== deviceRequest) return
-    const data = res.data?.data, rows = Array.isArray(data) ? data : data?.records
-    if (res.data?.code !== 200 || !Array.isArray(rows) || rows.some(row => !row || typeof row.deviceCode !== 'string')) throw new Error('设备候选格式不完整')
-    deviceList.value = rows
-    deviceLoaded.value = true
-  } catch (err) {
-    if (!pageActive || request !== deviceRequest) return
-    if ([401, 403].includes(err.response?.status)) { deviceList.value = []; deviceLoaded.value = false }
-    deviceError.value = '采集设备候选暂不可读取，原有采集信息保留。'
-  } finally {
-    if (pageActive && request === deviceRequest) loadingDevices.value = false
   }
 }
 
@@ -641,7 +619,7 @@ onMounted(async () => {
   if (!taskList.value.length) await pollingStore.restoreFromSession()
   if (!pageActive) return
   if (!uploadingToOss.value) resumeTaskInfo.value = taskStore.getResumeTaskList()[0] || null
-  await Promise.all([fetchEmployees(), fetchDevices(), loadCities(), ...(canUpload.value ? [loadHandoffs()] : [])])
+  if (canUpload.value) await Promise.all([fetchEmployees(), loadCities(), loadHandoffs()])
 })
 </script>
 
@@ -755,14 +733,20 @@ onMounted(async () => {
 }
 .capture-json-state > .el-icon { flex:none; margin-top:3px; color:var(--app-primary); }
 .capture-json-actions :deep(.el-button) { margin:0; }
-.capture-option-detail { margin-left:8px; color:var(--app-text-secondary); font-size:12px; }
 .capture-meta-form {
   display:grid;
   grid-template-columns:repeat(2,minmax(0,1fr));
   gap:10px 16px;
   margin-top:14px;
 }
-.capture-batch-name { grid-column:1/-1; }
+.capture-section { margin-top:20px; }
+.capture-section h3 { margin:0; font-size:16px; color:var(--app-text); }
+.capture-wide { grid-column:1/-1; }
+.capture-location { display:grid; grid-template-columns:minmax(130px, 1fr) 2fr; gap:10px; width:100%; }
+.capture-count { margin-left:10px; color:var(--app-text-secondary); font-size:12px; }
+.capture-summary { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.capture-summary dt { color:var(--app-text-secondary); font-size:12px; }
+.capture-summary dd { margin:4px 0 0; overflow-wrap:anywhere; }
 .capture-meta-form :deep(.el-form-item) { min-width:0; margin:0; }
 .capture-meta-form :deep(.el-form-item__label) { margin-bottom:6px; }
 .capture-meta-form :deep(.el-select),.capture-meta-form :deep(.el-date-editor.el-input) { width:100%; }
@@ -828,7 +812,7 @@ onMounted(async () => {
   .selected-folder { gap:8px; padding:9px; }
   .selected-folder-icon { width:34px; height:34px; font-size:19px; }
   .replace-folder { padding-inline:8px; font-size:12px; }
-  .capture-meta-form { gap:9px; }
+  .capture-meta-form, .capture-location { grid-template-columns:1fr; gap:9px; }
   .capture-json-row { padding:6px 9px; }
   .upload-submit-row { align-items:stretch; flex-direction:column; }
   .upload-action { width:100%; }

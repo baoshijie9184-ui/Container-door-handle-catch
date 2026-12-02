@@ -284,6 +284,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         String uploaderNumber = assignmentActors.employeeNumber(uploader.userId());
         if (!StringUtils.hasText(request.getCollectionNumber()))
             throw new BusinessException(400, "请选择这批硬盘图片对应的已完成采集派单");
+        requireFolderDetails(request.getCaptureInfo(), captureInfo, request.getFiles().size());
         String uploadNumber = stageLedger.reserveForCollection(taskId, request.getCollectionNumber(),
                 captureInfo.getCollector(), captureInfo.getDeviceName());
         String uploadPrefix = UploadFolders.batch(uploader.supervisor(), uploaderNumber, uploadNumber);
@@ -291,9 +292,10 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         List<String> originalKeys = new ArrayList<>();
         List<DetectionUploadUrlItem> uploadUrls = new ArrayList<>();
         var uniqueKeys = new java.util.HashSet<String>();
+        String root = request.getMetadata() == null ? null : request.getMetadata().rootDirectory();
         for (int i = 0; i < request.getFiles().size(); i++) {
             DetectionUploadFileRequest file = request.getFiles().get(i);
-            String objectKey = uploadPrefix + buildObjectName(file);
+            String objectKey = uploadPrefix + uploadImagePath(file, root);
             if (objectKey.getBytes(StandardCharsets.UTF_8).length>1023) throw new BusinessException(400,"图片路径过长，请缩短文件名或目录名");
             if (!uniqueKeys.add(objectKey)) throw new BusinessException(400,"图片在本批次中的路径重复，请调整重名文件");
             originalKeys.add(objectKey);
@@ -390,9 +392,11 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         String uploadPrefix = task.getSourceOssPrefix();
         validateUploadFiles(request.getFiles());
         var registered=readJsonList(task.getOriginalImageKeysJson());
+        var metadata = uploadMetadata == null ? null : uploadMetadata.read(taskId);
+        String root = metadata == null ? null : metadata.document().path("rootDirectory").asText(null);
         List<DetectionUploadUrlItem> uploadUrls = new ArrayList<>();
         for (DetectionUploadFileRequest file : request.getFiles()) {
-            String objectKey = uploadPrefix + buildObjectName(file);
+            String objectKey = uploadPrefix + uploadImagePath(file, root);
             if(!registered.contains(objectKey))throw new BusinessException(409,"续传图片必须属于登记时的原图清单");
             URL putUrl = ossStorageService.generatePutUrl(
                     objectKey,
@@ -1782,6 +1786,33 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         return target;
     }
 
+    private void requireFolderDetails(DetectionCaptureInfo source, DetectionCaptureInfo target, int imageCount) {
+        String time = requiredCaptureText(source.getCaptureTime(), 19, "采集时间");
+        try {
+            var captureTime = LocalDateTime.parse(time, DateTimeFormatter.ofPattern("uuuu-MM-dd'T'HH:mm:ss")
+                    .withResolverStyle(java.time.format.ResolverStyle.STRICT));
+            if (!captureTime.toLocalDate().toString().equals(target.getCaptureDate()))
+                throw new BusinessException(400, "采集时间与采集日期不一致");
+        } catch (java.time.DateTimeException invalid) {
+            throw new BusinessException(400, "请填写有效的采集日期和时间");
+        }
+        if (!Integer.valueOf(imageCount).equals(source.getImageCount()))
+            throw new BusinessException(400, "采集照片数须与所选文件夹中的 " + imageCount + " 张图片一致");
+        target.setCaptureTime(time);
+        target.setImageCount(imageCount);
+        target.setCaptureLocation(requiredCaptureText(source.getCaptureLocation(), 200, "采集地点"));
+        target.setStorageDevice(requiredCaptureText(source.getStorageDevice(), 128, "存储设备"));
+        target.setStorageFolder(requiredCaptureText(source.getStorageFolder(), 1024, "设备内文件夹位置"));
+    }
+
+    private static String requiredCaptureText(String value, int maxLength, String label) {
+        if (!StringUtils.hasText(value)) throw new BusinessException(400, "请填写" + label);
+        String text = value.strip();
+        if (text.length() > maxLength || text.chars().anyMatch(Character::isISOControl))
+            throw new BusinessException(400, label + "须为 " + maxLength + " 字以内的单行文本");
+        return text;
+    }
+
     private String normalizeFlowStatus(String targetFlowStatus) {
         if (!StringUtils.hasText(targetFlowStatus)) {
             throw new BusinessException("目标流转状态不能为空");
@@ -2117,7 +2148,9 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         return bytes + "B";
     }
 
-    private String buildObjectName(DetectionUploadFileRequest file) {
+    private String uploadImagePath(DetectionUploadFileRequest file, String root) {
+        if (StringUtils.hasText(root)) return DetectionUploadMetadataStore.relativeImagePath(file, root);
+        // Registrations made before the chosen root was recorded used the five-part capture layout.
         List<String> segments = extractRelativeObjectSegments(file);
         return String.join("/", segments);
     }

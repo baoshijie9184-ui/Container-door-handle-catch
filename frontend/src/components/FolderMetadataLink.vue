@@ -12,10 +12,12 @@
         <div><dt>登记时间</dt><dd>{{ metadata.registeredAt || '未登记' }}</dd></div>
         <div><dt>上传人</dt><dd>{{ uploaderLabel }}</dd></div>
         <template v-if="Number(metadata.canReadTask)">
-          <div><dt>采集城市</dt><dd>{{ metadata.city || '未登记' }}</dd></div>
-          <div><dt>采集日期</dt><dd>{{ metadata.captureDate || '未登记' }}</dd></div>
-          <div><dt>采集员</dt><dd>{{ metadata.collector || '未登记' }}</dd></div>
+          <div><dt>采集地</dt><dd>{{ [capture.region, capture.captureLocation].filter(Boolean).join(' · ') || '未登记' }}</dd></div>
+          <div><dt>采集时间</dt><dd>{{ capture.captureTime?.replace('T', ' ') || capture.captureDate || '未登记' }}</dd></div>
+          <div><dt>采集人</dt><dd>{{ [capture.collectorName, capture.collector].filter(Boolean).join(' · ') || '未登记' }}</dd></div>
           <div><dt>采集设备</dt><dd>{{ metadata.device || '未登记' }}</dd></div>
+          <div><dt>存储设备</dt><dd>{{ capture.storageDevice || '未登记' }}</dd></div>
+          <div><dt>设备内文件夹位置</dt><dd>{{ capture.storageFolder || '未登记' }}</dd></div>
         </template>
       </dl>
       <UploadMetadataContent :notes="metadata.metadataJson?.notes" :images="metadata.metadataJson?.images" />
@@ -48,6 +50,13 @@ import UploadMetadataContent from './UploadMetadataContent.vue'
 const props = defineProps({ taskId: { type: String, required: true }, number: String })
 const user = useUserStore()
 const opened = ref(false), loading = ref(false), error = ref(''), metadata = ref(null)
+const capture = computed(() => {
+  const row = metadata.value || {}
+  const fallback = { captureDate:row.captureDate, region:row.city, collector:row.collector,
+    deviceName:row.device, imageFolderName:row.uploadFolder || row.folder, imageCount:row.totalImages }
+  return { ...Object.fromEntries(Object.entries(fallback).filter(([, value]) => value != null && value !== '')),
+    ...row.metadataJson?.captureInfo }
+})
 const uploaderLabel = computed(() => {
   const { creatorName, creator } = metadata.value || {}
   return creatorName && creator && creatorName !== creator ? `${creatorName}（${creator}）` : creatorName || creator || '未登记'
@@ -67,9 +76,7 @@ function openDetails() {
 function exportMetadata() {
   const value=metadata.value
   if (!value || !Number(value.canReadTask)) return
-  const captureInfo=Object.fromEntries(Object.entries({captureDate:value.captureDate,region:value.city,
-    collector:value.collector,deviceName:value.device,imageFolderName:value.metadataJson?.captureInfo?.imageFolderName || value.uploadFolder || value.folder}).filter(([, field])=>field))
-  downloadMetadata({...value.metadataJson, schemaVersion:1, captureInfo, taskId:value.taskId,
+  downloadMetadata({...value.metadataJson, schemaVersion:1, captureInfo:capture.value, taskId:value.taskId,
     archives:{upload:value.metadataOssKey, detection:value.detectionMetadataKey, review:value.reviewArchive}})
 }
 async function load() {

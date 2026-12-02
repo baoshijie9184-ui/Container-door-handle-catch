@@ -53,12 +53,21 @@ public class DetectionUploadMetadataStore {
     }
 
     private void saveDocument(String taskId, ObjectNode document) {
-        var numbers=jdbc.queryForList("SELECT upload_number FROM detection_task WHERE task_id=?",String.class,taskId);
-        if(!numbers.isEmpty()&&numbers.get(0)!=null){
-            String number=numbers.get(0);
-            document.put("uploadNumber",number);
-            document.put("collectionNumber",com.ruanzhu.doorhandle.contracts.agent.TaskNumbers.collectionForUpload(number));
-            if(document.get("captureInfo") instanceof ObjectNode info) info.put("imageFolderName",number);
+        var rows = jdbc.queryForList("""
+                SELECT t.upload_number, f.payload_json->>'$.employeeName' AS collector_name
+                FROM detection_task t LEFT JOIN runtime_state f ON f.namespace='FIELD_DISPATCH_TASK'
+                    AND f.scope_key=CONCAT('CJ',SUBSTRING(t.upload_number,3))
+                    AND f.payload_json->>'$.taskType'='COLLECTION'
+                    AND t.collector IN (f.payload_json->>'$.employeeNumber',f.payload_json->>'$.employeeName')
+                WHERE t.task_id=?
+                """, taskId);
+        if (!rows.isEmpty() && rows.get(0).get("upload_number") instanceof String number) {
+            document.put("uploadNumber", number);
+            document.put("collectionNumber", com.ruanzhu.doorhandle.contracts.agent.TaskNumbers.collectionForUpload(number));
+            if (document.get("captureInfo") instanceof ObjectNode info) {
+                info.put("imageFolderName", number);
+                if (rows.get(0).get("collector_name") instanceof String name && !name.isBlank()) info.put("collectorName", name);
+            }
         }
         String contents = document.toString();
         if (contents.getBytes(StandardCharsets.UTF_8).length > MAX_BYTES) {
@@ -119,18 +128,9 @@ public class DetectionUploadMetadataStore {
 
     ObjectNode document(DetectionCaptureInfo capture, List<DetectionUploadFileRequest> files,
                         DetectionUploadMetadata metadata) {
-        String directory = metadata.rootDirectory();
-        String prefix = StringUtils.hasText(directory) ? safePath(directory) + "/" : "";
-        if (StringUtils.hasText(directory) && prefix.indexOf('/') != prefix.length() - 1) {
-            throw new BusinessException(400, "元数据根目录无效");
-        }
         var images = new LinkedHashMap<String, ObjectNode>();
         for (var file : files) {
-            String path = safePath(StringUtils.hasText(file.getRelativePath()) ? file.getRelativePath() : file.getFileName());
-            if (!prefix.isEmpty()) {
-                if (!path.startsWith(prefix)) throw new BusinessException(400, "图片路径与元数据根目录不一致");
-                path = safePath(path.substring(prefix.length()));
-            }
+            String path = relativeImagePath(file, metadata.rootDirectory());
             if (images.putIfAbsent(path, json.createObjectNode().put("path", path)) != null) {
                 throw new BusinessException(400, "图片相对路径重复，请检查上传文件夹");
             }
@@ -147,10 +147,23 @@ public class DetectionUploadMetadataStore {
             }
         }
         ObjectNode result = batchDocument(capture);
+        if (StringUtils.hasText(metadata.rootDirectory())) result.put("rootDirectory", metadata.rootDirectory());
         addDetails(result, metadata.notes(), null);
         var manifest = result.putArray("images");
         images.values().forEach(manifest::add);
         return result;
+    }
+
+    public static String relativeImagePath(DetectionUploadFileRequest file, String directory) {
+        String path = safePath(StringUtils.hasText(file.getRelativePath()) ? file.getRelativePath() : file.getFileName());
+        if (!StringUtils.hasText(directory)) return path;
+        String root = safePath(directory);
+        if (root.contains("/")) throw new BusinessException(400, "元数据根目录无效");
+        if (!path.startsWith(root + "/")) throw new BusinessException(400, "图片路径与元数据根目录不一致");
+        path = safePath(path.substring(root.length() + 1));
+        if (!path.substring(path.lastIndexOf('/') + 1).equals(file.getFileName()))
+            throw new BusinessException(400, "文件名与图片相对路径不一致");
+        return path;
     }
 
     private ObjectNode batchDocument(DetectionCaptureInfo capture) {

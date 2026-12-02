@@ -127,14 +127,45 @@ class DetectionTaskUploadTest {
         Mockito.verifyNoInteractions(ReflectionTestUtils.getField(fixture.service, "stageLedger"));
     }
 
+    private static DetectionCaptureInfo folderCapture() {
+        DetectionCaptureInfo capture = new DetectionCaptureInfo();
+        capture.setCaptureDate("2026-05-20");
+        capture.setCaptureTime("2026-05-20T17:28:06");
+        capture.setRegion("上海");
+        capture.setCaptureLocation("总装车间 3 号工位");
+        capture.setCollector("张三");
+        capture.setDeviceName("CAM-001");
+        capture.setImageFolderName("批次A");
+        capture.setImageCount(1);
+        capture.setStorageDevice("移动硬盘 A");
+        capture.setStorageFolder("E:\\采集档案\\批次A");
+        return capture;
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"date", "time", "count", "device", "folder", "place"})
+    void invalidCaptureDataCannotClaimTheCollectionOrder(String field) {
+        var capture = folderCapture();
+        switch (field) {
+            case "date" -> capture.setCaptureDate("2026-05-19");
+            case "time" -> capture.setCaptureTime("2026-02-31T08:00:00");
+            case "count" -> capture.setImageCount(2);
+            case "device" -> capture.setStorageDevice(" ");
+            case "folder" -> capture.setStorageFolder(null);
+            case "place" -> capture.setCaptureLocation("");
+        }
+        var file = new DetectionUploadFileRequest();
+        file.setFileName("a.png"); file.setContentType("image/png");
+        var request = new CreateDetectionTaskRequest();
+        request.setCollectionNumber("CJ-015"); request.setCaptureInfo(capture); request.setFiles(List.of(file));
+        when(fixture.ossStorageService.isConfigured()).thenReturn(true);
+        assertEquals(400, assertThrows(BusinessException.class, () -> fixture.service.createTask(request)).getCode());
+        Mockito.verifyNoInteractions(ReflectionTestUtils.getField(fixture.service, "stageLedger"));
+    }
+
     @Test
     void createTaskBuildsTraceableOssKeyFromCaptureInfoAndRelativePath() throws Exception {
-        DetectionCaptureInfo captureInfo = new DetectionCaptureInfo();
-        captureInfo.setCaptureDate("2026-05-20");
-        captureInfo.setRegion("上海");
-        captureInfo.setCollector("张三");
-        captureInfo.setDeviceName("CAM-001");
-        captureInfo.setImageFolderName("批次A");
+        DetectionCaptureInfo captureInfo = folderCapture();
 
         DetectionUploadFileRequest file = new DetectionUploadFileRequest();
         file.setFileName("img001.jpg");
@@ -166,6 +197,7 @@ class DetectionTaskUploadTest {
         assertEquals(1L, savedTask.getCreatedUserId());
         assertEquals("own-conversation", savedTask.getSessionId());
 
+        assertEquals(captureInfo, response.getCaptureInfo());
         assertEquals("2026-05-20", savedTask.getCaptureDate());
         assertEquals("上海", savedTask.getRegion());
         assertEquals("张三", savedTask.getCollector());
@@ -180,12 +212,7 @@ class DetectionTaskUploadTest {
 
     @Test
     void createTaskAssignsBatchWorkOrderAndInitialFlowStatus() throws Exception {
-        DetectionCaptureInfo captureInfo = new DetectionCaptureInfo();
-        captureInfo.setCaptureDate("2026-05-20");
-        captureInfo.setRegion("上海");
-        captureInfo.setCollector("张三");
-        captureInfo.setDeviceName("CAM-001");
-        captureInfo.setImageFolderName("批次A");
+        DetectionCaptureInfo captureInfo = folderCapture();
 
         DetectionUploadFileRequest file = new DetectionUploadFileRequest();
         file.setFileName("img001.jpg");
@@ -213,12 +240,7 @@ class DetectionTaskUploadTest {
 
     @Test
     void createTaskIncrementsModelUsageStatsWhenModelSelected() throws Exception {
-        DetectionCaptureInfo captureInfo = new DetectionCaptureInfo();
-        captureInfo.setCaptureDate("2026-05-20");
-        captureInfo.setRegion("上海");
-        captureInfo.setCollector("张三");
-        captureInfo.setDeviceName("CAM-001");
-        captureInfo.setImageFolderName("批次A");
+        DetectionCaptureInfo captureInfo = folderCapture();
 
         DetectionUploadFileRequest file = new DetectionUploadFileRequest();
         file.setFileName("img001.jpg");
@@ -247,12 +269,7 @@ class DetectionTaskUploadTest {
     @Test
     void createTaskRejectsOversizedUploadFileBeforeGeneratingUrls() {
         ReflectionTestUtils.setField(fixture.service, "maxImageBytes", 4L);
-        DetectionCaptureInfo captureInfo = new DetectionCaptureInfo();
-        captureInfo.setCaptureDate("2026-05-20");
-        captureInfo.setRegion("上海");
-        captureInfo.setCollector("张三");
-        captureInfo.setDeviceName("CAM-001");
-        captureInfo.setImageFolderName("批次A");
+        DetectionCaptureInfo captureInfo = folderCapture();
 
         DetectionUploadFileRequest file = new DetectionUploadFileRequest();
         file.setFileName("img001.jpg");
@@ -273,12 +290,7 @@ class DetectionTaskUploadTest {
 
     @Test
     void createTaskRejectsUnsupportedUploadContentType() {
-        DetectionCaptureInfo captureInfo = new DetectionCaptureInfo();
-        captureInfo.setCaptureDate("2026-05-20");
-        captureInfo.setRegion("上海");
-        captureInfo.setCollector("张三");
-        captureInfo.setDeviceName("CAM-001");
-        captureInfo.setImageFolderName("批次A");
+        DetectionCaptureInfo captureInfo = folderCapture();
 
         DetectionUploadFileRequest file = new DetectionUploadFileRequest();
         file.setFileName("img001.jpg");

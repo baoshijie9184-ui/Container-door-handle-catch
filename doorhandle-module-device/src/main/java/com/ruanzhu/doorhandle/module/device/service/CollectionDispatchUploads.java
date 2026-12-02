@@ -52,7 +52,7 @@ public class CollectionDispatchUploads {
         return db.queryForList("""
                 SELECT f.scope_key AS collectionNumber, f.payload_json->>'$.employeeNumber' AS collector,
                        f.payload_json->>'$.employeeName' AS collectorName, f.payload_json->>'$.deviceCode' AS deviceCode,
-                       f.payload_json->>'$.title' AS title
+                       f.payload_json->>'$.title' AS title, f.payload_json->>'$.portLocation' AS captureLocation
                 FROM runtime_state f
                 WHERE f.namespace='FIELD_DISPATCH_TASK' AND f.state_code='COMPLETED'
                   AND f.payload_json->>'$.taskType'='COLLECTION'

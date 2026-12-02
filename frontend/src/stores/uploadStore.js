@@ -83,7 +83,6 @@ export const useUploadStore = defineStore('upload', () => {
     accountSession.assert(account)
     // 立即提取所有数据（函数入口处），避免后续引用外部 reactive 对象
     // filesData: [{ file: File, fileName, contentType, relativePath }]
-    // captureInfo: { captureDate, region, collector, deviceName, imageFolderName, imageCount, folderLabel }
 
     const taskStore = useTaskStore()
 
@@ -96,16 +95,9 @@ export const useUploadStore = defineStore('upload', () => {
     activeUploadTaskId.value = null
 
     try {
+      const { collectionNumber, folderLabel: sourceLabel, ...capture } = captureInfo
       const createResponse = await request.post('/api/detection/tasks', {
-        taskType: 'BATCH',
-        collectionNumber: captureInfo.collectionNumber || undefined,
-        captureInfo: {
-          captureDate: captureInfo.captureDate,
-          region: captureInfo.region,
-          collector: captureInfo.collector,
-          deviceName: captureInfo.deviceName,
-          imageFolderName: captureInfo.imageFolderName
-        },
+        taskType: 'BATCH', collectionNumber, captureInfo: capture,
         metadata,
         files: filesData.map(item => ({
           fileName: item.fileName,
@@ -123,7 +115,7 @@ export const useUploadStore = defineStore('upload', () => {
       const taskData = createResponse.data.data
       activeUploadTaskId.value = taskData.taskId
       const uploadVersion=responseResourceVersion(createResponse)
-      const folderLabel = taskData.uploadNumber || captureInfo.folderLabel || `${captureInfo.region || '未知'} / ${captureInfo.imageFolderName || '未命名'}`
+      const folderLabel = taskData.uploadNumber || sourceLabel || `${captureInfo.region || '未知'} / ${captureInfo.imageFolderName || '未命名'}`
       const task = taskStore.createTaskEntry(taskData.taskId, folderLabel, captureInfo.imageCount, captureInfo)
       Object.assign(task, { uploadNumber: taskData.uploadNumber, taskNumber: taskData.taskNumber, sourceOssPrefix: taskData.uploadPrefix })
       task.version = uploadVersion
@@ -171,13 +163,13 @@ export const useUploadStore = defineStore('upload', () => {
             timeout: 30000, _accountStamp:account
           })
           if(!current())return
-          uploadedFiles.push({ fileName: uploadItem.fileName, objectKey: uploadItem.objectKey })
-          completedFileNames.push(uploadItem.fileName)
+          uploadedFiles.push({ fileName: uploadItem.fileName, objectKey: uploadItem.objectKey, relativePath: item.relativePath })
+          completedFileNames.push(item.relativePath)
         } catch (err) {
           if(!current())return
           const status = err.response?.status || '无响应'
           console.error(`[上传失败] ${uploadItem.fileName}: HTTP ${status}`, err.message)
-          failedFileNameList.push(uploadItem.fileName)
+          failedFileNameList.push(item.relativePath)
         }
 
         if(!current())return
@@ -226,11 +218,6 @@ export const useUploadStore = defineStore('upload', () => {
     // remainingFilesData: [{ file: File, fileName, contentType, relativePath }]
     const taskStore = useTaskStore()
 
-    if (!remainingFilesData.length) {
-      ElMessage.warning('没有需要续传的文件')
-      return
-    }
-
     const existingTask = taskStore.taskList.find(t => t.taskId === taskId)
     if (!existingTask) {
       ElMessage.error('任务不存在，无法续传')
@@ -241,6 +228,11 @@ export const useUploadStore = defineStore('upload', () => {
     activeUploadTaskId.value = taskId
 
     try {
+      if (!remainingFilesData.length) {
+        if (existingTask.uploadedFiles?.length !== existingTask.imageCount) throw new Error('请重新选择完整的原文件夹')
+        await finishTransfer(taskId, existingTask.uploadedFiles, 0, resourceVersion(existingTask), account)
+        return
+      }
       // 请求后端生成新的预签名 URL（旧的可能已过期）
       const resumeResponse = await request.post(`/api/detection/tasks/${taskId}/upload-urls/resume`, {
         files: remainingFilesData.map(item => ({
@@ -261,11 +253,11 @@ export const useUploadStore = defineStore('upload', () => {
       taskStore.updateTask(taskId,{version:uploadVersion,mutationVersion:uploadVersion})
       const totalCount = resumeData.uploadUrls.length
       const prevUploaded = existingTask.uploadedFiles || []
-      const prevCompleted = prevUploaded.map(f => f.fileName)
+      const prevCompleted = prevUploaded.map(f => f.relativePath || f.fileName)
 
       taskStore.pushTaskLog(taskId, `续传开始，剩余 ${totalCount} 张待上传。`)
 
-      const uploadedFiles = [...prevUploaded]
+      const uploadedFiles = new Map(prevUploaded.map(item => [item.objectKey, item]))
       const completedFileNames = [...prevCompleted]
       const failedFileNameList = []
 
@@ -298,12 +290,12 @@ export const useUploadStore = defineStore('upload', () => {
             timeout: 30000, _accountStamp:account
           })
           if(!current())return
-          uploadedFiles.push({ fileName: uploadItem.fileName, objectKey: uploadItem.objectKey })
-          completedFileNames.push(uploadItem.fileName)
+          uploadedFiles.set(uploadItem.objectKey, { fileName: uploadItem.fileName, objectKey: uploadItem.objectKey, relativePath: item.relativePath })
+          completedFileNames.push(item.relativePath)
         } catch (err) {
           if(!current())return
           console.error(`[续传失败] ${uploadItem.fileName}:`, err.message)
-          failedFileNameList.push(uploadItem.fileName)
+          failedFileNameList.push(item.relativePath)
         }
 
         if(!current())return
@@ -333,7 +325,7 @@ export const useUploadStore = defineStore('upload', () => {
       await Promise.all(Array.from({ length: Math.min(CONCURRENCY, totalCount) }, () => worker()))
       accountSession.assert(account)
 
-      await finishTransfer(taskId,uploadedFiles,failedFileNameList.length,uploadVersion,account)
+      await finishTransfer(taskId,[...uploadedFiles.values()],failedFileNameList.length,uploadVersion,account)
     } catch (error) {
       if(!current())return
       console.error('续传失败:', error)

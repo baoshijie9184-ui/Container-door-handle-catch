@@ -1,4 +1,7 @@
-const captureFields = ['captureDate', 'region', 'collector', 'deviceName', 'imageFolderName']
+const captureTextLimits = {
+  captureDate: 10, captureTime: 19, region: 128, captureLocation: 200, collector: 128,
+  collectorName: 128, deviceName: 128, imageFolderName: 255, storageDevice: 128, storageFolder: 1024
+}
 
 export const MAX_METADATA_BYTES = 256 * 1024
 
@@ -21,19 +24,55 @@ export function folderRoot(files) {
   return prefix && files.every(file => file.relativePath.startsWith(prefix)) ? prefix.slice(0, -1) : ''
 }
 
+export function imageContentType(file) {
+  const extension = /\.(jpe?g|png|bmp)$/i.exec(file.name)?.[1].toLowerCase()
+  return extension ? (extension.startsWith('jp') ? 'image/jpeg' : 'image/' + extension) : ''
+}
+
+export function remainingFolderImages(files, receipts) {
+  const paths = new Set(receipts.filter(item => item.relativePath).map(item => item.relativePath))
+  const legacyNames = new Set(receipts.filter(item => !item.relativePath).map(item => item.fileName))
+  const counts = new Map()
+  for (const file of files) counts.set(file.name, (counts.get(file.name) || 0) + 1)
+  return files.filter(file => !paths.has(file.webkitRelativePath || file.name) &&
+    !(legacyNames.has(file.name) && counts.get(file.name) === 1))
+}
+
+export function createFolderMetadata(captureInfo, files, collectionNumber, details) {
+  const rootDirectory = folderRoot(files)
+  const entries = new Map(details.images.map(image => [image.path, image]))
+  const images = files.map(file => {
+    const path = rootDirectory ? file.relativePath.slice(rootDirectory.length + 1) : file.relativePath
+    return entries.get(path) || { path }
+  })
+  return { schemaVersion:1, ...(collectionNumber ? { collectionNumber } : {}), rootDirectory, captureInfo,
+    ...(details.notes ? { notes:details.notes } : {}), images }
+}
+
 export function parseUploadMetadata(contents, files, root) {
   let data
   try { data = JSON.parse(contents.replace(/^\uFEFF/, '')) }
   catch { throw new Error('无法读取 JSON，请检查文件格式') }
   if (!object(data) || (data.schemaVersion !== undefined && data.schemaVersion !== 1)) throw new Error('元数据须使用 schemaVersion 1 的 JSON 对象')
-  knownFields(data, ['schemaVersion', 'collectionNumber', 'uploadNumber', 'captureInfo', 'notes', 'images'], '元数据')
+  knownFields(data, ['schemaVersion', 'collectionNumber', 'uploadNumber', 'rootDirectory', 'captureInfo', 'notes', 'images',
+    'taskId', 'stage', 'sourcePrefix', 'operator', 'archives'], '元数据')
   if (data.captureInfo != null && !object(data.captureInfo)) throw new Error('captureInfo 须为对象')
-  if (data.captureInfo) knownFields(data.captureInfo, captureFields, '采集信息')
-  const captureInfo = Object.fromEntries(captureFields.map(key => [key, text(data.captureInfo?.[key], 128, key)]).filter(([, value]) => value))
+  if (data.captureInfo) knownFields(data.captureInfo, [...Object.keys(captureTextLimits), 'imageCount'], '采集信息')
+  const captureInfo = Object.fromEntries(Object.entries(captureTextLimits)
+    .map(([key, limit]) => [key, text(data.captureInfo?.[key], limit, key)]).filter(([, value]) => value))
+  if (Object.values(captureInfo).some(value => /[\u0000-\u001f\u007f]/u.test(value))) throw new Error('采集资料须填写单行文本')
+  if (data.captureInfo?.imageCount != null) {
+    if (!Number.isSafeInteger(data.captureInfo.imageCount) || data.captureInfo.imageCount < 1) throw new Error('采集照片数须为正整数')
+    captureInfo.imageCount = data.captureInfo.imageCount
+  }
   const date = captureInfo.captureDate
   if (date && (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0, 10) !== date)) {
     throw new Error('采集日期须为有效的 YYYY-MM-DD 日期')
   }
+  const time = captureInfo.captureTime
+  if (time && (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/.test(time) ||
+    !Number.isFinite(Date.parse(time+'Z')) || new Date(time+'Z').toISOString().slice(0,19) !== time ||
+    (date && time.slice(0,10) !== date))) throw new Error('采集时间无效或与采集日期不一致')
 
   const paths = new Set(files.map(file => root ? file.relativePath.slice(root.length + 1) : file.relativePath))
   if (data.images != null && (!Array.isArray(data.images) || data.images.length > paths.size)) throw new Error('images 须为图片清单，条数不能超过所选图片数')

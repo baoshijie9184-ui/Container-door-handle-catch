@@ -36,9 +36,22 @@ class DetectionUploadMetadataStoreTest {
     @Test
     void savesTheRegisteredJsonNextToImagesAndOnlyMarksAConfirmedWrite() throws Exception {
         String taskId = "det_1";
-        String directory = "CDHC/主管/上传图片/SUP-0001/车门_det_1/";
+        String directory = "CDHC/主管/SUP-001/SC/SC-015/";
         String prefix = directory + "images/";
-        String contents = "{\"schemaVersion\":1,\"notes\":\"原图资料\"}";
+        var capture = new DetectionCaptureInfo();
+        capture.setCaptureDate("2026-05-20");
+        capture.setCaptureTime("2026-05-20T11:42:07");
+        capture.setRegion("上海市"); capture.setCaptureLocation("总装车间");
+        capture.setCollector("COL-002"); capture.setDeviceName("CAM-001"); capture.setImageCount(2);
+        capture.setStorageDevice("移动硬盘 B"); capture.setStorageFolder("E:\\采集档案\\车门");
+        when(jdbc.queryForList(contains("SELECT t.upload_number"), eq(taskId)))
+                .thenReturn(List.of(Map.of("upload_number", "SC-015", "collector_name", "李明")));
+        var paths = List.of("左/a.png", "右/a.png");
+        store.save(taskId, capture, List.of(file("车门/左/a.png"), file("车门/右/a.png")),
+                new DetectionUploadMetadata("车门", "原图资料", List.of()), paths);
+        var savedJson = org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(jdbc).update(contains("INSERT INTO runtime_state"), eq(taskId), savedJson.capture());
+        String contents = savedJson.getValue();
         var row = mock(ResultSet.class);
         when(row.getString("payload_json")).thenReturn(contents);
         when(row.getString("state_code")).thenReturn(null, null, "OSS_STORED");
@@ -53,7 +66,18 @@ class DetectionUploadMetadataStoreTest {
             InputStream input = call.getArgument(1);
             var saved = new ObjectMapper().readTree(input.readAllBytes());
             assertEquals("原图资料",saved.path("notes").asText());
-            assertEquals("SUP-0001",saved.at("/operator/employeeNumber").asText());
+            assertEquals("SUP-001",saved.at("/operator/employeeNumber").asText());
+            assertEquals("CJ-015",saved.path("collectionNumber").asText());
+            assertEquals("车门",saved.path("rootDirectory").asText());
+            assertEquals("左/a.png",saved.at("/images/0/path").asText());
+            assertEquals("右/a.png",saved.at("/images/1/path").asText());
+            assertEquals("总装车间",saved.at("/captureInfo/captureLocation").asText());
+            assertEquals("2026-05-20T11:42:07",saved.at("/captureInfo/captureTime").asText());
+            assertEquals("COL-002",saved.at("/captureInfo/collector").asText());
+            assertEquals("李明",saved.at("/captureInfo/collectorName").asText());
+            assertEquals(2,saved.at("/captureInfo/imageCount").asInt());
+            assertEquals("移动硬盘 B",saved.at("/captureInfo/storageDevice").asText());
+            assertEquals("E:\\采集档案\\车门",saved.at("/captureInfo/storageFolder").asText());
             assertEquals(prefix,saved.path("sourcePrefix").asText());
             return null;
         }).when(oss).putObject(eq(directory + "metadata.json"), any(InputStream.class), org.mockito.ArgumentMatchers.anyLong(), eq("application/json"));
