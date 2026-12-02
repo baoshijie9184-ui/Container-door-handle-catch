@@ -32,6 +32,7 @@ class DetectionTaskCompletedResultsTest {
                 LambdaQueryWrapper<DetectionTask> wrapper = call.getArgument(1);
                 assertThat(page.getCurrent()).isEqualTo(2);
                 assertThat(page.getSize()).isEqualTo(5);
+                assertThat(page.optimizeCountSql()).isFalse();
                 assertThat(wrapper.getSqlSegment())
                         .contains("detection_task.task_type <> 'SINGLE'", "f.status IN ('COMPLETED','PARTIAL_FAILED')",
                                 "a.source_batch_id=detection_task.task_id", "detection_task.created_by =", "f.created_by =",

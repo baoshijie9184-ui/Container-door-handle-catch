@@ -701,7 +701,9 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
     public java.util.Map<String, Object> listTasks(int page, int size, String keyword, String status,
                                                     String collector, String deviceName, String region, boolean businessOnly,
                                                     boolean completedResults) {
-        com.baomidou.mybatisplus.core.metadata.IPage<DetectionTask> taskPage = new com.baomidou.mybatisplus.extension.plugins.pagination.Page<>(page, size);
+        var taskPage = new com.baomidou.mybatisplus.extension.plugins.pagination.Page<DetectionTask>(page, size);
+        // Count the same scoped rows directly. Rewriting MySQL JSON and lineage predicates can time out in JSqlParser.
+        taskPage.setOptimizeCountSql(!StringUtils.hasText(keyword));
         LambdaQueryWrapper<DetectionTask> wrapper = new LambdaQueryWrapper<DetectionTask>()
                 .orderByDesc(DetectionTask::getCreatedAt, DetectionTask::getId);
         if (completedResults) {

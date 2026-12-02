@@ -160,7 +160,7 @@ test('tests\\use-detection-history-contract.test.cjs', () => {
   console.log('use detection history contract assertions passed')
 })
 
-test('removing a linked detection-history keyword refreshes results and preserves manual filters', async () => {
+test('linked detection history follows the current number and preserves manual filters', async t => {
   const key = '__historyRouteTest'
   globalThis[key] = {
     ref: value => ({ value }), computed: read => ({ get value() { return read() } }),
@@ -206,6 +206,26 @@ test('removing a linked detection-history keyword refreshes results and preserve
     await history.onHistorySearch()
     const manual = { page: 1, filters: { keyword: '手工关键词', region: '地区草稿' } }
     assert.deepEqual(requests.slice(-3), [manual, manual, manual])
+
+    await t.test('a background refresh during a new search cannot restore the previous work order', async () => {
+      const reads = []
+      let finishBatch
+      const pendingBatch = new Promise(resolve => { finishBatch = resolve })
+      const state = useDetectionHistory({}, {
+        fetchTaskList(page, size, keyword) {
+          reads.push(keyword)
+          return keyword === 'SC-161' ? pendingBatch : { ok: true, records: [], total: 1 }
+        }
+      })
+      await state.readHistoryFromRoute('WO-1', false)
+      const next = state.readHistoryFromRoute('SC-161', false)
+      const refresh = state.refreshHistory()
+      finishBatch({ ok: true, records: [], total: 0 })
+      await Promise.all([next, refresh])
+      assert.deepEqual(reads, ['WO-1', 'SC-161'])
+      assert.deepEqual(state.historyAppliedFilters.value, { keyword: 'SC-161' })
+      assert.equal(state.historyTotal.value, 0)
+    })
   } finally {
     delete globalThis[key]
   }

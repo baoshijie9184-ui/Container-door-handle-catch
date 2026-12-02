@@ -109,7 +109,7 @@ export function useDetectionHistory(taskStore, pollingStore) {
   const onHistoryPageChange=page=>fetchHistoryWithFilters(page,historyPageSize.value,appliedQuery.value?.filters)
   const onHistorySizeChange=size=>fetchHistoryWithFilters(1,size,appliedQuery.value?.filters)
   const refreshHistory=()=>{
-    const query=appliedQuery.value || requestedQuery.value
+    const query=historyLoading.value ? requestedQuery.value : appliedQuery.value || requestedQuery.value
     return query?fetchHistoryWithFilters(query.page,query.size,query.filters):fetchHistoryWithFilters()
   }
   const retryHistoryRead=()=>{
