@@ -10,7 +10,7 @@
         <router-link to="/models"><AppIcon name="Cpu" :size="17" />检测模型</router-link>
       </nav>
       <div v-else class="employee-heading-actions">
-        <router-link class="employee-profile" to="/personal-profile"><AppIcon name="User" :size="16" />{{ userStore.identity?.employeeName || '个人信息' }}<span v-if="userStore.identity?.employeeNumber">{{ userStore.identity.employeeNumber }}</span></router-link>
+        <router-link class="employee-profile" to="/personal-profile" :aria-label="'个人信息 · ' + (userStore.identity?.employeeName || '') + ' ' + userStore.username"><AppIcon name="User" :size="16" />{{ userStore.identity?.employeeName || '个人信息' }}</router-link>
         <router-link v-if="canUpload" class="employee-upload" to="/upload"><AppIcon name="Upload" :size="17" />上传图片文件夹</router-link>
       </div>
     </header>
@@ -214,7 +214,7 @@
       <section class="workflow-summary app-panel">
         <h2>我的工作单元</h2>
         <DashboardStageCounts v-if="workUnitSummary" :summary="workUnitSummary" type="work" />
-        <p v-else>工作单元数据尚未加载成功。</p>
+        <p v-else role="status">{{ failedSections.includes('工作单元') ? '工作单元暂不可读取。' : '正在读取工作单元…' }}</p>
         <p v-if="workUnitSummary && failedSections.includes('工作单元')" role="status">本次刷新失败，显示上次统计。</p>
         <details class="duplicate-detail">
           <summary>重复图片复查<span>{{ knownCount(duplicateSummary?.activeCount)?.toLocaleString('zh-CN') ?? '—' }} 项未完成</span></summary>
@@ -1111,9 +1111,8 @@ useResourceChanges({refresh:()=>refreshAll()})
 .employee-heading-actions { gap:14px; }
 .employee-heading-actions a { min-height:38px; padding:5px 10px; text-decoration:none; font-size:15px; border-radius:var(--app-radius-sm); }
 .employee-heading-actions .employee-profile { color:var(--app-text-secondary); }
-.employee-profile span { font-variant-numeric:tabular-nums; }
-.employee-heading-actions .employee-upload { background:var(--app-primary); color:var(--app-surface); padding-inline:14px; font-weight:600; }
-.employee-heading-actions .employee-upload:hover { background:var(--app-primary-hover); }
+.employee-heading-actions .employee-upload { border:1px solid var(--el-color-primary-light-7); background:var(--app-surface); color:var(--app-primary-active); padding-inline:14px; font-weight:600; }
+.employee-heading-actions .employee-upload:hover { border-color:var(--app-primary); background:var(--app-primary-soft); }
 .employee-progress { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:16px; align-items:start; }
 .employee-progress .workflow-summary h2 { margin:0; font-size:20px; font-weight:650; }
 .employee-progress > .collaboration-todos { margin:0; }

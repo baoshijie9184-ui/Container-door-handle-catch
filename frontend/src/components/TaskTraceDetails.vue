@@ -2,7 +2,7 @@
   <div class="task-trace-details">
     <section aria-label="业务环节编号">
       <h4><AppIcon name="Tickets" :size="17" />业务关联</h4>
-      <dl><div v-for="item in stageReferences" :key="item.label"><dt>{{ item.label }}</dt><dd><router-link v-if="item.number" :to="{path:item.label==='采集派单'?'/inspection/uploads/all':'/inspection/history',query:{keyword:item.number}}">{{ item.number }}</router-link><span v-else>尚未登记</span></dd></div></dl>
+      <dl><div v-for="item in stageReferences" :key="item.label"><dt>{{ item.label }}</dt><dd><router-link v-if="item.number" :to="item.upload ? uploadBatchLocation(item.number) : detectionHistoryLocation(item.number)">{{ item.number }}</router-link><span v-else>尚未登记</span></dd></div></dl>
       <details v-if="detail.stageHistory?.length" class="stage-history"><summary>查看环节记录（{{ detail.stageHistory.length }}）</summary>
         <el-table :data="detail.stageHistory" row-key="number" size="small" aria-label="业务环节记录">
           <el-table-column label="编号" width="120"><template #default="{row}"><strong>{{ row.number }}</strong><small v-if="row.historical"> · 历史</small></template></el-table-column>
@@ -32,14 +32,14 @@
   </div>
 </template>
 <script setup>
-import { detectionHistoryLocation } from '@/utils/workspaceActions.js'
+import { detectionHistoryLocation, uploadBatchLocation } from '@/utils/workspaceActions.js'
 import {computed} from 'vue'
 import AppIcon from './AppIcon.vue'
 import StatusBadge from './StatusBadge.vue'
 import { beijingDateTime } from '@/utils/beijingTime'
 import { formatEvidenceConfidence, qualityReviewCountText } from '@/utils/qualityRecords'
 const props=defineProps({ detail: { type: Object, required: true } })
-const stageReferences=computed(()=>[{label:'采集派单',number:props.detail.collectionNumber},{label:'上传批次',number:props.detail.uploadNumber},{label:'检测任务',number:props.detail.detectionNumber},{label:'复检任务',number:props.detail.verificationNumber}])
+const stageReferences=computed(()=>[{label:'采集派单',number:props.detail.collectionNumber,upload:true},{label:'上传批次',number:props.detail.uploadNumber,upload:true},{label:'检测任务',number:props.detail.detectionNumber},{label:'复检任务',number:props.detail.verificationNumber}])
 const time = value => value ? beijingDateTime(value) || '时间格式未知' : '未记录'
 </script>
 <style scoped>

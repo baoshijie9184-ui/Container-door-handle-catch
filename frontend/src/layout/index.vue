@@ -48,7 +48,7 @@
       <button type="button" class="sidebar-finder" aria-label="查找功能" title="查找功能" @click="finder.open()">
         <AppIcon name="Search" :size="17" /><span v-if="!collapsed">查找功能</span><kbd v-if="!collapsed">{{ finderShortcut }}</kbd>
       </button>
-      <WorkspaceNavigation :groups="sidebarNavGroups" :home-group="isSupervisor ? 'approval' : 'applications'" :active="activeMenu" :collapsed="collapsed" />
+      <WorkspaceNavigation :groups="sidebarNavGroups" :home-group="isSupervisor ? 'approval' : 'inspection'" :active="activeMenu" :collapsed="collapsed" />
 
       <ChatAssistantLauncher v-if="!isMobile" :compact="collapsed" @open="handleOpenAssistant" />
     </aside>
@@ -56,7 +56,7 @@
     <el-drawer v-model="mobileNavVisible" title="工作空间导航" direction="ltr" size="min(310px, 88vw)" class="mobile-system-navigation">
       <div class="mobile-nav-scope"><AppIcon name="User" />{{ accountPresentation.role }} · {{ accountPresentation.scope }}</div>
       <button type="button" class="sidebar-finder drawer-assistant" @click="mobileNavVisible=false;handleOpenAssistant()"><AppIcon name="ChatDotRound" />打开侧边助手</button>
-      <WorkspaceNavigation id="mobile-system-menu" :groups="sidebarNavGroups" :home-group="isSupervisor ? 'approval' : 'applications'" :active="activeMenu" :collapsed="false" @navigate="mobileNavVisible = false" />
+      <WorkspaceNavigation id="mobile-system-menu" :groups="sidebarNavGroups" :home-group="isSupervisor ? 'approval' : 'inspection'" :active="activeMenu" :collapsed="false" @navigate="mobileNavVisible = false" />
     </el-drawer>
 
     <div class="layout-main">

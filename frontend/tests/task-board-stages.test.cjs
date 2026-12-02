@@ -26,6 +26,8 @@ test('历史批次已结束但全部图片失败时显示实际图片结果',asy
   const {modelStep}=await importFrontendModule('src','utils','taskBoardStages.js')
   assert.equal(modelStep({modelStatus:'COMPLETED',totalImages:1,failedImages:1}),'全部图片检测失败')
   assert.equal(modelStep({modelStatus:'COMPLETED',totalImages:0,failedImages:0}),'检测完成')
+  assert.equal(modelStep({taskType:'OSS_FOLDER',modelStatus:'READY'}),'待启动')
+  assert.equal(modelStep({taskType:'OSS_FOLDER',modelStatus:'QUEUED'}),'已排队')
 })
 
 test('只有已复检且有历史同人签署证据的记录显示提示', async () => {

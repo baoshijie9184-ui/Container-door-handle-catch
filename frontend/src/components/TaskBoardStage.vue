@@ -2,7 +2,7 @@
   <div class="task-stage">
     <StatusBadge :domain="badgeDomain"
       :code="badgeCode" :historical-self-review="verification && row.historicalSelfReview" :label="stageLabel">
-      {{ status }}<template v-if="employee">（{{ name }}{{ name && number ? ' · ' : '' }}<span v-if="number" class="stage-employee-number">{{ number }}</span>）</template>
+      {{ status }}<span v-if="employee" class="stage-person">（{{ name }}{{ name && number ? ' · ' : '' }}<span v-if="number" class="stage-employee-number">{{ number }}）</span><template v-else>）</template></span>
     </StatusBadge>
     <template v-if="!verification && !compact">
       <small v-if="row.totalImages != null">
@@ -40,7 +40,8 @@ const stageLabel = computed(() => employee.value ? `${status.value}（${employee
 .task-stage { display:grid; justify-items:start; align-content:start; min-width:0; gap:4px; }
 .task-stage :deep(.business-status) { white-space:normal; }
 .task-stage :deep(.business-status span) { overflow-wrap:anywhere; }
-.stage-employee-number { display:inline-block; white-space:nowrap; }
+.stage-person { display:inline-block; max-width:100%; }
+.stage-employee-number { white-space:nowrap; }
 .task-stage small { color:var(--app-text-secondary); font-size:15.5px; line-height:1.5; }
 .task-stage progress { width:min(100%, 126px); height:6px; margin-top:2px; accent-color:var(--app-primary); }
 </style>

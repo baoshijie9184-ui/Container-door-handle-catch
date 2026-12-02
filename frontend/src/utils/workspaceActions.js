@@ -44,6 +44,10 @@ export function folderInferenceLocation(supervisor) {
     : { path: '/inspection/tasks', query: { inbox: '1', kind: 'detection' } }
 }
 
+export function uploadBatchLocation(number) {
+  return { name:'allUploadRecords', query:{keyword:number} }
+}
+
 export function detectionHistoryLocation(number) {
   const keyword = typeof number === 'string' ? number.trim() : ''
   return { path: '/inspection/history', query: keyword ? { keyword } : {} }

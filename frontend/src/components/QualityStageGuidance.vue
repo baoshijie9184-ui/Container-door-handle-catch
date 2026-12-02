@@ -23,7 +23,16 @@ const stages = {
   FAILED: ['核对检测失败原因', '先查看任务错误；结果未知时先核对回执，再决定后续操作。', 'Warning']
 }
 const flow = computed(() => props.task.flowStatus || props.task.result?.flowStatus || '')
-const guidance = computed(() => stages[flow.value] || ['刷新任务状态', '当前阶段尚不明确，请刷新并核对可用操作。', 'Search'])
+const guidance = computed(() => {
+  const status = props.task.status || props.task.result?.status
+  if (flow.value === 'PENDING_DETECTION' && status === 'READY') {
+    return ['待员工启动检测', '受派检测员工可在「我的任务」点击「开始图片文件夹推理」。', 'Clock']
+  }
+  if (flow.value === 'PENDING_DETECTION' && status === 'QUEUED') {
+    return ['已进入检测队列', '检测服务将按队列顺序处理，可以在任务列表查看进度。', 'Clock']
+  }
+  return stages[flow.value] || ['刷新任务状态', '当前阶段尚不明确，请刷新并核对可用操作。', 'Search']
+})
 const heading = computed(() => guidance.value[0])
 const explanation = computed(() => guidance.value[1])
 const icon = computed(() => guidance.value[2])

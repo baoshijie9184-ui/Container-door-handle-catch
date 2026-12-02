@@ -318,10 +318,15 @@
       <template v-if="browsingImages">
         <CollectionEmptyState v-if="!traceDetail" :loading="traceLoading" :error="traceError" empty-title="尚未读取图片清单" @retry="refreshTrace" />
         <template v-else-if="traceDialogVisible">
-          <p class="browser-task-id">任务 <TaskNumber :task-id="traceDetail.taskId" :number="traceDetail.taskNumber" /></p>
+          <p class="browser-task-id"><template v-if="route.meta.uploadScope && traceDetail.uploadNumber">上传批次 <strong>{{ traceDetail.uploadNumber }}</strong> · 关联任务 </template><template v-else>任务 </template><TaskNumber :task-id="traceDetail.taskId" :number="traceDetail.taskNumber" /></p>
           <el-alert v-if="traceError" :title="traceError" type="warning" :closable="false" />
           <EvidenceComparison ref="imageBrowser" :maintenance="traceDetail.modelMaintenance" :defects="traceDetail.defectEvidence" :task-id="traceDetail.taskId" :originals="traceDetail.originalImages || []"
-                              :annotations="traceDetail.previewImages || []" :initial-annotation-url="initialAnnotationUrl" />
+                              :annotations="traceDetail.previewImages || []" :initial-annotation-url="initialAnnotationUrl">
+            <template v-if="traceDetail.uploadNumber" #empty-action>
+              <FolderMetadataLink v-if="route.meta.uploadScope" :task-id="traceDetail.taskId" :number="traceDetail.uploadNumber" />
+              <router-link v-else :to="uploadBatchLocation(traceDetail.uploadNumber)">查看上传批次 {{ traceDetail.uploadNumber }}</router-link>
+            </template>
+          </EvidenceComparison>
         </template>
       </template>
       <TaskTracePanel v-else ref="tracePanel" :detail="traceDetail" :loading="traceLoading" :error="traceError" @refresh="refreshTrace" />
@@ -346,7 +351,8 @@ import DetectionHistoryCard from '@/components/DetectionHistoryCard.vue'
 import { useUserStore } from '../stores/user'
 import { beijingDateTime as formatBusinessTime } from '../utils/beijingTime'
 import { detectionPresentation } from '../utils/pagePresentation'
-import { folderInferenceLocation } from '../utils/workspaceActions'
+import FolderMetadataLink from '@/components/FolderMetadataLink.vue'
+import { folderInferenceLocation, uploadBatchLocation } from '../utils/workspaceActions'
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'

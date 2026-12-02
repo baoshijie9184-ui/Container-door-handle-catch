@@ -73,7 +73,10 @@ const reading = computed(() => visibleGroups.value.some(g => g.total === null &&
 const pendingLocation = computed(() => ({ path:'/inspection/tasks', query:{ inbox:'1', kind:selected.value === 'all' ? undefined : selected.value } }))
 const reviewReady = row => ownsQualityWork(row, props.username) && Number(row.independentVerifier) && canReview(row)
 function actionLabel(kind, row) {
-  if (kind === 'detection') return row.modelStatus === 'FAILED' ? '处理失败任务' : '处理检测'
+  if (kind === 'detection') {
+    if (row.modelStatus === 'FAILED') return '处理失败任务'
+    return row.modelStatus === 'READY' ? '处理检测' : '查看进度'
+  }
   return reviewReady(row) ? '办理复检' : '查看任务'
 }
 function destination(kind, row) {
@@ -102,13 +105,15 @@ const shortcuts = computed(() => [
 .inbox-table { width:100%; table-layout:fixed; border-collapse:collapse; color:var(--app-text); font-size:15px; }
 .inbox-table th,.inbox-table td { padding:10px 4px; text-align:left; overflow-wrap:anywhere; }
 .inbox-table thead th { border-block:1px solid var(--app-border); background:var(--app-surface-muted); font-size:13px; color:var(--app-text-secondary); font-weight:500; }
-.inbox-table thead th:nth-child(1) { width:27%; } .inbox-table thead th:nth-child(2) { width:38%; }
+.inbox-table thead th:nth-child(1) { width:25%; }
+.inbox-table thead th:nth-child(2) { width:42%; }
+.inbox-table thead th:nth-child(3) { width:12%; }
 .inbox-table th:first-child { padding-left:9px; }
 .inbox-table tbody tr + tr { border-top:1px solid var(--app-border); }
 .inbox-table tbody th strong,.inbox-table tbody th small { display:block; line-height:1.5; }
 .inbox-table tbody th strong { font-weight:600; } .inbox-table tbody th small { font-size:12px; font-weight:400; color:var(--app-text-secondary); }
 .inbox-table td.image-count { font-variant-numeric:tabular-nums; }
-.row-link { display:inline-flex; min-height:34px; }
+.row-link { display:inline-flex; min-height:32px; padding:2px 8px; background:var(--app-primary-soft); border-radius:var(--app-radius-sm); white-space:nowrap; }
 .desk-note,.read-error,.inbox-empty { margin:13px 0; font-size:14px; color:var(--app-text-secondary); }
 .read-error button { border:0; background:none; cursor:pointer; padding:5px; }
 .inbox-empty { display:flex; gap:8px; align-items:center; min-height:54px; }
@@ -121,10 +126,11 @@ const shortcuts = computed(() => [
 .tools-panel a.personal-usage { display:flex; flex-direction:column; align-items:stretch; gap:1px; margin-top:4px; padding:9px 3px 0; }
 .usage-heading,.usage-volume { display:flex; align-items:baseline; justify-content:space-between; flex-wrap:wrap; gap:3px 8px; }
 .usage-heading { font-weight:600; }
+.usage-volume { flex-wrap:nowrap; }
 .usage-heading .el-icon,.usage-period,.usage-volume small { color:var(--app-text-secondary); }
 .usage-period,.usage-volume small { font-size:12px; font-weight:400; }
 .usage-volume strong { font-size:21px; color:var(--app-text); font-weight:600; font-variant-numeric:tabular-nums; }
-.spark { display:flex; align-items:flex-end; gap:3px; height:21px; width:62px; border-bottom:1px solid var(--app-border); }
+.spark { display:flex; align-items:flex-end; gap:3px; height:21px; flex:0 1 62px; min-width:20px; border-bottom:1px solid var(--app-border); }
 .spark i { flex:1; border-radius:2px 2px 0 0; background:var(--app-primary); }
 .employee-desk a:hover,.read-error button:hover { color:var(--app-primary-active); text-decoration:underline; }
 .employee-desk :is(a,button):focus-visible { outline:2px solid var(--app-primary); outline-offset:2px; }
@@ -136,6 +142,6 @@ const shortcuts = computed(() => [
 }
 @container dashboard (max-width:510px) {
   .inbox-panel,.tools-panel { padding:14px 10px; }
-  .inbox-table thead th:nth-child(2) { width:32%; } .row-link>.el-icon { display:none; }
+  .inbox-table thead th:nth-child(2) { width:39%; } .row-link { padding-inline:3px; white-space:normal; } .row-link>.el-icon { display:none; }
 }
 </style>

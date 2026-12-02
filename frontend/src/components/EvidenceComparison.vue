@@ -1,7 +1,7 @@
 <template>
   <section class="evidence-comparison" :class="{ 'compact-comparison': compactCompare }" :aria-labelledby="headingId">
     <header>
-      <div><h3 :id="headingId"><AppIcon name="Picture" :size="19" />图片对照</h3><p>按文件名查找，或在翻页区使用左右方向键逐张查看。</p></div>
+      <div><h3 :id="headingId"><AppIcon name="Picture" :size="19" />图片对照</h3><p v-if="pairs.length">按文件名查找，或在翻页区使用左右方向键逐张查看。</p></div>
       <el-select-v2 v-if="pairs.length" :model-value="current?.key" :options="options" filterable
                     aria-label="选择对照图片" placeholder="查找图片文件名" @change="selection = $event" />
     </header>
@@ -17,7 +17,9 @@
       <li v-for="row in maintenanceRows" :key="row.label">{{ row.label }} × {{ row.count }} · <strong>{{ row.action }}</strong></li>
     </ul>
     <p v-if="current?.ambiguous" class="comparison-note"><AppIcon name="Warning" :size="15" />同名文件不唯一，当前仅显示单份资料，请结合任务中的存储记录核对。</p>
-    <p v-if="!pairs.length" class="comparison-note"><AppIcon name="Files" :size="16" />当前任务没有可对照的图片资料</p>
+    <div v-if="!pairs.length" class="comparison-note comparison-empty">
+      <AppIcon name="Files" :size="16" /><span>本次读取未返回可预览的原图或标注图。</span><slot name="empty-action" />
+    </div>
     <div v-else class="comparison-images">
       <figure v-for="side in sideViews" :key="side.key">
         <figcaption><strong>{{ side.label }}</strong><a v-if="side.url" :href="side.url" :aria-label="'在新标签页打开'+side.label+'：'+(current.name || '名称未记录')" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer"><span class="external-label">新标签页打开</span><AppIcon name="TopRight" :size="13" /></a></figcaption>
@@ -124,6 +126,8 @@ defineExpose({ focusNavigation: () => pager.value?.focus() })
 .comparison-image-empty[data-state=unavailable] > .el-icon { color:var(--app-warning); }
 .comparison-filename { margin: 0; padding: 9px 12px; border-top: 1px solid var(--app-border); color: var(--app-text-secondary); font-size: 12px; line-height: 1.8; overflow-wrap: anywhere; }
 .comparison-note { display: flex; align-items: flex-start; gap: 7px; padding: 10px 12px; color: var(--app-warning); background: var(--app-warning-soft); border-radius: 8px; line-height: 1.8; font-size: 12px; }
+.comparison-empty { align-items:center; flex-wrap:wrap; }
+.comparison-empty :deep(a) { color:var(--app-primary-active); text-decoration:underline; }
 .comparison-note .el-icon { flex-shrink: 0; margin-top: 3px; }
 .comparison-zoom-note { display:flex; align-items:flex-start; gap:8px; margin:0 0 16px; font-size:12px; line-height:1.85; color:var(--app-text-secondary); }
 .comparison-zoom-note > .el-icon { flex-shrink:0; margin-top:3px; color:var(--app-primary); }

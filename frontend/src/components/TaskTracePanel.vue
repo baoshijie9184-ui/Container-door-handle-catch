@@ -16,7 +16,9 @@
         <ModelMaintenanceSummary v-if="['COMPLETED','PARTIAL_FAILED'].includes(detail.status) || detail.statistics?.classCounts" :summary="detail.modelMaintenance" />
         <NoDetectionSummary :result="detail" />
       </section>
-      <section :ref="node => targets.images = node" tabindex="-1" aria-label="图片对照"><EvidenceComparison :task-id="detail.taskId" :maintenance="detail.modelMaintenance" :defects="detail.defectEvidence" :originals="detail.originalImages || []" :annotations="detail.previewImages || []" /></section>
+      <section :ref="node => targets.images = node" tabindex="-1" aria-label="图片对照"><EvidenceComparison :task-id="detail.taskId" :maintenance="detail.modelMaintenance" :defects="detail.defectEvidence" :originals="detail.originalImages || []" :annotations="detail.previewImages || []">
+        <template v-if="detail.uploadNumber" #empty-action><router-link :to="uploadBatchLocation(detail.uploadNumber)">查看上传批次 {{ detail.uploadNumber }}</router-link></template>
+      </EvidenceComparison></section>
       <section :ref="node => targets.records = node" tabindex="-1" aria-label="任务及人工处理资料"><TaskTraceDetails :detail="detail" /></section>
       <ResourceChangeHistory resource-type="DETECTION_TASK" :resource-id="detail.taskId" domain="DETECTION" compact />
       <section :ref="node => targets.timeline = node" tabindex="-1" aria-label="已记录流程节点"><TaskTraceTimeline :key="detail.taskId" :events="detail.timeline" /></section>
@@ -36,6 +38,7 @@ import ModelMaintenanceSummary from './ModelMaintenanceSummary.vue'
 import EvidenceComparison from './EvidenceComparison.vue'
 import TaskTraceDetails from './TaskTraceDetails.vue'
 import TaskTraceTimeline from './TaskTraceTimeline.vue'
+import { uploadBatchLocation } from '@/utils/workspaceActions'
 import { knownCount } from '@/utils/countPresentation'
 import { beijingDateTime } from '@/utils/beijingTime'
 import { buildTraceEvidenceRows } from '@/utils/qualityRecords'

@@ -230,3 +230,13 @@ test('linked detection history follows the current number and preserves manual f
     delete globalThis[key]
   }
 })
+
+test('unfinished detection keeps remaining images pending and completed totals still reconcile', async () => {
+  const { noDetectionSummary } = await importFrontendModule('src','utils','noDetectionPresentation.js')
+  const batch = { totalImages:24, successfulImages:0, failedImages:0, statistics:{} }
+  assert.equal(noDetectionSummary({ ...batch, status:'READY' }).value, '待完成')
+  assert.equal(noDetectionSummary({ ...batch, status:'RUNNING', successfulImages:3 }).value, '待完成')
+  assert.equal(noDetectionSummary({ ...batch, status:'RUNNING', failedImages:25 }).value, '待核对')
+  assert.equal(noDetectionSummary({ ...batch, status:'COMPLETED' }).value, '待核对')
+  assert.equal(noDetectionSummary({ ...batch, status:'COMPLETED', successfulImages:24, statistics:{noDetectionImages:6} }).value, '25.00%')
+})

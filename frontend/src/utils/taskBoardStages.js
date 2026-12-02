@@ -5,7 +5,9 @@ export function modelStep(row) {
   if (QUALITY_READY_STATUSES.includes(row.modelStatus) && Number(row.totalImages) > 0 && Number(row.failedImages) === Number(row.totalImages)) {
     return '全部图片检测失败'
   }
-  if (['READY', 'UPLOADED', 'PENDING', 'QUEUED', 'UPLOADING'].includes(row.modelStatus)) return '未检测'
+  if (row.taskType === 'OSS_FOLDER' && row.modelStatus === 'READY') return '待启动'
+  if (row.modelStatus === 'QUEUED') return '已排队'
+  if (['READY', 'UPLOADED', 'PENDING', 'UPLOADING'].includes(row.modelStatus)) return '未检测'
   if (['DETECTING', 'RUNNING'].includes(row.modelStatus)) return '检测中'
   if (row.modelStatus === 'COMPLETED') return '检测完成'
   return statusPresentation('detection', row.modelStatus || 'UNKNOWN').label
