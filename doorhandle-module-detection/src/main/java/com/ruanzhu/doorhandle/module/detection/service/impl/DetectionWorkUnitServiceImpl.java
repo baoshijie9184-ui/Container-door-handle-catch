@@ -177,7 +177,7 @@ public class DetectionWorkUnitServiceImpl implements DetectionWorkUnitService {
     public DetectionWorkUnit submit(String workUnitId, DetectionWorkUnitSubmitRequest request, String userId) {
         DetectionWorkUnit unit = find(workUnitId);
         if (userId == null || !userId.equals(unit.getAssigneeUserId())) throw new com.ruanzhu.doorhandle.common.BusinessException(403, "仅当前负责人可提交工作单元");
-        if (!List.of("ASSIGNED", "PROCESSING").contains(unit.getStatus())) throw new IllegalStateException("当前工作单元状态不可提交");
+        if (!List.of("ASSIGNED", "PROCESSING").contains(unit.getStatus())) throw new BusinessException(409, "当前工作单元状态不可提交，请刷新查看最新进度");
         checkVersion(unit, request.getExpectedVersion());
         String oldStatus = unit.getStatus();
         var images = imageMapper.findByWorkUnitId(workUnitId);
@@ -192,7 +192,7 @@ public class DetectionWorkUnitServiceImpl implements DetectionWorkUnitService {
     @Override @Transactional
     public DetectionWorkUnit dispatch(String workUnitId, DetectionWorkUnitDispatchRequest request, String operator) {
         DetectionWorkUnit unit = find(workUnitId);
-        if (!"WAITING".equals(unit.getStatus())) throw new IllegalStateException("仅待分配工作单元可以派发");
+        if (!"WAITING".equals(unit.getStatus())) throw new BusinessException(409, "仅待分配工作单元可以派发，请刷新");
         checkVersion(unit, request.getExpectedVersion());
         String assignee = request.getAssigneeUserId() == null ? "" : request.getAssigneeUserId().trim();
         if (assignee.isEmpty()) {
@@ -214,7 +214,7 @@ public class DetectionWorkUnitServiceImpl implements DetectionWorkUnitService {
     @Override @Transactional
     public DetectionWorkUnit recall(String workUnitId, Integer expectedVersion, String operator) {
         DetectionWorkUnit unit = find(workUnitId);
-        if (!List.of("ASSIGNED", "PROCESSING").contains(unit.getStatus())) throw new IllegalStateException("当前状态不可回收");
+        if (!List.of("ASSIGNED", "PROCESSING").contains(unit.getStatus())) throw new BusinessException(409, "当前状态不可回收，请刷新");
         checkVersion(unit, expectedVersion);
         String oldStatus = unit.getStatus();
         unit.setAssigneeUserId(null); unit.setStatus("WAITING"); unit.setAssignedAt(null); unit.setUpdatedAt(LocalDateTime.now());
@@ -243,7 +243,7 @@ public class DetectionWorkUnitServiceImpl implements DetectionWorkUnitService {
     @Override @Transactional
     public List<DetectionWorkUnitImage> bindImages(String workUnitId, DetectionWorkUnitImageBindRequest request, String operator) {
         DetectionWorkUnit unit = find(workUnitId);
-        if (!List.of("WAITING", "ASSIGNED").contains(unit.getStatus())) throw new IllegalStateException("当前状态不可绑定图片");
+        if (!List.of("WAITING", "ASSIGNED").contains(unit.getStatus())) throw new BusinessException(409, "当前状态不可绑定图片，请刷新");
         if (request.getImages().size() > 5000) throw new IllegalArgumentException("单个工作单元最多 5000 张图片");
         List<DetectionWorkUnitImage> result = new ArrayList<>();
         for (var file : request.getImages()) {

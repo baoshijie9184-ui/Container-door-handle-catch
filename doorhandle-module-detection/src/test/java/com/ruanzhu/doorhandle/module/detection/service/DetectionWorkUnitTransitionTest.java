@@ -34,11 +34,15 @@ class DetectionWorkUnitTransitionTest {
         when(mapper.transition(any(), eq(2), eq("PROCESSING"))).thenReturn(1);
         var request = new DetectionWorkUnitSubmitRequest();
         request.setExpectedVersion(2); request.setCompletedCount(5000);
-        var result = new DetectionWorkUnitServiceImpl(mapper, images, mock(BusinessUserDirectory.class), mock(DetectionWorkUnitAudit.class)).submit("WU", request, "A");
+        var service = new DetectionWorkUnitServiceImpl(mapper, images, mock(BusinessUserDirectory.class), mock(DetectionWorkUnitAudit.class));
+        var result = service.submit("WU", request, "A");
         assertEquals(1, result.getCompletedCount());
         assertEquals("SUBMITTED", result.getStatus());
         assertEquals(3, result.getVersion());
         assertNotNull(result.getSubmittedAt());
+        assertEquals(409, assertThrows(BusinessException.class, () -> service.submit("WU", request, "A")).getCode());
+        assertEquals(403, assertThrows(BusinessException.class, () -> service.submit("WU", request, "B")).getCode());
+        verify(mapper).transition(any(), eq(2), eq("PROCESSING"));
     }
 
     @Test void pendingImagePreventsSubmission() {
