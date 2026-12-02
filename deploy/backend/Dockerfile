@@ -35,7 +35,7 @@ RUN --mount=type=cache,target=/root/.m2,sharing=locked \
     mvn -s /tmp/maven-settings.xml -B -ntp -DskipTests package -pl doorhandle-server -am \
     && mkdir /out \
     && set -- doorhandle-server/target/doorhandle-server-*.jar \
-    && test "$#" -eq 1 && cp "$1" /out/app.jar
+    && test "$#" -eq 1 && mv "$1" /out/app.jar
 
 FROM eclipse-temurin:17-jre-noble@sha256:07fa0356cf354c5252947575f42ed42aa6fd921f36438b7bc77ad81c31c537dd AS runtime
 LABEL io.doorhandle.model-config-format="1"
