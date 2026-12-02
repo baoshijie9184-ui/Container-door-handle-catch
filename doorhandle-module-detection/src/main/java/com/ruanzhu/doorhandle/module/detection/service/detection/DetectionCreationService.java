@@ -198,7 +198,7 @@ public class DetectionCreationService implements DetectionCreationApi {
             task.setDispatchId((String)row.get("dispatch_id"));task.setModelId(approved.model().id());task.setModelVersion(approved.model().version());task.setThreshold(approved.threshold());
             task.setCaptureDate(p.captureDate());task.setRegion(p.region());task.setCollector(p.collector());task.setDeviceName(p.deviceName());task.setImageFolderName(p.imageFolderName());
             task.setTotalImages(keys.size());task.setProcessedImages(0);task.setSuccessfulImages(0);task.setFailedImages(0);task.setSourceOssPrefix(prefix);task.setOriginalImageKeysJson(write(keys));
-            task.setSessionId(approved.sessionId());task.setCreatedBy(actor.username());task.setCreatedAt(LocalDateTime.now(ZoneOffset.ofHours(8)));task.setUpdatedAt(task.getCreatedAt());
+            task.setSessionId(approved.sessionId());task.bindCreator(actor.userId(),actor.username());task.setCreatedAt(LocalDateTime.now(ZoneOffset.ofHours(8)));task.setUpdatedAt(task.getCreatedAt());
             tasks.insert(task);if(stageLedger!=null){stageLedger.upload(task);stageLedger.detection(task);stageLedger.recordDetector(task,actor.userId());}
             task.setResultOssPrefix(UploadFolders.detection(actor.supervisor(),users.employeeNumber(actor.userId()),task.getDetectionNumber()));
             if(tasks.updateById(task)!=1)throw new IllegalStateException("检测归档目录保存失败");

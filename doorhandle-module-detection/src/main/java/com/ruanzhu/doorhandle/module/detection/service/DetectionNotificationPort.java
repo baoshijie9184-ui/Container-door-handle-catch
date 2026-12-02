@@ -7,5 +7,7 @@ package com.ruanzhu.doorhandle.module.detection.service;
  */
 public interface DetectionNotificationPort {
 
-    void notifyTaskCompleted(String sessionId, String content);
+    void requireOwnedSession(long creatorId, String sessionId);
+
+    void notifyTaskCompleted(long creatorId, String sessionId, String content);
 }

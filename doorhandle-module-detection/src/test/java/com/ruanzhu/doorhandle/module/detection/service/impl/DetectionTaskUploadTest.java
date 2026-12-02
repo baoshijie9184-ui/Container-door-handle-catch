@@ -147,6 +147,7 @@ class DetectionTaskUploadTest {
         request.setCaptureInfo(captureInfo);
         request.setFiles(List.of(file));
         request.setThreshold(BigDecimal.valueOf(0.55));
+        request.setSessionId("own-conversation");
 
         ModelInfo modelInfo = new ModelInfo();
         modelInfo.setModelId(7);
@@ -161,6 +162,9 @@ class DetectionTaskUploadTest {
         ArgumentCaptor<DetectionTask> taskCaptor = ArgumentCaptor.forClass(DetectionTask.class);
         verify(fixture.detectionTaskMapper).insert(taskCaptor.capture());
         DetectionTask savedTask = taskCaptor.getValue();
+        verify(fixture.detectionNotificationPort).requireOwnedSession(1L, "own-conversation");
+        assertEquals(1L, savedTask.getCreatedUserId());
+        assertEquals("own-conversation", savedTask.getSessionId());
 
         assertEquals("2026-05-20", savedTask.getCaptureDate());
         assertEquals("上海", savedTask.getRegion());

@@ -206,10 +206,25 @@ public class DetectionTask {
     private LocalDateTime reworkCompletedAt;
 
     @TableField("session_id")
+    @com.fasterxml.jackson.annotation.JsonIgnore
     private String sessionId;
 
     @TableField("created_by")
     private String createdBy;
+
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    @TableField(value = "created_user_id", updateStrategy = com.baomidou.mybatisplus.annotation.FieldStrategy.NEVER)
+    private Long createdUserId;
+
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    @TableField(value = "created_identity_name", updateStrategy = com.baomidou.mybatisplus.annotation.FieldStrategy.NEVER)
+    private String createdIdentityName;
+
+    public void bindCreator(long userId, String username) {
+        createdUserId = userId;
+        createdBy = username;
+        createdIdentityName = username;
+    }
 
     @TableField("created_at")
     private LocalDateTime createdAt;

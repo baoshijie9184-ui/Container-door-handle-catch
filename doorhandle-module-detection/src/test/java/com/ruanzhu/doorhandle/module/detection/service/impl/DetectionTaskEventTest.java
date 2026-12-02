@@ -77,6 +77,7 @@ class DetectionTaskEventTest {
         DetectionTask task = new DetectionTask();
         task.setId(1L);
         task.setTaskId("det_chat");
+        task.bindCreator(28L, "DET-001");
         task.setSessionId("sess_alice_1");
         task.setStatus("QUEUED");
         task.setStage("QUEUED");
@@ -86,7 +87,7 @@ class DetectionTaskEventTest {
                 .taskId(task.getTaskId()).eventId("event-chat").status("COMPLETED")
                 .totalImages(1).successfulImages(1).failedImages(0).build());
 
-        verify(fixture.detectionNotificationPort).notifyTaskCompleted(eq(task.getSessionId()), any());
+        verify(fixture.detectionNotificationPort).notifyTaskCompleted(eq(28L), eq(task.getSessionId()), any());
     }
 
     @Test

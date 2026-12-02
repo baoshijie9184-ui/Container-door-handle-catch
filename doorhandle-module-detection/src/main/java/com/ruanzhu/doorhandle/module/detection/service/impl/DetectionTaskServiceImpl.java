@@ -279,6 +279,8 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         String taskId = buildTaskId();
         LocalDateTime now = LocalDateTime.now();
         var uploader = diskUploader();
+        String sessionId = request.getSessionId();
+        if (StringUtils.hasText(sessionId)) detectionNotificationPort.requireOwnedSession(uploader.userId(), sessionId);
         String uploaderNumber = assignmentActors.employeeNumber(uploader.userId());
         if (!StringUtils.hasText(request.getCollectionNumber()))
             throw new BusinessException(400, "请选择这批硬盘图片对应的已完成采集派单");
@@ -334,8 +336,8 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         task.setFailedImages(0);
         task.setSourceOssPrefix(uploadPrefix);
         task.setOriginalImageKeysJson(writeJson(originalKeys));
-        task.setSessionId(request.getSessionId());
-        task.setCreatedBy(resolveCurrentUsername());
+        task.setSessionId(StringUtils.hasText(sessionId) ? sessionId : null);
+        task.bindCreator(uploader.userId(), uploader.username());
         task.setCreatedAt(now);
         task.setUpdatedAt(now);
         detectionTaskMapper.insert(task);
@@ -1215,6 +1217,10 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
     private void notifyDetectionCompleted(DetectionTask task) {
         String sessionId = task.getSessionId();
         if (!StringUtils.hasText(sessionId)) return;
+        if (task.getCreatedUserId() == null) {
+            log.warn("检测完成通知缺少已核实的创建账号: taskId={}", task.getTaskId());
+            return;
+        }
 
         try {
             String statusLabel;
@@ -1234,7 +1240,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
                     + "- 失败：" + (task.getFailedImages() != null ? task.getFailedImages() : 0) + "\n\n"
                     + "你可以输入「查看任务 " + task.getTaskId() + "」查看详情。";
 
-            detectionNotificationPort.notifyTaskCompleted(sessionId, msg);
+            detectionNotificationPort.notifyTaskCompleted(task.getCreatedUserId(), sessionId, msg);
             log.info("检测完成通知已发送: taskId={}, sessionId={}", task.getTaskId(), sessionId);
         } catch (Exception e) {
             log.error("发送检测完成通知失败: taskId={}, sessionId={}", task.getTaskId(), sessionId, e);
