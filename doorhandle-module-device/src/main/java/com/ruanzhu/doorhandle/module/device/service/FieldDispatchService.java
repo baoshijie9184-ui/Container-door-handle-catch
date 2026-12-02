@@ -1,5 +1,6 @@
 package com.ruanzhu.doorhandle.module.device.service;
 
+import com.ruanzhu.doorhandle.contracts.detection.CollectionCities;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ruanzhu.doorhandle.common.BusinessException;
@@ -84,6 +85,7 @@ public class FieldDispatchService {
             Long deviceId,
             String title,
             String portLocation,
+            String city,
             Integer targetCount,
             String faultSummary,
             String priority,
@@ -187,8 +189,14 @@ public class FieldDispatchService {
         List<Map<String, Object>> items = new ArrayList<>();
         for (var row : rows) {
             Map<String, Object> item = parsePayload(row);
+            if ("UPLOAD_REGISTER".equals(item.get("source"))) {
+                // Older imported orders put the upload city in the worksite field.
+                item.putIfAbsent("city", CollectionCities.canonical((String) item.get("portLocation")));
+                item.remove("portLocation");
+            }
             var batch = uploads.remove(String.valueOf(item.get("dispatchId")));
             if (batch != null) {
+                item.putIfAbsent("city", batch.get("city"));
                 item.put("uploadNumber", batch.get("uploadNumber"));
                 item.put("imageCount", batch.get("imageCount"));
                 item.put("uploadStarted", true);
@@ -264,6 +272,11 @@ public class FieldDispatchService {
                 throw new BusinessException(400, "计划完成日期格式须为 YYYY-MM-DD");
             }
         }
+        String city = null;
+        if ("COLLECTION".equals(taskType) && req.city() != null && !req.city().isBlank()) {
+            city = CollectionCities.canonical(req.city());
+            if (city == null) throw new BusinessException(400, CollectionCities.INVALID);
+        }
         String portLocation = trimLimit(req.portLocation(), 80);
         String faultSummary = trimLimit(req.faultSummary(), 240);
         String remarks = trimLimit(req.remarks(), 400);
@@ -322,6 +335,7 @@ public class FieldDispatchService {
         payload.put("title", title);
         payload.put("priority", priority);
         payload.put("dueDate", dueDate);
+        if (city != null) payload.put("city", city);
         payload.put("portLocation", portLocation.isEmpty() ? (device.getStationCode() == null ? "" : device.getStationCode()) : portLocation);
         payload.put("targetCount", targetCount);
         payload.put("faultSummary", faultSummary);
@@ -481,7 +495,7 @@ public class FieldDispatchService {
 
     private static boolean matchesKeyword(Map<String, Object> item, String term) {
         for (String key : List.of("dispatchId", "uploadNumber", "title", "employeeNumber", "employeeName", "department",
-                "deviceCode", "modelName", "portLocation", "faultSummary", "remarks")) {
+                "deviceCode", "modelName", "city", "portLocation", "faultSummary", "remarks")) {
             Object val = item.get(key);
             if (val != null && String.valueOf(val).toLowerCase(Locale.ROOT).contains(term)) {
                 return true;

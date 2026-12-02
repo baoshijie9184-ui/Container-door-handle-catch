@@ -130,7 +130,7 @@
             <div v-show="historyMoreFiltersOpen" id="history-advanced-filters" class="history-advanced-filters">
               <label for="history-collector">采集人员<el-input id="history-collector" v-model="historyFilterCollector" clearable placeholder="输入采集人员" /></label>
               <label for="history-device">设备名称<el-input id="history-device" v-model="historyFilterDevice" clearable placeholder="输入采集设备名称" /></label>
-              <label for="history-region">采集区域<el-input id="history-region" v-model="historyFilterRegion" clearable placeholder="输入采集区域" /></label>
+              <label for="history-region">采集城市<CollectionCitySelect id="history-region" v-model="historyFilterRegion" placeholder="全部城市" /></label>
             </div>
           </form>
           <p v-if="historyLoaded && Object.keys(historyAppliedFilters).length" class="history-applied-query">当前筛选 · {{ historyAppliedDescription }}</p>
@@ -377,6 +377,7 @@ import { formatEvidenceConfidence } from '../utils/qualityRecords'
 import { useQualityTaskActions } from '../composables/useQualityTaskActions'
 import { useDetectionHistory } from '../composables/useDetectionHistory'
 import { useQualityReportDownloads } from '../composables/useQualityReportDownloads'
+import CollectionCitySelect from '../components/CollectionCitySelect.vue'
 import CollectionEmptyState from '../components/CollectionEmptyState.vue'
 import TaskTracePanel from '../components/TaskTracePanel.vue'
 import SingleModelComparison from '../components/SingleModelComparison.vue'
@@ -427,7 +428,7 @@ const {
   retryHistoryRead,
   forgetTasks:forgetHistoryTasks
 } = useDetectionHistory(taskStore, pollingStore)
-const historyAppliedDescription = computed(() => Object.entries(historyAppliedFilters.value).map(([key,value]) => `${({keyword:'关键词',collector:'采集人员',deviceName:'设备名称',region:'采集区域'})[key] || key}：${value}`).join(' · ') || '全部条件')
+const historyAppliedDescription = computed(() => Object.entries(historyAppliedFilters.value).map(([key,value]) => `${({keyword:'关键词',collector:'采集人员',deviceName:'设备名称',region:'采集城市'})[key] || key}：${value}`).join(' · ') || '全部条件')
 const historyMoreFiltersOpen = ref(false)
 const historyAdvancedKeys = ['collector', 'deviceName', 'region']
 const historyAdvancedCount = computed(() => historyAdvancedKeys.filter(key => historyAppliedFilters.value[key]).length)

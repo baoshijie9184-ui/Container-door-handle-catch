@@ -414,6 +414,7 @@ public class FolderTaskBoard {
                 addUploadChains(List.of(row));
             }
         }
+        row.computeIfPresent("city", (key, raw) -> RegisteredRegionNames.lookup((String) raw));
         String metadataTaskId = (String) row.remove("metadataTaskId");
         if (metadataTaskId != null) {
             var metadata = uploadMetadata.read(metadataTaskId);

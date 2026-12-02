@@ -1,5 +1,7 @@
 package com.ruanzhu.doorhandle.module.detection.service.impl;
 
+import com.ruanzhu.doorhandle.contracts.detection.CollectionCities;
+import com.ruanzhu.doorhandle.module.detection.service.RegisteredRegionNames;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -286,7 +288,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
             throw new BusinessException(400, "请选择这批硬盘图片对应的已完成采集派单");
         requireFolderDetails(request.getCaptureInfo(), captureInfo, request.getFiles().size());
         String uploadNumber = stageLedger.reserveForCollection(taskId, request.getCollectionNumber(),
-                captureInfo.getCollector(), captureInfo.getDeviceName());
+                captureInfo.getCollector(), captureInfo.getDeviceName(), captureInfo.getRegion());
         String uploadPrefix = UploadFolders.batch(uploader.supervisor(), uploaderNumber, uploadNumber);
         ossStorageService.ensureOwnerFolders(uploadPrefix);
         List<String> originalKeys = new ArrayList<>();
@@ -654,7 +656,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
                 .dueAt(formatDateTime(task.getDueAt()))
                 .status(task.getStatus())
                 .captureDate(task.getCaptureDate())
-                .region(task.getRegion())
+                .region(RegisteredRegionNames.lookup(task.getRegion()))
                 .collector(task.getCollector())
                 .deviceName(task.getDeviceName())
                 .imageFolderName(task.folderNumberOrName())
@@ -762,7 +764,8 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
 
         // 地区过滤
         if (org.springframework.util.StringUtils.hasText(region)) {
-            wrapper.like(DetectionTask::getRegion, region);
+            String city = requireCollectionCity(region);
+            wrapper.in(DetectionTask::getRegion, city, city.substring(0, city.length() - 1));
         }
 
         detectionTaskMapper.selectPage(taskPage, wrapper);
@@ -1111,7 +1114,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
     public DetectionCaptureInfo buildCaptureInfo(DetectionTask task) {
         DetectionCaptureInfo captureInfo = new DetectionCaptureInfo();
         captureInfo.setCaptureDate(task.getCaptureDate());
-        captureInfo.setRegion(task.getRegion());
+        captureInfo.setRegion(RegisteredRegionNames.lookup(task.getRegion()));
         captureInfo.setCollector(task.getCollector());
         captureInfo.setDeviceName(task.getDeviceName());
         captureInfo.setImageFolderName(task.getImageFolderName());
@@ -1357,7 +1360,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
     private java.util.Map<String, Object> buildReportCaptureSection(DetectionTask task) {
         java.util.Map<String, Object> capture = new LinkedHashMap<>();
         capture.put("captureDate", task.getCaptureDate());
-        capture.put("region", task.getRegion());
+        capture.put("region", RegisteredRegionNames.lookup(task.getRegion()));
         capture.put("collector", task.getCollector());
         capture.put("deviceName", task.getDeviceName());
         capture.put("imageFolderName", task.getImageFolderName());
@@ -1456,7 +1459,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         java.util.Map<String, Object> summary = new LinkedHashMap<>();
         summary.put("taskCount", tasks.size());
         summary.put("captureDate", first.getCaptureDate());
-        summary.put("region", first.getRegion());
+        summary.put("region", RegisteredRegionNames.lookup(first.getRegion()));
         summary.put("collector", first.getCollector());
         summary.put("workOrders", distinctTexts(tasks.stream().map(DetectionTask::getWorkOrderNo).toList()));
         summary.put("devices", distinctTexts(tasks.stream().map(DetectionTask::getDeviceName).toList()));
@@ -1628,7 +1631,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
                 .reworkRemark(task.getReworkRemark())
                 .reworkCompletedAt(formatDateTime(task.getReworkCompletedAt()))
                 .captureDate(task.getCaptureDate())
-                .region(task.getRegion())
+                .region(RegisteredRegionNames.lookup(task.getRegion()))
                 .collector(task.getCollector())
                 .deviceName(task.getDeviceName())
                 .imageFolderName(task.folderNumberOrName())
@@ -1786,12 +1789,16 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         );
     }
 
+    private static String requireCollectionCity(String value) {
+        String city = CollectionCities.canonical(value);
+        if (city == null) throw new BusinessException(400, CollectionCities.INVALID);
+        return city;
+    }
+
     private DetectionCaptureInfo normalizeCaptureInfo(DetectionCaptureInfo source) {
         DetectionCaptureInfo target = new DetectionCaptureInfo();
         target.setCaptureDate(normalizePathSegment(source == null ? null : source.getCaptureDate(), "unknown-date"));
-        String region = source == null ? null : source.getRegion();
-        if (!StringUtils.hasText(region)) throw new BusinessException(400, "地区不能为空");
-        target.setRegion(normalizePathSegment(region, "unknown-region"));
+        target.setRegion(requireCollectionCity(source == null ? null : source.getRegion()));
         target.setCollector(normalizePathSegment(source == null ? null : source.getCollector(), "unknown-collector"));
         target.setDeviceName(source == null ? null : source.getDeviceName());
         target.setImageFolderName(normalizePathSegment(source == null ? null : source.getImageFolderName(), "unknown-folder"));

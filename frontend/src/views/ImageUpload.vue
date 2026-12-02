@@ -103,14 +103,15 @@
             </el-form-item>
             <el-form-item label="采集地" required class="capture-wide">
               <div class="capture-location">
-                <el-select v-model="folderInfo.region" filterable aria-label="采集城市" placeholder="城市"
+                <el-select v-model="captureCity" filterable aria-label="采集城市" placeholder="城市"
                   :loading="loadingCities" :disabled="formLocked || !collectionCities.length">
-                  <el-option v-for="city in collectionCities" :key="city" :label="city" :value="city" />
+                  <el-option v-for="city in collectionCities" :key="city" :label="city" :value="city" :disabled="!!orderCity && city !== orderCity" />
                 </el-select>
                 <el-input v-model="folderInfo.captureLocation" aria-label="具体采集地点" maxlength="200"
                   placeholder="具体地点，例如车间、产线或工位" :disabled="formLocked" />
               </div>
               <p v-if="cityError" class="capture-read-error" role="alert">城市列表读取失败<button type="button" @click="loadCities">重新读取</button></p>
+              <p v-else-if="cityIssue" class="capture-read-error" role="alert">{{ cityIssue }}</p>
             </el-form-item>
             <el-form-item label="采集时间" required>
               <el-date-picker v-model="folderInfo.captureTime" type="datetime" value-format="YYYY-MM-DDTHH:mm:ss"
@@ -184,7 +185,7 @@
       </div>
       <p v-if="metadataError" class="capture-read-error" role="alert">{{ metadataError }}</p>
       <dl class="capture-summary">
-        <div><dt>采集地</dt><dd>{{ [folderInfo.region, folderInfo.captureLocation].filter(Boolean).join(' · ') || '待填写' }}</dd></div>
+        <div><dt>采集地</dt><dd>{{ [captureCity, folderInfo.captureLocation].filter(Boolean).join(' · ') || '待填写' }}</dd></div>
         <div><dt>采集人</dt><dd>{{ collectorLabel || '待填写' }}</dd></div>
         <div><dt>采集时间</dt><dd>{{ folderInfo.captureTime?.replace('T', ' ') || folderInfo.captureDate || '待填写' }}</dd></div>
         <div><dt>照片数量</dt><dd>{{ folderInfo.imageCount }} 张</dd></div>
@@ -207,7 +208,8 @@ import { storeToRefs } from 'pinia'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { FolderOpened, UploadFilled } from '@element-plus/icons-vue'
-import { fetchCollectionCities, fetchCollectionHandoffs, fetchEmployeesForSelect } from '../api/resourceOptions'
+import { useCollectionCities } from '../composables/useCollectionCities'
+import { fetchCollectionHandoffs, fetchEmployeesForSelect } from '../api/resourceOptions'
 import { useTaskStore, useUploadStore, usePollingStore } from '../stores/detectionTask'
 import SelectedImageFiles from '../components/SelectedImageFiles.vue'
 import UploadMetadataContent from '../components/UploadMetadataContent.vue'
@@ -227,10 +229,8 @@ const resumeFolderInput = ref(null)
 const batchMetadata=ref({notes:'',images:[]}), metadataName=ref(''), metadataError=ref(''), metadataReading=ref(false)
 const captureDetailsOpen = ref(false), selectionVersion = ref(0)
 let metadataRead=0
-const collectionCities = ref([])
-const loadingCities = ref(false)
-const cityError = ref(false)
-let folderCityHint = ''
+const { cities: collectionCities, loading: loadingCities, error: cityError, load: loadCities } = useCollectionCities()
+const cityHint = ref('')
 const employeeList = ref([])
 const loadingEmployees = ref(false)
 const employeeError = ref(''), folderError = ref(''), selectionNotice = ref(''), uploadAttempted = ref(false)
@@ -293,7 +293,6 @@ const folderInfo = reactive({
   captureLocation: '',
   photoCount: null,
   storageDevice: '',
-  region: '',
   collector: '',
   deviceName: '',
   files: []
@@ -302,15 +301,15 @@ const folderInfo = reactive({
 const selectedFolder = computed(() => folderRoot(folderInfo.files))
 const formLocked = computed(() => uploadingToOss.value || uploadAttempted.value || metadataReading.value)
 const countMismatch = computed(() => folderInfo.photoCount !== folderInfo.imageCount)
-const requiredFields = ['region', 'captureLocation', 'collector', 'captureTime', 'storageDevice']
+const requiredFields = ['captureLocation', 'collector', 'captureTime', 'storageDevice']
 const canGenerate = computed(() => folderInfo.imageCount > 0 && !!selectedFolder.value && !metadataReading.value && !metadataError.value && !folderError.value &&
-  !countMismatch.value && requiredFields.every(key => folderInfo[key]?.trim()) && collectionCities.value.includes(folderInfo.region))
+  !countMismatch.value && requiredFields.every(key => folderInfo[key]?.trim()) && !!captureCity.value)
 const canUploadBatch = computed(() => canGenerate.value && !!selectedHandoff.value &&
   folderInfo.collector === selectedHandoff.value.collector && folderInfo.deviceName === selectedHandoff.value.deviceCode)
 const captureValues = computed(() => ({
   captureDate: folderInfo.captureTime?.slice(0, 10) || folderInfo.captureDate,
   captureTime: folderInfo.captureTime || '',
-  region: folderInfo.region,
+  region: captureCity.value,
   captureLocation: folderInfo.captureLocation.trim(),
   collector: folderInfo.collector?.trim() || '',
   deviceName: folderInfo.deviceName,
@@ -336,26 +335,23 @@ const uploadingTask = computed(() => {
 
 const currentBatch = computed(() => taskList.value.find(task => task.taskId === registeredTaskId.value))
 
-function cityFromFolder(value) {
-  return collectionCities.value.find(city => city === value || city.slice(0, -1) === value) || ''
+function matchCity(value) {
+  const name = value?.trim()
+  return collectionCities.value.find(city => city === name || city === name + '市') || ''
 }
 
-async function loadCities() {
-  if (loadingCities.value) return
-  loadingCities.value = true
-  cityError.value = false
-  try {
-    const { data } = await fetchCollectionCities()
-    if (data?.code !== 200 || !Array.isArray(data.data) || !data.data.length) throw new Error()
-    if (!pageActive) return
-    collectionCities.value = data.data
-    folderInfo.region = cityFromFolder(folderInfo.region || folderCityHint) || folderInfo.region
-  } catch {
-    if (pageActive) cityError.value = true
-  } finally {
-    loadingCities.value = false
-  }
-}
+const orderCity = computed(() => matchCity(selectedHandoff.value?.city))
+const cityIssue = computed(() => {
+  if (!collectionCities.value.length || !cityHint.value) return ''
+  const city = matchCity(cityHint.value)
+  if (!city) return '采集城市不在名单内，请重新选择。'
+  if (orderCity.value && orderCity.value !== city) return '采集城市与派单不符，请选择' + orderCity.value + '。'
+  return ''
+})
+const captureCity = computed({
+  get: () => cityIssue.value ? '' : matchCity(cityHint.value) || orderCity.value,
+  set: city => { cityHint.value = city || '' }
+})
 
 const triggerFolderSelect = () => {
   if (uploadingToOss.value || !folderInput.value) return
@@ -379,12 +375,12 @@ async function readMetadata(file) {
     const contents=await file.text()
     if (!current()) return
     const {captureInfo,collectionNumber,notes,images}=parseUploadMetadata(contents,folderInfo.files,selectedFolder.value)
-    if (captureInfo.region) captureInfo.region=cityFromFolder(captureInfo.region) || captureInfo.region
     if (captureInfo.deviceName && !/^CAM-(?!000)[0-9]{3}$/.test(captureInfo.deviceName)) captureInfo.deviceName = ''
     const indicated = orderFromRoute() || diskOrderNumber(selectedFolder.value)
     if (collectionNumber && indicated && collectionNumber !== indicated)
       throw new Error('元数据中的采集派单号与所选派单不符')
     if (collectionNumber) folderInfo.collectionNumber = collectionNumber
+    if (Object.hasOwn(captureInfo, 'region')) cityHint.value = captureInfo.region
     if (captureInfo.imageCount != null) folderInfo.photoCount = captureInfo.imageCount
     for (const key of [...requiredFields, 'captureDate', 'deviceName']) {
       if (Object.hasOwn(captureInfo, key)) folderInfo[key] = captureInfo[key]
@@ -438,8 +434,7 @@ const handleFolderSelect = (event) => {
   folderInfo.imageCount = imageFiles.length
   folderInfo.photoCount = imageFiles.length
   folderInfo.captureDate = autoParse ? (dirSegments[0] || '') : ''
-  folderCityHint = autoParse ? dirSegments[1] : ''
-  folderInfo.region = cityFromFolder(folderCityHint)
+  cityHint.value = autoParse ? dirSegments[1] : ''
   const collectorField = autoParse ? dirSegments[2] : ''
   const candidates = employeeList.value.filter(person => person.employeeNumber===collectorField || person.name===collectorField)
   folderInfo.collector = candidates.length===1 ? candidates[0].employeeNumber : ''
@@ -496,7 +491,7 @@ const handleUploadBatch = async () => {
   const captureInfo = {
     collectionNumber: folderInfo.collectionNumber,
     ...captureValues.value,
-    folderLabel: `${folderInfo.region} / ${selectedFolder.value}`
+    folderLabel: `${captureCity.value} / ${selectedFolder.value}`
   }
 
   uploadAttempted.value = true
@@ -524,8 +519,7 @@ const resetBatchState = () => {
   folderInfo.storageDevice = ''
   lastHandoffLocation = ''
   folderError.value = ''
-  folderCityHint = ''
-  folderInfo.region = ''
+  cityHint.value = ''
   folderInfo.collector = ''
   folderInfo.deviceName = ''
   folderInfo.files = []

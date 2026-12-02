@@ -71,8 +71,8 @@ public class TaskStageLedger {
         return number;
     }
     /** A web upload or durable Agent transfer needs its final object key before the task row exists. */
-    public String reserveForCollection(String taskId, String collectionNumber, String collector, String device) {
-        String assigned = collectionUploads.claim(collectionNumber, collector, device);
+    public String reserveForCollection(String taskId, String collectionNumber, String collector, String device, String city) {
+        String assigned = collectionUploads.claim(collectionNumber, collector, device, city);
         return reserveUpload(taskId, assigned);
     }
 

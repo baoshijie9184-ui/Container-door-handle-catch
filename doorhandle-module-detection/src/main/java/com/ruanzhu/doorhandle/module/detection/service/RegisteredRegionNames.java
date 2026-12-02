@@ -1,5 +1,6 @@
 package com.ruanzhu.doorhandle.module.detection.service;
 
+import com.ruanzhu.doorhandle.contracts.detection.CollectionCities;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
@@ -13,8 +14,7 @@ import java.util.regex.Pattern;
 
 /** Resolves unambiguous administrative place names to the configured collection cities. */
 public final class RegisteredRegionNames {
-    public static final List<String> COLLECTION_CITIES = List.of(
-            "大连市", "天津市", "青岛市", "重庆市", "武汉市", "南京市", "上海市", "宁波市", "广州市", "钦州市");
+    public static final List<String> COLLECTION_CITIES = CollectionCities.NAMES;
 
     private RegisteredRegionNames() {}
     // National Place Names Database, 2025 year end. CC0 transcription, unmodified:
@@ -27,7 +27,7 @@ public final class RegisteredRegionNames {
             "香港特别行政区","香港", "澳门特别行政区","澳门");
     private static final Map<String,String> LABELS = load();
 
-    static String lookup(String raw) {
+    public static String lookup(String raw) {
         if (raw == null || raw.isBlank()) return null;
         String label = LABELS.get(SEPARATORS.matcher(raw.strip()).replaceAll(" "));
         return label == null || label.isEmpty() ? null : label;

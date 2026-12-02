@@ -12,7 +12,7 @@
         <div><dt>登记时间</dt><dd>{{ metadata.registeredAt || '未登记' }}</dd></div>
         <div><dt>上传人</dt><dd>{{ uploaderLabel }}</dd></div>
         <template v-if="Number(metadata.canReadTask)">
-          <div><dt>采集地</dt><dd>{{ [capture.region, capture.captureLocation].filter(Boolean).join(' · ') || '未登记' }}</dd></div>
+          <div><dt>采集地</dt><dd>{{ [capture.region || '城市待核对', capture.captureLocation].filter(Boolean).join(' · ') }}</dd></div>
           <div><dt>采集时间</dt><dd>{{ capture.captureTime?.replace('T', ' ') || capture.captureDate || '未登记' }}</dd></div>
           <div><dt>采集人</dt><dd>{{ [capture.collectorName, capture.collector].filter(Boolean).join(' · ') || '未登记' }}</dd></div>
           <div><dt>采集设备</dt><dd>{{ metadata.device || '未登记' }}</dd></div>
@@ -55,7 +55,7 @@ const capture = computed(() => {
   const fallback = { captureDate:row.captureDate, region:row.city, collector:row.collector,
     deviceName:row.device, imageFolderName:row.uploadFolder || row.folder, imageCount:row.totalImages }
   return { ...Object.fromEntries(Object.entries(fallback).filter(([, value]) => value != null && value !== '')),
-    ...row.metadataJson?.captureInfo }
+    ...row.metadataJson?.captureInfo, region: row.city }
 })
 const uploaderLabel = computed(() => {
   const { creatorName, creator } = metadata.value || {}

@@ -1,5 +1,6 @@
 package com.ruanzhu.doorhandle.module.device.service;
 
+import com.ruanzhu.doorhandle.contracts.detection.CollectionCities;
 import com.ruanzhu.doorhandle.common.BusinessException;
 import com.ruanzhu.doorhandle.contracts.agent.TaskNumbers;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -23,7 +24,7 @@ public class CollectionDispatchUploads {
                 SELECT s.payload_json->>'$.collectionNumber' AS dispatchId,
                        s.scope_key AS reservedUploadNumber,
                        CASE WHEN s.payload_json->>'$.collectionUploaded'='true' THEN s.scope_key END AS uploadNumber,
-                       t.total_images AS imageCount, t.region AS portLocation,
+                       t.total_images AS imageCount, t.region AS city,
                        e.employee_number AS employeeNumber,
                        COALESCE(e.name, NULLIF(NULLIF(t.collector,'unknown-collector'),'原采集人未提供')) AS employeeName,
                        t.device_name AS deviceCode, d.model_name AS modelName, d.station_code AS stationCode,
@@ -40,6 +41,7 @@ public class CollectionDispatchUploads {
             String number = TaskNumbers.collectionForUpload((String) record.remove("reservedUploadNumber"));
             if (!number.equals(record.get("dispatchId")) || byNumber.put(number, record) != null)
                 throw new IllegalStateException("采集编号与上传台账不一致");
+            record.put("city", CollectionCities.canonical((String) record.get("city")));
             record.put("source", "UPLOAD_REGISTER");
             record.put("taskType", "COLLECTION");
             record.put("title", "图片采集");
@@ -52,7 +54,8 @@ public class CollectionDispatchUploads {
         return db.queryForList("""
                 SELECT f.scope_key AS collectionNumber, f.payload_json->>'$.employeeNumber' AS collector,
                        f.payload_json->>'$.employeeName' AS collectorName, f.payload_json->>'$.deviceCode' AS deviceCode,
-                       f.payload_json->>'$.title' AS title, f.payload_json->>'$.portLocation' AS captureLocation
+                       f.payload_json->>'$.title' AS title, f.payload_json->>'$.portLocation' AS captureLocation,
+                       f.payload_json->>'$.city' AS city
                 FROM runtime_state f
                 WHERE f.namespace='FIELD_DISPATCH_TASK' AND f.state_code='COMPLETED'
                   AND f.payload_json->>'$.taskType'='COLLECTION'
@@ -63,11 +66,11 @@ public class CollectionDispatchUploads {
     }
 
     /** Called within batch creation. Keep the manual order locked until its SC is registered. */
-    public String claim(String collection, String collector, String device) {
+    public String claim(String collection, String collector, String device, String city) {
         String upload = TaskNumbers.uploadForCollection(collection);
         if (upload == null) throw new BusinessException(400, "请输入有效的采集派单编号，例如 CJ-001");
         var rows = db.queryForList("""
-                SELECT state_code, payload_json->>'$.employeeNumber' AS employeeNumber,
+                SELECT owner_id, state_code, payload_json->>'$.city' AS city, payload_json->>'$.employeeNumber' AS employeeNumber,
                        payload_json->>'$.employeeName' AS employeeName, payload_json->>'$.deviceCode' AS deviceCode
                 FROM runtime_state WHERE namespace='FIELD_DISPATCH_TASK' AND scope_key=?
                   AND payload_json->>'$.taskType'='COLLECTION' FOR UPDATE
@@ -80,6 +83,16 @@ public class CollectionDispatchUploads {
                 !(collector.equals(order.get("employeeNumber")) || collector.equals(order.get("employeeName"))))
             throw new BusinessException(409, "采集员或设备与派单不符，请核对采集资料");
         if (registered(upload)) throw new BusinessException(409, "派单已关联上传批次，请在原批次中续传或查看记录");
+        String canonicalCity = CollectionCities.canonical(city);
+        if (canonicalCity == null) throw new BusinessException(400, CollectionCities.INVALID);
+        if (order.get("city") == null) {
+            db.update("""
+                    UPDATE runtime_state SET payload_json=JSON_SET(payload_json, '$.city', ?), revision=revision+1
+                    WHERE namespace='FIELD_DISPATCH_TASK' AND owner_id=? AND scope_key=?
+                    """, canonicalCity, order.get("owner_id"), TaskNumbers.collectionForUpload(upload));
+        } else if (!canonicalCity.equals(CollectionCities.canonical(order.get("city").toString()))) {
+            throw new BusinessException(409, "采集城市与派单不符，请核对采集资料");
+        }
         return upload;
     }
 

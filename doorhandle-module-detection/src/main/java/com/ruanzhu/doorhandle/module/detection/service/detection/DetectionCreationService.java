@@ -73,10 +73,16 @@ public class DetectionCreationService implements DetectionCreationApi {
         });review.schema();}
     }
     private AgentActor current(AgentActor actor){if(actor==null)throw new SecurityException("缺少账号身份");var now=users.current(actor.userId(),actor.username());if(now.userId()!=actor.userId()||!now.username().equals(actor.username())||now.supervisor()!=actor.supervisor())throw new SecurityException("账号身份或角色已变化");return actor;}
+    private static Capture withCollectionCity(Capture capture) {
+        String city = CollectionCities.canonical(capture.region());
+        if (city == null) throw new IllegalArgumentException(CollectionCities.INVALID);
+        return new Capture(capture.captureDate(), city, capture.collector(), capture.deviceName(), capture.imageFolderName());
+    }
+
     @Override public Preview preview(AgentActor actor,String session,Request request){
         current(actor);if(session==null||!session.matches("[A-Za-z0-9_.-]{1,128}"))throw new IllegalArgumentException("会话编号无效");
         if(request==null||request.capture()==null)throw new IllegalArgumentException("请先补齐采集日期、区域、采集人、设备和批次文件夹");
-        var capture=request.capture();try{if(capture.captureDate()==null||!capture.captureDate().matches("[0-9]{4}-[0-9]{2}-[0-9]{2}"))throw new IllegalArgumentException();LocalDate.parse(capture.captureDate());}catch(Exception invalid){throw new IllegalArgumentException("请提供有效采集日期 YYYY-MM-DD");}
+        var capture=withCollectionCity(request.capture());try{if(capture.captureDate()==null||!capture.captureDate().matches("[0-9]{4}-[0-9]{2}-[0-9]{2}"))throw new IllegalArgumentException();LocalDate.parse(capture.captureDate());}catch(Exception invalid){throw new IllegalArgumentException("请提供有效采集日期 YYYY-MM-DD");}
         for(String value:Arrays.asList(capture.region(),capture.collector(),capture.deviceName(),capture.imageFolderName()))
             if(value==null||value.isBlank()||value.length()>64||value.chars().anyMatch(Character::isISOControl))throw new IllegalArgumentException("请补齐区域、采集人、设备和批次文件夹，每项最多 64 字");
         if((capture.captureDate()+"_"+capture.region()+"_"+capture.deviceName()+"_"+capture.imageFolderName()).length()>128)throw new IllegalArgumentException("采集日期、区域、设备及批次文件夹组合不能超过 128 字");
@@ -96,6 +102,8 @@ public class DetectionCreationService implements DetectionCreationApi {
     @Override public void assertReadable(AgentActor actor,Preview approved){current(actor);var source=images.getIfAvailable();if(source==null)throw new IllegalStateException("会话文件服务未启用");source.assertUnchanged(actor,approved.sessionId(),approved.images());}
     @Override public void revalidate(AgentActor actor,Preview approved){
         assertReadable(actor,approved);
+        if (CollectionCities.canonical(approved.capture().region()) == null)
+            throw new DetectionExecutionApi.ResourceChanged();
         tasks.requireCaptureDevice(approved.capture().deviceName());
         requireDispatchedSources(approved.images());
         if(approved.images().isEmpty()||approved.images().size()>maxImages||approved.images().stream().anyMatch(file->file.bytes()<1||file.bytes()>maxImageBytes)||!models.select(approved.model().id()).equals(approved.model())||!resourceVersion(approved.sessionId(),approved.images(),approved.model(),approved.threshold(),approved.capture()).equals(approved.resourceVersion()))throw new DetectionExecutionApi.ResourceChanged();
@@ -191,7 +199,7 @@ public class DetectionCreationService implements DetectionCreationApi {
             if(!TransactionSynchronizationManager.isActualTransactionActive())throw new IllegalStateException("检测创建必须在业务事务内完成");
             current(actor);revalidate(actor,approved);
             if(!expectedStatus.equals(row.get("status")))throw new IllegalStateException("创建命令状态已变化");
-            var p=approved.capture();var task=new DetectionTask();String taskId=(String)row.get("task_id");
+            var p=withCollectionCity(approved.capture());var task=new DetectionTask();String taskId=(String)row.get("task_id");
             task.setTaskId(taskId);task.setWorkflowUuid(UUID.randomUUID().toString());task.setTaskType("BATCH");
             task.setBatchNo(p.captureDate()+"_"+p.region()+"_"+p.deviceName()+"_"+p.imageFolderName());task.setWorkOrderNo("WO-"+row.get("command_id"));
             task.setStatus("QUEUED");task.setStage("QUEUED");task.setFlowStatus("PENDING_DETECTION");task.setReviewStatus("PENDING");task.setDispositionStatus("PENDING");

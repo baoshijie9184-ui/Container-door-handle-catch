@@ -143,10 +143,13 @@ class DetectionTaskUploadTest {
     }
 
     @org.junit.jupiter.params.ParameterizedTest
-    @org.junit.jupiter.params.provider.ValueSource(strings = {"date", "time", "count", "device", "folder", "place"})
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"date", "time", "count", "device", "folder", "place", "city", "district", "missingCity"})
     void invalidCaptureDataCannotClaimTheCollectionOrder(String field) {
         var capture = folderCapture();
         switch (field) {
+            case "city" -> capture.setRegion("北京市");
+            case "district" -> capture.setRegion("和平区");
+            case "missingCity" -> capture.setRegion(null);
             case "date" -> capture.setCaptureDate("2026-05-19");
             case "time" -> capture.setCaptureTime("2026-02-31T08:00:00");
             case "count" -> capture.setImageCount(2);
@@ -197,9 +200,11 @@ class DetectionTaskUploadTest {
         assertEquals(1L, savedTask.getCreatedUserId());
         assertEquals("own-conversation", savedTask.getSessionId());
 
+        assertEquals("上海市", response.getCaptureInfo().getRegion());
+        captureInfo.setRegion("上海市");
         assertEquals(captureInfo, response.getCaptureInfo());
         assertEquals("2026-05-20", savedTask.getCaptureDate());
-        assertEquals("上海", savedTask.getRegion());
+        assertEquals("上海市", savedTask.getRegion());
         assertEquals("张三", savedTask.getCollector());
         assertEquals("CAM-001", savedTask.getDeviceName());
         assertEquals("批次A", savedTask.getImageFolderName());
@@ -233,7 +238,7 @@ class DetectionTaskUploadTest {
         verify(fixture.detectionTaskMapper).insert(taskCaptor.capture());
         DetectionTask savedTask = taskCaptor.getValue();
 
-        assertEquals("2026-05-20_上海_CAM-001_批次A", savedTask.getBatchNo());
+        assertEquals("2026-05-20_上海市_CAM-001_批次A", savedTask.getBatchNo());
         assertTrue(savedTask.getWorkOrderNo().startsWith("WO-"));
         assertEquals("UPLOADING", savedTask.getFlowStatus());
     }

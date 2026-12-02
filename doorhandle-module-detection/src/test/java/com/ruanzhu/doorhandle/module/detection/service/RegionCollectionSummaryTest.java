@@ -1,5 +1,6 @@
 package com.ruanzhu.doorhandle.module.detection.service;
 
+import com.ruanzhu.doorhandle.contracts.detection.CollectionCities;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -7,6 +8,16 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class RegionCollectionSummaryTest {
+    @Test void captureAllowsOnlyTheTenCitiesOrTheirShortNames() {
+        var cities = CollectionCities.NAMES;
+        assertEquals(List.of("大连市","天津市","青岛市","重庆市","武汉市","南京市","上海市","宁波市","广州市","钦州市"), cities);
+        for (String city : cities) {
+            assertEquals(city, CollectionCities.canonical(city));
+            assertEquals(city, CollectionCities.canonical(" " + city.substring(0, city.length()-1) + " "));
+        }
+        for (String raw : List.of("", "和平区", "广西钦州市", "北京市", "深圳市", "上海市市"))
+            assertNull(CollectionCities.canonical(raw));
+    }
     @Test void matchesWholePlaceNamesAndValidParentage() {
         for (String city : RegisteredRegionNames.COLLECTION_CITIES) {
             assertEquals(city, RegisteredRegionNames.lookup(city));

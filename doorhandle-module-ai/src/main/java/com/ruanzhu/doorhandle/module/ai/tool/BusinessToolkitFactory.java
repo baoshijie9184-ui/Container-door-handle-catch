@@ -1,5 +1,6 @@
 package com.ruanzhu.doorhandle.module.ai.tool;
 
+import com.ruanzhu.doorhandle.contracts.detection.CollectionCities;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ruanzhu.doorhandle.contracts.agent.*;
 import com.ruanzhu.doorhandle.module.ai.agent.RoleAgentCatalog;
@@ -79,7 +80,8 @@ public class BusinessToolkitFactory {
         public Map<String,Object> getParameters(){
             var fields=new LinkedHashMap<String,Object>();fields.put("fileIds",Map.of("type","array","minItems",1,"maxItems",200,"uniqueItems",true,"items",Map.of("type","string","pattern","^[a-f0-9-]{36}$")));
             fields.put("businessImages",Map.of("type","array","minItems",1,"maxItems",200,"uniqueItems",true,"items",Map.of("type","object","additionalProperties",false,"required",List.of("taskId","fileId"),"properties",Map.of("taskId",Map.of("type","string","pattern","^[A-Za-z0-9_-]{1,128}$"),"fileId",Map.of("type","string","pattern","^[a-f0-9-]{36}$")))));
-            for(var name:List.of("captureDate","region","collector","deviceName","imageFolderName"))fields.put(name,Map.of("type","string","minLength",1,"maxLength",64));
+            for(var name:List.of("captureDate","collector","deviceName","imageFolderName"))fields.put(name,Map.of("type","string","minLength",1,"maxLength",64));
+            fields.put("region", Map.of("type","string","enum",CollectionCities.NAMES));
             fields.put("captureDate",Map.of("type","string","pattern","^[0-9]{4}-[0-9]{2}-[0-9]{2}$","description","用户确认的采集日期 YYYY-MM-DD，不按当前日期猜测"));
             fields.put("modelId",Map.of("type","integer","minimum",1,"maximum",2147483647));fields.put("threshold",Map.of("type","number","minimum",0,"maximum",1,"default",0.5));
             fields.put("replacesActionId",Map.of("type","string","pattern","^[A-Za-z0-9_-]{1,128}$","description","用户明确要求修改当前运行已有待确认提议时传其 actionId，包括替换为完全不同的图片；原提议随新提议失效"));
@@ -94,10 +96,13 @@ public class BusinessToolkitFactory {
             if(raw.size()+business.size()<1||raw.size()+business.size()>200)throw new IllegalArgumentException();
             var missing=new ArrayList<String>();for(var name:List.of("captureDate","region","collector","deviceName","imageFolderName"))if(!(input.get(name) instanceof String value)||value.isBlank())missing.add(name);
             if(!missing.isEmpty())return ToolResultBlock.text(json.writeValueAsString(Map.of("status","MISSING_PARAMETERS","missing",missing,"businessExecuted",false,"message","请使用 ask_user_question 补齐采集信息；没有提问工具时先向用户追问，不猜测日期、区域、采集人、设备或批次")));
+            String city = CollectionCities.canonical((String)input.get("region"));
+            if (city == null) return ToolResultBlock.text(json.writeValueAsString(Map.of("status","INVALID_PARAMETERS",
+                    "businessExecuted",false,"message",CollectionCities.INVALID,"allowedCities",CollectionCities.NAMES)));
             Integer modelId=null;if(input.containsKey("modelId")){if(!(input.get("modelId") instanceof Number n)||!Double.isFinite(n.doubleValue())||n.doubleValue()!=n.intValue()||n.intValue()<1)throw new IllegalArgumentException();modelId=n.intValue();}
             java.math.BigDecimal threshold=null;if(input.containsKey("threshold")){if(!(input.get("threshold") instanceof Number n)||!Double.isFinite(n.doubleValue()))throw new IllegalArgumentException();threshold=new java.math.BigDecimal(n.toString());}
             var request=new DetectionCreationApi.Request(raw.stream().map(String.class::cast).toList(),modelId,threshold,
-                    new DetectionCreationApi.Capture((String)input.get("captureDate"),(String)input.get("region"),(String)input.get("collector"),(String)input.get("deviceName"),(String)input.get("imageFolderName")),business);
+                    new DetectionCreationApi.Capture((String)input.get("captureDate"),city,(String)input.get("collector"),(String)input.get("deviceName"),(String)input.get("imageFolderName")),business);
             if(input.containsKey("replacesActionId")&&!(input.get("replacesActionId") instanceof String))throw new IllegalArgumentException();
             String callId=param.getToolUseBlock()==null?null:param.getToolUseBlock().getId();
             String replaces=(String)input.get("replacesActionId");

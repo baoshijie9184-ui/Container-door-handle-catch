@@ -125,12 +125,13 @@ class TaskStageMySqlTest {
   when(actors.authenticated()).thenReturn(new BusinessUserDirectory.Identity(19,"SUP-001",true));
   var uploads = context.getBean(CollectionDispatchUploads.class);
   var service = new FieldDispatchService(db,people,devices,actors,context.getBeanProvider(OperationsAuditApi.class),json,sequence,uploads);
-  var request = new FieldDispatchService.CreateRequest("COLLECTION",731L,731L,"现场采集","上海",2,null,null,null,null);
+  var request = new FieldDispatchService.CreateRequest("COLLECTION",731L,731L,"现场采集","总装一线","上海",2,null,null,null,null);
   var order = tx.execute(s -> service.createTask(request));
   String cj = (String) order.get("dispatchId");
   assertThat(cj).matches("CJ-[0-9]{3,}");
+  assertThat(order.get("city")).isEqualTo("上海市");
   assertThat(uploads.records()).doesNotContainKey(cj);
-  assertThatThrownBy(() -> ledger.reserveForCollection("early",cj,"COL-731","CAM-731"))
+  assertThatThrownBy(() -> ledger.reserveForCollection("early",cj,"COL-731","CAM-731","上海市"))
       .hasMessageContaining("先完成采集");
   tx.execute(s->service.updateStatus(cj,new FieldDispatchService.StatusUpdateRequest("COMPLETED","硬盘交接")));
   assertThat(service.handoffs()).anyMatch(row->cj.equals(row.get("collectionNumber")));
@@ -138,10 +139,12 @@ class TaskStageMySqlTest {
   assertThat(service.handoffs()).anyMatch(row->cj.equals(row.get("collectionNumber")));
   verify(actors).lockDetectionEmployee(28,"DET-001");
   when(actors.authenticated()).thenReturn(new BusinessUserDirectory.Identity(19,"SUP-001",true));
-  assertThatThrownBy(() -> ledger.reserveForCollection("wrong",cj,"COL-731","CAM-732"))
+  assertThatThrownBy(() -> ledger.reserveForCollection("wrong-city",cj,"COL-731","CAM-731","天津市"))
+      .hasMessageContaining("采集城市与派单不符");
+  assertThatThrownBy(() -> ledger.reserveForCollection("wrong",cj,"COL-731","CAM-732","上海市"))
       .hasMessageContaining("设备与派单不符");
   assertThatThrownBy(() -> tx.execute(s -> {
-      ledger.reserveForCollection("aborted",cj,"COL-731","CAM-731");
+      ledger.reserveForCollection("aborted",cj,"COL-731","CAM-731","上海市");
       throw new IllegalStateException("abort");
   })).hasMessage("abort");
 
@@ -153,7 +156,7 @@ class TaskStageMySqlTest {
       try {
           return tx.execute(s -> {
               var t = task(); t.setStatus("UPLOADING");mapper.updateById(t);
-              ledger.reserveForCollection(t.getTaskId(),cj,"COL-731","CAM-731");
+              ledger.reserveForCollection(t.getTaskId(),cj,"COL-731","CAM-731","上海市");
               ledger.upload(t);return t;
           });
       } catch(com.ruanzhu.doorhandle.common.BusinessException used) {
@@ -202,7 +205,7 @@ class TaskStageMySqlTest {
   var cancelled=tx.execute(s->service.createTask(request));
   String voidId=(String)cancelled.get("dispatchId");
   tx.execute(s->service.updateStatus(voidId,new FieldDispatchService.StatusUpdateRequest("CANCELLED","")));
-  assertThatThrownBy(()->ledger.reserveForCollection("void",voidId,"COL-731","CAM-731")).hasMessageContaining("已取消");
+  assertThatThrownBy(()->ledger.reserveForCollection("void",voidId,"COL-731","CAM-731","上海市")).hasMessageContaining("已取消");
  }
  @Test void stagesAreIndependentIdempotentAndOldResultsSurviveAnotherModelRound(){
   var t=task();tx.execute(s->{ledger.upload(t);ledger.detection(t);return null;});String upload=t.getUploadNumber(),first=t.getDetectionNumber();

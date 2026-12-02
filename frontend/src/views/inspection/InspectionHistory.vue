@@ -44,9 +44,7 @@
             <el-input v-model="historyFilterDevice" placeholder="设备编号" clearable size="small" class="history-filter-input" @keyup.enter="fetchHistoryWithFilters">
               <template #prefix><span style="font-size:11px;color:#94a3b8">设备</span></template>
             </el-input>
-            <el-input v-model="historyFilterRegion" placeholder="地区" clearable size="small" class="history-filter-input" @keyup.enter="fetchHistoryWithFilters">
-              <template #prefix><span style="font-size:11px;color:#94a3b8">地区</span></template>
-            </el-input>
+            <CollectionCitySelect v-model="historyFilterRegion" placeholder="全部城市" size="small" class="history-filter-input" />
             <el-button size="small" type="primary" @click="fetchHistoryWithFilters">查询</el-button>
           </div>
           <el-empty
@@ -350,7 +348,7 @@
             <el-descriptions-item label="流转状态">{{ flowStatusText(traceDetail.flowStatus) }}</el-descriptions-item>
             <el-descriptions-item label="检测状态">{{ traceDetail.status || '--' }}</el-descriptions-item>
             <el-descriptions-item label="采集日期">{{ traceDetail.captureDate || '--' }}</el-descriptions-item>
-            <el-descriptions-item label="地区">{{ traceDetail.region || '--' }}</el-descriptions-item>
+            <el-descriptions-item label="采集城市">{{ traceDetail.region || '待核对' }}</el-descriptions-item>
             <el-descriptions-item label="采集人">{{ traceDetail.collector || '--' }}</el-descriptions-item>
             <el-descriptions-item label="设备">{{ traceDetail.deviceName || '--' }}</el-descriptions-item>
             <el-descriptions-item label="图片批次">{{ traceDetail.imageFolderName || '--' }}</el-descriptions-item>
@@ -451,6 +449,7 @@
 </template>
 
 <script setup>
+import CollectionCitySelect from '../../components/CollectionCitySelect.vue'
 import QualityAssigneePicker from '../../components/QualityAssigneePicker.vue'
 import { useUserStore } from '../../stores/user'
 import CollaborationRefreshNotice from '../../components/CollaborationRefreshNotice.vue'

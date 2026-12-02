@@ -16,7 +16,7 @@
             <p class="collection-record-created">创建时间 {{ time(item.record.createdAt) }}</p>
             <dl class="collection-record-facts">
               <div><dt>采集日期</dt><dd>{{ text(item.record.captureDate) || '未记录' }}</dd></div>
-              <div><dt>地区</dt><dd>{{ text(item.record.region) || '未记录' }}</dd></div>
+              <div><dt>采集城市</dt><dd>{{ text(item.record.region) || '待核对' }}</dd></div>
               <div><dt>{{ counterpart === 'collector' ? '采集人登记' : '设备登记' }}</dt><dd>{{ text(counterpart === 'collector' ? item.record.collector : item.record.deviceName) || '未记录' }}</dd></div>
               <div><dt>任务登记图片数</dt><dd>{{ count(item.record.totalImages) }}</dd></div>
             </dl>

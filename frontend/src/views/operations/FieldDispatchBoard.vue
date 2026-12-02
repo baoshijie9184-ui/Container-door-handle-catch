@@ -161,7 +161,7 @@
             <template #default="{ row }">
               <div class="cell-stack">
                 <strong class="title-text" :title="row.title">{{ row.title }}</strong>
-                <small v-if="row.portLocation" class="muted-line">工位：{{ row.portLocation }}</small>
+                <small v-if="row.city || row.portLocation" class="muted-line">{{ [row.city, row.portLocation].filter(Boolean).join(' · ') }}</small>
               </div>
             </template>
           </el-table-column>
@@ -400,6 +400,9 @@
         </el-form-item>
 
         <div class="form-row-two">
+          <el-form-item v-if="isCollection" label="采集城市" prop="city">
+            <CollectionCitySelect v-model="form.city" placeholder="选择城市" class="full-width" :disabled="submitting" />
+          </el-form-item>
           <el-form-item :label="pageConfig.locationLabel" prop="portLocation">
             <el-input
               v-model="form.portLocation"
@@ -486,6 +489,7 @@
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import CollectionCitySelect from '@/components/CollectionCitySelect.vue'
 import { captureAccountRequest } from '@/api/request'
 import { useUserStore } from '@/stores/user'
 import { beijingDateTime } from '@/utils/beijingTime'
@@ -578,6 +582,7 @@ const form = reactive({
   title: '',
   employeeId: null,
   deviceId: null,
+  city: '',
   portLocation: '',
   targetCount: 100,
   faultSummary: '',
@@ -750,6 +755,7 @@ function resetForm() {
   form.title = ''
   form.employeeId = null
   form.deviceId = null
+  form.city = ''
   form.portLocation = ''
   form.targetCount = 100
   form.faultSummary = ''
@@ -854,6 +860,7 @@ async function submitCreate() {
       remarks: form.remarks.trim()
     }
     if (isCollection.value) {
+      payload.city = form.city || undefined
       payload.targetCount = form.targetCount
     } else {
       payload.faultSummary = form.faultSummary.trim()
