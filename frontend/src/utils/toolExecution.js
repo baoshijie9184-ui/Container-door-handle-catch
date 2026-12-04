@@ -132,7 +132,7 @@ export class ToolExecutionReader {
         this.models = this.models.slice(-800)
         this.cursor = fresh.at(-1).sequence
       }
-      this.publish({events:this.events,models:this.models,phase:run.status,startedAt:typeof run.startedAt==='string'?run.startedAt:'',endedAt:typeof run.endedAt==='string'?run.endedAt:'',known:true,complete:this.cursor>=run.lastSequence,truncated:this.truncated||new Set(this.events.map(event=>(event.payload||event).callId)).size>200,error:'',denied:false});
+      this.publish({events:this.events,models:this.models,phase:run.status,startedAt:typeof run.startedAt==='string'?run.startedAt:'',mainAgent:typeof run.mainAgent==='string'&&valid(run.mainAgent)?run.mainAgent:'',endedAt:typeof run.endedAt==='string'?run.endedAt:'',known:true,complete:this.cursor>=run.lastSequence,truncated:this.truncated||new Set(this.events.map(event=>(event.payload||event).callId)).size>200,error:'',denied:false});
     } catch (error) {
       if (version !== this.version || error.name === 'AbortError') return
       if (error.denied) {

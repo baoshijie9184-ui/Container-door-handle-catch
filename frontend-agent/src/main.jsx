@@ -19,6 +19,7 @@ import { readAnswer,initialRunState } from './aguiClient';
 import {applyA2uiMessage} from './a2uiState';
 import {framePublisher} from './framePublisher';
 import {WorkbenchMessage} from './WorkbenchMessage';
+import {SessionTrajectory} from './SessionTrajectory';
 import './workbench-ui.css';
 import { AgentResultCards } from './AgentResultCards';
 import { validCardReference } from '../../frontend/src/utils/agentCards';
@@ -68,6 +69,7 @@ function BeijingClock() {
 function App() {
   const reducedMotion=useReducedMotion();
   const [items, setItems] = useState([]);
+  const [chatView, setChatView] = useState('chat');
   const [controlState,setControlState]=useState({enabled:false,run:null});
   const controlsRef=useRef(null);
   const resourcesRef=useRef(null);
@@ -389,6 +391,7 @@ function App() {
       <main className="agent-main">
         <header className="agent-header">
           <Button ref={sidebarToggleRef} type="text" aria-label={sidebarOpen?'收起会话列表':'展开会话列表'} title={sidebarOpen?'收起会话列表':'展开会话列表'} aria-expanded={sidebarOpen} aria-controls="agent-sessions" icon={<PanelLeft size={18} aria-hidden="true" />} onClick={()=>setSidebarOpen(!sidebarOpen)} />
+          <div className="chat-view-tabs" role="tablist" aria-label="会话视图"><button type="button" role="tab" aria-selected={chatView==='chat'} className={chatView==='chat'?'active':''} onClick={()=>setChatView('chat')}>对话</button><button type="button" role="tab" aria-selected={chatView==='trace'} className={chatView==='trace'?'active':''} disabled={!threadId} onClick={()=>setChatView('trace')}>轨迹</button></div>
           <div className="conversation-heading"><h1>{activeSession?.title||'智能对话助手'}</h1><span className="composer-a11y-only">{catalog?.role === 'SUPERVISOR' ? '主管工作助手' : catalog ? '员工工作助手' : '检测与复检工作助手'}</span></div>
           {window.self === window.top && <BeijingClock />}
           <Button ref={infoToggleRef} className="info-toggle" type="text" aria-label="任务与资料" title="任务与资料" aria-expanded={infoOpen&&!showModels} aria-controls="agent-info" icon={<PanelRight size={17} aria-hidden="true"/>} onClick={showWorkbench}><span className="agent-toolbar-label">任务与资料</span></Button>
@@ -398,7 +401,8 @@ function App() {
         </header>
         <section className="chat-panel" aria-label="智能对话">
           {sessionError&&<p role="alert" className="session-error">{sessionError} <a href={LOGIN}>前往登录</a> · <button onClick={()=>loadSession(threadId)}>重试</button></p>}
-          <div ref={transcriptRef} className="bubble-list transcript-reading-region" tabIndex={0} role="region" aria-label="对话消息，可在此区域滚动阅读" onScroll={handleTranscriptScroll}>
+          {chatView==='trace'&&threadId&&<SessionTrajectory sessionId={threadId} items={visibleItems}/>}
+          <div ref={transcriptRef} hidden={chatView==='trace'&&!!threadId} className="bubble-list transcript-reading-region" tabIndex={0} role="region" aria-label="对话消息，可在此区域滚动阅读" onScroll={handleTranscriptScroll}>
             {!items.length && !sessionLoading && (
               <div className="chat-welcome">
                 <h2>开始对话</h2>
@@ -411,13 +415,13 @@ function App() {
             {streamNotice&&<p className="stream-notice" role="status">{streamNotice} <a href={traceHref}>核对执行记录</a></p>}
             {!sessionLoading&&<AgentActionList key={threadId} sessionId={threadId} base={new URL(API,window.location.href).origin} refreshKey={loading+':'+(items.at(-1)?.key||'')}/>}
           </div>
-          {showTranscriptReturn && items.length > 0 && <div className="transcript-return"><button type="button" onClick={handleReturnToLatest}><ArrowDown size={16} aria-hidden="true"/>回到最新消息</button></div>}
+          {chatView!=='trace' && showTranscriptReturn && items.length > 0 && <div className="transcript-return"><button type="button" onClick={handleReturnToLatest}><ArrowDown size={16} aria-hidden="true"/>回到最新消息</button></div>}
           {(catalogError || catalogAuthRequired || modelAuthRequired) && <p className="agent-service-error agent-service-gate" role="alert">{catalogError || modelCatalogError || '正在核对目录访问权限'}<button type="button" disabled={catalogLoading || modelCatalogLoading} onClick={refreshServiceCatalogs}><RefreshCw size={13} aria-hidden="true"/>重新读取目录</button>{(catalogAuthRequired || modelAuthRequired) && <a href={LOGIN}>前往登录</a>}</p>}
           <ConversationControls ref={controlsRef} sessionId={threadId} base={CONVERSATION_CONTROLS} onSnapshot={setControlState} onRefresh={refreshControlHistory}/>
           {pendingToolReview&&(!infoOpen||showModels)&&<div className="composer-guidance" role="status">
             <button type="button" onClick={()=>{setShowModels(false);setInfoOpen(true)}}>查看待审查的工具调用</button>
           </div>}
-          <div className="composer-area"><div className="resource-input" title="Enter 发送 · Shift + Enter 换行 · / 选择技能"><AgentMessageInput senderRef={senderRef} catalog={commandCatalog} draft={draft} loading={loading}
+          <div className="composer-area" hidden={chatView==='trace'&&!!threadId}><div className="resource-input" title="Enter 发送 · Shift + Enter 换行 · / 选择技能"><AgentMessageInput senderRef={senderRef} catalog={commandCatalog} draft={draft} loading={loading}
             disabled={!catalog||!threadId||sessionLoading||catalogAuthRequired||modelAuthRequired}
             onChange={setDraft} onFocus={refreshCommands} onSubmit={submit} /><ComposerToolbar ref={resourcesRef} sessionId={threadId} base={new URL(API,window.location.href).origin} locked={loading||!!controlState.run&&controlState.run.phase!=='IDLE'} run={controlState.run} draft={draft} onDraft={setDraft} onSend={submit} streaming={loading} onStop={()=>loading?stopStream():controlsRef.current?.cancel()} disabled={!catalog||!threadId||sessionLoading||catalogAuthRequired||modelAuthRequired} onUpload={()=>setDraft(value=>value||'查看这些附件')}/></div>{commandError&&draft.startsWith('/')&&<p className="command-hint" role="status">{commandError}</p>}</div>
         </section>

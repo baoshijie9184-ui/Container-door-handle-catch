@@ -45,6 +45,10 @@
           <!-- 头部 -->
           <header v-if="fullScreen" class="chat-header">
             <div class="chat-header-main">
+              <div class="chat-view-tabs" role="tablist" aria-label="会话视图">
+                <button type="button" role="tab" :aria-selected="chatView==='chat'" :class="{ active: chatView==='chat' }" @click="chatView='chat'">对话</button>
+                <button type="button" role="tab" :aria-selected="chatView==='trace'" :class="{ active: chatView==='trace' }" :disabled="!chatStore.sessionId" @click="chatView='trace'">轨迹</button>
+              </div>
               <div class="chat-heading">
                 <h3 class="chat-header-title">{{ chatStore.sessionTitle }}</h3>
               </div>
@@ -56,7 +60,8 @@
           </header>
 
           <!-- 消息区 -->
-          <div class="chat-body transcript-reading-region" ref="chatBodyRef" tabindex="0" role="region" aria-label="对话消息，可在此区域滚动阅读" @scroll.passive="handleTranscriptScroll">
+          <SessionTrajectory v-if="isTraceView" class="chat-trajectory" :session-id="chatStore.sessionId" :messages="controlledMessages" />
+          <div v-show="!isTraceView" class="chat-body transcript-reading-region" ref="chatBodyRef" tabindex="0" role="region" aria-label="对话消息，可在此区域滚动阅读" @scroll.passive="handleTranscriptScroll">
             <ChatMessageList
               ref="messageListRef"
               :messages="controlledMessages"
@@ -69,12 +74,12 @@
             <AgentActionList v-if="chatStore.sessionId" compact :session-id="chatStore.sessionId" :refresh-key="chatStore.loading ? 'running' : chatStore.messages.at(-1)?.id || ''" />
           </div>
 
-          <div v-if="!followTranscript && controlledMessages.length" class="transcript-return">
+          <div v-if="!isTraceView && !followTranscript && controlledMessages.length" class="transcript-return">
             <button type="button" @click="handleReturnToLatest"><AppIcon name="ArrowDown" :size="16" />回到最新消息</button>
           </div>
 
           <ChatQuestionNavigator
-            v-if="!controlState.enabled"
+            v-if="!controlState.enabled && !isTraceView"
             :questions="questionItems"
             :active-key="activeQuestionKey"
             :reset-key="`${chatStore.sessionId}-${chatStore.visible}`"
@@ -82,10 +87,10 @@
           />
 
           <!-- 输入区 -->
-          <div v-if="pendingToolReview && !contextOpen" class="composer-guidance" role="status">
+          <div v-if="pendingToolReview && !contextOpen && !isTraceView" class="composer-guidance" role="status">
             <button type="button" @click="contextOpen=true">查看待审查的工具调用</button>
           </div>
-           <ChatComposer ref="composerRef" :active="fullScreen || chatStore.visible" :show-presets="chatStore.messages.length > 0" :loading="chatStore.loading || chatStore.openingFirstSession" :session-id="chatStore.sessionId" :run="controlState.run" :model-locked="Boolean(sendingToAgent || chatStore.loading || (!!controlState.run && controlState.run.phase !== 'IDLE') || pendingToolReview)" @send="handleSend" @stop="conversationControlsRef?.cancel()"><template #queue><ConversationControls v-if="chatStore.sessionId" ref="conversationControlsRef" :session-id="chatStore.sessionId" @snapshot="controlState=$event" @refresh="chatStore.refreshControlHistory"><template #navigation><ChatQuestionNavigator inline :questions="questionItems" :active-key="activeQuestionKey" :reset-key="`${chatStore.sessionId}-${chatStore.visible}`" @locate="handleLocateQuestion" /></template></ConversationControls></template></ChatComposer>
+           <ChatComposer v-show="!isTraceView" ref="composerRef" :active="fullScreen || chatStore.visible" :show-presets="chatStore.messages.length > 0" :loading="chatStore.loading || chatStore.openingFirstSession" :session-id="chatStore.sessionId" :run="controlState.run" :model-locked="Boolean(sendingToAgent || chatStore.loading || (!!controlState.run && controlState.run.phase !== 'IDLE') || pendingToolReview)" @send="handleSend" @stop="conversationControlsRef?.cancel()"><template #queue><ConversationControls v-if="chatStore.sessionId" ref="conversationControlsRef" :session-id="chatStore.sessionId" @snapshot="controlState=$event" @refresh="chatStore.refreshControlHistory"><template #navigation><ChatQuestionNavigator inline :questions="questionItems" :active-key="activeQuestionKey" :reset-key="`${chatStore.sessionId}-${chatStore.visible}`" @locate="handleLocateQuestion" /></template></ConversationControls></template></ChatComposer>
         </div>
         <button v-if="contextOpen&&!contextDocked" class="context-scrim" type="button" tabindex="-1" aria-label="收起工作面板遮罩" @click="closeContext"></button>
         <Transition name="workspace-context">
@@ -113,6 +118,7 @@ import ChatSidebar from './ChatSidebar.vue'
 import ChatConversationMenu from './ChatConversationMenu.vue'
 import AgentWorkspacePanel from './AgentWorkspacePanel.vue'
 import AgentDiagnostics from './AgentDiagnostics.vue'
+import SessionTrajectory from './SessionTrajectory.vue'
 import { Operation } from '@element-plus/icons-vue'
 import { buildQuestionItems } from '@/utils/chatMessageNavigation'
 import { observeTranscriptLayout } from '@/utils/transcriptLayout'
@@ -127,6 +133,8 @@ const router = useRouter()
 const conversationControlsRef=ref(null),composerRef=ref(null),controlState=ref({enabled:false,run:null})
 const controlledMessages=computed(()=>controlState.value.run?.runId&&controlState.value.run.phase!=='IDLE'?[...chatStore.messages,{role:'assistant',content:controlState.value.run.text,messageType:'TEXT',streaming:true,runId:controlState.value.run.runId}]:chatStore.messages)
 const chatBodyRef = ref(null)
+const chatView = ref('chat')
+const isTraceView = computed(() => props.fullScreen && chatView.value === 'trace' && !!chatStore.sessionId)
 const followTranscript = ref(true)
 const messageListRef = ref(null)
 const activeQuestionKey = ref('')
@@ -517,6 +525,13 @@ const handleDrawerChange = (value) => {
 }
 
 .chat-heading { min-width: 0; }
+.chat-view-tabs { display: inline-flex; flex: 0 0 auto; gap: 2px; padding: 3px; border-radius: 9px; background: #eef1f5; }
+.chat-view-tabs button { min-height: 32px; padding: 0 14px; border: 0; border-radius: 7px; background: transparent; color: #6b7280; font: inherit; font-size: 15px; font-weight: 550; cursor: pointer; }
+.chat-view-tabs button:hover:not(:disabled) { color: #111827; }
+.chat-view-tabs button.active { background: #fff; color: #111827; box-shadow: 0 1px 2px #0f172a14, 0 2px 6px -2px #0f172a1f; }
+.chat-view-tabs button:disabled { opacity: .5; cursor: not-allowed; }
+.chat-view-tabs button:focus-visible { outline: 2px solid #86a9ed; outline-offset: 2px; }
+.chat-trajectory { flex: 1; min-height: 0; }
 .chat-heading p { margin: 3px 0 0; font-size: 11px; color: #64748b; }
 .chat-workspace { height: 100%; min-height: 0; overflow: hidden; border: 1px solid var(--app-border); border-radius: 18px; background: white; }
 .chat-workspace .chat-body { padding: 20px clamp(16px, 2.4vw, 36px) 12px; }

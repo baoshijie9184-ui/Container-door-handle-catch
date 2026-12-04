@@ -1,0 +1,56 @@
+/* Session trajectory: lane overview above a dense, scannable step list. */
+.session-trajectory { --tr-user:#4f7fe8; --tr-assistant:#7c6bd6; --tr-model:#b6a3ea; --tr-tool:#e08a2e; --tr-context:#36a372; --tr-failed:#dc2626;
+  display:flex; flex-direction:column; min-height:0; height:100%; color:var(--app-text,#1f2937); font-size:15.5px; }
+.trajectory-toolbar { display:flex; align-items:center; flex-wrap:wrap; gap:6px 18px; padding:10px 20px; border-bottom:1px solid #e8ebf0; background:#fff; }
+.trajectory-toggle { display:inline-flex; align-items:center; gap:6px; color:#4b5563; font-size:15px; cursor:pointer; user-select:none; }
+.trajectory-toggle input { width:15px; height:15px; margin:0; accent-color:var(--app-primary,#2563eb); }
+.trajectory-toggle .el-icon { color:#8a93a3; }
+.trajectory-count { color:#9aa1ab; font-size:14px; font-variant-numeric:tabular-nums; }
+.trajectory-search { display:flex; align-items:center; gap:6px; margin-left:auto; width:min(280px,100%); padding:0 10px; height:36px; border:1px solid #dfe4ec; border-radius:8px; background:#fff; color:#9aa1ab; }
+.trajectory-search:focus-within { border-color:var(--app-primary,#2563eb); box-shadow:0 0 0 3px #2563eb1a; }
+.trajectory-search input { flex:1; min-width:0; border:0; outline:0; background:transparent; color:var(--app-text,#1f2937); font:inherit; font-size:15px; }
+.trajectory-map { display:grid; gap:3px; padding:10px 20px 10px; border-bottom:1px solid #e8ebf0; background:linear-gradient(180deg,#fbfcfe,#f6f8fb); }
+.trajectory-lane { display:grid; grid-template-columns:44px minmax(0,1fr); align-items:center; gap:8px; }
+.trajectory-lane-name { color:#9aa1ab; font-size:12.5px; text-align:right; }
+.trajectory-lane-track { position:relative; height:10px; border-radius:3px; background:#eef1f5; overflow:hidden; }
+.trajectory-block { position:absolute; top:0; bottom:0; min-width:3px; padding:0; border:0; border-radius:2px; cursor:pointer; background:var(--tr-model); transition:filter .15s ease, transform .15s ease; }
+.trajectory-block[data-type="user"] { background:var(--tr-user); }
+.trajectory-block[data-type="assistant"] { background:var(--tr-assistant); }
+.trajectory-block[data-type="tool"] { background:var(--tr-tool); }
+.trajectory-block[data-type="context"] { background:var(--tr-context); }
+.trajectory-block[data-status="failed"] { background:var(--tr-failed); }
+.trajectory-block:hover, .trajectory-block.is-current { filter:brightness(.85); transform:scaleY(1.25); }
+.trajectory-list { flex:1; min-height:0; overflow-y:auto; padding:6px 12px 24px; outline:none; }
+.trajectory-turn { margin:14px 8px 4px; color:#9aa1ab; font-size:13px; font-weight:600; letter-spacing:.04em; }
+.trajectory-row { border-radius:8px; }
+.trajectory-row.is-sub { margin-left:22px; }
+.trajectory-row-main { display:flex; align-items:flex-start; gap:10px; width:100%; min-width:0; padding:7px 8px; border:0; border-radius:8px; background:transparent; color:inherit; font:inherit; text-align:left; cursor:pointer; transition:background-color .15s ease; }
+.trajectory-row-main:hover { background:#f3f5f9; }
+.trajectory-row.is-current > .trajectory-row-main, .trajectory-row.is-open > .trajectory-row-main { background:#eef2f8; }
+.trajectory-badge { flex:0 0 auto; min-width:44px; padding:1px 7px; border-radius:5px; font-size:13px; font-weight:600; line-height:1.6; text-align:center; color:#5b4cc2; background:#efeafd; }
+.trajectory-row[data-type="user"] .trajectory-badge { color:#fff; background:var(--tr-user); }
+.trajectory-row[data-type="tool"] .trajectory-badge { color:#9a5310; background:#fdf0e1; }
+.trajectory-row[data-type="model"] .trajectory-badge { color:#6b5bb8; background:#f3effc; }
+.trajectory-row[data-type="context"] .trajectory-badge { color:#fff; background:var(--tr-context); }
+.trajectory-row[data-status="failed"] .trajectory-badge { color:#b91c1c; background:#fef2f2; }
+.trajectory-text { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#374151; line-height:1.6; }
+.trajectory-text.is-mono { font-family:"JetBrains Mono","Cascadia Code",Consolas,"Noto Sans Mono CJK SC",monospace; font-size:14px; color:#4b5563; }
+.trajectory-text.is-muted { color:#9aa1ab; }
+.trajectory-row[data-status="failed"] .trajectory-text { color:#b91c1c; }
+.trajectory-row.is-open .trajectory-text { white-space:pre-wrap; overflow-wrap:anywhere; text-overflow:clip; }
+.trajectory-flag { flex:0 0 auto; padding:0 7px; border-radius:6px; background:#fef2f2; color:#b91c1c; font-size:13px; line-height:1.7; }
+.trajectory-time { flex:0 0 auto; color:#9aa1ab; font-size:13.5px; line-height:1.7; font-variant-numeric:tabular-nums; }
+.trajectory-empty { margin:24px 8px; color:#8a93a3; }
+.trajectory-empty button { margin-left:8px; padding:0; border:0; background:none; color:var(--app-primary,#2563eb); font:inherit; cursor:pointer; }
+.session-trajectory :is(button,input,.trajectory-list):focus-visible { outline:2px solid #86a9ed; outline-offset:2px; }
+@media(max-width:640px){ .trajectory-toolbar,.trajectory-map{padding-inline:12px} .trajectory-search{margin-left:0;width:100%} .trajectory-time{display:none} }
+@media(prefers-reduced-motion:reduce){ .trajectory-block,.trajectory-row-main{transition:none} }
+/* View switch shared by the main-site chat and the Agent workbench. */
+.chat-view-tabs { display:inline-flex; flex:0 0 auto; gap:2px; padding:3px; border-radius:9px; background:#eef1f5; }
+.chat-view-tabs button { min-height:32px; padding:0 14px; border:0; border-radius:7px; background:transparent; color:#6b7280; font:inherit; font-size:15px; font-weight:550; cursor:pointer; }
+.chat-view-tabs button:hover:not(:disabled) { color:#111827; }
+.chat-view-tabs button.active { background:#fff; color:#111827; box-shadow:0 1px 2px #0f172a14, 0 2px 6px -2px #0f172a1f; }
+.chat-view-tabs button:disabled { opacity:.5; cursor:not-allowed; }
+.chat-view-tabs button:focus-visible { outline:2px solid #86a9ed; outline-offset:2px; }
+.chat-panel > .session-trajectory { flex:1 1 auto; min-height:0; }
+.chat-panel > :is(.bubble-list,.composer-area)[hidden] { display:none !important; }
