@@ -104,32 +104,6 @@ CREATE TABLE IF NOT EXISTS workflow_instance (
     CONSTRAINT ck_workflow_llm_attempt CHECK (kind<>'LLM_PROVIDER_ATTEMPT' OR (parent_workflow_id IS NOT NULL AND status IN ('RESERVED','STARTED','COMPLETED','FAILED','CANCELLED','NEEDS_REVIEW')))
 ) ENGINE=InnoDB ROW_FORMAT=DYNAMIC DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 
-CREATE TABLE IF NOT EXISTS scheduled_plan (
-    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-    plan_id VARCHAR(64) COLLATE utf8mb4_bin NOT NULL,
-    kind VARCHAR(48) COLLATE utf8mb4_bin NOT NULL,
-    owner_user_id BIGINT NOT NULL,
-    owner_name VARCHAR(128) COLLATE utf8mb4_bin NOT NULL,
-    name VARCHAR(160) NOT NULL,
-    cron_expression VARCHAR(128) COLLATE utf8mb4_bin NOT NULL,
-    time_zone VARCHAR(64) COLLATE utf8mb4_bin NOT NULL,
-    enabled BOOLEAN NOT NULL,
-    revision BIGINT NOT NULL DEFAULT 0,
-    next_fire_at DATETIME(6) NULL,
-    payload_version SMALLINT NOT NULL,
-    payload_json LONGTEXT NOT NULL,
-    created_at DATETIME(6) NOT NULL DEFAULT (UTC_TIMESTAMP(6)),
-    updated_at DATETIME(6) NOT NULL DEFAULT (UTC_TIMESTAMP(6)),
-    PRIMARY KEY (id),
-    UNIQUE KEY uk_scheduled_plan_external (plan_id),
-    KEY ix_scheduled_plan_due (kind,enabled,next_fire_at,id),
-    KEY ix_scheduled_plan_owner (kind,owner_user_id,id),
-    CONSTRAINT ck_scheduled_plan_kind CHECK (kind='DIGEST_SCHEDULE'),
-    CONSTRAINT ck_scheduled_plan_owner CHECK (owner_user_id>0 AND revision>=0),
-    CONSTRAINT ck_scheduled_plan_payload CHECK (payload_version=1 AND JSON_VALID(payload_json)),
-    CONSTRAINT ck_scheduled_plan_due CHECK (enabled=FALSE OR next_fire_at IS NOT NULL)
-) ENGINE=InnoDB ROW_FORMAT=DYNAMIC DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
-
 CREATE TABLE IF NOT EXISTS audit_event (
     id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
     event_id VARCHAR(64) COLLATE utf8mb4_bin NOT NULL,

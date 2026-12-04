@@ -70,8 +70,8 @@ class SkillMigrationMySqlTest {
         for(String constraint:List.of("fk_content_current_revision","fk_content_published_revision"))
             if(jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.TABLE_CONSTRAINTS WHERE CONSTRAINT_SCHEMA=DATABASE() AND TABLE_NAME='content_asset' AND CONSTRAINT_NAME=? AND CONSTRAINT_TYPE='FOREIGN KEY'",Long.class,constraint)>0)
                 jdbc.execute("ALTER TABLE content_asset DROP FOREIGN KEY "+constraint);
-        for(String table:List.of("content_link","content_chunk","content_revision","content_asset","audit_event",
-                "workflow_instance","scheduled_plan","runtime_state","agent_skill_download_event","agent_skill_download_lease",
+        for(String table:List.of("content_link","content_revision","content_asset","audit_event",
+                "workflow_instance","runtime_state","agent_skill_download_event","agent_skill_download_lease",
                 "agent_skill_download_owner","agent_skill_storage_command","agent_skill_download","agent_skill_audit",
                 "agent_skill_eval","agent_skill_import","agent_skill_version","agent_learned_skill","agent_skill_source"))
             jdbc.execute("DROP TABLE IF EXISTS "+table);
@@ -93,8 +93,8 @@ class SkillMigrationMySqlTest {
         // A single disposable schema exercises the real qualified SQL without extra schema grants.
         String sql=Files.readString(sqlRoot.resolve("compact/copy").resolve(script))
                 .replace("__SOURCE_SCHEMA__",schema).replace("__SOURCE_SKILL_OFFSET__","+08:00");
-        sql=com.ruanzhu.doorhandle.module.ai.testsupport.FixtureSourceSnapshot.bind(sql,jdbc,Set.of("content_link","content_chunk","content_revision","content_asset","audit_event",
-                "workflow_instance","scheduled_plan","runtime_state","agent_skill_download_event","agent_skill_download_lease",
+        sql=com.ruanzhu.doorhandle.module.ai.testsupport.FixtureSourceSnapshot.bind(sql,jdbc,Set.of("content_link","content_revision","content_asset","audit_event",
+                "workflow_instance","runtime_state","agent_skill_download_event","agent_skill_download_lease",
                 "agent_skill_download_owner","agent_skill_storage_command","agent_skill_download","agent_skill_audit",
                 "agent_skill_eval","agent_skill_import","agent_skill_version","agent_learned_skill","agent_skill_source"));
         execute(sql);

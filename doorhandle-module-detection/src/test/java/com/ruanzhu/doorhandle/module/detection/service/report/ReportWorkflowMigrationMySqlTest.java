@@ -93,7 +93,7 @@ class ReportWorkflowMigrationMySqlTest {
     @Test void validCopyPreservesImmutableResponsesReceiptReplayAndBeijingPresentation() throws Exception {
         migrate();
         assertThat(fixture.sourceName()).isNotEqualTo(fixture.targetName());
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_type='BASE TABLE'",Long.class)).isEqualTo(29);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_type='BASE TABLE'",Long.class)).isEqualTo(27);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name LIKE 'detection_report_%'",Long.class)).isZero();
         var reports=new ReportWorkflowRepository(jdbc,json);
         var command=reports.command(1,request.toLowerCase(java.util.Locale.ROOT)).orElseThrow();

@@ -152,7 +152,7 @@
   "status": "DEVELOPING_COMPACT29_NOT_VERIFIED",
   "designDecision": {
     "candidateDisposition": "USER_ACCEPTED_FOR_IMPLEMENTATION",
-    "plannedTableCount": 29,
+    "plannedTableCount": 27,
     "finalVerifiedTableCount": null,
     "budgetMeaning": "30 is an upper bound, not a target to fill",
     "proposal": "docs/database/compact-schema-proposal.md",
@@ -167,7 +167,6 @@
     "chat_project",
     "chat_session",
     "content_asset",
-    "content_chunk",
     "content_link",
     "content_revision",
     "detection_duplicate_ticket",
@@ -186,7 +185,6 @@
     "organization_department",
     "quality_report",
     "runtime_state",
-    "scheduled_plan",
     "users",
     "workflow_instance"
   ],
@@ -277,13 +275,6 @@
       "status": "REQUIRES_IMPLEMENTATION_AND_MIGRATION_PROOF"
     },
     {
-      "target": "content_chunk",
-      "sources": [
-        "quality_knowledge_chunk"
-      ],
-      "status": "REQUIRES_IMPLEMENTATION_AND_MIGRATION_PROOF"
-    },
-    {
       "target": "content_link",
       "sources": [
         "agent_context_offload",
@@ -301,6 +292,7 @@
         "agent_context_summary",
         "agent_research_content_purge",
         "agent_skill_version",
+        "quality_knowledge_chunk",
         "quality_knowledge_revision"
       ],
       "status": "REQUIRES_IMPLEMENTATION_AND_MIGRATION_PROOF"
@@ -431,15 +423,9 @@
         "detection_identity_source_control",
         "detection_report_event_state",
         "quality_digest_control",
+        "quality_digest_schedule",
         "quality_knowledge_owner",
         "detection_identity_binding"
-      ],
-      "status": "REQUIRES_IMPLEMENTATION_AND_MIGRATION_PROOF"
-    },
-    {
-      "target": "scheduled_plan",
-      "sources": [
-        "quality_digest_schedule"
       ],
       "status": "REQUIRES_IMPLEMENTATION_AND_MIGRATION_PROOF"
     },

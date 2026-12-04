@@ -18,7 +18,7 @@ public final class OperationLogCopyFixture implements AutoCloseable {
     public OperationLogCopyFixture(String properties,String prefix,boolean model) throws Exception {
         databases=new DualSchemaCopyMySqlFixture(System.getProperty(properties+".source-config"),System.getProperty(properties+".target-config"),prefix,
                 model?Set.of("model_management","model_operation_log"):Set.of("operation_audit_log"),
-                model?Set.of("model_management","runtime_state","workflow_instance","scheduled_plan","audit_event"):Set.of("runtime_state","workflow_instance","scheduled_plan","audit_event"));
+                model?Set.of("model_management","runtime_state","workflow_instance","audit_event"):Set.of("runtime_state","workflow_instance","audit_event"));
         try {
             sql=root().resolve("sql/mysql");
             if(model) {

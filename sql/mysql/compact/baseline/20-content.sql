@@ -137,20 +137,6 @@ CREATE TABLE content_revision (
  CONSTRAINT ck_legacy_clock_binding_content_revision CHECK (legacy_clock_json IS NULL OR COALESCE((((BINARY JSON_UNQUOTE(JSON_EXTRACT(legacy_clock_json,'$.sourceTable'))=BINARY 'agent_skill_download') AND (BINARY asset_kind=BINARY 'SKILL_IMPORT') AND (BINARY legacy_source=BINARY 'agent_skill_download') AND (BINARY legacy_id<=>BINARY CAST(JSON_UNQUOTE(JSON_EXTRACT(legacy_clock_json,'$.sourceKey.id')) AS DECIMAL(20,0)))) OR ((BINARY JSON_UNQUOTE(JSON_EXTRACT(legacy_clock_json,'$.sourceTable'))=BINARY 'agent_skill_import') AND (BINARY asset_kind=BINARY 'SKILL_IMPORT') AND (BINARY legacy_source=BINARY 'agent_skill_import') AND (BINARY legacy_id<=>BINARY CAST(JSON_UNQUOTE(JSON_EXTRACT(legacy_clock_json,'$.sourceKey.id')) AS DECIMAL(20,0)))) OR ((BINARY JSON_UNQUOTE(JSON_EXTRACT(legacy_clock_json,'$.sourceTable'))=BINARY 'agent_skill_version') AND (BINARY asset_kind=BINARY 'SKILL') AND (BINARY legacy_source=BINARY 'agent_skill_version') AND (BINARY legacy_id<=>BINARY CAST(JSON_UNQUOTE(JSON_EXTRACT(legacy_clock_json,'$.sourceKey.id')) AS DECIMAL(20,0)))) OR ((BINARY JSON_UNQUOTE(JSON_EXTRACT(legacy_clock_json,'$.sourceTable'))=BINARY 'agent_workspace_file') AND (BINARY asset_kind=BINARY 'WORKSPACE_FILE') AND (BINARY legacy_source=BINARY 'agent_workspace_file') AND (BINARY legacy_id<=>BINARY CAST(JSON_UNQUOTE(JSON_EXTRACT(legacy_clock_json,'$.sourceKey.id')) AS DECIMAL(20,0))))),0)=1)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 
-CREATE TABLE content_chunk (
- id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
- asset_id VARCHAR(128) COLLATE utf8mb4_bin NOT NULL,
- version INT NOT NULL,
- ordinal_no INT NOT NULL,
- locator VARCHAR(255) NOT NULL,
- content_text TEXT COLLATE utf8mb4_0900_ai_ci NOT NULL,
- legacy_source VARCHAR(64) NULL,
- legacy_id DECIMAL(20,0) NULL,
- UNIQUE KEY uq_content_chunk(asset_id,version,ordinal_no),
- UNIQUE KEY uq_content_chunk_legacy(legacy_source,legacy_id),
- CONSTRAINT ck_content_chunk_ordinal CHECK (version>0 AND ordinal_no>0)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
-
 CREATE TABLE content_link (
  legacy_clock_json JSON NULL,
  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,

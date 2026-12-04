@@ -31,7 +31,7 @@ class SupportCopyMigrationMySqlTest {
         var original=snapshot();
         fixture.copyChatAndFingerprints();fixture.copyOwnerLocks();
         assertThat(snapshot()).isEqualTo(original);
-        assertThat(target.queryForObject("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_type='BASE TABLE'",Integer.class)).isEqualTo(29);
+        assertThat(target.queryForObject("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_type='BASE TABLE'",Integer.class)).isEqualTo(27);
         for(String table:List.of("chat_project","chat_session","chat_message")) {
             String columns=columns(table);
             assertThat(target.queryForList("SELECT "+columns+" FROM `"+table+"` ORDER BY id"))

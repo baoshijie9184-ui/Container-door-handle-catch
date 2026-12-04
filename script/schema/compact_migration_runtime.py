@@ -854,8 +854,8 @@ def compiled_target_parts():
     expected_guards = {(name, table, 'AFTER' if name in AFTER_GUARDS else 'BEFORE', event) for table, resources in GUARD_RESOURCES.values()
                        for name, event in resources.items()}
     actual_guards = {(item['name'], item['table'], item['timing'], item['event']) for item in catalog['triggers']}
-    require(len(base) == catalog['tableCount'] == 29 and actual_guards == expected_guards,
-            'Compiled compact target must contain the reviewed 29 tables and complete builder protection guards')
+    require(len(base) == catalog['tableCount'] == 27 and actual_guards == expected_guards,
+            'Compiled compact target must contain the reviewed 27 tables and complete builder protection guards')
     return sql, catalog, base, foreign, guards
 
 
@@ -1073,9 +1073,9 @@ def validate_migration_receipt(path, expected_context=None):
     require(path.resolve(strict=True) == path and path.is_file(), 'Expected a canonical migration receipt')
     value = json.loads(path.read_text(encoding='utf8'), object_pairs_hook=no_duplicate_keys)
     require(value.get('schemaVersion') == 1 and value.get('kind') == 'doorhandle-compact-migration'
-            and value.get('status') == 'VERIFIED' and value.get('targetTableCount') == 29
+            and value.get('status') == 'VERIFIED' and value.get('targetTableCount') in (27, 29)
             and value.get('sourceTableCount') == 131 and value.get('foreignKeysValidated') is True,
-            'Migration receipt is incomplete or does not prove the complete 131-to-29 migration')
+            'Migration receipt is incomplete or does not prove the complete compact migration')
     require(isinstance(value.get('attempt'), str) and re.fullmatch(r'[a-f0-9]{32}', value['attempt'])
             and isinstance(value.get('serverUuid'), str) and UUID.fullmatch(value['serverUuid'])
             and value.get('scope') in (*DISPOSABLE_SCOPES, 'production-migration'),
@@ -1107,9 +1107,10 @@ def validate_migration_receipt(path, expected_context=None):
     require(all(evidence.get(key) == value.get(key) for key in binding), 'Copy evidence and migration receipt bindings differ')
     for purpose in ('source', 'target'):
         snapshot = value.get(purpose + 'Snapshot')
+        expected_tables = 131 if purpose == 'source' else value['targetTableCount']
         require(isinstance(snapshot, dict) and snapshot.get('schemaVersion') == 1
                 and snapshot.get('schema') == value[purpose + 'Schema'] and isinstance(snapshot.get('tables'), dict)
-                and len(snapshot['tables']) == (131 if purpose == 'source' else 29)
+                and len(snapshot['tables']) == expected_tables
                 and sha_json(snapshot_hash_payload(snapshot)) == value[purpose + 'SnapshotSha256']
                 and snapshot.get('snapshotSha256') == value[purpose + 'SnapshotSha256'],
                 'The migration full table/column/row snapshot is incomplete or changed')
@@ -1123,6 +1124,6 @@ def validate_migration_receipt(path, expected_context=None):
         require(proof.get('expectedSnapshotSha256') == value['sourceSnapshotSha256' if purpose == 'source' else 'targetSnapshotSha256']
                 and proof.get('restoredSnapshotSha256') == proof.get('expectedSnapshotSha256')
                 and proof.get('restoredMetadataSha256') == value['sourceMetadataSha256' if purpose == 'source' else 'targetMetadataSha256']
-                and proof.get('restoredTableCount') == (131 if purpose == 'source' else 29),
+                and proof.get('restoredTableCount') == expected_tables,
                 'Recovery did not reproduce the complete source/target snapshot')
     return value

@@ -233,7 +233,6 @@ const routes = [
         path: 'agent/markets', name: 'agentMarkets', component: () => import('../views/AgentMarkets.vue'),
         meta: { title: '资源市场', requiresAuth: true, icon: 'Operation' }
       },
-      {path:'quality/digests',name:'qualityDigests',component:()=>import('../views/QualityDigests.vue'),meta:{title:'检测日报',requiresAuth:true,supervisorOnly:true,requiresCapability:'qualityDigests'}},
       {path:'agent/model-quotas',name:'agentLlmManagement',component:()=>import('../views/AgentLlmManagement.vue'),meta:{title:'LLM模型管理',requiresAuth:true}},
       {path:'agent/model-budgets',name:'agentModelBudgets',component:()=>import('../views/AgentModelBudgets.vue'),meta:{title:'企业模型额度',requiresAuth:true,supervisorOnly:true}},
       {path:'agent/model-config',name:'agentModelConfig',component:()=>import('../views/AgentModelConfig.vue'),meta:{title:'Agent 模型配置',requiresAuth:true,supervisorOnly:true,requiresCapability:'agentModelConfig'}},

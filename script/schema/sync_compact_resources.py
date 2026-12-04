@@ -14,7 +14,7 @@ from build_compact_schema import ROOT, split_top_level, without_comments
 
 MIRRORS = {
     '001-coordination-state.sql': ('30-operations.sql', ('runtime_state',)),
-    '005-workflow-runtime.sql': ('30-operations.sql', ('workflow_instance', 'scheduled_plan', 'audit_event')),
+    '005-workflow-runtime.sql': ('30-operations.sql', ('workflow_instance', 'audit_event')),
     '006-agent-run.sql': ('25-agent.sql', ('agent_run',)),
 }
 

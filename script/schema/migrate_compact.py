@@ -27,7 +27,7 @@ def contract():
     path = ROOT / 'docs/database/compact-schema-contract.json'
     value = json.loads(path.read_text(encoding='utf8'))
     require(len(value['sourceTables']) == len(set(value['sourceTables'])) == 131
-            and len(value['expectedTargetTables']) == len(set(value['expectedTargetTables'])) == 29
+            and len(value['expectedTargetTables']) == len(set(value['expectedTargetTables'])) == 27
             and value['maximumBusinessTables'] == 30, 'The complete source and target contract was redefined')
     return value, sha_file(path)
 

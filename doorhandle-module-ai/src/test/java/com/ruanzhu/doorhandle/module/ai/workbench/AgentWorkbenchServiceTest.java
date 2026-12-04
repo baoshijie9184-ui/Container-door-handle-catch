@@ -57,7 +57,7 @@ class AgentWorkbenchServiceTest {
     }
     private void startService(){
         var source=fixture.dataSource();var jdbc=fixture.jdbc();
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE()",Integer.class)).isEqualTo(29);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE()",Integer.class)).isEqualTo(27);
         store=new WorkbenchStore(jdbc,new DataSourceTransactionManager(source),new ObjectMapper());properties=new WorkbenchProperties();properties.setEnabled(true);
         users=mock(BusinessUserDirectory.class);when(users.current(1,"alice")).thenReturn(new BusinessUserDirectory.Identity(1,"alice",false));
         app=mock(WorkbenchSessionApi.class);var provider=mock(ObjectProvider.class);when(provider.getObject()).thenReturn(app);

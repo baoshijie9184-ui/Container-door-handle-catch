@@ -42,7 +42,7 @@ class MemoryGovernanceMigrationMySqlTest {
 
     @BeforeEach void setup() throws Exception {
         fixture=new DualSchemaCopyMySqlFixture(System.getProperty("agent.memory.copy.source-config"),System.getProperty("agent.memory.copy.target-config"),"doorhandle_wb_verify_",
-                Set.of("agent_memory_preference","agent_memory_audit"),Set.of("runtime_state","workflow_instance","scheduled_plan","audit_event"));
+                Set.of("agent_memory_preference","agent_memory_audit"),Set.of("runtime_state","workflow_instance","audit_event"));
         targetDataSource=fixture.targetDataSource();jdbc=fixture.target();legacy=fixture.source();schema=fixture.sourceName();
         sqlRoot=sourceRoot().resolve("sql/mysql");
         CompactWorkflowFixture.install(jdbc);

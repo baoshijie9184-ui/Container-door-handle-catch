@@ -56,7 +56,7 @@ class LoginSessionMySqlTest {
         sessions.logout(a.getToken(),null,a.getAccountContext());assertThatThrownBy(()->active(a)).isInstanceOf(org.springframework.security.core.AuthenticationException.class);
         assertThat(active(device).userId()).isEqualTo(1);assertThat(active(other).userId()).isEqualTo(2);assertThat(active(inspector).role()).isEqualTo("INSPECTOR");
         assertThat(events).filteredOn(LoginSessionRevoked.class::isInstance).hasSize(1);
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_type='BASE TABLE'",Integer.class)).isEqualTo(29);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_type='BASE TABLE'",Integer.class)).isEqualTo(27);
     }
     @Test void sessionPersistsAcrossServiceInstancesAndNoBearerCredentialIsStored(){
         var issued=sessions.login(1,"boss-a");String raw=jdbc.queryForObject("SELECT payload_json FROM runtime_state WHERE namespace='LOGIN_SESSION'",String.class);

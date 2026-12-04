@@ -55,7 +55,7 @@ class CompactH2FixtureInstallationTest {
         }
         String schema;
         try (var connection = jdbc.getDataSource().getConnection()) { schema = connection.getSchema(); }
-        assertThat(expectedTables).hasSize(29);
+        assertThat(expectedTables).hasSize(27);
         assertThat(sourceInlineChecks).isEqualTo(INLINE_VERSION_CHECKS);
         assertThat(jdbc.queryForList("SELECT table_name FROM information_schema.tables WHERE table_schema=? AND table_type='BASE TABLE'", String.class, schema))
                 .containsExactlyInAnyOrderElementsOf(expectedTables);
@@ -151,7 +151,7 @@ class CompactH2FixtureInstallationTest {
     @Test void sharedJournalFixtureInstallsItsActualCoordinationAndWorkflowResources() throws Exception {
         CompactAgentJournalFixture.install(jdbc);
         assertThat(jdbc.queryForList("SELECT table_name FROM information_schema.tables WHERE table_schema='public'", String.class))
-                .contains("runtime_state", "workflow_instance", "scheduled_plan", "audit_event", "agent_run");
+                .contains("runtime_state", "workflow_instance", "audit_event", "agent_run");
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.columns WHERE table_schema='public' AND table_name='runtime_state' AND column_name='identity_task_id' AND is_generated='ALWAYS'", Integer.class))
                 .isEqualTo(1);
     }
@@ -160,7 +160,7 @@ class CompactH2FixtureInstallationTest {
         CompactContentFixture.install(jdbc);
         CompactModelConfigurationFixture.install(jdbc);
         assertThat(jdbc.queryForList("SELECT table_name FROM information_schema.tables WHERE table_schema='public'", String.class))
-                .contains("content_asset", "content_revision", "content_chunk", "content_link", "llm_configuration", "workflow_instance", "runtime_state", "audit_event");
+                .contains("content_asset", "content_revision", "content_link", "llm_configuration", "workflow_instance", "runtime_state", "audit_event");
     }
 
     @Test void actualWorkflowYieldColumnReadsOnlyJsonBooleansAndOriginalChecksRejectWrongTypes() throws Exception {

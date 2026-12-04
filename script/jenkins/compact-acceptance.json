@@ -425,19 +425,6 @@
       ]
     },
     {
-      "id": "DigestCopyMigrationMySqlTest",
-      "className": "com.ruanzhu.doorhandle.module.detection.service.DigestCopyMigrationMySqlTest",
-      "fixtureProperties": [
-        "doorhandle.digest.copy.source.config",
-        "doorhandle.digest.copy.mysql.config"
-      ],
-      "source": "doorhandle-module-detection/src/test/java/com/ruanzhu/doorhandle/module/detection/service/DigestCopyMigrationMySqlTest.java",
-      "minimumTests": 21,
-      "coverage": [
-        "detection workflow, reports, identity and authorization"
-      ]
-    },
-    {
       "id": "FileDeliveryAuditMySqlTest",
       "className": "com.ruanzhu.doorhandle.module.system.service.FileDeliveryAuditMySqlTest",
       "fixtureProperties": [
@@ -695,30 +682,6 @@
       "minimumTests": 13,
       "coverage": [
         "model configuration, quota and token accounts"
-      ]
-    },
-    {
-      "id": "QualityDigestMySqlTest",
-      "className": "com.ruanzhu.doorhandle.module.detection.service.QualityDigestMySqlTest",
-      "fixtureProperties": [
-        "doorhandle.digest.mysql.config"
-      ],
-      "source": "doorhandle-module-detection/src/test/java/com/ruanzhu/doorhandle/module/detection/service/QualityDigestMySqlTest.java",
-      "minimumTests": 11,
-      "coverage": [
-        "detection workflow, reports, identity and authorization"
-      ]
-    },
-    {
-      "id": "QualityKnowledgeMySqlTest",
-      "className": "com.ruanzhu.doorhandle.module.app.service.knowledge.QualityKnowledgeMySqlTest",
-      "fixtureProperties": [
-        "doorhandle.feature.mysql.config"
-      ],
-      "source": "doorhandle-module-app/src/test/java/com/ruanzhu/doorhandle/module/app/service/knowledge/QualityKnowledgeMySqlTest.java",
-      "minimumTests": 14,
-      "coverage": [
-        "workspace, chat, inbox, knowledge and memory persistence"
       ]
     },
     {

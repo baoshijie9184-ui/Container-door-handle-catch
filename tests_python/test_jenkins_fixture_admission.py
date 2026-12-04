@@ -108,10 +108,10 @@ def version_two(tmp_path, monkeypatch):
         config['database'] = 'doorhandle_detection_verify_' + suffix
         config['username'] = 'ecsit_' + suffix
         config['url'] = f"jdbc:mysql://127.0.0.1:15444/{config['database']}?sslMode=DISABLED&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai"
-        path = original.with_name('digest-' + role + '.json')
+        path = original.with_name('support-' + role + '.json')
         path.write_text(json.dumps(config), encoding='utf8')
-        second_properties['doorhandle.digest.copy.' + role + '.config'] = str(path)
-    second = {'javaTests': ['com.ruanzhu.doorhandle.module.detection.service.DigestCopyMigrationMySqlTest'],
+        second_properties['doorhandle.support.' + role + '.config'] = str(path)
+    second = {'javaTests': ['com.ruanzhu.doorhandle.module.app.service.impl.SupportCopyMigrationMySqlTest'],
               'fixtureProperties': second_properties}
     manifest = {'version': 2, 'javaSuites': [first, second], 'sourceRegression': True,
                 'wholeMigrationConfig': old['migrationConfig']}
@@ -385,7 +385,7 @@ def test_actual_profile_batches_all_65_classes_and_original_paths_without_proper
     groups = preparer.group_provisioned_suites(provisioned, requirements)
     # Packing must retain the current coverage floor without rejecting later
     # testcase additions; each class still uses its own acceptance-profile gate.
-    assert len(requirements) == 65 and sum(item['minimumTests'] for item in requirements) >= 837
+    assert len(requirements) == 62 and sum(item['minimumTests'] for item in requirements) >= 791
     minimums = {item['id']: item['minimumTests'] for item in requirements}
     assert all(minimums[name] >= minimum for name, minimum in {
         'DeviceUsageHistoryMySqlTest': 11,
@@ -395,10 +395,6 @@ def test_actual_profile_batches_all_65_classes_and_original_paths_without_proper
     core = next(item for item in requirements if item['id'] == 'CoreCopyMigrationMySqlTest')
     assert core['minimumTests'] == 29
     assert (SOURCE.parents[2] / core['source']).read_text(encoding='utf8').count('@Test void ') == core['minimumTests']
-    knowledge = next(item for item in requirements if item['id'] == 'QualityKnowledgeMySqlTest')
-    assert knowledge['minimumTests'] == 14
-    # Nine existing cases plus five semantic-index cases, not six.
-    assert (SOURCE.parents[2] / knowledge['source']).read_text(encoding='utf8').count('@Test void ') == knowledge['minimumTests']
     # The case weights determine packing, not a fixed batch count. Preserve the
     # standalone first class and fewer invocations without dropping any scope.
     assert 1 + (len(provisioned) - 1 + 5) // 6 <= len(groups) < len(provisioned)
@@ -406,7 +402,7 @@ def test_actual_profile_batches_all_65_classes_and_original_paths_without_proper
     assert groups[0]['javaTests'] == [requirements[0]['className']]
     original = {item['javaTests'][0]: item['fixtureProperties'] for item in provisioned}
     selected = [name for group in groups for name in group['javaTests']]
-    assert len(selected) == len(set(selected)) == 65 and set(selected) == set(original)
+    assert len(selected) == len(set(selected)) == 62 and set(selected) == set(original)
     for group in groups:
         assert 1 <= len(group['javaTests']) <= 6
         keys = [key for name in group['javaTests'] for key in original[name]]
@@ -475,9 +471,9 @@ def test_grouped_invocation_still_refuses_shared_inputs_or_schemas(tmp_path, mon
     first = Path(original['fixtureProperties']['detection.identity.mysql.config'])
     second = first.with_name('same-schema-other-path.json')
     second.write_bytes(first.read_bytes())
-    manifest = {'version': 2, 'javaSuites': [{'javaTests': ['AccountIdentityServiceTest', 'QualityDigestMySqlTest'],
+    manifest = {'version': 2, 'javaSuites': [{'javaTests': ['AccountIdentityServiceTest', 'QualityReportServiceTest'],
         'fixtureProperties': {'doorhandle.operations.mysql.config': str(first),
-                              'doorhandle.digest.mysql.config': str(first if shared == 'input-file' else second)}}]}
+                              'doorhandle.report.mysql.config': str(first if shared == 'input-file' else second)}}]}
     file.write_text(json.dumps(manifest), encoding='utf8')
     with pytest.raises(ValueError, match='distinct private inputs and disposable schemas'):
         verifier.fixture_arguments(args, IDENTITY)

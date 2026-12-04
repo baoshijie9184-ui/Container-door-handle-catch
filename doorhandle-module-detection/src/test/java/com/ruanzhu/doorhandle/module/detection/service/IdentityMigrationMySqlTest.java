@@ -27,7 +27,7 @@ class IdentityMigrationMySqlTest {
     @Test void allOriginalFieldsClocksUnsignedCursorsAndOrphanHeadsSurviveWithoutInventingTasks() throws Exception {
         long high=source.queryForObject("SELECT auto_increment FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='detection_identity_mapping_item'",Long.class);
         fixture.copy();
-        assertThat(target.queryForObject("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_type='BASE TABLE'",Integer.class)).isEqualTo(29);
+        assertThat(target.queryForObject("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_type='BASE TABLE'",Integer.class)).isEqualTo(27);
         assertThat(target.queryForObject("SELECT COUNT(*) FROM detection_task",Integer.class)).isZero();
         assertThat(target.queryForObject("SELECT COUNT(*) FROM audit_event WHERE kind='IDENTITY_MIGRATION_CLOCK'",Integer.class)).isEqualTo(11);
         assertThat(target.queryForObject("SELECT CAST(identity_source_id AS CHAR) FROM workflow_instance WHERE kind='DETECTION_IDENTITY_MAP_ITEM'",String.class)).isEqualTo("9007199254740993");

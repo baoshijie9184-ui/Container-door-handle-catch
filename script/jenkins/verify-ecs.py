@@ -111,7 +111,6 @@ MIGRATION_PAIRS = (
     ('doorhandle.detection.runtime.copy.source.config', 'doorhandle.detection.runtime.copy.target.config', True),
     ('detection.identity.source.config', 'detection.identity.mysql.config', False),
     ('doorhandle.support.source.config', 'doorhandle.support.mysql.config', True),
-    ('doorhandle.digest.copy.source.config', 'doorhandle.digest.copy.mysql.config', True),
     ('report.copy.source-config', 'report.copy.target-config', True),
     ('agent.research.copy.source-config', 'agent.research.copy.target-config', True),
     ('agent.memory.copy.source-config', 'agent.memory.copy.target-config', True),
@@ -122,7 +121,7 @@ MIGRATION_PAIRS = (
 
 FIXTURE_CLASSES = {name: ('doorhandle.ecs.mysql.config',) for name in SERVER_SWITCHES}
 for property_name, classes in (
-    ('doorhandle.feature.mysql.config', ('HistoricalDetectionSummaryMySqlTest', 'QualityKnowledgeMySqlTest',
+    ('doorhandle.feature.mysql.config', ('HistoricalDetectionSummaryMySqlTest',
         'MessageExecutionLinksTest', 'AgentWorkspaceServiceTest', 'ConversationInboxMySqlTest',
         'ModelBudgetMySqlTest', 'PersonalModelQuotaMySqlTest', 'QuotaAccountStoreMySqlTest', 'AiCollaborationMySqlTest')),
     ('workbench.mysql.config', ('AgentWorkbenchServiceTest',)),
@@ -141,7 +140,6 @@ for property_name, classes in (
     ('detection.identity.mysql.config', ('DetectionIdentityServiceTest', 'IdentityEvidenceMySqlTest')),
     ('doorhandle.report.mysql.config', ('QualityReportServiceTest', 'ReportEventDeliveryTest',
         'IdentityPersistenceMySqlTest')),
-    ('doorhandle.digest.mysql.config', ('QualityDigestMySqlTest',)),
     ('doorhandle.operations.mysql.config', ('AccountIdentityServiceTest', 'FileDeliveryAuditMySqlTest',
         'BusinessMutationAuditTest', 'OperationsAuditServiceTest', 'LoginSessionMySqlTest',
         'BusinessMutationCollaborationTest', 'OperationsChangeHistoryTest', 'CollaborationHttpMySqlTest')),
@@ -164,7 +162,6 @@ for class_name, source, target in (
     ('DetectionRuntimeCopyMySqlTest', 'doorhandle.detection.runtime.copy.source.config', 'doorhandle.detection.runtime.copy.target.config'),
     ('IdentityMigrationMySqlTest', 'detection.identity.source.config', 'detection.identity.mysql.config'),
     ('SupportCopyMigrationMySqlTest', 'doorhandle.support.source.config', 'doorhandle.support.mysql.config'),
-    ('DigestCopyMigrationMySqlTest', 'doorhandle.digest.copy.source.config', 'doorhandle.digest.copy.mysql.config'),
     ('ReportWorkflowMigrationMySqlTest', 'report.copy.source-config', 'report.copy.target-config'),
     ('ResearchExportMigrationMySqlTest', 'agent.research.copy.source-config', 'agent.research.copy.target-config'),
     ('MemoryGovernanceMigrationMySqlTest', 'agent.memory.copy.source-config', 'agent.memory.copy.target-config'),

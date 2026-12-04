@@ -96,7 +96,7 @@ class ModelFileGovernanceMySqlTest {
         assertThat(view.retained()).filteredOn(row->row.retentionId().equals(LEGACY)).singleElement()
                 .satisfies(row->{assertThat(row.fileId()).isNull();assertThat(row.sha256()).isNull();assertThat(row.bytes()).isNull();assertThat(row.modelId()).isEqualTo(-1);assertThat(row.revision()).isEqualTo(7);});
         assertThat(target.queryForObject("SELECT COUNT(*) FROM model_management",Long.class)).isZero();
-        assertThat(target.queryForObject("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_type='BASE TABLE'",Long.class)).isEqualTo(29);
+        assertThat(target.queryForObject("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_type='BASE TABLE'",Long.class)).isEqualTo(27);
         assertThat(target.queryForObject("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('detection_model_file_journal','detection_model_file_retention')",Long.class)).isZero();
         assertThat(target.queryForObject("SELECT COUNT(*) FROM content_asset",Long.class)).isZero();
         assertThat(target.queryForObject("SELECT COUNT(*) FROM content_revision",Long.class)).isZero();

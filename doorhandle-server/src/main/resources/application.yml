@@ -165,15 +165,9 @@ app:
     dimensions: 1024
     preprocessing: utf8-newline-space-v1
     storage-generation: ${SEMANTIC_STORAGE_GENERATION:qdrant-bge-m3-v1}
-  knowledge:
-    enabled: ${APP_KNOWLEDGE_ENABLED:false}
   model-budget:
     enabled: ${APP_MODEL_BUDGET_ENABLED:false}
     provider-limits: ${APP_PROVIDER_LIMITS_ENABLED:false}
-  quality-automation:
-    enabled: ${APP_QUALITY_AUTOMATION_ENABLED:false}
-    poll-ms: ${APP_QUALITY_AUTOMATION_POLL_MS:30000}
-    task-time-zone: ${APP_QUALITY_AUTOMATION_TASK_TIME_ZONE:UTC}
   security:
     cookie-secure: ${APP_COOKIE_SECURE:false}
     csrf-double-submit:

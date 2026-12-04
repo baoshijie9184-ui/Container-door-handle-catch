@@ -136,20 +136,6 @@ CREATE TABLE content_revision (
 
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 
-CREATE TABLE content_chunk (
- id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
- asset_id VARCHAR(128) COLLATE utf8mb4_bin NOT NULL,
- version INT NOT NULL,
- ordinal_no INT NOT NULL,
- locator VARCHAR(255) NOT NULL,
- content_text TEXT COLLATE utf8mb4_0900_ai_ci NOT NULL,
- legacy_source VARCHAR(64) NULL,
- legacy_id DECIMAL(20,0) NULL,
- UNIQUE KEY uq_content_chunk(asset_id,version,ordinal_no),
- UNIQUE KEY uq_content_chunk_legacy(legacy_source,legacy_id),
- CONSTRAINT ck_content_chunk_ordinal CHECK (version>0 AND ordinal_no>0)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
-
 CREATE TABLE content_link (
  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
  link_kind VARCHAR(32) NOT NULL,

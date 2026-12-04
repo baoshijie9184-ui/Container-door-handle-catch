@@ -43,7 +43,7 @@ class ResearchExportMigrationMySqlTest {
     @BeforeEach void setup() throws Exception {
         fixture=new DualSchemaCopyMySqlFixture(System.getProperty("agent.research.copy.source-config"),System.getProperty("agent.research.copy.target-config"),"doorhandle_agent_verify_",
                 Set.of("agent_run","agent_run_event","agent_research_export_audit","agent_research_export_limit"),
-                Set.of("runtime_state","workflow_instance","scheduled_plan","audit_event","agent_run"));
+                Set.of("runtime_state","workflow_instance","audit_event","agent_run"));
         targetDataSource=fixture.targetDataSource();jdbc=fixture.target();legacy=fixture.source();manager=new DataSourceTransactionManager(targetDataSource);
         schema=fixture.sourceName();
         sqlRoot=sourceRoot().resolve("sql/mysql");

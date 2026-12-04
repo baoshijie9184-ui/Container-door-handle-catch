@@ -21,7 +21,7 @@ class SkillDownloadLeasesTest {
                 System.getProperty("agent.skill.mysql-file"), "doorhandle_skill_verify_");
         else source=new DriverManagerDataSource("jdbc:h2:mem:"+UUID.randomUUID()+";MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1;LOCK_TIMEOUT=5000","sa","");
         jdbc=new JdbcTemplate(source);tx=new TransactionTemplate(new DataSourceTransactionManager(source));
-        if(mysql)for(String table:List.of("audit_event","workflow_instance","scheduled_plan","runtime_state"))jdbc.execute("DROP TABLE IF EXISTS "+table);
+        if(mysql)for(String table:List.of("audit_event","workflow_instance","runtime_state"))jdbc.execute("DROP TABLE IF EXISTS "+table);
         com.ruanzhu.doorhandle.module.ai.testsupport.CompactWorkflowFixture.install(jdbc);
         storage=new SkillLinkStorage(jdbc,new ObjectMapper(),root.toString());leases=new SkillDownloadLeases(jdbc,storage);
     }

@@ -330,7 +330,7 @@ def test_migration_target_compilation_accepts_the_real_baseline_with_exact_after
     monkeypatch.syspath_prepend(str(ROOT / 'script/schema'))
     runtime = module('compact_migration_runtime')
     _, catalog, base, foreign, guards = runtime.compiled_target_parts()
-    assert len(base) == catalog['tableCount'] == 29 and foreign
+    assert len(base) == catalog['tableCount'] == 27 and foreign
     assert any('AFTER INSERT ON agent_run' in guard for guard in guards)
     assert any('AFTER UPDATE ON agent_connector' in guard for guard in guards)
 

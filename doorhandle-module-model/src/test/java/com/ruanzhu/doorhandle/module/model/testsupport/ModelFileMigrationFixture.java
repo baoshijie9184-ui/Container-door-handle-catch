@@ -28,7 +28,7 @@ public final class ModelFileMigrationFixture implements AutoCloseable {
                 while(tables.find())targetTables.add(tables.group(1));
             }
         }
-        if(targetTables.size()!=29)throw new IllegalStateException("Model file verification requires the complete 29-table candidate");
+        if(targetTables.size()!=27)throw new IllegalStateException("Model file verification requires the complete 27-table candidate");
         databases=new DualSchemaCopyMySqlFixture(System.getProperty("model.file.copy.source-config"),System.getProperty("model.file.copy.target-config"),
                 "doorhandle_model_verify_",Set.of("detection_model_file_journal","detection_model_file_retention"),
                 targetTables);

@@ -79,7 +79,6 @@ CREATE TEMPORARY TABLE compact_digest_source_rows(table_name VARCHAR(64) COLLATE
 CREATE TEMPORARY TABLE compact_digest_sequences(table_name VARCHAR(64) COLLATE utf8mb4_bin NOT NULL PRIMARY KEY,next_id BIGINT UNSIGNED NULL) ENGINE=InnoDB;
 CREATE TEMPORARY TABLE compact_digest_existing(table_name VARCHAR(64) NOT NULL,row_key VARCHAR(512) COLLATE utf8mb4_bin NOT NULL,row_sha CHAR(64) NOT NULL,PRIMARY KEY(table_name,row_key)) ENGINE=InnoDB;''')
 guard("SELECT IF(DATABASE() IS NOT NULL AND BINARY DATABASE()<>BINARY '__SOURCE_SCHEMA__' AND @@foreign_key_checks=1 AND '__SOURCE_DIGEST_OFFSET__'='+00:00',1,0)")
-guard("SELECT IF(COUNT(*)=0,1,0) FROM scheduled_plan WHERE kind='DIGEST_SCHEDULE'")
 guard("SELECT IF(COUNT(*)=0,1,0) FROM workflow_instance WHERE kind IN ('DIGEST_RUN','DIGEST_COMMAND')")
 guard("SELECT IF(COUNT(*)=0,1,0) FROM audit_event WHERE kind='DIGEST'")
 guard("SELECT IF(COUNT(*)=0,1,0) FROM runtime_state WHERE namespace='DIGEST_CONTROL'")
@@ -144,14 +143,14 @@ for table, details in tables.items():
     guard('SELECT IF(COUNT(*)=(SELECT COUNT(*) FROM `__SOURCE_SCHEMA__`.' + table + ') AND OCTET_LENGTH(COALESCE(GROUP_CONCAT(row_sha ORDER BY row_key SEPARATOR \'\'),\'\'))=64*COUNT(*),1,0) FROM compact_digest_source_rows WHERE table_name=' + q(table))
 
 # Preserve all other domains' ordinary target columns across this segment.
-for table in ('workflow_instance', 'scheduled_plan', 'audit_event', 'runtime_state'):
+for table in ('workflow_instance', 'audit_event', 'runtime_state'):
     ordinary = [name for name, value in targets[table]['columns'].items() if 'GENERATED' not in value['declaration'].upper()]
     key = "CAST(JSON_ARRAY(namespace,owner_id,scope_key) AS CHAR CHARACTER SET utf8mb4)" if table == 'runtime_state' else 'CAST(id AS CHAR)'
     digest = 'SHA2(CAST(JSON_ARRAY(' + ','.join('`' + name + '`' for name in ordinary) + ') AS CHAR CHARACTER SET utf8mb4),256)'
     emit('INSERT INTO compact_digest_existing SELECT ' + q(table) + ',' + key + ',' + digest + ' FROM ' + table + ';')
 
 guard("SELECT IF(COUNT(*)=0,1,0) FROM `__SOURCE_SCHEMA__`.quality_digest_control WHERE control_id<>1")
-guard("SELECT IF(COUNT(*)=0,1,0) FROM `__SOURCE_SCHEMA__`.quality_digest_schedule WHERE owner_user_id<=0 OR version<0 OR CHAR_LENGTH(schedule_id) NOT BETWEEN 1 AND 64 OR CHAR_LENGTH(owner_username)>100 OR enabled NOT IN (0,1)")
+guard("SELECT IF(COUNT(*)=0,1,0) FROM `__SOURCE_SCHEMA__`.quality_digest_schedule")
 guard("SELECT IF(COUNT(*)=0,1,0) FROM `__SOURCE_SCHEMA__`.quality_digest_run r LEFT JOIN `__SOURCE_SCHEMA__`.quality_digest_schedule s ON r.schedule_id=s.schedule_id WHERE s.id IS NULL OR r.owner_user_id<>s.owner_user_id OR r.owner_user_id<=0 OR r.status NOT IN ('PENDING','RUNNING','COMPLETED','FAILED','BLOCKED') OR (r.status='RUNNING' AND (r.claim_token IS NULL OR r.lease_until IS NULL)) OR ((r.snapshot_json IS NULL)<>(r.snapshot_sha256 IS NULL)) OR (r.snapshot_sha256 IS NOT NULL AND NOT REGEXP_LIKE(r.snapshot_sha256,'^[a-f0-9]{64}$','c'))")
 guard("SELECT IF(COUNT(*)=0,1,0) FROM `__SOURCE_SCHEMA__`.quality_digest_command WHERE actor_user_id<=0 OR NOT REGEXP_LIKE(request_sha256,'^[a-f0-9]{64}$','c')")
 guard("SELECT IF(COUNT(*)=0,1,0) FROM `__SOURCE_SCHEMA__`.quality_digest_audit WHERE actor_user_id<=0 OR version<0 OR JSON_TYPE(detail_json)<>'OBJECT'")
@@ -193,7 +192,7 @@ audit = {'event_id':"CONCAT('legacy-digest-audit-',s.id)",'kind':q('DIGEST'),'ow
  'legacy_source':q('quality_digest_audit'),'legacy_key':'CAST(s.id AS CHAR)',
  'digest_legacy_detail_json':'CAST(s.detail_json AS CHAR CHARACTER SET utf8mb4)'}
 
-for table, source, values in [('scheduled_plan','quality_digest_schedule',schedule),('workflow_instance','quality_digest_run',run),('workflow_instance','quality_digest_command',command),('audit_event','quality_digest_audit',audit)]:
+for table, source, values in [('workflow_instance','quality_digest_run',run),('workflow_instance','quality_digest_command',command),('audit_event','quality_digest_audit',audit)]:
     require_columns = set(values) - set(targets[table]['columns'])
     if require_columns:raise ValueError('Shared digest DDL missing columns: '+str(sorted(require_columns)))
     emit('INSERT INTO '+table+'('+','.join(values)+') SELECT '+','.join(values.values())+' FROM `__SOURCE_SCHEMA__`.'+source+' s ORDER BY '+','.join('s.'+name for name in tables[source]['primaryKey'])+';')
@@ -201,16 +200,15 @@ emit("INSERT INTO runtime_state(namespace,owner_id,scope_key,revision,created_at
 
 # Check every original field, explicit new field and every otherwise-unused ordinary column.
 for target, source, values, join in [
- ('scheduled_plan','quality_digest_schedule',schedule,"t.kind='DIGEST_SCHEDULE' AND BINARY t.plan_id=BINARY s.schedule_id"),
  ('workflow_instance','quality_digest_run',run,"t.kind='DIGEST_RUN' AND BINARY t.legacy_key=BINARY CAST(s.id AS CHAR)"),
  ('workflow_instance','quality_digest_command',command,"t.kind='DIGEST_COMMAND' AND BINARY t.legacy_key=BINARY "+source_key('quality_digest_command')),
  ('audit_event','quality_digest_audit',audit,"t.kind='DIGEST' AND BINARY t.legacy_key=BINARY CAST(s.id AS CHAR)"),
 ]:
-    predicate="kind='DIGEST_SCHEDULE'" if target=='scheduled_plan' else "legacy_source="+q(source)
+    predicate="legacy_source="+q(source)
     guard('SELECT IF((SELECT COUNT(*) FROM '+target+' WHERE '+predicate+')=(SELECT COUNT(*) FROM `__SOURCE_SCHEMA__`.'+source+'),1,0)')
     conditions=[]
     for column, definition in targets[target]['columns'].items():
-        if 'GENERATED' in definition['declaration'].upper() or (column=='id' and source!='quality_digest_schedule'):continue
+        if 'GENERATED' in definition['declaration'].upper() or column=='id':continue
         expected=values.get(column)
         if expected is None:
             expected='0' if column in ('revision','fence','attempts') else 'NULL'
@@ -237,17 +235,12 @@ for table, details in tables.items():
     guard('SELECT IF(COUNT(*)=0,1,0) FROM `__SOURCE_SCHEMA__`.'+table+' s LEFT JOIN compact_digest_source_rows p ON p.table_name='+q(table)+' AND BINARY p.row_key=BINARY '+source_key(table)+' WHERE p.row_key IS NULL OR BINARY p.row_sha<>BINARY '+row_hash(table))
     guard('SELECT IF(COUNT(*)=(SELECT COUNT(*) FROM compact_digest_source_rows WHERE table_name='+q(table)+'),1,0) FROM `__SOURCE_SCHEMA__`.'+table)
     guard('SELECT IF(COUNT(*)=0,1,0) FROM compact_digest_sequences p JOIN information_schema.tables s ON BINARY s.table_schema=BINARY \'__SOURCE_SCHEMA__\' AND BINARY s.table_name=BINARY p.table_name WHERE NOT(s.auto_increment<=>p.next_id)')
-for table in ('workflow_instance','scheduled_plan','audit_event','runtime_state'):
+for table in ('workflow_instance','audit_event','runtime_state'):
     ordinary=[name for name,value in targets[table]['columns'].items() if 'GENERATED' not in value['declaration'].upper()]
     key="CAST(JSON_ARRAY(t.namespace,t.owner_id,t.scope_key) AS CHAR CHARACTER SET utf8mb4)" if table=='runtime_state' else 'CAST(t.id AS CHAR)'
     digest='SHA2(CAST(JSON_ARRAY('+','.join('t.`'+name+'`' for name in ordinary)+') AS CHAR CHARACTER SET utf8mb4),256)'
     guard('SELECT IF(COUNT(*)=0,1,0) FROM compact_digest_existing p LEFT JOIN '+table+' t ON BINARY p.row_key=BINARY '+key+' WHERE p.table_name='+q(table)+' AND (t.'+('namespace' if table=='runtime_state' else 'id')+' IS NULL OR BINARY p.row_sha<>BINARY '+digest+')')
 emit('COMMIT;')
 emit('SET SESSION group_concat_max_len=@compact_digest_old_concat;')
-emit('-- Explicit schedule AUTO_INCREMENT preserves deleted historical high-water marks, not merely MAX(id)+1.')
-emit("SET @compact_digest_next=(SELECT next_id FROM compact_digest_sequences WHERE table_name='quality_digest_schedule');")
-emit("SET @compact_digest_ddl=CONCAT('ALTER TABLE scheduled_plan AUTO_INCREMENT=',CAST(@compact_digest_next AS CHAR));")
-emit('PREPARE compact_digest_statement FROM @compact_digest_ddl; EXECUTE compact_digest_statement; DEALLOCATE PREPARE compact_digest_statement;')
-guard("SELECT IF(AUTO_INCREMENT=@compact_digest_next,1,0) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='scheduled_plan'")
 destination=ROOT/'sql/mysql/compact/copy/49-digests.sql'
 destination.write_text('\n'.join(output)+'\n',encoding='utf8')

@@ -31,29 +31,17 @@ import java.util.regex.Pattern;
 public class RagKnowledgeService {
     @org.springframework.beans.factory.annotation.Autowired(required=false)
     private QdrantRagStoreService semanticRag;
-    @org.springframework.beans.factory.annotation.Autowired
-    private org.springframework.beans.factory.ObjectProvider<com.ruanzhu.doorhandle.module.app.service.knowledge.QualityKnowledgeService> managedKnowledge;
 
     public String retrieveContext(String query, com.ruanzhu.doorhandle.contracts.security.BusinessUserDirectory.Identity actor) {
-        var managed = managedKnowledge == null ? null : managedKnowledge.getIfAvailable();
-        String owned = managed == null ? "" : managed.context(actor, query);
-        return owned + "\n" + retrieveContext(query);
+        return "\n" + retrieveContext(query);
     }
 
     /** Trims only public material, so every retained managed passage keeps its source proof. */
     public ReferenceContext retrieveAgentContext(String query, Identity actor, int budget) {
         if (budget <= 0) return new ReferenceContext("", List.of());
-        var managed = managedKnowledge == null ? null : managedKnowledge.getIfAvailable();
-        var owned = managed == null ? new ReferenceContext("", List.of()) : managed.contextReference(actor, query, budget);
-        String text = owned.text();
-        int available = budget - text.length() - (text.isBlank() ? 0 : 1);
-        if (available > 0) {
-            String system = retrieveContext(query);
-            if (StringUtils.hasText(system)) {
-                text += (text.isBlank() ? "" : "\n") + system.substring(0, Math.min(available, system.length()));
-            }
-        }
-        return new ReferenceContext(text, owned.sources());
+        String system = retrieveContext(query);
+        String text = StringUtils.hasText(system) ? system.substring(0, Math.min(budget, system.length())) : "";
+        return new ReferenceContext(text, List.of());
     }
 
     private final ChatAssistantProperties properties;

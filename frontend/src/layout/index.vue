@@ -278,12 +278,11 @@ const navGroups = [
   },
   {
     key: 'governance',
-    label: '审计与日报',
+    label: '安全与审计',
     icon: DocumentChecked,
     items: [
       { path: '/operations/audit', label: '操作审计', desc: '业务变更与交付记录' },
-      { path: '/operations/identity', label: '任务账号关联', desc: '历史身份核对与迁移', supervisorOnly: true },
-      { path: '/quality/digests', label: '检测日报', desc: '定时统计与报告交付', supervisorOnly: true }
+      { path: '/operations/identity', label: '任务账号关联', desc: '历史身份核对与迁移', supervisorOnly: true }
     ]
   }
 ]

@@ -16,7 +16,7 @@ import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 /** Actual quota/account constraints in a dedicated, already ECS-admitted empty MySQL schema. */
 public final class CompactQuotaFixture implements AutoCloseable {
     private final DataSource source;
-    private final Set<String> owned = Set.of("users", "runtime_state", "workflow_instance", "scheduled_plan", "audit_event", "llm_quota", "llm_usage");
+    private final Set<String> owned = Set.of("users", "runtime_state", "workflow_instance", "audit_event", "llm_quota", "llm_usage");
     private boolean emptySchemaOwned;
 
     public CompactQuotaFixture(DataSource admitted) throws Exception {

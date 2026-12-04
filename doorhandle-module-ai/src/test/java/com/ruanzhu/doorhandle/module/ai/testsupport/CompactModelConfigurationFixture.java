@@ -23,7 +23,7 @@ public final class CompactModelConfigurationFixture {
             if (mysql && (connection.getCatalog() == null || !connection.getCatalog().matches("doorhandle_model_verify_[a-z0-9]+")))
                 throw new IllegalArgumentException("Model fixture requires its admitted disposable MySQL schema");
         }
-        for (String table : List.of("audit_event", "scheduled_plan", "workflow_instance", "runtime_state", "llm_configuration",
+        for (String table : List.of("audit_event", "workflow_instance", "runtime_state", "llm_configuration",
                 "agent_model_config_command", "agent_model_json_probe", "agent_model_revoked_key", "agent_model_configuration", "agent_model_config_control"))
             jdbc.execute("DROP TABLE IF EXISTS " + table);
         CompactWorkflowFixture.install(jdbc);

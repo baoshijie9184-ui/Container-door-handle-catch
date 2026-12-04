@@ -47,7 +47,6 @@ public class AuthController {
     @Value("${collaboration.mutations.enabled:false}") private boolean mutations;
     @Value("${collaboration.realtime.enabled:false}") private boolean realtime;
     @Value("${operations.audit.enabled:false}") private boolean baseAudit;
-    @Value("${app.quality-automation.enabled:false}") private boolean qualityDigests;
     @Value("${detection.identity.enabled:false}") private boolean detectionIdentity;
     @Value("${agentscope.model-config.enabled:false}") private boolean agentModelConfig;
     @Value("${app.report-events.enabled:false}") private boolean reportEventDelivery;
@@ -172,7 +171,6 @@ public class AuthController {
                 "changeHistory", changeHistory && baseAudit,
                 "mutations", mutations && baseAudit,
                 "realtime", realtime && sessionProperties.isEnabled() && changeHistory && baseAudit,
-                "qualityDigests", qualityDigests,
                 "detectionIdentity", detectionIdentity,
                 "agentModelConfig", agentModelConfig && authentication.getAuthorities().stream()
                         .anyMatch(authority -> "ROLE_SUPERVISOR".equals(authority.getAuthority())),

@@ -49,7 +49,7 @@ public final class CompactActionMySqlFixture implements AutoCloseable {
     public static CompactActionMySqlFixture forReusableWorkbenchData() throws Exception {
         var fixture=new CompactActionMySqlFixture("workbench.mysql.config","doorhandle_wb_verify_","wb_verify_",false);
         try {
-            if(fixture.targetTables.size()!=29)throw new IllegalStateException("Complete compact workbench fixture required");
+            if(fixture.targetTables.size()!=27)throw new IllegalStateException("Complete compact workbench fixture required");
             fixture.resetShape=resetShape(fixture.targetData,fixture.targetTables,Set.of());
             requireEmptyExcept(fixture.targetData,fixture.targetTables,Set.of());
             fixture.resetHealthy=true;return fixture;

@@ -28,7 +28,7 @@ class DetectionRuntimeCopyMySqlTest {
     @Test void preservesAllNinetyTwoSourceColumnsOriginalBytesNullTimesAndPermanentFences() throws Exception {
         long high=source.queryForObject("SELECT auto_increment FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='detection_creation_object'",Long.class);
         fixture.copy();
-        assertThat(target.queryForObject("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE()",Integer.class)).isEqualTo(29);
+        assertThat(target.queryForObject("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE()",Integer.class)).isEqualTo(27);
         assertThat(target.queryForObject("SELECT COUNT(*) FROM workflow_instance WHERE kind LIKE 'DETECTION_%'",Integer.class)).isEqualTo(8);
         assertThat(target.queryForObject("SELECT created_at FROM runtime_state WHERE namespace='DETECTION_CREATION_OWNER'",String.class)).isNull();
         assertThat(target.queryForObject("SELECT updated_at FROM runtime_state WHERE namespace='DETECTION_CREATION_OWNER'",String.class)).isNull();

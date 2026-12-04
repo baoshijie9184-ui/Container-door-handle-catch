@@ -48,7 +48,7 @@ class AuthControllerTest {
     void checkAuthAdvertisesOptionalBusinessFeaturesIndependently() {
         AuthController controller = new AuthController(mock(AuthService.class), mock(LoginRateLimiter.class),
                 mock(com.ruanzhu.doorhandle.module.system.service.AccountIdentityService.class));
-        ReflectionTestUtils.setField(controller, "qualityDigests", true);
+        ReflectionTestUtils.setField(controller, "detectionIdentity", true);
         ReflectionTestUtils.setField(controller, "reportEventDelivery", true);
         var context = SecurityContextHolder.createEmptyContext();
         context.setAuthentication(new UsernamePasswordAuthenticationToken("alice", null,
@@ -56,8 +56,7 @@ class AuthControllerTest {
         SecurityContextHolder.setContext(context);
         try {
             var capabilities = (Map<?, ?>) controller.checkAuth().getData().get("capabilities");
-            assertThat(capabilities.get("qualityDigests")).isEqualTo(true);
-            assertThat(capabilities.get("detectionIdentity")).isEqualTo(false);
+            assertThat(capabilities.get("detectionIdentity")).isEqualTo(true);
             assertThat(capabilities.get("agentModelConfig")).isEqualTo(false);
             assertThat(capabilities.get("reportEventDelivery")).isEqualTo(true);
         } finally {

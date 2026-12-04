@@ -66,7 +66,7 @@ class WorkbenchMigrationMySqlTest {
         assertThat(new WorkbenchChildProvenanceReader(store).find(7,"deleted-session","legacy-child")).isPresent();assertThat(new WorkbenchChildProvenanceReader(store).find(8,"deleted-session","legacy-child")).isEmpty();
         store.recover(item);assertThat(store.require(7,"deleted-session","legacy-child").status()).isEqualTo("NEEDS_REVIEW");
         assertThat(source.queryForObject("SELECT status FROM agent_workbench_item",String.class)).isEqualTo("RUNNING");
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE()",Integer.class)).isEqualTo(29);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE()",Integer.class)).isEqualTo(27);
     }
 
     @Test void unresolvedSourceKeepsRunningStatusAndWallEvidenceWithoutRecovery(){

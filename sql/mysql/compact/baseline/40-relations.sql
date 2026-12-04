@@ -35,7 +35,6 @@ ALTER TABLE historical_detection_summary ADD CONSTRAINT `fk_image_detection_mode
 -- content-relations.sql
 -- Explicit full unique endpoints; retained content deliberately has no deleting-owner/model FK.
 ALTER TABLE content_revision ADD CONSTRAINT fk_content_revision_asset FOREIGN KEY(asset_id,asset_kind) REFERENCES content_asset(asset_id,asset_kind);
-ALTER TABLE content_chunk ADD CONSTRAINT fk_content_chunk_revision FOREIGN KEY(asset_id,version) REFERENCES content_revision(asset_id,version);
 ALTER TABLE content_link ADD CONSTRAINT fk_content_link_revision FOREIGN KEY(asset_id,asset_version) REFERENCES content_revision(asset_id,version);
 ALTER TABLE content_asset ADD CONSTRAINT fk_content_current_revision FOREIGN KEY(asset_id,current_version) REFERENCES content_revision(asset_id,version);
 ALTER TABLE content_asset ADD CONSTRAINT fk_content_published_revision FOREIGN KEY(asset_id,published_version) REFERENCES content_revision(asset_id,version);

@@ -39,9 +39,7 @@ INSERT INTO content_asset(asset_id,asset_kind,owner_user_id,title,filename,visib
 INSERT INTO content_revision(asset_id,asset_kind,version,owner_user_id,creator_user_id,title,filename,content_text,content_sha256,stored_content_sha256,source_bytes,source_sha256,byte_length,media_type,index_state,chunk_count,created_at,legacy_source,legacy_id)
  SELECT r.document_id,'KNOWLEDGE',r.version,d.owner_user_id,r.creator_user_id,r.title,r.filename,r.content_text,r.content_sha256,r.content_sha256,r.source_bytes,r.source_sha256,r.byte_length,r.media_type,r.index_state,r.chunk_count,r.created_at,'quality_knowledge_revision',r.id
  FROM `__SOURCE_SCHEMA__`.quality_knowledge_revision r JOIN `__SOURCE_SCHEMA__`.quality_knowledge_document d ON d.document_id=r.document_id ORDER BY r.id;
-INSERT INTO content_chunk(asset_id,version,ordinal_no,locator,content_text,legacy_source,legacy_id)
- SELECT document_id,version,ordinal_no,locator,content_text,'quality_knowledge_chunk',id
- FROM `__SOURCE_SCHEMA__`.quality_knowledge_chunk ORDER BY id;
+INSERT INTO compact_knowledge_guard SELECT IF(COUNT(*)=0,1,0) FROM `__SOURCE_SCHEMA__`.quality_knowledge_chunk;
 UPDATE content_asset a JOIN `__SOURCE_SCHEMA__`.quality_knowledge_document d ON BINARY a.asset_id=BINARY d.document_id
  SET a.current_version=d.current_version,a.lifecycle=d.lifecycle WHERE a.asset_kind='KNOWLEDGE';
 
@@ -60,8 +58,7 @@ INSERT INTO runtime_state(namespace,owner_id,scope_key,revision,created_at)
 
 INSERT INTO compact_knowledge_guard SELECT IF(
  (SELECT COUNT(*) FROM content_asset WHERE asset_kind='KNOWLEDGE')=(SELECT COUNT(*) FROM `__SOURCE_SCHEMA__`.quality_knowledge_document)
- AND (SELECT COUNT(*) FROM content_revision WHERE asset_kind='KNOWLEDGE')=(SELECT COUNT(*) FROM `__SOURCE_SCHEMA__`.quality_knowledge_revision)
- AND (SELECT COUNT(*) FROM content_chunk WHERE legacy_source='quality_knowledge_chunk')=(SELECT COUNT(*) FROM `__SOURCE_SCHEMA__`.quality_knowledge_chunk),1,0);
+ AND (SELECT COUNT(*) FROM content_revision WHERE asset_kind='KNOWLEDGE')=(SELECT COUNT(*) FROM `__SOURCE_SCHEMA__`.quality_knowledge_revision),1,0);
 INSERT INTO compact_knowledge_guard
  SELECT IF(COUNT(*)=0,1,0) FROM `__SOURCE_SCHEMA__`.quality_knowledge_revision s
  LEFT JOIN content_revision t ON t.legacy_source='quality_knowledge_revision' AND t.legacy_id=s.id
