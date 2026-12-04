@@ -29,7 +29,7 @@
       <div v-if="visibleGroups.some(g => g.total > g.items.length)" class="more-link"><router-link :to="pendingLocation">查看全部待办<AppIcon name="ArrowRight" :size="14" /></router-link></div>
     </section>
     <nav class="tools-panel" aria-labelledby="employee-tools-title">
-      <h2 id="employee-tools-title">常用入口</h2>
+      <h2 id="employee-tools-title">快捷操作</h2>
       <router-link v-for="tool in shortcuts" :key="tool.path" :to="tool.path">
         <span class="tool-icon"><AppIcon :name="tool.icon" :size="18" /></span><span>{{ tool.label }}</span><AppIcon name="ArrowRight" :size="14" />
       </router-link>
@@ -93,7 +93,7 @@ const shortcuts = computed(() => [
 </script>
 <style scoped>
 .employee-desk { display:grid; grid-template-columns:minmax(0,2.2fr) minmax(214px,.85fr); gap:16px; align-items:start; }
-.inbox-panel,.tools-panel { min-width:0; border:1px solid var(--app-border); border-radius:var(--app-radius-md); background:var(--app-surface); padding:18px 21px; }
+.inbox-panel,.tools-panel { min-width:0; border:1px solid var(--app-border); border-radius:var(--app-radius-md); background:var(--app-surface); padding:18px 20px; }
 .desk-heading,.desk-heading a,.row-link,.more-link a { display:flex; align-items:center; gap:5px; }
 .desk-heading { justify-content:space-between; gap:12px; flex-wrap:wrap; }
 .employee-desk h2 { margin:0; font-size:20px; font-weight:650; color:var(--app-text); line-height:1.4; }

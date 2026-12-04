@@ -1,20 +1,19 @@
 <template>
   <div class="row-actions">
     <template v-if="uploadsOnly">
-      <router-link v-if="previewTaskId" :to="actionLink(previewTaskId, 'images')">查看原图</router-link>
-      <el-button v-else link disabled>查看原图</el-button>
+      <el-button size="small" :disabled="!previewTaskId" @click="router.push(actionLink(previewTaskId, 'images'))">查看原图</el-button>
       <el-button v-if="approvalActions.includes('submit')" size="small" type="primary" :disabled="busy" @click="emit('approval', { row, action: 'submit' })">
         {{ row.uploadApprovalStatus === 'REJECTED' ? '重新提交申请' : '提交申请' }}
       </el-button>
       <template v-if="supervisor">
         <el-button v-if="approvalActions.includes('approve')" size="small" type="primary" :disabled="busy" @click="emit('approval', { row, action: 'approve' })">批准使用</el-button>
         <el-button v-if="approvalActions.includes('reject')" size="small" :disabled="busy" @click="emit('approval', { row, action: 'reject' })">退回</el-button>
-        <el-button v-if="canDispatchUpload" size="small" :type="awaitingDispatch ? 'primary' : 'default'" :disabled="busy" @click="emit('dispatch', { upload: row })">
+        <el-button v-if="canDispatchUpload" size="small" type="primary" plain :disabled="busy" @click="emit('dispatch', { upload: row })">
           {{ applicationId ? '选用此批次' : '派发检测任务' }}
         </el-button>
-        <router-link v-if="!awaitingDispatch && row.formalVerificationTaskId" :to="assignedTrace(row.formalVerificationTaskId)">查看已派任务</router-link>
-        <router-link v-else-if="row.taskType !== 'SINGLE' && (['WAITING_CHECK','VERIFYING','FOLLOW_UP'].includes(row.listPhase) || ['COMPLETED','PARTIAL_FAILED'].includes(row.modelStatus) || Number(row.processedImages) > 0)"
-          class="next-action" :to="{ path: '/inspection/tasks/verification', query: { keyword: row.taskId } }">查看复检任务</router-link>
+        <el-button v-if="!awaitingDispatch && row.formalVerificationTaskId" size="small" @click="router.push(assignedTrace(row.formalVerificationTaskId))">查看已派任务</el-button>
+        <el-button v-else-if="row.taskType !== 'SINGLE' && (['WAITING_CHECK','VERIFYING','FOLLOW_UP'].includes(row.listPhase) || ['COMPLETED','PARTIAL_FAILED'].includes(row.modelStatus) || Number(row.processedImages) > 0)"
+          size="small" @click="router.push({ path: '/inspection/tasks/verification', query: { keyword: row.taskId } })">查看复检任务</el-button>
         <small v-if="dispatchReason" class="action-note">{{ dispatchReason }}</small>
       </template>
       <template v-else>
@@ -27,6 +26,7 @@
       </template>
     </template>
     <template v-else>
+      <router-link class="detail-link" :to="actionLink(row.taskId, 'trace')">任务详情</router-link>
       <el-button v-if="Number(row.mine) && row.flow !== 'RECHECK_REQUIRED' && ['READY','FAILED'].includes(row.modelStatus)" size="small" type="primary" :disabled="busy" @click="emit('start', row)">
         {{ row.modelStatus === 'FAILED' ? '重试图片文件夹推理' : '开始图片文件夹推理' }}
       </el-button>
@@ -49,13 +49,13 @@
         </template>
         <router-link v-if="supervisor" :to="actionLink(row.taskId, 'assign')">{{ row.qualityAssignee ? '改派复检' : '分派复检任务' }}</router-link>
       </template>
-      <router-link :to="actionLink(row.taskId, 'trace')">任务详情</router-link>
     </template>
   </div>
 </template>
 
 <script setup>
 import { computed } from 'vue'
+import { useRouter } from 'vue-router'
 import { assignedTrace } from '@/utils/taskBoardNavigation'
 import { canReview, ownsQualityWork } from '@/utils/taskBoardStages'
 
@@ -73,6 +73,7 @@ const props = defineProps({
   awaitingDispatch: Boolean,
   busy: Boolean
 })
+const router = useRouter()
 const emit = defineEmits(['start', 'assign', 'dispatch', 'recheck', 'approval'])
 const canOperateQuality = computed(() => props.supervisor || ownsQualityWork(props.row, props.username))
 </script>
@@ -84,6 +85,7 @@ const canOperateQuality = computed(() => props.supervisor || ownsQualityWork(pro
   display:inline-flex; align-items:center; min-height:36px; padding:0; color:var(--app-primary);
   background:none; border:0; font:inherit; font-size:16.5px; text-decoration:none; cursor:pointer;
 }
+.row-actions a.detail-link { min-width:4.5em; }
 .row-actions a:hover,.row-actions > button:not(.el-button):hover { text-decoration:underline; }
 .row-actions a.next-action {
   padding:0 10px; border:1px solid transparent; border-radius:7px;

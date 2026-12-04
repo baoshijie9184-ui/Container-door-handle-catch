@@ -26,7 +26,23 @@ const actions = {
   QUALITY_VERIFICATION_APPROVED: '主管终审通过复检',
   FIELD_COLLECTION_DISPATCHED: '主管派发采集任务',
   FIELD_MAINTENANCE_DISPATCHED: '主管派发设备维修任务',
-  FIELD_DISPATCH_STATUS_UPDATED: '主管更新现场派发任务状态'
+  FIELD_DISPATCH_STATUS_UPDATED: '主管更新现场派发任务状态',
+  DRAFT: '保存草稿',
+  VALIDATE: '校验',
+  JSON_PROBE: '兼容检查',
+  PUBLISH: '发布',
+  RETIRE: '停用旧版本',
+  REVOKE: '撤销',
+  REVOKE_KEY: '撤销密钥',
+  RESTORE: '恢复',
+  ROLLBACK: '回滚',
+  ACTIVATE: '启用',
+  RECONCILE_SNAPSHOT: '同步身份快照',
+  RETRY_ACCEPTED: '重试已受理',
+  PROFILE_APPROVE: '批准资料修改',
+  CREATE_OBJECT_UPLOAD_STARTED: '开始上传对象',
+  CREATE_OBJECT_UPLOAD_ACK: '确认对象上传',
+  CREATE_TRANSFER_MANIFEST: '生成传输清单'
 }
 export const auditActionLabel = value => actions[value] || value || '动作未记录'
 export const auditScopeLabel = value => ({ENTERPRISE:'企业业务',PRIVATE:'本人私有'})[value] || '范围未记录'

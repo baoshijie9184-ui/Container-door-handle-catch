@@ -1,6 +1,6 @@
 <template>
   <div class="page-shell reports-page">
-    <PageHero class="report-page-heading" :title="approvalOnly ? '待我审批' : isSupervisor ? '报告与审批' : '我的检测报告'">
+    <PageHero class="report-page-heading" :title="approvalOnly ? '待我审批' : isSupervisor ? '检测报告审批' : '检测报告提交'" icon="Document">
       <template #actions>
         <el-button type="primary" :disabled="busy" @click="openCreate"><AppIcon name="Plus" :size="16" />新建报告草稿</el-button>
       </template>
@@ -493,7 +493,6 @@ onBeforeUnmount(()=>{detailGeneration++;loadGeneration++;events.value=[];eventsE
 <style scoped>
 #app .reports-page { gap:16px; }
 .report-page-heading { align-items:center; }
-.report-page-heading :deep(.ui-page-symbol) { display:none; }
 .report-collection > .collection-heading { padding:15px 20px 0; border:0; }
 .report-list-meta { display:flex; align-items:center; gap:6px; color:var(--app-text-secondary); font-size:16px; }
 .report-list-meta .el-button { color:var(--app-text-secondary); }

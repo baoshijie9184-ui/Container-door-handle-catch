@@ -140,7 +140,7 @@
             </div>
           </template>
 
-          <el-table-column :label="isCollection ? '采集派单号' : '任务编号'" min-width="140">
+          <el-table-column :label="isCollection ? '采集派单号' : '任务编号'" min-width="190">
             <template #default="{ row }">
               <div class="cell-stack">
                 <strong class="code-text">{{ row.dispatchId }}</strong>
@@ -157,7 +157,7 @@
             </template>
           </el-table-column>
 
-          <el-table-column label="任务标题" min-width="156">
+          <el-table-column label="任务标题" min-width="200">
             <template #default="{ row }">
               <div class="cell-stack">
                 <strong class="title-text" :title="row.title">{{ row.title }}</strong>
@@ -166,10 +166,10 @@
             </template>
           </el-table-column>
 
-          <el-table-column label="负责员工" min-width="152">
+          <el-table-column label="负责员工" min-width="140">
             <template #default="{ row }">
               <div class="cell-stack">
-                <strong class="primary-line">
+                <strong class="primary-line clamp-two">
                   {{ row.employeeNumber || '—' }}<span v-if="row.employeeName"> · {{ row.employeeName }}</span>
                 </strong>
                 <small class="muted-line">{{ row.department || pageConfig.roleShortLabel }}</small>
@@ -177,10 +177,10 @@
             </template>
           </el-table-column>
 
-          <el-table-column label="关联设备" min-width="150">
+          <el-table-column label="关联设备" min-width="180">
             <template #default="{ row }">
               <div class="cell-stack">
-                <strong class="primary-line">
+                <strong class="primary-line clamp-two" :title="[row.deviceCode, row.modelName].filter(Boolean).join(' · ')">
                   {{ row.deviceCode || '—' }}<span v-if="row.modelName"> · {{ row.modelName }}</span>
                 </strong>
                 <small class="muted-line">{{ row.stationCode ? '工位 ' + row.stationCode : '未登记工位' }}</small>
@@ -197,13 +197,13 @@
             </template>
           </el-table-column>
 
-          <el-table-column v-else label="故障与维修内容" min-width="160">
+          <el-table-column v-else label="故障与维修内容" min-width="150">
             <template #default="{ row }">
               <p class="fault-summary" :title="row.faultSummary">{{ row.faultSummary || '—' }}</p>
             </template>
           </el-table-column>
 
-          <el-table-column label="优先级" width="88">
+          <el-table-column label="优先级" width="84">
             <template #default="{ row }">
               <el-tag :type="priorityTagType(row.priority)" effect="light" size="small">
                 {{ priorityLabel(row.priority) }}
@@ -211,13 +211,13 @@
             </template>
           </el-table-column>
 
-          <el-table-column label="计划完成" width="126">
+          <el-table-column label="计划完成" width="118">
             <template #default="{ row }">
               <span class="date-text">{{ row.dueDate || '未指定' }}</span>
             </template>
           </el-table-column>
 
-          <el-table-column label="状态" width="96">
+          <el-table-column label="状态" width="92">
             <template #default="{ row }">
               <el-tag :type="statusTagType(row.status)" effect="light" size="small">
                 {{ statusLabel(row.status) }}
@@ -225,7 +225,7 @@
             </template>
           </el-table-column>
 
-          <el-table-column label="派发人 / 时间" min-width="148">
+          <el-table-column label="派发人 / 时间" width="180">
             <template #default="{ row }">
               <div class="cell-stack">
                 <span class="primary-line">{{ row.source === 'UPLOAD_REGISTER' ? '上传台账登记' : (row.dispatchedByUsername || '—') }}</span>
@@ -1285,10 +1285,13 @@ onBeforeUnmount(() => {
 .title-text {
   font-size: 17.5px;
   font-weight: 600;
+  line-height: 1.45;
   color: var(--app-text);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .primary-line {
@@ -1298,6 +1301,15 @@ onBeforeUnmount(() => {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.primary-line.clamp-two {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  line-height: 1.45;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .muted-line {

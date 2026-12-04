@@ -227,7 +227,7 @@ const routes = [
       },
       {
         path: 'agent/skills', name: 'agentSkills', component: () => import('../views/AgentSkills.vue'),
-        meta: { title: 'Agent技能演化', requiresAuth: true, icon: 'Operation' }
+        meta: { title: '技能管理', requiresAuth: true, icon: 'Operation' }
       },
       {
         path: 'agent/markets', name: 'agentMarkets', component: () => import('../views/AgentMarkets.vue'),

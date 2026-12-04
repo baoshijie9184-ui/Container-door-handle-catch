@@ -1,8 +1,9 @@
 <template>
   <DetectionCreationReview :session-id="sessionId" :refresh-key="refreshKey" :quiet-unavailable="compact" @changed="refresh" />
-  <section v-if="standalone || (!disabled && (hasRecords || error || historyError))" class="agent-actions agent-action-list" aria-label="助手操作确认">
+  <section v-if="standalone || (!disabled && (hasRecords || error || historyError))" class="agent-actions agent-action-list" :class="{ 'is-standalone': standalone }" aria-label="助手操作确认">
     <header class="actions-heading" :class="{ 'standalone-heading': standalone }">
       <strong v-if="!standalone"><AppIcon name="DocumentChecked" :size="16" />助手操作确认</strong>
+      <strong v-else class="standalone-title"><AppIcon name="DocumentChecked" :size="18" />待处理事项</strong>
       <div class="actions-tools">
         <el-button v-if="(standalone || compact) && (hasHistory || historyError)" size="small" :aria-pressed="showFinished" @click="showFinished = !showFinished">
           {{ showFinished ? '隐藏已结束' : '查看已结束' }}
@@ -14,7 +15,11 @@
     <p v-if="loading" class="action-read-feedback" role="status">{{ hasRecords ? '正在核对操作状态，当前保留上次卡片；读取完成前不能确认。' : '正在读取操作提议…' }}</p>
     <p v-else-if="hasRecords && !verified" class="action-read-feedback" role="status">当前卡片尚未重新核实，请刷新后再确认。刷新不会重发业务操作。</p>
     <p v-if="disabled" class="empty-note">此环境尚未启用人工确认</p>
-    <p v-else-if="!compact && !loading && !error && !groups.active.items.length && !groups.active.nextCursor" class="empty-note">{{ standalone ? '暂无待处理事项' : '暂无操作提议' }}</p>
+    <div v-else-if="standalone && !loading && !error && !groups.active.items.length && !groups.active.nextCursor" class="actions-empty-state" role="status">
+      <span class="actions-empty-icon" aria-hidden="true"><AppIcon name="CircleCheck" :size="30" /></span>
+      <strong>暂无待处理事项</strong>
+    </div>
+    <p v-else-if="!compact && !standalone && !loading && !error && !groups.active.items.length && !groups.active.nextCursor" class="empty-note">暂无操作提议</p>
     <section v-for="section in sections" :key="section.group" :aria-label="section.title">
       <h3 v-if="section.group==='history'" class="action-group-title">{{ section.title }}</h3>
       <p v-if="section.group==='history' && historyError" role="alert" class="action-error">{{ historyError }}</p>
@@ -175,5 +180,5 @@ watch(() => props.refreshKey, () => { if (userStore.isAuthenticated) refresh() }
 onBeforeUnmount(() => generation++)
 </script>
 <style scoped>
-.agent-actions{padding:0;background:transparent;border:0;min-width:0}.actions-heading,.action-card>header{display:flex;align-items:center;justify-content:space-between;gap:12px}.standalone-heading{justify-content:flex-end}.actions-tools{display:flex;align-items:center;gap:8px}.actions-tools :deep(.el-button+.el-button){margin-left:0}.action-card{margin-top:14px;padding:16px;background:white;border:1px solid #e1e8f3;border-radius:12px;animation:action-in .2s ease}.action-card dl{display:grid;grid-template-columns:84px minmax(0,1fr);gap:10px;font-size:13px}.action-card dt{color:#68758b}.action-card dd{margin:0;overflow-wrap:anywhere}.action-note,.empty-note,.audit-events{font-size:12px;color:#637087;line-height:1.7}.action-buttons{display:flex;flex-wrap:wrap;gap:8px}.action-buttons :deep(button){margin-left:0;transition:transform .15s ease}.action-buttons :deep(button:not(:disabled):hover){transform:scale(1.02)}.action-error{font-size:13px;color:#b42318}.audit-events{padding-left:18px}@keyframes action-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}@media(prefers-reduced-motion:reduce){.action-card{animation:none}.action-buttons :deep(button){transition:none;transform:none!important}}
+.agent-actions{padding:0;background:transparent;border:0;min-width:0}.actions-heading,.action-card>header{display:flex;align-items:center;justify-content:space-between;gap:12px}.standalone-heading{justify-content:space-between}.agent-actions.is-standalone{padding:18px 22px 22px;background:var(--app-surface,#fff);border:1px solid var(--surface-line,#e4e9f0);border-radius:var(--surface-radius,14px);box-shadow:var(--elev-1,0 1px 2px #0f172a0a)}.is-standalone>.standalone-heading{padding-bottom:14px;margin-bottom:4px;border-bottom:1px solid var(--surface-line,#e4e9f0)}.standalone-title{display:flex;align-items:center;gap:8px;font-size:18px;font-weight:650;color:var(--app-text)}.standalone-title :deep(.el-icon),.standalone-title :deep(svg){color:var(--app-primary)}.is-standalone .actions-tools :deep(.el-button){min-height:36px;padding:0 14px;font-size:15px}.actions-empty-state{display:grid;justify-items:center;gap:12px;padding:56px 16px 48px;text-align:center}.actions-empty-icon{display:grid;place-items:center;width:64px;height:64px;border-radius:50%;background:var(--app-primary-soft,#eff6ff);color:var(--app-primary)}.actions-empty-state strong{font-size:17px;font-weight:600;color:var(--app-text-secondary)}.actions-tools{display:flex;align-items:center;gap:8px}.actions-tools :deep(.el-button+.el-button){margin-left:0}.action-card{margin-top:14px;padding:16px;background:white;border:1px solid #e1e8f3;border-radius:12px;animation:action-in .2s ease}.action-card dl{display:grid;grid-template-columns:84px minmax(0,1fr);gap:10px;font-size:13px}.action-card dt{color:#68758b}.action-card dd{margin:0;overflow-wrap:anywhere}.action-note,.empty-note,.audit-events{font-size:12px;color:#637087;line-height:1.7}.action-buttons{display:flex;flex-wrap:wrap;gap:8px}.action-buttons :deep(button){margin-left:0;transition:transform .15s ease}.action-buttons :deep(button:not(:disabled):hover){transform:scale(1.02)}.action-error{font-size:13px;color:#b42318}.audit-events{padding-left:18px}@keyframes action-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}@media(prefers-reduced-motion:reduce){.action-card{animation:none}.action-buttons :deep(button){transition:none;transform:none!important}}
 </style>

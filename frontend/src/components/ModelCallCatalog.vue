@@ -6,7 +6,7 @@
       <el-table-column prop="modelId" label="模型编号" width="130" />
       <el-table-column label="模型名称" min-width="190"><template #default="{row}"><strong>{{ row.modelName }}</strong></template></el-table-column>
       <el-table-column label="服务状态" width="130"><template #default="{row}"><el-tag :type="row.available ? 'success':'info'">{{ row.available ? '可调用':'待映射' }}</el-tag></template></el-table-column>
-      <el-table-column v-if="supervisor" label="操作" width="110"><template #default="{row}"><el-button v-if="!row.builtIn && !row.available" link type="danger" :disabled="removing" @click="remove(row)">移除</el-button></template></el-table-column>
+      <el-table-column v-if="supervisor && rows.some(removable)" label="操作" width="110"><template #default="{row}"><el-button v-if="removable(row)" link type="danger" :disabled="removing" @click="remove(row)">移除</el-button><span v-else class="catalog-no-action" aria-label="暂无可用操作">—</span></template></el-table-column>
     </el-table>
   </section>
 </template>
@@ -19,6 +19,7 @@ defineProps({supervisor:Boolean})
 const {rows,loading,error,load}=useModelCalls(), failure=ref(''), removing=ref(false)
 const api=captureAccountRequest()
 defineExpose({load})
+const removable=row=>!row.builtIn && !row.available
 async function remove(row){
   try {await ElMessageBox.confirm('移除“'+row.modelName+'”的模型登记？','移除模型登记',{confirmButtonText:'移除',cancelButtonText:'取消'})}
   catch{return}
@@ -31,3 +32,6 @@ async function remove(row){
   finally{removing.value=false}
 }
 </script>
+<style scoped>
+.catalog-no-action { color:var(--app-text-muted,#94a3b8); }
+</style>

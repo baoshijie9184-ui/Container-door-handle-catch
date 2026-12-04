@@ -112,14 +112,12 @@
       <el-tab-pane lazy name="history" label="检测记录">
         <el-card class="detection-card history-page-card" shadow="never">
           <template #header><div class="card-title-row"><span><AppIcon name="Filter" :size="18" />筛选记录</span><el-tag type="info" effect="plain">{{ historyLoading ? '正在读取任务与结果' : historyError ? '本次读取未完成' : historyTotal!==null ? `共 ${historyTotal} 条` : historyLoaded ? '总数未提供' : '数量尚未读取' }}</el-tag><el-button size="small" :loading="historyLoading" @click="refreshHistory"><AppIcon name="Refresh" :size="15" />刷新已读范围</el-button></div></template>
-          <p class="history-scope-note">
-            <AppIcon name="Lock" :size="15" />
-            <span v-if="historyCompletedResults">已完成的正式检测，含部分失败</span>
-            <span v-else>{{ userStore.role==='SUPERVISOR' ? '企业业务范围' : userStore.role==='INSPECTOR' ? '本人及分派任务' : '当前账号有权访问的范围' }}</span>
-            <router-link v-if="historyCompletedResults" :to="{ path: '/inspection/history', query: { ...route.query, completedResults: undefined } }">切换到全部记录</router-link>
+          <p v-if="historyCompletedResults" class="history-scope-note">
+            <span>仅显示已完成的正式检测</span>
+            <router-link :to="{ path: '/inspection/history', query: { ...route.query, completedResults: undefined } }">切换到全部记录</router-link>
           </p>
           <form class="history-query-form" @submit.prevent="onHistorySearch">
-            <label for="history-keyword" class="history-query-keyword">任务、文件夹、工单或批次<el-input id="history-keyword" v-model="historySearchKeyword" clearable placeholder="输入编号或文件夹关键词"><template #prefix><AppIcon name="Search" :size="15" /></template></el-input></label>
+            <label for="history-keyword" class="history-query-keyword"><span class="history-visually-hidden">任务、文件夹、工单或批次</span><el-input id="history-keyword" v-model="historySearchKeyword" clearable placeholder="搜索任务、文件夹、工单或批次编号"><template #prefix><AppIcon name="Search" :size="15" /></template></el-input></label>
             <div class="history-query-actions">
               <el-button type="primary" native-type="submit" :loading="historyLoading"><AppIcon name="Search" :size="15" />查询</el-button>
               <el-button native-type="button" :aria-expanded="historyMoreFiltersOpen" aria-controls="history-advanced-filters" @click="historyMoreFiltersOpen = !historyMoreFiltersOpen">
@@ -1152,8 +1150,9 @@ async function validateCollaborationAccess(){
 .history-page-card .card-title-row > span:first-child .el-icon { color:var(--app-primary); }
 .upload-route { display:inline-flex; align-items:center; gap:7px; padding:8px 12px; border:1px solid var(--app-border-strong); border-radius:8px; background:var(--app-surface); color:var(--app-primary-deep); font-size:13px; }
 .upload-route:hover { border-color:var(--app-border-focus); }
-.history-scope-note { display:flex; align-items:flex-start; gap:7px; margin:0 0 18px; color:var(--app-text-secondary); font-size:12px; line-height:1.85; }
-.history-scope-note > .el-icon { color:var(--app-primary); flex-shrink:0; margin-top:3px; }
+.history-scope-note { display:flex; align-items:center; flex-wrap:wrap; gap:4px 12px; margin:0 0 12px; color:var(--app-text-secondary); font-size:14px; line-height:1.6; }
+.history-scope-note a { color:var(--app-primary); }
+.history-visually-hidden { position:absolute; width:1px; height:1px; margin:-1px; padding:0; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0; }
 .history-query-form { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:10px; align-items:end; margin-bottom:14px; }
 .history-query-form label { display:grid; gap:7px; min-width:0; color:var(--app-text-secondary); font-size:12px; line-height:1.8; }
 .history-query-actions { display:flex; align-items:center; flex-wrap:wrap; gap:8px; min-height:32px; }
@@ -1161,7 +1160,7 @@ async function validateCollaborationAccess(){
 .history-advanced-filters { grid-column:1 / -1; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; padding:10px 12px; border-radius:8px; background:var(--app-surface-muted); }
 .history-applied-query { margin:0 0 14px; color:var(--app-text-secondary); font-size:12px; line-height:1.85; overflow-wrap:anywhere; }
 .history-filter-note { padding:10px 12px; margin:0 0 16px; border-radius:7px; background:var(--app-primary-soft); color:var(--app-text-secondary); font-size:12px; line-height:1.85; }
-.history-records-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; gap:18px; }
+.history-records-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:stretch; gap:18px; }
 .history-retry { margin:12px 0 18px; }
 .history-pagination { display:flex; justify-content:flex-end; padding:20px 0 4px; }
 .history-pagination :deep(.el-pagination) { flex-wrap:wrap; gap:8px; }

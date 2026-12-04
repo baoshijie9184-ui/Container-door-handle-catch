@@ -231,7 +231,8 @@ const domains = {
     COMPLETED: entry('已完成', 'success', 'CircleCheck'), NO_CHANGE: entry('未变更'),
     REFUSED: entry('已拒绝', 'warning', 'Lock'), REJECTED: entry('已拒绝', 'warning', 'Lock'),
     FAILED: entry('失败', 'danger', 'Warning'), UNKNOWN: entry('待核对', 'warning', 'Search'),
-    PENDING: entry('待处理', 'warning', 'Clock'), DISPATCHED: entry('已派发', 'info', 'Connection')
+    PENDING: entry('待处理', 'warning', 'Clock'), DISPATCHED: entry('已派发', 'info', 'Connection'),
+    PASSED: entry('已通过', 'success', 'CircleCheck'), SAVED: entry('已保存', 'info', 'DocumentChecked')
   },
   confirmation: {
     PENDING: entry('待确认', 'warning', 'Lock'), EXECUTING: entry('准备文件', 'info', 'Connection'),

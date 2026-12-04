@@ -93,7 +93,7 @@
             <div class="folder-metadata">
               <span v-if="uploadsOnly">{{ row.totalImages ?? '—' }} 张图片</span>
               <span v-else-if="!supervisor && row.registeredAt">登记 {{ beijingDateTime(row.registeredAt).slice(0, 16) }}</span>
-              <FolderMetadataLink :task-id="row.taskId" :number="row.taskNumber" /> <span v-if="row.uploadNumber" aria-label="业务环节编号">{{ stageChain(row) }}</span>
+              <FolderMetadataLink :task-id="row.taskId" :number="row.taskNumber" /> <span v-if="row.uploadNumber" class="stage-chain" aria-label="业务环节编号" :title="stageChain(row)">{{ stageChain(row) }}</span>
               <TaskNumber v-else-if="!row.taskNumber" :task-id="row.taskId" />
             </div>
           </template></el-table-column>
@@ -128,7 +128,7 @@
                 <small v-if="row.totalImages != null">{{ row.totalImages }} 张图片</small>
                 <small v-if="!supervisor && !uploadsOnly && row.registeredAt" class="card-task-date">登记 {{ beijingDateTime(row.registeredAt).slice(0, 16) }}</small>
               </div>
-              <FolderMetadataLink :task-id="row.taskId" :number="row.taskNumber" /> <span v-if="row.uploadNumber" aria-label="业务环节编号">{{ stageChain(row) }}</span>
+              <FolderMetadataLink :task-id="row.taskId" :number="row.taskNumber" /> <span v-if="row.uploadNumber" class="stage-chain" aria-label="业务环节编号" :title="stageChain(row)">{{ stageChain(row) }}</span>
               <TaskNumber v-else-if="!row.taskNumber" :task-id="row.taskId" />
             </header>
             <dl class="card-facts">
@@ -540,6 +540,7 @@ onBeforeUnmount(()=>{clearInterval(timer);read++})
   display:flex; align-items:center; gap:0 12px; flex-wrap:wrap; margin-top:3px;
   color:var(--app-text-secondary); font-size:16px;
 }
+.folder-metadata .stage-chain { flex-basis:100%; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .card-task-date { display:block; }
 .person-label { color:var(--app-text-secondary); }
 .board-table progress { display:block; width:min(100%,126px); height:6px; margin-top:4px; accent-color:var(--app-primary); }

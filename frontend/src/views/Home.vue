@@ -22,11 +22,11 @@
       </button>
       <div class="work-entry">
         <InspectionFlowNav overview />
-        <div class="work-tools">
-          <router-link to="/inspection/history"><AppIcon name="Picture" :size="15" />检测记录</router-link>
-          <router-link to="/inspection/historical-ledger"><AppIcon name="Tickets" :size="15" />我的历史台账</router-link>
-          <router-link to="/quality/reports"><AppIcon name="DocumentChecked" :size="15" />检测报告</router-link>
-          <router-link to="/inspection/workbench"><AppIcon name="Operation" :size="15" />单图检测与对比</router-link>
+        <div class="work-tools shared-directories">
+          <router-link to="/inspection/history"><AppIcon name="Picture" :size="17" />检测记录</router-link>
+          <router-link to="/inspection/historical-ledger"><AppIcon name="Tickets" :size="17" />我的历史台账</router-link>
+          <router-link to="/quality/reports"><AppIcon name="DocumentChecked" :size="17" />检测报告</router-link>
+          <router-link to="/inspection/workbench"><AppIcon name="Operation" :size="17" />单图检测与对比</router-link>
         </div>
       </div>
     </section>
@@ -434,14 +434,17 @@
 
     </section>
     <section v-if="!isSupervisor" class="employee-reference" aria-label="企业资料">
-      <nav class="shared-directories" aria-label="公共资料">
-        <router-link to="/inspection/historical-ledger"><AppIcon name="Tickets" :size="17" />我的历史台账</router-link>
-        <router-link to="/employees"><AppIcon name="User" :size="17" />人员目录</router-link>
-        <router-link to="/devices"><AppIcon name="Monitor" :size="17" />设备目录</router-link>
-        <router-link to="/models"><AppIcon name="Cpu" :size="17" />检测模型</router-link>
+      <nav class="employee-shortcuts app-panel" aria-labelledby="employee-shortcuts-title">
+        <h2 id="employee-shortcuts-title">常用入口</h2>
+        <div class="shared-directories">
+          <router-link to="/inspection/historical-ledger"><AppIcon name="Tickets" :size="17" />我的历史台账</router-link>
+          <router-link to="/employees"><AppIcon name="User" :size="17" />人员目录</router-link>
+          <router-link to="/devices"><AppIcon name="Monitor" :size="17" />设备目录</router-link>
+          <router-link to="/models"><AppIcon name="Cpu" :size="17" />检测模型</router-link>
+        </div>
       </nav>
-      <details v-if="historicalSummary" class="employee-history-summary">
-        <summary>企业历史检测数据</summary>
+      <details v-if="historicalSummary" class="employee-history-summary app-panel">
+        <summary>企业历史检测数据<AppIcon name="ArrowRight" :size="16" class="summary-chevron" /></summary>
         <HistoricalDetectionOverview :summary="historicalSummary" />
       </details>
     </section>
@@ -1112,12 +1115,13 @@ useResourceChanges({refresh:()=>refreshAll()})
 .employee-heading-actions .employee-profile { color:var(--app-text-secondary); }
 .employee-heading-actions .employee-upload { border:1px solid var(--el-color-primary-light-7); background:var(--app-surface); color:var(--app-primary-active); padding-inline:14px; font-weight:600; }
 .employee-heading-actions .employee-upload:hover { border-color:var(--app-primary); background:var(--app-primary-soft); }
-.employee-progress { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:16px; align-items:start; }
+.employee-progress { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:16px; align-items:stretch; }
 .employee-progress .workflow-summary h2 { margin:0; font-size:20px; font-weight:650; }
 .employee-progress > .collaboration-todos { margin:0; }
-.duplicate-detail { margin-top:17px; padding-top:11px; border-top:1px solid var(--app-border); }
-.duplicate-detail summary { cursor:pointer; color:var(--app-text-secondary); font-size:14px; }
-.duplicate-detail summary span { margin-left:9px; font-variant-numeric:tabular-nums; }
+.duplicate-detail { margin-top:16px; padding:14px 16px; border:1px solid var(--app-border); border-radius:var(--app-radius-md); background:var(--app-surface-muted); }
+.duplicate-detail summary { display:flex; align-items:center; flex-wrap:wrap; gap:4px 10px; cursor:pointer; color:var(--app-text); font-size:17px; font-weight:600; line-height:1.5; }
+.duplicate-detail summary span { margin-left:auto; color:var(--app-text-secondary); font-size:15px; font-weight:500; font-variant-numeric:tabular-nums; }
+.duplicate-detail[open] summary { margin-bottom:12px; }
 .employee-heading-actions a:focus-visible,.duplicate-detail summary:focus-visible { outline:2px solid var(--app-primary); outline-offset:2px; }
 @container dashboard (max-width:700px) { .employee-progress {grid-template-columns:1fr} .employee-heading-actions{gap:5px} }
 
@@ -1129,7 +1133,8 @@ useResourceChanges({refresh:()=>refreshAll()})
 .action-deck { display:grid; grid-template-columns:minmax(220px,.56fr) minmax(0,1.75fr); gap:14px; }
 .action-deck > .focus-action { display:flex; flex-direction:column; min-width:0; min-height:132px; padding:18px 22px; border-radius:var(--app-radius-lg); text-decoration:none; }
 button.focus-action { border:0;cursor:pointer;text-align:left;font:inherit }
-.application-list { list-style:none;padding:0 6px 0 0;margin:0;max-height:330px;overflow-y:auto }
+.application-list { list-style:none;padding:0 6px 32px 0;margin:0;max-height:330px;overflow-y:auto;scroll-padding-bottom:32px;-webkit-mask-image:linear-gradient(to bottom,#000 0,#000 calc(100% - 40px),transparent 100%);mask-image:linear-gradient(to bottom,#000 0,#000 calc(100% - 40px),transparent 100%) }
+.application-list li:last-child { border-bottom:0 }
 .application-list li { display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 12px;padding:10px 0;border-bottom:1px solid var(--app-border) }
 .application-list li>div { min-width:0;overflow-wrap:anywhere;font-size:17.5px }.application-list small { display:block;margin-top:3px;font-size:16px;color:var(--app-text-secondary) }
 .application-list li a { display:inline-flex;align-items:center;min-height:36px;font-size:16.5px;color:var(--app-primary);font-weight:600;flex-shrink:0 }
@@ -1138,8 +1143,8 @@ button.focus-action { border:0;cursor:pointer;text-align:left;font:inherit }
 .application-notice { margin:0 0 8px;font-size:16.5px;color:var(--app-text-secondary); }
 .work-entry { min-width:0;display:grid;align-content:center;background:var(--app-surface,#fff);border:1px solid var(--app-border);border-radius:var(--app-radius-lg) }
 .work-entry :deep(.inspection-flow) { border:0;padding:12px 16px 8px }.work-entry :deep(.flow-steps a){padding:9px 11px;gap:8px}
-.work-tools { display:flex;flex-wrap:wrap;gap:6px 22px;margin:4px 16px 0;padding:10px 3px;border-top:1px solid var(--app-border) }
-.work-tools a { display:inline-flex;align-items:center;gap:6px;color:var(--app-text-secondary);text-decoration:none;font-size:17px;font-weight:500 }.work-tools a:hover{color:var(--app-primary);text-decoration:underline}
+.work-tools { display:flex;flex-wrap:wrap;gap:8px;margin:4px 16px 0;padding:12px 0 14px;border-top:1px solid var(--app-border) }
+.work-tools a { text-decoration:none;line-height:1.4 }
 .focus-action { position:relative; isolation:isolate; overflow:hidden; align-items:flex-start; justify-content:space-between; gap:8px; background:var(--app-primary-deep); color:white; }
 .focus-action::before { content:''; position:absolute; z-index:-1; inset:0; background:linear-gradient(95deg,#132e51 11%,#163d69ef 42%,#204d7e55 100%),url('../assets/images/container-lock.webp') 73% 58% / cover; background-color:var(--app-primary-deep); background-blend-mode:normal,luminosity; }
 .focus-stat { font-size:18px; font-weight:600; }
@@ -1461,10 +1466,18 @@ button.highlight-card { text-align:left; font:inherit; color:inherit; cursor:poi
 }
 
 .trend-metric { margin:0 0 10px; }
-.employee-reference { display:grid; gap:12px; }
-.employee-history-summary { padding:12px 16px; background:var(--app-surface); border:1px solid var(--app-border); border-radius:var(--app-radius-lg); }
-.employee-history-summary > summary { cursor:pointer; color:var(--app-text); font-size:17px; font-weight:600; }
-.employee-history-summary[open] > summary { margin-bottom:12px; }
+.employee-reference { display:grid; gap:16px; }
+.employee-shortcuts { display:flex; align-items:center; flex-wrap:wrap; gap:12px 20px; padding:18px 20px; }
+.employee-shortcuts h2 { margin:0; font-size:20px; font-weight:650; color:var(--app-text); line-height:1.4; }
+.employee-shortcuts .shared-directories { flex:1 1 auto; gap:10px; }
+.employee-shortcuts .shared-directories a { text-decoration:none; }
+.employee-history-summary { padding:18px 20px; }
+.employee-history-summary > summary { display:flex; align-items:center; gap:8px; cursor:pointer; list-style:none; color:var(--app-text); font-size:20px; font-weight:650; line-height:1.4; }
+.employee-history-summary > summary::-webkit-details-marker { display:none; }
+.employee-history-summary > summary .summary-chevron { margin-left:auto; color:var(--app-text-secondary); transition:transform .18s ease; }
+.employee-history-summary[open] > summary .summary-chevron { transform:rotate(90deg); }
+.employee-history-summary[open] > summary { margin-bottom:16px; }
+.employee-history-summary > summary:focus-visible { outline:2px solid var(--app-primary); outline-offset:3px; border-radius:4px; }
 .text-danger { color: var(--app-danger); }
 .text-success { color: var(--app-success); }
 

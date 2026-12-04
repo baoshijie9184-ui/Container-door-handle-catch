@@ -26,4 +26,4 @@ watch([reviewSessionId,()=>route.hash], async () => {
   reviewPanel.value?.scrollIntoView({block:'nearest'})
 }, {immediate:true,flush:'post'})
 </script>
-<style scoped>.action-page{max-width:var(--app-content-width);width:100%;margin:0 auto}.action-page>header{margin-bottom:20px}.action-page p{color:#68758b;font-size:14px}.creation-review-panel:focus{outline:none}.creation-review-panel:focus-visible{outline:2px solid var(--app-primary);outline-offset:3px}</style>
+<style scoped>.action-page{max-width:var(--app-content-width);width:100%;margin:0 auto}.action-page>header{margin-bottom:20px}.action-page>header p{color:#68758b;font-size:15px}.creation-review-panel:focus{outline:none}.creation-review-panel:focus-visible{outline:2px solid var(--app-primary);outline-offset:3px}</style>

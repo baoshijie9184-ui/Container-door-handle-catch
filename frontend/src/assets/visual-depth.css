@@ -61,6 +61,14 @@ input, textarea { caret-color: var(--app-primary); }
 #app .ui-page-heading { align-items: center; padding-bottom: 6px; }
 #app .ui-page-symbol { flex-basis: 48px; width: 48px; height: 48px; margin-top: 0; border-radius: 13px; color: #fff; background: linear-gradient(145deg, #2f6df0 0, #1a3f97 100%); box-shadow: 0 1px 0 #ffffff40 inset, 0 8px 18px -8px #1d4ed8a6; }
 #app .ui-page-symbol svg { width: 23px; height: 23px; }
+/* Same 48px ink-blue tile for page H1 marks that do not use PageHero (task boards, dispatch boards, agent section pages). */
+#app .layout-content :is(.task-board .board-heading .board-mark, .field-dispatch-page .dispatch-header .dispatch-mark),
+#app .layout-content :is(.memory-page, .mcp-page, .skills-page, .action-page, .model-config-page, .market-page) :is(header, .market-header) h2 > .agent-section-icon:not(.small) {
+  display: grid; place-items: center; flex: 0 0 48px; width: 48px; height: 48px; margin: 0; padding: 0; border: 0; border-radius: 13px;
+  color: #fff; font-size: 23px; background: linear-gradient(145deg, #2f6df0 0, #1a3f97 100%); box-shadow: 0 1px 0 #ffffff40 inset, 0 8px 18px -8px #1d4ed8a6;
+}
+#app .layout-content :is(.board-mark, .dispatch-mark, h2 > .agent-section-icon:not(.small)) :is(svg, .el-icon) { width: 23px; height: 23px; color: inherit; font-size: 23px; }
+#app .layout-content .task-board .board-title { gap: 12px; }
 #app .ui-page-heading .page-hero-title { font-weight: 720; letter-spacing: -.02em; line-height: 1.2; }
 #app .home-page .dashboard-hero h1 { font-weight: 720; letter-spacing: -.02em; }
 

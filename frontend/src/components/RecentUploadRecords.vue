@@ -1,5 +1,6 @@
 <template>
-  <div class="recent-uploads">
+  <div class="recent-uploads" :class="{ 'recent-uploads-compact': compact }">
+    <template v-if="!compact">
     <div class="history-search-bar">
       <el-input
         id="upload-history-keyword"
@@ -32,6 +33,7 @@
       <span role="status">{{ historyLoading ? '正在读取…' : hasHistoryFilters ? `匹配 ${uploadHistory.length} 条已加载记录` : `已加载 ${uploadTasks.length} 条` }}</span>
       <el-button v-if="hasHistoryFilters && uploadHistory.length" link size="small" @click="resetHistoryFilters">清空筛选</el-button>
     </div>
+    </template>
     <el-alert v-if="historyError && uploadHistory.length" :title="historyError + '；以下为先前已加载的记录，请刷新核对。'" type="error" show-icon :closable="false" />
     <CollectionEmptyState
       v-if="uploadHistory.length === 0"
@@ -102,7 +104,7 @@
         </div>
       </div>
     </div>
-    <div v-if="uploadHistory.length > historyPreviewSize" class="history-footer">
+    <div v-if="!compact && uploadHistory.length > historyPreviewSize" class="history-footer">
       <el-button link @click="showFullHistory=!showFullHistory">{{ showFullHistory ? '收起记录' : '显示更多已加载记录' }}</el-button>
     </div>
   </div>
@@ -137,7 +139,8 @@ const statusFilter = ref('')
 const filterDate = ref('')
 const advancedFiltersOpen = ref(false)
 const showFullHistory = ref(false)
-const historyPreviewSize = 4
+const props = defineProps({ compact: Boolean, limit: { type: Number, default: 4 } })
+const historyPreviewSize = Math.max(1, props.limit)
 const hasHistoryFilters = computed(() => !!(searchKeyword.value.trim() || statusFilter.value || filterDate.value))
 const historyLoading = ref(false)
 const historyError = ref('')
@@ -285,6 +288,13 @@ onMounted(async () => {
   padding-top:9px;
   border-top:1px solid var(--app-border);
 }
+.recent-uploads-compact { padding:0; }
+.recent-uploads-compact .history-item:first-child { border-top:0; padding-top:4px; }
+.recent-uploads-compact .history-item-folder { font-size:15px; }
+.recent-uploads-compact .history-item-row2,
+.recent-uploads-compact .upload-next-link,
+.recent-uploads-compact .history-item-actions :deep(.el-button) { font-size:14px; }
+.recent-uploads-compact :deep(.collection-empty) { min-height:120px; padding:14px 12px; }
 
 
 @media (max-width:500px) {

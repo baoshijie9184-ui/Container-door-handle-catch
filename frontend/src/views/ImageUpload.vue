@@ -2,7 +2,9 @@
   <div class="page-shell upload-container">
     <PageHero title="图片上传">
       <template #actions>
-        <router-link class="records-link" :to="{name:userStore.role === 'SUPERVISOR' ? 'allUploadRecords' : 'myUploadRecords'}">{{ userStore.role === 'SUPERVISOR' ? '全部上传记录' : '我的上传记录' }}<AppIcon name="ArrowRight" :size="16" /></router-link>
+        <router-link v-slot="{ navigate, href }" custom :to="{name:userStore.role === 'SUPERVISOR' ? 'allUploadRecords' : 'myUploadRecords'}">
+          <el-button class="records-link" tag="a" :href="href" @click="navigate"><AppIcon name="Tickets" :size="16" />{{ userStore.role === 'SUPERVISOR' ? '全部上传记录' : '我的上传记录' }}</el-button>
+        </router-link>
       </template>
     </PageHero>
     <InspectionFlowNav v-if="userStore.role === 'SUPERVISOR'" />
@@ -169,6 +171,16 @@
       </el-form>
     </el-card>
 
+    <el-card v-if="canUpload" class="recent-upload-card" shadow="never">
+      <template #header>
+        <div class="recent-upload-heading">
+          <h2 class="upload-card-title">最近上传</h2>
+          <router-link :to="{name:userStore.role === 'SUPERVISOR' ? 'allUploadRecords' : 'myUploadRecords'}">查看全部<AppIcon name="ArrowRight" :size="14" /></router-link>
+        </div>
+      </template>
+      <RecentUploadRecords compact :limit="5" :key="userStore.accountContext" />
+    </el-card>
+
     <el-dialog v-if="folderInfo.imageCount" v-model="captureDetailsOpen" title="详细数据"
       class="upload-capture-dialog" width="min(640px, 94vw)" append-to-body destroy-on-close>
       <div class="capture-json-row">
@@ -213,6 +225,7 @@ import { fetchCollectionHandoffs, fetchEmployeesForSelect } from '../api/resourc
 import { useTaskStore, useUploadStore, usePollingStore } from '../stores/detectionTask'
 import SelectedImageFiles from '../components/SelectedImageFiles.vue'
 import UploadMetadataContent from '../components/UploadMetadataContent.vue'
+import RecentUploadRecords from '../components/RecentUploadRecords.vue'
 import { useUserStore } from '../stores/user'
 
 const route = useRoute()
@@ -614,8 +627,12 @@ onMounted(async () => {
 <style scoped>
 .upload-container { display:grid; }
 
-.records-link { display:inline-flex; align-items:center; gap:6px; min-height:38px; color:var(--app-primary); text-decoration:none; }
-.records-link:hover { text-decoration:underline; }
+.records-link { text-decoration:none; }
+.records-link :deep(.el-icon) { margin-right:6px; }
+.recent-upload-card { min-width:0; }
+.recent-upload-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+.recent-upload-heading a { display:inline-flex; align-items:center; gap:4px; color:var(--app-primary); font-size:14px; font-weight:550; text-decoration:none; }
+.recent-upload-heading a:hover { text-decoration:underline; }
 
 .upload-card { min-width:0; }
 .upload-next-step { margin:5px 0 0; font-size:14px; line-height:1.55; color:var(--app-text-secondary); }

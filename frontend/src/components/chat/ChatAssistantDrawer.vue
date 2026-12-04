@@ -594,6 +594,25 @@ const handleDrawerChange = (value) => {
   background: var(--app-primary-soft);
   color: var(--app-primary);
 }
+/* Full-screen header "任务与资料": readable size; beats agent-appearance.css (.agent-chat-page .chat-header .chat-header-btn). */
+.chat-header .chat-header-actions .chat-header-btn.context-toggle {
+  min-height: 38px;
+  height: auto;
+  padding: 0 14px;
+  gap: 7px;
+  font-size: 16px;
+  font-weight: 550;
+  color: var(--app-text-secondary);
+  border: 1px solid var(--app-border);
+  background: var(--app-surface);
+}
+.chat-header .chat-header-actions .chat-header-btn.context-toggle :deep(.el-icon) { font-size: 17px; }
+.chat-header .chat-header-actions .chat-header-btn.context-toggle:hover,
+.chat-header .chat-header-actions .chat-header-btn.context-toggle[aria-expanded=true] {
+  background: var(--app-primary-soft);
+  color: var(--app-primary);
+  border-color: #c9d8fb;
+}
 
 /* The reading column changes width independently of the browser and the history pane. */
 .drawer-panel .chat-main { container: drawer-conversation / inline-size; }
