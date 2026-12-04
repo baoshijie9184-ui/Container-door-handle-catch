@@ -1,6 +1,19 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {subAgentGroups,subAgentName,sideChats,latestForkPoint,relativeTime,avatarHue} from './sidePanel.js';
+import {
+  subAgentGroups,
+  subAgentName,
+  primarySessions,
+  sideChats,
+  SIDE_PANEL_MIN_WIDTH,
+  SIDE_PANEL_DEFAULT_WIDTH,
+  maxSidePanelWidth,
+  clampSidePanelWidth,
+  deriveSideChatTitle,
+  latestForkPoint,
+  relativeTime,
+  avatarHue,
+} from './sidePanel.js';
 
 test('groups only CHILD items into started and finished sub-agents, newest first',()=>{
   const items=[
@@ -18,6 +31,17 @@ test('groups only CHILD items into started and finished sub-agents, newest first
   assert.deepEqual(subAgentGroups(null),{active:[],done:[]});
 });
 
+test('primarySessions excludes forked side chats so they appear only in the right panel',()=>{
+  const sessions=[
+    {sessionId:'main1',updatedAt:'2026-12-04 10:00:00'},
+    {sessionId:'s1',sourceSessionId:'main1',updatedAt:'2026-12-04 09:00:00'},
+    {sessionId:'main2',sourceSessionId:'',updatedAt:'2026-12-04 08:00:00'},
+    {sessionId:'s2',sourceSessionId:'main1',updatedAt:'2026-12-04 11:00:00'},
+  ];
+  assert.deepEqual(primarySessions(sessions).map(row=>row.sessionId),['main1','main2']);
+  assert.deepEqual(primarySessions(null),[]);
+});
+
 test('side chats are sessions forked from the current conversation only',()=>{
   const sessions=[
     {sessionId:'main',updatedAt:'2026-12-04 10:00:00'},
@@ -27,6 +51,22 @@ test('side chats are sessions forked from the current conversation only',()=>{
   ];
   assert.deepEqual(sideChats(sessions,'main').map(row=>row.sessionId),['s2','s1']);
   assert.deepEqual(sideChats(sessions,''),[]);
+});
+
+test('resizable side panel width clamps within viewport and minimum reading column bounds',()=>{
+  assert.equal(clampSidePanelWidth(undefined,1600,true),SIDE_PANEL_DEFAULT_WIDTH);
+  assert.equal(clampSidePanelWidth(180,1600,true),SIDE_PANEL_MIN_WIDTH);
+  // 1440 - 296 (left sidebar) - 400 (min main) = 744
+  assert.equal(maxSidePanelWidth(1440,true),744);
+  assert.equal(clampSidePanelWidth(900,1440,true),744);
+  // collapsed left rail: 1440 - 56 - 400 = 984 -> capped at 920
+  assert.equal(maxSidePanelWidth(1440,false),920);
+});
+
+test('deriveSideChatTitle shortens whitespace and long prompts cleanly',()=>{
+  assert.equal(deriveSideChatTitle('  规划单体转微服务架构 \n 细节  '),'规划单体转微服务架构 细节');
+  assert.equal(deriveSideChatTitle('这是一条非常非常长的侧边聊天提问用于测试截断效果是否正常显示',12),'这是一条非常非常长的侧边…');
+  assert.equal(deriveSideChatTitle('   '),'');
 });
 
 test('new side chat inherits up to the latest saved reply',()=>{

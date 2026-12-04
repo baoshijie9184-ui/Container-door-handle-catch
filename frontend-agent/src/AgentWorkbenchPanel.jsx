@@ -24,7 +24,7 @@ const activeExecutionStates=new Set(['RUNNING','QUEUED','READY','WAITING_PLAN','
 
 function WorkbenchIcon({name,size=18,className}){const Icon=workbenchIcons[name]||FileText;return <Icon size={size} className={className} aria-hidden="true"/>}
 
-export function AgentWorkbenchPanel({sessionId,base='',client,state,messages=[],attentionPhase,onFork,onPendingReview}){
+export function AgentWorkbenchPanel({sessionId,base='',client,state,messages=[],attentionPhase,onFork,onSource,onPendingReview}){
  const reducedMotion=useReducedMotion();
  const [tab,setTab]=useState('TASK'),[busy,setBusy]=useState(false),[error,setError]=useState(''),[drafts,setDrafts]=useState({});
  const operationVersion=useRef(0),operationBusy=useRef(false);
@@ -116,7 +116,7 @@ export function AgentWorkbenchPanel({sessionId,base='',client,state,messages=[],
   {!!state.notifications?.length&&<ul className="wb-notifications" aria-live="polite" aria-label="工作台状态变化">{state.notifications.map(item=><li key={item.id}>{item.text}</li>)}</ul>}
   {(error||state.error)&&<p role="alert" className="wb-error">{error||state.error}</p>}
   {tab==='RECOVERY'&&<p className="wb-note">仅能恢复已保存检查点的任务；未保存检查点的历史任务只能追溯，无法续跑。</p>}
-  {tab==='FORK'?<AgentForkPanel key={sessionId} sessionId={sessionId} messages={messages} lineage={state.lineage} known={state.loaded} loading={state.loading} readError={state.error} busy={busy} onSource={onFork} onFork={async id=>{const result=await run(()=>client.fork(id));if(result)onFork?.(result.sessionId)}}/>:<>
+  {tab==='FORK'?<AgentForkPanel key={sessionId} sessionId={sessionId} messages={messages} lineage={state.lineage} known={state.loaded} loading={state.loading} readError={state.error} busy={busy} onSource={onSource||onFork} onFork={async id=>{const result=await run(()=>client.fork(id));if(result)onFork?.(result.sessionId)}}/>:<>
    {rows.map(renderRecord)}
    {tab==='TASK'&&groups.history.length>0&&<details key={sessionId} className="wb-history">
     <summary>历史记录（{groups.history.length}）</summary>

@@ -33,7 +33,7 @@ import { AgentWorkbenchPanel } from './AgentWorkbenchPanel';
 import { useWorkbench } from './useWorkbench';
 import { SubAgentsPanel } from './SubAgentsPanel';
 import { SideChatPanel } from './SideChatPanel';
-import { subAgentGroups } from './sidePanel';
+import { subAgentGroups, primarySessions, SIDE_PANEL_MIN_WIDTH, SIDE_PANEL_DEFAULT_WIDTH, maxSidePanelWidth, clampSidePanelWidth } from './sidePanel';
 import './side-panel.css';
 import { AgentActionList } from './AgentActionList';
 import { skillInstallNavigation } from '../../frontend/src/utils/skillInstallNavigation';
@@ -82,6 +82,51 @@ function App() {
   const [infoOpen, setInfoOpen] = useState(false);
   const [showModels,setShowModels]=useState(false);
   const [panelTab,setPanelTab]=useState('agents');
+  const [activeSideChatId,setActiveSideChatId]=useState('');
+  const [viewportWidth,setViewportWidth]=useState(()=>window.innerWidth);
+  const [infoWidth,setInfoWidth]=useState(()=>{
+    try{const saved=parseInt(localStorage.getItem('agent_side_panel_width')||'',10);return Number.isFinite(saved)?clampSidePanelWidth(saved,window.innerWidth,window.innerWidth>900):SIDE_PANEL_DEFAULT_WIDTH;}catch{return SIDE_PANEL_DEFAULT_WIDTH;}
+  });
+  const [resizingInfo,setResizingInfo]=useState(false);
+  const infoResizeRef=useRef(false);
+  useEffect(()=>{
+    const onResize=()=>{
+      const vw=window.innerWidth;
+      setViewportWidth(vw);
+      setInfoWidth(w=>clampSidePanelWidth(w,vw,sidebarOpen));
+    };
+    window.addEventListener('resize',onResize);
+    return()=>window.removeEventListener('resize',onResize);
+  },[sidebarOpen]);
+  const saveInfoWidth=val=>{try{localStorage.setItem('agent_side_panel_width',String(val));}catch{}};
+  const clampedInfoWidth=clampSidePanelWidth(infoWidth,viewportWidth,sidebarOpen);
+  const maxInfoWidth=maxSidePanelWidth(viewportWidth,sidebarOpen);
+  function startInfoResize(event){
+    if(viewportWidth<=900)return;
+    event.preventDefault();
+    event.currentTarget?.focus({preventScroll:true});
+    infoResizeRef.current=true;
+    setResizingInfo(true);
+    document.body.style.cursor='ew-resize';
+    document.body.style.userSelect='none';
+    let latest=clampedInfoWidth;
+    const onMove=e=>{if(!infoResizeRef.current)return;const x=e.touches?e.touches[0].clientX:e.clientX;latest=clampSidePanelWidth(window.innerWidth-x,window.innerWidth,sidebarOpen);setInfoWidth(latest);};
+    const onUp=()=>{infoResizeRef.current=false;setResizingInfo(false);document.body.style.cursor='';document.body.style.userSelect='';window.removeEventListener('mousemove',onMove);window.removeEventListener('mouseup',onUp);window.removeEventListener('touchmove',onMove);window.removeEventListener('touchend',onUp);window.removeEventListener('touchcancel',onUp);saveInfoWidth(latest);};
+    window.addEventListener('mousemove',onMove);
+    window.addEventListener('mouseup',onUp);
+    window.addEventListener('touchmove',onMove,{passive:false});
+    window.addEventListener('touchend',onUp);
+    window.addEventListener('touchcancel',onUp);
+  }
+  function handleInfoResizeKeyDown(event){
+    if(viewportWidth<=900||event.altKey||event.ctrlKey||event.metaKey)return;
+    if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;
+    event.preventDefault();
+    const step=event.shiftKey?64:20;
+    const next=event.key==='Home'?SIDE_PANEL_MIN_WIDTH:event.key==='End'?maxInfoWidth:clampSidePanelWidth(clampedInfoWidth+(event.key==='ArrowLeft'?step:-step),viewportWidth,sidebarOpen);
+    setInfoWidth(next);
+    saveInfoWidth(next);
+  }
   const attentionPhase=controlState.run?.phase;
   useEffect(()=>{
     if(['WAITING_PLAN','WAITING_INPUT','AWAITING_RECOVERY'].includes(attentionPhase)){
@@ -240,10 +285,23 @@ function App() {
     setSessionError('');
     try{
       const list=await readSession(await operationFetch(SESSIONS,{credentials:'include',cache:'no-store'}));
-      let selected=id||list[0]?.sessionId;
+      const mainList=primarySessions(list);
+      const requestedRow=id?list.find(s=>s.sessionId===id):null;
+      let sideTarget='';
+      let selected=id||mainList[0]?.sessionId;
+      if(requestedRow?.sourceSessionId){
+        let root=requestedRow,guard=0;
+        while(root?.sourceSessionId&&guard++<8){
+          const parent=list.find(s=>s.sessionId===root.sourceSessionId);
+          if(!parent)break;
+          root=parent;
+        }
+        if(root&&!root.sourceSessionId){selected=root.sessionId;sideTarget=requestedRow.sessionId;}
+      }
       const session=selected?await readSession(await operationFetch(SESSIONS+'/'+encodeURIComponent(selected),{credentials:'include',cache:'no-store'})):await readSession(await operationFetch(SESSIONS,{method:'POST',credentials:'include'}));
       if(generation!==sessionGeneration.current)return;
-      if(currentSession.current!==session.sessionId){setDraft('');setRunState(null);setStreamNotice('');executionCache.current.clear();followTranscript.current=true;setShowTranscriptReturn(false);}currentSession.current=session.sessionId;setThreadId(session.sessionId);
+      if(currentSession.current!==session.sessionId){setDraft('');setRunState(null);setStreamNotice('');executionCache.current.clear();followTranscript.current=true;setShowTranscriptReturn(false);if(!sideTarget)setActiveSideChatId('');}currentSession.current=session.sessionId;setThreadId(session.sessionId);
+      if(sideTarget){setShowModels(false);setPanelTab('chats');setActiveSideChatId(sideTarget);setInfoOpen(true);}
       const nextSessions=list.some(s=>s.sessionId===session.sessionId)?list:[session,...list];
       setSessions(current=>metadataVersion===sessionMetadataVersion.current?nextSessions:nextSessions.map(row=>{const latest=current.find(value=>value.sessionId===row.sessionId);return latest?{...row,title:latest.title,pinned:latest.pinned}:row;}));
       const url=new URL(window.location.href);url.searchParams.set('sessionId',session.sessionId);window.history.replaceState(null,'',url.pathname+url.search+url.hash);
@@ -381,12 +439,19 @@ function App() {
       setInfoOpen(true);
     }
   }
+  async function openForkInSidePanel(forkSessionId){
+    await loadSession(threadId);
+    setShowModels(false);
+    setPanelTab('chats');
+    setActiveSideChatId(forkSessionId);
+    setInfoOpen(true);
+  }
   return <ConfigProvider prefixCls="ant" iconfont="" theme={{ cssVar:{key:'doorhandle-workbench'}, token: { colorPrimary: '#2563eb', colorSuccess: '#375c85', colorWarning: '#b45309', colorError: '#dc2626', colorText: '#181b23', colorTextSecondary: '#525b6a', colorBorder: '#e6e8ec', borderRadius: 8, fontSize: 18, fontFamily: '"Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif', motion: !reducedMotion, motionDurationMid: '0.2s' } }}>
-    <Layout className={`agent-shell ${sidebarOpen ? 'with-sessions' : ''} ${infoOpen ? 'with-info' : ''}`}>
+    <Layout className={`agent-shell ${sidebarOpen ? 'with-sessions' : ''} ${infoOpen ? 'with-info' : ''} ${resizingInfo ? 'is-resizing' : ''}`} style={{ '--agent-info-width': `${clampedInfoWidth}px` }}>
       <nav id="agent-sessions" className="session-sidebar" aria-label="对话历史" hidden={!sidebarOpen}>
         <a className="agent-brand" href={BUSINESS} title={SYSTEM_NAME} aria-label={SYSTEM_NAME}><span className="brand-symbol"><ScanLine size={20} aria-hidden="true" /></span><span>{SYSTEM_SHORT_NAME}</span></a>
         <Button className="new-session" aria-label="新建对话" type="primary" icon={<PlusOutlined aria-hidden="true" />} onClick={newSession} disabled={loading||sessionLoading}>新建对话</Button>
-        <SessionHistory sessions={sessions} selectedId={threadId} disabled={loading||sessionLoading} loading={sessionLoading} error={sessionError} currentTaskActive={!!controlState.run&&controlState.run.phase!=='IDLE'} base={SESSIONS} traceBase={TRACE} businessBase={LOGIN.replace(/#.*$/,'')} onSelect={selectHistorySession} onRefresh={()=>loadSession(threadId)} onChanged={(id,patch)=>{sessionMetadataVersion.current++;setSessions(current=>current.map(session=>session.sessionId===id?{...session,...patch}:session));}}/>
+        <SessionHistory sessions={primarySessions(sessions)} selectedId={threadId} disabled={loading||sessionLoading} loading={sessionLoading} error={sessionError} currentTaskActive={!!controlState.run&&controlState.run.phase!=='IDLE'} base={SESSIONS} traceBase={TRACE} businessBase={LOGIN.replace(/#.*$/,'')} onSelect={selectHistorySession} onRefresh={()=>loadSession(threadId)} onChanged={(id,patch)=>{sessionMetadataVersion.current++;setSessions(current=>current.map(session=>session.sessionId===id?{...session,...patch}:session));}}/>
         <div className="sidebar-links"><a href={BUSINESS}><ArrowLeft size={16} aria-hidden="true"/>返回业务系统</a></div>
       </nav>
       {!sidebarOpen && <nav className="agent-rail" aria-label="Agent 快捷导航">
@@ -435,6 +500,21 @@ function App() {
         </section>
       </main>
       <aside ref={infoPanelRef} id="agent-info" className="agent-info" aria-labelledby="agent-info-heading" hidden={!infoOpen}>
+        {viewportWidth>900&&<div
+          className={`sp-resizer ${resizingInfo?'is-active':''}`}
+          role="separator"
+          tabIndex={0}
+          aria-label="拖拽或使用左右方向键调整右侧栏宽度"
+          aria-orientation="vertical"
+          aria-valuemin={SIDE_PANEL_MIN_WIDTH}
+          aria-valuemax={maxInfoWidth}
+          aria-valuenow={clampedInfoWidth}
+          aria-valuetext={`${clampedInfoWidth} 像素，左右方向键调整，Home 最窄，End 最宽`}
+          title="拖拽调整右侧栏宽度"
+          onMouseDown={startInfoResize}
+          onTouchStart={startInfoResize}
+          onKeyDown={handleInfoResizeKeyDown}
+        />}
         <header className="info-heading">
           {showModels&&<Button type="text" aria-label="返回任务面板" title="返回任务面板" icon={<ArrowLeft size={17} aria-hidden="true"/>} onClick={()=>setShowModels(false)}/>}
           {showModels?<strong id="agent-info-heading">模型与能力</strong>:<div className="sp-tabs" role="tablist" aria-labelledby="agent-info-heading">
@@ -447,10 +527,10 @@ function App() {
           <SubAgentsPanel state={workbench.state} sessionId={threadId} base={new URL(API,window.location.href).origin} onTasks={()=>setPanelTab('tasks')} onRefresh={()=>workbench.client.poll()}/>
         </div>
         <div id="sp-panel-chats" role="tabpanel" aria-labelledby="sp-tab-chats" className="agent-info-body" hidden={showModels||panelTab!=='chats'}>
-          <SideChatPanel sessionId={threadId} sessions={sessions} messages={items} workbench={workbench} sessionsBase={SESSIONS} api={API} agentId={catalog?.mainAgent} mainBusy={loading} onOpenMain={selectHistorySession} onChanged={()=>loadSession(threadId)}/>
+          <SideChatPanel sessionId={threadId} sessions={sessions} messages={items} workbench={workbench} sessionsBase={SESSIONS} api={API} agentId={catalog?.mainAgent} mainBusy={loading} openChatId={activeSideChatId} onOpenChatChange={setActiveSideChatId} onChanged={()=>loadSession(threadId)}/>
         </div>
         <div id="sp-panel-tasks" role="tabpanel" aria-labelledby="sp-tab-tasks" className="agent-info-body" hidden={showModels||panelTab!=='tasks'}>
-          <AgentWorkbenchPanel sessionId={threadId} base={new URL(API,window.location.href).origin} client={workbench.client} state={workbench.state} messages={items} attentionPhase={attentionPhase} onPendingReview={setReportedToolReview} onFork={loadSession}/>
+          <AgentWorkbenchPanel sessionId={threadId} base={new URL(API,window.location.href).origin} client={workbench.client} state={workbench.state} messages={items} attentionPhase={attentionPhase} onPendingReview={setReportedToolReview} onFork={openForkInSidePanel} onSource={loadSession}/>
         </div>
         {showModels&&<div className="agent-info-body">
           <AgentModelOverview catalog={catalog} modelCatalog={modelCatalog} catalogLoading={catalogLoading} modelLoading={modelCatalogLoading} catalogError={catalogError} modelError={modelCatalogError} authRequired={catalogAuthRequired || modelAuthRequired} onRefresh={refreshServiceCatalogs} loginHref={LOGIN} traceHref={traceHref} actionsHref={ACTIONS} reportsHref={REPORTS} modelQuotasHref={MODEL_QUOTAS}/>

@@ -1,4 +1,8 @@
-/* 右侧栏：子智能体、侧边聊天与任务三个视图 */
+/* 右侧栏：可拖拽宽度分隔条 + 子智能体、侧边聊天与任务三个视图 */
+.sp-resizer { position: absolute; left: 0; top: 0; bottom: 0; width: 8px; z-index: 20; cursor: ew-resize; touch-action: none; display: flex; align-items: center; justify-content: flex-start; }
+.sp-resizer::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background: transparent; transition: background-color .15s ease; }
+.sp-resizer:hover::before, .sp-resizer.is-active::before, .sp-resizer:focus-visible::before { background: var(--app-primary, #2563eb); }
+.sp-resizer:focus-visible { outline: none; }
 .sp-tabs { flex: 1; min-width: 0; display: flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--app-surface-muted, #f6f7f9); }
 .sp-tabs button { flex: 1; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 5px; height: 32px; padding: 0 8px; border: 0; border-radius: 8px; background: transparent; color: var(--app-text-secondary, #525b6a); font-size: 14px; cursor: pointer; white-space: nowrap; }
 .sp-tabs button:hover { color: var(--app-text, #181b23); }
