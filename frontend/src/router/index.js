@@ -67,7 +67,7 @@ const routes = [
       {
         path: 'inspection/tasks/detection', name: 'supervisorDetectionTasks',
         component: () => import('../views/FolderTaskBoard.vue'),
-        meta: { title: '检测任务列表', requiresAuth: true, supervisorOnly: true, taskList: 'detection' }
+        meta: { title: '检测任务管理', requiresAuth: true, supervisorOnly: true, taskList: 'detection' }
       },
       {
         path: 'inspection/tasks/verification', name: 'supervisorVerificationTasks',
@@ -82,7 +82,7 @@ const routes = [
       {
         path: 'inspection/my-applications', name: 'myDetectionApplications',
         component: () => import('../views/inspection/MyDetectionApplications.vue'),
-        meta: { title: '申请与结果记录', requiresAuth: true }
+        meta: { title: '我的检测申请', requiresAuth: true }
       },
       {
         path: 'inspection/historical-ledger', name: 'historicalDetectionLedger',
@@ -156,7 +156,7 @@ const routes = [
         path: 'profile-approvals',
         name: 'profileApprovals',
         component: () => import('../views/employee/PersonalProfile.vue'),
-        meta: { title: '个人资料审核', requiresAuth: true, supervisorOnly: true, icon: 'User' }
+        meta: { title: '个人资料审批', requiresAuth: true, supervisorOnly: true, icon: 'User' }
       },
       {
         path: 'employees',
@@ -236,7 +236,7 @@ const routes = [
       {path:'agent/model-quotas',name:'agentLlmManagement',component:()=>import('../views/AgentLlmManagement.vue'),meta:{title:'LLM模型管理',requiresAuth:true}},
       {path:'agent/model-budgets',name:'agentModelBudgets',component:()=>import('../views/AgentModelBudgets.vue'),meta:{title:'企业模型额度',requiresAuth:true,supervisorOnly:true}},
       {path:'agent/model-config',name:'agentModelConfig',component:()=>import('../views/AgentModelConfig.vue'),meta:{title:'Agent 模型配置',requiresAuth:true,supervisorOnly:true,requiresCapability:'agentModelConfig'}},
-      {path:'operations/identity',name:'detectionIdentity',component:()=>import('../views/DetectionIdentity.vue'),meta:{title:'任务账号关联',requiresAuth:true,supervisorOnly:true,requiresCapability:'detectionIdentity'}},
+      {path:'operations/identity',name:'detectionIdentity',component:()=>import('../views/DetectionIdentity.vue'),meta:{title:'任务归属核对',requiresAuth:true,supervisorOnly:true,requiresCapability:'detectionIdentity'}},
       {path:'operations/audit',name:'operationsAudit',component:()=>import('../views/OperationsAudit.vue'),meta:{title:'操作审计',requiresAuth:true}},
       {
         path: 'operations/collection-dispatch',

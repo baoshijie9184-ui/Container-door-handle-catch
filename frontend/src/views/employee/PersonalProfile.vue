@@ -1,6 +1,6 @@
 <template>
   <div class="page-shell personal-profile-page">
-    <PageHero :title="supervisor ? '个人资料审核' : '个人信息'" icon="User" :description="supervisor ? undefined : '个人资料修改经主管审核后生效。'">
+    <PageHero :title="supervisor ? '个人资料审批' : '个人信息'" icon="User" :description="supervisor ? undefined : '个人资料修改经主管审批后生效。'">
       <template #actions><el-button :loading="loading" :disabled="saving" @click="load()"><AppIcon name="Refresh" :size="16" />刷新记录</el-button></template>
     </PageHero>
     <el-alert v-if="error" :title="error" type="error" :closable="false" show-icon />

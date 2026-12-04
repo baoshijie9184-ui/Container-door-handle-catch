@@ -1,6 +1,6 @@
 <template>
   <div class="operation-page llm-management">
-    <PageHero :title="supervisor ? 'LLM模型管理' : '我的模型用量与额度'" icon="Cpu">
+    <PageHero :title="supervisor ? 'LLM模型管理' : '我的模型额度'" icon="Cpu">
       <template #actions>
         <el-button :loading="refreshing" :disabled="busy" @click="refresh"><AppIcon name="Refresh" :size="15" />刷新</el-button>
         <el-button v-if="!supervisor" type="primary" :disabled="busy || !applyModels.length" @click="openApply()"><AppIcon name="Plus" :size="15" />申请额度</el-button>

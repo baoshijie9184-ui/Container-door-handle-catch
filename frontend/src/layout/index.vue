@@ -189,11 +189,11 @@ const navGroups = [
     label: '检测业务',
     icon: Picture,
     items: [
-      { path: '/upload', label: '上传图片', employeeLabel: '上传图片文件夹', desc: '批量上传原图', detectionEmployeeOnly: true },
-      { path: '/inspection/uploads/all', label: '全部上传记录', desc: '按员工工号查找上传记录', supervisorOnly: true },
       { path: '/inspection/tasks', label: '我的任务', desc: '受派检测和复检', inspectorOnly: true },
+      { path: '/upload', label: '上传图片', desc: '批量上传原图', detectionEmployeeOnly: true },
+      { path: '/inspection/uploads/all', label: '全部上传记录', desc: '按员工工号查找上传记录', supervisorOnly: true },
       { path: '/inspection/uploads/mine', label: '我的上传记录', desc: '查看本人上传的图片批次', inspectorOnly: true },
-      { path: '/inspection/tasks/detection', label: '检测任务列表', desc: '检测派单与模型进度', supervisorOnly: true },
+      { path: '/inspection/tasks/detection', label: '检测任务管理', desc: '检测派单与模型进度', supervisorOnly: true },
       { path: '/inspection/workbench', label: '单图检测与对比', desc: '单张图片与双模型对比' },
       { path: '/inspection/history', label: '检测记录', desc: '历史结果与明细' }
     ]
@@ -211,8 +211,8 @@ const navGroups = [
     items: [
       { path: '/inspection/applications', label: '检测申请审批', desc: '审批与查看员工提交的检测申请', supervisorOnly: true },
       { path: '/quality/reports', label: '检测报告审批', desc: '审批员工提交的检测报告', supervisorOnly: true },
-      { path: '/agent/model-quotas', label: '模型额度审批', desc: '审批员工提交的模型额度申请', supervisorOnly: true },
-      { path: '/profile-approvals', label: '个人资料审核', desc: '审核员工个人信息修改申请', supervisorOnly: true }
+      { path: '/agent/model-quotas', label: 'LLM额度审批', desc: '审批员工提交的 LLM 额度申请与查看用量', supervisorOnly: true },
+      { path: '/profile-approvals', label: '个人资料审批', desc: '审批员工个人信息修改申请', supervisorOnly: true }
     ]
   },
   {
@@ -220,9 +220,9 @@ const navGroups = [
     label: '我的申请',
     icon: DocumentAdd,
     items: [
-      { path: '/inspection/my-applications', label: '申请与结果记录', desc: '提交检测结果并查看历史申请', inspectorOnly: true },
-      { path: '/quality/reports', label: '检测报告提交', desc: '编写个人草稿并提交主管审批', inspectorOnly: true },
-      { path: '/agent/model-quotas', label: '我的模型用量与额度', desc: '查看本人调用用量、个人限额并申请追加', inspectorOnly: true }
+      { path: '/inspection/my-applications', label: '我的检测申请', desc: '提交检测结果并查看历史申请', inspectorOnly: true },
+      { path: '/quality/reports', label: '我的检测报告', desc: '编写个人草稿并提交主管审批', inspectorOnly: true },
+      { path: '/agent/model-quotas', label: '我的模型额度', desc: '查看本人调用用量、个人限额并申请追加', inspectorOnly: true }
     ]
   },
   {
@@ -261,12 +261,12 @@ const navGroups = [
     label: '模型中心',
     icon: Tickets,
     items: [
-      { path: '/models', label: '模型管理', employeeLabel: '检测模型目录', desc: '图像检测模型及其版本' },
+      { path: '/models', label: '检测模型管理', employeeLabel: '检测模型目录', desc: '图像检测模型及其版本' },
     ]
   },
   {
     key: 'resources',
-    label: '人员设备管理',
+    label: '人员与设备',
     icon: Operation,
     items: [
       { path: '/devices', label: '设备管理', employeeLabel: '设备目录', desc: '图像采集设备' },
@@ -282,7 +282,7 @@ const navGroups = [
     icon: DocumentChecked,
     items: [
       { path: '/operations/audit', label: '操作审计', desc: '业务变更与交付记录' },
-      { path: '/operations/identity', label: '任务账号关联', desc: '历史身份核对与迁移', supervisorOnly: true }
+      { path: '/operations/identity', label: '任务归属核对', desc: '历史身份核对与迁移', supervisorOnly: true }
     ]
   }
 ]

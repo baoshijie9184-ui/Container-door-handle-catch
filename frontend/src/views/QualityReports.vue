@@ -1,6 +1,6 @@
 <template>
   <div class="page-shell reports-page">
-    <PageHero class="report-page-heading" :title="approvalOnly ? '待我审批' : isSupervisor ? '检测报告审批' : '检测报告提交'" icon="Document">
+    <PageHero class="report-page-heading" :title="approvalOnly ? '待我审批' : isSupervisor ? '检测报告审批' : '我的检测报告'" icon="Document">
       <template #actions>
         <el-button type="primary" :disabled="busy" @click="openCreate"><AppIcon name="Plus" :size="16" />新建报告草稿</el-button>
       </template>

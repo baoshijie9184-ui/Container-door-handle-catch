@@ -1,6 +1,6 @@
 <template>
   <section class="page-shell my-applications-page">
-    <PageHero title="申请与结果记录" icon="DocumentAdd">
+    <PageHero title="我的检测申请" icon="DocumentAdd">
       <template #actions>
         <router-link to="/upload" class="hero-upload-link">
           <el-button><AppIcon name="Upload" :size="16" />去上传图片</el-button>
