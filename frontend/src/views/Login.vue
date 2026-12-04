@@ -24,13 +24,11 @@
             <el-input v-model="loginForm.password" name="password" type="password" placeholder="请输入密码" size="large" show-password :prefix-icon="LockIcon" autocomplete="current-password" :disabled="loading" :aria-describedby="[loginError ? 'login-error' : '', capsLock ? 'login-caps-lock' : ''].filter(Boolean).join(' ') || undefined" @keydown="updateCapsLock" @keyup="updateCapsLock" @blur="capsLock = false" />
           </el-form-item>
           <p v-if="capsLock" id="login-caps-lock" class="login-inline-note is-warning" role="status"><AppIcon name="Warning" :size="15" />大写锁定已开启，请注意密码大小写</p>
-          <div class="login-options"><el-checkbox v-model="rememberMe" :disabled="loading" aria-describedby="login-remember-note">记住工号</el-checkbox><el-button link type="primary" :disabled="loading" @click="showForgotDialog = true">忘记密码</el-button></div>
-          <p id="login-remember-note" class="login-remember-note">仅记住工号，不保存密码</p>
+          <div class="login-options"><el-checkbox v-model="rememberMe" :disabled="loading">记住工号</el-checkbox><el-button link type="primary" :disabled="loading" @click="showForgotDialog = true">忘记密码</el-button></div>
           <p v-if="!preferenceAvailable || !userStore.displayCacheAvailable" class="login-inline-note" role="status"><AppIcon name="Document" :size="14" />浏览器暂不能保存账号偏好，本次登录仍可继续</p>
           <el-button v-if="!loginAccepted" type="primary" :loading="loading" class="login-button" size="large" native-type="submit"><span>{{ loading ? '正在登录' : '登录系统' }}</span><AppIcon v-if="!loading" name="ArrowRight" :size="17" /></el-button>
           <a v-else class="login-open-workspace" :href="router.resolve(loginDestination).href" @click.prevent="reloadRoute(router, loginDestination)">{{ loading ? '正在打开工作空间' : '重新打开工作空间' }}<AppIcon name="ArrowRight" :size="17" /></a>
         </el-form>
-        <p class="login-card-footer"><AppIcon name="Lock" :size="14" />账号权限与操作记录随登录身份生效</p>
       </div>
 
     </section>
@@ -160,28 +158,29 @@ const handleLogin = async () => {
   min-height: 100vh;
   min-height: 100dvh;
   padding: clamp(12px, 1.45vw, 24px);
-  background: white;
+  background: radial-gradient(1200px 600px at 85% 10%, #e7eeff 0, transparent 60%), var(--app-bg);
 }
-.login-showcase { display:flex; flex-direction:column; justify-content:space-between; gap:24px; min-width:0; padding:clamp(24px,3.2vw,56px); border:1px solid var(--app-border); border-radius:20px; background:#f8f9fa; }
-.login-showcase::before { content:''; order:1; flex:1 1 160px; min-height:100px; max-height:40vh; border-radius:12px; background:url('../assets/images/container-lock.webp') center 48% / cover; filter:grayscale(1); }
-.login-brand { display:inline-flex; align-items:center; align-self:flex-start; gap:12px; color:var(--app-text); font-size:17px; font-weight:650; }
+.login-showcase { position:relative; isolation:isolate; overflow:hidden; display:flex; flex-direction:column; justify-content:space-between; gap:24px; min-width:0; padding:clamp(28px,3.4vw,60px); border-radius:22px; background:var(--app-ink); box-shadow:0 30px 60px -30px #0d162699, 0 10px 20px -12px #0d162666; }
+.login-showcase::before { content:''; position:absolute; inset:0; z-index:-2; background:url('../assets/images/container-lock.webp') center 48% / cover; filter:grayscale(1) contrast(1.08); }
+.login-showcase::after { content:''; position:absolute; inset:0; z-index:-1; background:linear-gradient(180deg, #0d1626b3 0, #0d162640 38%, #0d1626e6 100%), linear-gradient(90deg, #0d162680 0, transparent 70%); }
+.login-brand { display:inline-flex; align-items:center; align-self:flex-start; gap:12px; color:#f4f7fc; font-size:17px; font-weight:650; }
 .login-brand img { border-radius:10px; }
-.login-brand small { display:block; margin-top:2px; font-size:11px; font-weight:450; letter-spacing:.08em; color:var(--app-text-muted); }
+.login-brand small { display:block; margin-top:2px; font-size:11px; font-weight:450; letter-spacing:.08em; color:#b9c4d6; }
 .showcase-inner { order:2; }
-.showcase-inner h1 { margin:0; font-size:clamp(34px,3.8vw,62px); line-height:1.18; font-weight:650; letter-spacing:-.055em; color:var(--app-text); }
-.showcase-inner em { color:var(--app-primary-deep); font-style:normal; }
+.showcase-inner h1 { margin:0; font-size:clamp(38px,4.2vw,72px); line-height:1.12; font-weight:720; letter-spacing:-.04em; color:#fff; text-wrap:balance; }
+.showcase-inner em { color:var(--app-ink-accent); font-style:normal; }
 .showcase-inner p { margin-top:16px; font-size:14px; line-height:1.85; color:var(--app-text-secondary); }
 .login-panel { display: flex; flex-direction: column; justify-content: center; align-items: center; position: relative; min-width: 0; padding: 70px 32px; }
-.login-card { width: 100%; max-width: 368px; animation: login-reveal 200ms ease both; }
-.login-card-icon { display: grid; place-items: center; width: 46px; height: 46px; margin-bottom: 20px; background: var(--app-primary-soft); color: var(--app-primary); border-radius: 14px; }
-.login-card h2 { font-size: clamp(28px, 2.4vw, 38px); line-height: 1.35; font-weight: 650; letter-spacing: -.045em; }
+.login-card { width: 100%; max-width: 440px; padding: 40px 40px 36px; box-sizing: border-box; border: 1px solid #e4e9f0; border-radius: 20px; background: #fff; box-shadow: 0 2px 4px -1px #0f172a0d, 0 24px 56px -20px #0f172a33; animation: login-reveal 320ms cubic-bezier(.16,1,.3,1) both; }
+.login-card-icon { display: grid; place-items: center; width: 52px; height: 52px; margin-bottom: 18px; color: #fff; border-radius: 15px; background: linear-gradient(145deg, #2f6df0 0, #1a3f97 100%); box-shadow: inset 0 1px 0 #ffffff40, 0 10px 20px -10px #1d4ed8b3; }
+.login-card h2 { margin-bottom: 24px; font-size: clamp(28px, 2.4vw, 36px); line-height: 1.3; font-weight: 720; letter-spacing: -.03em; }
 .login-card-desc { margin: 9px 0 30px; font-size: 14px; color: var(--app-text-secondary); }
 .login-card .el-alert { margin-bottom: 20px; }
 .login-form :deep(.el-form-item__label) { font-weight: 550; color: var(--app-text); }
 .login-form :deep(.el-input__wrapper) { min-height: 48px; padding-inline: 15px; border-radius: 9px; border: 1px solid var(--app-border-strong); background: white; }
 .login-form :deep(.el-input__wrapper.is-focus) { box-shadow: 0 0 0 1px var(--app-primary) inset, 0 0 0 3px var(--app-primary-glow); }
 .login-form :deep(.el-form-item) { margin-bottom: 23px; }
-.login-options { display:flex; align-items:center; justify-content:space-between; margin:0 0 3px; gap:12px; }
+.login-options { display:flex; align-items:center; justify-content:space-between; margin:0 0 20px; gap:12px; }
 .login-remember-note { margin:0 0 18px; color:var(--app-text-secondary); font-size:12px; line-height:1.8; }
 .login-inline-note { display:flex; align-items:flex-start; gap:7px; margin:0 0 15px; padding:9px 10px; border-radius:7px; color:var(--app-text-secondary); background:var(--app-info-soft); font-size:12px; line-height:1.8; overflow-wrap:anywhere; }
 .login-inline-note > .el-icon { flex:0 0 auto; margin-top:3px; }
@@ -202,8 +201,8 @@ const handleLogin = async () => {
 @keyframes login-reveal { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
 @media (max-width: 800px) {
   .login-page { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto 1fr; padding: 10px; }
-  .login-showcase { padding:16px 20px; background:white; border:0; border-bottom:1px solid var(--app-border); border-radius:0; }
-  .login-showcase::before { display:none; }
+  .login-showcase { padding:16px 20px; border-radius:14px; }
+  .login-card { padding: 28px 22px; }
   .showcase-inner { display: none; }
   .login-panel { padding: 30px 16px 20px; }
   .login-card-desc { margin-bottom: 22px; }

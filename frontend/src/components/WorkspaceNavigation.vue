@@ -1,5 +1,5 @@
 <template>
-  <el-menu ref="menu" :default-active="active" router :collapse="collapsed" :collapse-transition="false" :default-openeds="activeGroup ? [activeGroup] : []" class="nav-menu" @select="$emit('navigate')">
+  <el-menu ref="menu" :default-active="active" router unique-opened :collapse="collapsed" :collapse-transition="false" :default-openeds="activeGroup ? [activeGroup] : []" class="nav-menu" @select="$emit('navigate')">
     <template v-for="group in groups" :key="group.key">
       <el-menu-item v-if="group.items.length === 1" :index="group.items[0].path" :route="actionLocation(group.items[0])" :title="group.items[0].label" :aria-current="active===group.items[0].path ? 'page' : undefined">
         <el-icon aria-hidden="true"><component :is="group.icon" /></el-icon>
