@@ -34,7 +34,7 @@ const sections = [
 
 export const detectionPresentation = {
   workspace: { title: '图片检测', icon: 'Picture', description: '支持单图检测、双模型对比，并可快速跳转图片文件夹检测。' },
-  history: { title: '检测记录', icon: 'DocumentCopy', description: '按工单号或批次号查找检测记录，查看原图、标注和复检结论。' }
+  history: { title: '检测记录', icon: 'DocumentCopy', description: '按任务编号（如 JC-294）查找检测记录，查看原图、标注和复检结论。' }
 }
 
 export function pagePresentation(route) {

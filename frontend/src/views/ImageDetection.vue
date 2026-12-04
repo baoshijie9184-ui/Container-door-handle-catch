@@ -120,7 +120,7 @@
             <router-link :to="{ path: '/inspection/history', query: { ...route.query, completedResults: undefined } }">切换到全部记录</router-link>
           </p>
           <form class="history-query-form" @submit.prevent="onHistorySearch">
-            <label for="history-keyword" class="history-query-keyword"><span class="history-visually-hidden">任务、文件夹、工单或批次</span><el-input id="history-keyword" v-model="historySearchKeyword" clearable placeholder="搜索任务、文件夹、工单或批次编号"><template #prefix><AppIcon name="Search" :size="15" /></template></el-input></label>
+            <label for="history-keyword" class="history-query-keyword"><span class="history-visually-hidden">任务编号或文件夹</span><el-input id="history-keyword" v-model="historySearchKeyword" clearable placeholder="搜索任务编号（如 JC-294）或文件夹"><template #prefix><AppIcon name="Search" :size="15" /></template></el-input></label>
             <div class="history-query-actions">
               <el-button type="primary" native-type="submit" :loading="historyLoading"><AppIcon name="Search" :size="15" />查询</el-button>
               <el-button native-type="button" :aria-expanded="historyMoreFiltersOpen" aria-controls="history-advanced-filters" @click="historyMoreFiltersOpen = !historyMoreFiltersOpen">
