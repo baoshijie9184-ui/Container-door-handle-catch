@@ -47,12 +47,15 @@
 .sp-thread-head button { display: inline-grid; place-items: center; width: 30px; height: 30px; border: 0; border-radius: 8px; background: transparent; color: var(--app-text-secondary, #525b6a); cursor: pointer; }
 .sp-thread-head button:hover:not(:disabled) { background: var(--app-surface-hover, #f0f2f5); }
 .sp-messages { flex: 1; min-height: 160px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 4px 2px 8px; }
-.sp-msg { max-width: 100%; font-size: 14.5px; line-height: 1.7; word-break: break-word; }
+.sp-msg { max-width: 100%; font-size: 14px; line-height: 1.68; word-break: break-word; }
 .sp-msg p { margin: 0; }
 .sp-msg-user { align-self: flex-end; max-width: 88%; padding: 7px 12px; border-radius: 14px; background: var(--app-primary-soft, #eef3ff); white-space: pre-wrap; }
-.sp-msg-assistant .agent-markdown { font-size: 14.5px; }
+.sp-msg-assistant .agent-markdown { font-size: 14px; line-height: 1.68; }
+.sp-msg-assistant .agent-markdown h2 { font-size: 16.5px; }
+.sp-msg-assistant .agent-markdown h3 { font-size: 15px; }
+.sp-msg-assistant .agent-markdown :is(h4, h5, h6) { font-size: 14.5px; }
 .sp-composer { position: relative; flex-shrink: 0; margin-top: 6px; }
-.sp-composer textarea { width: 100%; resize: none; padding: 9px 44px 9px 12px; border: 1px solid var(--app-border, #e2e7ef); border-radius: 12px; background: var(--app-surface, #fff); color: var(--app-text, #181b23); font: inherit; font-size: 14.5px; line-height: 1.55; }
+.sp-composer textarea { width: 100%; resize: none; padding: 8px 42px 8px 12px; border: 1px solid var(--app-border, #e2e7ef); border-radius: 12px; background: var(--app-surface, #fff); color: var(--app-text, #181b23); font: inherit; font-size: 14px; line-height: 1.55; }
 .sp-composer textarea:focus { outline: none; border-color: var(--app-border-focus, #93b4fa); box-shadow: 0 0 0 3px var(--app-primary-glow, #2563eb20); }
 .sp-send { position: absolute; right: 8px; bottom: 9px; display: inline-grid; place-items: center; width: 30px; height: 30px; border: 0; border-radius: 50%; background: var(--app-primary, #2563eb); color: #fff; cursor: pointer; }
 .sp-send:disabled { background: var(--app-border-strong, #cbd0d9); cursor: not-allowed; }
