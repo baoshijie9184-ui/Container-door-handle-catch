@@ -8,7 +8,7 @@ import { createRoot } from 'react-dom/client';
 import { Button, Dropdown, Layout, message,Skeleton } from 'antd';
 import ConfigProvider from '@agentscope-ai/design/lib/components/commonComponents/ConfigProvider';
 import { PlusOutlined } from '@ant-design/icons';
-import { PanelLeft, PanelRight, ArrowDown, ScanLine, ClipboardCheck, ChartNoAxesCombined, Compass, BrainCircuit, ArrowLeft, X, ShieldCheck, Blocks, Plug, RefreshCw, List, Cpu, Ellipsis } from 'lucide-react';
+import { PanelLeft, PanelRight, ArrowDown, ScanLine, ClipboardCheck, ChartNoAxesCombined, Compass, BrainCircuit, ArrowLeft, X, ShieldCheck, Blocks, Plug, RefreshCw, List, Cpu, Ellipsis, Bot, MessagesSquare, ListChecks } from 'lucide-react';
 import { Bubble } from '@agentscope-ai/chat';
 import '../../frontend/src/assets/design-tokens.css';
 import '../../frontend/src/assets/status-badge.css';
@@ -30,6 +30,11 @@ import {ComposerToolbar} from './ComposerToolbar';
 import {ChatFileReferences} from './ChatFileReferences';
 import {splitFileReferences} from '../../frontend/src/utils/chatFileReferences';
 import { AgentWorkbenchPanel } from './AgentWorkbenchPanel';
+import { useWorkbench } from './useWorkbench';
+import { SubAgentsPanel } from './SubAgentsPanel';
+import { SideChatPanel } from './SideChatPanel';
+import { subAgentGroups } from './sidePanel';
+import './side-panel.css';
 import { AgentActionList } from './AgentActionList';
 import { skillInstallNavigation } from '../../frontend/src/utils/skillInstallNavigation';
 import { SessionHistory } from './SessionHistory';
@@ -76,10 +81,12 @@ function App() {
   const [sidebarOpen, setSidebarOpen] = useState(window.innerWidth > 900);
   const [infoOpen, setInfoOpen] = useState(false);
   const [showModels,setShowModels]=useState(false);
+  const [panelTab,setPanelTab]=useState('agents');
   const attentionPhase=controlState.run?.phase;
   useEffect(()=>{
     if(['WAITING_PLAN','WAITING_INPUT','AWAITING_RECOVERY'].includes(attentionPhase)){
       setShowModels(false);
+      setPanelTab('tasks');
       setInfoOpen(true);
     }
   },[attentionPhase]);
@@ -200,8 +207,10 @@ function App() {
   const [reportedToolReview,setReportedToolReview]=useState(null);
   const pendingToolReview=reportedToolReview?.sessionId===threadId?reportedToolReview.id:'';
   useEffect(()=>{
-    if(pendingToolReview){setShowModels(false);setInfoOpen(true);}
+    if(pendingToolReview){setShowModels(false);setPanelTab('tasks');setInfoOpen(true);}
   },[pendingToolReview]);
+  const workbench=useWorkbench(new URL(API,window.location.href).origin,threadId);
+  const subAgents=subAgentGroups(workbench.state.sessionId===threadId?workbench.state.items:[]);
   useReadableMessageRegions(transcriptRef,threadId);
   useEffect(()=>{
     const viewport=transcriptRef.current;
@@ -393,7 +402,7 @@ function App() {
           <div className="chat-view-tabs" role="tablist" aria-label="会话视图"><button type="button" role="tab" aria-selected={chatView==='chat'} className={chatView==='chat'?'active':''} onClick={()=>setChatView('chat')}>对话</button><button type="button" role="tab" aria-selected={chatView==='trace'} className={chatView==='trace'?'active':''} disabled={!threadId} onClick={()=>setChatView('trace')}>轨迹</button></div>
           <div className="conversation-heading"><h1>{activeSession?.title||'智能对话助手'}</h1><span className="composer-a11y-only">{catalog?.role === 'SUPERVISOR' ? '主管工作助手' : catalog ? '员工工作助手' : '检测与复检工作助手'}</span></div>
           {window.self === window.top && <BeijingClock />}
-          <Button ref={infoToggleRef} className="info-toggle" type="text" aria-label="任务面板" title="任务面板" aria-expanded={infoOpen&&!showModels} aria-controls="agent-info" icon={<PanelRight size={17} aria-hidden="true"/>} onClick={showWorkbench}><span className="agent-toolbar-label">任务面板</span></Button>
+          <Button ref={infoToggleRef} className="info-toggle" type="text" aria-label="侧栏：子智能体、侧边聊天与任务" title="侧栏：子智能体、侧边聊天与任务" aria-expanded={infoOpen&&!showModels} aria-controls="agent-info" icon={<PanelRight size={17} aria-hidden="true"/>} onClick={showWorkbench}><span className="agent-toolbar-label">侧栏</span>{subAgents.active.length>0&&<span className="sp-toggle-count" aria-label={subAgents.active.length+' 个子智能体进行中'}>{subAgents.active.length}</span>}</Button>
           <Dropdown autoFocus trigger={['click']} menu={{items:moreActions,onClick:selectMoreAction}}>
             <Button className="agent-more-toggle" type="text" aria-label="更多对话操作" title="更多对话操作" icon={<Ellipsis size={19} aria-hidden="true"/>} />
           </Dropdown>
@@ -418,7 +427,7 @@ function App() {
           {(catalogError || catalogAuthRequired || modelAuthRequired) && <p className="agent-service-error agent-service-gate" role="alert">{catalogError || modelCatalogError || '正在核对目录访问权限'}<button type="button" disabled={catalogLoading || modelCatalogLoading} onClick={refreshServiceCatalogs}><RefreshCw size={13} aria-hidden="true"/>重新读取目录</button>{(catalogAuthRequired || modelAuthRequired) && <a href={LOGIN}>前往登录</a>}</p>}
           <ConversationControls ref={controlsRef} sessionId={threadId} base={CONVERSATION_CONTROLS} onSnapshot={setControlState} onRefresh={refreshControlHistory}/>
           {pendingToolReview&&(!infoOpen||showModels)&&<div className="composer-guidance" role="status">
-            <button type="button" onClick={()=>{setShowModels(false);setInfoOpen(true)}}>查看待审查的工具调用</button>
+            <button type="button" onClick={()=>{setShowModels(false);setPanelTab('tasks');setInfoOpen(true)}}>查看待审查的工具调用</button>
           </div>}
           <div className="composer-area" hidden={chatView==='trace'&&!!threadId}><div className="resource-input" title="Enter 发送 · Shift + Enter 换行 · / 选择技能"><AgentMessageInput senderRef={senderRef} catalog={commandCatalog} draft={draft} loading={loading}
             disabled={!catalog||!threadId||sessionLoading||catalogAuthRequired||modelAuthRequired}
@@ -428,11 +437,20 @@ function App() {
       <aside ref={infoPanelRef} id="agent-info" className="agent-info" aria-labelledby="agent-info-heading" hidden={!infoOpen}>
         <header className="info-heading">
           {showModels&&<Button type="text" aria-label="返回任务面板" title="返回任务面板" icon={<ArrowLeft size={17} aria-hidden="true"/>} onClick={()=>setShowModels(false)}/>}
-          <strong id="agent-info-heading">{showModels?'模型与能力':'任务面板'}</strong>
+          {showModels?<strong id="agent-info-heading">模型与能力</strong>:<div className="sp-tabs" role="tablist" aria-labelledby="agent-info-heading">
+            <strong id="agent-info-heading" className="composer-a11y-only">侧栏</strong>
+            {[['agents','子智能体',Bot],['chats','侧边聊天',MessagesSquare],['tasks','任务',ListChecks]].map(([key,label,Icon])=><button key={key} type="button" role="tab" id={'sp-tab-'+key} aria-selected={panelTab===key} aria-controls={'sp-panel-'+key} className={panelTab===key?'active':''} onClick={()=>setPanelTab(key)}><Icon size={15} aria-hidden="true"/>{label}{key==='agents'&&subAgents.active.length>0&&<span className="sp-tab-count">{subAgents.active.length}</span>}</button>)}
+          </div>}
           <Button ref={closeInfoRef} type="text" aria-label="关闭侧栏" title="关闭侧栏" icon={<X size={17} aria-hidden="true"/>} onClick={closeWorkbench}/>
         </header>
-        <div className="agent-info-body" hidden={showModels}>
-          <AgentWorkbenchPanel sessionId={threadId} base={new URL(API,window.location.href).origin} messages={items} attentionPhase={attentionPhase} onPendingReview={setReportedToolReview} onFork={loadSession}/>
+        <div id="sp-panel-agents" role="tabpanel" aria-labelledby="sp-tab-agents" className="agent-info-body" hidden={showModels||panelTab!=='agents'}>
+          <SubAgentsPanel state={workbench.state} sessionId={threadId} base={new URL(API,window.location.href).origin} onTasks={()=>setPanelTab('tasks')} onRefresh={()=>workbench.client.poll()}/>
+        </div>
+        <div id="sp-panel-chats" role="tabpanel" aria-labelledby="sp-tab-chats" className="agent-info-body" hidden={showModels||panelTab!=='chats'}>
+          <SideChatPanel sessionId={threadId} sessions={sessions} messages={items} workbench={workbench} sessionsBase={SESSIONS} api={API} agentId={catalog?.mainAgent} mainBusy={loading} onOpenMain={selectHistorySession} onChanged={()=>loadSession(threadId)}/>
+        </div>
+        <div id="sp-panel-tasks" role="tabpanel" aria-labelledby="sp-tab-tasks" className="agent-info-body" hidden={showModels||panelTab!=='tasks'}>
+          <AgentWorkbenchPanel sessionId={threadId} base={new URL(API,window.location.href).origin} client={workbench.client} state={workbench.state} messages={items} attentionPhase={attentionPhase} onPendingReview={setReportedToolReview} onFork={loadSession}/>
         </div>
         {showModels&&<div className="agent-info-body">
           <AgentModelOverview catalog={catalog} modelCatalog={modelCatalog} catalogLoading={catalogLoading} modelLoading={modelCatalogLoading} catalogError={catalogError} modelError={modelCatalogError} authRequired={catalogAuthRequired || modelAuthRequired} onRefresh={refreshServiceCatalogs} loginHref={LOGIN} traceHref={traceHref} actionsHref={ACTIONS} reportsHref={REPORTS} modelQuotasHref={MODEL_QUOTAS}/>

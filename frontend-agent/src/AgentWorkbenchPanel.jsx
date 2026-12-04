@@ -1,7 +1,7 @@
-import React,{useEffect,useMemo,useRef,useState} from 'react';
+import React,{useEffect,useRef,useState} from 'react';
 import {Modal,Dropdown} from 'antd';
 import {useReducedMotion} from './useReducedMotion';
-import {AgentWorkbenchClient,availableWorkbenchTabs,workbenchStatus,workbenchRows,workbenchTaskGroups,tokenDisplay,recoveryInput,workbenchManagementPath} from '../../frontend/src/utils/agentWorkbench';
+import {availableWorkbenchTabs,workbenchStatus,workbenchRows,workbenchTaskGroups,tokenDisplay,recoveryInput,workbenchManagementPath} from '../../frontend/src/utils/agentWorkbench';
 import '../../frontend/src/assets/agent-workbench.css';
 import StatusBadge from './StatusBadge';
 import AgentUsageSummary from './AgentUsageSummary';
@@ -24,10 +24,10 @@ const activeExecutionStates=new Set(['RUNNING','QUEUED','READY','WAITING_PLAN','
 
 function WorkbenchIcon({name,size=18,className}){const Icon=workbenchIcons[name]||FileText;return <Icon size={size} className={className} aria-hidden="true"/>}
 
-export function AgentWorkbenchPanel({sessionId,base='',messages=[],attentionPhase,onFork,onPendingReview}){
+export function AgentWorkbenchPanel({sessionId,base='',client,state,messages=[],attentionPhase,onFork,onPendingReview}){
  const reducedMotion=useReducedMotion();
- const [state,setState]=useState({enabled:false,items:[],files:[],capabilities:{}}),[tab,setTab]=useState('TASK'),[busy,setBusy]=useState(false),[error,setError]=useState(''),[drafts,setDrafts]=useState({});
- const client=useMemo(()=>new AgentWorkbenchClient({base,onState:setState}),[base]);const operationVersion=useRef(0),operationBusy=useRef(false);
+ const [tab,setTab]=useState('TASK'),[busy,setBusy]=useState(false),[error,setError]=useState(''),[drafts,setDrafts]=useState({});
+ const operationVersion=useRef(0),operationBusy=useRef(false);
  const [recoveryChoices,setRecoveryChoices]=useState({});
  const recoveryChoicesRef=useRef({});
  function updateRecoveryChoice(id,value){recoveryChoicesRef.current={...recoveryChoicesRef.current,[id]:value};setRecoveryChoices(recoveryChoicesRef.current)}
@@ -39,7 +39,7 @@ export function AgentWorkbenchPanel({sessionId,base='',messages=[],attentionPhas
   setTab(view);
  }
  useEffect(()=>{const pending=workbenchViewFocus.current;if(!pending)return;workbenchViewFocus.current=null;if(tab===pending.view && pending.sessionId===sessionId && pending.generation===client.generation)workbenchTabs.current?.querySelector('[aria-pressed="true"]')?.focus({preventScroll:true})},[tab,sessionId,client]);
- useEffect(()=>{operationVersion.current++;operationBusy.current=false;setBusy(false);setError('');setDrafts({});recoveryChoicesRef.current={};setRecoveryChoices({});setTab('TASK');client.open(sessionId);return()=>{operationVersion.current++;operationBusy.current=false;client.close()}},[client,sessionId]);
+ useEffect(()=>{operationVersion.current++;operationBusy.current=false;setBusy(false);setError('');setDrafts({});recoveryChoicesRef.current={};setRecoveryChoices({});setTab('TASK');return()=>{operationVersion.current++;operationBusy.current=false}},[client,sessionId]);
  useEffect(()=>{if(['WAITING_PLAN','WAITING_INPUT','AWAITING_RECOVERY'].includes(attentionPhase))setTab('TASK')},[attentionPhase]);
  const pendingReview=state.sessionId===sessionId?pendingWorkbenchToolReview(state.items):'';
  useEffect(()=>{

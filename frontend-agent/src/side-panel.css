@@ -1,0 +1,55 @@
+/* 右侧栏：子智能体、侧边聊天与任务三个视图 */
+.sp-tabs { flex: 1; min-width: 0; display: flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--app-surface-muted, #f6f7f9); }
+.sp-tabs button { flex: 1; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 5px; height: 32px; padding: 0 8px; border: 0; border-radius: 8px; background: transparent; color: var(--app-text-secondary, #525b6a); font-size: 14px; cursor: pointer; white-space: nowrap; }
+.sp-tabs button:hover { color: var(--app-text, #181b23); }
+.sp-tabs button.active { background: var(--app-surface, #fff); color: var(--app-text, #181b23); font-weight: 600; box-shadow: 0 1px 3px #1018281a; }
+.sp-tabs button:focus-visible, .sp-agent-row:focus-visible, .sp-chat-row:focus-visible { outline: 2px solid var(--app-border-focus, #93b4fa); outline-offset: 1px; }
+.sp-tab-count, .sp-toggle-count { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--app-primary, #2563eb); color: #fff; font-size: 11.5px; font-weight: 600; line-height: 1; }
+.sp-toggle-count { margin-left: 4px; }
+
+.sp-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--app-text-muted, #687080); font-size: 13.5px; margin: 4px 0 6px; }
+.sp-toolbar button { display: inline-grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: 7px; background: transparent; color: inherit; cursor: pointer; }
+.sp-toolbar button:hover { background: var(--app-surface-hover, #f0f2f5); }
+.sp-group { margin: 18px 0 6px; color: var(--app-text-muted, #687080); font-size: 13.5px; font-weight: 500; }
+.sp-list { list-style: none; margin: 0; padding: 0; }
+.sp-muted { margin: 6px 0; color: var(--app-text-muted, #687080); font-size: 14px; }
+.sp-empty { margin: 24px 4px; color: var(--app-text-muted, #687080); font-size: 14.5px; }
+.sp-error { margin: 8px 0; color: var(--app-danger, #dc2626); font-size: 14px; }
+.sp-note { margin: 4px 0 10px; color: var(--app-text-muted, #687080); font-size: 13.5px; line-height: 1.6; }
+
+.sp-agent-row, .sp-chat-row { width: 100%; display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 6px 8px; border: 0; border-radius: 9px; background: transparent; color: var(--app-text, #181b23); font-size: 14.5px; text-align: left; cursor: pointer; }
+.sp-agent-row:hover, .sp-chat-row:hover, .sp-agent.is-open > .sp-agent-row { background: var(--app-surface-hover, #f0f2f5); }
+.sp-agent-row svg, .sp-chat-row svg { flex-shrink: 0; color: var(--app-text-muted, #687080); }
+.sp-agent-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sp-time { flex-shrink: 0; color: var(--app-text-muted, #687080); font-size: 13px; }
+.sp-avatar { flex-shrink: 0; display: inline-grid; place-items: center; border-radius: 8px; }
+.sp-avatar svg { color: inherit !important; }
+.sp-agent-row .status-badge { flex-shrink: 0; }
+.sp-agent-detail { margin: 2px 0 10px 44px; padding: 10px 12px; border: 1px solid var(--app-border, #e2e7ef); border-radius: 10px; background: var(--app-surface, #fff); font-size: 14px; }
+.sp-agent-detail p { margin: 0 0 6px; }
+.sp-agent-detail p > span { display: inline-block; min-width: 64px; color: var(--app-text-muted, #687080); }
+.sp-agent-detail pre { max-height: 240px; margin: 4px 0 8px; padding: 8px 10px; overflow: auto; border-radius: 8px; background: var(--app-surface-muted, #f6f7f9); font: 13px/1.6 inherit; white-space: pre-wrap; word-break: break-word; }
+.sp-agent-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.sp-agent-actions button, .sp-more, .sp-new-chat { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border: 1px solid var(--app-border, #e2e7ef); border-radius: 8px; background: var(--app-surface, #fff); color: var(--app-text, #181b23); font-size: 13.5px; cursor: pointer; }
+.sp-agent-actions button:hover, .sp-more:hover, .sp-new-chat:not(:disabled):hover { border-color: var(--app-border-strong, #cbd0d9); background: var(--app-surface-hover, #f0f2f5); }
+.sp-agent-actions a { font-size: 13.5px; }
+.sp-more { margin: 8px 0 0 8px; border-color: transparent; background: transparent; color: var(--app-text-muted, #687080); }
+.sp-new-chat { width: 100%; justify-content: center; height: 36px; border-style: dashed; }
+.sp-new-chat:disabled { cursor: not-allowed; opacity: .6; }
+
+.sp-thread { display: flex; flex-direction: column; height: 100%; min-height: 360px; }
+.sp-thread-head { display: flex; align-items: center; gap: 6px; margin: 2px 0 4px; }
+.sp-thread-head strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
+.sp-thread-head button { display: inline-grid; place-items: center; width: 30px; height: 30px; border: 0; border-radius: 8px; background: transparent; color: var(--app-text-secondary, #525b6a); cursor: pointer; }
+.sp-thread-head button:hover:not(:disabled) { background: var(--app-surface-hover, #f0f2f5); }
+.sp-messages { flex: 1; min-height: 160px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 4px 2px 8px; }
+.sp-msg { max-width: 100%; font-size: 14.5px; line-height: 1.7; word-break: break-word; }
+.sp-msg p { margin: 0; }
+.sp-msg-user { align-self: flex-end; max-width: 88%; padding: 7px 12px; border-radius: 14px; background: var(--app-primary-soft, #eef3ff); white-space: pre-wrap; }
+.sp-msg-assistant .agent-markdown { font-size: 14.5px; }
+.sp-composer { position: relative; flex-shrink: 0; margin-top: 6px; }
+.sp-composer textarea { width: 100%; resize: none; padding: 9px 44px 9px 12px; border: 1px solid var(--app-border, #e2e7ef); border-radius: 12px; background: var(--app-surface, #fff); color: var(--app-text, #181b23); font: inherit; font-size: 14.5px; line-height: 1.55; }
+.sp-composer textarea:focus { outline: none; border-color: var(--app-border-focus, #93b4fa); box-shadow: 0 0 0 3px var(--app-primary-glow, #2563eb20); }
+.sp-send { position: absolute; right: 8px; bottom: 9px; display: inline-grid; place-items: center; width: 30px; height: 30px; border: 0; border-radius: 50%; background: var(--app-primary, #2563eb); color: #fff; cursor: pointer; }
+.sp-send:disabled { background: var(--app-border-strong, #cbd0d9); cursor: not-allowed; }
+@media (prefers-reduced-motion: reduce) { .sp-tabs button, .sp-agent-row, .sp-chat-row { transition: none; } }
