@@ -10,9 +10,9 @@
       <p v-else class="recent-execution-note">本快照未保存事件明细，不能据此判断工具是否执行。</p>
       <details class="recent-execution-identifiers"><summary>运行标识与框架</summary><dl><div><dt>运行编号</dt><dd>{{ trace.runId || '未记录' }}</dd></div><div><dt>记录框架</dt><dd>{{ trace.framework || '未记录' }}</dd></div></dl></details>
     </template>
-    <div v-else class="recent-execution-empty"><AppIcon :name="loading ? 'Connection' : 'Operation'" :size="25" /><strong>{{ loading ? '正在读取会话记录' : loaded ? '本次未读到已保存的执行' : '执行记录尚未读取' }}</strong><p>{{ loading ? '读取完成后显示状态与事件' : '可重新读取或打开执行追溯；没有快照不代表业务从未发生。' }}</p></div>
-    <p class="recent-execution-note">{{ visibleEvents.length ? '展示最近 8 个有效事件，' : '' }}事件记录与业务操作回执分别核对，完整日志和来源请打开执行追溯。</p>
-    <router-link class="recent-execution-link" :to="traceRoute" @click="$emit('navigate')">打开执行追溯<AppIcon name="ArrowRight" :size="15" /></router-link>
+    <div v-else class="recent-execution-empty"><AppIcon :name="loading ? 'Connection' : 'Operation'" :size="25" /><strong>{{ loading ? '正在读取会话记录' : loaded ? '本次未读到已保存的执行' : '执行记录尚未读取' }}</strong><p>{{ loading ? '读取完成后显示状态与事件' : '可重新读取或打开执行记录；没有快照不代表业务从未发生。' }}</p></div>
+    <p class="recent-execution-note">{{ visibleEvents.length ? '展示最近 8 个有效事件，' : '' }}事件记录与业务操作回执分别核对，完整日志和来源请打开执行记录。</p>
+    <router-link class="recent-execution-link" :to="traceRoute" @click="$emit('navigate')">打开执行记录<AppIcon name="ArrowRight" :size="15" /></router-link>
   </section>
 </template>
 

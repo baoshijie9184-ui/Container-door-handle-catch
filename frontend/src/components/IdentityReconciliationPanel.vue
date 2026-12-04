@@ -3,7 +3,7 @@
     <header class="reconciliation-header">
       <div class="panel-heading">
         <span class="panel-icon"><el-icon aria-hidden="true"><DocumentChecked /></el-icon></span>
-        <div><h3 :id="`${panelId}-title`">历史身份核对摘要</h3><p>对照任务关联与来源快照，追溯迁移前后的差异</p></div>
+        <div><h3 :id="`${panelId}-title`">历史身份核对摘要</h3><p>对照任务关联与来源快照，核对迁移前后的差异</p></div>
       </div>
       <el-button type="primary" :loading="creating" :disabled="!canCreate" @click="create">生成核对摘要</el-button>
     </header>

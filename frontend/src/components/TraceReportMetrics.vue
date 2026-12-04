@@ -1,6 +1,6 @@
 <template>
   <section class="trace-metric-summary" aria-label="关联任务统计">
-    <p class="trace-scope-note"><AppIcon name="Lock" :size="15" />只统计当前账号可访问的关联任务；追溯摘要不代表检测报告已审批。</p>
+    <p class="trace-scope-note"><AppIcon name="Lock" :size="15" />只统计当前账号可访问的关联任务；统计摘要不代表检测报告已审批。</p>
     <dl class="trace-metric-grid">
       <div v-for="metric in metrics" :key="metric.label" :data-tone="metric.tone || 'primary'">
         <dt><AppIcon :name="metric.icon" :size="16" />{{ metric.label }}</dt>

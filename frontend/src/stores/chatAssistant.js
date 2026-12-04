@@ -345,7 +345,7 @@ export const useChatAssistantStore = defineStore('chatAssistant', () => {
         const validTrace = data?.sessionId === sid && ['runId','status','updatedAt','framework'].every(key => data[key] == null || typeof data[key] === 'string') && Array.isArray(data.events) && data.events.every(event => event && typeof event.type === 'string' && event.type.trim())
         if (body?.code === 200 && validTrace) {
           executionTrace.value = data; diagnosticsLoaded.value.trace = true
-          if (data.status === 'UNAVAILABLE') diagnosticsErrors.value.trace = '已保存的会话轨迹暂不可解析，请打开执行追溯核对'
+          if (data.status === 'UNAVAILABLE') diagnosticsErrors.value.trace = '已保存的会话轨迹暂不可解析，请打开执行记录核对'
         } else diagnosticsErrors.value.trace = '会话轨迹未完整读取，请重新核对'
       } else {
         diagnosticsErrors.value.trace = traceResult.reason?.response?.data?.message || '会话轨迹暂不可读取，请重试'

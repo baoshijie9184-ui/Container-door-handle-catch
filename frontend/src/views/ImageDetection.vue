@@ -315,7 +315,7 @@
       </template>
     </el-dialog>
 
-    <el-dialog v-model="traceDialogVisible" class="task-trace-dialog" :title="browsingImages ? '浏览任务图片' : '任务追溯详情'" @opened="imageBrowser?.focusNavigation()" width="min(1100px, 96vw)" append-to-body>
+    <el-dialog v-model="traceDialogVisible" class="task-trace-dialog" :title="browsingImages ? '浏览任务图片' : '任务详情'" @opened="imageBrowser?.focusNavigation()" width="min(1100px, 96vw)" append-to-body>
       <template v-if="browsingImages">
         <CollectionEmptyState v-if="!traceDetail" :loading="traceLoading" :error="traceError" empty-title="尚未读取图片清单" @retry="refreshTrace" />
         <template v-else-if="traceDialogVisible">
@@ -711,7 +711,7 @@ const readTrace = async (taskId) => {
       }
     } else {
       if ([401, 403, 404].includes(response.data?.code)) traceDetail.value = null
-      traceError.value = response.data?.code === 200 ? '任务详情返回内容不完整或编号不匹配，请重新读取' : response.data?.message || '获取追溯详情失败'
+      traceError.value = response.data?.code === 200 ? '任务详情返回内容不完整或编号不匹配，请重新读取' : response.data?.message || '获取任务详情失败'
     }
   } catch (failure) {
     if (generation !== traceGeneration || controller.signal.aborted) return

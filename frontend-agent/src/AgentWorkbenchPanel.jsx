@@ -115,7 +115,7 @@ export function AgentWorkbenchPanel({sessionId,base='',client,state,messages=[],
   {activeHistory&&<h3 className="wb-view-title">{workbenchHistoryLabels[tab]}</h3>}
   {!!state.notifications?.length&&<ul className="wb-notifications" aria-live="polite" aria-label="工作台状态变化">{state.notifications.map(item=><li key={item.id}>{item.text}</li>)}</ul>}
   {(error||state.error)&&<p role="alert" className="wb-error">{error||state.error}</p>}
-  {tab==='RECOVERY'&&<p className="wb-note">仅能恢复已保存检查点的任务；未保存检查点的历史任务只能追溯，无法续跑。</p>}
+  {tab==='RECOVERY'&&<p className="wb-note">仅能恢复已保存检查点的任务；未保存检查点的历史任务只能查看记录，无法续跑。</p>}
   {tab==='FORK'?<AgentForkPanel key={sessionId} sessionId={sessionId} messages={messages} lineage={state.lineage} known={state.loaded} loading={state.loading} readError={state.error} busy={busy} onSource={onSource||onFork} onFork={async id=>{const result=await run(()=>client.fork(id));if(result)onFork?.(result.sessionId)}}/>:<>
    {rows.map(renderRecord)}
    {tab==='TASK'&&groups.history.length>0&&<details key={sessionId} className="wb-history">

@@ -1,7 +1,7 @@
 <template>
-  <section v-if="!accountChanged" class="trace-workspace" :class="{ 'has-inspector': selectedEvent, 'history-open': historyOpen }" aria-label="Agent 执行追溯">
+  <section v-if="!accountChanged" class="trace-workspace" :class="{ 'has-inspector': selectedEvent, 'history-open': historyOpen }" aria-label="Agent 执行记录">
     <header class="trace-page-header">
-      <div class="trace-page-title"><span class="trace-brand"><el-icon><Connection /></el-icon></span><div><h2>Agent 执行追溯</h2></div></div>
+      <div class="trace-page-title"><span class="trace-brand"><el-icon><Connection /></el-icon></span><div><h2>Agent 执行记录</h2></div></div>
       <div class="trace-page-actions">
         <el-button :loading="refreshing" aria-label="刷新运行记录" title="刷新运行记录" @click="refresh"><el-icon><Refresh /></el-icon><span>刷新记录</span></el-button>
         <el-button :disabled="!canExport" aria-label="导出当前运行轨迹" title="导出当前运行轨迹" @click="exportTrace"><el-icon><Download /></el-icon><span>导出轨迹</span></el-button>
@@ -51,7 +51,7 @@
           <p class="trace-note">用量仅来自当前已加载的模型完成事件，任一完成事件缺少对应值时该项合计显示未知；未记录的候选消耗及供应商内部重试不计入，不能作为账单。</p>
           <p class="trace-note">{{ traceTime(journalEnabled ? state.selectedRun?.startedAt : store.executionTrace?.updatedAt) }}<template v-if="state.selectedRun?.endedAt"> → {{ traceTime(state.selectedRun.endedAt) }}</template><span v-if="summary.denied"> · {{ formatCount(summary.denied) }} 次角色核验拒绝</span></p>
         </div>
-        <div class="trace-view-tabs" role="group" aria-label="追溯视图">
+        <div class="trace-view-tabs" role="group" aria-label="执行视图">
           <button v-for="tab in tabs" :key="tab.value" type="button" :aria-pressed="activeTab===tab.value" :class="{ active: activeTab===tab.value }" @click="activeTab=tab.value"><el-icon><component :is="tab.icon" /></el-icon>{{ tab.label }}</button>
         </div>
         <div class="trace-scroll-area">
@@ -130,7 +130,7 @@
       </aside>
     </Transition>
   </section>
-  <section v-else ref="accountNotice" class="trace-account-change" tabindex="-1" role="status" aria-label="账号变化后重新读取追溯"><AppIcon name="Lock" :size="28" /><h2>请重新读取本人执行记录</h2><p>当前账号、角色或登录状态已变化，旧追溯内容已隐藏。重新进入后会按当前账号核对访问权限。</p><el-button type="primary" @click="reloadTrace">重新读取页面</el-button></section>
+  <section v-else ref="accountNotice" class="trace-account-change" tabindex="-1" role="status" aria-label="账号变化后重新读取记录"><AppIcon name="Lock" :size="28" /><h2>请重新读取本人执行记录</h2><p>当前账号、角色或登录状态已变化，旧记录内容已隐藏。重新进入后会按当前账号核对访问权限。</p><el-button type="primary" @click="reloadTrace">重新读取页面</el-button></section>
 </template>
 
 <script setup>
@@ -287,7 +287,7 @@ onMounted(async () => {
       if (id) await selectRun(id)
     }
     else if (typeof route.query.runId==='string') pageError.value=journalKnown.value?'持久运行日志未启用，无法读取指定运行':'日志能力尚未核对，暂不能读取指定运行，请刷新核对'
-  } catch { if (mounted) pageError.value='追溯页面初始化失败，请重新进入页面' }
+  } catch { if (mounted) pageError.value='执行记录页面初始化失败，请重新进入页面' }
   finally { if (mounted) initializing.value=false }
   if (!mounted || accountChanged.value) return
   pollTimer=setInterval(() => { if (!document.hidden && journalEnabled.value && state.selectedRun?.status==='RUNNING') reader.refresh() },5000)

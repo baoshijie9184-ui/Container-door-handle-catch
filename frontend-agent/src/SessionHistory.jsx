@@ -69,7 +69,7 @@ export function SessionHistory({ sessions, selectedId, disabled, currentTaskActi
             { key: 'rename', label: '重命名', icon: <Pencil size={14}/> },
             { key: 'pin', label: session.pinned ? '取消置顶' : '置顶', icon: <Pin size={14}/> },
             { type: 'divider' },
-            { key: 'trace', label: <a href={traceBase + '?sessionId=' + encodeURIComponent(session.sessionId)}>查看执行追溯</a>, icon: <ChartNoAxesCombined size={14}/> },
+            { key: 'trace', label: <a href={traceBase + '?sessionId=' + encodeURIComponent(session.sessionId)}>查看执行记录</a>, icon: <ChartNoAxesCombined size={14}/> },
             { key: 'manage', label: <a href={businessBase + '#/agent/chat?sessionId=' + encodeURIComponent(session.sessionId)}>在主站管理会话</a>, icon: <ArrowUpRight size={14}/> },
           ], onClick: ({ key }) => { if (key === 'rename') openRename(session); if (key === 'pin') save(session, 'pin', { pinned: !session.pinned }); } }} disabled={disabled || saving}>
             <button className="session-more" type="button" aria-label={'会话操作：' + (session.title || '新对话')} title="会话操作" disabled={disabled || saving}><Ellipsis size={16} aria-hidden="true"/></button>

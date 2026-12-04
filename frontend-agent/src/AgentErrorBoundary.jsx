@@ -26,11 +26,11 @@ export class AgentErrorBoundary extends React.Component {
         <p>页面遇到显示异常。此提示不能确认后台任务是否结束，也不代表操作已取消。</p>
         <section className="agent-error-guidance" aria-label="继续操作前请核对">
           <h2>先核对，再继续</h2>
-          <ul><li>已提交的任务和确认操作，请从执行追溯或业务页面检查结果，避免重复提交。</li><li>服务端已保存的会话可在界面恢复后重新读取；当前未保存的输入和附件选择可能丢失。</li></ul>
+          <ul><li>已提交的任务和确认操作，请从执行记录或业务页面检查结果，避免重复提交。</li><li>服务端已保存的会话可在界面恢复后重新读取；当前未保存的输入和附件选择可能丢失。</li></ul>
         </section>
         <nav className="agent-error-actions" aria-label="异常恢复操作">
           <button ref={this.reloadToggle} type="button" aria-expanded={this.state.confirmReload} aria-controls="agent-reload-confirm" onClick={()=>this.setState({confirmReload:!this.state.confirmReload})}><RefreshCw size={16} aria-hidden="true"/>重新加载界面</button>
-          <a href={this.props.traceHref}><ChartNoAxesCombined size={16} aria-hidden="true"/>查看执行追溯</a>
+          <a href={this.props.traceHref}><ChartNoAxesCombined size={16} aria-hidden="true"/>查看执行记录</a>
           <a href={this.props.businessHref}><ArrowLeft size={16} aria-hidden="true"/>返回系统首页</a>
         </nav>
         <section id="agent-reload-confirm" hidden={!this.state.confirmReload} className="agent-reload-confirm" aria-label="确认重新加载界面">

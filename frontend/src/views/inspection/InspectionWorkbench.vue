@@ -211,7 +211,7 @@
                     type="primary"
                     @click.stop="openTraceDialog(task.taskId)"
                   >
-                    追溯详情
+                    任务详情
                   </el-button>
                   <el-button
                     v-if="task.stage === 'completed' || task.stage === 'failed'"
@@ -557,7 +557,7 @@
       </template>
     </el-dialog>
 
-    <el-dialog v-model="traceDialogVisible" title="任务追溯详情" width="860px">
+    <el-dialog v-model="traceDialogVisible" title="任务详情" width="860px">
       <div v-loading="traceLoading" class="trace-dialog-body">
         <template v-if="traceDetail">
           <el-descriptions bordered :column="2" size="small" class="trace-section">
@@ -638,7 +638,7 @@
           </div>
 
           <div class="trace-section">
-            <h4>追溯时间线</h4>
+            <h4>流程时间线</h4>
             <el-timeline>
               <el-timeline-item
                 v-for="event in traceDetail.timeline || []"
@@ -919,7 +919,7 @@ const downloadTaskQualityReport = async (taskId) => {
 
 const downloadBatchTraceReport = () => {
   if (!batchTraceReport.value) {
-    ElMessage.warning('请先生成批次追溯报告')
+    ElMessage.warning('请先生成批次汇总报告')
     return
   }
   const batchNo = batchTraceReport.value.batchNo || batchTraceNo.value
@@ -928,12 +928,12 @@ const downloadBatchTraceReport = () => {
     exportedAt: new Date().toISOString(),
     exportedBy: EXPORT_SOURCE
   }, `batch-trace-${safeFilePart(batchNo)}-${reportTimestamp()}.json`)
-  ElMessage.success('批次追溯报告已导出')
+  ElMessage.success('批次汇总报告已导出')
 }
 
 const downloadWorkOrderTraceReport = () => {
   if (!workOrderTraceReport.value) {
-    ElMessage.warning('请先生成工单追溯报告')
+    ElMessage.warning('请先生成工单汇总报告')
     return
   }
   const workOrderNo = workOrderTraceReport.value.workOrderNo || workOrderTraceNo.value
@@ -942,7 +942,7 @@ const downloadWorkOrderTraceReport = () => {
     exportedAt: new Date().toISOString(),
     exportedBy: EXPORT_SOURCE
   }, `work-order-trace-${safeFilePart(workOrderNo)}-${reportTimestamp()}.json`)
-  ElMessage.success('工单追溯报告已导出')
+  ElMessage.success('工单汇总报告已导出')
 }
 
 // 搜索
@@ -1553,11 +1553,11 @@ const openTraceDialog = async (taskId) => {
     if (response.data?.code === 200) {
       traceDetail.value = response.data.data
     } else {
-      ElMessage.error(response.data?.message || '获取追溯详情失败')
+      ElMessage.error(response.data?.message || '获取任务详情失败')
     }
   } catch (error) {
-    console.error('获取追溯详情失败:', error)
-    ElMessage.error(error.response?.data?.message || '获取追溯详情失败')
+    console.error('获取任务详情失败:', error)
+    ElMessage.error(error.response?.data?.message || '获取任务详情失败')
   } finally {
     traceLoading.value = false
   }
@@ -1575,13 +1575,13 @@ const loadWorkOrderTraceReport = async () => {
     const response = await fetchWorkOrderTraceReport(workOrderNo)
     if (response.data?.code === 200) {
       workOrderTraceReport.value = response.data.data
-      ElMessage.success('工单追溯报告已生成')
+      ElMessage.success('工单汇总报告已生成')
     } else {
-      ElMessage.error(response.data?.message || '获取工单追溯失败')
+      ElMessage.error(response.data?.message || '获取工单汇总失败')
     }
   } catch (error) {
-    console.error('获取工单追溯失败:', error)
-    ElMessage.error(error.response?.data?.message || '获取工单追溯失败')
+    console.error('获取工单汇总失败:', error)
+    ElMessage.error(error.response?.data?.message || '获取工单汇总失败')
   } finally {
     workOrderTraceLoading.value = false
   }
@@ -1599,13 +1599,13 @@ const loadBatchTraceReport = async () => {
     const response = await fetchBatchTraceReport(batchNo)
     if (response.data?.code === 200) {
       batchTraceReport.value = response.data.data
-      ElMessage.success('批次追溯报告已生成')
+      ElMessage.success('批次汇总报告已生成')
     } else {
-      ElMessage.error(response.data?.message || '获取批次追溯失败')
+      ElMessage.error(response.data?.message || '获取批次汇总失败')
     }
   } catch (error) {
-    console.error('获取批次追溯失败:', error)
-    ElMessage.error(error.response?.data?.message || '获取批次追溯失败')
+    console.error('获取批次汇总失败:', error)
+    ElMessage.error(error.response?.data?.message || '获取批次汇总失败')
   } finally {
     batchTraceLoading.value = false
   }

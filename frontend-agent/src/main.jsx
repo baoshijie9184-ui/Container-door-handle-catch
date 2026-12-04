@@ -404,7 +404,7 @@ function App() {
   const moreLinks={actions:actionsHref,trace:traceHref,skill:SKILLS,mcp:MCP,memory:MEMORIES,markets:MARKETS,quotas:MODEL_QUOTAS,reports:REPORTS,audit:OPERATIONS_AUDIT};
   const moreActions=[
     ...(controlState.enabled?[{key:'task-control',label:'任务控制',icon:<List size={15} aria-hidden="true"/>}]:[]),
-    {key:'trace',label:<a href={moreLinks.trace}>执行追溯</a>,icon:<ChartNoAxesCombined size={15} aria-hidden="true"/>},
+    {key:'trace',label:<a href={moreLinks.trace}>执行记录</a>,icon:<ChartNoAxesCombined size={15} aria-hidden="true"/>},
     {key:'models',label:'模型与能力',icon:<Cpu size={15} aria-hidden="true"/>},
     {type:'divider'},
     {key:'skill',label:<a href={moreLinks.skill}>技能</a>,icon:<Blocks size={15} aria-hidden="true"/>},
