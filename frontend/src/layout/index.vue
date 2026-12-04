@@ -231,7 +231,6 @@ const navGroups = [
     icon: ChatDotRound,
     items: [
       { path: '/agent/chat', label: '对话', icon: 'ChatDotRound', desc: '与智能助手对话' },
-      { path: '/agent/actions', label: '待确认', icon: 'CircleCheck', desc: '处理助手操作确认' },
       { path: '/agent/trace', label: '执行追溯', icon: 'DataAnalysis', advanced: true, desc: '查看调用过程与关联结果' },
       { path: '/agent/memory', label: '个人记忆', icon: 'User', advanced: true, desc: '本人记忆与保存设置' }
     ]
@@ -301,7 +300,7 @@ const visibleNavGroups = computed(()=>{
 const sidebarNavGroups = computed(() => visibleNavGroups.value
   .filter(group => !group.advanced)
   .map(group => group.key === 'agent'
-    ? { ...group, items: group.items.filter(item => !item.advanced) }
+    ? { ...group, items: group.items.filter(item => !item.advanced).map(item => item.path === '/agent/chat' ? { ...item, label: '智能助手' } : item) }
     : group))
 const agentItems = computed(() => visibleNavGroups.value
   .filter(group => ['agent', 'agentCapabilities', 'agentModels'].includes(group.key))
