@@ -65,7 +65,9 @@ class PrometheusSecurityConfigurationTest {
         String token="machine-private-token-with-32-characters";
         Path secret=temporary.resolve("metrics-token");Files.writeString(secret,token);
         try(var context=(ServletWebServerApplicationContext)new SpringApplicationBuilder(ServletApp.class)
-                .run("--server.port=0","--server.address=127.0.0.1","--spring.jmx.enabled=false",
+                // 装配模块的测试类路径包含生产 application.yml；本夹具只验证安全链，不加载生产配置。
+                .run("--spring.config.name=prometheus-security-fixture",
+                     "--server.port=0","--server.address=127.0.0.1","--spring.jmx.enabled=false",
                      "--management.endpoints.enabled-by-default=false","--fixture.metrics-token-file="+secret)){
             var base=URI.create("http://127.0.0.1:"+context.getWebServer().getPort());
             var client=HttpClient.newHttpClient();
