@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class ModelMaintenanceTest {
     @Test void countsTargetsAcrossAllSixClasses() {
         var rules=ModelMaintenance.from(Map.of("classCounts",Map.of("Normal",3,"Bent",2,"Deformed",2,"Rusty",0,"Missing",4,"Compromised",1))).groups();
+        assertEquals("正常",rules.get(0).label());
         assertEquals(3L,rules.get(0).targetCount());
         assertEquals("维修",rules.get(1).label());
         assertEquals(2L,rules.get(1).targetCount());

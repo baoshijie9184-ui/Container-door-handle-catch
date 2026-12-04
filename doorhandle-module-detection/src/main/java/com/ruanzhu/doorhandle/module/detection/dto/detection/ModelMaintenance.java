@@ -28,7 +28,7 @@ public record ModelMaintenance(List<Group> groups, List<String> unmappedCategori
     }
 
     private enum Rule {
-        NONE("无需处理", new ModelClass("Normal","正常")),
+        NONE("正常", new ModelClass("Normal","正常")),
         REPAIR("维修", new ModelClass("Bent","弯曲")),
         REPLACE("替换", new ModelClass("Deformed","形变"), new ModelClass("Rusty","锈蚀"),
             new ModelClass("Missing","缺失"), new ModelClass("Compromised","结构损伤"));
