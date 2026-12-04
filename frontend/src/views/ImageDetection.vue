@@ -7,13 +7,16 @@
         <h1 class="page-hero-title">{{ workspacePresentation.title }}</h1>
       </div>
       <template #actions>
-        <router-link v-if="activeTab === 'workspace' && folderInferenceRoute" class="upload-route" :to="folderInferenceRoute"><AppIcon name="FolderOpened" :size="16" />图片文件夹推理</router-link>
+        <div v-if="activeTab === 'workspace'" class="detection-entry-actions" role="navigation" aria-label="图片检测方式">
+          <router-link class="upload-route detection-entry-btn is-active" to="/inspection/workbench"><AppIcon name="Picture" :size="16" />单图检测</router-link>
+          <router-link v-if="folderInferenceRoute" class="upload-route detection-entry-btn" :to="folderInferenceRoute"><AppIcon name="FolderOpened" :size="16" />图片文件夹检测</router-link>
+        </div>
         <router-link v-else-if="activeTab === 'history' && (userStore.role === 'SUPERVISOR' || userStore.identity?.employeeType === 'DETECTION')" class="upload-route" to="/upload"><AppIcon name="Upload" :size="16" />批量上传图片</router-link>
       </template>
     </PageHero>
 
     <el-tabs v-model="activeTab" class="workspace-tabs" :class="{'single-test-tabs':activeTab === 'workspace'}" @tab-change="handleTabChange">
-      <el-tab-pane name="workspace" label="单图检测与对比">
+      <el-tab-pane name="workspace" label="图片检测">
         <div class="workspace-grid">
           <el-card class="detection-card detection-input-card" shadow="never">
             <template #header>
@@ -386,7 +389,7 @@ const props=defineProps({boardRequest:Object})
 const emit=defineEmits(['dismiss'])
 const userStore = useUserStore()
 const folderInferenceRoute = computed(() => {
-  if (userStore.role === 'SUPERVISOR') return folderInferenceLocation(true)
+  if (['SUPERVISOR', 'ADMIN'].includes(userStore.role)) return folderInferenceLocation(true)
   if (userStore.identity?.employeeType === 'DETECTION') return folderInferenceLocation(false)
   return null
 })
@@ -1148,8 +1151,11 @@ async function validateCollaborationAccess(){
 
 .history-page-card .card-title-row > span:first-child { display:inline-flex; align-items:center; gap:8px; }
 .history-page-card .card-title-row > span:first-child .el-icon { color:var(--app-primary); }
-.upload-route { display:inline-flex; align-items:center; gap:7px; padding:8px 12px; border:1px solid var(--app-border-strong); border-radius:8px; background:var(--app-surface); color:var(--app-primary-deep); font-size:13px; }
-.upload-route:hover { border-color:var(--app-border-focus); }
+.detection-entry-actions { display:flex; align-items:center; flex-wrap:wrap; gap:10px; }
+.upload-route { display:inline-flex; align-items:center; gap:7px; padding:8px 14px; border:1px solid var(--app-border-strong); border-radius:8px; background:var(--app-surface); color:var(--app-primary-deep); font-size:13px; font-weight:500; text-decoration:none; transition:background-color 160ms ease, border-color 160ms ease, color 160ms ease; }
+.upload-route:hover { border-color:var(--app-border-focus); background:var(--app-primary-light); }
+.detection-entry-btn.is-active { background:var(--app-primary); border-color:var(--app-primary); color:#ffffff; }
+.detection-entry-btn.is-active:hover { background:var(--app-primary-active, #1d4ed8); border-color:var(--app-primary-active, #1d4ed8); color:#ffffff; }
 .history-scope-note { display:flex; align-items:center; flex-wrap:wrap; gap:4px 12px; margin:0 0 12px; color:var(--app-text-secondary); font-size:14px; line-height:1.6; }
 .history-scope-note a { color:var(--app-primary); }
 .history-visually-hidden { position:absolute; width:1px; height:1px; margin:-1px; padding:0; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0; }

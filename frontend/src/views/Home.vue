@@ -26,7 +26,7 @@
           <router-link to="/inspection/history"><AppIcon name="Picture" :size="17" />检测记录</router-link>
           <router-link to="/inspection/historical-ledger"><AppIcon name="Tickets" :size="17" />我的历史台账</router-link>
           <router-link to="/quality/reports"><AppIcon name="DocumentChecked" :size="17" />检测报告</router-link>
-          <router-link to="/inspection/workbench"><AppIcon name="Operation" :size="17" />单图检测与对比</router-link>
+          <router-link to="/inspection/workbench"><AppIcon name="Operation" :size="17" />图片检测</router-link>
         </div>
       </div>
     </section>

@@ -194,7 +194,7 @@ const navGroups = [
       { path: '/inspection/uploads/all', label: '全部上传记录', desc: '按员工工号查找上传记录', supervisorOnly: true },
       { path: '/inspection/uploads/mine', label: '我的上传记录', desc: '查看本人上传的图片批次', inspectorOnly: true },
       { path: '/inspection/tasks/detection', label: '检测任务管理', desc: '检测派单与模型进度', supervisorOnly: true },
-      { path: '/inspection/workbench', label: '单图检测与对比', desc: '单张图片与双模型对比' },
+      { path: '/inspection/workbench', label: '图片检测', desc: '单图检测与图片文件夹检测入口' },
       { path: '/inspection/history', label: '检测记录', desc: '历史结果与明细' }
     ]
   },

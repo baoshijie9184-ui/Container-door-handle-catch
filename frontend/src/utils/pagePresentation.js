@@ -33,7 +33,7 @@ const sections = [
 ]
 
 export const detectionPresentation = {
-  workspace: { title: '单图检测与对比', icon: 'Picture', description: '上传一张图片，查看模型标注或对比两个模型的检测结果。' },
+  workspace: { title: '图片检测', icon: 'Picture', description: '支持单图检测、双模型对比，并可快速跳转图片文件夹检测。' },
   history: { title: '检测记录', icon: 'DocumentCopy', description: '按工单号或批次号查找检测记录，查看原图、标注和复检结论。' }
 }
 

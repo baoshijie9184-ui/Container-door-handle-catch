@@ -93,7 +93,7 @@ const routes = [
         path: 'inspection/workbench',
         name: 'inspectionWorkbench',
         component: () => import('../views/ImageDetection.vue'),
-        meta: { title: '单图检测与对比', requiresAuth: true, detectionTab: 'workspace' }
+        meta: { title: '图片检测', requiresAuth: true, detectionTab: 'workspace' }
       },
       {
         path: 'inspection/history',
@@ -280,7 +280,7 @@ const router = createRouter({
 })
 
 const detectionTabTitles = {
-  workspace: '单图检测与对比',
+  workspace: '图片检测',
   history: '检测记录'
 }
 

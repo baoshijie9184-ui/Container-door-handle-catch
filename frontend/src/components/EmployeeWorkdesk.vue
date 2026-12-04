@@ -88,7 +88,7 @@ const usagePeak = computed(() => props.usage.report?.daily.reduce((max, d) => Ma
 const shortcuts = computed(() => [
   props.canUpload ? {label:'我的上传记录', icon:'FolderOpened', path:'/inspection/uploads/mine'} : {label:'设备使用记录',icon:'Monitor',path:'/device-records'},
   {label:'检测记录',icon:'Picture',path:'/inspection/history'},
-  {label:'单图检测与对比',icon:'Operation',path:'/inspection/workbench'}
+  {label:'图片检测',icon:'Operation',path:'/inspection/workbench'}
 ])
 </script>
 <style scoped>
