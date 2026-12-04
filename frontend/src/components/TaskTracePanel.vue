@@ -62,14 +62,14 @@ function go(key, smooth = true) {
 defineExpose({ showOverview: () => go('overview', false), resetScroll: () => root.value?.closest('.el-dialog__body')?.scrollTo({ top: 0, behavior: 'auto' }) })
 </script>
 <style scoped>
-.task-trace-panel { min-height: 180px; min-width: 0; color: var(--app-text, #0f172a); }
+.task-trace-panel { min-height: 180px; min-width: 0; padding-top: 16px; color: var(--app-text, #0f172a); }
 .task-trace-heading { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 16px; }
 .task-trace-heading > div { min-width: 0; }
 .task-trace-symbol { display: grid; place-items: center; flex: 0 0 42px; width: 42px; height: 42px; border-radius: 10px; background: var(--app-primary-soft, #eff6ff); color: var(--app-primary, #2563eb); }
 .task-trace-heading h3 { margin: 0; font-size: 17px; font-weight: 650; line-height: 1.7; overflow-wrap: anywhere; }
 .task-trace-heading p { margin: 5px 0 0; font-size: 12px; line-height: 1.85; color: var(--app-text-secondary, #475569); }
 .task-trace-read-note { margin: 12px 0; padding: 10px 12px; border-left: 3px solid var(--app-primary, #2563eb); background: var(--app-primary-soft, #eff6ff); font-size: 12px; line-height: 1.8; color: var(--app-text-secondary, #475569); }
-.task-trace-navigation { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 6px; margin-block: 16px; padding-block: 9px; border-block: 1px solid var(--app-border, #e2e8f0); background: #fff; }
+.task-trace-navigation { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: 6px; margin-block: 16px; padding-block: 9px; border-block: 1px solid var(--app-border, #e2e8f0); background: var(--app-surface, #fff); }
 .task-trace-navigation button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 34px; padding: 6px 10px; border: 0; border-radius: 6px; color: var(--app-text-secondary, #475569); background: transparent; font: inherit; font-size: 12px; cursor: pointer; transition: color 180ms ease, background-color 180ms ease; }
 .task-trace-navigation button:hover { color: var(--app-primary, #2563eb); background: var(--app-primary-soft, #eff6ff); }
 @media (max-width:580px) { .task-trace-heading h3 { font-size:15px; } .task-trace-navigation { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); } }
