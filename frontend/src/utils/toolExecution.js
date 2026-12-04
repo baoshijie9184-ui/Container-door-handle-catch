@@ -23,7 +23,11 @@ export function modelRouteRows(events = [], phase) {
     const attempts = request.attempts.filter(attempt => /^[A-Za-z0-9:_./-]{1,180}$/.test(attempt.modelId))
     if (!attempts.length) return []
     const label = request.purpose === 'CONTEXT_COMPACTION' ? '上下文压缩' : '模型调用'
+    const last = attempts.at(-1)
     return [{ key: request.key, label: valid(request.agent) ? label + ' · ' + request.agent : label,
+      seq: request.events[0]?.sequence, agent: valid(request.agent) ? request.agent : '', compaction: request.purpose === 'CONTEXT_COMPACTION',
+      status: attempts.some(attempt => attempt.status === 'SUCCESS') ? 'returned' : last.status === 'ERROR' ? 'failed' : last.status === 'PENDING' ? 'calling' : last.status === 'CANCELLED' ? 'cancelled' : 'unconfirmed',
+      durationMs: attempts.reduce((sum, attempt) => sum + (typeof attempt.durationMs === 'number' ? attempt.durationMs : 0), 0) || undefined,
       recovered: attempts.some(attempt => attempt.attempt > 1 && attempt.status === 'SUCCESS'),
       text: attempts.map(attempt => attempt.modelId + '（' + modelAttemptLabel(attempt) + '）').join(' → ') }]
   })
@@ -47,7 +51,7 @@ export function toolRows(events=[],live={}) {
     const p=event?.payload||event,kind=event?.type;
     if(!Object.hasOwn(states,kind)||!valid(p?.callId)||!valid(p?.tool))continue;
     const previous=rows.get(p.callId);
-    rows.set(p.callId,{...previous,id:p.callId,name:p.tool,status:states[kind],agent:valid(p.agent)?p.agent:previous?.agent||'',durationMs:typeof p.durationMs==='number'?p.durationMs:previous?.durationMs});
+    rows.set(p.callId,{...previous,id:p.callId,name:p.tool,status:states[kind],agent:valid(p.agent)?p.agent:previous?.agent||'',durationMs:typeof p.durationMs==='number'?p.durationMs:previous?.durationMs,seq:previous?.seq??(Number.isSafeInteger(event?.sequence)?event.sequence:undefined),at:previous?.at||(typeof event?.occurredAt==='string'?event.occurredAt:undefined)});
   }
   for(const item of Object.values(live||{})) {
     if(!valid(item?.id)||!valid(item?.name)||!['calling','awaiting-result','returned','failed','cancelled'].includes(item.status))continue;
@@ -128,7 +132,7 @@ export class ToolExecutionReader {
         this.models = this.models.slice(-800)
         this.cursor = fresh.at(-1).sequence
       }
-      this.publish({events:this.events,models:this.models,phase:run.status,known:true,complete:this.cursor>=run.lastSequence,truncated:this.truncated||new Set(this.events.map(event=>(event.payload||event).callId)).size>200,error:'',denied:false});
+      this.publish({events:this.events,models:this.models,phase:run.status,startedAt:typeof run.startedAt==='string'?run.startedAt:'',endedAt:typeof run.endedAt==='string'?run.endedAt:'',known:true,complete:this.cursor>=run.lastSequence,truncated:this.truncated||new Set(this.events.map(event=>(event.payload||event).callId)).size>200,error:'',denied:false});
     } catch (error) {
       if (version !== this.version || error.name === 'AbortError') return
       if (error.denied) {
@@ -150,4 +154,49 @@ export class ToolExecutionReader {
     }
   }
   close(){this.version++;this.controller?.abort();clearTimeout(this.timer);this.pending=false;}
+}
+
+// Reply-process presentation: one ordered list of model and tool steps, grouped under a run heading.
+const stepKinds=[
+  [name=>/^(read_workspace_file|read_context_file)$/.test(name),{kind:'read',label:'读取文件',icon:'Document',done:'已读取文件'}],
+  [name=>name==='list_workspace_files',{kind:'list',label:'查看文件',icon:'FolderOpened',done:'已查看文件'}],
+  [name=>name==='create_artifact',{kind:'write',label:'写入',icon:'Edit',done:'已写入文件'}],
+  [name=>name==='fetch',{kind:'web',label:'读取网页',icon:'Compass',done:'已读取网页'}],
+  [name=>/^(update_task_list|submit_plan)$/.test(name),{kind:'plan',label:'更新计划',icon:'List',done:'已更新计划'}],
+  [name=>name==='ask_user_question',{kind:'ask',label:'请求补充',icon:'ChatDotRound',done:'已请求补充信息'}],
+  [name=>/^(start_background_task|get_background_task|delegate_)/.test(name),{kind:'delegate',label:'委派助手',icon:'Connection',done:'已委派专业助手'}],
+  [name=>/report/.test(name),{kind:'report',label:'处理报告',icon:'DocumentChecked',done:'已处理报告'}],
+  [name=>/^(get_|search_)|knowledge|search/.test(name),{kind:'query',label:'查询',icon:'Search',done:'已查询业务数据'}]
+]
+const fallbackKind={kind:'tool',label:'运行工具',icon:'Operation',done:'执行了工具'}
+export const toolKind=name=>stepKinds.find(([match])=>match(String(name||'')))?.[1]||fallbackKind
+const firstLine=text=>typeof text==='string'?text.split(/\r?\n/).map(line=>line.trim()).find(Boolean)?.slice(0,160)||'':''
+export function processSteps(routes=[],tools=[]) {
+  const steps=[]
+  routes.forEach((route,index)=>steps.push({key:'model:'+route.key,kind:'think',label:route.compaction?'压缩上下文':'思考',icon:'MagicStick',
+    desc:(route.agent?route.agent+' · ':'')+route.text,status:route.status||'returned',durationMs:route.durationMs,seq:route.seq??Number.MAX_SAFE_INTEGER,order:index,route}))
+  tools.forEach((tool,index)=>{const kind=toolKind(tool.name);steps.push({key:'tool:'+tool.id,kind:kind.kind,label:kind.label,icon:kind.icon,done:kind.done,
+    desc:firstLine(tool.result)||tool.name+(tool.agent?' · '+tool.agent:''),status:tool.status,durationMs:tool.durationMs,seq:tool.seq??Number.MAX_SAFE_INTEGER,order:routes.length+index,tool})})
+  return steps.sort((a,b)=>a.seq-b.seq||a.order-b.order)
+}
+export function processSummary(steps=[]) {
+  const done=[...new Set(steps.filter(step=>step.kind!=='think').map(step=>step.done))]
+  if(done.length)return done.join('，')
+  return steps.length?'已完成模型推理':''
+}
+export function processElapsed(ms) {
+  if(typeof ms!=='number'||!Number.isFinite(ms)||ms<0)return ''
+  const total=Math.max(1,Math.round(ms/1000)),hours=Math.floor(total/3600),minutes=Math.floor(total%3600/60),seconds=total%60
+  return hours?hours+'小时'+minutes+'分':minutes?minutes+'分'+seconds+'秒':seconds+'秒'
+}
+const timeOf=value=>{const time=typeof value==='string'&&value?Date.parse(value):NaN;return Number.isFinite(time)?time:null}
+export function processDuration(startedAt,endedAt,now=Date.now()) {
+  const start=timeOf(startedAt);if(start===null)return null
+  const end=timeOf(endedAt)??now;return end>=start?end-start:null
+}
+export function processHeading(phase,active,ms) {
+  const elapsed=processElapsed(ms)
+  if(active)return '正在处理'+(elapsed?'，已用时 '+elapsed:'')
+  const head=['ERROR','error'].includes(phase)?'运行失败':['CANCELLED','cancelled','INTERRUPTED'].includes(phase)?'已停止':'已完成'
+  return head+(elapsed?'，用时 '+elapsed:'')
 }
