@@ -94,7 +94,7 @@ class AgentJournalIntegrationTest {
         when(model.stream(anyList(),anyList(),any())).thenAnswer(inv->{
             io.agentscope.core.message.ContentBlock block=switch(step.getAndIncrement()) {
                 case 0 -> io.agentscope.core.message.ToolUseBlock.builder().id("delegate-1").name("delegate_detection_task")
-                        .input(Map.of("question","PRIVATE_QUESTION")).content("{\"question\":\"PRIVATE_QUESTION\"}").build();
+                        .input(Map.of("question","查询本人检测任务 token=PRIVATE_SECRET")).content("{\"question\":\"查询本人检测任务 token=PRIVATE_SECRET\"}").build();
                 case 1 -> new io.agentscope.core.message.ToolUseBlock("query-1","get_my_detection_tasks",Map.of());
                 default -> TextBlock.builder().text("PRIVATE_REPLY").build();
             };

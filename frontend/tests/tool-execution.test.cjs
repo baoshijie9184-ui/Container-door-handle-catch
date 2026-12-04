@@ -120,3 +120,14 @@ test('orders reply-process steps by sequence and summarises actions with elapsed
   assert.equal(processHeading('ERROR',false,null),'运行失败')
   assert.equal(processDuration('2026-12-02T00:55:12.104','2026-12-02T00:55:17.411'),5307)
 })
+test('retains redacted argsSummary and resultSummary across durable events and process steps',async()=>{
+  const {toolRows,processSteps}=await import(modulePath)
+  const rows=toolRows([
+    {sequence:2,type:'TOOL_STARTED',payload:{callId:'c1',tool:'create_artifact',agent:'main',argsSummary:'{"filename": "note.md", "content": "[正文 12 字]"}'}},
+    {sequence:3,type:'TOOL_COMPLETED',payload:{callId:'c1',tool:'create_artifact',agent:'main',durationMs:28,resultSummary:'{"id": "f1", "name": "note.md"}'}}
+  ])
+  assert.equal(rows[0].args,'{"filename": "note.md", "content": "[正文 12 字]"}')
+  assert.equal(rows[0].result,'{"id": "f1", "name": "note.md"}')
+  const steps=processSteps([],rows)
+  assert.equal(steps[0].desc,'note.md')
+})

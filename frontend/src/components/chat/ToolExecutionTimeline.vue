@@ -25,6 +25,7 @@
                 <header><span>{{ step.tool ? '工具调用记录' : '模型调用记录' }}</span><button v-if="step.tool" type="button" class="tool-call-copy" aria-label="复制工具调用记录" @click="copy(step.tool)"><AppIcon name="DocumentCopy" :size="13" /></button></header>
                 <dl v-if="step.tool">
                   <dt>工具</dt><dd>{{ step.tool.name }}</dd>
+                  <template v-if="step.tool.args"><dt>参数</dt><dd class="process-step-code">{{ step.tool.args }}</dd></template>
                   <dt>调用编号</dt><dd>{{ step.tool.id }}</dd>
                   <dt>状态</dt><dd>{{ toolStatus(step.status) }}</dd>
                   <template v-if="step.tool.agent"><dt>执行助手</dt><dd>{{ step.tool.agent }}</dd></template>

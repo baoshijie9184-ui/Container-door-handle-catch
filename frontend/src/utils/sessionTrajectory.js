@@ -3,10 +3,22 @@ import { toolRows, modelRouteRows, toolStatus, toolTime, messageRunId } from './
 
 const cardLabel = { PENDING_ACTION: '（待确认操作）', AGENT_CARDS: '（结果卡片）', BUSINESS_CARD: '（业务卡片）' }
 const lines = text => typeof text === 'string' ? text.replace(/\r\n/g, '\n').trim() : ''
+const shorten = (text, max = 72) => text.length > max ? text.slice(0, max) + '...' : text
 
 function messageText(message) {
   if (cardLabel[message?.messageType]) return cardLabel[message.messageType]
   return lines(message?.content)
+}
+
+function toolOutcome(tool, status) {
+  const raw = lines(tool.result)
+  if (raw && raw !== '工具已返回；业务结论以结果为准') {
+    if ((status === 'failed' || status === 'cancelled') && !/^Error:/i.test(raw)) return 'Error: ' + raw
+    return raw
+  }
+  if (status === 'failed') return 'Error: 工具执行失败'
+  if (status === 'cancelled') return 'Error: 工具调用已取消'
+  return toolStatus(status)
 }
 
 function runRows(state, runId, turn, liveEvents = []) {
@@ -20,9 +32,13 @@ function runRows(state, runId, turn, liveEvents = []) {
   }
   for (const tool of toolRows([...(state.events || []), ...liveEvents])) {
     const status = !['calling', 'awaiting-result'].includes(tool.status) || state.phase === 'RUNNING' ? tool.status : 'unconfirmed'
+    const callArgs = tool.args || (tool.agent ? '{agent: ' + tool.agent + '}' : '{}')
+    const outcomeText = toolOutcome(tool, status)
+    const outcomeError = status === 'failed' || status === 'cancelled'
     rows.push({ key: runId + ':t:' + tool.id, type: 'tool', lane: 'tool', turn, seq: tool.seq ?? Number.MAX_SAFE_INTEGER,
       agent: tool.agent, sub: !!(main && tool.agent && tool.agent !== main), mono: true,
-      text: tool.name + (tool.agent ? ' {agent: ' + tool.agent + '}' : '') + ' → ' + (tool.result ? lines(tool.result) : toolStatus(status)),
+      toolName: tool.name, callArgs, callArgsShort: shorten(callArgs, 72), outcomeText, outcomeError,
+      text: tool.name + ' ' + callArgs + ' → ' + outcomeText,
       status, durationMs: tool.durationMs, callId: tool.id })
   }
   return rows.sort((a, b) => a.seq - b.seq)

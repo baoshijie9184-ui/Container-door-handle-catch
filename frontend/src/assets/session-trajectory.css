@@ -32,11 +32,16 @@
 .trajectory-row[data-type="tool"] .trajectory-badge { color:#9a5310; background:#fdf0e1; }
 .trajectory-row[data-type="model"] .trajectory-badge { color:#6b5bb8; background:#f3effc; }
 .trajectory-row[data-type="context"] .trajectory-badge { color:#fff; background:var(--tr-context); }
-.trajectory-row[data-status="failed"] .trajectory-badge { color:#b91c1c; background:#fef2f2; }
+.trajectory-row[data-status="failed"]:not([data-type="tool"]) .trajectory-badge { color:#b91c1c; background:#fef2f2; }
 .trajectory-text { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#374151; line-height:1.6; }
 .trajectory-text.is-mono { font-family:"JetBrains Mono","Cascadia Code",Consolas,"Noto Sans Mono CJK SC",monospace; font-size:14px; color:#4b5563; }
+.trajectory-tool-name { font-weight:600; color:#1f2937; }
+.trajectory-tool-args { color:#5b6472; }
+.trajectory-tool-arrow { color:#9aa1ab; }
+.trajectory-tool-outcome { color:#4b5563; }
+.trajectory-tool-outcome.is-error { color:#dc2626; font-style:italic; }
 .trajectory-text.is-muted { color:#9aa1ab; }
-.trajectory-row[data-status="failed"] .trajectory-text { color:#b91c1c; }
+.trajectory-row[data-status="failed"]:not([data-type="tool"]) .trajectory-text { color:#b91c1c; }
 .trajectory-row.is-open .trajectory-text { white-space:pre-wrap; overflow-wrap:anywhere; text-overflow:clip; }
 .trajectory-flag { flex:0 0 auto; padding:0 7px; border-radius:6px; background:#fef2f2; color:#b91c1c; font-size:13px; line-height:1.7; }
 .trajectory-time { flex:0 0 auto; color:#9aa1ab; font-size:13.5px; line-height:1.7; font-variant-numeric:tabular-nums; }

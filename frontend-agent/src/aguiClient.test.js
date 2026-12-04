@@ -31,7 +31,8 @@ test('tool argument completion never marks execution successful; only actual res
   state=reduceRunEvent(state,{type:'TOOL_CALL_END',toolCallId:'call1'});assert.equal(state.tools.call1.status,'awaiting-result');
   state=reduceRunEvent(state,{type:'RUN_FINISHED'});assert.equal(state.tools.call1.status,'awaiting-result');
   state=reduceRunEvent(state,{type:'TOOL_CALL_RESULT',toolCallId:'call1',content:'已收到记录'});assert.equal(state.tools.call1.status,'returned');
-  state=reduceRunEvent(state,{type:'CUSTOM',name:'doorhandle.tool-status.v1',value:{toolCallId:'call1',status:'failed'}});assert.equal(state.tools.call1.status,'failed');
+  state=reduceRunEvent(state,{type:'CUSTOM',name:'doorhandle.tool-summary.v1',value:{toolCallId:'call1',argsSummary:'{"taskId": "JC-1"}'}});assert.equal(state.tools.call1.argsSummary,'{"taskId": "JC-1"}');
+  state=reduceRunEvent(state,{type:'CUSTOM',name:'doorhandle.tool-status.v1',value:{toolCallId:'call1',status:'failed',resultSummary:'无访问权限'}});assert.equal(state.tools.call1.status,'failed');assert.equal(state.tools.call1.result,'无访问权限');
 });
 test('supports mixed text and A2UI, UI-only runs, unknown events and terminal cancellation',async()=>{
   let ui;const message={version:'v0.9.1',createSurface:{surfaceId:'s1'}};

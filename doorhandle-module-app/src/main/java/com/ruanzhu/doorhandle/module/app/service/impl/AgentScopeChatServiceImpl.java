@@ -185,8 +185,14 @@ public class AgentScopeChatServiceImpl implements ChatConversationService, Agent
                 agentEvents.accept(event);
                 if ("TEXT_CHUNK".equals(event.type())) output.accept(ChatStreamEvent.builder().type("chunk").sessionId(sessionId).content(event.text()).build());
                 else if (trace.size() < 200) trace.add(event);
-                if(java.util.Set.of("TOOL_STARTED","TOOL_COMPLETED","TOOL_ERROR","TOOL_CANCELLED").contains(event.type())&&event.callId()!=null&&event.tool()!=null)
-                    output.accept(ChatStreamEvent.builder().type("tool").sessionId(sessionId).execution(Map.of("type",event.type(),"callId",event.callId(),"tool",event.tool(),"agent",Objects.toString(event.agent(),""))).build());
+                if(java.util.Set.of("TOOL_STARTED","TOOL_COMPLETED","TOOL_ERROR","TOOL_CANCELLED").contains(event.type())&&event.callId()!=null&&event.tool()!=null) {
+                    var exec=new LinkedHashMap<String,Object>();
+                    exec.put("type",event.type());exec.put("callId",event.callId());exec.put("tool",event.tool());exec.put("agent",Objects.toString(event.agent(),""));
+                    if(event.modelReceipt()!=null){
+                        for(String receiptKey:List.of("durationMs","argsSummary","resultSummary"))if(event.modelReceipt().get(receiptKey)!=null)exec.put(receiptKey,event.modelReceipt().get(receiptKey));
+                    }
+                    output.accept(ChatStreamEvent.builder().type("tool").sessionId(sessionId).execution(exec).build());
+                }
             };
             AgentConversationApi.Run run;
             if (!context.sources().isEmpty()) {

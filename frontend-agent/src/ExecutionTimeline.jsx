@@ -20,7 +20,7 @@ function ProcessStep({step}) {
     </summary>
     <div className="process-step-detail">
       <header><span>{tool?'工具调用记录':'模型调用记录'}</span>{tool&&<button type="button" className="tool-call-copy" aria-label="复制工具调用记录" onClick={copy}>{copyState.startsWith('已复制')?<Check size={13}/>:<Copy size={13}/>}</button>}</header>
-      {tool?<dl><dt>工具</dt><dd>{tool.name}</dd><dt>调用编号</dt><dd>{tool.id}</dd><dt>状态</dt><dd>{toolStatus(step.status)}</dd>{tool.agent&&<><dt>执行助手</dt><dd>{tool.agent}</dd></>}{toolTime(step.durationMs)&&<><dt>耗时</dt><dd>{toolTime(step.durationMs)}</dd></>}</dl>
+      {tool?<dl><dt>工具</dt><dd>{tool.name}</dd>{tool.args&&<><dt>参数</dt><dd className="process-step-code">{tool.args}</dd></>}<dt>调用编号</dt><dd>{tool.id}</dd><dt>状态</dt><dd>{toolStatus(step.status)}</dd>{tool.agent&&<><dt>执行助手</dt><dd>{tool.agent}</dd></>}{toolTime(step.durationMs)&&<><dt>耗时</dt><dd>{toolTime(step.durationMs)}</dd></>}</dl>
         :<dl>{step.route.agent&&<><dt>助手</dt><dd>{step.route.agent}</dd></>}<dt>模型</dt><dd>{step.route.text}</dd>{toolTime(step.durationMs)&&<><dt>耗时</dt><dd>{toolTime(step.durationMs)}</dd></>}</dl>}
       {tool?.result&&<p className="process-step-result">{tool.result}</p>}
       {copyState&&<p role="status">{copyState}</p>}

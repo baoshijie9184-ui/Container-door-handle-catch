@@ -35,7 +35,8 @@ public class JdbcAgentJournal implements AgentJournal {
             "PAUSE_REQUESTED","RUN_PAUSED","RUN_RESUMED","STEERING_APPLIED","ANSWER_REJECTED");
     private static final Set<String> PAYLOAD = Set.of("agent", "tool", "callId", "scope", "decision", "policyVersion", "result", "durationMs", "inputTokens", "outputTokens", "elapsedMs", "parentCallId","command","status","skillId","version","sha256",
             "modelRequestId", "modelId", "provider", "model", "attempt", "firstContentMs", "failureReason", "httpStatus", "nextModelId",
-            "purpose","beforeMessages","afterMessages","beforeChars","afterChars","inputId");
+            "purpose","beforeMessages","afterMessages","beforeChars","afterChars","inputId",
+            "argsSummary", "resultSummary");
     private final JdbcTemplate jdbc;
     private final TransactionTemplate tx;
     private final ObjectMapper json;
@@ -191,7 +192,8 @@ public class JdbcAgentJournal implements AgentJournal {
         if (payload==null || !PAYLOAD.containsAll(payload.keySet())) throw badRequest("事件字段未登记");
         var safe=new LinkedHashMap<String,Object>();
         payload.forEach((key,value)->{
-            if (value instanceof String s && s.matches("[A-Za-z0-9_:.-]{1,160}")) safe.put(key,s);
+            if (("argsSummary".equals(key) || "resultSummary".equals(key)) && value instanceof String s && ToolSummaryRedactor.isSafeSummary(s)) safe.put(key,s);
+            else if (!"argsSummary".equals(key) && !"resultSummary".equals(key) && value instanceof String s && s.matches("[A-Za-z0-9_:.-]{1,160}")) safe.put(key,s);
             else if (value instanceof Number n && n.longValue()>=0 && Double.isFinite(n.doubleValue())) safe.put(key,n.longValue());
             else throw badRequest("事件值不符合脱敏规范");
         });

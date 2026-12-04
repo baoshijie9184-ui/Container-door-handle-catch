@@ -45,20 +45,26 @@ const labels={read_workspace_file:'读取文件',read_context_file:'读取上下
 export const toolTitle=name=>labels[name]||(/^delegate_/.test(name)?'调用专业助手':/report/.test(name)?'处理报告':/knowledge|search/.test(name)?'检索资料':'调用工具');
 export const toolStatus=status=>({calling:'正在调用','awaiting-result':'等待返回',returned:'已返回',failed:'运行失败',cancelled:'已取消',unconfirmed:'未收到返回'})[status]||'状态待核对';
 export const toolTime=value=>typeof value==='number'&&Number.isFinite(value)&&value>=0?(value>=1000?(value/1000).toLocaleString('zh-CN',{maximumFractionDigits:2})+' 秒':Math.round(value)+' ms'):'';
+const GENERIC_RESULT='工具已返回；业务结论以结果为准';
+const cleanSummary=(value,max=300)=>typeof value==='string'?value.replace(/[\u0000-\u001f\u007f]+/g,' ').replace(/\s+/g,' ').trim().slice(0,max):'';
 export function toolRows(events=[],live={}) {
   const rows=new Map();
   for(const event of Array.isArray(events)?events.slice(-800):[]) {
     const p=event?.payload||event,kind=event?.type;
     if(!Object.hasOwn(states,kind)||!valid(p?.callId)||!valid(p?.tool))continue;
     const previous=rows.get(p.callId);
-    rows.set(p.callId,{...previous,id:p.callId,name:p.tool,status:states[kind],agent:valid(p.agent)?p.agent:previous?.agent||'',durationMs:typeof p.durationMs==='number'?p.durationMs:previous?.durationMs,seq:previous?.seq??(Number.isSafeInteger(event?.sequence)?event.sequence:undefined),at:previous?.at||(typeof event?.occurredAt==='string'?event.occurredAt:undefined)});
+    const args=cleanSummary(p?.argsSummary,260)||previous?.args||'';
+    const result=cleanSummary(p?.resultSummary,300)||previous?.result||'';
+    rows.set(p.callId,{...previous,id:p.callId,name:p.tool,status:states[kind],agent:valid(p.agent)?p.agent:previous?.agent||'',args,result,durationMs:typeof p.durationMs==='number'?p.durationMs:previous?.durationMs,seq:previous?.seq??(Number.isSafeInteger(event?.sequence)?event.sequence:undefined),at:previous?.at||(typeof event?.occurredAt==='string'?event.occurredAt:undefined)});
   }
   for(const item of Object.values(live||{})) {
     if(!valid(item?.id)||!valid(item?.name)||!['calling','awaiting-result','returned','failed','cancelled'].includes(item.status))continue;
     const previous=rows.get(item.id);
     // An older stream snapshot cannot overwrite a durable terminal receipt.
     if(previous&&['returned','failed','cancelled'].includes(previous.status)&&['calling','awaiting-result'].includes(item.status))continue;
-    rows.set(item.id,{...previous,id:item.id,name:item.name,status:item.status,result:typeof item.result==='string'?item.result.slice(0,1200):previous?.result||'',agent:previous?.agent||''});
+    const liveResult=typeof item.result==='string'&&item.result!==GENERIC_RESULT?item.result.slice(0,1200):'';
+    const liveArgs=cleanSummary(item.argsSummary,260);
+    rows.set(item.id,{...previous,id:item.id,name:item.name,status:item.status,args:previous?.args||liveArgs||'',result:previous?.result||liveResult||(typeof item.result==='string'?item.result.slice(0,1200):''),agent:previous?.agent||''});
   }
   return Array.from(rows.values()).slice(-200);
 }
@@ -171,12 +177,29 @@ const stepKinds=[
 const fallbackKind={kind:'tool',label:'运行工具',icon:'Operation',done:'执行了工具'}
 export const toolKind=name=>stepKinds.find(([match])=>match(String(name||'')))?.[1]||fallbackKind
 const firstLine=text=>typeof text==='string'?text.split(/\r?\n/).map(line=>line.trim()).find(Boolean)?.slice(0,160)||'':''
+function stepDesc(tool) {
+  if (tool.args && tool.args !== '{}') {
+    try {
+      const parsed = JSON.parse(tool.args)
+      if (parsed && typeof parsed === 'object') {
+        for (const key of ['filename', 'fileId', 'url', 'taskId', 'reportId', 'keyword', 'name', 'deviceId', 'modelId', 'alertId', 'skillId']) {
+          if (typeof parsed[key] === 'string' && parsed[key]) return parsed[key]
+        }
+        if (typeof parsed.question === 'string' && parsed.question) return (typeof parsed.specialist === 'string' ? parsed.specialist + ' · ' : '') + parsed.question
+      }
+    } catch { /* truncated JSON args — show tool + args directly */ }
+    return tool.name + ' ' + tool.args
+  }
+  const res = firstLine(tool.result)
+  if (res && res !== GENERIC_RESULT) return tool.name + ' → ' + res
+  return tool.name + (tool.agent ? ' · ' + tool.agent : '')
+}
 export function processSteps(routes=[],tools=[]) {
   const steps=[]
   routes.forEach((route,index)=>steps.push({key:'model:'+route.key,kind:'think',label:route.compaction?'压缩上下文':'思考',icon:'MagicStick',
     desc:(route.agent?route.agent+' · ':'')+route.text,status:route.status||'returned',durationMs:route.durationMs,seq:route.seq??Number.MAX_SAFE_INTEGER,order:index,route}))
   tools.forEach((tool,index)=>{const kind=toolKind(tool.name);steps.push({key:'tool:'+tool.id,kind:kind.kind,label:kind.label,icon:kind.icon,done:kind.done,
-    desc:firstLine(tool.result)||tool.name+(tool.agent?' · '+tool.agent:''),status:tool.status,durationMs:tool.durationMs,seq:tool.seq??Number.MAX_SAFE_INTEGER,order:routes.length+index,tool})})
+    desc:stepDesc(tool),status:tool.status,durationMs:tool.durationMs,seq:tool.seq??Number.MAX_SAFE_INTEGER,order:routes.length+index,tool})})
   return steps.sort((a,b)=>a.seq-b.seq||a.order-b.order)
 }
 export function processSummary(steps=[]) {

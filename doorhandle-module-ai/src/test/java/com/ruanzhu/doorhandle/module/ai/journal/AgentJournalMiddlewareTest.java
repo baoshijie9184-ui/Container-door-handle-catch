@@ -25,7 +25,7 @@ class AgentJournalMiddlewareTest {
         doAnswer(call->{types.add(call.getArgument(0));events.add(call.getArgument(1));return null;}).when(run).event(anyString(),anyMap());
         var model=mock(Model.class);when(model.getModelName()).thenReturn("fixture");var step=new java.util.concurrent.atomic.AtomicInteger();
         when(model.stream(anyList(),anyList(),any())).thenAnswer(inv->{int i=step.getAndIncrement();ContentBlock block=switch(i){
-            case 0->ToolUseBlock.builder().id("delegate-1").name("delegate_detection_task").input(Map.of("question","PRIVATE_QUESTION")).content("{\"question\":\"PRIVATE_QUESTION\"}").build();
+            case 0->ToolUseBlock.builder().id("delegate-1").name("delegate_detection_task").input(Map.of("question","查询任务 JC-101 Bearer PRIVATE_TOKEN")).content("{\"question\":\"查询任务 JC-101 Bearer PRIVATE_TOKEN\"}").build();
             case 1->new ToolUseBlock("query-1","get_my_detection_tasks",Map.of());
             default->TextBlock.builder().text("PRIVATE_ANSWER").build();};return Flux.just(ChatResponse.builder().content(List.of(block)).build());});
         var settings=new AgentScopeProperties();settings.setWorkspace(workspace.toString());
@@ -37,8 +37,8 @@ class AgentJournalMiddlewareTest {
         }
         assertThat(types).contains("AGENT_STARTED","AGENT_COMPLETED","AUTHORIZATION_ALLOWED","TOOL_STARTED","TOOL_COMPLETED","MODEL_STARTED");
         assertThat(types).doesNotContain("AGENT_CANCELLED","AGENT_ERROR");
-        assertThat(events.toString()).contains("employee-main","detection-task","delegate_detection_task","get_my_detection_tasks","query-1")
-                .doesNotContain("PRIVATE_QUESTION","PRIVATE_ANSWER","PRIVATE_USER_INPUT");
+        assertThat(events.toString()).contains("employee-main","detection-task","delegate_detection_task","get_my_detection_tasks","query-1","JC-101","argsSummary","resultSummary")
+                .doesNotContain("PRIVATE_TOKEN","PRIVATE_ANSWER","PRIVATE_USER_INPUT");
         assertThat(events).anySatisfy(payload -> {
             assertThat(payload.get("tool")).isEqualTo("get_my_detection_tasks");
             assertThat(payload.get("parentCallId")).isEqualTo("delegate-1");

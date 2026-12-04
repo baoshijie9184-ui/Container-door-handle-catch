@@ -40,7 +40,10 @@ export function reduceRunEvent(state, event) {
       if(id(event.stepName)&&Object.keys(state.steps).length<40) next.steps={...state.steps,[event.stepName]:event.type==='STEP_STARTED'?'running':'finished'};
       break;
     case 'CUSTOM':
-      if(event.name==='doorhandle.tool-status.v1'&&['failed','cancelled'].includes(event.value?.status)&&Object.hasOwn(state.tools,event.value?.toolCallId))next.tools={...state.tools,[event.value.toolCallId]:{...state.tools[event.value.toolCallId],status:event.value.status}};
+      if(event.name==='doorhandle.tool-summary.v1'&&typeof event.value?.argsSummary==='string'&&Object.hasOwn(state.tools,event.value?.toolCallId))
+        next.tools={...state.tools,[event.value.toolCallId]:{...state.tools[event.value.toolCallId],argsSummary:event.value.argsSummary.slice(0,300)}};
+      if(event.name==='doorhandle.tool-status.v1'&&['failed','cancelled'].includes(event.value?.status)&&Object.hasOwn(state.tools,event.value?.toolCallId))
+        next.tools={...state.tools,[event.value.toolCallId]:{...state.tools[event.value.toolCallId],status:event.value.status,...(typeof event.value.resultSummary==='string'?{result:event.value.resultSummary.slice(0,300)}:{})}};
       break;
     case 'TOOL_CALL_ARGS': case 'REASONING_START': case 'REASONING_END': break;
     default:

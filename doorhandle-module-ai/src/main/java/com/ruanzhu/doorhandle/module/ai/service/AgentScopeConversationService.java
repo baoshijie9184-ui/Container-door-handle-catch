@@ -67,9 +67,13 @@ public class AgentScopeConversationService implements AgentConversationApi {
                 }
                 if(java.util.Set.of("TOOL_STARTED","TOOL_COMPLETED","TOOL_ERROR","TOOL_CANCELLED").contains(type)) {
                     long elapsed=payload.get("elapsedMs") instanceof Number number?number.longValue():0;
+                    var receipt = new java.util.LinkedHashMap<String,Object>();
+                    for (String key : java.util.List.of("durationMs","argsSummary","resultSummary")) {
+                        if (payload.get(key) != null) receipt.put(key,payload.get(key));
+                    }
                     events.accept(new Event(type,java.util.Objects.toString(payload.get("agent"),"agent"),
                             java.util.Objects.toString(payload.get("tool"),"tool"),null,elapsed,
-                            java.util.Objects.toString(payload.get("callId"),"unknown")));
+                            java.util.Objects.toString(payload.get("callId"),"unknown"),receipt.isEmpty()?null:receipt));
                 }
             }
         };

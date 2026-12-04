@@ -14,10 +14,10 @@ export function SessionTrajectory({sessionId,items=[]}) {
   const [view,setView]=useState({duration:true,turns:false,calls:true,subCalls:true}),[keyword,setKeyword]=useState('');
   const [expanded,setExpanded]=useState(()=>new Set()),[focused,setFocused]=useState('');
   const version=useRef(0),known=useRef({}),listRef=useRef(null);
-  const runKey=trajectoryRunIds(messages).join(',');
+  const runKey=trajectoryRunIds(messages).join(',')+':'+messages.some(m=>m.streaming);
 
   async function loadRuns(force=false){
-    const current=++version.current,ids=trajectoryRunIds(messages).filter(id=>force||!known.current[id]?.known);
+    const current=++version.current,ids=trajectoryRunIds(messages).filter(id=>force||!known.current[id]?.known||!known.current[id]?.complete||known.current[id]?.phase==='RUNNING');
     if(!ids.length){setLoading(false);return;}
     setLoading(true);const queue=[...ids];
     const worker=async()=>{while(queue.length&&current===version.current){const id=queue.shift(),reader=new ToolExecutionReader({onChange:state=>{if(current!==version.current)return;known.current={...known.current,[id]:state};setRuns(known.current);}});reader.open(sessionId,id,false);try{await reader.read();}finally{reader.close();}}};
@@ -53,8 +53,9 @@ export function SessionTrajectory({sessionId,items=[]}) {
         <div id={'trajectory-'+row.key} className={`trajectory-row ${expanded.has(row.key)?'is-open':''} ${row.key===focused?'is-current':''} ${row.sub?'is-sub':''}`} role="listitem" data-type={row.type} data-status={row.status}>
           <button type="button" className="trajectory-row-main" aria-expanded={expanded.has(row.key)} onClick={()=>toggle(row.key)}>
             <span className="trajectory-badge">{typeLabel[row.type]}</span>
-            <span className={`trajectory-text ${row.mono?'is-mono':''} ${row.muted?'is-muted':''}`}>{row.text}</span>
-            {row.status==='failed'&&<span className="trajectory-flag">失败</span>}
+            {row.type==='tool'?<span className="trajectory-text is-mono"><strong className="trajectory-tool-name">{row.toolName}</strong><span className="trajectory-tool-args">{' '+(expanded.has(row.key)?row.callArgs:row.callArgsShort)}</span><span className="trajectory-tool-arrow" aria-hidden="true"> → </span><span className={`trajectory-tool-outcome ${row.outcomeError?'is-error':''}`}>{row.outcomeText}</span></span>
+              :<span className={`trajectory-text ${row.mono?'is-mono':''} ${row.muted?'is-muted':''}`}>{row.text}</span>}
+            {row.status==='failed'&&row.type!=='tool'&&<span className="trajectory-flag">失败</span>}
             {view.duration&&duration(row)&&<span className="trajectory-time">{duration(row)}</span>}
           </button>
         </div>

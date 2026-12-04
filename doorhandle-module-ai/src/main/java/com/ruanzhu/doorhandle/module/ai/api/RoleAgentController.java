@@ -76,11 +76,22 @@ public class RoleAgentController {
                     send(emitter,Map.of("type","TEXT_MESSAGE_CONTENT","messageId",messageId,"delta",event.text()));
                 }
                 if(event.callId()!=null&&event.tool()!=null){
+                    var receipt=event.modelReceipt();
                     if("TOOL_STARTED".equals(event.type())){
                         send(emitter,Map.of("type","TOOL_CALL_START","toolCallId",event.callId(),"toolCallName",event.tool()));
+                        if(receipt!=null&&receipt.get("argsSummary") instanceof String argsSummary&&!argsSummary.isEmpty())
+                            send(emitter,Map.of("type","CUSTOM","name","doorhandle.tool-summary.v1","value",Map.of("toolCallId",event.callId(),"argsSummary",argsSummary)));
                         send(emitter,Map.of("type","TOOL_CALL_END","toolCallId",event.callId()));
-                    }else if("TOOL_COMPLETED".equals(event.type()))send(emitter,Map.of("type","TOOL_CALL_RESULT","toolCallId",event.callId(),"messageId","tool-"+event.callId(),"role","tool","content","工具已返回；业务结论以结果为准"));
-                    else if(java.util.Set.of("TOOL_ERROR","TOOL_CANCELLED").contains(event.type()))send(emitter,Map.of("type","CUSTOM","name","doorhandle.tool-status.v1","value",Map.of("toolCallId",event.callId(),"status","TOOL_ERROR".equals(event.type())?"failed":"cancelled")));
+                    }else if("TOOL_COMPLETED".equals(event.type())){
+                        String content=receipt!=null&&receipt.get("resultSummary") instanceof String rs&&!rs.isBlank()?rs:"工具已返回；业务结论以结果为准";
+                        send(emitter,Map.of("type","TOOL_CALL_RESULT","toolCallId",event.callId(),"messageId","tool-"+event.callId(),"role","tool","content",content));
+                    }else if(java.util.Set.of("TOOL_ERROR","TOOL_CANCELLED").contains(event.type())){
+                        var statusValue=new java.util.LinkedHashMap<String,Object>();
+                        statusValue.put("toolCallId",event.callId());
+                        statusValue.put("status","TOOL_ERROR".equals(event.type())?"failed":"cancelled");
+                        if(receipt!=null&&receipt.get("resultSummary") instanceof String rs&&!rs.isBlank())statusValue.put("resultSummary",rs);
+                        send(emitter,Map.of("type","CUSTOM","name","doorhandle.tool-status.v1","value",statusValue));
+                    }
                 }
                 }
             });

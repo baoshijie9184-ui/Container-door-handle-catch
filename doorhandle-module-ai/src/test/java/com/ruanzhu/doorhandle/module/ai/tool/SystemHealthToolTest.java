@@ -48,7 +48,7 @@ class SystemHealthToolTest {
     @Test void realHarnessDelegatesHealthQueryAndAuditsOnlyCallMetadata(){
         when(health.snapshot(boss)).thenReturn(snapshot());var model=mock(Model.class);when(model.getModelName()).thenReturn("scripted-health-query");var steps=new AtomicInteger();
         when(model.stream(anyList(),anyList(),any())).thenAnswer(inv->{int step=steps.getAndIncrement();ContentBlock block;
-            if(step==0)block=ToolUseBlock.builder().id("delegate-health").name("delegate_resource_management").input(Map.of("question","PRIVATE_HEALTH_QUESTION")).content("{\"question\":\"PRIVATE_HEALTH_QUESTION\"}").build();
+            if(step==0)block=ToolUseBlock.builder().id("delegate-health").name("delegate_resource_management").input(Map.of("question","检查系统健康 password=PRIVATE_HEALTH_SECRET")).content("{\"question\":\"检查系统健康 password=PRIVATE_HEALTH_SECRET\"}").build();
             else if(step==1)block=ToolUseBlock.builder().id("health-query").name("get_system_health").input(Map.of()).content("{}").build();
             else block=TextBlock.builder().text("数据库探针报告异常 Kafka 与 Mem0 未覆盖检查").build();
             return reactor.core.publisher.Flux.just(ChatResponse.builder().content(List.of(block)).build());});
@@ -59,6 +59,6 @@ class SystemHealthToolTest {
         }
         verify(health).snapshot(boss);assertThat(steps.get()).isEqualTo(4);
         assertThat(events).anySatisfy(e->{assertThat(e.get("tool")).isEqualTo("get_system_health");assertThat(e.get("parentCallId")).isEqualTo("delegate-health");});
-        assertThat(events.toString()).doesNotContain("PRIVATE_HEALTH_QUESTION","checkedAt","notMonitored");
+        assertThat(events.toString()).contains("argsSummary","resultSummary","notMonitored").doesNotContain("PRIVATE_HEALTH_SECRET");
     }
 }

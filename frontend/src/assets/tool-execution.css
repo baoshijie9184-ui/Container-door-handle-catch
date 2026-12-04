@@ -66,6 +66,7 @@
 .process-step-detail dl { display:grid; grid-template-columns:80px minmax(0,1fr); gap:6px 12px; margin:0; padding:12px; font-size:14px; line-height:1.7; }
 .process-step-detail dt { color:#8b929d; }
 .process-step-detail dd { margin:0; color:#374151; overflow-wrap:anywhere; }
+.process-step-code { font-family:"JetBrains Mono","Cascadia Code",Consolas,"Noto Sans Mono CJK SC",monospace; font-size:13px; color:#374151; }
 .process-step-detail p { margin:0; padding:0 12px 12px; color:#6b7280; font-size:14px; line-height:1.75; white-space:pre-wrap; overflow-wrap:anywhere; }
 .process-step-result { max-height:240px; overflow:auto; }
 .reply-process :is(button, summary):focus-visible { outline:2px solid #86a9ed; outline-offset:2px; border-radius:6px; }

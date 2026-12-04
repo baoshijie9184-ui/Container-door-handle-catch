@@ -145,4 +145,19 @@ class JdbcAgentJournalTest {
         run.finish("COMPLETED");assertThat(journal.events(alice,run.id(),0,100)).extracting(AgentJournal.EventView::type).contains("COMMAND_RECEIVED","SKILL_COMMAND_LOADED","RUN_COMPLETED");
         assertThat(journal.events(alice,run.id(),0,100).toString()).doesNotContain("private-question","instructions");
     }
+    @Test void persistsRedactedBoundedToolSummariesAndRejectsUnredactedSecrets(){
+        var run=begin("summary-session","summary-request");
+        String args=ToolSummaryRedactor.summarizeArgs("create_artifact",Map.of("filename","note.md","content","正文内容","apiKey","sk-secret1234567890","url","https://example.com/a?token=hidden"));
+        String result=ToolSummaryRedactor.summarizeResult("get_my_detection_tasks","{\"status\":\"OK\",\"source\":\"get_my_detection_tasks\",\"traceId\":\"uuid-1\",\"data\":{\"total\":3,\"items\":[{\"taskId\":\"JC-01\",\"token\":\"Bearer raw-jwt\"}]}}");
+        assertThat(args).contains("note.md","[正文 4 字]","[已脱敏]").doesNotContain("正文内容","sk-secret1234567890","hidden");
+        assertThat(result).contains("\"status\": \"OK\"","\"total\": 3","JC-01","[已脱敏]").doesNotContain("uuid-1","raw-jwt");
+        run.event("TOOL_STARTED",Map.of("agent","detection-task","tool","create_artifact","callId","c1","argsSummary",args));
+        run.event("TOOL_COMPLETED",Map.of("agent","detection-task","tool","get_my_detection_tasks","callId","c1","result","SUCCESS","resultSummary",result));
+        assertThatThrownBy(()->run.event("TOOL_STARTED",Map.of("agent","detection-task","tool","create_artifact","callId","c2","argsSummary","Bearer unredacted-token"))).hasMessageContaining("400");
+        assertThatThrownBy(()->run.event("TOOL_COMPLETED",Map.of("agent","detection-task","tool","create_artifact","callId","c2","resultSummary","x".repeat(301)))).hasMessageContaining("400");
+        run.finish("COMPLETED");
+        var events=journal.events(alice,run.id(),0,100);
+        assertThat(events).anySatisfy(e->{assertThat(e.type()).isEqualTo("TOOL_STARTED");assertThat(e.payload()).containsEntry("argsSummary",args);});
+        assertThat(events).anySatisfy(e->{assertThat(e.type()).isEqualTo("TOOL_COMPLETED");assertThat(e.payload()).containsEntry("resultSummary",result);});
+    }
 }

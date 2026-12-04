@@ -114,21 +114,45 @@ public class AgentJournalMiddleware implements MiddlewareBase {
                 if(!permitted)throw new AccessDeniedException("工具没有当前角色权限");
                 if(evolution!=null&&com.ruanzhu.doorhandle.module.ai.evolution.SkillEvolutionService.LOAD.equals(call.getName()))evolution.assertReadable(actor,call.getInput());
                 if(mcp!=null&&com.ruanzhu.doorhandle.module.ai.mcp.FetchMcpRuntime.TOOL.equals(call.getName()))mcp.assertEnabled(actor,call.getInput());
-                run.event("TOOL_STARTED",payload);
+                var started=new LinkedHashMap<>(payload);
+                String argsSummary=ToolSummaryRedactor.summarizeArgs(call.getName(),call.getInput());
+                if(!argsSummary.isEmpty())started.put("argsSummary",argsSummary);
+                run.event("TOOL_STARTED",started);
             }
+            var outputs=new java.util.concurrent.ConcurrentHashMap<String,StringBuilder>();
             long start=System.nanoTime();
             return next.apply(input).doOnNext(event->{
-                if(event instanceof ToolResultEndEvent end) {
+                if(event instanceof ToolResultTextDeltaEvent text&&text.getDelta()!=null) {
+                    String cid=identifier(text.getToolCallId());
+                    outputs.compute(cid,(k,buf)->{
+                        var sb=buf==null?new StringBuilder():buf;
+                        if(sb.length()<16384)sb.append(text.getDelta(),0,Math.min(text.getDelta().length(),16384-sb.length()));
+                        return sb;
+                    });
+                } else if(event instanceof ToolResultDataDeltaEvent data&&data.getData() instanceof io.agentscope.core.message.TextBlock block&&block.getText()!=null) {
+                    String cid=identifier(data.getToolCallId());
+                    outputs.compute(cid,(k,buf)->{
+                        var sb=buf==null?new StringBuilder():buf;
+                        if(sb.length()<16384)sb.append(block.getText(),0,Math.min(block.getText().length(),16384-sb.length()));
+                        return sb;
+                    });
+                } else if(event instanceof ToolResultEndEvent end) {
+                    String cid=identifier(end.getToolCallId());
+                    var buf=outputs.remove(cid);
                     var payload=duration(agent,start);payload.put("tool",allowed.contains(end.getToolCallName())?end.getToolCallName():"unregistered");
-                    payload.put("callId",identifier(end.getToolCallId()));
+                    payload.put("callId",cid);
                     String state=end.getState()==null?"UNKNOWN":end.getState().name();payload.put("result",state);
+                    if(buf!=null&&allowed.contains(end.getToolCallName())) {
+                        String resultSummary=ToolSummaryRedactor.summarizeResult(end.getToolCallName(),buf.toString());
+                        if(!resultSummary.isEmpty())payload.put("resultSummary",resultSummary);
+                    }
                     run.event("SUCCESS".equals(state)?"TOOL_COMPLETED":"TOOL_ERROR",payload);
                     if(evolution!=null&&"SUCCESS".equals(state)&&com.ruanzhu.doorhandle.module.ai.evolution.SkillEvolutionService.LOAD.equals(end.getToolCallName())) {
                         input.toolCalls().stream().filter(call->Objects.equals(call.getId(),end.getToolCallId())).findFirst().ifPresent(call->evolution.recordUse(actor,(String)call.getInput().get("skillId"),run.id(),end.getToolCallId()));
                     }
                 }
-            }).doOnError(error->{ for(var call:input.toolCalls()) {var payload=duration(agent,start);payload.put("tool",call.getName());payload.put("callId",identifier(call.getId()));run.event("TOOL_ERROR",payload);} })
-              .doFinally(signal->{if(signal==SignalType.CANCEL)for(var call:input.toolCalls()){var payload=duration(agent,start);payload.put("tool",call.getName());payload.put("callId",identifier(call.getId()));recordCancellation("TOOL_CANCELLED",payload);}});
+            }).doOnError(error->{ outputs.clear(); for(var call:input.toolCalls()) {var payload=duration(agent,start);payload.put("tool",call.getName());payload.put("callId",identifier(call.getId()));run.event("TOOL_ERROR",payload);} })
+              .doFinally(signal->{outputs.clear();if(signal==SignalType.CANCEL)for(var call:input.toolCalls()){var payload=duration(agent,start);payload.put("tool",call.getName());payload.put("callId",identifier(call.getId()));recordCancellation("TOOL_CANCELLED",payload);}});
         });
     }
     private Map<String,Object> duration(Agent agent,long start) {var payload=fields(agent.getName());payload.put("durationMs",(System.nanoTime()-start)/1_000_000);return payload;}

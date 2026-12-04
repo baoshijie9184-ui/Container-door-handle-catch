@@ -28,8 +28,11 @@
           :class="{ 'is-open': expanded.has(row.key), 'is-current': row.key === focused, 'is-sub': row.sub }">
           <button type="button" class="trajectory-row-main" :aria-expanded="expanded.has(row.key)" @click="toggle(row.key)">
             <span class="trajectory-badge">{{ typeLabel[row.type] }}</span>
-            <span class="trajectory-text" :class="{ 'is-mono': row.mono, 'is-muted': row.muted }">{{ row.text }}</span>
-            <span v-if="row.status === 'failed'" class="trajectory-flag">失败</span>
+            <span v-if="row.type === 'tool'" class="trajectory-text is-mono">
+              <strong class="trajectory-tool-name">{{ row.toolName }}</strong><span class="trajectory-tool-args">{{ ' ' + (expanded.has(row.key) ? row.callArgs : row.callArgsShort) }}</span><span class="trajectory-tool-arrow" aria-hidden="true"> → </span><span class="trajectory-tool-outcome" :class="{ 'is-error': row.outcomeError }">{{ row.outcomeText }}</span>
+            </span>
+            <span v-else class="trajectory-text" :class="{ 'is-mono': row.mono, 'is-muted': row.muted }">{{ row.text }}</span>
+            <span v-if="row.status === 'failed' && row.type !== 'tool'" class="trajectory-flag">失败</span>
             <span v-if="view.duration && duration(row)" class="trajectory-time">{{ duration(row) }}</span>
           </button>
         </div>
@@ -59,7 +62,7 @@ const expanded = reactive(new Set())
 let version = 0
 
 async function loadRuns(force = false) {
-  const current = ++version, ids = trajectoryRunIds(props.messages).filter(id => force || !runs.value[id]?.known)
+  const current = ++version, ids = trajectoryRunIds(props.messages).filter(id => force || !runs.value[id]?.known || !runs.value[id]?.complete || runs.value[id]?.phase === 'RUNNING')
   if (!ids.length) { loading.value = false; return }
   loading.value = true
   const queue = [...ids]
@@ -76,7 +79,7 @@ async function loadRuns(force = false) {
   failedRuns.value = ids.filter(id => runs.value[id]?.error && !runs.value[id]?.denied).length
 }
 watch(() => props.sessionId, () => { version++; runs.value = {}; expanded.clear(); focused.value = ''; loadRuns() }, { immediate: true })
-watch(() => trajectoryRunIds(props.messages).join(','), () => loadRuns())
+watch(() => trajectoryRunIds(props.messages).join(',') + ':' + props.messages.some(m => m?.streaming), () => loadRuns())
 
 const rows = computed(() => buildTrajectory(props.messages, runs.value))
 const visibleRows = computed(() => filterTrajectory(rows.value, { calls: view.calls, subCalls: view.subCalls, keyword: keyword.value }))
