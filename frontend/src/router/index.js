@@ -77,7 +77,7 @@ const routes = [
       {
         path: 'inspection/applications', name: 'detectionApplicationHistory',
         component: () => import('../views/inspection/DetectionApplicationHistory.vue'),
-        meta: { title: '检测申请记录', requiresAuth: true, supervisorOnly: true }
+        meta: { title: '检测申请审批', requiresAuth: true, supervisorOnly: true }
       },
       {
         path: 'inspection/my-applications', name: 'myDetectionApplications',

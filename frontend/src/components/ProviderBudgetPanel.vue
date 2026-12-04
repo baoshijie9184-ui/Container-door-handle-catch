@@ -20,6 +20,22 @@
         <button v-if="bailianGroups.length" type="button" @click="focusPool('bailian-budget-title')">阿里云百炼 <small>token</small><AppIcon name="ArrowDown" :size="13" /></button>
         <button v-for="group in sharedGroups" :key="group.key" type="button" @click="focusPool('budget-' + group.key)">{{ group.name }} <small>{{ group.unit }}</small><AppIcon name="ArrowDown" :size="13" /></button>
       </nav>
+      <div v-if="bailianChartItems.length || sharedChartItems.length" class="budget-charts" aria-label="预算使用率可视化总览">
+        <section v-if="bailianChartItems.length" class="budget-chart-card">
+          <header class="budget-chart-head">
+            <h3>阿里云百炼额度使用率</h3>
+            <small>按已占比例排序 · Top {{ bailianChartItems.length }}</small>
+          </header>
+          <EChartBox :option="bailianChartOption" :height="Math.min(260, Math.max(150, bailianChartItems.length * 32 + 36)) + 'px'" aria-label="阿里云百炼模型额度使用率横向柱状图" />
+        </section>
+        <section v-if="sharedChartItems.length" class="budget-chart-card">
+          <header class="budget-chart-head">
+            <h3>{{ supervisor ? '共享池厂家预算占比' : '共享池个人限额占比' }}</h3>
+            <small>按已用 + 预留占总额比例</small>
+          </header>
+          <EChartBox :option="sharedChartOption" :height="Math.min(260, Math.max(150, sharedChartItems.length * 46 + 36)) + 'px'" aria-label="共享池厂家预算使用率横向柱状图" />
+        </section>
+      </div>
       <BailianBudgetTable v-if="bailianGroups.length" :groups="bailianGroups" :supervisor="supervisor"
                           :employee="employee" @configure="edit" />
       <div class="budget-pools">
@@ -95,6 +111,7 @@
 import { computed,onMounted,onBeforeUnmount,ref } from 'vue'
 import AppIcon from './AppIcon.vue'
 import BailianBudgetTable from './BailianBudgetTable.vue'
+import EChartBox from './EChartBox.vue'
 import LlmQuotaBar from './LlmQuotaBar.vue'
 import { captureAccountRequest } from '../api/request'
 import { useAccountOperationScope } from '../composables/useAccountOperationScope'
@@ -138,6 +155,47 @@ const groups=computed(()=>{
 })
 const sharedGroups=computed(()=>groups.value.filter(group=>group.vendor!=='dashscope'))
 const bailianGroups=computed(()=>groups.value.filter(group=>group.vendor==='dashscope'))
+const cnNum=new Intl.NumberFormat('zh-CN',{maximumFractionDigits:4})
+function utilizationItem(group){
+  const acc=props.supervisor?group.pool:group.member
+  const limit=Number(acc?.limit)
+  if(!acc || !Number.isFinite(limit) || limit<=0)return null
+  const spent=Number(acc.openingUsed??0)+Number(acc.spent??0)
+  const reserved=Number(acc.reserved??0)
+  const available=Number(acc.available??0)
+  const usedPct=Math.max(0,Math.min(100,Number(((spent+reserved)*100/limit).toFixed(1))))
+  return {name:group.vendor==='dashscope'?group.label:group.name,unit:group.unit,limit,spent,reserved,available,usedPct}
+}
+const bailianChartItems=computed(()=>bailianGroups.value.map(utilizationItem).filter(Boolean).sort((a,b)=>b.usedPct-a.usedPct||b.spent-a.spent).slice(0,8))
+const sharedChartItems=computed(()=>sharedGroups.value.map(utilizationItem).filter(Boolean).sort((a,b)=>b.usedPct-a.usedPct))
+function makeBudgetChartOption(items){
+  return {
+    tooltip:{
+      trigger:'axis',axisPointer:{type:'shadow'},backgroundColor:'#ffffff',borderColor:'#e2e8f0',textStyle:{color:'#0f172a',fontSize:12},
+      formatter(params){
+        const item=items[params?.[0]?.dataIndex]
+        if(!item)return ''
+        return [
+          `<div style="font-weight:600;margin-bottom:4px">${item.name}</div>`,
+          `<div>已占比例：<b>${item.usedPct}%</b></div>`,
+          `<div>已用：<b>${cnNum.format(item.spent)} ${item.unit}</b></div>`,
+          `<div>预留：<b>${cnNum.format(item.reserved)} ${item.unit}</b></div>`,
+          `<div>可用 / 总额：<b>${cnNum.format(item.available)} / ${cnNum.format(item.limit)} ${item.unit}</b></div>`,
+        ].join('')
+      },
+    },
+    grid:{top:8,left:8,right:46,bottom:8,containLabel:true},
+    xAxis:{type:'value',min:0,max:100,axisLabel:{color:'#64748b',fontSize:11,formatter:'{value}%'},splitLine:{lineStyle:{color:'#f1f5f9',type:'dashed'}}},
+    yAxis:{type:'category',inverse:true,data:items.map(i=>i.name),axisTick:{show:false},axisLine:{lineStyle:{color:'#cbd5e1'}},axisLabel:{color:'#334155',fontSize:11,width:130,overflow:'truncate'}},
+    series:[{
+      type:'bar',barMaxWidth:16,showBackground:true,backgroundStyle:{color:'#f1f5f9',borderRadius:4},
+      label:{show:true,position:'right',formatter:'{c}%',color:'#334155',fontSize:11,fontWeight:600},
+      data:items.map(i=>({value:i.usedPct,itemStyle:{color:i.usedPct>=80?'#dc2626':i.usedPct>=50?'#d97706':'#2563eb',borderRadius:[0,4,4,0]}})),
+    }],
+  }
+}
+const bailianChartOption=computed(()=>bailianChartItems.value.length?makeBudgetChartOption(bailianChartItems.value):{})
+const sharedChartOption=computed(()=>sharedChartItems.value.length?makeBudgetChartOption(sharedChartItems.value):{})
 function field(row,key,empty='—'){return row?.[key]??empty}
 async function load(append=false){
   append=append===true && !!view.value?.usage?.length && more.value
@@ -240,6 +298,11 @@ onBeforeUnmount(()=>{window.removeEventListener('focus',onFocus);window.clearInt
 .budget-jumps button:hover { background:var(--app-primary-light); border-color:var(--app-border-focus); }
 .budget-jumps small { color:var(--app-text-secondary); font-size:12px; }
 .budget-jumps .el-icon { color:var(--app-primary); }
+.budget-charts { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr)); gap:14px; }
+.budget-chart-card { min-width:0; padding:16px 18px; border:1px solid var(--app-border); border-radius:12px; background:var(--app-surface-muted); display:grid; gap:10px; }
+.budget-chart-head { display:flex; align-items:baseline; justify-content:space-between; flex-wrap:wrap; gap:6px 12px; }
+.budget-chart-head h3 { margin:0; font-size:15px; font-weight:650; color:var(--app-text); }
+.budget-chart-head small { font-size:12px; color:var(--app-text-secondary); }
 .provider-budget :deep(h3[tabindex="-1"]) { scroll-margin-block-start:24px; }
 .budget-pools { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr)); gap:14px; }
 .pool-card { min-width:0; padding:18px; border:1px solid var(--app-border); border-radius:12px;

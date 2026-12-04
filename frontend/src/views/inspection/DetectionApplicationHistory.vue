@@ -1,7 +1,8 @@
 <template>
   <section class="page-shell application-history">
-    <PageHero title="检测申请记录" icon="DocumentChecked">
+    <PageHero title="检测申请审批" icon="DocumentChecked">
       <template #actions>
+        <el-button type="primary" plain @click="$router.push({ path: '/inspection/uploads/dispatch', query: { review: '1' } })"><AppIcon name="CircleCheck" :size="16" />处理待审批批次</el-button>
         <el-button :loading="loading" @click="refresh"><AppIcon name="Refresh" :size="16" />刷新</el-button>
       </template>
     </PageHero>
@@ -31,10 +32,10 @@
       <el-alert v-if="error && records.length" :title="error + '；下方保留上次已读取的记录。'" type="error" :closable="false" />
       <TableReadHint v-if="records.length" />
       <el-table :data="records" row-key="workUnitId" v-loading="loading" role="region"
-        aria-label="检测申请记录" :scrollbar-tabindex="0">
+        aria-label="检测申请审批" :scrollbar-tabindex="0">
         <template #empty>
           <CollectionEmptyState :loading="loading" :error="error" :filtered="hasFilters"
-            empty-title="暂无检测申请记录"
+            empty-title="暂无检测申请审批记录"
             @retry="retry" @reset="resetFilters" />
         </template>
         <el-table-column label="申请" min-width="248">
