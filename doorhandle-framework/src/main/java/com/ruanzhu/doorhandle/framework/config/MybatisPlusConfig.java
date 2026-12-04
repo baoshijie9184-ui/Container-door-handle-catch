@@ -18,7 +18,7 @@ import org.springframework.context.annotation.Configuration;
         "com.ruanzhu.doorhandle.module.device.mapper",
         "com.ruanzhu.doorhandle.module.model.mapper",
         "com.ruanzhu.doorhandle.module.detection.mapper",
-        "com.ruanzhu.doorhandle.module.app.mapper"
+        "com.ruanzhu.doorhandle.module.ai.assistant.mapper"
 })
 public class MybatisPlusConfig {
     

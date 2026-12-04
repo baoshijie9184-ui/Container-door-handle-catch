@@ -6,7 +6,7 @@ import com.ruanzhu.doorhandle.contracts.agent.AgentActor;
 import com.ruanzhu.doorhandle.contracts.agent.BusinessMutation;
 import com.ruanzhu.doorhandle.module.system.entity.User;
 import com.ruanzhu.doorhandle.module.system.mapper.UserMapper;
-import com.ruanzhu.doorhandle.module.system.security.TenantPrincipal;
+import com.ruanzhu.doorhandle.framework.security.TenantPrincipal;
 import jakarta.validation.constraints.*;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;

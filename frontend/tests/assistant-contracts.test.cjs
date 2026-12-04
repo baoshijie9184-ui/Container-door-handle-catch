@@ -169,21 +169,21 @@ test('tests\\chat-voice-input-contract.test.cjs', () => {
 test('tests\\business-trace-presets-contract.test.cjs', () => {
   const presetSource = readFrontendFile('src', 'config', 'businessTracePresets.js')
   const businessSeedEmptyHintSource = readFrontendFile('src', 'components', 'BusinessSeedEmptyHint.vue')
-  const dbReadmeSource = readProjectFile('doorhandle-module-app', 'src', 'main', 'resources', 'db', 'README.md')
+  const dbReadmeSource = readProjectFile('doorhandle-server', 'src', 'main', 'resources', 'db', 'README.md')
   const userGuideSource = readProjectFile('docs', 'system-user-guide.md')
-  const businessSeedConfig = readProjectFile('doorhandle-module-app', 'src', 'main', 'java', 'com', 'ruanzhu',
-    'doorhandle', 'module', 'app', 'config', 'BusinessSeedDataConfig.java')
+  const businessSeedConfig = readProjectFile('doorhandle-server', 'src', 'main', 'java', 'com', 'ruanzhu',
+    'doorhandle', 'server', 'config', 'BusinessSeedDataConfig.java')
   const businessSeedSources = [
-    readProjectFile('doorhandle-module-app', 'src', 'main', 'resources', 'db', 'business-seed-new-features.sql'),
-    readProjectFile('doorhandle-module-app', 'src', 'main', 'resources', 'db', 'business-seed-more-features.sql'),
-    readProjectFile('doorhandle-module-app', 'src', 'main', 'resources', 'db', 'business-seed-trace-rich.sql')
+    readProjectFile('doorhandle-server', 'src', 'main', 'resources', 'db', 'business-seed-new-features.sql'),
+    readProjectFile('doorhandle-server', 'src', 'main', 'resources', 'db', 'business-seed-more-features.sql'),
+    readProjectFile('doorhandle-server', 'src', 'main', 'resources', 'db', 'business-seed-trace-rich.sql')
   ]
   const normalizedPages = [
     readFrontendFile('src', 'views', 'ImageDetection.vue'),
     readFrontendFile('src', 'views', 'inspection', 'InspectionHistory.vue'),
     readFrontendFile('src', 'views', 'inspection', 'InspectionWorkbench.vue')
   ]
-  const migrationSource = readProjectFile('doorhandle-module-app', 'src', 'main', 'resources', 'db', 'migration-V13-business-seed-data-normalization.sql')
+  const migrationSource = readProjectFile('doorhandle-server', 'src', 'main', 'resources', 'db', 'migration-V13-business-seed-data-normalization.sql')
 
   assert.match(presetSource, /businessWorkOrderNos/)
   assert.match(presetSource, /businessBatchNos/)

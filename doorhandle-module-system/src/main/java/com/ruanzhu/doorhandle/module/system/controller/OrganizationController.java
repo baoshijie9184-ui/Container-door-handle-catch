@@ -5,7 +5,7 @@ import com.ruanzhu.doorhandle.common.*;
 import com.ruanzhu.doorhandle.contracts.organization.OrganizationDirectoryApi.DepartmentIdentity;
 import com.ruanzhu.doorhandle.module.system.dto.AccountIdentity;
 import com.ruanzhu.doorhandle.module.system.entity.OrganizationBindingAudit;
-import com.ruanzhu.doorhandle.module.system.security.TenantPrincipal;
+import com.ruanzhu.doorhandle.framework.security.TenantPrincipal;
 import com.ruanzhu.doorhandle.module.system.service.*;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;

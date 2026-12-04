@@ -22,7 +22,7 @@ class DetectionTaskAccessPolicyTest {
         org.mockito.Mockito.when(identities.predicate("","{0}")).thenReturn("(created_user_id={0} OR (assignee_user_id={0} AND assignee_identity_name=assignee))");
         var policy=new DetectionTaskAccessPolicy();policy.setIdentities(identities);
         var authorities=List.of(new SimpleGrantedAuthority("ROLE_SUPERVISOR"));
-        var principal=new com.ruanzhu.doorhandle.module.system.security.TenantPrincipal(7L,"boss","",authorities);
+        var principal=new com.ruanzhu.doorhandle.framework.security.TenantPrincipal(7L,"boss","",authorities);
         var auth=new UsernamePasswordAuthenticationToken(principal,null,authorities);
         assertThat(policy.isAdmin(auth)).isFalse();
         assertThatThrownBy(()->policy.assertCanAccess(taskOwnedBy("alice"),auth)).isInstanceOf(org.springframework.security.access.AccessDeniedException.class);

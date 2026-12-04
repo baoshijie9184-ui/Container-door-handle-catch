@@ -65,7 +65,7 @@ def test_support_source_generator_and_all_its_checked_in_outputs_stay_in_sync(tm
     author.main()
     for name in ('sql/mysql/compact/copy/12-chat-and-fingerprints.sql',
                  'sql/mysql/compact/copy/50-owner-locks.sql',
-                 'doorhandle-module-app/src/test/resources/compact-support-source.sql'):
+                 'doorhandle-module-ai/src/test/resources/compact-support-source.sql'):
         assert (tmp_path / name).read_bytes() == (ROOT / name).read_bytes()
 
 

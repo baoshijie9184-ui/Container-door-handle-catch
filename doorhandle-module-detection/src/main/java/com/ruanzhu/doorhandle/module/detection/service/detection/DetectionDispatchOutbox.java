@@ -4,7 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ruanzhu.doorhandle.contracts.agent.*;
 import com.ruanzhu.doorhandle.contracts.detection.DetectionTaskCreatedEvent;
 import com.ruanzhu.doorhandle.contracts.security.BusinessUserDirectory;
-import com.ruanzhu.doorhandle.module.system.security.TenantPrincipal;
+import com.ruanzhu.doorhandle.framework.security.TenantPrincipal;
 import jakarta.annotation.*;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.jdbc.core.JdbcTemplate;

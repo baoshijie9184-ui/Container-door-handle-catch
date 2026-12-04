@@ -4,7 +4,7 @@ import com.ruanzhu.doorhandle.common.GlobalExceptionHandler;
 import com.ruanzhu.doorhandle.contracts.agent.AgentActor;
 import com.ruanzhu.doorhandle.contracts.agent.AgentApprovalMode;
 import com.ruanzhu.doorhandle.module.ai.workbench.ConversationApprovalModes;
-import com.ruanzhu.doorhandle.module.system.security.TenantPrincipal;
+import com.ruanzhu.doorhandle.framework.security.TenantPrincipal;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;

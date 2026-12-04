@@ -1,5 +1,17 @@
 package com.ruanzhu.doorhandle.server;
 
+import com.ruanzhu.doorhandle.module.ai.assistant.dto.chat.ChatSendMessageRequest;
+import com.ruanzhu.doorhandle.module.ai.assistant.dto.chat.MemoryDtos;
+import com.ruanzhu.doorhandle.module.ai.assistant.mapper.ChatMessageMapper;
+import com.ruanzhu.doorhandle.module.ai.assistant.mapper.ChatSessionMapper;
+import com.ruanzhu.doorhandle.module.ai.assistant.service.Mem0Client;
+import com.ruanzhu.doorhandle.module.ai.assistant.service.MemoryPreferenceService;
+import com.ruanzhu.doorhandle.module.ai.assistant.service.PersonalMemoryService;
+import com.ruanzhu.doorhandle.module.ai.assistant.service.RagKnowledgeService;
+import com.ruanzhu.doorhandle.module.ai.assistant.service.impl.AgentScopeChatServiceImpl;
+import com.ruanzhu.doorhandle.module.ai.assistant.service.impl.ChatSessionServiceImpl;
+import com.ruanzhu.doorhandle.module.ai.assistant.service.impl.LegacyChatActionStore;
+
 import com.fasterxml.jackson.databind.*;
 import com.ruanzhu.doorhandle.contracts.agent.*;
 import com.ruanzhu.doorhandle.module.ai.agent.*;
@@ -8,13 +20,14 @@ import com.ruanzhu.doorhandle.module.ai.config.AgentScopeProperties;
 import com.ruanzhu.doorhandle.module.ai.journal.JdbcAgentJournal;
 import com.ruanzhu.doorhandle.module.ai.service.AgentScopeConversationService;
 import com.ruanzhu.doorhandle.module.ai.tool.BusinessToolkitFactory;
-import com.ruanzhu.doorhandle.module.app.config.properties.ChatAssistantProperties;
-import com.ruanzhu.doorhandle.module.app.dto.chat.*;
-import com.ruanzhu.doorhandle.module.app.mapper.*;
-import com.ruanzhu.doorhandle.module.app.service.*;
-import com.ruanzhu.doorhandle.module.app.service.impl.*;
+import com.ruanzhu.doorhandle.module.ai.assistant.config.properties.ChatAssistantProperties;
+import com.ruanzhu.doorhandle.module.ai.assistant.dto.chat.*;
+import com.ruanzhu.doorhandle.module.ai.assistant.mapper.*;
+import com.ruanzhu.doorhandle.module.ai.assistant.service.*;
+import com.ruanzhu.doorhandle.module.ai.assistant.service.impl.*;
 import com.ruanzhu.doorhandle.module.system.mapper.UserMapper;
 import com.ruanzhu.doorhandle.module.system.security.*;
+import com.ruanzhu.doorhandle.framework.security.*;
 import io.agentscope.core.message.*;
 import io.agentscope.core.model.*;
 import org.junit.jupiter.api.Test;

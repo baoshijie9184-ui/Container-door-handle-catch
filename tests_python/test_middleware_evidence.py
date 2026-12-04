@@ -20,7 +20,7 @@ tool_runtime = importlib.util.module_from_spec(TOOLS_SPEC)
 TOOLS_SPEC.loader.exec_module(tool_runtime)
 JAVA = 'com.ruanzhu.doorhandle.framework.semantic.QdrantSemanticIntegrationTest'
 PYTHON = 'test_real_native_qdrant_keeps_public_id_vector_direction_and_account_filters'
-OBSERVABILITY_JAVA = 'com.ruanzhu.doorhandle.module.app.config.PrometheusScrapeIntegrationTest'
+OBSERVABILITY_JAVA = 'com.ruanzhu.doorhandle.server.config.PrometheusScrapeIntegrationTest'
 
 
 def reports(tmp_path, java_issue=None, python_issue=None, java_name=JAVA, python_name=PYTHON, java_root='java'):
@@ -65,7 +65,7 @@ def test_adjacent_java_unit_class_cannot_replace_native_case(tmp_path):
 
 
 def observability_reports(tmp_path, issue=None, java_issue=None, java_root='source-regression/java'):
-    folder = tmp_path / java_root / 'doorhandle-module-app/surefire-reports'
+    folder = tmp_path / java_root / 'doorhandle-server/surefire-reports'
     folder.mkdir(parents=True)
     suite = ET.Element('testsuite')
     case = ET.SubElement(suite, 'testcase', classname=OBSERVABILITY_JAVA, name='nativeScrape')
@@ -129,7 +129,7 @@ def test_only_unowned_nested_pass_cannot_replace_the_original_report(tmp_path, k
 def test_broken_original_report_is_not_hidden_by_an_unowned_pass(tmp_path, kind, java_root):
     create = reports if kind == 'qdrant' else observability_reports
     verify = verifier.middleware_protocol_reports if kind == 'qdrant' else verifier.observability_protocol_reports
-    module, classname = ('doorhandle-framework', JAVA) if kind == 'qdrant' else ('doorhandle-module-app', OBSERVABILITY_JAVA)
+    module, classname = ('doorhandle-framework', JAVA) if kind == 'qdrant' else ('doorhandle-server', OBSERVABILITY_JAVA)
     create(tmp_path, java_root=java_root)
     original = tmp_path / java_root / module / 'surefire-reports' / ('TEST-' + classname + '.xml')
     scratch = tmp_path / 'tmp/pytest/test_fake_report0/surefire-reports'

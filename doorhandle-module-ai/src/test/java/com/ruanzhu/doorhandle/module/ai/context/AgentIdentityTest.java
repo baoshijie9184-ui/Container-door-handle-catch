@@ -1,7 +1,7 @@
 package com.ruanzhu.doorhandle.module.ai.context;
 
 import com.ruanzhu.doorhandle.contracts.agent.AgentActor;
-import com.ruanzhu.doorhandle.module.system.security.TenantPrincipal;
+import com.ruanzhu.doorhandle.framework.security.TenantPrincipal;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;

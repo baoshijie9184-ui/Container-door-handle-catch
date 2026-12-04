@@ -865,10 +865,10 @@ def middleware_protocol_reports(output):
 
 
 def observability_protocol_reports(output):
-    java_name = 'com.ruanzhu.doorhandle.module.app.config.PrometheusScrapeIntegrationTest'
+    java_name = 'com.ruanzhu.doorhandle.server.config.PrometheusScrapeIntegrationTest'
     java_cases = []
     for directory in ('java', 'source-regression/java'):
-        file = Path(output) / directory / 'doorhandle-module-app/surefire-reports' / ('TEST-' + java_name + '.xml')
+        file = Path(output) / directory / 'doorhandle-server/surefire-reports' / ('TEST-' + java_name + '.xml')
         if file.exists():
             java_cases.extend(case for case in ET.parse(file).getroot().iter('testcase')
                               if case.get('classname') == java_name)

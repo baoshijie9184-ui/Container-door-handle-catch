@@ -32,7 +32,7 @@ def main():
     out = Path(args.directory).resolve()
     assert out.is_relative_to(ROOT/'work') and out != ROOT/'work'
     out.mkdir(parents=True, exist_ok=False)
-    pdf = ROOT/'work/file-formats-verify/doorhandle-module-app/target/pdf-preview-acceptance.pdf'
+    pdf = ROOT/'work/file-formats-verify/doorhandle-module-ai/target/pdf-preview-acceptance.pdf'
     assert pdf.is_file(), 'Run WorkspaceFileContentTest in the isolated Maven workspace first'
     ssh = ['ssh', '-F', str(ROOT/'work/cloud/ssh-config'), '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=10']
     probe = subprocess.run(ssh+['doorhandle-bj', 'python3 -'], input=probe_source(candidate), capture_output=True, text=True, timeout=25)

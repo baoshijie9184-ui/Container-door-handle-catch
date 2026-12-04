@@ -31,11 +31,11 @@ def prepare():
         if (module / 'src/test').is_dir():
             dockerfile += f'COPY {module.name}/src/test {module.name}/src/test\n'
     dockerfile += '''RUN --mount=type=cache,target=/root/.m2,sharing=locked \
-    mvn -s /tmp/maven-settings.xml -B -ntp -pl doorhandle-module-app -am -DskipTests test-compile
+    mvn -s /tmp/maven-settings.xml -B -ntp -pl doorhandle-module-report,doorhandle-module-ai -am -DskipTests test-compile
 FROM compile-check AS flow-check
 ARG FLOW_CHECK_REVISION
 RUN --mount=type=cache,target=/root/.m2,sharing=locked \
-    test -n "$FLOW_CHECK_REVISION" && mvn -s /tmp/maven-settings.xml -B -ntp -pl doorhandle-module-app -am \
+    test -n "$FLOW_CHECK_REVISION" && mvn -s /tmp/maven-settings.xml -B -ntp -pl doorhandle-module-report,doorhandle-module-ai -am \
     -Dtest=''' + TESTS + ''' -Dmaven.test.failure.ignore=true -Dsurefire.failIfNoSpecifiedTests=false test
 RUN mkdir /reports && find . -path '*/surefire-reports/TEST-*.xml' -exec cp -t /reports/ {} +
 FROM scratch AS flow-reports

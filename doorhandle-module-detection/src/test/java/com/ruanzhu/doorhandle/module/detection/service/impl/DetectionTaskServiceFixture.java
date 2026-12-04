@@ -6,7 +6,7 @@ import com.ruanzhu.doorhandle.module.detection.mapper.DetectionTaskMapper;
 import com.ruanzhu.doorhandle.module.model.mapper.ModelInfoMapper;
 import com.ruanzhu.doorhandle.module.detection.security.DetectionTaskAccessPolicy;
 import com.ruanzhu.doorhandle.module.detection.service.DetectionTaskDispatchService;
-import com.ruanzhu.doorhandle.module.detection.service.DetectionNotificationPort;
+import com.ruanzhu.doorhandle.contracts.detection.DetectionNotificationPort;
 import com.ruanzhu.doorhandle.module.model.service.ModelService;
 import com.ruanzhu.doorhandle.module.infra.service.OssStorageService;
 import org.mockito.Mockito;

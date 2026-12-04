@@ -503,8 +503,8 @@ public class AgentWorkbenchService implements AgentWorkbenchApi,AutoCloseable {
             "propose_fetch_mcp_install","propose_linked_skill_install","propose_learned_skill");
     private static final java.util.regex.Pattern PRIVATE_LABEL=java.util.regex.Pattern.compile(
             "(?i)(密码|口令|密钥|凭证|password|token|secret|private[-_ ]?key|api[-_ ]?key|sk-[a-z0-9]|[a-z0-9_-]{32,})");
-    private static final com.ruanzhu.doorhandle.module.system.security.SensitiveDataSanitizer LABEL_SANITIZER=
-            new com.ruanzhu.doorhandle.module.system.security.SensitiveDataSanitizer();
+    private static final com.ruanzhu.doorhandle.framework.security.SensitiveDataSanitizer LABEL_SANITIZER=
+            new com.ruanzhu.doorhandle.framework.security.SensitiveDataSanitizer();
 
     public final class Scope implements MiddlewareBase {
         final AgentActor actor;final String session,jobId,runId,specialist,logicalTaskId;

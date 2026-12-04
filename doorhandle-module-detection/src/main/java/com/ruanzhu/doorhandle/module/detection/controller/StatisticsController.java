@@ -1,9 +1,6 @@
 package com.ruanzhu.doorhandle.module.detection.controller;
 
 import com.ruanzhu.doorhandle.common.Result;
-import com.ruanzhu.doorhandle.module.device.service.DeviceService;
-import com.ruanzhu.doorhandle.module.device.service.DeviceUsageRecordService;
-import com.ruanzhu.doorhandle.module.device.service.EmployeeService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -31,15 +28,6 @@ import java.util.stream.Collectors;
 @Slf4j
 public class StatisticsController {
     private static final List<String> TREND_CLASSES = List.of("Normal", "Bent", "Deformed", "Rusty", "Missing", "Compromised");
-    
-    @Autowired
-    private DeviceService deviceService;
-    
-    @Autowired
-    private EmployeeService employeeService;
-    
-    @Autowired
-    private DeviceUsageRecordService deviceUsageRecordService;
     
     @Autowired
     private JdbcTemplate jdbcTemplate;

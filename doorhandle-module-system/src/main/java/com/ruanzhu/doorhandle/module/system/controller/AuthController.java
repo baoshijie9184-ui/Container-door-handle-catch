@@ -4,7 +4,7 @@ import com.ruanzhu.doorhandle.common.Result;
 import com.ruanzhu.doorhandle.module.system.dto.LoginRequest;
 import com.ruanzhu.doorhandle.module.system.dto.LoginResponse;
 import com.ruanzhu.doorhandle.module.system.security.LoginRateLimiter;
-import com.ruanzhu.doorhandle.module.system.security.TenantPrincipal;
+import com.ruanzhu.doorhandle.framework.security.TenantPrincipal;
 import com.ruanzhu.doorhandle.module.system.security.AuthCookieNames;
 import com.ruanzhu.doorhandle.module.system.service.LoginSessionService;
 import com.ruanzhu.doorhandle.module.system.service.AuthService;

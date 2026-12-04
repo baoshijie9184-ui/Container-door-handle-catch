@@ -1,5 +1,8 @@
 package com.ruanzhu.doorhandle.module.system.security;
 
+import com.ruanzhu.doorhandle.framework.security.TenantContext;
+import com.ruanzhu.doorhandle.framework.security.TenantPrincipal;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ruanzhu.doorhandle.module.system.util.JwtUtil;
 import jakarta.servlet.http.Cookie;

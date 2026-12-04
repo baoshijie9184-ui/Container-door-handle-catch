@@ -2,6 +2,8 @@
 
 当前 Agent 是 `java-cloud` 单体的一部分。角色入口、专业委派和模型调用在 `doorhandle-module-ai`；主站聊天和独立 AG-UI 共用 AgentScope Java Harness 的 ReAct 执行和同一套应用工作台。SDK 固定为 2.0.5，模型标识仍由应用配置。 [Harness 架构](https://raw.githubusercontent.com/agentscope-ai/agentscope-java/v2.0.5/docs/v2/en/docs/harness/architecture.md) · [2.0.5 发行说明](https://github.com/agentscope-ai/agentscope-java/releases/tag/v2.0.5)
 
+> 模块调整（2026-12-04）：原 `doorhandle-module-app` 的会话、项目、工作区、记忆与 RAG 已并入 `doorhandle-module-ai` 的 `com.ruanzhu.doorhandle.module.ai.assistant` 包，全局安全与配置装配移到 `doorhandle-server` 的 `server.config` 包。下列历史文档中的“App 模块”均指现在的 `ai.assistant`；智能体服务只经 `doorhandle-contracts` 访问业务领域。
+
 ## 从哪里改起
 
 本机两账号业务复核、构建顺序和失败收尾见 [Agent 业务流程复核](local-business-flow-verification.md)。

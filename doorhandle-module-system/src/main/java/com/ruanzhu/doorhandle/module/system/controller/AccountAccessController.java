@@ -1,7 +1,7 @@
 package com.ruanzhu.doorhandle.module.system.controller;
 
 import com.ruanzhu.doorhandle.common.Result;
-import com.ruanzhu.doorhandle.module.system.security.TenantPrincipal;
+import com.ruanzhu.doorhandle.framework.security.TenantPrincipal;
 import com.ruanzhu.doorhandle.module.system.service.AccountAccessService;
 import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;

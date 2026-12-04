@@ -1,5 +1,13 @@
 package com.ruanzhu.doorhandle.server;
 
+import com.ruanzhu.doorhandle.module.ai.assistant.mapper.ChatMessageMapper;
+import com.ruanzhu.doorhandle.module.ai.assistant.mapper.ChatSessionMapper;
+import com.ruanzhu.doorhandle.module.ai.assistant.service.Mem0Client;
+import com.ruanzhu.doorhandle.module.ai.assistant.service.RagKnowledgeService;
+import com.ruanzhu.doorhandle.module.ai.assistant.service.impl.AgentScopeChatServiceImpl;
+import com.ruanzhu.doorhandle.module.ai.assistant.service.impl.ChatSessionServiceImpl;
+import com.ruanzhu.doorhandle.module.ai.assistant.service.impl.LegacyChatActionStore;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ruanzhu.doorhandle.contracts.agent.*;
 import com.ruanzhu.doorhandle.module.ai.agent.*;
@@ -8,13 +16,13 @@ import com.ruanzhu.doorhandle.module.ai.config.AgentScopeProperties;
 import com.ruanzhu.doorhandle.module.ai.journal.JdbcAgentJournal;
 import com.ruanzhu.doorhandle.module.ai.service.AgentScopeConversationService;
 import com.ruanzhu.doorhandle.module.ai.tool.BusinessToolkitFactory;
-import com.ruanzhu.doorhandle.module.app.config.properties.ChatAssistantProperties;
-import com.ruanzhu.doorhandle.module.app.dto.chat.ChatSendMessageRequest;
-import com.ruanzhu.doorhandle.module.app.mapper.*;
-import com.ruanzhu.doorhandle.module.app.service.*;
-import com.ruanzhu.doorhandle.module.app.service.impl.*;
+import com.ruanzhu.doorhandle.module.ai.assistant.config.properties.ChatAssistantProperties;
+import com.ruanzhu.doorhandle.module.ai.assistant.dto.chat.ChatSendMessageRequest;
+import com.ruanzhu.doorhandle.module.ai.assistant.mapper.*;
+import com.ruanzhu.doorhandle.module.ai.assistant.service.*;
+import com.ruanzhu.doorhandle.module.ai.assistant.service.impl.*;
 import com.ruanzhu.doorhandle.module.system.mapper.UserMapper;
-import com.ruanzhu.doorhandle.module.system.security.TenantPrincipal;
+import com.ruanzhu.doorhandle.framework.security.TenantPrincipal;
 import io.agentscope.core.message.*;
 import io.agentscope.core.model.*;
 import org.junit.jupiter.api.Test;
@@ -68,7 +76,7 @@ class AgentSessionLocalMysqlTest {
             assertThat(calls).hasValue(2);assertThat(sessions.listMessages(actor.username(),session)).filteredOn(m->"独立页面第二轮问题".equals(m.getContent())).hasSize(1);
             String separate=sessions.createSession(actor.username()).getSessionId();var third=new ChatSendMessageRequest();third.setSessionId(separate);third.setContent("新会话问题");chat.handleUserMessage(actor.username(),third);
             assertThat(prompts.get(2)).contains("报告按周汇总","新会话问题").doesNotContain("主站第一轮问题","独立页面第二轮问题");
-            verify(memory,times(3)).searchAccountMemories(eq(new com.ruanzhu.doorhandle.module.system.security.TenantContext(actor.userId(),actor.username())),anyString(),anyString(),eq(5));
+            verify(memory,times(3)).searchAccountMemories(eq(new com.ruanzhu.doorhandle.framework.security.TenantContext(actor.userId(),actor.username())),anyString(),anyString(),eq(5));
             for(String username:List.of("inspector.demo2","supervisor.demo")){
                 var other=users.findByUsername(username);var otherRoles=List.of(new SimpleGrantedAuthority(username.startsWith("supervisor")?"ROLE_SUPERVISOR":"ROLE_INSPECTOR"));var otherAuth=new UsernamePasswordAuthenticationToken(new TenantPrincipal(other.getId(),username,"",otherRoles),null,otherRoles);SecurityContextHolder.getContext().setAuthentication(otherAuth);
                 assertThatThrownBy(()->sessions.listMessages(username,session)).isInstanceOf(com.ruanzhu.doorhandle.common.BusinessException.class);

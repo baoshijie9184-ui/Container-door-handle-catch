@@ -221,7 +221,7 @@ def main():
         guard(lines, 'SELECT IF((SELECT COUNT(*) FROM runtime_state WHERE namespace=' + literal(namespace) + ')=(SELECT COUNT(*) FROM `__SOURCE_SCHEMA__`.`' + name + '`),1,0)')
         guard(lines, 'SELECT IF(COUNT(*)=0,1,0) FROM `__SOURCE_SCHEMA__`.`' + name + '` s LEFT JOIN runtime_state t ON t.namespace=' + literal(namespace) + ' AND t.owner_id=s.`' + key + "` AND t.scope_key='' WHERE t.owner_id IS NULL OR t.revision<>0 OR t.updated_at IS NOT NULL OR NOT(t.created_at<=>" + clock + ')')
     (ROOT / 'sql/mysql/compact/copy/50-owner-locks.sql').write_text(finish(lines, owners, tables), encoding='utf8', newline='\n')
-    fixtures = ROOT / 'doorhandle-module-app/src/test/resources/compact-support-source.sql'
+    fixtures = ROOT / 'doorhandle-module-ai/src/test/resources/compact-support-source.sql'
     fixtures.parent.mkdir(parents=True, exist_ok=True)
     fixtures.write_text('-- Source DDL only. Create the referenced users fixture first.\n' + '\n\n'.join(definitions[name]['ddl'].rstrip(';') + ';' for name in SOURCES) + '\n', encoding='utf8', newline='\n')
     print(json.dumps({'status': 'SOURCE_AUTHORED_NOT_SQL_EXECUTED', 'sourceTables': len(tables)}))

@@ -10,7 +10,7 @@ import com.ruanzhu.doorhandle.module.model.entity.ModelInfo;
 import com.ruanzhu.doorhandle.module.model.mapper.ModelInfoMapper;
 import com.ruanzhu.doorhandle.module.model.service.impl.ModelServiceImpl;
 import com.ruanzhu.doorhandle.module.model.testsupport.ModelFileMigrationFixture;
-import com.ruanzhu.doorhandle.module.system.security.TenantPrincipal;
+import com.ruanzhu.doorhandle.framework.security.TenantPrincipal;
 import com.ruanzhu.doorhandle.module.system.service.BusinessMutationAudit;
 import com.ruanzhu.doorhandle.module.system.service.OperationsAuditService;
 import org.junit.jupiter.api.*;

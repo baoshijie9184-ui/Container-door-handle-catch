@@ -1,7 +1,7 @@
 package com.ruanzhu.doorhandle.module.system.controller;
 
 import com.ruanzhu.doorhandle.module.system.realtime.BusinessRealtimeService;
-import com.ruanzhu.doorhandle.module.system.security.TenantPrincipal;
+import com.ruanzhu.doorhandle.framework.security.TenantPrincipal;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.core.env.Environment;

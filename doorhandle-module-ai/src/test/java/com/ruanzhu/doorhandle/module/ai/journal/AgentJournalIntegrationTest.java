@@ -7,7 +7,7 @@ import com.ruanzhu.doorhandle.module.ai.api.*;
 import com.ruanzhu.doorhandle.module.ai.config.*;
 import com.ruanzhu.doorhandle.module.ai.service.AgentScopeConversationService;
 import com.ruanzhu.doorhandle.module.ai.tool.BusinessToolkitFactory;
-import com.ruanzhu.doorhandle.module.system.security.TenantPrincipal;
+import com.ruanzhu.doorhandle.framework.security.TenantPrincipal;
 import io.agentscope.core.message.TextBlock;
 import io.agentscope.core.model.*;
 import org.junit.jupiter.api.*;

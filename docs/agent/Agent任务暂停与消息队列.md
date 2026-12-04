@@ -41,7 +41,7 @@ V36 增加 `agent_conversation_input_owner`、`agent_conversation_input` 和 `ag
 sql/mysql/migration-V36-conversation-inbox.sql
 ```
 
-App classpath 副本为 `doorhandle-module-app/src/main/resources/db/migration-V36-conversation-inbox.sql`，两份应逐字节一致。启动不自动应用这次迁移。
+应用装配模块（doorhandle-server）的 classpath 副本为 `doorhandle-server/src/main/resources/db/migration-V36-conversation-inbox.sql`，两份应逐字节一致。启动不自动应用这次迁移。
 
 ```dotenv
 AGENT_RUN_JOURNAL_ENABLED=true

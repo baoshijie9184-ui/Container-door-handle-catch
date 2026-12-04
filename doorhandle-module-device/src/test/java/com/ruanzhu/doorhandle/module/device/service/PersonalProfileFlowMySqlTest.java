@@ -16,6 +16,7 @@ import com.ruanzhu.doorhandle.module.device.mapper.*;
 import com.ruanzhu.doorhandle.module.system.controller.PersonalProfileController;
 import com.ruanzhu.doorhandle.module.system.mapper.*;
 import com.ruanzhu.doorhandle.module.system.security.*;
+import com.ruanzhu.doorhandle.framework.security.*;
 import com.ruanzhu.doorhandle.module.system.service.*;
 import com.ruanzhu.doorhandle.module.system.service.PersonalProfileService.*;
 import org.junit.jupiter.api.*;

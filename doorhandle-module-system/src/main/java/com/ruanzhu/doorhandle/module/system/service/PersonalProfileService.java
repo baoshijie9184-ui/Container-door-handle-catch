@@ -7,7 +7,7 @@ import com.ruanzhu.doorhandle.contracts.collaboration.BusinessMutationParticipan
 import com.ruanzhu.doorhandle.contracts.organization.EmployeeDirectoryApi;
 import com.ruanzhu.doorhandle.contracts.organization.EmployeeDirectoryApi.PersonalProfile;
 import com.ruanzhu.doorhandle.framework.persistence.workflow.*;
-import com.ruanzhu.doorhandle.module.system.security.TenantPrincipal;
+import com.ruanzhu.doorhandle.framework.security.TenantPrincipal;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;

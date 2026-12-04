@@ -14,7 +14,7 @@ OUT=ROOT/'work/workspace-file-formats';OUT.mkdir(parents=True,exist_ok=True)
 namespace={'__file__':str(ROOT/'script/diagnostics/conversation-control-acceptance.py')}
 exec((ROOT/'script/diagnostics/conversation-control-acceptance.py').read_text(encoding='utf8').split('with sync_playwright() as p:')[0],namespace)
 namespace['run'].update(phase='IDLE',runId=None,local=False,text='');namespace['inputs'].clear()
-fixture=ROOT/'doorhandle-module-app/target'
+fixture=ROOT/'doorhandle-module-ai/target'
 pdf=(fixture/'pdf-preview-acceptance.pdf').read_bytes()
 pages=[(fixture/f'pdf-preview-page{i}.png').read_bytes() for i in [1,2]]
 files=[];contents={};checks=[];errors=[];requests=[];denied=False;hold=False;held=[]

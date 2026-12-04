@@ -14,10 +14,10 @@ COPY doorhandle-contracts/pom.xml doorhandle-contracts/pom.xml
 COPY doorhandle-module-system/pom.xml doorhandle-module-system/pom.xml
 COPY doorhandle-module-infra/pom.xml doorhandle-module-infra/pom.xml
 COPY doorhandle-module-device/pom.xml doorhandle-module-device/pom.xml
-COPY doorhandle-module-detection/pom.xml doorhandle-module-detection/pom.xml
 COPY doorhandle-module-model/pom.xml doorhandle-module-model/pom.xml
+COPY doorhandle-module-detection/pom.xml doorhandle-module-detection/pom.xml
+COPY doorhandle-module-report/pom.xml doorhandle-module-report/pom.xml
 COPY doorhandle-module-ai/pom.xml doorhandle-module-ai/pom.xml
-COPY doorhandle-module-app/pom.xml doorhandle-module-app/pom.xml
 COPY doorhandle-server/pom.xml doorhandle-server/pom.xml
 COPY doorhandle-common/src/main doorhandle-common/src/main
 COPY doorhandle-framework/src/main doorhandle-framework/src/main
@@ -25,10 +25,10 @@ COPY doorhandle-contracts/src/main doorhandle-contracts/src/main
 COPY doorhandle-module-system/src/main doorhandle-module-system/src/main
 COPY doorhandle-module-infra/src/main doorhandle-module-infra/src/main
 COPY doorhandle-module-device/src/main doorhandle-module-device/src/main
-COPY doorhandle-module-detection/src/main doorhandle-module-detection/src/main
 COPY doorhandle-module-model/src/main doorhandle-module-model/src/main
+COPY doorhandle-module-detection/src/main doorhandle-module-detection/src/main
+COPY doorhandle-module-report/src/main doorhandle-module-report/src/main
 COPY doorhandle-module-ai/src/main doorhandle-module-ai/src/main
-COPY doorhandle-module-app/src/main doorhandle-module-app/src/main
 COPY doorhandle-server/src/main doorhandle-server/src/main
 # Reactor 内部依赖在同一次构建解析，避免 go-offline 预先寻找尚未发布的本项目模块。
 RUN --mount=type=cache,target=/root/.m2,sharing=locked \

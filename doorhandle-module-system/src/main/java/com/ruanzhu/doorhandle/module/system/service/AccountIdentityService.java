@@ -9,7 +9,7 @@ import com.ruanzhu.doorhandle.contracts.organization.EmployeeNumberDirectory.Emp
 import com.ruanzhu.doorhandle.module.system.dto.AccountIdentity;
 import com.ruanzhu.doorhandle.module.system.entity.*;
 import com.ruanzhu.doorhandle.module.system.mapper.*;
-import com.ruanzhu.doorhandle.module.system.security.TenantPrincipal;
+import com.ruanzhu.doorhandle.framework.security.TenantPrincipal;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;

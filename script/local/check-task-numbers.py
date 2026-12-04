@@ -27,7 +27,7 @@ def prepare():
 FROM compile-check AS stage-mysql-check
 ARG STAGE_CHECK_REVISION
 RUN --mount=type=cache,target=/root/.m2,sharing=locked --mount=type=secret,id=stage_mysql \
- test -n "$STAGE_CHECK_REVISION" && mvn -s /tmp/maven-settings.xml -B -ntp -pl doorhandle-module-app -am \
+ test -n "$STAGE_CHECK_REVISION" && mvn -s /tmp/maven-settings.xml -B -ntp -pl doorhandle-module-report,doorhandle-module-ai -am \
  -Ddoorhandle.tasknumbers.mysql.config=/run/secrets/stage_mysql -Ddoorhandle.action.mysql.config=/run/secrets/stage_mysql -Ddoorhandle.tasknumbers.action.local=true -Dtest=TaskStageMySqlTest,AgentActionServiceTest -Dmaven.test.failure.ignore=true -Dsurefire.failIfNoSpecifiedTests=false test
 RUN mkdir /stage-reports && find . -path '*/surefire-reports/TEST-*.xml' -exec cp -t /stage-reports/ {} +
 FROM scratch AS stage-mysql-reports

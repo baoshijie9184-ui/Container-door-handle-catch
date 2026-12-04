@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <parent><groupId>com.ruanzhu</groupId><artifactId>doorhandle-parent</artifactId><version>0.0.1-SNAPSHOT</version></parent>
+  <artifactId>doorhandle-module-report</artifactId>
+  <description>质量报告与交付（报告服务边界）：草稿、冻结提交、独立审批、事件投递与多格式导出。</description>
+  <dependencies>
+    <dependency><groupId>com.ruanzhu</groupId><artifactId>doorhandle-common</artifactId><version>${project.version}</version></dependency>
+    <dependency><groupId>com.ruanzhu</groupId><artifactId>doorhandle-framework</artifactId><version>${project.version}</version></dependency>
+    <dependency><groupId>com.ruanzhu</groupId><artifactId>doorhandle-contracts</artifactId><version>${project.version}</version></dependency>
+    <!-- 单体过渡依赖：报告依据需与检修任务实体的冻结摘要逐字段一致；拆分后改为检修服务快照接口。 -->
+    <dependency><groupId>com.ruanzhu</groupId><artifactId>doorhandle-module-detection</artifactId><version>${project.version}</version></dependency>
+    <dependency><groupId>org.apache.poi</groupId><artifactId>poi-ooxml</artifactId></dependency>
+    <dependency><groupId>org.apache.pdfbox</groupId><artifactId>pdfbox</artifactId><exclusions><exclusion><groupId>commons-logging</groupId><artifactId>commons-logging</artifactId></exclusion></exclusions></dependency>
+    <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-web</artifactId></dependency>
+    <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-security</artifactId></dependency>
+    <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-validation</artifactId></dependency>
+    <dependency><groupId>com.baomidou</groupId><artifactId>mybatis-plus-spring-boot3-starter</artifactId><version>3.5.5</version></dependency>
+    <dependency><groupId>org.springframework.kafka</groupId><artifactId>spring-kafka</artifactId></dependency>
+    <dependency><groupId>org.springdoc</groupId><artifactId>springdoc-openapi-starter-webmvc-ui</artifactId><version>2.3.0</version></dependency>
+    <dependency><groupId>org.projectlombok</groupId><artifactId>lombok</artifactId><optional>true</optional></dependency>
+    <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-test</artifactId><scope>test</scope></dependency>
+    <dependency><groupId>com.h2database</groupId><artifactId>h2</artifactId><scope>test</scope></dependency>
+    <dependency><groupId>com.mysql</groupId><artifactId>mysql-connector-j</artifactId><scope>test</scope></dependency>
+    <!-- 检修/报告跨域集成测试复用检修模块的隔离 MySQL 夹具，并装配资源域实现。 -->
+    <dependency><groupId>com.ruanzhu</groupId><artifactId>doorhandle-module-detection</artifactId><version>${project.version}</version><type>test-jar</type><classifier>tests</classifier><scope>test</scope></dependency>
+    <dependency><groupId>com.ruanzhu</groupId><artifactId>doorhandle-module-device</artifactId><version>${project.version}</version><scope>test</scope></dependency>
+    <dependency><groupId>com.ruanzhu</groupId><artifactId>doorhandle-module-system</artifactId><version>${project.version}</version><scope>test</scope></dependency>
+  </dependencies>
+</project>

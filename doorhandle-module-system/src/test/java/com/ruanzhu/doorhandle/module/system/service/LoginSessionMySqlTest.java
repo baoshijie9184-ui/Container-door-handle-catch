@@ -8,6 +8,7 @@ import com.ruanzhu.doorhandle.contracts.security.*;
 import com.ruanzhu.doorhandle.module.system.dto.LoginResponse;
 import com.ruanzhu.doorhandle.module.system.mapper.*;
 import com.ruanzhu.doorhandle.module.system.security.*;
+import com.ruanzhu.doorhandle.framework.security.*;
 import com.ruanzhu.doorhandle.module.system.support.OperationsMySqlFixture;
 import com.ruanzhu.doorhandle.module.system.util.JwtUtil;
 import org.junit.jupiter.api.*;

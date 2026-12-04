@@ -1,5 +1,11 @@
 package com.ruanzhu.doorhandle.server;
 
+import com.ruanzhu.doorhandle.module.ai.assistant.service.ChatSessionService;
+import com.ruanzhu.doorhandle.module.ai.assistant.service.Mem0Client;
+import com.ruanzhu.doorhandle.module.ai.assistant.service.RagKnowledgeService;
+import com.ruanzhu.doorhandle.module.ai.assistant.service.impl.AgentScopeChatServiceImpl;
+import com.ruanzhu.doorhandle.module.ai.assistant.service.impl.ConversationInboxService;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ruanzhu.doorhandle.contracts.agent.*;
 import com.ruanzhu.doorhandle.contracts.security.BusinessUserDirectory;
@@ -10,11 +16,11 @@ import com.ruanzhu.doorhandle.module.ai.journal.*;
 import com.ruanzhu.doorhandle.module.ai.service.AgentScopeConversationService;
 import com.ruanzhu.doorhandle.module.ai.tool.BusinessToolkitFactory;
 import com.ruanzhu.doorhandle.module.ai.testsupport.CompactH2Functions;
-import com.ruanzhu.doorhandle.module.app.config.properties.ChatAssistantProperties;
-import com.ruanzhu.doorhandle.module.app.dto.chat.ChatMessageResponse;
-import com.ruanzhu.doorhandle.module.app.service.*;
-import com.ruanzhu.doorhandle.module.app.service.impl.*;
-import com.ruanzhu.doorhandle.module.system.security.TenantContext;
+import com.ruanzhu.doorhandle.module.ai.assistant.config.properties.ChatAssistantProperties;
+import com.ruanzhu.doorhandle.module.ai.assistant.dto.chat.ChatMessageResponse;
+import com.ruanzhu.doorhandle.module.ai.assistant.service.*;
+import com.ruanzhu.doorhandle.module.ai.assistant.service.impl.*;
+import com.ruanzhu.doorhandle.framework.security.TenantContext;
 import io.agentscope.core.message.*;
 import io.agentscope.core.model.*;
 import org.junit.jupiter.api.*;

@@ -1,13 +1,18 @@
 package com.ruanzhu.doorhandle.server;
 
+import com.ruanzhu.doorhandle.module.report.config.properties.ReportEventProperties;
+import com.ruanzhu.doorhandle.module.report.event.ReportEventCodec;
+import com.ruanzhu.doorhandle.module.report.event.ReportEventDispatcher;
+import com.ruanzhu.doorhandle.module.report.event.ReportEventInbox;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ruanzhu.doorhandle.contracts.detection.ReportLifecycleEvent;
-import com.ruanzhu.doorhandle.module.detection.config.ReportEventConfiguration;
+import com.ruanzhu.doorhandle.module.report.config.ReportEventConfiguration;
 import com.ruanzhu.doorhandle.module.detection.config.properties.*;
-import com.ruanzhu.doorhandle.module.detection.repository.ReportEventRepository;
-import com.ruanzhu.doorhandle.module.detection.repository.ReportWorkflowRepository;
-import com.ruanzhu.doorhandle.module.detection.repository.ReportWorkflowProtocols;
-import com.ruanzhu.doorhandle.module.detection.service.report.*;
+import com.ruanzhu.doorhandle.module.report.repository.ReportEventRepository;
+import com.ruanzhu.doorhandle.module.report.repository.ReportWorkflowRepository;
+import com.ruanzhu.doorhandle.module.report.repository.ReportWorkflowProtocols;
+import com.ruanzhu.doorhandle.module.report.event.*;
 import com.ruanzhu.doorhandle.framework.persistence.workflow.WorkflowKind;
 import org.apache.kafka.clients.admin.*;
 import org.apache.kafka.clients.consumer.*;

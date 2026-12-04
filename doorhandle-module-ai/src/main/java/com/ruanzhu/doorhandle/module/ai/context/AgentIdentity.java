@@ -1,7 +1,7 @@
 package com.ruanzhu.doorhandle.module.ai.context;
 
 import com.ruanzhu.doorhandle.contracts.agent.AgentActor;
-import com.ruanzhu.doorhandle.module.system.security.TenantPrincipal;
+import com.ruanzhu.doorhandle.framework.security.TenantPrincipal;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
 

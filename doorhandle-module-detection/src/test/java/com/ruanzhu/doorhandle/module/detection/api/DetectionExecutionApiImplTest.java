@@ -1,5 +1,7 @@
 package com.ruanzhu.doorhandle.module.detection.api;
 
+import com.ruanzhu.doorhandle.contracts.detection.DetectionNotificationPort;
+
 import com.baomidou.mybatisplus.annotation.*;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.extension.spring.MybatisSqlSessionFactoryBean;

@@ -1,6 +1,7 @@
 package com.ruanzhu.doorhandle.module.device.service;
 
 import com.ruanzhu.doorhandle.contracts.detection.CollectionCities;
+import com.ruanzhu.doorhandle.contracts.detection.CollectionUploadRegister;
 import com.ruanzhu.doorhandle.common.BusinessException;
 import com.ruanzhu.doorhandle.contracts.agent.TaskNumbers;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -12,7 +13,7 @@ import java.util.Map;
 
 /** The owning SC stage represents one folder, including when several later tasks use it. */
 @Repository
-public class CollectionDispatchUploads {
+public class CollectionDispatchUploads implements CollectionUploadRegister {
     private final JdbcTemplate db;
 
     public CollectionDispatchUploads(JdbcTemplate db) {
@@ -66,6 +67,7 @@ public class CollectionDispatchUploads {
     }
 
     /** Called within batch creation. Keep the manual order locked until its SC is registered. */
+    @Override
     public String claim(String collection, String collector, String device, String city) {
         String upload = TaskNumbers.uploadForCollection(collection);
         if (upload == null) throw new BusinessException(400, "请输入有效的采集派单编号，例如 CJ-001");
@@ -104,6 +106,7 @@ public class CollectionDispatchUploads {
     }
 
     /** Call only after the entire manifest has been verified or the trusted transfer has finished. */
+    @Override
     public void complete(long taskId, String upload) {
         db.update("""
                 UPDATE runtime_state SET payload_json=JSON_SET(payload_json,'$.collectionUploaded',CAST('true' AS JSON)),

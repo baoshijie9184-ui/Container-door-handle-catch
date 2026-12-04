@@ -1,7 +1,7 @@
 package com.ruanzhu.doorhandle.module.system.controller;
 
 import com.ruanzhu.doorhandle.module.system.realtime.BusinessRealtimeService;
-import com.ruanzhu.doorhandle.module.system.security.TenantPrincipal;
+import com.ruanzhu.doorhandle.framework.security.TenantPrincipal;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;

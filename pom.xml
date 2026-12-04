@@ -21,10 +21,10 @@
         <module>doorhandle-module-system</module>
         <module>doorhandle-module-infra</module>
         <module>doorhandle-module-device</module>
-        <module>doorhandle-module-detection</module>
         <module>doorhandle-module-model</module>
+        <module>doorhandle-module-detection</module>
+        <module>doorhandle-module-report</module>
         <module>doorhandle-module-ai</module>
-        <module>doorhandle-module-app</module>
         <module>doorhandle-server</module>
     </modules>
     <properties>

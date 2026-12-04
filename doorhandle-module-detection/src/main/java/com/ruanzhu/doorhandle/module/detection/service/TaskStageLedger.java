@@ -1,7 +1,7 @@
 package com.ruanzhu.doorhandle.module.detection.service;
 
 import com.ruanzhu.doorhandle.framework.sequence.TaskNumberSequence;
-import com.ruanzhu.doorhandle.module.device.service.CollectionDispatchUploads;
+import com.ruanzhu.doorhandle.contracts.detection.CollectionUploadRegister;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.ruanzhu.doorhandle.common.BusinessException;
@@ -20,8 +20,8 @@ public class TaskStageLedger {
     private final JdbcTemplate db;
     private final ObjectMapper json;
     private final TaskNumberSequence sequence;
-    private final CollectionDispatchUploads collectionUploads;
-    public TaskStageLedger(JdbcTemplate db, ObjectMapper json, TaskNumberSequence sequence, CollectionDispatchUploads collectionUploads) {
+    private final CollectionUploadRegister collectionUploads;
+    public TaskStageLedger(JdbcTemplate db, ObjectMapper json, TaskNumberSequence sequence, CollectionUploadRegister collectionUploads) {
         this.db = db;
         this.json = json;
         this.sequence = sequence;

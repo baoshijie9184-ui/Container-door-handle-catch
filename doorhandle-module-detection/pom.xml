@@ -3,15 +3,12 @@
   <modelVersion>4.0.0</modelVersion>
   <parent><groupId>com.ruanzhu</groupId><artifactId>doorhandle-parent</artifactId><version>0.0.1-SNAPSHOT</version></parent>
   <artifactId>doorhandle-module-detection</artifactId>
+  <description>检修工单与复检（检修服务边界）：采集批次、检测任务、派发与结果接纳、人工复检；模型台账见 doorhandle-module-model。</description>
   <dependencies>
-    <dependency><groupId>org.apache.poi</groupId><artifactId>poi-ooxml</artifactId></dependency>
-    <dependency><groupId>org.apache.pdfbox</groupId><artifactId>pdfbox</artifactId><exclusions><exclusion><groupId>commons-logging</groupId><artifactId>commons-logging</artifactId></exclusion></exclusions></dependency>
     <dependency><groupId>com.ruanzhu</groupId><artifactId>doorhandle-common</artifactId><version>${project.version}</version></dependency>
     <dependency><groupId>com.ruanzhu</groupId><artifactId>doorhandle-framework</artifactId><version>${project.version}</version></dependency>
     <dependency><groupId>com.ruanzhu</groupId><artifactId>doorhandle-contracts</artifactId><version>${project.version}</version></dependency>
-    <dependency><groupId>com.ruanzhu</groupId><artifactId>doorhandle-module-system</artifactId><version>${project.version}</version></dependency>
     <dependency><groupId>com.ruanzhu</groupId><artifactId>doorhandle-module-infra</artifactId><version>${project.version}</version></dependency>
-    <dependency><groupId>com.ruanzhu</groupId><artifactId>doorhandle-module-device</artifactId><version>${project.version}</version></dependency>
     <dependency><groupId>com.ruanzhu</groupId><artifactId>doorhandle-module-model</artifactId><version>${project.version}</version></dependency>
     <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-web</artifactId></dependency>
     <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-security</artifactId></dependency>
@@ -24,6 +21,25 @@
     <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-test</artifactId><scope>test</scope></dependency>
     <dependency><groupId>com.h2database</groupId><artifactId>h2</artifactId><scope>test</scope></dependency>
     <dependency><groupId>com.mysql</groupId><artifactId>mysql-connector-j</artifactId><scope>test</scope></dependency>
+    <!-- 跨域集成测试装配资源域实现；主代码只经 doorhandle-contracts 访问资源域。 -->
+    <dependency><groupId>com.ruanzhu</groupId><artifactId>doorhandle-module-system</artifactId><version>${project.version}</version><scope>test</scope></dependency>
+    <dependency><groupId>com.ruanzhu</groupId><artifactId>doorhandle-module-device</artifactId><version>${project.version}</version><scope>test</scope></dependency>
   </dependencies>
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-jar-plugin</artifactId>
+        <version>3.3.0</version>
+        <executions>
+          <execution>
+            <id>inspection-test-fixtures</id>
+            <phase>process-test-classes</phase>
+            <goals><goal>test-jar</goal></goals>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
 </project>
 

@@ -2,7 +2,7 @@ package com.ruanzhu.doorhandle.module.ai.api;
 
 import com.ruanzhu.doorhandle.module.ai.model.AgentModelService;
 import com.ruanzhu.doorhandle.module.ai.workbench.ConversationModelPreferences;
-import com.ruanzhu.doorhandle.module.system.security.TenantPrincipal;
+import com.ruanzhu.doorhandle.framework.security.TenantPrincipal;
 import com.ruanzhu.doorhandle.common.GlobalExceptionHandler;
 import org.junit.jupiter.api.*;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;

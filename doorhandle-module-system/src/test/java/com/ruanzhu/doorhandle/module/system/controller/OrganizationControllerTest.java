@@ -2,7 +2,7 @@ package com.ruanzhu.doorhandle.module.system.controller;
 
 import com.ruanzhu.doorhandle.module.system.service.*;
 import com.ruanzhu.doorhandle.module.system.security.AuthorizationExceptionHandler;
-import com.ruanzhu.doorhandle.module.system.security.TenantPrincipal;
+import com.ruanzhu.doorhandle.framework.security.TenantPrincipal;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.aop.framework.ProxyFactory;

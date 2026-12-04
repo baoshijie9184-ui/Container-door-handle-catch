@@ -2,7 +2,7 @@ package com.ruanzhu.doorhandle.module.system.service;
 
 import com.ruanzhu.doorhandle.module.system.entity.User;
 import com.ruanzhu.doorhandle.module.system.mapper.UserMapper;
-import com.ruanzhu.doorhandle.module.system.security.TenantPrincipal;
+import com.ruanzhu.doorhandle.framework.security.TenantPrincipal;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;

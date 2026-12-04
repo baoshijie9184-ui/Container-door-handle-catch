@@ -32,7 +32,7 @@ public class BusinessUserDirectoryImpl implements BusinessUserDirectory,com.ruan
     @Override public Identity authenticated() {
         var authentication=org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
         if(authentication==null || !authentication.isAuthenticated()
-                || !(authentication.getPrincipal() instanceof com.ruanzhu.doorhandle.module.system.security.TenantPrincipal principal) || principal.userId()==null)
+                || !(authentication.getPrincipal() instanceof com.ruanzhu.doorhandle.framework.security.TenantPrincipal principal) || principal.userId()==null)
             throw new SecurityException("业务变更缺少受信账号");
         return current(principal.userId(),principal.username());
     }

@@ -1,7 +1,7 @@
 package com.ruanzhu.doorhandle.module.system.controller;
 
 import com.ruanzhu.doorhandle.module.system.service.OperationsAuditService;
-import com.ruanzhu.doorhandle.module.system.security.TenantPrincipal;
+import com.ruanzhu.doorhandle.framework.security.TenantPrincipal;
 import com.ruanzhu.doorhandle.contracts.agent.AgentActor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;

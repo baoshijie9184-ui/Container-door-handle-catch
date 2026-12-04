@@ -32,11 +32,11 @@
     },
     {
       "id": "ConversationInboxMySqlTest",
-      "className": "com.ruanzhu.doorhandle.module.app.service.impl.ConversationInboxMySqlTest",
+      "className": "com.ruanzhu.doorhandle.module.ai.assistant.service.impl.ConversationInboxMySqlTest",
       "fixtureProperties": [
         "doorhandle.feature.mysql.config"
       ],
-      "source": "doorhandle-module-app/src/test/java/com/ruanzhu/doorhandle/module/app/service/impl/ConversationInboxMySqlTest.java",
+      "source": "doorhandle-module-ai/src/test/java/com/ruanzhu/doorhandle/module/ai/assistant/service/impl/ConversationInboxMySqlTest.java",
       "minimumTests": 31,
       "coverage": [
         "workspace, chat, inbox, knowledge and memory persistence"
@@ -82,12 +82,12 @@
     },
     {
       "id": "SupportCopyMigrationMySqlTest",
-      "className": "com.ruanzhu.doorhandle.module.app.service.impl.SupportCopyMigrationMySqlTest",
+      "className": "com.ruanzhu.doorhandle.module.ai.assistant.service.impl.SupportCopyMigrationMySqlTest",
       "fixtureProperties": [
         "doorhandle.support.source.config",
         "doorhandle.support.mysql.config"
       ],
-      "source": "doorhandle-module-app/src/test/java/com/ruanzhu/doorhandle/module/app/service/impl/SupportCopyMigrationMySqlTest.java",
+      "source": "doorhandle-module-ai/src/test/java/com/ruanzhu/doorhandle/module/ai/assistant/service/impl/SupportCopyMigrationMySqlTest.java",
       "minimumTests": 21,
       "coverage": [
         "workspace, chat, inbox, knowledge and memory persistence"
@@ -123,7 +123,7 @@
       "fixtureProperties": [
         "doorhandle.report.mysql.config"
       ],
-      "source": "doorhandle-module-detection/src/test/java/com/ruanzhu/doorhandle/module/detection/service/DetectionCollaborationMySqlTest.java",
+      "source": "doorhandle-module-report/src/test/java/com/ruanzhu/doorhandle/module/detection/service/DetectionCollaborationMySqlTest.java",
       "minimumTests": 13,
       "coverage": [
         "enabled task claims and stable identity diffs, exact replay and report audit rollback"
@@ -217,12 +217,12 @@
     },
     {
       "id": "CompactChatMigrationMySqlTest",
-      "className": "com.ruanzhu.doorhandle.module.app.service.impl.CompactChatMigrationMySqlTest",
+      "className": "com.ruanzhu.doorhandle.module.ai.assistant.service.impl.CompactChatMigrationMySqlTest",
       "fixtureProperties": [
         "doorhandle.chat-evidence.source.config",
         "doorhandle.feature.mysql.config"
       ],
-      "source": "doorhandle-module-app/src/test/java/com/ruanzhu/doorhandle/module/app/service/impl/CompactChatMigrationMySqlTest.java",
+      "source": "doorhandle-module-ai/src/test/java/com/ruanzhu/doorhandle/module/ai/assistant/service/impl/CompactChatMigrationMySqlTest.java",
       "minimumTests": 15,
       "coverage": [
         "workspace, chat, inbox, knowledge and memory persistence"
@@ -278,11 +278,11 @@
     },
     {
       "id": "AgentWorkspaceServiceTest",
-      "className": "com.ruanzhu.doorhandle.module.app.service.impl.AgentWorkspaceServiceTest",
+      "className": "com.ruanzhu.doorhandle.module.ai.assistant.service.impl.AgentWorkspaceServiceTest",
       "fixtureProperties": [
         "doorhandle.feature.mysql.config"
       ],
-      "source": "doorhandle-module-app/src/test/java/com/ruanzhu/doorhandle/module/app/service/impl/AgentWorkspaceServiceTest.java",
+      "source": "doorhandle-module-ai/src/test/java/com/ruanzhu/doorhandle/module/ai/assistant/service/impl/AgentWorkspaceServiceTest.java",
       "minimumTests": 16,
       "coverage": [
         "workspace, chat, inbox, knowledge and memory persistence"
@@ -331,7 +331,7 @@
       "fixtureProperties": [
         "doorhandle.core.mysql.config"
       ],
-      "source": "doorhandle-module-detection/src/test/java/com/ruanzhu/doorhandle/module/detection/service/Core12PersistenceMySqlTest.java",
+      "source": "doorhandle-module-report/src/test/java/com/ruanzhu/doorhandle/module/detection/service/Core12PersistenceMySqlTest.java",
       "minimumTests": 7,
       "coverage": [
         "detection workflow, reports, identity and authorization"
@@ -500,11 +500,11 @@
     },
     {
       "id": "LegacyChatActionStoreMySqlTest",
-      "className": "com.ruanzhu.doorhandle.module.app.service.impl.LegacyChatActionStoreMySqlTest",
+      "className": "com.ruanzhu.doorhandle.module.ai.assistant.service.impl.LegacyChatActionStoreMySqlTest",
       "fixtureProperties": [
         "legacy.chat.mysql.config"
       ],
-      "source": "doorhandle-module-app/src/test/java/com/ruanzhu/doorhandle/module/app/service/impl/LegacyChatActionStoreMySqlTest.java",
+      "source": "doorhandle-module-ai/src/test/java/com/ruanzhu/doorhandle/module/ai/assistant/service/impl/LegacyChatActionStoreMySqlTest.java",
       "minimumTests": 10,
       "coverage": [
         "workspace, chat, inbox, knowledge and memory persistence"
@@ -524,12 +524,12 @@
     },
     {
       "id": "MemoryGovernanceMigrationMySqlTest",
-      "className": "com.ruanzhu.doorhandle.module.app.service.MemoryGovernanceMigrationMySqlTest",
+      "className": "com.ruanzhu.doorhandle.module.ai.assistant.service.MemoryGovernanceMigrationMySqlTest",
       "fixtureProperties": [
         "agent.memory.copy.source-config",
         "agent.memory.copy.target-config"
       ],
-      "source": "doorhandle-module-app/src/test/java/com/ruanzhu/doorhandle/module/app/service/MemoryGovernanceMigrationMySqlTest.java",
+      "source": "doorhandle-module-ai/src/test/java/com/ruanzhu/doorhandle/module/ai/assistant/service/MemoryGovernanceMigrationMySqlTest.java",
       "minimumTests": 11,
       "coverage": [
         "workspace, chat, inbox, knowledge and memory persistence"
@@ -537,11 +537,11 @@
     },
     {
       "id": "MessageExecutionLinksTest",
-      "className": "com.ruanzhu.doorhandle.module.app.service.impl.MessageExecutionLinksTest",
+      "className": "com.ruanzhu.doorhandle.module.ai.assistant.service.impl.MessageExecutionLinksTest",
       "fixtureProperties": [
         "doorhandle.feature.mysql.config"
       ],
-      "source": "doorhandle-module-app/src/test/java/com/ruanzhu/doorhandle/module/app/service/impl/MessageExecutionLinksTest.java",
+      "source": "doorhandle-module-ai/src/test/java/com/ruanzhu/doorhandle/module/ai/assistant/service/impl/MessageExecutionLinksTest.java",
       "minimumTests": 16,
       "coverage": [
         "workspace, chat, inbox, knowledge and memory persistence"
@@ -686,11 +686,11 @@
     },
     {
       "id": "QualityReportServiceTest",
-      "className": "com.ruanzhu.doorhandle.module.detection.service.QualityReportServiceTest",
+      "className": "com.ruanzhu.doorhandle.module.report.service.QualityReportServiceTest",
       "fixtureProperties": [
         "doorhandle.report.mysql.config"
       ],
-      "source": "doorhandle-module-detection/src/test/java/com/ruanzhu/doorhandle/module/detection/service/QualityReportServiceTest.java",
+      "source": "doorhandle-module-report/src/test/java/com/ruanzhu/doorhandle/module/report/service/QualityReportServiceTest.java",
       "minimumTests": 25,
       "coverage": [
         "detection workflow, reports, identity and authorization"
@@ -710,11 +710,11 @@
     },
     {
       "id": "ReportEventDeliveryTest",
-      "className": "com.ruanzhu.doorhandle.module.detection.service.report.ReportEventDeliveryTest",
+      "className": "com.ruanzhu.doorhandle.module.report.event.ReportEventDeliveryTest",
       "fixtureProperties": [
         "doorhandle.report.mysql.config"
       ],
-      "source": "doorhandle-module-detection/src/test/java/com/ruanzhu/doorhandle/module/detection/service/report/ReportEventDeliveryTest.java",
+      "source": "doorhandle-module-report/src/test/java/com/ruanzhu/doorhandle/module/report/event/ReportEventDeliveryTest.java",
       "minimumTests": 14,
       "coverage": [
         "detection workflow, reports, identity and authorization"
@@ -722,12 +722,12 @@
     },
     {
       "id": "ReportWorkflowMigrationMySqlTest",
-      "className": "com.ruanzhu.doorhandle.module.detection.service.report.ReportWorkflowMigrationMySqlTest",
+      "className": "com.ruanzhu.doorhandle.module.report.event.ReportWorkflowMigrationMySqlTest",
       "fixtureProperties": [
         "report.copy.source-config",
         "report.copy.target-config"
       ],
-      "source": "doorhandle-module-detection/src/test/java/com/ruanzhu/doorhandle/module/detection/service/report/ReportWorkflowMigrationMySqlTest.java",
+      "source": "doorhandle-module-report/src/test/java/com/ruanzhu/doorhandle/module/report/event/ReportWorkflowMigrationMySqlTest.java",
       "minimumTests": 96,
       "coverage": [
         "detection workflow, reports, identity and authorization"
@@ -772,12 +772,12 @@
     },
     {
       "id": "WorkspaceMigrationMySqlTest",
-      "className": "com.ruanzhu.doorhandle.module.app.service.impl.WorkspaceMigrationMySqlTest",
+      "className": "com.ruanzhu.doorhandle.module.ai.assistant.service.impl.WorkspaceMigrationMySqlTest",
       "fixtureProperties": [
         "doorhandle.workspace.source.config",
         "doorhandle.feature.mysql.config"
       ],
-      "source": "doorhandle-module-app/src/test/java/com/ruanzhu/doorhandle/module/app/service/impl/WorkspaceMigrationMySqlTest.java",
+      "source": "doorhandle-module-ai/src/test/java/com/ruanzhu/doorhandle/module/ai/assistant/service/impl/WorkspaceMigrationMySqlTest.java",
       "minimumTests": 7,
       "coverage": [
         "workspace, chat, inbox, knowledge and memory persistence"
@@ -885,9 +885,9 @@
         "source": "doorhandle-module-system/src/test/java/com/ruanzhu/doorhandle/module/system/security/JwtAuthenticationFilterTest.java"
       },
       {
-        "className": "com.ruanzhu.doorhandle.module.system.security.SensitiveDataSanitizerTest",
+        "className": "com.ruanzhu.doorhandle.framework.security.SensitiveDataSanitizerTest",
         "minimumTests": 1,
-        "source": "doorhandle-module-system/src/test/java/com/ruanzhu/doorhandle/module/system/security/SensitiveDataSanitizerTest.java"
+        "source": "doorhandle-framework/src/test/java/com/ruanzhu/doorhandle/framework/security/SensitiveDataSanitizerTest.java"
       },
       {
         "className": "com.ruanzhu.doorhandle.module.system.api.BusinessUserDirectoryImplTest",
@@ -970,44 +970,44 @@
         "source": "doorhandle-module-ai/src/test/java/com/ruanzhu/doorhandle/module/ai/evolution/SkillSourcePolicyTest.java"
       },
       {
-        "className": "com.ruanzhu.doorhandle.module.app.config.BusinessSeedRetirementTest",
+        "className": "com.ruanzhu.doorhandle.server.config.BusinessSeedRetirementTest",
         "minimumTests": 1,
-        "source": "doorhandle-module-app/src/test/java/com/ruanzhu/doorhandle/module/app/config/BusinessSeedRetirementTest.java"
+        "source": "doorhandle-server/src/test/java/com/ruanzhu/doorhandle/server/config/BusinessSeedRetirementTest.java"
       },
       {
-        "className": "com.ruanzhu.doorhandle.module.app.config.ProductionConfigDefaultsTest",
+        "className": "com.ruanzhu.doorhandle.server.config.ProductionConfigDefaultsTest",
         "minimumTests": 3,
-        "source": "doorhandle-module-app/src/test/java/com/ruanzhu/doorhandle/module/app/config/ProductionConfigDefaultsTest.java"
+        "source": "doorhandle-server/src/test/java/com/ruanzhu/doorhandle/server/config/ProductionConfigDefaultsTest.java"
       },
       {
-        "className": "com.ruanzhu.doorhandle.module.app.config.ConfigurationTopologyContractTest",
+        "className": "com.ruanzhu.doorhandle.server.config.ConfigurationTopologyContractTest",
         "minimumTests": 5,
-        "source": "doorhandle-module-app/src/test/java/com/ruanzhu/doorhandle/module/app/config/ConfigurationTopologyContractTest.java"
+        "source": "doorhandle-server/src/test/java/com/ruanzhu/doorhandle/server/config/ConfigurationTopologyContractTest.java"
       },
       {
-        "className": "com.ruanzhu.doorhandle.module.app.config.NoDefaultAdminCredentialContractTest",
+        "className": "com.ruanzhu.doorhandle.server.config.NoDefaultAdminCredentialContractTest",
         "minimumTests": 1,
-        "source": "doorhandle-module-app/src/test/java/com/ruanzhu/doorhandle/module/app/config/NoDefaultAdminCredentialContractTest.java"
+        "source": "doorhandle-server/src/test/java/com/ruanzhu/doorhandle/server/config/NoDefaultAdminCredentialContractTest.java"
       },
       {
-        "className": "com.ruanzhu.doorhandle.module.app.config.DotenvEnvironmentPostProcessorTest",
+        "className": "com.ruanzhu.doorhandle.server.config.DotenvEnvironmentPostProcessorTest",
         "minimumTests": 8,
-        "source": "doorhandle-module-app/src/test/java/com/ruanzhu/doorhandle/module/app/config/DotenvEnvironmentPostProcessorTest.java"
+        "source": "doorhandle-server/src/test/java/com/ruanzhu/doorhandle/server/config/DotenvEnvironmentPostProcessorTest.java"
       },
       {
-        "className": "com.ruanzhu.doorhandle.module.app.service.impl.ConversationInboxServiceTest",
+        "className": "com.ruanzhu.doorhandle.module.ai.assistant.service.impl.ConversationInboxServiceTest",
         "minimumTests": 28,
-        "source": "doorhandle-module-app/src/test/java/com/ruanzhu/doorhandle/module/app/service/impl/ConversationInboxServiceTest.java"
+        "source": "doorhandle-module-ai/src/test/java/com/ruanzhu/doorhandle/module/ai/assistant/service/impl/ConversationInboxServiceTest.java"
       },
       {
-        "className": "com.ruanzhu.doorhandle.module.app.service.impl.JdbcWorkflowFencingTest",
+        "className": "com.ruanzhu.doorhandle.module.ai.assistant.service.impl.JdbcWorkflowFencingTest",
         "minimumTests": 3,
-        "source": "doorhandle-module-app/src/test/java/com/ruanzhu/doorhandle/module/app/service/impl/JdbcWorkflowFencingTest.java"
+        "source": "doorhandle-module-ai/src/test/java/com/ruanzhu/doorhandle/module/ai/assistant/service/impl/JdbcWorkflowFencingTest.java"
       },
       {
-        "className": "com.ruanzhu.doorhandle.module.app.service.impl.WorkspaceFileContentTest",
+        "className": "com.ruanzhu.doorhandle.module.ai.assistant.service.impl.WorkspaceFileContentTest",
         "minimumTests": 9,
-        "source": "doorhandle-module-app/src/test/java/com/ruanzhu/doorhandle/module/app/service/impl/WorkspaceFileContentTest.java"
+        "source": "doorhandle-module-ai/src/test/java/com/ruanzhu/doorhandle/module/ai/assistant/service/impl/WorkspaceFileContentTest.java"
       },
       {
         "className": "com.ruanzhu.doorhandle.module.infra.security.OperationAuditInterceptorTest",
@@ -1040,9 +1040,9 @@
         "source": "doorhandle-module-ai/src/test/java/com/ruanzhu/doorhandle/module/ai/mcp/LegacyMcpClockTest.java"
       },
       {
-        "className": "com.ruanzhu.doorhandle.module.detection.service.report.ReportLegacyClockBindingTest",
+        "className": "com.ruanzhu.doorhandle.module.report.event.ReportLegacyClockBindingTest",
         "minimumTests": 3,
-        "source": "doorhandle-module-detection/src/test/java/com/ruanzhu/doorhandle/module/detection/service/report/ReportLegacyClockBindingTest.java"
+        "source": "doorhandle-module-report/src/test/java/com/ruanzhu/doorhandle/module/report/event/ReportLegacyClockBindingTest.java"
       },
       {
         "className": "com.ruanzhu.doorhandle.module.model.service.ModelLegacyClockBindingTest",
@@ -1070,19 +1070,19 @@
         "source": "doorhandle-framework/src/test/java/com/ruanzhu/doorhandle/framework/persistence/chat/JdbcMessageEvidenceClockTest.java"
       },
       {
-        "className": "com.ruanzhu.doorhandle.module.app.service.ChromaRagPreservationTest",
+        "className": "com.ruanzhu.doorhandle.module.ai.assistant.service.ChromaRagPreservationTest",
         "minimumTests": 12,
-        "source": "doorhandle-module-app/src/test/java/com/ruanzhu/doorhandle/module/app/service/ChromaRagPreservationTest.java"
+        "source": "doorhandle-module-ai/src/test/java/com/ruanzhu/doorhandle/module/ai/assistant/service/ChromaRagPreservationTest.java"
       },
       {
-        "className": "com.ruanzhu.doorhandle.module.app.service.MemoryGovernanceTest",
+        "className": "com.ruanzhu.doorhandle.module.ai.assistant.service.MemoryGovernanceTest",
         "minimumTests": 24,
-        "source": "doorhandle-module-app/src/test/java/com/ruanzhu/doorhandle/module/app/service/MemoryGovernanceTest.java"
+        "source": "doorhandle-module-ai/src/test/java/com/ruanzhu/doorhandle/module/ai/assistant/service/MemoryGovernanceTest.java"
       },
       {
-        "className": "com.ruanzhu.doorhandle.module.app.config.SqlPopulatorEncodingContractTest",
+        "className": "com.ruanzhu.doorhandle.server.config.SqlPopulatorEncodingContractTest",
         "minimumTests": 4,
-        "source": "doorhandle-module-app/src/test/java/com/ruanzhu/doorhandle/module/app/config/SqlPopulatorEncodingContractTest.java"
+        "source": "doorhandle-server/src/test/java/com/ruanzhu/doorhandle/server/config/SqlPopulatorEncodingContractTest.java"
       },
       {
         "className": "com.ruanzhu.doorhandle.module.ai.research.ResearchEvidenceServiceTest",
@@ -1165,9 +1165,9 @@
         "source": "doorhandle-framework/src/test/java/com/ruanzhu/doorhandle/framework/observability/RedactingSpanExporterTest.java"
       },
       {
-        "className": "com.ruanzhu.doorhandle.module.app.config.PrometheusSecurityConfigurationTest",
+        "className": "com.ruanzhu.doorhandle.server.config.PrometheusSecurityConfigurationTest",
         "minimumTests": 2,
-        "source": "doorhandle-module-app/src/test/java/com/ruanzhu/doorhandle/module/app/config/PrometheusSecurityConfigurationTest.java"
+        "source": "doorhandle-server/src/test/java/com/ruanzhu/doorhandle/server/config/PrometheusSecurityConfigurationTest.java"
       },
       {
         "className": "com.ruanzhu.doorhandle.module.ai.model.ProviderAttemptTelemetryTest",
@@ -1185,9 +1185,9 @@
         "source": "doorhandle-framework/src/test/java/com/ruanzhu/doorhandle/framework/semantic/SemanticDocumentsTest.java"
       },
       {
-        "className": "com.ruanzhu.doorhandle.module.app.service.QdrantRagStoreServiceTest",
+        "className": "com.ruanzhu.doorhandle.module.ai.assistant.service.QdrantRagStoreServiceTest",
         "minimumTests": 3,
-        "source": "doorhandle-module-app/src/test/java/com/ruanzhu/doorhandle/module/app/service/QdrantRagStoreServiceTest.java"
+        "source": "doorhandle-module-ai/src/test/java/com/ruanzhu/doorhandle/module/ai/assistant/service/QdrantRagStoreServiceTest.java"
       },
       {
         "className": "com.ruanzhu.doorhandle.module.ai.agent.AgentTelemetryMiddlewareTest",
@@ -1210,9 +1210,9 @@
         "source": "doorhandle-server/src/test/java/com/ruanzhu/doorhandle/server/DeviceUsageRedisCacheTest.java"
       },
       {
-        "className": "com.ruanzhu.doorhandle.module.app.service.impl.ChatProjectServiceImplTest",
+        "className": "com.ruanzhu.doorhandle.module.ai.assistant.service.impl.ChatProjectServiceImplTest",
         "minimumTests": 6,
-        "source": "doorhandle-module-app/src/test/java/com/ruanzhu/doorhandle/module/app/service/impl/ChatProjectServiceImplTest.java"
+        "source": "doorhandle-module-ai/src/test/java/com/ruanzhu/doorhandle/module/ai/assistant/service/impl/ChatProjectServiceImplTest.java"
       }
     ]
   },
@@ -1292,6 +1292,12 @@
         "module": "tests_python.test_compact_schema_source",
         "minimumTests": 52,
         "source": "tests_python/test_compact_schema_source.py",
+        "allowedSkippedTests": []
+      },
+      {
+        "module": "tests_python.test_module_boundaries",
+        "minimumTests": 6,
+        "source": "tests_python/test_module_boundaries.py",
         "allowedSkippedTests": []
       },
       {
