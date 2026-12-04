@@ -56,4 +56,11 @@
 .sp-composer textarea:focus { outline: none; border-color: var(--app-border-focus, #93b4fa); box-shadow: 0 0 0 3px var(--app-primary-glow, #2563eb20); }
 .sp-send { position: absolute; right: 8px; bottom: 9px; display: inline-grid; place-items: center; width: 30px; height: 30px; border: 0; border-radius: 50%; background: var(--app-primary, #2563eb); color: #fff; cursor: pointer; }
 .sp-send:disabled { background: var(--app-border-strong, #cbd0d9); cursor: not-allowed; }
+@container agent-main-col (max-width: 640px) {
+  .agent-shell .agent-header { padding-inline: 14px; gap: 8px; }
+  .agent-shell .agent-header .beijing-clock { display: none; }
+}
+@container agent-main-col (max-width: 480px) {
+  .agent-shell .agent-header .agent-toolbar-label { display: none; }
+}
 @media (prefers-reduced-motion: reduce) { .sp-tabs button, .sp-agent-row, .sp-chat-row { transition: none; } }
