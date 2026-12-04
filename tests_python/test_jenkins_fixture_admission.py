@@ -108,10 +108,10 @@ def version_two(tmp_path, monkeypatch):
         config['database'] = 'doorhandle_detection_verify_' + suffix
         config['username'] = 'ecsit_' + suffix
         config['url'] = f"jdbc:mysql://127.0.0.1:15444/{config['database']}?sslMode=DISABLED&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai"
-        path = original.with_name('support-' + role + '.json')
+        path = original.with_name('operations-' + role + '.json')
         path.write_text(json.dumps(config), encoding='utf8')
-        second_properties['doorhandle.support.' + role + '.config'] = str(path)
-    second = {'javaTests': ['com.ruanzhu.doorhandle.module.app.service.impl.SupportCopyMigrationMySqlTest'],
+        second_properties['doorhandle.operations.' + role + '.config'] = str(path)
+    second = {'javaTests': ['com.ruanzhu.doorhandle.module.system.service.OperationsCopyMySqlTest'],
               'fixtureProperties': second_properties}
     manifest = {'version': 2, 'javaSuites': [first, second], 'sourceRegression': True,
                 'wholeMigrationConfig': old['migrationConfig']}
@@ -203,7 +203,7 @@ def test_v2_refuses_cross_suite_schema_reuse_even_with_another_config_filename(t
     args, manifest, file = version_two(tmp_path, monkeypatch)
     first, second = manifest['javaSuites']
     original = Path(first['fixtureProperties']['detection.identity.source.config'])
-    key = 'doorhandle.digest.copy.source.config'
+    key = 'doorhandle.operations.source.config'
     if reuse_file:
         second['fixtureProperties'][key] = str(original)
     else:
