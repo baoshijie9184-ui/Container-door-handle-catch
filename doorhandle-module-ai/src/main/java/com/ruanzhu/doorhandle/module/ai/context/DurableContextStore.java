@@ -45,7 +45,7 @@ public class DurableContextStore implements ContextFileAccessApi {
     @Value("${agentscope.context-store.offload-enabled:false}") private boolean offloadEnabled;
     @Value("${agentscope.workbench.enabled:false}") private boolean workbenchEnabled;
     @Value("${agentscope.workbench.recovery:true}") private boolean recoveryEnabled;
-    @Value("${agentscope.workbench.files:true}") private boolean filesEnabled;
+    @Value("${agentscope.workbench.files:false}") private boolean filesEnabled;
     @Value("${agentscope.workbench.children:true}") private boolean childrenEnabled=true;
     public DurableContextStore(JdbcTemplate jdbc,PlatformTransactionManager manager,ObjectMapper json,ObjectProvider<AgentContextDataApi> data){this.jdbc=jdbc;tx=new TransactionTemplate(manager);this.json=json;this.data=data;provenance=new ContextProvenance(json);messageEvidence=new JdbcMessageEvidenceStore(jdbc,json);persistence=new DurableContextPersistence(jdbc,json);}
     @PostConstruct public void validate(){if(!workbenchEnabled||!recoveryEnabled||!childrenEnabled)throw new IllegalStateException("持久上下文需要工作台、检查点恢复和持久专业任务");if(offloadEnabled&&!filesEnabled)throw new IllegalStateException("工具结果卸载需要启用会话文件工作区");persistence.validateSchema();jdbc.queryForList("SELECT id,context_owner_user_id,context_sources_json,context_sources_sha256 FROM chat_message WHERE 1=0");}

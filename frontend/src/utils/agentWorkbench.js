@@ -8,8 +8,8 @@ export function workbenchManagementPath(item,sessionId){
  return ['/detection','/agent/mcp','/agent/actions'].includes(path)?path:''
 }
 
-export const workbenchTabs=[['PLAN','计划与任务'],['QUESTION','待回答'],['FILE','文件产物'],['CHILD','子 Agent'],['EXECUTION','后台任务'],['USAGE','用量'],['RECOVERY','恢复'],['FORK','分支']]
-export function availableWorkbenchTabs(capabilities={}){const keys={PLAN:'plans',QUESTION:'questions',FILE:'files',CHILD:'children',EXECUTION:'jobs',USAGE:'usage',RECOVERY:'recovery',FORK:'forks'};return workbenchTabs.filter(([key])=>capabilities[keys[key]]!==false)}
+export const workbenchTabs=[['PLAN','计划与任务'],['QUESTION','待回答'],['CHILD','子 Agent'],['EXECUTION','后台任务'],['USAGE','用量'],['RECOVERY','恢复'],['FORK','分支']]
+export function availableWorkbenchTabs(capabilities={}){const keys={PLAN:'plans',QUESTION:'questions',CHILD:'children',EXECUTION:'jobs',USAGE:'usage',RECOVERY:'recovery',FORK:'forks'};return workbenchTabs.filter(([key])=>capabilities[keys[key]]!==false)}
 export const workbenchStatus={PENDING:'待处理',APPROVED:'已批准',CHANGES_REQUESTED:'待修订',RUNNING:'执行中',READY:'待继续',QUEUED:'排队中',WAITING_PLAN:'等待审阅',WAITING_INPUT:'等待回答',WAITING_CHILD:'等待专业任务',COMPLETED:'已完成',CANCELLED:'已取消',NEEDS_REVIEW:'中断待核对',ANSWERED:'已回答',ACTIVE:'进行中',REFERENCE_ONLY:'仅供参考'}
 export function recoveryInput(choice='KEEP',state={}){
  if(choice==='KEEP')return {}
@@ -53,8 +53,8 @@ export class AgentWorkbenchClient {
   }catch(error){
    if(generation!==this.generation)return
    const message=error.status===404?'':error.status===401||error.status===403
-    ?'当前无法读取任务与资料，请核对登录身份。'
-    :'任务与资料暂时无法读取，请重试。'
+    ?'当前无法读取任务面板，请核对登录身份。'
+    :'任务面板暂时无法读取，请重试。'
    this.publish({capabilityPending:false,capabilityError:message})
    return
   }

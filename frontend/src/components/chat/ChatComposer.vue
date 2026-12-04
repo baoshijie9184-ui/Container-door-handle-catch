@@ -12,10 +12,6 @@
     <p v-if="commandError && draft.startsWith('/')" class="command-error" role="status">{{ commandError }}</p>
     <slot name="queue" />
     <div class="composer-input-wrap gpt-composer-input">
-      <TransitionGroup name="slash-menu" tag="div" class="composer-attachments" v-if="resources.files.length" role="list" aria-label="本条消息的附件引用">
-        <div v-for="file in resources.files" :key="file.id" class="composer-attachment" role="listitem"><span class="composer-file-icon"><AppIcon :name="composerAttachment(file).icon" :size="18" /></span><span class="composer-file-copy"><strong :title="file.name">{{ file.name }}</strong><small>{{ composerAttachment(file).type }} · {{ composerAttachment(file).size }}</small></span><button type="button" :disabled="resources.busy||loading" :aria-label="'取消本条消息的附件引用 '+file.name" title="仅取消本次引用，不删除会话文件" @click="resourceClient.remove(file.id)"><el-icon aria-hidden="true"><Close /></el-icon></button></div>
-      </TransitionGroup>
-      <p v-if="resources.files.length" class="composer-a11y-only">发送时引用这些会话文件，取消引用不会删除文件</p>
       <textarea
         ref="textareaRef"
         v-model="draft"
@@ -31,13 +27,11 @@
         @keydown="handleKey"
       />
       <div v-if="canGuide(run)" class="composer-guidance">
-        <button type="button" :disabled="loading || blocksSend() || (!draft.trim() && !resources.files.length)"
+        <button type="button" :disabled="loading || blocksSend() || !draft.trim()"
           title="把补充要求发给当前 Agent" @click="handleSend(run.runId)">引导当前任务</button>
       </div>
       <div class="composer-toolbar">
         <div class="composer-tools">
-          <input ref="fileInputRef" type="file" multiple hidden accept=".png,.jpg,.jpeg,.webp,.pdf,.txt,.md,.csv,.json,.html,.svg" @change="uploadFiles" />
-          <button class="composer-add" type="button" aria-label="添加附件" :title="composerUploadHint(resources,loading)" :disabled="!resources.filesEnabled||resources.busy||loading" @click="fileInputRef?.click()"><el-icon aria-hidden="true"><Plus /></el-icon></button>
           <el-dropdown v-if="!loading&&showPresets" trigger="click" @command="sendPreset"><button type="button" class="composer-add" aria-label="快捷提问" title="快捷提问" :disabled="blocksSend()"><AppIcon name="MagicStick" :size="17" /></button><template #dropdown><el-dropdown-menu><el-dropdown-item v-for="chip in quickChips" :key="chip.text" :command="chip.text" :disabled="blocksSend()"><AppIcon :name="chip.icon" :size="14" />{{ chip.label }}</el-dropdown-item></el-dropdown-menu></template></el-dropdown>
           <button
             class="composer-voice"
@@ -72,12 +66,12 @@
         </div>
         <span v-if="resources.busy" class="composer-upload-status" role="status">处理中</span>
       </div>
-      <button v-if="run?.local&&run.runId&&!draft.trim()&&!resources.files.length" type="button" class="composer-stop" aria-label="停止任务" title="停止当前任务" @click="emit('stop')"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></svg></button>
+      <button v-if="run?.local&&run.runId&&!draft.trim()" type="button" class="composer-stop" aria-label="停止任务" title="停止当前任务" @click="emit('stop')"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></svg></button>
       <button v-else
         type="button"
         class="composer-send"
         :class="{ active: draft.trim() && !loading }"
-        :disabled="loading || blocksSend() || (!draft.trim()&&!resources.files.length)"
+        :disabled="loading || blocksSend() || !draft.trim()"
         @click="handleSend()"
         title="发送" aria-label="发送消息"
       >
@@ -97,7 +91,6 @@
     <p v-if="resources.draftWarning" class="command-error" role="status">{{ resources.draftWarning }}</p>
     <p v-if="resources.storageWarning" class="composer-state-note" data-tone="warning" role="status"><AppIcon name="Warning" :size="14" />{{ resources.storageWarning }}</p>
     <p v-if="browserOffline" class="composer-state-note" data-tone="warning" role="status"><AppIcon name="Connection" :size="14" />浏览器报告网络离线，当前输入保留；恢复连接后请手动发送，不会自动重发。</p>
-    <p v-if="resources.filesLoaded&&!resources.filesEnabled" class="composer-a11y-only">当前服务未启用会话文件上传</p>
     <p v-if="voiceHint" class="composer-hint" :role="!recording ? 'status' : undefined">{{ voiceHint }}</p>
   </div>
 </template>
@@ -110,9 +103,8 @@ import { captureAccountRequest } from '@/api/request'
 const request=captureAccountRequest()
 import { useUserStore } from '@/stores/user'
 import { filterSkillCommands } from '@/utils/skillCommands'
-import {Plus,Close} from '@element-plus/icons-vue'
 import {APPROVAL_MODES,approvalModeDetails,ComposerResources,modelLabel,selectedModelMissing} from '@/utils/composerResources'
-import {composerAttachment,composerDefaultModel,composerUploadHint,composerModelTitle} from '@/utils/composerPresentation'
+import {composerDefaultModel,composerModelTitle} from '@/utils/composerPresentation'
 import {canGuide} from '@/utils/conversationControl'
 import '@/assets/composer-presentation.css'
 
@@ -134,7 +126,7 @@ const browserOffline = ref(navigator.onLine === false)
 const updateBrowserConnection = () => { browserOffline.value = navigator.onLine === false }
 window.addEventListener('online',updateBrowserConnection)
 window.addEventListener('offline',updateBrowserConnection)
-const resources=ref({ready:false,files:[],models:[],modelId:'',busy:false,error:''}),fileInputRef=ref(null)
+const resources=ref({ready:false,files:[],models:[],modelId:'',busy:false,error:''})
 const resourceClient=new ComposerResources({base:(import.meta.env.VITE_API_URL||'').replace(/\/$/,''),onState:value=>{resources.value=value},onDraft:value=>{draft.value=value}})
 const approvalMode=computed(()=>resources.value.approvalMode)
 const showApprovalMode=computed(()=>props.sessionId && approvalMode.value && !approvalMode.value.unavailable)
@@ -146,7 +138,6 @@ const approvalModeHint=computed(()=>{
 const blocksSend=()=>resources.value.busy||approvalMode.value?.unverified===true
 watch(draft,value=>{draftRevision++;resourceClient.draft(value)},{flush:'sync'})
 watch(()=>props.sessionId,id=>resourceClient.open(id),{immediate:true})
-async function uploadFiles(event){const files=Array.from(event.target.files||[]);event.target.value='';try{await resourceClient.upload(files)}catch(error){resourceClient.publish({error:error.message})}}
 const runLocked = computed(() => Boolean(props.loading || props.modelLocked || (props.run && props.run.phase && props.run.phase !== 'IDLE')))
 async function selectModel(event){
   if(runLocked.value){event.target.value=resources.value.modelId;return}
@@ -158,7 +149,7 @@ async function selectApprovalMode(event){
   finally{event.target.value=approvalMode.value?.ready?approvalMode.value.mode:''}
 }
 function sendPreset(text){if(props.loading||blocksSend())return;emit('send',resourceClient.content(text));resourceClient.clear()}
-defineExpose({blocksSend,restoreDraft:value=>{if(!draft.value)draft.value=value},appendReference:value=>{if(/^@file:[a-f0-9-]{36}$/.test(value)){draft.value=(draft.value?draft.value.trimEnd()+' ':'')+value+' ';nextTick(()=>{textareaRef.value?.focus();autoResize()})}}})
+defineExpose({blocksSend,restoreDraft:value=>{if(!draft.value)draft.value=value}})
 const user=useUserStore(), commandCatalog=ref(null), commandError=ref(''), menuDismissed=ref(false), activeCommand=ref(0)
 const commandOptions=computed(()=>filterSkillCommands(commandCatalog.value,draft.value))
 const menuVisible=computed(()=>!props.loading&&!menuDismissed.value&&commandOptions.value.length>0)

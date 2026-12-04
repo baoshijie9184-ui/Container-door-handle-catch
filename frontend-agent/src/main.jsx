@@ -320,7 +320,7 @@ function App() {
     setStreamNotice('已停止接收，已完成的工具操作不会回滚；请在执行记录核对状态。');
   }
   async function sendUiFollowUp(question){
-    if(busy.current||sessionLoading||resourcesRef.current?.busy())throw Error('请等待当前消息或附件处理完成，再发送后续问题');
+    if(busy.current||sessionLoading||resourcesRef.current?.busy())throw Error('请等待当前消息处理完成，再发送后续问题');
     if(!await submit(question))throw Error('后续问题尚未确认提交，请核对输入框与执行记录；不会自动重试');
   }
 
@@ -393,7 +393,7 @@ function App() {
           <div className="chat-view-tabs" role="tablist" aria-label="会话视图"><button type="button" role="tab" aria-selected={chatView==='chat'} className={chatView==='chat'?'active':''} onClick={()=>setChatView('chat')}>对话</button><button type="button" role="tab" aria-selected={chatView==='trace'} className={chatView==='trace'?'active':''} disabled={!threadId} onClick={()=>setChatView('trace')}>轨迹</button></div>
           <div className="conversation-heading"><h1>{activeSession?.title||'智能对话助手'}</h1><span className="composer-a11y-only">{catalog?.role === 'SUPERVISOR' ? '主管工作助手' : catalog ? '员工工作助手' : '检测与复检工作助手'}</span></div>
           {window.self === window.top && <BeijingClock />}
-          <Button ref={infoToggleRef} className="info-toggle" type="text" aria-label="任务与资料" title="任务与资料" aria-expanded={infoOpen&&!showModels} aria-controls="agent-info" icon={<PanelRight size={17} aria-hidden="true"/>} onClick={showWorkbench}><span className="agent-toolbar-label">任务与资料</span></Button>
+          <Button ref={infoToggleRef} className="info-toggle" type="text" aria-label="任务面板" title="任务面板" aria-expanded={infoOpen&&!showModels} aria-controls="agent-info" icon={<PanelRight size={17} aria-hidden="true"/>} onClick={showWorkbench}><span className="agent-toolbar-label">任务面板</span></Button>
           <Dropdown autoFocus trigger={['click']} menu={{items:moreActions,onClick:selectMoreAction}}>
             <Button className="agent-more-toggle" type="text" aria-label="更多对话操作" title="更多对话操作" icon={<Ellipsis size={19} aria-hidden="true"/>} />
           </Dropdown>
@@ -422,17 +422,17 @@ function App() {
           </div>}
           <div className="composer-area" hidden={chatView==='trace'&&!!threadId}><div className="resource-input" title="Enter 发送 · Shift + Enter 换行 · / 选择技能"><AgentMessageInput senderRef={senderRef} catalog={commandCatalog} draft={draft} loading={loading}
             disabled={!catalog||!threadId||sessionLoading||catalogAuthRequired||modelAuthRequired}
-            onChange={setDraft} onFocus={refreshCommands} onSubmit={submit} /><ComposerToolbar ref={resourcesRef} sessionId={threadId} base={new URL(API,window.location.href).origin} locked={loading||!!controlState.run&&controlState.run.phase!=='IDLE'} run={controlState.run} draft={draft} onDraft={setDraft} onSend={submit} streaming={loading} onStop={()=>loading?stopStream():controlsRef.current?.cancel()} disabled={!catalog||!threadId||sessionLoading||catalogAuthRequired||modelAuthRequired} onUpload={()=>setDraft(value=>value||'查看这些附件')}/></div>{commandError&&draft.startsWith('/')&&<p className="command-hint" role="status">{commandError}</p>}</div>
+            onChange={setDraft} onFocus={refreshCommands} onSubmit={submit} /><ComposerToolbar ref={resourcesRef} sessionId={threadId} base={new URL(API,window.location.href).origin} locked={loading||!!controlState.run&&controlState.run.phase!=='IDLE'} run={controlState.run} draft={draft} onDraft={setDraft} onSend={submit} streaming={loading} onStop={()=>loading?stopStream():controlsRef.current?.cancel()} disabled={!catalog||!threadId||sessionLoading||catalogAuthRequired||modelAuthRequired}/></div>{commandError&&draft.startsWith('/')&&<p className="command-hint" role="status">{commandError}</p>}</div>
         </section>
       </main>
       <aside ref={infoPanelRef} id="agent-info" className="agent-info" aria-labelledby="agent-info-heading" hidden={!infoOpen}>
         <header className="info-heading">
-          {showModels&&<Button type="text" aria-label="返回任务与资料" title="返回任务与资料" icon={<ArrowLeft size={17} aria-hidden="true"/>} onClick={()=>setShowModels(false)}/>}
-          <strong id="agent-info-heading">{showModels?'模型与能力':'任务与资料'}</strong>
+          {showModels&&<Button type="text" aria-label="返回任务面板" title="返回任务面板" icon={<ArrowLeft size={17} aria-hidden="true"/>} onClick={()=>setShowModels(false)}/>}
+          <strong id="agent-info-heading">{showModels?'模型与能力':'任务面板'}</strong>
           <Button ref={closeInfoRef} type="text" aria-label="关闭侧栏" title="关闭侧栏" icon={<X size={17} aria-hidden="true"/>} onClick={closeWorkbench}/>
         </header>
         <div className="agent-info-body" hidden={showModels}>
-          <AgentWorkbenchPanel sessionId={threadId} base={new URL(API,window.location.href).origin} messages={items} attentionPhase={attentionPhase} onPendingReview={setReportedToolReview} onFork={loadSession} onReference={value=>{if(/^@file:[a-f0-9-]{36}$/.test(value)){setDraft(current=>(current?current.trimEnd()+' ':'')+value+' ');senderRef.current?.focus()}}}/>
+          <AgentWorkbenchPanel sessionId={threadId} base={new URL(API,window.location.href).origin} messages={items} attentionPhase={attentionPhase} onPendingReview={setReportedToolReview} onFork={loadSession}/>
         </div>
         {showModels&&<div className="agent-info-body">
           <AgentModelOverview catalog={catalog} modelCatalog={modelCatalog} catalogLoading={catalogLoading} modelLoading={modelCatalogLoading} catalogError={catalogError} modelError={modelCatalogError} authRequired={catalogAuthRequired || modelAuthRequired} onRefresh={refreshServiceCatalogs} loginHref={LOGIN} traceHref={traceHref} actionsHref={ACTIONS} reportsHref={REPORTS} modelQuotasHref={MODEL_QUOTAS}/>

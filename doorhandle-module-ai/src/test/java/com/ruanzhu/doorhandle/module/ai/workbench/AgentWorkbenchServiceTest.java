@@ -139,7 +139,16 @@ class AgentWorkbenchServiceTest {
     }
     AgentWorkbenchService.Scope scope(String question){return service.prepare(alice,"s1",question,"run-1");}
 
+    @Test void filesCapabilityAndWorkspaceToolsAreDisabledByDefault(){
+        assertThat(new WorkbenchProperties().isFiles()).isFalse();
+        assertThat(service.capabilities()).containsEntry("files",false);
+        var scope=scope("查询本人任务");
+        assertThat(scope.toolNames()).doesNotContain("list_workspace_files","read_workspace_file","create_artifact");
+        assertThat(scope.prompt()).doesNotContain("产物","工作区编号","和文件中的");
+        scope.finish("COMPLETED","done");scope.release();
+    }
     @Test void manualApprovalFencesTheOriginalCallAndKeepsOrdinaryTaskLifecycle(){
+        properties.setFiles(true);
         var modes=mock(ConversationApprovalModes.class);
         when(modes.read(alice,"s1")).thenReturn(new ConversationApprovalModes.Selection(AgentApprovalMode.MANUAL,1));
         service.setApprovalModes(modes);
@@ -269,6 +278,7 @@ class AgentWorkbenchServiceTest {
         assertThat(preferences.modelSelection(bob,"bob-1").modelId()).isEqualTo("dashscope:max");
     }
     @Test void unapprovedPlanDoesNotAdvertiseProfessionalOrArtifactTools(){
+        properties.setFiles(true);
         var scope=scope("/plan 查询任务，不修改或审批");var toolkit=new Toolkit();
         var delegate=mock(AgentTool.class);when(delegate.getName()).thenReturn("delegate_detection_quality");toolkit.registerAgentTool(delegate);scope.install(toolkit);
         assertThat(toolkit.getToolNames()).contains("submit_plan","read_workspace_file").doesNotContain("delegate_detection_quality","start_background_task","create_artifact");

@@ -54,7 +54,7 @@
               </div>
             </div>
             <div class="chat-header-actions">
-              <button ref="contextToggleRef" type="button" class="chat-header-btn context-toggle" :aria-expanded="contextOpen" :aria-controls="contextOpen ? 'chat-workspace-context' : undefined" @click="contextOpen ? closeContext() : contextOpen = true"><el-icon aria-hidden="true"><Operation /></el-icon><span>任务与资料</span></button>
+              <button ref="contextToggleRef" type="button" class="chat-header-btn context-toggle" :aria-expanded="contextOpen" :aria-controls="contextOpen ? 'chat-workspace-context' : undefined" @click="contextOpen ? closeContext() : contextOpen = true"><el-icon aria-hidden="true"><Operation /></el-icon><span>任务面板</span></button>
               <ChatConversationMenu :tasks-enabled="controlState.enabled" @command="handleMenuCommand" />
             </div>
           </header>
@@ -94,7 +94,7 @@
         </div>
         <button v-if="contextOpen&&!contextDocked" class="context-scrim" type="button" tabindex="-1" aria-label="收起工作面板遮罩" @click="closeContext"></button>
         <Transition name="workspace-context">
-          <AgentWorkspacePanel v-if="contextOpen || observeToolReviews" v-show="contextOpen" id="chat-workspace-context" :active="contextOpen" :class="{ 'context-floating': !contextDocked }" :session-id="chatStore.sessionId" :messages="chatStore.messages" :task-attention="taskAttention" @reference="composerRef?.appendReference($event)" @pending-review="showToolReview" :trace="chatStore.executionTrace" :loading="chatStore.diagnosticsLoading" :trace-loaded="chatStore.diagnosticsLoaded.trace" :trace-error="chatStore.diagnosticsErrors.trace" @close="closeContext" @refresh="chatStore.loadDiagnostics" />
+          <AgentWorkspacePanel v-if="contextOpen || observeToolReviews" v-show="contextOpen" id="chat-workspace-context" :active="contextOpen" :class="{ 'context-floating': !contextDocked }" :session-id="chatStore.sessionId" :messages="chatStore.messages" :task-attention="taskAttention" @pending-review="showToolReview" :trace="chatStore.executionTrace" :loading="chatStore.diagnosticsLoading" :trace-loaded="chatStore.diagnosticsLoaded.trace" :trace-error="chatStore.diagnosticsErrors.trace" @close="closeContext" @refresh="chatStore.loadDiagnostics" />
         </Transition>
       </div>
 
@@ -594,7 +594,7 @@ const handleDrawerChange = (value) => {
   background: var(--app-primary-soft);
   color: var(--app-primary);
 }
-/* Full-screen header "任务与资料": readable size; beats agent-appearance.css (.agent-chat-page .chat-header .chat-header-btn). */
+/* Full-screen header "任务面板": readable size; beats agent-appearance.css (.agent-chat-page .chat-header .chat-header-btn). */
 .chat-header .chat-header-actions .chat-header-btn.context-toggle {
   min-height: 38px;
   height: auto;

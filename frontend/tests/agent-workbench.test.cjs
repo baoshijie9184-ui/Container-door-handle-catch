@@ -20,7 +20,8 @@ test('tool review detection requires the server question marker, exact choices a
  assert.deepEqual(workbenchInteractionRecords(decided).map(record=>record.label),['工具调用信息','已保存的审查决定'])
 })
 test('creation workbench links open review for the current owned session in both clients',async()=>{
- const {workbenchManagementPath}=await utility
+ const {workbenchManagementPath,availableWorkbenchTabs}=await utility
+ assert.equal(availableWorkbenchTabs({enabled:true,files:true}).some(([key])=>key==='FILE'),false)
  const item={kind:'EXTERNAL_JOB',data:{managementPath:'/agent/actions',source:'DETECTION_CREATION'}}
  assert.equal(workbenchManagementPath(item,'owned.session-1'),'/agent/actions?sessionId=owned.session-1#creation-review')
  assert.equal(workbenchManagementPath(item,'../foreign'),'')

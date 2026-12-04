@@ -1,11 +1,11 @@
 <template>
   <aside class="workspace-context" aria-label="Agent 工作面板">
     <header class="context-heading">
-      <h3>任务与资料</h3>
+      <h3>任务面板</h3>
       <button type="button" aria-label="关闭工作面板" @click="$emit('close')"><el-icon><Close /></el-icon></button>
     </header>
     <div class="context-content">
-      <AgentWorkbenchPanel :session-id="sessionId" :messages="messages" :task-attention="taskAttention" :active="active" @reference="$emit('reference',$event)" @pending-review="$emit('pending-review',$event)" />
+      <AgentWorkbenchPanel :session-id="sessionId" :messages="messages" :task-attention="taskAttention" :active="active" @pending-review="$emit('pending-review',$event)" />
       <details class="context-details" @toggle="toggleDetails">
         <summary>最近执行</summary>
         <AgentRecentExecution v-if="detailsOpen" :session-id="sessionId" :trace="trace" :loaded="traceLoaded" :error="traceError" :loading="loading" @refresh="$emit('refresh')" />

@@ -52,6 +52,10 @@ class WorkbenchDispatchClockTest {
             "sourceRowSha256","b".repeat(64),"sourceWallTimes",Map.of("updated_at","2025-01-02 03:04:05")));
         return LegacyClockEvidence.parse(body,"agent_workbench_item",Map.of("id",17));
     }
+    @Test void defaultPropertiesDisableSessionFilesCapability(){
+        assertThat(new WorkbenchProperties().isFiles()).isFalse();
+        assertThat(service.capabilities()).containsEntry("files",false);
+    }
     @Test void preservedUnknownCandidatesNeverReachAuthorizationOrAdmission()throws Exception{
         var clock=unresolved();
         when(store.dispatch(0)).thenReturn(List.of(row("EXECUTION","READY",2,clock),row("CHILD","QUEUED",3,clock)));

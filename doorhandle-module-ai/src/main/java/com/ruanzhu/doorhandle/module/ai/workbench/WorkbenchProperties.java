@@ -5,7 +5,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 @ConfigurationProperties("agentscope.workbench")
 public class WorkbenchProperties {
     private boolean enabled;
-    private boolean plans=true,questions=true,files=true,forks=true,children=true,jobs=true,usage=true,recovery=true;
+    private boolean plans=true,questions=true,files=false,forks=true,children=true,jobs=true,usage=true,recovery=true;
     public boolean isEnabled(){return enabled;} public void setEnabled(boolean value){enabled=value;}
     public boolean isPlans(){return plans;} public void setPlans(boolean value){plans=value;}
     public boolean isQuestions(){return questions;} public void setQuestions(boolean value){questions=value;}

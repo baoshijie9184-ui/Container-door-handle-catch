@@ -331,7 +331,7 @@ agentscope:
     enabled: ${AGENT_WORKBENCH_ENABLED:false}
     plans: ${AGENT_WORKBENCH_PLANS:true}
     questions: ${AGENT_WORKBENCH_QUESTIONS:true}
-    files: ${AGENT_WORKBENCH_FILES:true}
+    files: ${AGENT_WORKBENCH_FILES:false}
     forks: ${AGENT_WORKBENCH_FORKS:true}
     children: ${AGENT_WORKBENCH_CHILDREN:true}
     jobs: ${AGENT_WORKBENCH_JOBS:true}
