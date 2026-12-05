@@ -28,4 +28,6 @@ public class CreateDetectionTaskRequest {
     private BigDecimal threshold = BigDecimal.valueOf(0.5);
     /** 聊天会话ID，从智能助手创建时传入，用于检测完成后通知 */
     private String sessionId;
+    /** 五阶段上传：true 时仅创建本地草稿并登记预期文件字节，预签名延后至独立 presign 阶段签发 */
+    private Boolean deferPresign;
 }

@@ -5,7 +5,10 @@ const domains = { EMPLOYEE_PROFILE:'个人资料修改', DETECTION:'检测任务
 export const auditDomainOptions=Object.entries(domains).map(([value,label])=>({value,label}))
 export const auditDomainLabel = value => domains[value] || value || '业务域未记录'
 const actions = {
-  createTask: '创建原图上传批次',
+  createTask: '创建原图上传批次草稿',
+  presignUpload: '申请原图直传预签名',
+  resumeUpload: '申请断点续传预签名',
+  finalizeUpload: '完善元数据并封存上传批次',
   markUploaded: '确认原图与采集元数据上传',
   DETECTION_UPLOAD_COMPLETED: '完成图片批次上传',
   DETECTION_UPLOAD_SUBMITTED: '员工提交批次使用申请',

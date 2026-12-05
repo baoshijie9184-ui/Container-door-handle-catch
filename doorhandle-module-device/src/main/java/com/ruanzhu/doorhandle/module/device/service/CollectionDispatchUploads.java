@@ -98,6 +98,33 @@ public class CollectionDispatchUploads implements CollectionUploadRegister {
         return upload;
     }
 
+    @Override
+    public void verifyClaimedDraft(String collection, String upload, String collector, String device, String city) {
+        String expectedUpload = TaskNumbers.uploadForCollection(collection);
+        if (expectedUpload == null || !expectedUpload.equals(upload)) {
+            throw new BusinessException(400, "采集派单编号与当前上传草稿不匹配");
+        }
+        var rows = db.queryForList("""
+                SELECT owner_id, state_code, payload_json->>'$.city' AS city, payload_json->>'$.employeeNumber' AS employeeNumber,
+                       payload_json->>'$.employeeName' AS employeeName, payload_json->>'$.deviceCode' AS deviceCode
+                FROM runtime_state WHERE namespace='FIELD_DISPATCH_TASK' AND scope_key=?
+                  AND payload_json->>'$.taskType'='COLLECTION' FOR UPDATE
+                """, TaskNumbers.collectionForUpload(expectedUpload));
+        if (rows.size() != 1) throw new BusinessException(404, "采集派单不存在");
+        var order = rows.get(0);
+        if ("CANCELLED".equals(order.get("state_code"))) throw new BusinessException(409, "采集派单已取消");
+        if (!"COMPLETED".equals(order.get("state_code"))) throw new BusinessException(409, "请先完成采集，再交接硬盘图片");
+        if (!device.equals(order.get("deviceCode")) ||
+                !(collector.equals(order.get("employeeNumber")) || collector.equals(order.get("employeeName")))) {
+            throw new BusinessException(409, "采集员或设备与派单不符，请核对采集资料");
+        }
+        String canonicalCity = CollectionCities.canonical(city);
+        if (canonicalCity == null) throw new BusinessException(400, CollectionCities.INVALID);
+        if (order.get("city") != null && !canonicalCity.equals(CollectionCities.canonical(order.get("city").toString()))) {
+            throw new BusinessException(409, "采集城市与派单不符，请核对采集资料");
+        }
+    }
+
     public boolean registered(String upload) {
         return !db.queryForList("""
                 SELECT owner_id FROM runtime_state WHERE namespace='BATCH_STAGE' AND batch_stage_number=?

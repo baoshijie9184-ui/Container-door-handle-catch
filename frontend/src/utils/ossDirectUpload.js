@@ -1,4 +1,5 @@
 import request from '../api/request'
+import { isOssSignatureExpiredText } from './uploadPipelineStateMachine'
 
 const STORAGE_MODE_KEY = 'doorhandle_oss_upload_mode'
 const DEFAULT_TIMEOUT_MS = 45000
@@ -57,8 +58,16 @@ async function fetchWithTimeout(url, options, timeoutMs = DEFAULT_TIMEOUT_MS, la
       signal: controller?.signal
     })
     if (!response.ok) {
+      let bodySnippet = ''
+      try {
+        bodySnippet = (await response.text()).slice(0, 1024)
+      } catch {
+        bodySnippet = ''
+      }
       const error = new Error(`${label}失败 (HTTP ${response.status})`)
       error.status = response.status
+      error.ossBody = bodySnippet
+      error.signatureExpired = response.status === 403 && isOssSignatureExpiredText(bodySnippet)
       error.retryable = response.status >= 500 || response.status === 408 || response.status === 429
       throw error
     }
@@ -135,7 +144,8 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
  */
 export function createOssBatchUploader({ account, postPolicy = null, onFallback } = {}) {
   const initialMode = resolveOssUploadMode()
-  const usePostObject = Boolean(postPolicy && postPolicy.policy && postPolicy.signature)
+  let currentPolicy = postPolicy
+  const hasPostObject = () => Boolean(currentPolicy && currentPolicy.policy && currentPolicy.signature)
   let useProxy = initialMode === 'proxy'
   let fallbackNotified = false
 
@@ -147,13 +157,30 @@ export function createOssBatchUploader({ account, postPolicy = null, onFallback 
     }
   }
 
+  const updatePostPolicy = (nextPolicy) => {
+    if (nextPolicy && nextPolicy.policy && nextPolicy.signature) {
+      currentPolicy = nextPolicy
+    }
+  }
+
+  const ensurePolicyFresh = () => {
+    if (hasPostObject() && !isPostPolicyValid(currentPolicy, 15)) {
+      const expiredErr = new Error('OSS 预签名已临近或到达有效期，需重新申请预签名')
+      expiredErr.status = 403
+      expiredErr.signatureExpired = true
+      throw expiredErr
+    }
+  }
+
   const sendDirect = ({ objectKey, fileName, putUrl, file, contentType }) => {
-    if (usePostObject) return postDirect(postPolicy, objectKey, file, fileName)
+    ensurePolicyFresh()
+    if (hasPostObject()) return postDirect(currentPolicy, objectKey, file, fileName)
     return putDirect(putUrl, file, contentType)
   }
 
   const sendProxy = ({ objectKey, fileName, putUrl, file, contentType }) => {
-    if (usePostObject) return postViaProxy(postPolicy, objectKey, file, fileName)
+    ensurePolicyFresh()
+    if (hasPostObject()) return postViaProxy(currentPolicy, objectKey, file, fileName)
     return putViaProxy(putUrl, file, contentType, account)
   }
 
@@ -161,8 +188,12 @@ export function createOssBatchUploader({ account, postPolicy = null, onFallback 
     if (!useProxy) {
       try {
         await sendDirect(target)
-        return { mode: 'direct', protocol: usePostObject ? 'post_policy' : 'presigned_put' }
+        return { mode: 'direct', protocol: hasPostObject() ? 'post_policy' : 'presigned_put' }
       } catch (err) {
+        if (err?.signatureExpired || (err?.status === 403 && hasPostObject() && !isPostPolicyValid(currentPolicy, 90))) {
+          err.signatureExpired = true
+          throw err
+        }
         if (err?.networkOrCors || err?.status === 403) {
           switchToProxy(err?.message || '直连不可用或未开放 CORS')
         } else if (err?.retryable) {
@@ -170,8 +201,9 @@ export function createOssBatchUploader({ account, postPolicy = null, onFallback 
             await wait(delay)
             try {
               await sendDirect(target)
-              return { mode: 'direct', protocol: usePostObject ? 'post_policy' : 'presigned_put' }
+              return { mode: 'direct', protocol: hasPostObject() ? 'post_policy' : 'presigned_put' }
             } catch (retryErr) {
+              if (retryErr?.signatureExpired) throw retryErr
               if (retryErr?.networkOrCors || retryErr?.status === 403) {
                 switchToProxy(retryErr?.message || '直连重试失败')
                 break
@@ -191,9 +223,13 @@ export function createOssBatchUploader({ account, postPolicy = null, onFallback 
     for (let attempt = 0; attempt <= RETRY_DELAYS_MS.length; attempt++) {
       try {
         await sendProxy(target)
-        return { mode: 'proxy', protocol: usePostObject ? 'post_policy' : 'presigned_put' }
+        return { mode: 'proxy', protocol: hasPostObject() ? 'post_policy' : 'presigned_put' }
       } catch (err) {
         lastError = err
+        if (err?.signatureExpired || (err?.status === 403 && hasPostObject() && !isPostPolicyValid(currentPolicy, 90))) {
+          err.signatureExpired = true
+          throw err
+        }
         const status = err?.response?.status || err?.status
         const retryable = !status || status >= 500 || status === 408 || status === 429
         if (!retryable || attempt === RETRY_DELAYS_MS.length) break
@@ -205,10 +241,13 @@ export function createOssBatchUploader({ account, postPolicy = null, onFallback 
 
   return {
     initialMode,
-    protocol: usePostObject ? 'post_policy' : 'presigned_put',
+    get protocol() {
+      return hasPostObject() ? 'post_policy' : 'presigned_put'
+    },
     get currentMode() {
       return useProxy ? 'proxy' : 'direct'
     },
+    updatePostPolicy,
     uploadObject
   }
 }

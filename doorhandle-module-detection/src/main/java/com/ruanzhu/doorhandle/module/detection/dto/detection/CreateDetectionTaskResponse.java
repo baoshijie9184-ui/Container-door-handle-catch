@@ -21,6 +21,8 @@ public class CreateDetectionTaskResponse {
     private String workOrderNo;
     private String flowStatus;
     private String uploadPrefix;
+    private String pipelineStage;
+    private Boolean draftReused;
     private DetectionCaptureInfo captureInfo;
     private DetectionUploadPostPolicy postPolicy;
     private List<DetectionUploadUrlItem> uploadUrls;

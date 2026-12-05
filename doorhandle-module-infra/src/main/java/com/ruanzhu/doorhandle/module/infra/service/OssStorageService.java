@@ -45,6 +45,11 @@ public interface OssStorageService {
     default long objectSize(String objectKey){throw new UnsupportedOperationException("OSS object inspection unavailable");}
     /** 批量列举指定前缀下对象的大小映射（用于大批量上传毫秒级核验）；不支持的实现返回 null，由调用方回退逐个 HEAD。 */
     default java.util.Map<String, Long> listObjectSizes(String prefix) { return null; }
+    record ObjectSizeListing(java.util.Map<String, Long> sizes) {}
+    default ObjectSizeListing listObjectSizeSnapshot(String prefix) {
+        var sizes = listObjectSizes(prefix);
+        return sizes == null ? null : new ObjectSizeListing(sizes);
+    }
     record PutReceipt(String etag,String versionId,String requestId) {}
     record ApprovedObject(String status,long bytes,String sha256,String contentType,String commandId,String fileId,
                           String declaredSha256,String etag,String versionId,String requestId) {}

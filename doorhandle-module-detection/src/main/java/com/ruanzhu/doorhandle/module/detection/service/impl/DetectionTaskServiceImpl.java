@@ -25,8 +25,14 @@ import com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionTaskProgre
 import com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionTaskResultResponse;
 import com.ruanzhu.doorhandle.module.detection.dto.detection.ModelMaintenance;
 import com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionTaskUploadedRequest;
+import com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionUploadContentCheckResponse;
+import com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionUploadDefectiveFile;
 import com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionUploadFileRequest;
+import com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionUploadFinalizeRequest;
+import com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionUploadPipelineResponse;
 import com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionUploadPostPolicy;
+import com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionUploadPresignRequest;
+import com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionUploadPresignResponse;
 import com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionUploadUrlItem;
 import com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionUploadedFileItem;
 import com.ruanzhu.doorhandle.contracts.detection.DetectionTaskCreatedEvent;
@@ -47,6 +53,7 @@ import com.ruanzhu.doorhandle.module.detection.service.DetectionTaskService;
 import com.ruanzhu.doorhandle.module.detection.service.DetectionTraceQuery;
 import com.ruanzhu.doorhandle.module.detection.service.detection.UploadFolders;
 import com.ruanzhu.doorhandle.module.detection.service.detection.DetectionUploadMetadataStore;
+import com.ruanzhu.doorhandle.module.detection.service.detection.DetectionUploadPipelineStore;
 import com.ruanzhu.doorhandle.module.model.service.ModelService;
 import com.ruanzhu.doorhandle.module.infra.service.OssStorageService;
 import com.ruanzhu.doorhandle.module.detection.security.DetectionTaskAccessPolicy;
@@ -162,6 +169,9 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private DetectionUploadMetadataStore uploadMetadata;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private DetectionUploadPipelineStore pipelineStore;
 
     @org.springframework.beans.factory.annotation.Autowired
     private com.ruanzhu.doorhandle.module.detection.service.DetectionUploadApproval uploadApproval;
@@ -294,7 +304,6 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
                     .forEach(detectionTaskMapper::requireCaptureDevice);
         }
         ModelInfo modelInfo = resolveModelInfo(request.getModelId());
-        String taskId = buildTaskId();
         LocalDateTime now = LocalDateTime.now();
         var uploader = diskUploader();
         String sessionId = request.getSessionId();
@@ -303,23 +312,59 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         if (!StringUtils.hasText(request.getCollectionNumber()))
             throw new BusinessException(400, "请选择这批硬盘图片对应的已完成采集派单");
         requireFolderDetails(request.getCaptureInfo(), captureInfo, request.getFiles().size());
-        String uploadNumber = stageLedger.reserveForCollection(taskId, request.getCollectionNumber(),
-                captureInfo.getCollector(), captureInfo.getDeviceName(), captureInfo.getRegion());
+
+        boolean deferPresign = Boolean.TRUE.equals(request.getDeferPresign());
+        String expectedUploadNumber = TaskNumbers.uploadForCollection(request.getCollectionNumber());
+        DetectionTask reusableDraft = null;
+        if (deferPresign && expectedUploadNumber != null) {
+            DetectionTask existing = detectionTaskMapper.selectBatchByUploadNumberForUpdate(expectedUploadNumber);
+            if (existing != null
+                    && "UPLOADING".equals(existing.getStatus())
+                    && isOwnedByUploader(existing, uploader)) {
+                stageLedger.verifyDraftCollection(request.getCollectionNumber(), expectedUploadNumber,
+                        captureInfo.getCollector(), captureInfo.getDeviceName(), captureInfo.getRegion());
+                reusableDraft = existing;
+            }
+        }
+
+        boolean draftReused = reusableDraft != null;
+        String taskId = draftReused ? reusableDraft.getTaskId() : buildTaskId();
+        String uploadNumber = draftReused
+                ? expectedUploadNumber
+                : stageLedger.reserveForCollection(taskId, request.getCollectionNumber(),
+                        captureInfo.getCollector(), captureInfo.getDeviceName(), captureInfo.getRegion());
         String uploadPrefix = UploadFolders.batch(uploader.supervisor(), uploaderNumber, uploadNumber);
-        ossStorageService.ensureOwnerFolders(uploadPrefix);
-        DetectionUploadPostPolicy postPolicy = buildUploadPostPolicy(uploadPrefix);
+        DetectionUploadPostPolicy postPolicy = null;
+        if (!deferPresign) {
+            ossStorageService.ensureOwnerFolders(uploadPrefix);
+            postPolicy = buildUploadPostPolicy(uploadPrefix);
+        }
+
         List<String> originalKeys = new ArrayList<>();
         List<DetectionUploadUrlItem> uploadUrls = new ArrayList<>();
+        List<DetectionUploadPipelineStore.FileSpec> fileSpecs = new ArrayList<>(request.getFiles().size());
         var uniqueKeys = new java.util.HashSet<String>();
         String root = request.getMetadata() == null ? null : request.getMetadata().rootDirectory();
         for (int i = 0; i < request.getFiles().size(); i++) {
             DetectionUploadFileRequest file = request.getFiles().get(i);
-            String objectKey = uploadPrefix + uploadImagePath(file, root);
-            if (objectKey.getBytes(StandardCharsets.UTF_8).length>1023) throw new BusinessException(400,"图片路径过长，请缩短文件名或目录名");
-            if (!uniqueKeys.add(objectKey)) throw new BusinessException(400,"图片在本批次中的路径重复，请调整重名文件");
+            String relativeInPrefix = uploadImagePath(file, root);
+            String objectKey = uploadPrefix + relativeInPrefix;
+            if (objectKey.getBytes(StandardCharsets.UTF_8).length > 1023) {
+                throw new BusinessException(400, "图片路径过长，请缩短文件名或目录名");
+            }
+            if (!uniqueKeys.add(objectKey)) {
+                throw new BusinessException(400, "图片在本批次中的路径重复，请调整重名文件");
+            }
             originalKeys.add(objectKey);
+            fileSpecs.add(new DetectionUploadPipelineStore.FileSpec(
+                    objectKey,
+                    file.getFileName(),
+                    StringUtils.hasText(file.getRelativePath()) ? file.getRelativePath() : relativeInPrefix,
+                    file.getContentType(),
+                    file.getFileSize()
+            ));
             String putUrl = null;
-            if (postPolicy == null) {
+            if (!deferPresign && postPolicy == null) {
                 URL signedPut = ossStorageService.generatePutUrl(
                         objectKey,
                         file.getContentType(),
@@ -334,39 +379,72 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
                     .build());
         }
 
-        String workflowUuid = UUID.randomUUID().toString();
+        String manifestJson = writeJson(originalKeys);
+        DetectionTask task;
+        if (draftReused) {
+            task = reusableDraft;
+            task.setFlowStatus("UPLOADING");
+            task.setStatus("UPLOADING");
+            task.setStage("UPLOADING");
+            task.setModelId(modelInfo != null ? modelInfo.getModelId() : null);
+            task.setModelVersion(modelInfo != null ? modelInfo.getVersion() : null);
+            task.setThreshold(request.getThreshold() == null ? BigDecimal.valueOf(0.5) : request.getThreshold());
+            task.setCaptureDate(captureInfo.getCaptureDate());
+            task.setRegion(captureInfo.getRegion());
+            task.setCollector(captureInfo.getCollector());
+            task.setDeviceName(captureInfo.getDeviceName());
+            task.setTotalImages(request.getFiles().size());
+            task.setProcessedImages(0);
+            task.setSuccessfulImages(0);
+            task.setFailedImages(0);
+            task.setSourceOssPrefix(uploadPrefix);
+            task.setOriginalImageKeysJson(manifestJson);
+            task.setSessionId(StringUtils.hasText(sessionId) ? sessionId : null);
+            task.setErrorMessage(null);
+            task.setUpdatedAt(now);
+            if (detectionTaskMapper.updateById(task) != 1) {
+                throw new BusinessException(409, "上传草稿状态已变化，请刷新后重试");
+            }
+            stageLedger.capture(task);
+        } else {
+            String workflowUuid = UUID.randomUUID().toString();
+            task = new DetectionTask();
+            task.setTaskId(taskId);
+            task.setVersion(0L);
+            task.setWorkflowUuid(workflowUuid);
+            task.setTaskType("BATCH");
+            task.setBatchNo(buildBatchNo(captureInfo));
+            task.setWorkOrderNo(buildWorkOrderNo());
+            task.setFlowStatus("UPLOADING");
+            task.setReviewStatus("PENDING");
+            task.setStatus("UPLOADING");
+            task.setStage("UPLOADING");
+            task.setModelId(modelInfo != null ? modelInfo.getModelId() : null);
+            task.setModelVersion(modelInfo != null ? modelInfo.getVersion() : null);
+            task.setThreshold(request.getThreshold() == null ? BigDecimal.valueOf(0.5) : request.getThreshold());
+            task.setCaptureDate(captureInfo.getCaptureDate());
+            task.setRegion(captureInfo.getRegion());
+            task.setCollector(captureInfo.getCollector());
+            task.setDeviceName(captureInfo.getDeviceName());
+            task.setImageFolderName(captureInfo.getImageFolderName());
+            task.setTotalImages(request.getFiles().size());
+            task.setProcessedImages(0);
+            task.setSuccessfulImages(0);
+            task.setFailedImages(0);
+            task.setSourceOssPrefix(uploadPrefix);
+            task.setOriginalImageKeysJson(manifestJson);
+            task.setSessionId(StringUtils.hasText(sessionId) ? sessionId : null);
+            task.bindCreator(uploader.userId(), uploader.username());
+            task.setCreatedAt(now);
+            task.setUpdatedAt(now);
+            detectionTaskMapper.insert(task);
+            stageLedger.upload(task);
+            if (identities != null) identities.recordCreation(task);
+            if (modelInfo != null && modelInfo.getModelId() != null) {
+                modelService.incrementUsageStats(modelInfo.getModelId(), now);
+            }
+        }
 
-        DetectionTask task = new DetectionTask();
-        task.setTaskId(taskId);
-        task.setVersion(0L);
-        task.setWorkflowUuid(workflowUuid);
-        task.setTaskType("BATCH");
-        task.setBatchNo(buildBatchNo(captureInfo));
-        task.setWorkOrderNo(buildWorkOrderNo());
-        task.setFlowStatus("UPLOADING");
-        task.setReviewStatus("PENDING");
-        task.setStatus("UPLOADING");
-        task.setStage("UPLOADING");
-        task.setModelId(modelInfo != null ? modelInfo.getModelId() : null);
-        task.setModelVersion(modelInfo != null ? modelInfo.getVersion() : null);
-        task.setThreshold(request.getThreshold() == null ? BigDecimal.valueOf(0.5) : request.getThreshold());
-        task.setCaptureDate(captureInfo.getCaptureDate());
-        task.setRegion(captureInfo.getRegion());
-        task.setCollector(captureInfo.getCollector());
-        task.setDeviceName(captureInfo.getDeviceName());
-        task.setImageFolderName(captureInfo.getImageFolderName());
-        task.setTotalImages(request.getFiles().size());
-        task.setProcessedImages(0);
-        task.setSuccessfulImages(0);
-        task.setFailedImages(0);
-        task.setSourceOssPrefix(uploadPrefix);
-        task.setOriginalImageKeysJson(writeJson(originalKeys));
-        task.setSessionId(StringUtils.hasText(sessionId) ? sessionId : null);
-        task.bindCreator(uploader.userId(), uploader.username());
-        task.setCreatedAt(now);
-        task.setUpdatedAt(now);
-        detectionTaskMapper.insert(task);
-        stageLedger.upload(task);
         if (uploadMetadata != null) {
             var imagePaths = originalKeys.stream().map(key -> key.substring(uploadPrefix.length())).toList();
             if (request.getMetadata() == null) {
@@ -375,26 +453,45 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
                 uploadMetadata.save(taskId, captureInfo, request.getFiles(), request.getMetadata(), imagePaths);
             }
         }
-        if(identities!=null)identities.recordCreation(task);
-        if (modelInfo != null && modelInfo.getModelId() != null) {
-            modelService.incrementUsageStats(modelInfo.getModelId(), now);
+        String pipelineStage = deferPresign
+                ? DetectionUploadPipelineStore.STAGE_DRAFT_CREATED
+                : DetectionUploadPipelineStore.STAGE_PRESIGNED;
+        if (pipelineStore != null) {
+            pipelineStore.recordDraft(
+                    taskId,
+                    manifestJson,
+                    fileSpecs,
+                    postPolicy == null ? null : postPolicy.getExpireEpochSeconds(),
+                    !deferPresign
+            );
         }
 
+        long resolvedVersion = task.getVersion() == null ? 0L : task.getVersion();
         return CreateDetectionTaskResponse.builder()
                 .taskId(taskId)
                 .taskNumber(task.displayNumber())
                 .uploadNumber(task.getUploadNumber()).detectionNumber(task.getDetectionNumber()).verificationNumber(task.getVerificationNumber())
-                .version("0")
-                .workflowUuid(workflowUuid)
+                .version(Long.toString(resolvedVersion))
+                .workflowUuid(task.getWorkflowUuid())
                 .status(task.getStatus())
                 .batchNo(task.getBatchNo())
                 .workOrderNo(task.getWorkOrderNo())
                 .flowStatus(task.getFlowStatus())
                 .uploadPrefix(uploadPrefix)
+                .pipelineStage(pipelineStage)
+                .draftReused(draftReused)
                 .captureInfo(captureInfo)
                 .postPolicy(postPolicy)
                 .uploadUrls(uploadUrls)
                 .build();
+    }
+
+    private static boolean isOwnedByUploader(DetectionTask task, com.ruanzhu.doorhandle.contracts.security.BusinessUserDirectory.Identity uploader) {
+        if (task == null || uploader == null) return false;
+        if (task.getCreatedUserId() != null) {
+            return task.getCreatedUserId().longValue() == uploader.userId();
+        }
+        return Objects.equals(task.getCreatedBy(), uploader.username());
     }
 
     private DetectionUploadPostPolicy buildUploadPostPolicy(String uploadPrefix) {
@@ -425,6 +522,286 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         var actor = assignmentActors.authenticated();
         if (!actor.supervisor()) assignmentActors.lockDetectionEmployee(actor.userId(), actor.username());
         return actor;
+    }
+
+    @Override
+    @com.ruanzhu.doorhandle.contracts.agent.BusinessMutation(domain="DETECTION",action="presignUpload")
+    public DetectionUploadPresignResponse presignUpload(String taskId, DetectionUploadPresignRequest request) {
+        DetectionTask task = getTask(taskId);
+        accessPolicy.assertCanMutate(task, SecurityContextHolder.getContext().getAuthentication());
+        if (Set.of("BATCH", "BATCH_DIRECT").contains(task.getTaskType())) {
+            diskUploader();
+        }
+        if (!"UPLOADING".equals(task.getStatus())) {
+            throw new BusinessException(409, "批次当前状态无需申请预签名: " + task.getStatus());
+        }
+        if (!ossStorageService.isConfigured()) {
+            throw new BusinessException(503, "OSS 未配置或暂不可用，请检查配置后重新申请预签名");
+        }
+        String uploadPrefix = task.getSourceOssPrefix();
+        ossStorageService.ensureOwnerFolders(uploadPrefix);
+
+        List<String> registered = readJsonList(task.getOriginalImageKeysJson());
+        var registeredSet = new java.util.HashSet<>(registered);
+        var pipelineSnapshot = pipelineStore == null ? null : pipelineStore.read(taskId, false);
+        var specsByKey = pipelineSnapshot == null ? Map.<String, DetectionUploadPipelineStore.FileSpec>of() : pipelineSnapshot.filesByKey();
+
+        DetectionUploadPostPolicy postPolicy = buildUploadPostPolicy(uploadPrefix);
+        List<DetectionUploadUrlItem> uploadUrls = new ArrayList<>();
+
+        if (request != null && request.getFiles() != null && !request.getFiles().isEmpty()) {
+            validateUploadFiles(request.getFiles());
+            var metadata = uploadMetadata == null ? null : uploadMetadata.read(taskId);
+            String root = metadata == null ? null : metadata.document().path("rootDirectory").asText(null);
+            for (DetectionUploadFileRequest file : request.getFiles()) {
+                String objectKey = uploadPrefix + uploadImagePath(file, root);
+                if (!registeredSet.contains(objectKey)) {
+                    throw new BusinessException(409, "申请签名的图片必须属于草稿登记的原图清单");
+                }
+                uploadUrls.add(signSingleTarget(objectKey, file.getFileName(), file.getContentType(), postPolicy));
+            }
+        } else {
+            List<String> targetKeys = (request != null && request.getObjectKeys() != null && !request.getObjectKeys().isEmpty())
+                    ? request.getObjectKeys()
+                    : registered;
+            for (String objectKey : targetKeys) {
+                if (!StringUtils.hasText(objectKey) || !registeredSet.contains(objectKey)) {
+                    throw new BusinessException(409, "申请签名的对象不属于当前草稿清单");
+                }
+                var spec = specsByKey.get(objectKey);
+                String fileName = spec != null && StringUtils.hasText(spec.fileName())
+                        ? spec.fileName()
+                        : objectKey.substring(objectKey.lastIndexOf('/') + 1);
+                String contentType = spec != null && StringUtils.hasText(spec.contentType())
+                        ? spec.contentType()
+                        : inferImageContentType(fileName);
+                uploadUrls.add(signSingleTarget(objectKey, fileName, contentType, postPolicy));
+            }
+        }
+
+        if (pipelineStore != null) {
+            pipelineStore.recordPresigned(taskId, task.getOriginalImageKeysJson(),
+                    postPolicy == null ? null : postPolicy.getExpireEpochSeconds());
+        }
+
+        return DetectionUploadPresignResponse.builder()
+                .taskId(taskId)
+                .taskNumber(task.displayNumber())
+                .uploadNumber(task.getUploadNumber())
+                .version(task.getVersion() == null ? null : task.getVersion().toString())
+                .uploadPrefix(uploadPrefix)
+                .pipelineStage(DetectionUploadPipelineStore.STAGE_PRESIGNED)
+                .postPolicy(postPolicy)
+                .uploadUrls(uploadUrls)
+                .build();
+    }
+
+    private DetectionUploadUrlItem signSingleTarget(String objectKey, String fileName, String contentType,
+                                                    DetectionUploadPostPolicy postPolicy) {
+        String putUrl = null;
+        if (postPolicy == null) {
+            URL signedPut = ossStorageService.generatePutUrl(
+                    objectKey,
+                    contentType,
+                    Duration.ofMinutes(ossProperties.getUploadUrlExpireMinutes())
+            );
+            putUrl = signedPut == null ? null : signedPut.toString();
+        }
+        return DetectionUploadUrlItem.builder()
+                .fileName(fileName)
+                .objectKey(objectKey)
+                .putUrl(putUrl)
+                .build();
+    }
+
+    private static String inferImageContentType(String fileName) {
+        if (fileName == null) return "image/jpeg";
+        String lower = fileName.toLowerCase(Locale.ROOT);
+        if (lower.endsWith(".png")) return "image/png";
+        if (lower.endsWith(".bmp")) return "image/bmp";
+        return "image/jpeg";
+    }
+
+    @Override
+    public DetectionUploadContentCheckResponse verifyUploadContent(String taskId) {
+        DetectionTask task = getTaskForSystemLocked(taskId);
+        accessPolicy.assertCanMutate(task, SecurityContextHolder.getContext().getAuthentication());
+        if (Set.of("BATCH", "BATCH_DIRECT").contains(task.getTaskType())) {
+            diskUploader();
+        }
+        List<String> expectedKeys = readJsonList(task.getOriginalImageKeysJson());
+        if ("UPLOADED".equals(task.getStatus())) {
+            return DetectionUploadContentCheckResponse.builder()
+                    .taskId(taskId)
+                    .uploadNumber(task.getUploadNumber())
+                    .pipelineStage(DetectionUploadPipelineStore.STAGE_COMPLETED)
+                    .verified(true)
+                    .expectedCount(expectedKeys.size())
+                    .verifiedCount(expectedKeys.size())
+                    .totalVerifiedBytes(0L)
+                    .verifiedObjectKeys(expectedKeys)
+                    .defectiveFiles(List.of())
+                    .message("批次已完成内容确认与元数据落盘")
+                    .build();
+        }
+        if (!"UPLOADING".equals(task.getStatus())) {
+            throw new BusinessException(409, "当前批次状态不支持内容完整性确认: " + task.getStatus());
+        }
+        var snapshot = pipelineStore == null ? null : pipelineStore.read(taskId, true);
+        var specsByKey = snapshot == null ? Map.<String, DetectionUploadPipelineStore.FileSpec>of() : snapshot.filesByKey();
+        var report = uploadApproval.inspectManifestObjects(
+                task.getSourceOssPrefix(), expectedKeys, specsByKey, maxImageBytes);
+        String nextStage = report.verified()
+                ? DetectionUploadPipelineStore.STAGE_CONTENT_VERIFIED
+                : DetectionUploadPipelineStore.STAGE_INTEGRITY_FAILED;
+        if (pipelineStore != null) {
+            pipelineStore.recordVerification(
+                    taskId,
+                    task.getOriginalImageKeysJson(),
+                    report.verified(),
+                    report.totalVerifiedBytes(),
+                    report.defectiveFiles(),
+                    report.message()
+            );
+        }
+        return DetectionUploadContentCheckResponse.builder()
+                .taskId(taskId)
+                .uploadNumber(task.getUploadNumber())
+                .pipelineStage(nextStage)
+                .verified(report.verified())
+                .expectedCount(report.expectedCount())
+                .verifiedCount(report.verifiedCount())
+                .totalVerifiedBytes(report.totalVerifiedBytes())
+                .missingCount(report.missingCount())
+                .sizeMismatchCount(report.sizeMismatchCount())
+                .invalidSizeCount(report.invalidSizeCount())
+                .verifiedObjectKeys(report.verifiedObjectKeys())
+                .defectiveFiles(report.defectiveFiles())
+                .message(report.message())
+                .build();
+    }
+
+    @Override
+    @CacheEvict(cacheNames = {"detection-task", "dashboard", "model"}, allEntries = true)
+    @com.ruanzhu.doorhandle.contracts.agent.BusinessMutation(domain="DETECTION",action="finalizeUpload")
+    public DetectionTaskProgressResponse finalizeUpload(String taskId, DetectionUploadFinalizeRequest request) {
+        DetectionTask task = getTaskForSystemLocked(taskId);
+        accessPolicy.assertCanMutate(task, SecurityContextHolder.getContext().getAuthentication());
+        if ("OSS_FOLDER".equals(task.getTaskType())) {
+            throw new BusinessException(409, "请由受派员工从任务列表启动检测");
+        }
+        if (!Set.of("BATCH", "BATCH_DIRECT").contains(task.getTaskType())) {
+            throw new BusinessException(400, "仅原图上传批次支持元数据后置落盘");
+        }
+        diskUploader();
+        if ("UPLOADED".equals(task.getStatus())) {
+            storeUploadMetadata(task);
+            return buildProgressResponse(task, "批次已上传，请查看可用状态");
+        }
+        if (!"UPLOADING".equals(task.getStatus())) {
+            throw new BusinessException(409, "此批次不支持重新确认上传");
+        }
+
+        List<String> expectedKeys = readJsonList(task.getOriginalImageKeysJson());
+        if (request != null && request.getUploadedFiles() != null && !request.getUploadedFiles().isEmpty()) {
+            var submitted = validateUploadedKeys(task, request.getUploadedFiles());
+            if (submitted.size() != expectedKeys.size()
+                    || !new java.util.HashSet<>(submitted).equals(new java.util.HashSet<>(expectedKeys))) {
+                throw new BusinessException(409, "提交的文件清单与草稿登记的原图清单不一致");
+            }
+        }
+
+        String manifestHash = DetectionUploadPipelineStore.sha256(task.getOriginalImageKeysJson());
+        var snapshot = pipelineStore == null ? null : pipelineStore.read(taskId, true);
+        boolean alreadyVerified = snapshot != null
+                && DetectionUploadPipelineStore.STAGE_CONTENT_VERIFIED.equals(snapshot.stage())
+                && manifestHash.equals(snapshot.manifestSha256());
+        if (!alreadyVerified) {
+            var specsByKey = snapshot == null ? Map.<String, DetectionUploadPipelineStore.FileSpec>of() : snapshot.filesByKey();
+            var report = uploadApproval.inspectManifestObjects(
+                    task.getSourceOssPrefix(), expectedKeys, specsByKey, maxImageBytes);
+            if (!report.verified()) {
+                throw new BusinessException(409, report.message());
+            }
+            if (pipelineStore != null) {
+                pipelineStore.recordVerification(taskId, task.getOriginalImageKeysJson(), true,
+                        report.totalVerifiedBytes(), List.of(), report.message());
+            }
+        }
+
+        if (request != null && request.getMetadata() != null && uploadMetadata != null) {
+            if (request.getMetadata().images() != null) {
+                request.getMetadata().images().stream().filter(Objects::nonNull)
+                        .filter(image -> image.attributes() != null && image.attributes().containsKey("采集设备"))
+                        .map(image -> image.attributes().get("采集设备")).distinct()
+                        .filter(code -> !Objects.equals(task.getDeviceName(), code))
+                        .forEach(detectionTaskMapper::requireCaptureDevice);
+            }
+            uploadMetadata.supplementBeforeStore(taskId, request.getMetadata());
+        }
+
+        // 阶段 5：先完成 OSS metadata.json 落盘；若 OSS 写入瞬时失败则回滚，阶段 4 已提交的 CONTENT_VERIFIED 回执仍保留可直接重试阶段 5。
+        storeUploadMetadata(task);
+
+        boolean usable = uploadApproval.markVerifiedUploadComplete(taskId);
+        stageLedger.confirmCollectionUpload(task);
+        if (pipelineStore != null) {
+            pipelineStore.recordCompleted(taskId, task.getOriginalImageKeysJson());
+        }
+        task.setStatus("UPLOADED");
+        task.setStage("UPLOADED");
+        task.setFlowStatus("PENDING_DETECTION");
+        return buildProgressResponse(task, usable ? "批次已上传，可用于检测派单" : "批次已上传，请提交使用申请");
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public DetectionUploadPipelineResponse getUploadPipeline(String taskId) {
+        DetectionTask task = getTask(taskId);
+        accessPolicy.assertCanMutate(task, SecurityContextHolder.getContext().getAuthentication());
+        List<String> expectedKeys = readJsonList(task.getOriginalImageKeysJson());
+        var snapshot = pipelineStore == null ? null : pipelineStore.read(taskId, false);
+        if ("UPLOADED".equals(task.getStatus()) || AFTER_UPLOAD.contains(task.getStatus())) {
+            return DetectionUploadPipelineResponse.builder()
+                    .taskId(taskId)
+                    .uploadNumber(task.getUploadNumber())
+                    .status(task.getStatus())
+                    .version(task.getVersion() == null ? null : task.getVersion().toString())
+                    .uploadPrefix(task.getSourceOssPrefix())
+                    .pipelineStage(DetectionUploadPipelineStore.STAGE_COMPLETED)
+                    .totalImages(expectedKeys.size())
+                    .verifiedCount(expectedKeys.size())
+                    .verifiedObjectKeys(expectedKeys)
+                    .defectiveFiles(List.of())
+                    .build();
+        }
+        String stage = snapshot == null ? DetectionUploadPipelineStore.STAGE_DRAFT_CREATED : snapshot.stage();
+        List<String> verifiedKeys = List.of();
+        List<DetectionUploadDefectiveFile> defective = snapshot == null ? List.of() : snapshot.defectiveFiles();
+        if ("UPLOADING".equals(task.getStatus()) && ossStorageService.isConfigured() && !expectedKeys.isEmpty()) {
+            try {
+                var specsByKey = snapshot == null ? Map.<String, DetectionUploadPipelineStore.FileSpec>of() : snapshot.filesByKey();
+                var live = uploadApproval.inspectManifestObjects(
+                        task.getSourceOssPrefix(), expectedKeys, specsByKey, maxImageBytes);
+                verifiedKeys = live.verifiedObjectKeys();
+            } catch (RuntimeException ignored) {
+                // Keep stored pipeline snapshot even when OSS inspection is transiently unreachable.
+            }
+        }
+        return DetectionUploadPipelineResponse.builder()
+                .taskId(taskId)
+                .uploadNumber(task.getUploadNumber())
+                .status(task.getStatus())
+                .version(task.getVersion() == null ? null : task.getVersion().toString())
+                .uploadPrefix(task.getSourceOssPrefix())
+                .pipelineStage(stage)
+                .totalImages(expectedKeys.size())
+                .verifiedCount(verifiedKeys.size())
+                .verifiedObjectKeys(verifiedKeys)
+                .defectiveFiles(defective)
+                .lastError(snapshot == null ? null : snapshot.lastError())
+                .expireEpochSeconds(snapshot == null ? null : snapshot.expireEpochSeconds())
+                .build();
     }
 
     @Override

@@ -26,11 +26,16 @@ import java.util.Arrays;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -147,7 +152,7 @@ class DetectionTaskUploadTest {
     void invalidCaptureDataCannotClaimTheCollectionOrder(String field) {
         var capture = folderCapture();
         switch (field) {
-            case "city" -> capture.setRegion("北京市");
+            case "city" -> capture.setRegion("虚构港市");
             case "district" -> capture.setRegion("和平区");
             case "missingCity" -> capture.setRegion(null);
             case "date" -> capture.setCaptureDate("2026-05-19");
@@ -296,6 +301,7 @@ class DetectionTaskUploadTest {
     @Test
     void createTaskUsesSinglePostPolicyInsteadOfPerFilePutUrlsWhenAvailable() {
         DetectionCaptureInfo captureInfo = folderCapture();
+        captureInfo.setImageCount(2);
         DetectionUploadFileRequest file1 = new DetectionUploadFileRequest();
         file1.setFileName("img001.jpg");
         file1.setContentType("image/jpeg");
@@ -554,6 +560,122 @@ class DetectionTaskUploadTest {
         var approvals=(com.ruanzhu.doorhandle.module.detection.service.DetectionUploadApproval)
             ReflectionTestUtils.getField(fixture.service,"uploadApproval");
         verify(approvals).completeUpload("batch-upload",List.of("detection/a/one.jpg"),10L*1024L*1024L);
+    }
+
+    @Test
+    void fiveStagePipelineDecouplesDraftPresignIntegrityVerificationAndDeferredMetadataPersistence() {
+        var pipelineStore = Mockito.mock(com.ruanzhu.doorhandle.module.detection.service.detection.DetectionUploadPipelineStore.class);
+        var metadataStore = Mockito.mock(com.ruanzhu.doorhandle.module.detection.service.detection.DetectionUploadMetadataStore.class);
+        ReflectionTestUtils.setField(fixture.service, "pipelineStore", pipelineStore);
+        ReflectionTestUtils.setField(fixture.service, "uploadMetadata", metadataStore);
+
+        DetectionCaptureInfo captureInfo = folderCapture();
+        captureInfo.setImageCount(2);
+        DetectionUploadFileRequest f1 = new DetectionUploadFileRequest();
+        f1.setFileName("a.jpg"); f1.setContentType("image/jpeg"); f1.setRelativePath("a.jpg"); f1.setFileSize(320L);
+        DetectionUploadFileRequest f2 = new DetectionUploadFileRequest();
+        f2.setFileName("b.jpg"); f2.setContentType("image/jpeg"); f2.setRelativePath("b.jpg"); f2.setFileSize(480L);
+
+        CreateDetectionTaskRequest draftReq = new CreateDetectionTaskRequest();
+        draftReq.setCollectionNumber("CJ-015");
+        draftReq.setTaskType("BATCH");
+        draftReq.setDeferPresign(true);
+        draftReq.setCaptureInfo(captureInfo);
+        draftReq.setFiles(List.of(f1, f2));
+
+        when(fixture.ossStorageService.isConfigured()).thenReturn(true);
+
+        // Stage 1: Draft creation performs zero OSS network/signing calls.
+        CreateDetectionTaskResponse draft = fixture.service.createTask(draftReq);
+        assertEquals("DRAFT_CREATED", draft.getPipelineStage());
+        assertFalse(Boolean.TRUE.equals(draft.getDraftReused()));
+        assertNull(draft.getPostPolicy());
+        assertEquals(2, draft.getUploadUrls().size());
+        assertNull(draft.getUploadUrls().get(0).getPutUrl());
+        verify(fixture.ossStorageService, never()).ensureOwnerFolders(any());
+        verify(fixture.ossStorageService, never()).generatePostPolicy(any(), anyLong(), any());
+        verify(fixture.ossStorageService, never()).generatePutUrl(any(), any(), any());
+
+        ArgumentCaptor<DetectionTask> savedCaptor = ArgumentCaptor.forClass(DetectionTask.class);
+        verify(fixture.detectionTaskMapper).insert(savedCaptor.capture());
+        DetectionTask savedTask = savedCaptor.getValue();
+
+        // Stage 1 Retry: Re-submitting same CJ while UPLOADING reuses the unsealed SC draft instead of deadlocking with 409.
+        when(fixture.detectionTaskMapper.selectBatchByUploadNumberForUpdate("SC-015")).thenReturn(savedTask);
+        CreateDetectionTaskResponse reused = fixture.service.createTask(draftReq);
+        assertTrue(Boolean.TRUE.equals(reused.getDraftReused()));
+        assertEquals(draft.getTaskId(), reused.getTaskId());
+
+        // Stage 2: Presign issues single PostObject policy and supports targeted objectKeys recovery.
+        when(fixture.detectionTaskMapper.selectOne(any())).thenReturn(savedTask);
+        when(fixture.ossStorageService.generatePostPolicy(any(), anyLong(), any()))
+                .thenReturn(new com.ruanzhu.doorhandle.module.infra.service.OssStorageService.PostPolicy(
+                        "https://bucket.oss-cn-beijing.aliyuncs.com", "/oss-upload/",
+                        savedTask.getSourceOssPrefix(), "ak", "pol", "sig", "200", 1900000000L, 10485760L
+                ));
+        var presignReq = new com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionUploadPresignRequest();
+        presignReq.setObjectKeys(List.of(draft.getUploadUrls().get(1).getObjectKey()));
+        var presigned = fixture.service.presignUpload(draft.getTaskId(), presignReq);
+        assertEquals("PRESIGNED", presigned.getPipelineStage());
+        assertNotNull(presigned.getPostPolicy());
+        assertEquals(1, presigned.getUploadUrls().size());
+        assertEquals(draft.getUploadUrls().get(1).getObjectKey(), presigned.getUploadUrls().get(0).getObjectKey());
+        verify(fixture.ossStorageService, times(1)).ensureOwnerFolders(savedTask.getSourceOssPrefix());
+
+        // Foreign key outside draft manifest is rejected during presign.
+        var badPresign = new com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionUploadPresignRequest();
+        badPresign.setObjectKeys(List.of(savedTask.getSourceOssPrefix() + "evil.jpg"));
+        assertEquals(409, assertThrows(BusinessException.class,
+                () -> fixture.service.presignUpload(draft.getTaskId(), badPresign)).getCode());
+
+        // Stage 4: Content check returns structured defective file diagnostics when incomplete, then CONTENT_VERIFIED when fixed.
+        var approvals = (com.ruanzhu.doorhandle.module.detection.service.DetectionUploadApproval)
+                ReflectionTestUtils.getField(fixture.service, "uploadApproval");
+        String k1 = draft.getUploadUrls().get(0).getObjectKey();
+        String k2 = draft.getUploadUrls().get(1).getObjectKey();
+        var brokenFile = com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionUploadDefectiveFile.builder()
+                .objectKey(k2).fileName("b.jpg").relativePath("b.jpg").reason("SIZE_MISMATCH")
+                .expectedBytes(480L).actualBytes(64L).detail("truncated").build();
+        when(approvals.inspectManifestObjects(eq(savedTask.getSourceOssPrefix()), any(), any(), anyLong()))
+                .thenReturn(new com.ruanzhu.doorhandle.module.detection.service.DetectionUploadApproval.IntegrityReport(
+                        false, 2, 1, 320L, 0, 1, 0, List.of(k1), List.of(brokenFile), "字节不一致 1 张"))
+                .thenReturn(new com.ruanzhu.doorhandle.module.detection.service.DetectionUploadApproval.IntegrityReport(
+                        true, 2, 2, 800L, 0, 0, 0, List.of(k1, k2), List.of(), "校验通过"));
+
+        var failedCheck = fixture.service.verifyUploadContent(draft.getTaskId());
+        assertFalse(failedCheck.isVerified());
+        assertEquals("INTEGRITY_FAILED", failedCheck.getPipelineStage());
+        assertEquals(1, failedCheck.getDefectiveFiles().size());
+        assertEquals("SIZE_MISMATCH", failedCheck.getDefectiveFiles().get(0).getReason());
+
+        var passedCheck = fixture.service.verifyUploadContent(draft.getTaskId());
+        assertTrue(passedCheck.isVerified());
+        assertEquals("CONTENT_VERIFIED", passedCheck.getPipelineStage());
+
+        // Stage 5: Finalize supplements metadata, writes OSS metadata.json first, and if OSS fails with 503 does NOT mark UPLOADED.
+        String manifestHash = com.ruanzhu.doorhandle.module.detection.service.detection.DetectionUploadPipelineStore.sha256(
+                savedTask.getOriginalImageKeysJson());
+        when(pipelineStore.read(draft.getTaskId(), true)).thenReturn(
+                new com.ruanzhu.doorhandle.module.detection.service.detection.DetectionUploadPipelineStore.PipelineSnapshot(
+                        "CONTENT_VERIFIED", manifestHash, List.of(), 800L, "2026-12-05T14:00:00Z", 1900000000L, null, List.of()));
+        Mockito.doThrow(new BusinessException(503, "元数据文件暂未保存到 OSS，请重试上传确认"))
+                .doNothing()
+                .when(metadataStore).storeInOss(draft.getTaskId(), savedTask.getSourceOssPrefix());
+
+        var finalizeReq = new com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionUploadFinalizeRequest();
+        finalizeReq.setMetadata(new com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionUploadMetadata(
+                null, "复核后补充备注", List.of()));
+
+        assertEquals(503, assertThrows(BusinessException.class,
+                () -> fixture.service.finalizeUpload(draft.getTaskId(), finalizeReq)).getCode());
+        assertEquals("UPLOADING", savedTask.getStatus());
+        verify(approvals, never()).markVerifiedUploadComplete(draft.getTaskId());
+
+        when(approvals.markVerifiedUploadComplete(draft.getTaskId())).thenReturn(true);
+        var finalized = fixture.service.finalizeUpload(draft.getTaskId(), finalizeReq);
+        assertEquals("UPLOADED", finalized.getStatus());
+        verify(metadataStore, times(2)).supplementBeforeStore(eq(draft.getTaskId()), any());
+        verify(approvals, times(1)).markVerifiedUploadComplete(draft.getTaskId());
     }
 
 }

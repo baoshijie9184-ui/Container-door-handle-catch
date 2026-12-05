@@ -10,6 +10,11 @@ import com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionTaskAssign
 import com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionTaskTraceResponse;
 import com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionReviewRequest;
 import com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionTaskUploadedRequest;
+import com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionUploadContentCheckResponse;
+import com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionUploadFinalizeRequest;
+import com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionUploadPipelineResponse;
+import com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionUploadPresignRequest;
+import com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionUploadPresignResponse;
 import com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionUploadedFileItem;
 import com.ruanzhu.doorhandle.module.detection.dto.detection.ResumeUploadRequest;
 import com.ruanzhu.doorhandle.module.detection.dto.detection.ResumeUploadResponse;
@@ -19,6 +24,22 @@ import java.util.Map;
 
 public interface DetectionTaskService {
     CreateDetectionTaskResponse createTask(CreateDetectionTaskRequest request);
+
+    default DetectionUploadPresignResponse presignUpload(String taskId, DetectionUploadPresignRequest request) {
+        throw new UnsupportedOperationException("Presign upload unavailable");
+    }
+
+    default DetectionUploadContentCheckResponse verifyUploadContent(String taskId) {
+        throw new UnsupportedOperationException("Upload content verification unavailable");
+    }
+
+    default DetectionTaskProgressResponse finalizeUpload(String taskId, DetectionUploadFinalizeRequest request) {
+        throw new UnsupportedOperationException("Finalize upload metadata unavailable");
+    }
+
+    default DetectionUploadPipelineResponse getUploadPipeline(String taskId) {
+        throw new UnsupportedOperationException("Upload pipeline inspection unavailable");
+    }
 
     ResumeUploadResponse resumeUpload(String taskId, ResumeUploadRequest request);
 

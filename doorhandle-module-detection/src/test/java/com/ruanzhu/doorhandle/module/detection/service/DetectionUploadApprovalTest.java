@@ -86,4 +86,41 @@ class DetectionUploadApprovalTest {
         row.put("ownerId",boss.userId());row.put("ownerName",boss.username());when(users.authenticated()).thenReturn(boss);
         assertTrue(service.completeUpload("upload-1",List.of("detection/a/one.jpg"),1024));
     }
+
+    @Test void inspectManifestObjectsPinpointsMissingEmptyOversizeAndSizeMismatchWithoutDroppingValidFiles(){
+        String prefix = "CDHC/主管/SUP-0001/SC/SC-015/images/";
+        String okKey = prefix + "ok.jpg";
+        String missingKey = prefix + "missing.jpg";
+        String truncatedKey = prefix + "truncated.jpg";
+        String emptyKey = prefix + "empty.jpg";
+        String oversizeKey = prefix + "oversize.jpg";
+
+        when(storage.listObjectSizeSnapshot(prefix)).thenReturn(new OssStorageService.ObjectSizeListing(Map.of(
+                okKey, 512L,
+                truncatedKey, 128L,
+                emptyKey, 0L,
+                oversizeKey, 2048L
+        )));
+
+        var specs = Map.of(
+                okKey, new com.ruanzhu.doorhandle.module.detection.service.detection.DetectionUploadPipelineStore.FileSpec(okKey, "ok.jpg", "ok.jpg", "image/jpeg", 512L),
+                missingKey, new com.ruanzhu.doorhandle.module.detection.service.detection.DetectionUploadPipelineStore.FileSpec(missingKey, "missing.jpg", "missing.jpg", "image/jpeg", 600L),
+                truncatedKey, new com.ruanzhu.doorhandle.module.detection.service.detection.DetectionUploadPipelineStore.FileSpec(truncatedKey, "truncated.jpg", "truncated.jpg", "image/jpeg", 512L),
+                emptyKey, new com.ruanzhu.doorhandle.module.detection.service.detection.DetectionUploadPipelineStore.FileSpec(emptyKey, "empty.jpg", "empty.jpg", "image/jpeg", 400L),
+                oversizeKey, new com.ruanzhu.doorhandle.module.detection.service.detection.DetectionUploadPipelineStore.FileSpec(oversizeKey, "oversize.jpg", "oversize.jpg", "image/jpeg", 2048L)
+        );
+
+        var report = service.inspectManifestObjects(prefix, List.of(okKey, missingKey, truncatedKey, emptyKey, oversizeKey), specs, 1024L);
+        assertFalse(report.verified());
+        assertEquals(5, report.expectedCount());
+        assertEquals(1, report.verifiedCount());
+        assertEquals(512L, report.totalVerifiedBytes());
+        assertEquals(List.of(okKey), report.verifiedObjectKeys());
+        assertEquals(1, report.missingCount());
+        assertEquals(1, report.sizeMismatchCount());
+        assertEquals(2, report.invalidSizeCount());
+        assertEquals(4, report.defectiveFiles().size());
+        assertEquals(List.of("MISSING", "SIZE_MISMATCH", "EMPTY", "OVERSIZE"),
+                report.defectiveFiles().stream().map(com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionUploadDefectiveFile::getReason).toList());
+    }
 }

@@ -20,19 +20,19 @@
       <template #default>
         <div class="resume-content">
           <div>
-            <strong>继续上传</strong>
+            <strong>继续上传（五阶段断点恢复）</strong>
             <p>
               「{{ recordFolderLabel(resumeTaskInfo, 'SC') }}」
               已完成 {{ resumeTaskInfo.uploadedCount }}/{{ resumeTaskInfo.totalCount }} 张，
-              {{ resumeTaskInfo.failedCount > 0 ? `失败 ${resumeTaskInfo.failedCount} 张，` : '' }}
-              请重新选择同一文件夹继续上传。
+              {{ resumeTaskInfo.defectiveFiles?.length ? `完整性待修复 ${resumeTaskInfo.defectiveFiles.length} 张，` : (resumeTaskInfo.failedCount > 0 ? `待补传 ${resumeTaskInfo.failedCount} 张，` : '') }}
+              请选择原图片文件夹继续完成校验与落盘。
             </p>
           </div>
           <div class="resume-actions">
             <el-button type="primary" size="small" :disabled="uploadingToOss" @click="triggerResumeFolderSelect">
               选择文件夹继续
             </el-button>
-            <el-button size="small" :disabled="uploadingToOss" @click="dismissResume">放弃续传</el-button>
+            <el-button size="small" :disabled="uploadingToOss" @click="dismissResume">暂不提示</el-button>
           </div>
         </div>
       </template>
@@ -145,26 +145,55 @@
               <el-button aria-haspopup="dialog" @click="captureDetailsOpen=true">详细数据</el-button>
               <el-button :disabled="!canGenerate" @click="exportFolderMetadata">生成元数据</el-button>
             </div>
-            <el-button v-if="!uploadAttempted || uploadingToOss" type="primary" class="upload-action" size="large"
+            <el-button v-if="!uploadAttempted || uploadingToOss || draftCreationState.status === 'failed'" type="primary" class="upload-action" size="large"
               aria-describedby="upload-selection-status"
               :disabled="formLocked || !canUploadBatch"
               :loading="uploadingToOss" @click="handleUploadBatch">
               <el-icon v-if="!uploadingToOss"><UploadFilled /></el-icon>
-              {{ uploadingToOss ? '正在上传…' : '上传原图和元数据' }}
+              {{ uploadingToOss ? '正在执行五阶段上传…' : (draftCreationState.status === 'failed' ? '重试创建草稿并上传' : '上传原图和元数据') }}
             </el-button>
           </div>
-          <Transition name="upload-feedback"><div v-if="uploadingTask" class="upload-progress-card">
-            <div class="upload-progress-header">
-              <span>{{ recordFolderLabel(uploadingTask, 'SC') }}</span>
-              <span>{{ uploadingTask.imageCount }} 张</span>
+          <Transition name="upload-feedback"><div v-if="pipelineDisplayTask || draftCreationState.status !== 'idle'" class="upload-progress-card" role="region" aria-label="五阶段上传状态">
+            <div v-if="pipelineDisplayTask" class="upload-progress-header">
+              <span>{{ recordFolderLabel(pipelineDisplayTask, 'SC') }}</span>
+              <span>{{ pipelineDisplayTask.imageCount }} 张</span>
             </div>
-            <el-progress :percentage="uploadingTask.progressPercent" :stroke-width="8" />
-            <p class="upload-progress-msg">{{ uploadingTask.message }}</p>
+            <ol class="upload-stage-stepper" aria-label="上传五阶段进度">
+              <li v-for="step in activeStepperSteps" :key="step.key" class="upload-stage-step" :data-status="step.status">
+                <span class="upload-stage-index">{{ step.status === 'done' ? '✓' : step.status === 'error' ? '!' : step.index }}</span>
+                <span class="upload-stage-label">{{ step.label }}</span>
+              </li>
+            </ol>
+            <el-progress v-if="pipelineDisplayTask" :percentage="pipelineDisplayTask.progressPercent" :status="hasStageError ? 'warning' : (pipelineDisplayTask.stage === 'uploaded' ? 'success' : undefined)" :stroke-width="8" />
+            <p class="upload-progress-msg" :class="{ 'is-error': hasStageError }">
+              {{ draftCreationState.status === 'failed' ? `草稿创建未成功：${draftCreationState.error}` : (pipelineDisplayTask?.error ? `${pipelineDisplayTask.message}（${pipelineDisplayTask.error}）` : pipelineDisplayTask?.message) }}
+            </p>
+            <ul v-if="pipelineDisplayTask?.defectiveFiles?.length" class="upload-defect-list" aria-label="完整性异常文件清单">
+              <li v-for="item in pipelineDisplayTask.defectiveFiles.slice(0, 6)" :key="item.objectKey">
+                {{ item.summary }}
+              </li>
+              <li v-if="pipelineDisplayTask.defectiveFiles.length > 6" class="upload-defect-more">
+                另有 {{ pipelineDisplayTask.defectiveFiles.length - 6 }} 张异常图片待修复…
+              </li>
+            </ul>
+            <div v-if="!uploadingToOss && pipelineDisplayTask?.stage === 'uploading' && ['CONTENT_VERIFIED', 'METADATA_FAILED'].includes(pipelineDisplayTask.uploadPipelineStage)" class="upload-stage5-notes">
+              <el-input v-model="batchMetadata.notes" maxlength="1000" clearable placeholder="可在落盘前补充或修正批次备注（选填）" aria-label="完善元数据批次备注" />
+            </div>
           </div></Transition>
-          <div v-if="uploadAttempted && !uploadingToOss" class="upload-attempt-note" role="status">
-            <el-button v-if="currentBatch?.stage === 'uploading' && currentBatch.uploadConfirmation"
-              type="primary" @click="uploadStore.retryUploadConfirmation(registeredTaskId)">重试上传确认</el-button>
-            <router-link :to="{name:'myUploadRecords',query:registeredTaskId ? {keyword:registeredTaskId} : {}}">{{ userStore.role !== 'SUPERVISOR' && currentBatch?.stage === 'uploaded' ? '去上传记录提交申请' : registeredTaskId ? '查看本次上传记录' : '查看我的上传记录' }}</router-link>
+          <div v-if="(uploadAttempted || draftCreationState.status === 'failed') && !uploadingToOss" class="upload-attempt-note" role="status">
+            <div class="upload-recovery-actions">
+              <el-button v-if="currentBatch?.stage === 'uploading' && currentBatch.uploadPipelineStage === 'PRESIGN_FAILED'"
+                type="primary" @click="recoverCurrentBatch('PRESIGN')">检查权限并重新申请预签名</el-button>
+              <el-button v-else-if="currentBatch?.stage === 'uploading' && currentBatch.uploadPipelineStage === 'TRANSFER_FAILED'"
+                type="primary" @click="recoverCurrentBatch('TRANSFER')">重新申请预签名并续传剩余图片</el-button>
+              <template v-else-if="currentBatch?.stage === 'uploading' && currentBatch.uploadPipelineStage === 'INTEGRITY_FAILED'">
+                <el-button type="primary" @click="recoverCurrentBatch('INTEGRITY')">重新申请签名并修复异常图片</el-button>
+                <el-button @click="uploadStore.reverifyContentAndFinalize(registeredTaskId)">重新校验完整性</el-button>
+              </template>
+              <el-button v-else-if="currentBatch?.stage === 'uploading' && (['CONTENT_VERIFIED', 'METADATA_FAILED'].includes(currentBatch.uploadPipelineStage) || currentBatch.uploadConfirmation)"
+                type="primary" @click="retryFinalizeWithCurrentNotes">重试完善元数据并封存</el-button>
+              <router-link v-if="registeredTaskId" :to="{name:'myUploadRecords',query:{keyword:registeredTaskId}}">{{ userStore.role !== 'SUPERVISOR' && currentBatch?.stage === 'uploaded' ? '去上传记录提交申请' : '查看本次上传记录' }}</router-link>
+            </div>
             <el-button @click="resetBatchState">清空本次选择</el-button>
           </div>
         </div>
@@ -214,7 +243,8 @@
 <script setup>
 import InspectionFlowNav from '@/components/InspectionFlowNav.vue'
 import { recordFolderLabel } from '@/utils/imageFolderLabel'
-import { createFolderMetadata, downloadMetadata, folderRoot, imageContentType, MAX_METADATA_BYTES, parseUploadMetadata, remainingFolderImages } from '@/utils/uploadMetadata'
+import { createFolderMetadata, downloadMetadata, folderRoot, imageContentType, MAX_METADATA_BYTES, parseUploadMetadata } from '@/utils/uploadMetadata'
+import { resolveUploadStepper } from '@/utils/uploadPipelineStateMachine'
 import { computed, onMounted, onBeforeUnmount, reactive, ref, toRaw } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useRoute } from 'vue-router'
@@ -233,7 +263,7 @@ const taskStore = useTaskStore()
 const userStore = useUserStore()
 const uploadStore = useUploadStore()
 const pollingStore = usePollingStore()
-const { uploadingToOss, activeUploadTaskId } = storeToRefs(uploadStore)
+const { uploadingToOss, activeUploadTaskId, draftCreationState } = storeToRefs(uploadStore)
 const { taskList } = storeToRefs(taskStore)
 
 const folderInput = ref(null)
@@ -339,7 +369,7 @@ const metadataStatus = computed(() => {
   return metadataName.value ? '元数据已导入' : '采集信息已填写'
 })
 
-// 当前正在上传的任务
+// 当前展示的五阶段任务与步骤状态
 const uploadingTask = computed(() => {
   return uploadingToOss.value && activeUploadTaskId.value
     ? taskList.value.find(task => task.taskId === activeUploadTaskId.value && task.stage === 'uploading') || null
@@ -347,6 +377,20 @@ const uploadingTask = computed(() => {
 })
 
 const currentBatch = computed(() => taskList.value.find(task => task.taskId === registeredTaskId.value))
+const pipelineDisplayTask = computed(() => uploadingTask.value || currentBatch.value || null)
+const activeStepperSteps = computed(() => {
+  if (draftCreationState.value.status === 'creating') return resolveUploadStepper('DRAFT_CREATING')
+  if (draftCreationState.value.status === 'failed' && !pipelineDisplayTask.value) return resolveUploadStepper('DRAFT_FAILED')
+  if (pipelineDisplayTask.value) {
+    return resolveUploadStepper(pipelineDisplayTask.value.uploadPipelineStage, pipelineDisplayTask.value.stage)
+  }
+  return resolveUploadStepper('DRAFT_CREATING')
+})
+const hasStageError = computed(() => {
+  if (draftCreationState.value.status === 'failed' && !pipelineDisplayTask.value) return true
+  const stage = pipelineDisplayTask.value?.uploadPipelineStage || ''
+  return stage.endsWith('_FAILED')
+})
 
 function matchCity(value) {
   const name = value?.trim()
@@ -484,7 +528,7 @@ const handleFolderSelect = (event) => {
 }
 
 const handleUploadBatch = async () => {
-  if (uploadingToOss.value || uploadAttempted.value || metadataReading.value || metadataError.value) return
+  if (uploadingToOss.value || (uploadAttempted.value && registeredTaskId.value) || metadataReading.value || metadataError.value) return
   if (!folderInfo.files.length) {
     ElMessage.error('请先选择图片文件夹')
     return
@@ -512,12 +556,38 @@ const handleUploadBatch = async () => {
   const scope = accountScope()
   await uploadStore.uploadBatchToOss(filesData, captureInfo, taskId => {
     if (pageActive && scope === accountScope()) registeredTaskId.value = taskId
-  }, { rootDirectory:selectedFolder.value, ...toRaw(batchMetadata.value) })
+  }, { rootDirectory: selectedFolder.value, ...toRaw(batchMetadata.value) })
   if (pageActive && scope === accountScope() && !registeredTaskId.value) uploadAttempted.value = false
+}
+
+const recoverCurrentBatch = async (mode) => {
+  const id = registeredTaskId.value
+  if (!id || uploadingToOss.value) return
+  if (uploadStore.hasInMemoryFiles(id)) {
+    if (mode === 'PRESIGN') {
+      await uploadStore.retryPresignAndContinue(id)
+    } else {
+      await uploadStore.resumeUploadToOss(id)
+    }
+    return
+  }
+  resumeTaskInfo.value = { taskId: id, imageCount: currentBatch.value?.imageCount || 0 }
+  triggerResumeFolderSelect()
+}
+
+const retryFinalizeWithCurrentNotes = async () => {
+  const id = registeredTaskId.value
+  if (!id || uploadingToOss.value) return
+  const metadataPayload = {
+    ...(selectedFolder.value ? { rootDirectory: selectedFolder.value } : {}),
+    ...toRaw(batchMetadata.value)
+  }
+  await uploadStore.retryUploadConfirmation(id, metadataPayload)
 }
 
 const resetBatchState = () => {
   if (uploadingToOss.value) return
+  uploadStore.resetDraftCreationState()
   clearMetadata()
   captureDetailsOpen.value = false
   uploadAttempted.value = false
@@ -559,37 +629,26 @@ const handleResumeFolderSelect = (event) => {
   if (!info) return
 
   const task = taskList.value.find(item => item.taskId === info.taskId)
-  if (imageFiles.length !== task?.imageCount) {
-    ElMessage.warning('请选择登记时的完整图片文件夹')
+  if (task?.imageCount && imageFiles.length !== task.imageCount) {
+    ElMessage.warning(`请选择登记时的完整图片文件夹（应含 ${task.imageCount} 张，当前选择 ${imageFiles.length} 张）`)
     return
   }
-  const remainingFiles = remainingFolderImages(imageFiles, task.uploadedFiles || [])
-  ElMessage.info(`已匹配 ${imageFiles.length - remainingFiles.length} 张，剩余 ${remainingFiles.length} 张待上传`)
-  const filesData = remainingFiles.map(file => ({
-    file: file, // File 对象不需要 toRaw，resumeUploadToOss 内部处理
+  const filesData = imageFiles.map(file => ({
+    file,
     fileName: file.name,
     contentType: imageContentType(file),
     relativePath: file.webkitRelativePath || file.name,
     fileSize: file.size
   }))
 
-  // 开始续传
-  uploadStore.resumeUploadToOss(info.taskId, filesData)
+  registeredTaskId.value = info.taskId
+  uploadAttempted.value = true
   resumeTaskInfo.value = null
+  uploadStore.resumeUploadToOss(info.taskId, filesData)
 }
 
 const dismissResume = () => {
   if (uploadingToOss.value) return
-  const info = resumeTaskInfo.value
-  if (info) {
-    taskStore.removeFileState(info.taskId)
-    // 更新任务状态为失败
-    const task = taskList.value.find(t => t.taskId === info.taskId)
-    if (task && task.stage === 'uploading') {
-      taskStore.updateTask(info.taskId, { stage: 'failed', message: '用户放弃续传', error: '用户放弃续传' })
-      taskStore.saveTaskList()
-    }
-  }
   resumeTaskInfo.value = null
 }
 
@@ -811,7 +870,63 @@ onMounted(async () => {
   font-weight:600;
   overflow-wrap:anywhere;
 }
-.upload-progress-msg { margin:0; color:var(--app-text-secondary); font-size:12px; }
+.upload-progress-msg { margin:0; color:var(--app-text-secondary); font-size:12px; line-height:1.6; }
+.upload-progress-msg.is-error { color:var(--app-warning); font-weight:550; }
+.upload-stage-stepper {
+  display:grid;
+  grid-template-columns:repeat(5, minmax(0, 1fr));
+  gap:6px;
+  list-style:none;
+  margin:2px 0 4px;
+  padding:0;
+}
+.upload-stage-step {
+  display:flex;
+  align-items:center;
+  gap:6px;
+  padding:6px 8px;
+  border:1px solid var(--app-border);
+  border-radius:var(--app-radius-xs);
+  background:var(--app-surface);
+  color:var(--app-text-muted);
+  font-size:12px;
+  min-width:0;
+}
+.upload-stage-index {
+  display:inline-grid;
+  place-items:center;
+  flex:none;
+  width:18px;
+  height:18px;
+  border-radius:50%;
+  background:var(--app-surface-muted);
+  font-size:11px;
+  font-weight:700;
+}
+.upload-stage-label { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.upload-stage-step[data-status="done"] { border-color:#bbf7d0; background:#f0fdf4; color:#15803d; }
+.upload-stage-step[data-status="done"] .upload-stage-index { background:#22c55e; color:#fff; }
+.upload-stage-step[data-status="active"] { border-color:var(--app-border-focus); background:var(--app-primary-soft); color:var(--app-primary); font-weight:600; }
+.upload-stage-step[data-status="active"] .upload-stage-index { background:var(--app-primary); color:#fff; }
+.upload-stage-step[data-status="error"] { border-color:#fed7aa; background:#fff7ed; color:#c2410c; font-weight:600; }
+.upload-stage-step[data-status="error"] .upload-stage-index { background:#ea580c; color:#fff; }
+.upload-defect-list {
+  margin:2px 0 0;
+  padding:8px 12px 8px 24px;
+  border-radius:var(--app-radius-xs);
+  border:1px solid #fed7aa;
+  background:#fffaf5;
+  color:#9a3412;
+  font-size:12px;
+  line-height:1.65;
+}
+.upload-defect-more { color:var(--app-text-secondary); list-style:none; margin-left:-12px; }
+.upload-stage5-notes { margin-top:2px; }
+.upload-recovery-actions { display:flex; align-items:center; flex-wrap:wrap; gap:8px 12px; }
+.upload-recovery-actions :deep(.el-button) { margin:0; }
+@media (max-width:720px) {
+  .upload-stage-stepper { grid-template-columns:repeat(2, minmax(0, 1fr)); }
+}
 .upload-feedback-enter-active,.upload-feedback-leave-active { transition:opacity var(--app-transition-base); }
 .upload-feedback-enter-from,.upload-feedback-leave-to { opacity:0; }
 

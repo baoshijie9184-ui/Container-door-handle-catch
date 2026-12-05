@@ -14,15 +14,26 @@
 .agent-shell .welcome-prompts .prompt-icon { color:var(--workbench-accent); background:transparent; }
 .agent-shell .resource-input { border-color:#dce3ed; box-shadow:0 4px 24px #142a4d06; transition:border-color .18s,box-shadow .18s; }
 .agent-shell .resource-input:focus-within { border-color:#90b1fa; box-shadow:0 0 0 3px #2463eb0c; }
+.agent-shell .conversation-messages .ant-bubble[data-role="user"] { justify-content:flex-end; }
+.agent-shell .conversation-messages .ant-bubble[data-role="user"]>.ant-bubble-content-wrapper { align-items:flex-end; }
 .agent-shell .workbench-message { min-width:0; width:100%; color:var(--workbench-ink); }
+.agent-shell .workbench-message.user { width:fit-content; max-width:min(82%,620px); margin-left:auto; display:flex; flex-direction:column; align-items:flex-end; }
 .workbench-message>header { display:flex; align-items:center; gap:8px; font-size:13.5px; margin:0 0 10px; color:var(--workbench-muted); }
+.workbench-message.user>header { flex-direction:row-reverse; margin:0 0 6px; }
 .workbench-message>header strong { color:var(--workbench-ink); font-weight:600; }
 .message-role-icon { display:grid; place-items:center; width:24px; height:24px; border-radius:7px; background:#eff4ff; color:var(--workbench-accent); }
-.workbench-message.user .message-role-icon { background:#eef0f4; color:#596273; }
+.workbench-message.user .message-role-icon { background:#dbeafe; color:#1d4ed8; }
 .workbench-message>header time { margin-left:auto; font-size:13px; }
+.workbench-message.user>header time { margin-left:0; }
 .workbench-message .message-body { font-size:15px; line-height:1.75; min-width:0; }
+.workbench-message.user .message-body { width:fit-content; max-width:100%; padding:10px 16px; border:1px solid #dfe8f6; border-radius:18px 5px 18px 18px; background:#eff4fc; text-align:left; overflow-wrap:anywhere; }
+.workbench-message.user .message-body p:first-child { margin-top:0; }
+.workbench-message.user .message-body p:last-child { margin-bottom:0; }
+.workbench-message.user .message-body :not(pre)>code { background:rgba(255,255,255,.8); border-color:#d6e1f2; }
+.workbench-message.user .chat-file-references { align-items:flex-end; width:fit-content; max-width:100%; }
 .workbench-message pre { max-width:100%; overflow:auto; border:1px solid #e0e6ef; border-radius:10px; }
 .workbench-message>footer { display:flex; align-items:center; gap:8px; min-height:26px; margin-top:6px; color:var(--workbench-muted); }
+.workbench-message.user>footer { justify-content:flex-end; margin-top:4px; }
 .workbench-message>footer button { font-size:13.5px; color:var(--workbench-muted); }
 .dynamic-results { margin:20px 0 8px; min-width:0; border:1px solid var(--workbench-line); border-radius:14px; overflow:hidden; background:var(--workbench-paper); }
 .dynamic-results>header { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px 16px; background:#f7f9fc; border-bottom:1px solid var(--workbench-line); }
@@ -73,5 +84,5 @@
 .workbench-skeleton { padding:24px 0; }.is-spinning { animation:workbench-spin 1.4s linear infinite; }
 .agent-shell button:focus-visible { outline:2px solid #82a6f3; outline-offset:3px; }.agent-shell .a2ui-surface button:active { transform:scale(.98); }
 @keyframes workbench-spin { to { transform:rotate(360deg); } }
-@media(max-width:600px) { .a2ui-surface { padding:14px; }.a2ui-row { grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:20px; }.a2ui-metric:nth-child(odd){padding-left:0;}.a2ui-metric:nth-child(even){border-right:0;}.a2ui-metric>strong{font-size:26px;}.agent-shell .welcome-prompts>button{padding:16px;}.workbench-message>header{gap:6px;}.dynamic-results>header small{display:none;}.a2ui-form>.ant-btn{width:100%;} }
+@media(max-width:600px) { .agent-shell .workbench-message.user { max-width:90%; }.a2ui-surface { padding:14px; }.a2ui-row { grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:20px; }.a2ui-metric:nth-child(odd){padding-left:0;}.a2ui-metric:nth-child(even){border-right:0;}.a2ui-metric>strong{font-size:26px;}.agent-shell .welcome-prompts>button{padding:16px;}.workbench-message>header{gap:6px;}.dynamic-results>header small{display:none;}.a2ui-form>.ant-btn{width:100%;} }
 @media(prefers-reduced-motion:reduce) { .agent-shell .is-spinning { animation:none; }.agent-shell .welcome-prompts>button,.a2ui-chart-bars i,.agent-shell .resource-input { transition:none; }.agent-shell .welcome-prompts>button:hover,.agent-shell .a2ui-surface button:active { transform:none; } }

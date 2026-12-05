@@ -203,6 +203,10 @@ public class OssStorageServiceImpl implements OssStorageService {
             throw new BusinessException("原图尚未上传完成或暂时无法核对，请续传后重试");
         }
     }
+    @Override public ObjectSizeListing listObjectSizeSnapshot(String prefix) {
+        var sizes = listObjectSizes(prefix);
+        return sizes == null ? null : new ObjectSizeListing(sizes);
+    }
     @Override public byte[] readObject(String objectKey,long maxBytes){
         if(objectKey==null||objectKey.isBlank()||objectKey.length()>1024||objectKey.chars().anyMatch(Character::isISOControl)||maxBytes<1||maxBytes>26214400)throw new IllegalArgumentException("对象读取范围无效");
         try(var object=previews.open(objectKey,false)){

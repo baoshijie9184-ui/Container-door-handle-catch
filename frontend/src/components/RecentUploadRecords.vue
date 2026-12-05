@@ -88,9 +88,15 @@
         <!-- 操作按钮 -->
         <div class="history-item-actions">
           <FolderMetadataLink :task-id="task.taskId" />
-          <el-button v-if="task.stage === 'uploading' && task.uploadConfirmation" link type="primary"
+          <el-button v-if="task.stage === 'uploading' && (['CONTENT_VERIFIED', 'METADATA_FAILED'].includes(task.uploadPipelineStage) || task.uploadConfirmation)" link type="primary"
             :loading="uploadingToOss && activeUploadTaskId===task.taskId" :disabled="uploadingToOss"
-            @click="uploadStore.retryUploadConfirmation(task.taskId)">重试上传确认</el-button>
+            @click="uploadStore.retryUploadConfirmation(task.taskId)">重试完善元数据</el-button>
+          <el-button v-else-if="task.stage === 'uploading' && task.uploadPipelineStage === 'INTEGRITY_FAILED'" link type="primary"
+            :loading="uploadingToOss && activeUploadTaskId===task.taskId" :disabled="uploadingToOss"
+            @click="uploadStore.reverifyContentAndFinalize(task.taskId)">重新校验完整性</el-button>
+          <el-button v-else-if="task.stage === 'uploading' && ['PRESIGN_FAILED', 'TRANSFER_FAILED'].includes(task.uploadPipelineStage) && uploadStore.hasInMemoryFiles(task.taskId)" link type="primary"
+            :loading="uploadingToOss && activeUploadTaskId===task.taskId" :disabled="uploadingToOss"
+            @click="task.uploadPipelineStage === 'PRESIGN_FAILED' ? uploadStore.retryPresignAndContinue(task.taskId) : uploadStore.resumeUploadToOss(task.taskId)">重新签名续传</el-button>
           <router-link
             v-if="task.stage === 'uploaded' || task.stage === 'queued' || task.stage === 'detecting' || task.stage === 'completed'"
             :to="task.stage === 'uploaded' ? {name:'imageUploadRecords',query:{keyword:task.taskId}} : assignedTrace(task.taskId)"

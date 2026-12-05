@@ -11,6 +11,10 @@ public interface CollectionUploadRegister {
     /** 在建批事务内认领已完成的采集派单，返回对应的上传批次编号。 */
     String claim(String collection, String collector, String device, String city);
 
+    /** 重用尚未封存（UPLOADING）的同批次草稿时，复核采集派单仍已完成且采集人/设备/城市一致。 */
+    default void verifyClaimedDraft(String collection, String upload, String collector, String device, String city) {
+    }
+
     /** 整批清单核验或可信传输完成后登记采集上传完成。 */
     void complete(long taskId, String upload);
 }

@@ -13,6 +13,11 @@ import com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionReviewRequ
 import com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionTaskAssignmentRequest;
 import com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionTaskTraceResponse;
 import com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionTaskUploadedRequest;
+import com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionUploadContentCheckResponse;
+import com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionUploadFinalizeRequest;
+import com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionUploadPipelineResponse;
+import com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionUploadPresignRequest;
+import com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionUploadPresignResponse;
 import com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionUploadedFileItem;
 import com.ruanzhu.doorhandle.module.detection.dto.detection.ResumeUploadRequest;
 import com.ruanzhu.doorhandle.module.detection.dto.detection.ResumeUploadResponse;
@@ -92,8 +97,38 @@ public class DetectionTaskController {
 
     @PostMapping
     public Result<CreateDetectionTaskResponse> createTask(@Valid @RequestBody CreateDetectionTaskRequest request) {
-        log.info("创建云端检测任务: files={}, modelId={}", request.getFiles().size(), request.getModelId());
+        log.info("创建云端检测任务(deferPresign={}): files={}, modelId={}",
+                request.getDeferPresign(), request.getFiles().size(), request.getModelId());
         return Result.success(detectionTaskService.createTask(request));
+    }
+
+    @PostMapping("/{taskId}/presign")
+    public Result<DetectionUploadPresignResponse> presignUpload(
+            @PathVariable String taskId,
+            @Valid @RequestBody(required = false) DetectionUploadPresignRequest request
+    ) {
+        log.info("申请上传预签名: taskId={}", taskId);
+        return Result.success(detectionTaskService.presignUpload(taskId, request));
+    }
+
+    @PostMapping("/{taskId}/verify-content")
+    public Result<DetectionUploadContentCheckResponse> verifyUploadContent(@PathVariable String taskId) {
+        log.info("核验上传原图完整性: taskId={}", taskId);
+        return Result.success(detectionTaskService.verifyUploadContent(taskId));
+    }
+
+    @PostMapping("/{taskId}/finalize-upload")
+    public Result<DetectionTaskProgressResponse> finalizeUpload(
+            @PathVariable String taskId,
+            @Valid @RequestBody(required = false) DetectionUploadFinalizeRequest request
+    ) {
+        log.info("完善元数据并封存上传批次: taskId={}", taskId);
+        return Result.success(detectionTaskService.finalizeUpload(taskId, request));
+    }
+
+    @GetMapping("/{taskId}/upload-pipeline")
+    public Result<DetectionUploadPipelineResponse> getUploadPipeline(@PathVariable String taskId) {
+        return Result.success(detectionTaskService.getUploadPipeline(taskId));
     }
 
     @PostMapping("/{taskId}/upload-urls/resume")

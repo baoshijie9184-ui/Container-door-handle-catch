@@ -76,7 +76,53 @@ public class DetectionUploadMetadataStore {
         jdbc.update("""
                 INSERT INTO runtime_state(namespace,owner_id,scope_key,payload_version,payload_json,created_at,updated_at)
                 VALUES('DETECTION_UPLOAD_METADATA',0,?,1,?,UTC_TIMESTAMP(6),UTC_TIMESTAMP(6))
+                ON DUPLICATE KEY UPDATE payload_json=IF(state_code='OSS_STORED',payload_json,VALUES(payload_json)),updated_at=UTC_TIMESTAMP(6)
                 """, taskId, contents);
+    }
+
+    /** Stage 5: allow supplementing batch/image notes & attributes after content verification and before OSS sealing. */
+    public void supplementBeforeStore(String taskId, DetectionUploadMetadata supplement) {
+        if (supplement == null) return;
+        var snapshot = load(taskId, true);
+        if (snapshot == null || snapshot.storedInOss()) return;
+        ObjectNode document;
+        try {
+            document = (ObjectNode) json.readTree(snapshot.contents());
+        } catch (Exception invalid) {
+            throw new BusinessException(409, "上传元数据无法读取");
+        }
+        if (supplement.notes() != null) {
+            String trimmed = supplement.notes().strip();
+            if (trimmed.isEmpty()) document.remove("notes");
+            else document.put("notes", trimmed);
+        }
+        if (supplement.images() != null && !supplement.images().isEmpty() && document.path("images").isArray()) {
+            var byPath = new LinkedHashMap<String, ObjectNode>();
+            for (JsonNode item : document.path("images")) {
+                if (item instanceof ObjectNode obj && obj.hasNonNull("path")) {
+                    byPath.put(obj.get("path").asText(), obj);
+                }
+            }
+            var seen = new HashSet<String>();
+            for (var img : supplement.images()) {
+                if (img == null) throw new BusinessException(400, "图片元数据必须为对象");
+                String path = safePath(img.path());
+                ObjectNode target = byPath.get(path);
+                if (target == null) throw new BusinessException(400, "元数据引用了未选中的图片：" + path);
+                if (!seen.add(path)) throw new BusinessException(400, "图片元数据重复：" + path);
+                target.remove("notes");
+                target.remove("attributes");
+                addDetails(target, img.notes(), img.attributes());
+            }
+        }
+        String contents = document.toString();
+        if (contents.getBytes(StandardCharsets.UTF_8).length > MAX_BYTES) {
+            throw new BusinessException(400, "元数据内容不能超过 256 KB，请缩短备注或拆分批次");
+        }
+        jdbc.update("""
+                UPDATE runtime_state SET payload_json=?, updated_at=UTC_TIMESTAMP(6)
+                WHERE namespace='DETECTION_UPLOAD_METADATA' AND owner_id=0 AND scope_key=? AND COALESCE(state_code,'')<>'OSS_STORED'
+                """, contents, taskId);
     }
 
     /** Call only after the task or its assigned upload source has been authorized. */

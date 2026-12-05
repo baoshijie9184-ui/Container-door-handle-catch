@@ -103,6 +103,9 @@ export const useTaskStore = defineStore('task', () => {
         error: t.error,
         uploadedFiles: t.uploadedFiles,
         uploadConfirmation: t.uploadConfirmation,
+        uploadPipelineStage: t.uploadPipelineStage || '',
+        defectiveFiles: t.defectiveFiles || [],
+        pendingMetadata: t.pendingMetadata || null,
         logs: t.logs,
         captureInfo: t.captureInfo,
         sourceOssPrefix: t.sourceOssPrefix || ''
@@ -123,7 +126,7 @@ export const useTaskStore = defineStore('task', () => {
   // 获取所有需要恢复的任务信息
   const getResumeTaskList = () => {
     return taskList.value
-      .filter(t => t.stage === 'uploading' && !t.uploadConfirmation)
+      .filter(t => t.stage === 'uploading' && !['CONTENT_VERIFIED', 'METADATA_FAILED', 'FINALIZING'].includes(t.uploadPipelineStage) && !t.uploadConfirmation)
       .flatMap(t => {
         const fileState = loadFileState(t.taskId)
         if (!fileState || (t.taskType && !isBatchUploadTask(t))) return []
@@ -140,7 +143,9 @@ export const useTaskStore = defineStore('task', () => {
           imageCount: t.imageCount,
           uploadedCount: fileState.completed.length,
           failedCount: fileState.failed.length,
-          totalCount: fileState.total
+          totalCount: fileState.total,
+          uploadPipelineStage: t.uploadPipelineStage || 'TRANSFER_FAILED',
+          defectiveFiles: t.defectiveFiles || []
         }]
       })
   }
@@ -169,6 +174,9 @@ export const useTaskStore = defineStore('task', () => {
     error: '',
     result: null,
     uploadedFiles: [],
+    uploadPipelineStage: 'DRAFT_CREATED',
+    defectiveFiles: [],
+    pendingMetadata: null,
     pollingTimer: null,
     logs: [],
     createdAt: beijingDateTime(),
@@ -263,6 +271,24 @@ export const useTaskStore = defineStore('task', () => {
   }
 
   const taskTagText = (task) => {
+    if (task.stage === 'uploading') {
+      const stageLabels = {
+        DRAFT_CREATING: '创建草稿',
+        DRAFT_CREATED: '草稿就绪',
+        PRESIGNING: '申请签名中',
+        PRESIGN_FAILED: '待重申签名',
+        TRANSFERRING: '直传原图中',
+        TRANSFER_FAILED: '待续传',
+        VERIFYING: '校验完整性',
+        INTEGRITY_FAILED: '完整性待修复',
+        CONTENT_VERIFIED: '待落盘元数据',
+        FINALIZING: '落盘元数据中',
+        METADATA_FAILED: '元数据待重试'
+      }
+      if (task.uploadPipelineStage && stageLabels[task.uploadPipelineStage]) {
+        return stageLabels[task.uploadPipelineStage]
+      }
+    }
     const map = {
       uploading: '上传中', uploaded: '已上传', queued: '已交给模型',
       detecting: '检测中', completed: '已完成', failed: '失败'
@@ -272,6 +298,9 @@ export const useTaskStore = defineStore('task', () => {
 
   // 任务状态详情（进度条下方一行展示）
   const taskStatusDetail = (task) => {
+    if (task.stage === 'uploading' && ['PRESIGN_FAILED', 'INTEGRITY_FAILED', 'METADATA_FAILED', 'CONTENT_VERIFIED'].includes(task.uploadPipelineStage)) {
+      return { text: [task.message, task.error].filter(Boolean).join(' · ') || '等待继续处理', type: task.uploadPipelineStage === 'CONTENT_VERIFIED' ? 'info' : 'warn' }
+    }
     if (task.stage === 'uploading' && task.uploadConfirmation) {
       return { text: [task.message, task.error].filter(Boolean).join('，'), type: 'warn' }
     }

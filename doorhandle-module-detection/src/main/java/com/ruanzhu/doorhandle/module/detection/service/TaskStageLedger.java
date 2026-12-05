@@ -76,6 +76,10 @@ public class TaskStageLedger {
         return reserveUpload(taskId, assigned);
     }
 
+    public void verifyDraftCollection(String collectionNumber, String uploadNumber, String collector, String device, String city) {
+        collectionUploads.verifyClaimedDraft(collectionNumber, uploadNumber, collector, device, city);
+    }
+
     public String reserveUpload(String taskId) {
         return reserveUpload(taskId, null);
     }

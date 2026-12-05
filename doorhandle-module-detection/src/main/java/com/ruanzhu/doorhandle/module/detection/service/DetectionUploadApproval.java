@@ -68,7 +68,8 @@ public class DetectionUploadApproval {
                     || !new java.util.HashSet<>(keys).equals(new java.util.HashSet<>(expected)))
                 throw new BusinessException(409,"原图尚未完整上传，请续传全部图片后确认");
             String prefix = (String) row.get("prefix");
-            java.util.Map<String, Long> listedSizes = storage.listObjectSizes(prefix);
+            var snapshot = storage.listObjectSizeSnapshot(prefix);
+            java.util.Map<String, Long> listedSizes = snapshot == null ? null : snapshot.sizes();
             for(String key:expected){
                 if(!key.startsWith(prefix))throw new BusinessException(409,"批次原图清单无效");
                 long bytes;
@@ -82,6 +83,136 @@ public class DetectionUploadApproval {
                 if(bytes<1 || bytes>maxBytes)throw new BusinessException(409,"原图缺失、为空或超过上传大小限制，请重新上传");
             }
         } catch(com.fasterxml.jackson.core.JsonProcessingException invalid){throw new BusinessException(409,"批次原图清单无效");}
+        return markRowUploaded(id, actor);
+    }
+
+    public record IntegrityReport(
+            boolean verified,
+            int expectedCount,
+            int verifiedCount,
+            long totalVerifiedBytes,
+            int missingCount,
+            int sizeMismatchCount,
+            int invalidSizeCount,
+            java.util.List<String> verifiedObjectKeys,
+            java.util.List<com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionUploadDefectiveFile> defectiveFiles,
+            String message
+    ) {}
+
+    /**
+     * 阶段 4：对 OSS 中的实际对象做存在性、大小范围与草稿登记字节数的逐项完整性校验，
+     * 返回精确的通过清单与损坏/缺失文件诊断，供前端按文件粒度修复，不因局部异常丢弃已通过原图。
+     */
+    public IntegrityReport inspectManifestObjects(
+            String prefix,
+            java.util.List<String> expectedKeys,
+            Map<String, com.ruanzhu.doorhandle.module.detection.service.detection.DetectionUploadPipelineStore.FileSpec> specsByKey,
+            long maxBytes
+    ) {
+        if (expectedKeys == null || expectedKeys.isEmpty()) {
+            throw new BusinessException(409, "批次原图清单为空，请重新创建草稿");
+        }
+        var snapshot = storage.listObjectSizeSnapshot(prefix);
+        Map<String, Long> listedSizes = snapshot == null ? null : snapshot.sizes();
+        var verifiedKeys = new java.util.ArrayList<String>(expectedKeys.size());
+        var defective = new java.util.ArrayList<com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionUploadDefectiveFile>();
+        long totalVerifiedBytes = 0L;
+        int missingCount = 0;
+        int sizeMismatchCount = 0;
+        int invalidSizeCount = 0;
+
+        for (String key : expectedKeys) {
+            if (key == null || !key.startsWith(prefix)) {
+                throw new BusinessException(409, "批次原图清单无效");
+            }
+            var spec = specsByKey == null ? null : specsByKey.get(key);
+            String relPath = spec != null && spec.relativePath() != null ? spec.relativePath() : key.substring(prefix.length());
+            String fileName = spec != null && spec.fileName() != null ? spec.fileName()
+                    : (relPath.contains("/") ? relPath.substring(relPath.lastIndexOf('/') + 1) : relPath);
+            Long expectedBytes = spec == null ? null : spec.expectedBytes();
+
+            Long actualBytes = null;
+            if (listedSizes != null) {
+                actualBytes = listedSizes.get(key);
+            } else {
+                try {
+                    actualBytes = storage.objectSize(key);
+                } catch (BusinessException missing) {
+                    actualBytes = null;
+                }
+            }
+
+            if (actualBytes == null) {
+                missingCount++;
+                defective.add(com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionUploadDefectiveFile.builder()
+                        .objectKey(key).fileName(fileName).relativePath(relPath)
+                        .reason("MISSING").expectedBytes(expectedBytes).actualBytes(null)
+                        .detail("OSS 中未找到该原图对象")
+                        .build());
+                continue;
+            }
+            if (actualBytes < 1L) {
+                invalidSizeCount++;
+                defective.add(com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionUploadDefectiveFile.builder()
+                        .objectKey(key).fileName(fileName).relativePath(relPath)
+                        .reason("EMPTY").expectedBytes(expectedBytes).actualBytes(actualBytes)
+                        .detail("OSS 对象大小为 0 B（空文件）")
+                        .build());
+                continue;
+            }
+            if (actualBytes > maxBytes) {
+                invalidSizeCount++;
+                defective.add(com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionUploadDefectiveFile.builder()
+                        .objectKey(key).fileName(fileName).relativePath(relPath)
+                        .reason("OVERSIZE").expectedBytes(expectedBytes).actualBytes(actualBytes)
+                        .detail("文件超出单图大小上限 (" + maxBytes + " B)")
+                        .build());
+                continue;
+            }
+            if (expectedBytes != null && expectedBytes > 0L && actualBytes.longValue() != expectedBytes.longValue()) {
+                sizeMismatchCount++;
+                defective.add(com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionUploadDefectiveFile.builder()
+                        .objectKey(key).fileName(fileName).relativePath(relPath)
+                        .reason("SIZE_MISMATCH").expectedBytes(expectedBytes).actualBytes(actualBytes)
+                        .detail("文件字节数不一致（期望 " + expectedBytes + " B，实际 " + actualBytes + " B）")
+                        .build());
+                continue;
+            }
+            verifiedKeys.add(key);
+            totalVerifiedBytes += actualBytes;
+        }
+
+        boolean verified = defective.isEmpty() && verifiedKeys.size() == expectedKeys.size();
+        String message;
+        if (verified) {
+            message = "全部 " + verifiedKeys.size() + " 张原图完整性校验通过";
+        } else {
+            var parts = new java.util.ArrayList<String>(3);
+            if (missingCount > 0) parts.add("缺失 " + missingCount + " 张");
+            if (sizeMismatchCount > 0) parts.add("字节不一致 " + sizeMismatchCount + " 张");
+            if (invalidSizeCount > 0) parts.add("空文件或超限 " + invalidSizeCount + " 张");
+            message = "文件完整性校验未通过：" + String.join("，", parts) + "，请修复异常图片后重新确认";
+        }
+        return new IntegrityReport(
+                verified, expectedKeys.size(), verifiedKeys.size(), totalVerifiedBytes,
+                missingCount, sizeMismatchCount, invalidSizeCount, verifiedKeys, defective, message
+        );
+    }
+
+    /** 阶段 5：在阶段 4 完整性校验已通过且元数据已成功落盘 OSS 后，推进批次为 UPLOADED。 */
+    @Transactional
+    public boolean markVerifiedUploadComplete(String id) {
+        var actor = users.authenticated();
+        var rows = jdbc.queryForList("SELECT " + COLUMNS + ",t.status FROM detection_task t WHERE " + UPLOAD_TYPES + " AND t.task_id=? FOR UPDATE", id);
+        if (rows.isEmpty()) throw new BusinessException(404, "上传批次不存在");
+        var row = rows.get(0);
+        if (!owner(row, actor)) throw new BusinessException(403, "仅上传人可确认批次");
+        if ("UPLOADED".equals(row.get("status"))) return "APPROVED".equals(row.get("approvalStatus"));
+        if (!"UPLOADING".equals(row.get("status"))) throw new BusinessException(409, "批次已经确认，请刷新记录");
+        return markRowUploaded(id, actor);
+    }
+
+    private boolean markRowUploaded(String id, BusinessUserDirectory.Identity actor) {
         String state=actor.supervisor()?"APPROVED":"DRAFT";
         if(jdbc.update("""
                 UPDATE detection_task SET status='UPLOADED',stage='UPLOADED',flow_status='PENDING_DETECTION',
