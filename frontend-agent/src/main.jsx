@@ -401,20 +401,9 @@ function App() {
   const prepareQuestion = query => { setDraft(query); senderRef.current?.focus?.(); };
   const traceHref=TRACE+(threadId?'?sessionId='+encodeURIComponent(threadId):'');
   const actionsHref=ACTIONS+(threadId?'?sessionId='+encodeURIComponent(threadId):'');
-  const moreLinks={actions:actionsHref,trace:traceHref,skill:SKILLS,mcp:MCP,memory:MEMORIES,markets:MARKETS,quotas:MODEL_QUOTAS,reports:REPORTS,audit:OPERATIONS_AUDIT};
+  const moreLinks={actions:actionsHref,trace:traceHref,memory:MEMORIES};
   const moreActions=[
-    ...(controlState.enabled?[{key:'task-control',label:'任务控制',icon:<List size={15} aria-hidden="true"/>}]:[]),
-    {key:'models',label:'模型与能力',icon:<Cpu size={15} aria-hidden="true"/>},
-    {type:'divider'},
-    {key:'skill',label:<a href={moreLinks.skill}>技能</a>,icon:<Blocks size={15} aria-hidden="true"/>},
-    {key:'mcp',label:<a href={moreLinks.mcp}>MCP 工具</a>,icon:<Plug size={15} aria-hidden="true"/>},
     {key:'memory',label:<a href={moreLinks.memory}>个人记忆</a>,icon:<BrainCircuit size={15} aria-hidden="true"/>},
-    {key:'management',label:'管理入口',children:[
-      {key:'markets',label:<a href={moreLinks.markets}>资源市场</a>,icon:<Compass size={15} aria-hidden="true"/>},
-      {key:'quotas',label:<a href={moreLinks.quotas}>模型额度</a>,icon:<Cpu size={15} aria-hidden="true"/>},
-      {key:'reports',label:<a href={moreLinks.reports}>报告与审批</a>,icon:<ClipboardCheck size={15} aria-hidden="true"/>},
-      {key:'audit',label:<a href={moreLinks.audit}>操作与交付审计</a>,icon:<ShieldCheck size={15} aria-hidden="true"/>},
-    ]},
   ];
   function showWorkbench(){
     if(showModels){

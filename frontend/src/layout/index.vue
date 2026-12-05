@@ -10,20 +10,6 @@
           :aria-label="item.label" :title="item.label">
           <AppIcon :name="item.icon" /><span class="rail-item-name">{{ item.label }}</span>
         </router-link>
-        <el-dropdown trigger="click" placement="right-start" popper-class="agent-more-menu" @command="openAgentManagement">
-          <button type="button" class="agent-rail-link agent-more-button" :class="{ selected: agentManagementActive }"
-            aria-label="更多助手功能" title="更多助手功能">
-            <AppIcon name="MoreFilled" /><span class="rail-item-name">更多</span>
-          </button>
-          <template #dropdown>
-            <el-dropdown-menu aria-label="助手管理">
-              <el-dropdown-item v-for="item in agentManagement" :key="item.path" :command="item.path"
-                :class="{ 'is-current': route.path === item.path }" :aria-current="route.path === item.path ? 'page' : undefined">
-                <AppIcon :name="item.icon" :size="16" />{{ item.label }}
-              </el-dropdown-item>
-            </el-dropdown-menu>
-          </template>
-        </el-dropdown>
       </div>
       <AppAccountMenu compact :username="userStore.username" :role="accountPresentation.role" :department="userStore.identity?.departmentName" :scope="accountPresentation.scope" @home="router.push('/home')" @logout="handleLogout" />
     </nav>
@@ -303,18 +289,7 @@ const sidebarNavGroups = computed(() => visibleNavGroups.value
 const agentItems = computed(() => visibleNavGroups.value
   .filter(group => ['agent', 'agentCapabilities', 'agentModels'].includes(group.key))
   .flatMap(group => group.items))
-const agentNavigation = computed(() => agentItems.value.filter(item => !item.advanced))
-const agentManagement = computed(() => {
-  const quotaItem = visibleNavGroups.value
-    .flatMap(group => group.items)
-    .find(item => item.path === '/agent/model-quotas')
-  const advanced = agentItems.value.filter(item => item.advanced)
-  return quotaItem ? [{ ...quotaItem, icon: 'Cpu' }, ...advanced] : advanced
-})
-const agentManagementActive = computed(() => agentManagement.value.some(item => item.path === route.path))
-function openAgentManagement(path) {
-  if (agentManagement.value.some(item => item.path === path)) router.push(path)
-}
+const agentNavigation = computed(() => agentItems.value.filter(item => item.path === '/agent/chat' || item.path === '/agent/memory'))
 const menuTitleMap = computed(() => Object.fromEntries(visibleNavGroups.value
   .flatMap(group => group.items.map(item => [item.path, { ...item, group: group.label }]))))
 
