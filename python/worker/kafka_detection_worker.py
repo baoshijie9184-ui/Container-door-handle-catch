@@ -214,16 +214,73 @@ def process_folder(task, bucket, detector, expected_model_id, heartbeat, progres
         if archive:
             prefix = archive
         root = None if archive else os.getenv("FOLDER_RESULTS_DIR")
-        uploader = OssResultUploader(LocalFolderResults(root, prefix) if root else bucket,
-                                     write_prefix=None if root else os.getenv("DETECTION_OSS_WRITE_PREFIX"))
+        write_prefix = None if root else os.getenv("DETECTION_OSS_WRITE_PREFIX")
+        target_base = LocalFolderResults(root, prefix) if root else bucket
+        uploader = OssResultUploader(target_base, write_prefix=write_prefix)
         from concurrent.futures import ThreadPoolExecutor
 
+        tls = threading.local()
+
+        def thread_bucket(base_bkt, slot_attr: str):
+            cached = getattr(tls, slot_attr, None)
+            if cached is not None:
+                return cached
+            if all(hasattr(base_bkt, k) for k in ("auth", "endpoint", "bucket_name")):
+                import oss2
+                cloned = oss2.Bucket(
+                    base_bkt.auth, base_bkt.endpoint, base_bkt.bucket_name,
+                    session=oss2.Session(),
+                    proxies=getattr(base_bkt, "proxies", None),
+                )
+                setattr(tls, slot_attr, cloned)
+                return cloned
+            return base_bkt
+
         def read_source_bytes(object_key: str) -> bytes:
-            source = reader.get_object(object_key)
-            data = source.read(26214401)
-            if not data or len(data) > 26214400:
-                raise ValueError("原图大小不支持")
-            return data
+            last_err = None
+            for attempt in range(3):
+                source = None
+                try:
+                    bkt = thread_bucket(reader, "read_bkt")
+                    source = bkt.get_object(object_key)
+                    data = source.read(26214401)
+                    if not data or len(data) > 26214400:
+                        raise ValueError("原图大小不支持")
+                    return data
+                except ValueError:
+                    raise
+                except Exception as exc:
+                    last_err = exc
+                    if attempt < 2:
+                        time.sleep(0.3 * (attempt + 1))
+                finally:
+                    if source is not None:
+                        for closer in (
+                            getattr(source, "close", None),
+                            getattr(getattr(source, "resp", None), "close", None),
+                        ):
+                            if callable(closer):
+                                try:
+                                    closer()
+                                except Exception:
+                                    pass
+            raise last_err
+
+        def upload_preview_safe(dest_key: str, jpeg_bytes: bytes) -> str:
+            last_err = None
+            for attempt in range(3):
+                try:
+                    bkt = thread_bucket(target_base, "write_bkt")
+                    th_uploader = OssResultUploader(bkt, write_prefix=write_prefix)
+                    th_uploader._put(dest_key, jpeg_bytes)
+                    return dest_key
+                except ValueError:
+                    raise
+                except Exception as exc:
+                    last_err = exc
+                    if attempt < 2:
+                        time.sleep(0.3 * (attempt + 1))
+            raise last_err
 
         validated_items: List[Tuple[str, str]] = []
         for key in task.original_keys:
@@ -233,7 +290,7 @@ def process_folder(task, bucket, detector, expected_model_id, heartbeat, progres
             validated_items.append((key, name))
 
         # Overlap OSS download (1-slot lookahead) and preview upload (2 workers) with CPU inference
-        # while preserving deterministic output order and bounded memory.
+        # using isolated per-thread OSS sessions and pre-encoded JPEG bytes.
         with ThreadPoolExecutor(max_workers=1) as fetch_pool, ThreadPoolExecutor(max_workers=2) as upload_pool:
             next_fetch = fetch_pool.submit(read_source_bytes, validated_items[0][0]) if validated_items else None
             pending_uploads = []  # list of (index, key, name, detections, future)
@@ -244,7 +301,8 @@ def process_folder(task, bucket, detector, expected_model_id, heartbeat, progres
                     preview = fut.result()
                     previews.append(preview)
                     rows.append({"sourceKey": u_key, "fileName": u_name, "previewKey": preview, "detections": u_dets})
-                except Exception:
+                except Exception as exc:
+                    logging.warning("Preview upload failed for %s: %s", u_name, exc)
                     failures.append(u_name)
                 done = len(rows) + len(failures)
                 if progress and (done == 1 or done % 5 == 0 or done == total):
@@ -261,12 +319,15 @@ def process_folder(task, bucket, detector, expected_model_id, heartbeat, progres
                 try:
                     data = cur_fetch.result()
                     image, detections = detector(data, float(task.threshold or .5))
+                    buf = io.BytesIO()
+                    image.save(buf, format="JPEG", quality=92, subsampling=0)
                     preview_dest = prefix + ("images/" if archive else "") + name
-                    up_fut = upload_pool.submit(uploader.upload_preview_image, preview_dest, image)
+                    up_fut = upload_pool.submit(upload_preview_safe, preview_dest, buf.getvalue())
                     pending_uploads.append((index, key, name, detections, up_fut))
                     if len(pending_uploads) >= 3:
                         drain_one()
-                except Exception:
+                except Exception as exc:
+                    logging.warning("Folder inference failed for %s: %s", name, exc)
                     while pending_uploads:
                         drain_one()
                     failures.append(name)
@@ -278,12 +339,23 @@ def process_folder(task, bucket, detector, expected_model_id, heartbeat, progres
         statistics = build_statistics(rows, len(failures))
         evidence = build_defect_evidence(rows)
         statistics.update(totalImages=total, successfulImages=len(rows), failedImages=len(failures), defectCount=len(evidence))
-        report = uploader.upload_json(prefix+("metadata.json" if archive else "detection_results.json"), {
+        report_payload = {
             "schemaVersion":1,"stage":"检测图片","taskId":task.task_id,"dispatchId":task.dispatch_id,
             "uploadNumber":task.upload_number,"detectionNumber":task.detection_number,
             "sourcePrefix":task.source_prefix,"operator":archive_operator(prefix),"modelId":task.model_id,
             "threshold":task.threshold,"startedAt":started,"finishedAt":datetime.now(BUSINESS_TIMEZONE).isoformat(),
-            "statistics":statistics,"results":rows,"failedImages":failures})
+            "statistics":statistics,"results":rows,"failedImages":failures}
+        report_key = prefix + ("metadata.json" if archive else "detection_results.json")
+        report = None
+        for attempt in range(3):
+            try:
+                final_uploader = OssResultUploader(thread_bucket(target_base, "final_write_bkt"), write_prefix=write_prefix)
+                report = final_uploader.upload_json(report_key, report_payload)
+                break
+            except Exception:
+                if attempt == 2:
+                    raise
+                time.sleep(0.4 * (attempt + 1))
         return build_finished_event(task, report, previews, statistics, evidence, len(rows), len(failures), started,
                                     "部分原图读取、推理或保存失败" if failures else None)
     except Exception:
