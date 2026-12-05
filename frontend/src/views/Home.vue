@@ -936,10 +936,10 @@ async function updateDetectionDistributionChart() {
       tooltip: { trigger: 'item', backgroundColor: '#fff', borderColor: '#e2e8f0', textStyle: { color: '#0f172a' }, formatter: '{b}：{c}（{d}%）' },
       legend: { bottom: 2, itemGap: 12, textStyle: { color: '#475569', fontSize: 12 } },
       series: [{
-        type: 'pie', radius: ['44%', '66%'], center: ['50%', '46%'],
+        type: 'pie', radius: ['40%', '60%'], center: ['50%', '45%'],
         avoidLabelOverlap: true,
-        label: { formatter: '{b} {d}%', fontSize: 12, color: '#475569' },
-        labelLine: { length: 10, length2: 10 },
+        label: { formatter: '{b}\n{d}%', fontSize: 11.5, color: '#475569' },
+        labelLine: { length: 8, length2: 8 },
         itemStyle: { borderRadius: 10, borderColor: '#fff', borderWidth: 3 },
         emphasis: { scaleSize: 8, label: { fontSize: 13, fontWeight: 'bold' } },
         data: [
