@@ -138,15 +138,24 @@ public class ReviewAnnotations {
         }
     }
 
+    public JsonNode loadReport(DetectionTask task) {
+        if (task.getResultJsonOssKey()==null) throw new BusinessException(409,"此任务没有模型坐标文件");
+        try (var stream=open(task,task.getResultJsonOssKey())) {
+            byte[] bytes=stream.readNBytes(16*1024*1024+1);
+            if (bytes.length>16*1024*1024) throw new BusinessException(413,"坐标文件过大");
+            return json.readTree(bytes);
+        } catch (BusinessException expected) { throw expected; }
+        catch (Exception e) { throw new BusinessException(409,"当前无法读取模型坐标或标注图"); }
+    }
+
     private Model model(DetectionTask task, String sourceKey) {
+        return model(task, sourceKey, null);
+    }
+
+    private Model model(DetectionTask task, String sourceKey, JsonNode preloadedReport) {
         if (task.getResultJsonOssKey()==null) throw new BusinessException(409,"此任务没有模型坐标文件");
         try {
-            JsonNode report;
-            try (var stream=open(task,task.getResultJsonOssKey())) {
-                byte[] bytes=stream.readNBytes(16*1024*1024+1);
-                if (bytes.length>16*1024*1024) throw new BusinessException(413,"坐标文件过大");
-                report=json.readTree(bytes);
-            }
+            JsonNode report = preloadedReport != null ? preloadedReport : loadReport(task);
             JsonNode row=null;
             for (var item : report.path("results")) if (sourceKey.equals(item.path("sourceKey").textValue())) {
                 if (row!=null) throw new BusinessException(409,"模型记录中有多份同名原图");
@@ -198,8 +207,12 @@ public class ReviewAnnotations {
 
     /** Called with a locked, authorized task by final review submission. */
     public Exported exportImage(DetectionTask task, String sourceKey) {
+        return exportImage(task, sourceKey, null);
+    }
+
+    public Exported exportImage(DetectionTask task, String sourceKey, JsonNode preloadedReport) {
         if (!contains(task.getOriginalImageKeysJson(),sourceKey)) throw new BusinessException(409,"复检图片不属于当前任务");
-        var model=model(task,sourceKey);
+        var model=model(task,sourceKey,preloadedReport);
         var saved=edition(task,sourceKey);
         var targets=saved==null?model.targets():saved.targets();
         validate(targets,model);

@@ -192,8 +192,19 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         if (parts.length > 2 && (name.equalsIgnoreCase("Original") || name.equalsIgnoreCase("originals"))) name = parts[parts.length-2];
         if (sourceUpload != null) {
             var source=detectionTaskMapper.selectOne(new LambdaQueryWrapper<DetectionTask>()
-                    .select(DetectionTask::getImageFolderName).eq(DetectionTask::getTaskId,sourceUpload));
-            if (source!=null && StringUtils.hasText(source.getImageFolderName())) name=source.getImageFolderName();
+                    .select(DetectionTask::getImageFolderName,
+                            DetectionTask::getCaptureDate,
+                            DetectionTask::getRegion,
+                            DetectionTask::getCollector,
+                            DetectionTask::getDeviceName)
+                    .eq(DetectionTask::getTaskId,sourceUpload));
+            if (source!=null) {
+                if (StringUtils.hasText(source.getImageFolderName())) name=source.getImageFolderName();
+                if (StringUtils.hasText(source.getCaptureDate())) task.setCaptureDate(source.getCaptureDate());
+                if (StringUtils.hasText(source.getRegion())) task.setRegion(source.getRegion());
+                if (StringUtils.hasText(source.getCollector())) task.setCollector(source.getCollector());
+                if (StringUtils.hasText(source.getDeviceName())) task.setDeviceName(source.getDeviceName());
+            }
         }
         task.setImageFolderName(name.substring(0,Math.min(name.length(),128)));
         task.setSourceOssPrefix(prefix);

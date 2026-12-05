@@ -11,6 +11,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import java.io.ByteArrayInputStream;
 import java.util.*;
+import java.util.concurrent.*;
 
 /** The review transaction publishes its archive reference only after every OSS write succeeds. */
 @Service
@@ -48,15 +49,54 @@ public class ReviewImageArchive {
             if (!originals.isArray() || originals.size()>200) throw new BusinessException(409,"复检原图清单无效");
             var successful="PARTIAL_FAILED".equals(task.getStatus())?annotations.successfulSources(task):null;
             var failed=metadata.putArray("failedOriginalKeys");
+            var activeSources=new ArrayList<String>();
             for (var original:originals) {
                 String source=original.asText();
                 if (successful!=null && !successful.contains(source)) { failed.add(source); continue; }
-                var rendered=annotations.exportImage(task,source);
-                String key=prefix+"images/"+String.format(Locale.ROOT,"%04d.jpg",keys.size()+1);
-                put(key,rendered.jpeg(),"image/jpeg");
-                keys.add(key);
-                var row=rows.addObject().put("sourceKey",source).put("previewKey",key).put("annotationRevision",rendered.revision());
-                row.set("targets",json.valueToTree(rendered.targets()));
+                activeSources.add(source);
+            }
+            record ArchivedEntry(String source, String key, ReviewAnnotations.Exported rendered) {}
+            if (!activeSources.isEmpty()) {
+                var report = annotations.loadReport(task);
+                int threads=Math.min(4, activeSources.size());
+                String basePrefix=prefix;
+                ExecutorService pool=Executors.newFixedThreadPool(threads);
+                try {
+                    var futures=new ArrayList<Future<ArchivedEntry>>(activeSources.size());
+                    for (int idx=0; idx<activeSources.size(); idx++) {
+                        final String source=activeSources.get(idx);
+                        final String key=basePrefix+"images/"+String.format(Locale.ROOT,"%04d.jpg",idx+1);
+                        futures.add(pool.submit(() -> {
+                            Exception last = null;
+                            for (int attempt = 0; attempt < 3; attempt++) {
+                                try {
+                                    var rendered=annotations.exportImage(task,source,report);
+                                    put(key,rendered.jpeg(),"image/jpeg");
+                                    return new ArchivedEntry(source,key,rendered);
+                                } catch (Exception ex) {
+                                    last = ex;
+                                    if (attempt < 2) Thread.sleep(250L * (attempt + 1));
+                                }
+                            }
+                            throw last;
+                        }));
+                    }
+                    for (var future:futures) {
+                        ArchivedEntry entry;
+                        try {
+                            entry=future.get();
+                        } catch (ExecutionException exec) {
+                            if (exec.getCause() instanceof BusinessException expected) throw expected;
+                            if (exec.getCause() instanceof Exception ex) throw ex;
+                            throw new IllegalStateException(exec.getCause());
+                        }
+                        keys.add(entry.key());
+                        var row=rows.addObject().put("sourceKey",entry.source()).put("previewKey",entry.key()).put("annotationRevision",entry.rendered().revision());
+                        row.set("targets",json.valueToTree(entry.rendered().targets()));
+                    }
+                } finally {
+                    pool.shutdownNow();
+                }
             }
             // Historical aggregate rows can have no original image manifest; do not invent images for them.
             metadata.put("imageCount",keys.size()).put("archiveType",keys.isEmpty()?"SUMMARY_ONLY":"IMAGES");
