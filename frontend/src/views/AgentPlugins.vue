@@ -443,7 +443,23 @@ async function loadAll() {
     if (schemaRes.status === 'fulfilled') toolSchemaMap.value = schemaRes.value.data || {}
     if (cmdRes.status === 'fulfilled') {
       const data = cmdRes.value.data
-      commands.value = Array.isArray(data?.skills) ? data.skills : Array.isArray(data?.commands) ? data.commands : Array.isArray(data) ? data : []
+      const builtins = Array.isArray(data?.commands)
+        ? data.commands.map(c => ({
+            name: String(c.value || c.name || '').replace(/^\//, '').trim(),
+            title: c.label || c.title || c.value || c.name,
+            description: c.description || '内置斜杠命令',
+            kind: 'BUILTIN'
+          }))
+        : []
+      const skills = Array.isArray(data?.skills)
+        ? data.skills.map(s => ({
+            name: String(s.name || s.skillId || '').replace(/^\//, '').trim(),
+            title: s.title || s.name || s.skillId,
+            description: s.description || '已发布业务技能',
+            kind: 'SKILL'
+          }))
+        : []
+      commands.value = [...skills, ...builtins].filter(c => c.name)
     }
     if (modelRes.status === 'fulfilled') {
       const data = modelRes.value.data
