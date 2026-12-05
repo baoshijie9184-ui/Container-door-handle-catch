@@ -15,5 +15,6 @@ public class ResumeUploadResponse {
     private String detectionNumber;
     private String verificationNumber;
     private String version;
+    private DetectionUploadPostPolicy postPolicy;
     private List<DetectionUploadUrlItem> uploadUrls;
 }

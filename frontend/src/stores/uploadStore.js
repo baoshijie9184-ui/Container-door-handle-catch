@@ -4,15 +4,20 @@ import request from '../api/request'
 import { accountSession } from '../utils/accountContext'
 import { resourceVersion, mutationHeaders, responseResourceVersion } from '../utils/mutationVersion'
 import { createUiRequestId } from '../utils/requestIdentity'
-import { createOssBatchUploader } from '../utils/ossDirectUpload'
+import { createOssBatchUploader, isPostPolicyValid } from '../utils/ossDirectUpload'
 import { ElMessage } from 'element-plus'
 import { useTaskStore } from './taskStore'
 
 export const useUploadStore = defineStore('upload', () => {
   const uploadingToOss = ref(false)
   const activeUploadTaskId = ref(null)
+  const activeBatchPolicies = new Map()
 
-  accountSession.onReset(() => { uploadingToOss.value=false; activeUploadTaskId.value=null })
+  accountSession.onReset(() => {
+    uploadingToOss.value = false
+    activeUploadTaskId.value = null
+    activeBatchPolicies.clear()
+  })
 
   async function confirmUpload(taskId, account) {
     accountSession.assert(account)
@@ -57,6 +62,7 @@ export const useUploadStore = defineStore('upload', () => {
       ElMessage.warning('部分原图上传失败，请选择同一文件夹续传')
       return
     }
+    activeBatchPolicies.delete(taskId)
     const uploadConfirmation={version,requestId:createUiRequestId()}
     taskStore.updateTask(taskId,{uploadedFiles,uploadConfirmation,error})
     taskStore.pushTaskLog(taskId,`已上传 ${uploadedFiles.length} 张原图${failedCount ? `，${failedCount} 张失败` : ''}。`)
@@ -142,20 +148,31 @@ export const useUploadStore = defineStore('upload', () => {
         currentIndex: 0
       },account)
 
-      // 并发上传池：优先阿里云 OSS 预签名直连，不可用时自动回退至同源 /oss-upload 代理
+      // 并发上传池：优先阿里云 OSS PostObject 单次 Policy 签名直传，不可用时自动回退至同源 /oss-upload/ 代理
       const CONCURRENCY = 8
       let nextIndex = 0
+      if (taskData.postPolicy) {
+        const targetByPath = new Map()
+        for (let idx = 0; idx < filesData.length; idx++) {
+          const f = filesData[idx]
+          const u = taskData.uploadUrls[idx]
+          if (f && u) targetByPath.set(f.relativePath || f.fileName, u)
+        }
+        activeBatchPolicies.set(taskData.taskId, { postPolicy: taskData.postPolicy, targetByPath })
+      }
       const batchUploader = createOssBatchUploader({
         account,
+        postPolicy: taskData.postPolicy || null,
         onFallback: () => {
-          if (current()) taskStore.pushTaskLog(taskData.taskId, 'OSS 直连不可用或未开放 CORS，已自动切换至代理通道 (/oss-upload) 继续上传。')
+          if (current()) taskStore.pushTaskLog(taskData.taskId, 'OSS 直连不可用或未开放 CORS，已自动切换至代理通道 (/oss-upload/) 继续上传。')
         }
       })
+      const protoLabel = batchUploader.protocol === 'post_policy' ? 'PostObject 单次签名' : '预签名 PUT'
       taskStore.pushTaskLog(
         taskData.taskId,
         batchUploader.initialMode === 'direct'
-          ? `已启用阿里云 OSS 预签名直连模式（并发 ${CONCURRENCY}，失败自动回退代理）。`
-          : `已按配置使用代理通道 (/oss-upload) 上传（并发 ${CONCURRENCY}）。`
+          ? `已启用阿里云 OSS ${protoLabel}直连模式（并发 ${CONCURRENCY}，失败自动回退代理）。`
+          : `已按配置使用代理通道 (/oss-upload/) 上传（${protoLabel}，并发 ${CONCURRENCY}）。`
       )
 
       const uploadOne = async (i) => {
@@ -169,6 +186,8 @@ export const useUploadStore = defineStore('upload', () => {
 
         try {
           await batchUploader.uploadObject({
+            objectKey: uploadItem.objectKey,
+            fileName: uploadItem.fileName,
             putUrl: uploadItem.putUrl,
             file: item.file,
             contentType: item.contentType
@@ -244,29 +263,54 @@ export const useUploadStore = defineStore('upload', () => {
         await finishTransfer(taskId, existingTask.uploadedFiles, 0, resourceVersion(existingTask), account)
         return
       }
-      // 请求后端生成新的预签名 URL（旧的可能已过期）
-      const resumeResponse = await request.post(`/api/detection/tasks/${taskId}/upload-urls/resume`, {
-        files: remainingFilesData.map(item => ({
-          fileName: item.fileName,
-          contentType: item.contentType,
-          relativePath: item.relativePath,
-          fileSize: item.fileSize
-        }))
-      },{_accountStamp:account,headers:mutationHeaders(resourceVersion(existingTask))})
+      // 若内存中的单次 PostObject Policy 仍未过期，直接复用（零后端重新签名请求）；否则请求后端重新签发 1 次 Policy
+      const cached = activeBatchPolicies.get(taskId)
+      const reusableTargets = cached && isPostPolicyValid(cached.postPolicy)
+        ? remainingFilesData.map(item => cached.targetByPath.get(item.relativePath || item.fileName))
+        : null
+      let resumePostPolicy = null
+      let resumeUploadUrls = null
+      let uploadVersion = resourceVersion(existingTask)
 
-      accountSession.assert(account)
-      if (!resumeResponse.data || resumeResponse.data.code !== 200) {
-        throw new Error(resumeResponse.data?.message || '续传请求失败')
+      if (reusableTargets && reusableTargets.every(Boolean)) {
+        resumePostPolicy = cached.postPolicy
+        resumeUploadUrls = reusableTargets
+        taskStore.pushTaskLog(taskId, `复用未过期的单次 PostObject Policy，续传剩余 ${resumeUploadUrls.length} 张图片。`)
+      } else {
+        const resumeResponse = await request.post(`/api/detection/tasks/${taskId}/upload-urls/resume`, {
+          files: remainingFilesData.map(item => ({
+            fileName: item.fileName,
+            contentType: item.contentType,
+            relativePath: item.relativePath,
+            fileSize: item.fileSize
+          }))
+        },{_accountStamp:account,headers:mutationHeaders(resourceVersion(existingTask))})
+
+        accountSession.assert(account)
+        if (!resumeResponse.data || resumeResponse.data.code !== 200) {
+          throw new Error(resumeResponse.data?.message || '续传请求失败')
+        }
+
+        const resumeData = resumeResponse.data.data
+        uploadVersion = responseResourceVersion(resumeResponse)
+        taskStore.updateTask(taskId,{version:uploadVersion,mutationVersion:uploadVersion})
+        resumePostPolicy = resumeData.postPolicy || null
+        resumeUploadUrls = resumeData.uploadUrls
+        if (resumePostPolicy) {
+          const targetByPath = cached?.targetByPath || new Map()
+          for (let idx = 0; idx < remainingFilesData.length; idx++) {
+            const f = remainingFilesData[idx]
+            const u = resumeUploadUrls[idx]
+            if (f && u) targetByPath.set(f.relativePath || f.fileName, u)
+          }
+          activeBatchPolicies.set(taskId, { postPolicy: resumePostPolicy, targetByPath })
+        }
+        taskStore.pushTaskLog(taskId, `续传开始，剩余 ${resumeUploadUrls.length} 张待上传。`)
       }
 
-      const resumeData = resumeResponse.data.data
-      const uploadVersion=responseResourceVersion(resumeResponse)
-      taskStore.updateTask(taskId,{version:uploadVersion,mutationVersion:uploadVersion})
-      const totalCount = resumeData.uploadUrls.length
+      const totalCount = resumeUploadUrls.length
       const prevUploaded = existingTask.uploadedFiles || []
       const prevCompleted = prevUploaded.map(f => f.relativePath || f.fileName)
-
-      taskStore.pushTaskLog(taskId, `续传开始，剩余 ${totalCount} 张待上传。`)
 
       const uploadedFiles = new Map(prevUploaded.map(item => [item.objectKey, item]))
       const completedFileNames = [...prevCompleted]
@@ -279,19 +323,20 @@ export const useUploadStore = defineStore('upload', () => {
         currentIndex: existingTask.imageCount - totalCount
       },account)
 
-      // 并发上传池：优先 OSS 预签名直连，自动回退代理
+      // 并发上传池：优先 OSS PostObject 单次签名直连，自动回退代理
       const CONCURRENCY = 8
       let nextIndex = 0
       const batchUploader = createOssBatchUploader({
         account,
+        postPolicy: resumePostPolicy,
         onFallback: () => {
-          if (current()) taskStore.pushTaskLog(taskId, '续传时 OSS 直连不可用，已自动回退至代理通道 (/oss-upload)。')
+          if (current()) taskStore.pushTaskLog(taskId, '续传时 OSS 直连不可用，已自动回退至代理通道 (/oss-upload/)。')
         }
       })
 
       const uploadOne = async (i) => {
         if(!current())return
-        const uploadItem = resumeData.uploadUrls[i]
+        const uploadItem = resumeUploadUrls[i]
         const item = remainingFilesData[i]
         if (!item) {
           failedFileNameList.push(uploadItem?.fileName || `索引${i}`)
@@ -300,6 +345,8 @@ export const useUploadStore = defineStore('upload', () => {
 
         try {
           await batchUploader.uploadObject({
+            objectKey: uploadItem.objectKey,
+            fileName: uploadItem.fileName,
             putUrl: uploadItem.putUrl,
             file: item.file,
             contentType: item.contentType

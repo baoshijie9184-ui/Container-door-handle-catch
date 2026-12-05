@@ -67,9 +67,18 @@ public class DetectionUploadApproval {
                     || new java.util.HashSet<>(keys).size()!=keys.size()
                     || !new java.util.HashSet<>(keys).equals(new java.util.HashSet<>(expected)))
                 throw new BusinessException(409,"原图尚未完整上传，请续传全部图片后确认");
+            String prefix = (String) row.get("prefix");
+            java.util.Map<String, Long> listedSizes = storage.listObjectSizes(prefix);
             for(String key:expected){
-                if(!key.startsWith((String)row.get("prefix")))throw new BusinessException(409,"批次原图清单无效");
-                long bytes=storage.objectSize(key);
+                if(!key.startsWith(prefix))throw new BusinessException(409,"批次原图清单无效");
+                long bytes;
+                if (listedSizes != null) {
+                    Long found = listedSizes.get(key);
+                    if (found == null) throw new BusinessException(409,"原图缺失、为空或超过上传大小限制，请重新上传");
+                    bytes = found;
+                } else {
+                    bytes = storage.objectSize(key);
+                }
                 if(bytes<1 || bytes>maxBytes)throw new BusinessException(409,"原图缺失、为空或超过上传大小限制，请重新上传");
             }
         } catch(com.fasterxml.jackson.core.JsonProcessingException invalid){throw new BusinessException(409,"批次原图清单无效");}

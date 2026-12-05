@@ -72,7 +72,7 @@ public class ImageDetectionServiceImpl implements ImageDetectionService {
     @Value("${app.default.model:}")
     private String defaultModelFile;
 
-    @Value("${detection.max-images-per-batch:200}")
+    @Value("${detection.max-images-per-batch:2000}")
     private int maxImagesPerBatch;
 
     @Value("${detection.max-image-bytes:10485760}")

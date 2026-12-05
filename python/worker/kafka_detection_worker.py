@@ -216,25 +216,65 @@ def process_folder(task, bucket, detector, expected_model_id, heartbeat, progres
         root = None if archive else os.getenv("FOLDER_RESULTS_DIR")
         uploader = OssResultUploader(LocalFolderResults(root, prefix) if root else bucket,
                                      write_prefix=None if root else os.getenv("DETECTION_OSS_WRITE_PREFIX"))
-        for index, key in enumerate(task.original_keys, 1):
+        from concurrent.futures import ThreadPoolExecutor
+
+        def read_source_bytes(object_key: str) -> bytes:
+            source = reader.get_object(object_key)
+            data = source.read(26214401)
+            if not data or len(data) > 26214400:
+                raise ValueError("原图大小不支持")
+            return data
+
+        validated_items: List[Tuple[str, str]] = []
+        for key in task.original_keys:
             name = key.removeprefix(task.source_prefix)
             if not key.startswith(task.source_prefix) or any(part in ("", ".", "..") for part in name.split("/")) or chr(92) in name or not name.lower().endswith((".jpg",".jpeg",".png",".bmp")):
                 raise ValueError("原图不属于已派发目录")
-            if heartbeat:
-                heartbeat()
-            try:
-                source = reader.get_object(key)
-                data = source.read(26214401)
-                if not data or len(data)>26214400:
-                    raise ValueError("原图大小不支持")
-                image, detections = detector(data, float(task.threshold or .5))
-                preview = uploader.upload_preview_image(prefix + ("images/" if archive else "") + name, image)
-                previews.append(preview)
-                rows.append({"sourceKey": key, "fileName": name, "previewKey": preview, "detections": detections})
-            except Exception:
-                failures.append(name)
-            if progress and (index == 1 or index % 5 == 0 or index == total):
-                progress(index, len(rows), len(failures))
+            validated_items.append((key, name))
+
+        # Overlap OSS download (1-slot lookahead) and preview upload (2 workers) with CPU inference
+        # while preserving deterministic output order and bounded memory.
+        with ThreadPoolExecutor(max_workers=1) as fetch_pool, ThreadPoolExecutor(max_workers=2) as upload_pool:
+            next_fetch = fetch_pool.submit(read_source_bytes, validated_items[0][0]) if validated_items else None
+            pending_uploads = []  # list of (index, key, name, detections, future)
+
+            def drain_one():
+                idx, u_key, u_name, u_dets, fut = pending_uploads.pop(0)
+                try:
+                    preview = fut.result()
+                    previews.append(preview)
+                    rows.append({"sourceKey": u_key, "fileName": u_name, "previewKey": preview, "detections": u_dets})
+                except Exception:
+                    failures.append(u_name)
+                done = len(rows) + len(failures)
+                if progress and (done == 1 or done % 5 == 0 or done == total):
+                    progress(done, len(rows), len(failures))
+
+            for index, (key, name) in enumerate(validated_items, 1):
+                cur_fetch = next_fetch
+                next_fetch = (
+                    fetch_pool.submit(read_source_bytes, validated_items[index][0])
+                    if index < len(validated_items) else None
+                )
+                if heartbeat:
+                    heartbeat()
+                try:
+                    data = cur_fetch.result()
+                    image, detections = detector(data, float(task.threshold or .5))
+                    preview_dest = prefix + ("images/" if archive else "") + name
+                    up_fut = upload_pool.submit(uploader.upload_preview_image, preview_dest, image)
+                    pending_uploads.append((index, key, name, detections, up_fut))
+                    if len(pending_uploads) >= 3:
+                        drain_one()
+                except Exception:
+                    while pending_uploads:
+                        drain_one()
+                    failures.append(name)
+                    done = len(rows) + len(failures)
+                    if progress and (done == 1 or done % 5 == 0 or done == total):
+                        progress(done, len(rows), len(failures))
+            while pending_uploads:
+                drain_one()
         statistics = build_statistics(rows, len(failures))
         evidence = build_defect_evidence(rows)
         statistics.update(totalImages=total, successfulImages=len(rows), failedImages=len(failures), defectCount=len(evidence))
@@ -627,7 +667,7 @@ def run_worker() -> None:
             "auto.offset.reset": "earliest",
             "enable.auto.commit": False,
             "enable.auto.offset.store": False,
-            "max.poll.interval.ms": 900000,
+            "max.poll.interval.ms": 3600000,
         }
     )
     producer = Producer({"bootstrap.servers": settings.kafka_bootstrap_servers})

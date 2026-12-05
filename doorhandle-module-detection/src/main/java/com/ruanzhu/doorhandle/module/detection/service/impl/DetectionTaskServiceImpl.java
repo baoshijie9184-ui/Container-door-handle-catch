@@ -26,6 +26,7 @@ import com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionTaskResult
 import com.ruanzhu.doorhandle.module.detection.dto.detection.ModelMaintenance;
 import com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionTaskUploadedRequest;
 import com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionUploadFileRequest;
+import com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionUploadPostPolicy;
 import com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionUploadUrlItem;
 import com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionUploadedFileItem;
 import com.ruanzhu.doorhandle.contracts.detection.DetectionTaskCreatedEvent;
@@ -168,7 +169,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
     @org.springframework.beans.factory.annotation.Autowired
     private DetectionTraceQuery traceQuery;
 
-    @Value("${detection.max-images-per-batch:200}")
+    @Value("${detection.max-images-per-batch:2000}")
     private int maxImagesPerBatch;
 
     @Value("${detection.max-image-bytes:10485760}")
@@ -306,6 +307,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
                 captureInfo.getCollector(), captureInfo.getDeviceName(), captureInfo.getRegion());
         String uploadPrefix = UploadFolders.batch(uploader.supervisor(), uploaderNumber, uploadNumber);
         ossStorageService.ensureOwnerFolders(uploadPrefix);
+        DetectionUploadPostPolicy postPolicy = buildUploadPostPolicy(uploadPrefix);
         List<String> originalKeys = new ArrayList<>();
         List<DetectionUploadUrlItem> uploadUrls = new ArrayList<>();
         var uniqueKeys = new java.util.HashSet<String>();
@@ -316,15 +318,19 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
             if (objectKey.getBytes(StandardCharsets.UTF_8).length>1023) throw new BusinessException(400,"图片路径过长，请缩短文件名或目录名");
             if (!uniqueKeys.add(objectKey)) throw new BusinessException(400,"图片在本批次中的路径重复，请调整重名文件");
             originalKeys.add(objectKey);
-            URL putUrl = ossStorageService.generatePutUrl(
-                    objectKey,
-                    file.getContentType(),
-                    Duration.ofMinutes(ossProperties.getUploadUrlExpireMinutes())
-            );
+            String putUrl = null;
+            if (postPolicy == null) {
+                URL signedPut = ossStorageService.generatePutUrl(
+                        objectKey,
+                        file.getContentType(),
+                        Duration.ofMinutes(ossProperties.getUploadUrlExpireMinutes())
+                );
+                putUrl = signedPut == null ? null : signedPut.toString();
+            }
             uploadUrls.add(DetectionUploadUrlItem.builder()
                     .fileName(file.getFileName())
                     .objectKey(objectKey)
-                    .putUrl(putUrl.toString())
+                    .putUrl(putUrl)
                     .build());
         }
 
@@ -386,7 +392,32 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
                 .flowStatus(task.getFlowStatus())
                 .uploadPrefix(uploadPrefix)
                 .captureInfo(captureInfo)
+                .postPolicy(postPolicy)
                 .uploadUrls(uploadUrls)
+                .build();
+    }
+
+    private DetectionUploadPostPolicy buildUploadPostPolicy(String uploadPrefix) {
+        int configuredMinutes = ossProperties == null || ossProperties.getUploadUrlExpireMinutes() == null
+                ? 30
+                : Math.max(ossProperties.getUploadUrlExpireMinutes(), 30);
+        long maxBytes = maxImageBytes > 0 ? maxImageBytes : 26_214_400L;
+        OssStorageService.PostPolicy issued = ossStorageService.generatePostPolicy(
+                uploadPrefix,
+                maxBytes,
+                Duration.ofMinutes(configuredMinutes)
+        );
+        if (issued == null) return null;
+        return DetectionUploadPostPolicy.builder()
+                .host(issued.host())
+                .proxyPath(issued.proxyPath())
+                .dir(issued.dir())
+                .accessKeyId(issued.accessKeyId())
+                .policy(issued.policy())
+                .signature(issued.signature())
+                .successActionStatus(issued.successActionStatus())
+                .expireEpochSeconds(issued.expireEpochSeconds())
+                .maxFileBytes(issued.maxFileBytes())
                 .build();
     }
 
@@ -411,19 +442,24 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         var registered=readJsonList(task.getOriginalImageKeysJson());
         var metadata = uploadMetadata == null ? null : uploadMetadata.read(taskId);
         String root = metadata == null ? null : metadata.document().path("rootDirectory").asText(null);
+        DetectionUploadPostPolicy postPolicy = buildUploadPostPolicy(uploadPrefix);
         List<DetectionUploadUrlItem> uploadUrls = new ArrayList<>();
         for (DetectionUploadFileRequest file : request.getFiles()) {
             String objectKey = uploadPrefix + uploadImagePath(file, root);
             if(!registered.contains(objectKey))throw new BusinessException(409,"续传图片必须属于登记时的原图清单");
-            URL putUrl = ossStorageService.generatePutUrl(
-                    objectKey,
-                    file.getContentType(),
-                    Duration.ofMinutes(ossProperties.getUploadUrlExpireMinutes())
-            );
+            String putUrl = null;
+            if (postPolicy == null) {
+                URL signedPut = ossStorageService.generatePutUrl(
+                        objectKey,
+                        file.getContentType(),
+                        Duration.ofMinutes(ossProperties.getUploadUrlExpireMinutes())
+                );
+                putUrl = signedPut == null ? null : signedPut.toString();
+            }
             uploadUrls.add(DetectionUploadUrlItem.builder()
                     .fileName(file.getFileName())
                     .objectKey(objectKey)
-                    .putUrl(putUrl.toString())
+                    .putUrl(putUrl)
                     .build());
         }
 
@@ -432,6 +468,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
                 .taskNumber(task.displayNumber())
                 .uploadNumber(task.getUploadNumber()).detectionNumber(task.getDetectionNumber()).verificationNumber(task.getVerificationNumber())
                 .version(task.getVersion() == null ? null : task.getVersion().toString())
+                .postPolicy(postPolicy)
                 .uploadUrls(uploadUrls)
                 .build();
     }

@@ -5,7 +5,24 @@ import java.net.URL;
 import java.time.Duration;
 
 public interface OssStorageService {
+    record PostPolicy(
+            String host,
+            String proxyPath,
+            String dir,
+            String accessKeyId,
+            String policy,
+            String signature,
+            String successActionStatus,
+            long expireEpochSeconds,
+            long maxFileBytes
+    ) {}
+
     URL generatePutUrl(String objectKey, String contentType, Duration duration);
+
+    /** 针对整个上传目录前缀生成单次 PostObject 表单 Policy 签名（1 次签名覆盖整批图片）；不支持的实现返回 null，由调用方回退逐文件 PUT 签名。 */
+    default PostPolicy generatePostPolicy(String keyPrefix, long maxBytes, Duration duration) {
+        return null;
+    }
 
     URL generateGetUrl(String objectKey, Duration duration);
 
@@ -26,6 +43,8 @@ public interface OssStorageService {
     default byte[] readObject(String objectKey,long maxBytes){throw new UnsupportedOperationException("Bounded OSS read unavailable");}
     /** Checks the registered upload without downloading image contents. */
     default long objectSize(String objectKey){throw new UnsupportedOperationException("OSS object inspection unavailable");}
+    /** 批量列举指定前缀下对象的大小映射（用于大批量上传毫秒级核验）；不支持的实现返回 null，由调用方回退逐个 HEAD。 */
+    default java.util.Map<String, Long> listObjectSizes(String prefix) { return null; }
     record PutReceipt(String etag,String versionId,String requestId) {}
     record ApprovedObject(String status,long bytes,String sha256,String contentType,String commandId,String fileId,
                           String declaredSha256,String etag,String versionId,String requestId) {}

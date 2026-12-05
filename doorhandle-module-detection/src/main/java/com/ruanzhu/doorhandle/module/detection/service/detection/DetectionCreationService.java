@@ -49,7 +49,7 @@ public class DetectionCreationService implements DetectionCreationApi {
     private final AtomicBoolean busy=new AtomicBoolean();
     private final ExecutorService reviewExecutor=Executors.newSingleThreadExecutor(r->{var t=new Thread(r,"detection-transfer-review");t.setDaemon(true);return t;});
     private final AtomicBoolean reviewBusy=new AtomicBoolean();
-    @Value("${detection.max-images-per-batch:200}") private int maxImages=200;
+    @Value("${detection.max-images-per-batch:2000}") private int maxImages=2000;
     @Value("${detection.max-image-bytes:10485760}") private long maxImageBytes=10485760;
     public DetectionCreationService(JdbcTemplate jdbc,PlatformTransactionManager manager,ObjectMapper json,ObjectProvider<WorkspaceDetectionImagesApi> images,
             DetectionModelSelectionApi models,BusinessUserDirectory users,OperationsAuditApi audit,OssStorageService oss,

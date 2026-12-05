@@ -44,7 +44,7 @@ public class FolderTaskBoard {
     private final DetectionWorkUnitAudit workUnitAudit;
     private final DetectionUploadApproval uploadApproval;
     private final ObjectMapper json;
-    @Value("${detection.max-images-per-batch:200}") private int maxImages;
+    @Value("${detection.max-images-per-batch:2000}") private int maxImages;
 
     private static final String SOURCE = " FROM detection_task t LEFT JOIN detection_work_unit w ON w.work_unit_id=t.task_id COLLATE utf8mb4_0900_ai_ci AND w.strategy='OSS_FOLDER' "
             + "LEFT JOIN runtime_state jc ON jc.namespace='BATCH_STAGE' AND jc.owner_id=t.id AND jc.scope_key=t.detection_number ";

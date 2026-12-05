@@ -22,6 +22,8 @@ public class ReviewImageArchive {
     private final OssStorageService storage;
     private final JdbcTemplate jdbc;
     private final ObjectMapper json;
+    @org.springframework.beans.factory.annotation.Value("${detection.max-images-per-batch:2000}")
+    private int maxImages = 2000;
 
     public void archive(DetectionTask task) {
         var actor=users.authenticated();
@@ -46,7 +48,7 @@ public class ReviewImageArchive {
             var rows=metadata.putArray("images");
             var keys=new ArrayList<String>();
             var originals=task.getOriginalImageKeysJson()==null?json.createArrayNode():json.readTree(task.getOriginalImageKeysJson());
-            if (!originals.isArray() || originals.size()>200) throw new BusinessException(409,"复检原图清单无效");
+            if (!originals.isArray() || originals.size()>Math.max(200, maxImages)) throw new BusinessException(409,"复检原图清单无效");
             var successful="PARTIAL_FAILED".equals(task.getStatus())?annotations.successfulSources(task):null;
             var failed=metadata.putArray("failedOriginalKeys");
             var activeSources=new ArrayList<String>();

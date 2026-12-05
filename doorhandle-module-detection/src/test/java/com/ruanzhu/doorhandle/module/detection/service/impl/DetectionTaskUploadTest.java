@@ -294,6 +294,48 @@ class DetectionTaskUploadTest {
     }
 
     @Test
+    void createTaskUsesSinglePostPolicyInsteadOfPerFilePutUrlsWhenAvailable() {
+        DetectionCaptureInfo captureInfo = folderCapture();
+        DetectionUploadFileRequest file1 = new DetectionUploadFileRequest();
+        file1.setFileName("img001.jpg");
+        file1.setContentType("image/jpeg");
+        file1.setRelativePath("sub/img001.jpg");
+        DetectionUploadFileRequest file2 = new DetectionUploadFileRequest();
+        file2.setFileName("img002.jpg");
+        file2.setContentType("image/jpeg");
+        file2.setRelativePath("sub/img002.jpg");
+
+        CreateDetectionTaskRequest request = new CreateDetectionTaskRequest();
+        request.setCollectionNumber("CJ-015");
+        request.setTaskType("BATCH");
+        request.setCaptureInfo(captureInfo);
+        request.setFiles(List.of(file1, file2));
+
+        when(fixture.ossStorageService.isConfigured()).thenReturn(true);
+        when(fixture.ossStorageService.generatePostPolicy(any(), anyLong(), any()))
+                .thenReturn(new com.ruanzhu.doorhandle.module.infra.service.OssStorageService.PostPolicy(
+                        "https://bucket.oss-cn-beijing.aliyuncs.com",
+                        "/oss-upload/",
+                        "CDHC/主管/SUP-001/SC/SC-015/images/",
+                        "ak-test",
+                        "base64policy",
+                        "sig-test",
+                        "200",
+                        1900000000L,
+                        26214400L
+                ));
+
+        CreateDetectionTaskResponse response = fixture.service.createTask(request);
+
+        assertNotNull(response.getPostPolicy());
+        assertEquals("sig-test", response.getPostPolicy().getSignature());
+        assertEquals(2, response.getUploadUrls().size());
+        assertNull(response.getUploadUrls().get(0).getPutUrl());
+        verify(fixture.ossStorageService, times(1)).generatePostPolicy(any(), anyLong(), any());
+        verify(fixture.ossStorageService, never()).generatePutUrl(any(), any(), any());
+    }
+
+    @Test
     void createTaskRejectsUnsupportedUploadContentType() {
         DetectionCaptureInfo captureInfo = folderCapture();
 

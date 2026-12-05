@@ -22,5 +22,6 @@ public class CreateDetectionTaskResponse {
     private String flowStatus;
     private String uploadPrefix;
     private DetectionCaptureInfo captureInfo;
+    private DetectionUploadPostPolicy postPolicy;
     private List<DetectionUploadUrlItem> uploadUrls;
 }

@@ -3,8 +3,14 @@ package com.ruanzhu.doorhandle.module.infra.service.impl;
 import com.aliyun.oss.HttpMethod;
 import com.aliyun.oss.OSS;
 import com.aliyun.oss.OSSClientBuilder;
+import com.aliyun.oss.common.utils.BinaryUtil;
 import com.aliyun.oss.model.GeneratePresignedUrlRequest;
+import com.aliyun.oss.model.ListObjectsRequest;
+import com.aliyun.oss.model.MatchMode;
+import com.aliyun.oss.model.OSSObjectSummary;
+import com.aliyun.oss.model.ObjectListing;
 import com.aliyun.oss.model.ObjectMetadata;
+import com.aliyun.oss.model.PolicyConditions;
 import com.aliyun.oss.model.PutObjectRequest;
 import com.ruanzhu.doorhandle.common.BusinessException;
 import com.ruanzhu.doorhandle.module.infra.config.properties.OssProperties;
@@ -17,7 +23,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
 import java.io.InputStream;
+import java.net.URI;
 import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Date;
 
@@ -73,6 +81,54 @@ public class OssStorageServiceImpl implements OssStorageService {
     }
 
     @Override
+    public PostPolicy generatePostPolicy(String keyPrefix, long maxBytes, Duration duration) {
+        ensureWritable(keyPrefix);
+        if (!StringUtils.hasText(keyPrefix) || !keyPrefix.endsWith("/") || maxBytes < 1) {
+            throw new IllegalArgumentException("OSS PostObject 目录前缀或大小上限无效");
+        }
+        long ttlMillis = duration == null ? Duration.ofMinutes(30).toMillis() : Math.max(duration.toMillis(), 60_000L);
+        long expireMillis = System.currentTimeMillis() + ttlMillis;
+        Date expiration = new Date(expireMillis);
+
+        PolicyConditions policyConds = new PolicyConditions();
+        policyConds.addConditionItem(PolicyConditions.COND_CONTENT_LENGTH_RANGE, 1L, maxBytes);
+        policyConds.addConditionItem(MatchMode.StartWith, PolicyConditions.COND_KEY, keyPrefix);
+        policyConds.addConditionItem("success_action_status", "200");
+
+        String postPolicy = getClient().generatePostPolicy(expiration, policyConds);
+        String encodedPolicy = BinaryUtil.toBase64String(postPolicy.getBytes(StandardCharsets.UTF_8));
+        String postSignature = getClient().calculatePostSignature(postPolicy);
+        String host = buildPostHost();
+        log.info("OSS PostObject single-signature policy issued: dir={}, maxBytes={}, expireEpochSec={}",
+                keyPrefix, maxBytes, expireMillis / 1000L);
+        return new PostPolicy(
+                host,
+                "/oss-upload/",
+                keyPrefix,
+                ossProperties.getAccessKeyId(),
+                encodedPolicy,
+                postSignature,
+                "200",
+                expireMillis / 1000L,
+                maxBytes
+        );
+    }
+
+    private String buildPostHost() {
+        String raw = ossProperties.getEndpoint().trim();
+        if (!raw.startsWith("http://") && !raw.startsWith("https://")) {
+            raw = "https://" + raw;
+        }
+        URI uri = URI.create(raw);
+        String scheme = uri.getScheme() == null ? "https" : uri.getScheme();
+        String endpointHost = uri.getHost();
+        String bucket = ossProperties.getBucketName().trim();
+        String bucketHost = endpointHost.startsWith(bucket + ".") ? endpointHost : bucket + "." + endpointHost;
+        int port = uri.getPort();
+        return port > 0 ? (scheme + "://" + bucketHost + ":" + port) : (scheme + "://" + bucketHost);
+    }
+
+    @Override
     public URL generateGetUrl(String objectKey, Duration duration) {
         return previews.sign(objectKey, duration);
     }
@@ -123,6 +179,29 @@ public class OssStorageServiceImpl implements OssStorageService {
         ensureWritable(objectKey);
         try { return approvedWriteClient().getObjectMetadata(ossProperties.getBucketName(),objectKey).getContentLength(); }
         catch(com.aliyun.oss.OSSException error){throw new BusinessException("原图尚未上传完成或暂时无法核对，请续传后重试");}
+    }
+    @Override public java.util.Map<String, Long> listObjectSizes(String prefix) {
+        if (!isConfigured() || !StringUtils.hasText(prefix)) return null;
+        ensureWritable(prefix);
+        java.util.Map<String, Long> sizes = new java.util.HashMap<>();
+        String marker = null;
+        try {
+            for (int page = 0; page < 20; page++) {
+                ListObjectsRequest req = new ListObjectsRequest(ossProperties.getBucketName())
+                        .withPrefix(prefix)
+                        .withMaxKeys(1000);
+                if (marker != null) req.withMarker(marker);
+                ObjectListing listing = approvedWriteClient().listObjects(req);
+                for (OSSObjectSummary summary : listing.getObjectSummaries()) {
+                    sizes.put(summary.getKey(), summary.getSize());
+                }
+                if (!listing.isTruncated() || listing.getNextMarker() == null) break;
+                marker = listing.getNextMarker();
+            }
+            return sizes;
+        } catch (com.aliyun.oss.OSSException error) {
+            throw new BusinessException("原图尚未上传完成或暂时无法核对，请续传后重试");
+        }
     }
     @Override public byte[] readObject(String objectKey,long maxBytes){
         if(objectKey==null||objectKey.isBlank()||objectKey.length()>1024||objectKey.chars().anyMatch(Character::isISOControl)||maxBytes<1||maxBytes>26214400)throw new IllegalArgumentException("对象读取范围无效");

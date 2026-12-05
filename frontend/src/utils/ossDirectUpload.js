@@ -1,7 +1,7 @@
 import request from '../api/request'
 
 const STORAGE_MODE_KEY = 'doorhandle_oss_upload_mode'
-const DEFAULT_TIMEOUT_MS = 30000
+const DEFAULT_TIMEOUT_MS = 45000
 const RETRY_DELAYS_MS = [300, 800]
 
 export function resolveOssUploadMode() {
@@ -16,25 +16,48 @@ export function resolveOssUploadMode() {
   return 'direct'
 }
 
+export function isPostPolicyValid(postPolicy, minRemainingSec = 120) {
+  if (!postPolicy || !postPolicy.host || !postPolicy.policy || !postPolicy.signature || !postPolicy.accessKeyId) {
+    return false
+  }
+  if (typeof postPolicy.expireEpochSeconds === 'number' && postPolicy.expireEpochSeconds > 0) {
+    const nowSec = Math.floor(Date.now() / 1000)
+    return postPolicy.expireEpochSeconds - nowSec > minRemainingSec
+  }
+  return true
+}
+
+export function buildPostFormData(postPolicy, objectKey, file, fileName) {
+  const formData = new FormData()
+  formData.append('key', objectKey)
+  formData.append('policy', postPolicy.policy)
+  formData.append('OSSAccessKeyId', postPolicy.accessKeyId)
+  formData.append('success_action_status', String(postPolicy.successActionStatus || '200'))
+  formData.append('signature', postPolicy.signature)
+  // Alibaba Cloud OSS requires `file` to be the very last field in multipart/form-data.
+  if (fileName && typeof Blob !== 'undefined' && file instanceof Blob) {
+    formData.append('file', file, fileName)
+  } else {
+    formData.append('file', file)
+  }
+  return formData
+}
+
 export function buildProxyUploadUrl(putUrl) {
   const ossUrl = new URL(putUrl)
   return `/oss-upload${ossUrl.pathname}${ossUrl.search}`
 }
 
-async function putDirect(putUrl, file, contentType, timeoutMs = DEFAULT_TIMEOUT_MS) {
+async function fetchWithTimeout(url, options, timeoutMs = DEFAULT_TIMEOUT_MS, label = 'OSS 上传') {
   const controller = typeof AbortController === 'function' ? new AbortController() : null
   const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null
   try {
-    const response = await fetch(putUrl, {
-      method: 'PUT',
-      body: file,
-      headers: contentType ? { 'Content-Type': contentType } : undefined,
-      mode: 'cors',
-      credentials: 'omit',
+    const response = await fetch(url, {
+      ...options,
       signal: controller?.signal
     })
     if (!response.ok) {
-      const error = new Error(`OSS 直传失败 (HTTP ${response.status})`)
+      const error = new Error(`${label}失败 (HTTP ${response.status})`)
       error.status = response.status
       error.retryable = response.status >= 500 || response.status === 408 || response.status === 429
       throw error
@@ -42,13 +65,12 @@ async function putDirect(putUrl, file, contentType, timeoutMs = DEFAULT_TIMEOUT_
     return response
   } catch (err) {
     if (err?.name === 'AbortError') {
-      const timeoutErr = new Error('OSS 直传超时')
+      const timeoutErr = new Error(`${label}超时`)
       timeoutErr.networkOrCors = true
       timeoutErr.retryable = true
       throw timeoutErr
     }
     if (typeof err?.status !== 'number') {
-      // Browser fetch throws TypeError on CORS rejection or unreachable OSS host.
       err.networkOrCors = true
       err.retryable = true
     }
@@ -56,6 +78,42 @@ async function putDirect(putUrl, file, contentType, timeoutMs = DEFAULT_TIMEOUT_
   } finally {
     if (timer) clearTimeout(timer)
   }
+}
+
+async function postDirect(postPolicy, objectKey, file, fileName, timeoutMs = DEFAULT_TIMEOUT_MS) {
+  const formData = buildPostFormData(postPolicy, objectKey, file, fileName)
+  return fetchWithTimeout(
+    postPolicy.host,
+    { method: 'POST', body: formData, mode: 'cors', credentials: 'omit' },
+    timeoutMs,
+    'OSS PostObject 直传'
+  )
+}
+
+async function postViaProxy(postPolicy, objectKey, file, fileName, timeoutMs = DEFAULT_TIMEOUT_MS) {
+  const formData = buildPostFormData(postPolicy, objectKey, file, fileName)
+  const proxyPath = postPolicy.proxyPath || '/oss-upload/'
+  return fetchWithTimeout(
+    proxyPath,
+    { method: 'POST', body: formData, credentials: 'same-origin' },
+    timeoutMs,
+    'OSS PostObject 代理上传'
+  )
+}
+
+async function putDirect(putUrl, file, contentType, timeoutMs = DEFAULT_TIMEOUT_MS) {
+  return fetchWithTimeout(
+    putUrl,
+    {
+      method: 'PUT',
+      body: file,
+      headers: contentType ? { 'Content-Type': contentType } : undefined,
+      mode: 'cors',
+      credentials: 'omit'
+    },
+    timeoutMs,
+    'OSS PUT 直传'
+  )
 }
 
 async function putViaProxy(putUrl, file, contentType, account, timeoutMs = DEFAULT_TIMEOUT_MS) {
@@ -70,12 +128,14 @@ async function putViaProxy(putUrl, file, contentType, account, timeoutMs = DEFAU
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 /**
- * Create a per-batch uploader that prefers direct presigned PUT to Alibaba Cloud OSS
- * and automatically falls back to the same-origin `/oss-upload` proxy if CORS or direct
+ * Create a per-batch uploader that prefers single-signature Alibaba Cloud OSS `PostObject`
+ * direct upload (falling back to presigned PUT only when no `postPolicy` was issued),
+ * and automatically switches to the same-origin `/oss-upload/` proxy if CORS or direct
  * network access is unavailable.
  */
-export function createOssBatchUploader({ account, onFallback } = {}) {
+export function createOssBatchUploader({ account, postPolicy = null, onFallback } = {}) {
   const initialMode = resolveOssUploadMode()
+  const usePostObject = Boolean(postPolicy && postPolicy.policy && postPolicy.signature)
   let useProxy = initialMode === 'proxy'
   let fallbackNotified = false
 
@@ -87,21 +147,30 @@ export function createOssBatchUploader({ account, onFallback } = {}) {
     }
   }
 
-  const uploadObject = async ({ putUrl, file, contentType }) => {
+  const sendDirect = ({ objectKey, fileName, putUrl, file, contentType }) => {
+    if (usePostObject) return postDirect(postPolicy, objectKey, file, fileName)
+    return putDirect(putUrl, file, contentType)
+  }
+
+  const sendProxy = ({ objectKey, fileName, putUrl, file, contentType }) => {
+    if (usePostObject) return postViaProxy(postPolicy, objectKey, file, fileName)
+    return putViaProxy(putUrl, file, contentType, account)
+  }
+
+  const uploadObject = async (target) => {
     if (!useProxy) {
       try {
-        await putDirect(putUrl, file, contentType)
-        return { mode: 'direct' }
+        await sendDirect(target)
+        return { mode: 'direct', protocol: usePostObject ? 'post_policy' : 'presigned_put' }
       } catch (err) {
-        // Network/CORS/unreachable OSS or 403 CORS denial -> immediately fall back to /oss-upload proxy
         if (err?.networkOrCors || err?.status === 403) {
-          switchToProxy(err?.message || '直连不可用或未配置 CORS')
+          switchToProxy(err?.message || '直连不可用或未开放 CORS')
         } else if (err?.retryable) {
           for (const delay of RETRY_DELAYS_MS) {
             await wait(delay)
             try {
-              await putDirect(putUrl, file, contentType)
-              return { mode: 'direct' }
+              await sendDirect(target)
+              return { mode: 'direct', protocol: usePostObject ? 'post_policy' : 'presigned_put' }
             } catch (retryErr) {
               if (retryErr?.networkOrCors || retryErr?.status === 403) {
                 switchToProxy(retryErr?.message || '直连重试失败')
@@ -121,11 +190,11 @@ export function createOssBatchUploader({ account, onFallback } = {}) {
     let lastError = null
     for (let attempt = 0; attempt <= RETRY_DELAYS_MS.length; attempt++) {
       try {
-        await putViaProxy(putUrl, file, contentType, account)
-        return { mode: 'proxy' }
+        await sendProxy(target)
+        return { mode: 'proxy', protocol: usePostObject ? 'post_policy' : 'presigned_put' }
       } catch (err) {
         lastError = err
-        const status = err?.response?.status
+        const status = err?.response?.status || err?.status
         const retryable = !status || status >= 500 || status === 408 || status === 429
         if (!retryable || attempt === RETRY_DELAYS_MS.length) break
         await wait(RETRY_DELAYS_MS[attempt])
@@ -136,6 +205,7 @@ export function createOssBatchUploader({ account, onFallback } = {}) {
 
   return {
     initialMode,
+    protocol: usePostObject ? 'post_policy' : 'presigned_put',
     get currentMode() {
       return useProxy ? 'proxy' : 'direct'
     },
