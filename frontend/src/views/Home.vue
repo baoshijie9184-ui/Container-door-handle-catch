@@ -109,7 +109,7 @@
               <span class="hl-trend">累计</span>
             </span>
             <strong class="hl-value">{{ formatNumber(companyDetections) }}</strong>
-            <span class="hl-label">企业累计完成检测任务（含部分失败）</span>
+            <span class="hl-label">企业累计检测任务</span>
           </button>
           <router-link class="highlight-card hl-success" title="打开设备列表核对登记状态" to="/devices">
             <div class="hl-header">
@@ -268,7 +268,7 @@
             </div>
             <div class="qs-content">
               <div class="qs-value">{{ formatNumber(totalDetections) }}</div>
-              <div class="qs-label">{{ isSupervisor ? '企业已完成任务' : '我可查看的已完成任务' }}（含部分失败）</div>
+              <div class="qs-label">{{ isSupervisor ? '企业累计检测任务' : '我可查看的已完成任务' }}</div>
             </div>
           </router-link>
           <router-link class="quick-stat-item" to="/devices">
@@ -306,7 +306,7 @@
           <div class="panel-header">
             <div>
               <h3 class="app-panel-title">模型使用量</h3>
-              <p class="app-panel-subtitle">企业累计 · 已完成及部分失败的检测任务</p>
+              <p class="app-panel-subtitle">企业累计检测任务分布</p>
             </div>
           </div>
         </template>
@@ -933,13 +933,15 @@ async function updateDetectionDistributionChart() {
     charts.detectionDistribution.setOption({
       ...chartMotionOptions(),
       color: [CHART_COLORS.steel, CHART_COLORS.amber, CHART_COLORS.violet, CHART_COLORS.red, CHART_COLORS.purple, CHART_COLORS.cyan],
-      tooltip: { trigger: 'item', backgroundColor: '#fff', borderColor: '#e2e8f0', textStyle: { color: '#0f172a' } },
-      legend: { bottom: 0, textStyle: { color: '#475569', fontSize: 12 } },
+      tooltip: { trigger: 'item', backgroundColor: '#fff', borderColor: '#e2e8f0', textStyle: { color: '#0f172a' }, formatter: '{b}：{c}（{d}%）' },
+      legend: { bottom: 2, itemGap: 12, textStyle: { color: '#475569', fontSize: 12 } },
       series: [{
-        type: 'pie', radius: ['50%', '74%'], center: ['50%', '44%'],
-        label: { formatter: '{b}\n{d}%', fontSize: 12, color: '#475569' },
-        itemStyle: { borderRadius: 12, borderColor: '#fff', borderWidth: 3 },
-        emphasis: { scaleSize: 8, label: { fontSize: 14, fontWeight: 'bold' } },
+        type: 'pie', radius: ['44%', '66%'], center: ['50%', '46%'],
+        avoidLabelOverlap: true,
+        label: { formatter: '{b} {d}%', fontSize: 12, color: '#475569' },
+        labelLine: { length: 10, length2: 10 },
+        itemStyle: { borderRadius: 10, borderColor: '#fff', borderWidth: 3 },
+        emphasis: { scaleSize: 8, label: { fontSize: 13, fontWeight: 'bold' } },
         data: [
           { name: '正常', value: resultMap.正常 },
           { name: '弯曲', value: resultMap.弯曲 },
@@ -965,22 +967,29 @@ function updateDeviceStatusChart() {
     charts.deviceStatus.setOption(buildEmptyOption('暂无已登记的设备状态'), true)
     return
   }
+  const deviceItems = [
+    { name: '使用中', value: deviceStatus.inUse },
+    { name: '未使用', value: deviceStatus.unused },
+    { name: '维护中', value: deviceStatus.maintenance },
+    { name: '离线', value: deviceStatus.offline }
+  ]
+  const deviceValueMap = Object.fromEntries(deviceItems.map(i => [i.name, i.value]))
   charts.deviceStatus.setOption({
     ...chartMotionOptions(),
-    color: [CHART_COLORS.blue, CHART_COLORS.slate, CHART_COLORS.amber, CHART_COLORS.pale],
-    tooltip: { trigger: 'item', backgroundColor: '#fff', borderColor: '#e2e8f0', textStyle: { color: '#0f172a' } },
-    legend: { bottom: 0, textStyle: { color: '#475569', fontSize: 12 } },
+    color: [CHART_COLORS.blue, CHART_COLORS.pale, CHART_COLORS.amber, CHART_COLORS.slate],
+    tooltip: { trigger: 'item', backgroundColor: '#fff', borderColor: '#e2e8f0', textStyle: { color: '#0f172a' }, formatter: '{b}：{c} 台（{d}%）' },
+    legend: {
+      bottom: 2, itemGap: 14, icon: 'circle', itemWidth: 9, itemHeight: 9,
+      textStyle: { color: '#475569', fontSize: 12 },
+      formatter: name => `${name} ${deviceValueMap[name] ?? 0}台`
+    },
     series: [{
-      type: 'pie', radius: ['44%', '70%'], center: ['50%', '44%'],
-      label: { formatter: '{b}\n{c} 台', fontSize: 12, color: '#475569' },
-      itemStyle: { borderRadius: 12, borderColor: '#fff', borderWidth: 3 },
-      emphasis: { scaleSize: 8 },
-      data: [
-        { name: '使用中', value: deviceStatus.inUse },
-        { name: '离线', value: deviceStatus.offline },
-        { name: '维护中', value: deviceStatus.maintenance },
-        { name: '未使用', value: deviceStatus.unused }
-      ]
+      type: 'pie', radius: ['48%', '72%'], center: ['50%', '41%'],
+      label: { show: false },
+      labelLine: { show: false },
+      itemStyle: { borderRadius: 10, borderColor: '#fff', borderWidth: 3 },
+      emphasis: { scaleSize: 6 },
+      data: deviceItems
     }]
   })
 }
@@ -997,21 +1006,29 @@ function updateEmployeeStatusChart() {
     charts.employeeStatus.setOption(buildEmptyOption('暂无已登记的人员状态'), true)
     return
   }
+  const empItems = [
+    { name: '在岗', value: employeeStatus.active },
+    { name: '休假', value: employeeStatus.vacation },
+    { name: '离职', value: employeeStatus.resigned }
+  ]
+  const empTotal = empItems.reduce((s, i) => s + (i.value || 0), 0) || 1
+  const empMap = Object.fromEntries(empItems.map(i => [i.name, `${i.value}人 (${((i.value / empTotal) * 100).toFixed(1)}%)`]))
   charts.employeeStatus.setOption({
     ...chartMotionOptions(),
     color: [CHART_COLORS.steel, CHART_COLORS.amber, CHART_COLORS.slate],
-    tooltip: { trigger: 'item', backgroundColor: '#fff', borderColor: '#e2e8f0', textStyle: { color: '#0f172a' } },
-    legend: { bottom: 0, textStyle: { color: '#475569', fontSize: 12 } },
+    tooltip: { trigger: 'item', backgroundColor: '#fff', borderColor: '#e2e8f0', textStyle: { color: '#0f172a' }, formatter: '{b}：{c} 人（{d}%）' },
+    legend: {
+      bottom: 2, itemGap: 12, icon: 'circle', itemWidth: 9, itemHeight: 9,
+      textStyle: { color: '#475569', fontSize: 12 },
+      formatter: name => `${name} ${empMap[name] || ''}`
+    },
     series: [{
-      type: 'pie', radius: ['44%', '70%'], center: ['50%', '44%'],
-      label: { formatter: '{b}\n{d}%', fontSize: 12, color: '#475569' },
-      itemStyle: { borderRadius: 12, borderColor: '#fff', borderWidth: 3 },
-      emphasis: { scaleSize: 8 },
-      data: [
-        { name: '在岗', value: employeeStatus.active },
-        { name: '休假', value: employeeStatus.vacation },
-        { name: '离职', value: employeeStatus.resigned }
-      ]
+      type: 'pie', radius: ['48%', '72%'], center: ['50%', '41%'],
+      label: { show: false },
+      labelLine: { show: false },
+      itemStyle: { borderRadius: 10, borderColor: '#fff', borderWidth: 3 },
+      emphasis: { scaleSize: 6 },
+      data: empItems
     }]
   })
 }
@@ -1045,7 +1062,7 @@ async function updateRegionChart() {
         axisPointer: { type: 'shadow' }
       },
       legend: { top: 0, textStyle: { color: '#475569', fontSize: 12 }, itemGap: 16 },
-      grid: { left: 20, right: 18, bottom: 20, top: 40, containLabel: true },
+      grid: { left: 20, right: 28, bottom: 26, top: 44, containLabel: true },
       xAxis: {
         type: 'category', data: regions,
         axisLine: { lineStyle: { color: '#e2e8f0' } },
@@ -1430,7 +1447,7 @@ button.highlight-card { text-align:left; font:inherit; color:inherit; cursor:poi
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
   gap: 16px;
-  align-items: start;
+  align-items: stretch;
 }
 
 .chart-card-full   { grid-column: span 12; }
@@ -1439,11 +1456,30 @@ button.highlight-card { text-align:left; font:inherit; color:inherit; cursor:poi
 .chart-card-half   { grid-column: span 6; }
 .chart-card-third  { grid-column: span 4; }
 
+.content-grid > .el-card {
+  display: flex;
+  flex-direction: column;
+}
+.content-grid > .el-card :deep(.el-card__body) {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+}
+.content-grid > .el-card :deep(.chart-data-details) {
+  margin-top: auto;
+}
+
 .panel-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+}
+.panel-header :deep(.el-radio-group) {
+  flex-shrink: 0;
+  flex-wrap: nowrap;
+  white-space: nowrap;
 }
 
 .chart {
@@ -1544,8 +1580,8 @@ button.highlight-card { text-align:left; font:inherit; color:inherit; cursor:poi
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 16px;
-  padding: 16px;
+  gap: 12px;
+  padding: 14px 16px;
   border-radius: 14px;
   background: var(--app-surface-muted);
   border: 1px solid transparent;
@@ -1594,33 +1630,37 @@ button.highlight-card { text-align:left; font:inherit; color:inherit; cursor:poi
 
 .summary-name {
   font-weight: 700;
-  font-size: 18px;
+  font-size: 16px;
   color: var(--app-text);
+  white-space: nowrap;
 }
 
 .summary-meta {
   margin-top: 3px;
   color: var(--app-text-secondary);
-  font-size: 16.5px;
+  font-size: 13.5px;
+  line-height: 1.45;
 }
 
 .summary-meta-second {
   margin-top: 2px;
   color: var(--app-text-muted);
-  font-size: 15.5px;
+  font-size: 13px;
 }
 
 .sm-value-block {
   text-align: right;
   flex-shrink: 0;
-  min-width: 84px;
+  min-width: 72px;
 }
 
 .summary-value {
-  font-size: 26px;
+  font-size: 23px;
   font-weight: 800;
   color: var(--app-text);
-  line-height: 1.1;
+  line-height: 1.15;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 .summary-value small {
   font-size: 15.5px;

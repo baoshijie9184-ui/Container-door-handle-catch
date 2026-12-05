@@ -10,7 +10,7 @@
     </div>
     <ol class="usage-rows" :aria-label="selected.label + '从高到低'">
       <li v-for="row in rows" :key="row.modelId" class="usage-row">
-        <span class="usage-model-name">{{ row.modelName }}</span>
+        <span class="usage-model-name" :title="row.modelName">{{ row.modelName }}</span>
         <span class="usage-track" aria-hidden="true">
           <span v-if="maximum > 0 && row.value !== null" class="usage-bar" :style="{width: `${100 * row.value / maximum}%`}" />
         </span>
@@ -73,12 +73,12 @@ const total = computed(() => rows.value.some(row => row.value === null) ? null :
 .usage-switch button[aria-pressed='true'] { background:var(--app-surface); color:var(--app-primary-deep); box-shadow:var(--app-shadow-sm); font-weight:600; }
 .usage-switch button:focus-visible { outline:2px solid var(--app-primary); outline-offset:2px; }
 .usage-rows { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 32px; margin:0; padding:0; list-style:none; }
-.usage-row { display:grid; grid-template-columns:minmax(150px,36%) minmax(0,1fr) minmax(100px,auto); align-items:center; gap:14px; min-height:50px; padding:8px 0; border-bottom:1px solid var(--app-border); }
-.usage-model-name { color:var(--app-text); font-weight:600; font-size:18px; overflow-wrap:anywhere; }
+.usage-row { display:grid; grid-template-columns:minmax(150px,42%) minmax(0,1fr) minmax(88px,auto); align-items:center; gap:14px; min-height:46px; padding:8px 0; border-bottom:1px solid var(--app-border); }
+.usage-model-name { color:var(--app-text); font-weight:600; font-size:15.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .usage-track { height:10px; border-radius:6px; background:var(--app-surface-muted); overflow:hidden; }
 .usage-bar { display:block; height:100%; border-radius:6px; background:var(--app-primary); }
 .usage-row:not(:first-child) .usage-bar { opacity:.75; }
-.usage-value { text-align:right; color:var(--app-text); font-size:18px; font-weight:650; font-variant-numeric:tabular-nums; }
+.usage-value { text-align:right; color:var(--app-text); font-size:16px; font-weight:650; font-variant-numeric:tabular-nums; white-space:nowrap; }
 .usage-value small { margin-left:3px; color:var(--app-text-secondary); font-size:15.5px; font-weight:400; }
 .usage-rates { border-top:1px solid var(--app-border); margin-top:14px; padding-top:10px; }
 .usage-rates summary { width:fit-content; color:var(--app-primary); cursor:pointer; font-size:16.5px; }
