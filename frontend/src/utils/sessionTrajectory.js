@@ -21,25 +21,189 @@ function toolOutcome(tool, status) {
   return toolStatus(status)
 }
 
+function summarizeCompactedHeader(preview) {
+  if (!preview) return '已压缩早期会话上下文检查点'
+  const idx = preview.indexOf('<compacted-summary>')
+  const body = idx >= 0 ? preview.slice(idx + '<compacted-summary>'.length).replace(/<\/compacted-summary>/g, '').trim() : preview
+  return lines(body.replace(/^#+\s*/gm, '').replace(/\n+/g, ' '))
+}
+
+function extractRunMetrics(state, requestIndex) {
+  if (!state || state.denied) return null
+  const completions = (state.modelCompletions || []).filter(e => e?.type === 'MODEL_COMPLETED')
+  const attempts = (state.models || []).filter(e => e?.type === 'MODEL_ATTEMPT_COMPLETED')
+  const startedEvents = (state.modelCompletions || []).filter(e => e?.type === 'MODEL_STARTED')
+  let inputTokens = 0, outputTokens = 0, durationMs = 0, firstContentMs = null
+  const thinkingParts = []
+  for (const e of completions) {
+    const p = e.payload || e
+    if (typeof p.inputTokens === 'number') inputTokens += p.inputTokens
+    if (typeof p.outputTokens === 'number') outputTokens += p.outputTokens
+    if (typeof p.durationMs === 'number') durationMs += p.durationMs
+    if (typeof p.thinkingSummary === 'string' && p.thinkingSummary.trim()) thinkingParts.push(p.thinkingSummary.trim())
+  }
+  let modelId = ''
+  for (const a of attempts) {
+    const p = a.payload || a
+    if (typeof p.firstContentMs === 'number' && (firstContentMs === null || p.firstContentMs < firstContentMs)) {
+      firstContentMs = p.firstContentMs
+    }
+    if (!durationMs && typeof p.durationMs === 'number') durationMs += p.durationMs
+    if (typeof p.modelId === 'string' && p.modelId) modelId = p.modelId
+  }
+  const startedAt = startedEvents[0]?.occurredAt || state.startedAt || ''
+  const totalTokens = inputTokens + outputTokens
+  const generationMs = durationMs > 0 && firstContentMs !== null ? Math.max(0, durationMs - firstContentMs) : durationMs
+  const throughput = outputTokens > 0 && generationMs > 0 ? Number((outputTokens / (generationMs / 1000)).toFixed(1)) : null
+  return {
+    requestIndex,
+    modelId,
+    inputTokens,
+    outputTokens,
+    totalTokens,
+    durationMs: durationMs || undefined,
+    firstContentMs,
+    generationMs: generationMs || undefined,
+    throughput,
+    thinkingSummary: thinkingParts.join('\n\n'),
+    startedAt,
+    phase: state.phase,
+  }
+}
+
+function contextRows(state, runId, turn) {
+  const rows = []
+  const events = Array.isArray(state?.contextEvents) ? state.contextEvents : []
+  for (const event of events) {
+    const p = event?.payload || event
+    const seq = Number.isSafeInteger(event?.sequence) ? event.sequence : Number.MAX_SAFE_INTEGER
+    if (event?.type === 'SKILL_COMMAND_LOADED') {
+      const skillId = typeof p.skillId === 'string' ? p.skillId : 'skill'
+      const skillName = typeof p.skillName === 'string' && p.skillName ? p.skillName : skillId
+      const preview = typeof p.skillPreview === 'string' && p.skillPreview
+        ? p.skillPreview
+        : `<skill_content name="${skillId}">\n已加载技能 ${skillName}${p.version ? ' · v' + p.version : ''}\n</skill_content>`
+      rows.push({
+        key: runId + ':skill:' + seq,
+        type: 'context',
+        contextKind: 'skill',
+        lane: 'context',
+        turn,
+        seq,
+        sourceLabel: typeof p.sourceLabel === 'string' && p.sourceLabel ? p.sourceLabel : 'Skill:' + skillId,
+        skillId,
+        skillName,
+        skillVersion: p.version,
+        skillSha256: p.sha256,
+        preview,
+        text: lines(preview.replace(/\n+/g, ' ')),
+        status: 'returned',
+        durationMs: 0,
+        at: event?.occurredAt || state?.startedAt || '',
+        rawPayload: p,
+        runId,
+      })
+    } else if (event?.type === 'CONTEXT_COMPLETED') {
+      const preview = typeof p.summaryPreview === 'string' && p.summaryPreview
+        ? p.summaryPreview
+        : `已压缩早期上下文（${p.beforeMessages ?? '—'} 条消息，${p.beforeChars ?? '—'} → ${p.afterChars ?? '—'} 字符）`
+      const sourceLabel = typeof p.sourceLabel === 'string' && p.sourceLabel ? p.sourceLabel : 'Compact-checkpoint'
+      rows.push({
+        key: runId + ':compacted:' + seq,
+        type: 'compacted',
+        contextKind: 'compaction',
+        lane: 'context',
+        betweenTurns: true,
+        turn,
+        seq: seq - 0.5,
+        sourceLabel,
+        preview,
+        text: summarizeCompactedHeader(preview),
+        status: 'returned',
+        durationMs: typeof p.durationMs === 'number' ? p.durationMs : 0,
+        beforeMessages: p.beforeMessages,
+        afterMessages: p.afterMessages,
+        beforeChars: p.beforeChars,
+        afterChars: p.afterChars,
+        at: event?.occurredAt || state?.startedAt || '',
+        rawPayload: p,
+        runId,
+      })
+      rows.push({
+        key: runId + ':ctx:' + seq,
+        type: 'context',
+        contextKind: 'compaction',
+        lane: 'context',
+        turn,
+        seq,
+        sourceLabel,
+        preview,
+        text: lines(preview.replace(/\n+/g, ' ')),
+        status: 'returned',
+        durationMs: typeof p.durationMs === 'number' ? p.durationMs : 0,
+        beforeMessages: p.beforeMessages,
+        afterMessages: p.afterMessages,
+        beforeChars: p.beforeChars,
+        afterChars: p.afterChars,
+        at: event?.occurredAt || state?.startedAt || '',
+        rawPayload: p,
+        runId,
+      })
+    }
+  }
+  return rows
+}
+
 function runRows(state, runId, turn, liveEvents = []) {
   if (!state || state.denied) return []
   const main = state.mainAgent || ''
-  const rows = []
+  const rows = [...contextRows(state, runId, turn)]
   for (const route of modelRouteRows(state.models || [], state.phase)) {
-    rows.push({ key: runId + ':m:' + route.key, type: route.compaction ? 'context' : 'model', lane: route.compaction ? 'context' : 'model', turn,
-      seq: route.seq ?? Number.MAX_SAFE_INTEGER, agent: route.agent, sub: !!(main && route.agent && route.agent !== main),
-      text: (route.agent ? route.agent + ' · ' : '') + route.text, status: route.status, durationMs: route.durationMs })
+    if (route.compaction && rows.some(r => r.contextKind === 'compaction')) continue
+    rows.push({
+      key: runId + ':m:' + route.key,
+      type: route.compaction ? 'context' : 'model',
+      contextKind: route.compaction ? 'compaction' : undefined,
+      lane: route.compaction ? 'context' : 'model',
+      turn,
+      seq: route.seq ?? Number.MAX_SAFE_INTEGER,
+      agent: route.agent,
+      sub: !!(main && route.agent && route.agent !== main),
+      sourceLabel: route.compaction ? 'Compact-checkpoint' : route.agent || 'model',
+      text: (route.agent ? route.agent + ' · ' : '') + route.text,
+      preview: route.text,
+      status: route.status,
+      durationMs: route.durationMs,
+      at: state.startedAt || '',
+      runId,
+    })
   }
   for (const tool of toolRows([...(state.events || []), ...liveEvents])) {
     const status = !['calling', 'awaiting-result'].includes(tool.status) || state.phase === 'RUNNING' ? tool.status : 'unconfirmed'
-    const callArgs = tool.args || (tool.agent ? '{agent: ' + tool.agent + '}' : '{}')
+    const callArgs = tool.args || (tool.agent ? '{"agent":"' + tool.agent + '"}' : '{}')
     const outcomeText = toolOutcome(tool, status)
     const outcomeError = status === 'failed' || status === 'cancelled'
-    rows.push({ key: runId + ':t:' + tool.id, type: 'tool', lane: 'tool', turn, seq: tool.seq ?? Number.MAX_SAFE_INTEGER,
-      agent: tool.agent, sub: !!(main && tool.agent && tool.agent !== main), mono: true,
-      toolName: tool.name, callArgs, callArgsShort: shorten(callArgs, 72), outcomeText, outcomeError,
+    rows.push({
+      key: runId + ':t:' + tool.id,
+      type: 'tool',
+      lane: 'tool',
+      turn,
+      seq: tool.seq ?? Number.MAX_SAFE_INTEGER,
+      agent: tool.agent,
+      sub: !!(main && tool.agent && tool.agent !== main),
+      mono: true,
+      toolName: tool.name,
+      callArgs,
+      callArgsShort: shorten(callArgs, 72),
+      outcomeText,
+      outcomeError,
       text: tool.name + ' ' + callArgs + ' → ' + outcomeText,
-      status, durationMs: tool.durationMs, callId: tool.id })
+      status,
+      durationMs: tool.durationMs,
+      at: tool.at || state.startedAt || '',
+      callId: tool.id,
+      runId,
+    })
   }
   return rows.sort((a, b) => a.seq - b.seq)
 }
@@ -47,28 +211,72 @@ function runRows(state, runId, turn, liveEvents = []) {
 export function buildTrajectory(messages = [], runs = {}) {
   const rows = []
   let turn = 0
+  let requestCounter = 0
   for (const [index, message] of (Array.isArray(messages) ? messages : []).entries()) {
     const key = message?.id ?? 'i' + index
     if (message?.role === 'user') {
       turn += 1
-      rows.push({ key: 'u:' + key, type: 'user', lane: 'input', turn, text: messageText(message) || '（空消息）', at: message.createdAt })
+      rows.push({
+        key: 'u:' + key,
+        type: 'user',
+        lane: 'input',
+        turn,
+        text: messageText(message) || '（空消息）',
+        at: message.createdAt,
+      })
       continue
     }
     if (message?.role !== 'assistant') continue
     const runId = messageRunId(message)
-    if (runId) rows.push(...runRows(runs[runId], runId, turn, message.executionEvents || []))
+    if (runId) {
+      rows.push(...runRows(runs[runId], runId, turn, message.executionEvents || []))
+    }
     const text = messageText(message)
-    rows.push({ key: 'a:' + key, type: 'assistant', lane: 'model', turn, text: text || '（仅工具调用）', muted: !text, at: message.createdAt, streaming: !!message.streaming })
+    requestCounter += 1
+    const metrics = runId ? extractRunMetrics(runs[runId], requestCounter) : null
+    rows.push({
+      key: 'a:' + key,
+      type: 'assistant',
+      lane: 'model',
+      turn,
+      text: text || '（仅工具调用）',
+      muted: !text,
+      at: metrics?.startedAt || message.createdAt,
+      streaming: !!message.streaming,
+      status: message.streaming ? 'calling' : (metrics?.phase === 'ERROR' ? 'failed' : 'returned'),
+      durationMs: metrics?.durationMs,
+      runId,
+      metrics,
+    })
+  }
+  // Assign 1-based step numbers per turn for the inspector header ("第 X 轮 · 第 Y 步").
+  const stepByTurn = new Map()
+  for (const row of rows) {
+    if (row.betweenTurns) {
+      row.step = 1
+      continue
+    }
+    const next = (stepByTurn.get(row.turn) || 0) + 1
+    stepByTurn.set(row.turn, next)
+    row.step = next
   }
   return rows
 }
 
-export const trajectoryTypeLabel = { user: '用户', assistant: '助手', model: '模型', tool: '工具', context: '上下文' }
+export const trajectoryTypeLabel = {
+  user: '用户',
+  assistant: '助手',
+  model: '模型',
+  tool: '工具',
+  context: '上下文',
+  compacted: '已压缩',
+}
+
 export const trajectoryDuration = row => toolTime(row.durationMs)
 
 export function filterTrajectory(rows, { calls = true, subCalls = true, keyword = '' } = {}) {
   const needle = keyword.trim().toLowerCase()
-  return rows.filter(row => (calls || !['tool', 'model', 'context'].includes(row.type))
+  return rows.filter(row => (calls || !['tool', 'model', 'context', 'compacted'].includes(row.type))
     && (subCalls || !row.sub)
     && (!needle || row.text.toLowerCase().includes(needle) || (trajectoryTypeLabel[row.type] || '').includes(needle)))
 }

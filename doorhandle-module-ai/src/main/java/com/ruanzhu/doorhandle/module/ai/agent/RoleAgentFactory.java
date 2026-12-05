@@ -66,6 +66,37 @@ public class RoleAgentFactory {
         properties.getContextCompaction().validate();
     }
     public com.ruanzhu.doorhandle.module.ai.command.AgentSlashCommands slashCommands(){return commands;}
+    public Map<String, Map<String, Object>> toolSchemas(AgentActor actor) {
+        var result = new java.util.LinkedHashMap<String, Map<String, Object>>();
+        for (var definition : definitions(actor)) {
+            String delegateName = "delegate_" + definition.id().replace('-', '_');
+            result.put(delegateName, Map.of(
+                    "name", delegateName,
+                    "description", RoleAgentCatalog.delegationDescription(definition),
+                    "parameters", Map.of("type", "object",
+                            "properties", Map.of("question", Map.of("type", "string", "maxLength", 4000, "description", "委派给专业助手的具体问题")),
+                            "required", List.of("question"), "additionalProperties", false)));
+            try {
+                var tk = toolkits.create(actor, definition, null, null);
+                for (var schema : tk.getToolSchemas()) {
+                    var entry = new java.util.LinkedHashMap<String, Object>();
+                    entry.put("name", schema.getName());
+                    entry.put("description", schema.getDescription() == null ? "" : schema.getDescription());
+                    entry.put("parameters", schema.getParameters() == null ? Map.of("type", "object", "properties", Map.of()) : schema.getParameters());
+                    result.put(schema.getName(), entry);
+                }
+            } catch (RuntimeException ignored) {}
+        }
+        if (evolution != null) {
+            result.putIfAbsent(com.ruanzhu.doorhandle.module.ai.evolution.SkillEvolutionService.LOAD, Map.of(
+                    "name", com.ruanzhu.doorhandle.module.ai.evolution.SkillEvolutionService.LOAD,
+                    "description", "加载当前角色已授权的业务技能指令内容，用于指导后续分析与工具调用。",
+                    "parameters", Map.of("type", "object",
+                            "properties", Map.of("skillId", Map.of("type", "string", "description", "技能编号或名称")),
+                            "required", List.of("skillId"))));
+        }
+        return result;
+    }
     public String resolveMainId(AgentActor actor, String requested) {
         String expected = RoleAgentCatalog.mainId(actor);
         if (requested == null || requested.isBlank() || requested.equals(properties.getAgentId())) return expected;

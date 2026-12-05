@@ -9,10 +9,13 @@ import java.util.*;
 
 /** 只解析本轮用户输入；目录和错误不交给模型猜测或执行。 */
 public final class AgentSlashCommands {
-    public record Plan(String reply,SkillDtos.LoadedSkill skill,String question) {}
+    public record Plan(String reply,SkillDtos.LoadedSkill skill,String question,boolean compact) {
+        public Plan(String reply,SkillDtos.LoadedSkill skill,String question){this(reply,skill,question,false);}
+    }
     private final SkillEvolutionService evolution;
     public AgentSlashCommands(SkillEvolutionService evolution){this.evolution=evolution;}
     public Map<String,Object> catalog(AgentActor actor){return Map.of("commands",List.of(
+            Map.of("value","/compact","description","压缩当前会话上下文，生成检查点摘要"),
             Map.of("value","/help","description","查看命令帮助"),
             Map.of("value","/skills","description","列出当前角色可用技能"),
             Map.of("value","/skills manage","description","查看技能管理入口"),
@@ -21,8 +24,9 @@ public final class AgentSlashCommands {
     public Plan prepare(AgentActor actor,String input,AgentJournal.Run audit){
         if(input==null||!input.stripLeading().startsWith("/"))return null;
         String text=input.strip();String[] parts=text.split("\\s+",3);String command=parts[0];
-        audit.event("COMMAND_RECEIVED",Map.of("command",Set.of("/help","/skills","/skill").contains(command)?command.substring(1):"skill-alias","policyVersion","skill-command-v1"));
+        audit.event("COMMAND_RECEIVED",Map.of("command",Set.of("/help","/skills","/skill","/compact").contains(command)?command.substring(1):"skill-alias","policyVersion","skill-command-v1"));
         try{
+            if("/compact".equals(command))return new Plan(null,null,parts.length>1?text.substring(command.length()).strip():"",true);
             if("/help".equals(command))return reply(help());
             if("/skills".equals(command)){
                 if(parts.length==1||parts.length==2&&"list".equals(parts[1]))return reply(list(actor));
@@ -39,7 +43,20 @@ public final class AgentSlashCommands {
             if("/skill".equals(command)){if(parts.length<2)return reply("请填写技能名，例如 /skill task-progress 查询任务进度\n用 /skills 查看可用技能。");selector=parts[1];question=parts.length==3?parts[2]:"";}
             else {selector=command.substring(1);question=text.substring(command.length()).strip();}
             var selected=skill(actor,selector,true,audit);
-            audit.event("SKILL_COMMAND_LOADED",Map.of("skillId",selected.metadata().skillId(),"version",selected.metadata().version(),"sha256",selected.sha256(),"policyVersion","skill-command-v1"));
+            var skillPayload=new LinkedHashMap<String,Object>();
+            skillPayload.put("skillId",selected.metadata().skillId());
+            skillPayload.put("version",selected.metadata().version());
+            skillPayload.put("sha256",selected.sha256());
+            skillPayload.put("policyVersion","skill-command-v1");
+            String safeName=com.ruanzhu.doorhandle.module.ai.journal.ToolSummaryRedactor.redactText(selected.metadata().name());
+            if(!safeName.isEmpty())skillPayload.put("skillName",safeName.length()>120?safeName.substring(0,120):safeName);
+            skillPayload.put("sourceLabel","Skill:"+selected.metadata().skillId());
+            String preview=com.ruanzhu.doorhandle.module.ai.journal.ToolSummaryRedactor.summarizePreview(
+                    "<skill_content name=\""+selected.metadata().skillId()+"\">\n"
+                            +(selected.metadata().description()!=null&&!selected.metadata().description().isBlank()?selected.metadata().description()+"\n\n":"")
+                            +selected.instructions()+"\n</skill_content>",2000);
+            if(!preview.isEmpty())skillPayload.put("skillPreview",preview);
+            audit.event("SKILL_COMMAND_LOADED",skillPayload);
             if(question.isBlank())return reply("已加载 "+selected.metadata().name()+" · v"+selected.metadata().version()+"\n"+selected.instructions()+"\n\n需要结合业务问题使用时：/skill "+selected.metadata().skillId()+" 你的问题");
             return new Plan(null,selected,question);
         }catch(ResponseStatusException error){audit.event("COMMAND_REJECTED",Map.of("status",error.getStatusCode().value(),"policyVersion","skill-command-v1"));return reply(error.getReason()==null?"技能命令暂不可用 请刷新 /skills":error.getReason());}

@@ -7,6 +7,8 @@ const states={TOOL_STARTED:'calling',TOOL_COMPLETED:'returned',TOOL_ERROR:'faile
 const terminal=new Set(['COMPLETED','ERROR','CANCELLED','INTERRUPTED','finished','error','cancelled','IDLE']);
 const modelEvents = new Set(['MODEL_ATTEMPT_STARTED', 'MODEL_ATTEMPT_COMPLETED', 'MODEL_ATTEMPT_ERROR',
   'MODEL_ATTEMPT_CANCELLED', 'MODEL_CANDIDATE_SKIPPED'])
+const modelLifecycleEvents = new Set(['MODEL_STARTED', 'MODEL_COMPLETED', 'MODEL_ERROR', 'MODEL_CANCELLED'])
+const contextJournalEvents = new Set(['CONTEXT_STARTED', 'CONTEXT_COMPLETED', 'CONTEXT_FAILED', 'SKILL_COMMAND_LOADED'])
 const modelStatuses = { CANCELLED:'已取消', SKIPPED:'冷却中，已跳过', PENDING:'等待响应', INCOMPLETE:'未记录结果' }
 const knownFailures = new Set(['QUOTA', 'AUTH', 'TIMEOUT', 'CAPACITY', 'EMPTY_RESPONSE', 'TRANSIENT', 'OTHER', 'CIRCUIT_OPEN'])
 
@@ -100,10 +102,12 @@ export class ToolExecutionReader {
     this.active = active
     this.events = []
     this.models = []
+    this.modelCompletions = []
+    this.contextEvents = []
     this.cursor = 0
     this.truncated = false
     this.refreshAfterRead = false
-    this.state = { events:[], models:[], phase:active ? 'RUNNING' : 'finished', known:false, complete:false, error:'', denied:false }
+    this.state = { events:[], models:[], modelCompletions:[], contextEvents:[], phase:active ? 'RUNNING' : 'finished', known:false, complete:false, error:'', denied:false }
     if (active) this.read()
     return this.state
   }
@@ -133,21 +137,27 @@ export class ToolExecutionReader {
           throw Error('执行事件不连续')
         this.events = this.events.concat(fresh.filter(event => Object.hasOwn(states, event.type)))
         this.models = this.models.concat(normalizeTraceEvents(fresh.filter(event => modelEvents.has(event.type))))
+        this.modelCompletions = this.modelCompletions.concat(fresh.filter(event => modelLifecycleEvents.has(event.type)))
+        this.contextEvents = this.contextEvents.concat(fresh.filter(event => contextJournalEvents.has(event.type)))
         this.truncated ||= this.events.length > 800 || this.models.length > 800
         this.events = this.events.slice(-800)
         this.models = this.models.slice(-800)
+        this.modelCompletions = this.modelCompletions.slice(-400)
+        this.contextEvents = this.contextEvents.slice(-200)
         this.cursor = fresh.at(-1).sequence
       }
-      this.publish({events:this.events,models:this.models,phase:run.status,startedAt:typeof run.startedAt==='string'?run.startedAt:'',mainAgent:typeof run.mainAgent==='string'&&valid(run.mainAgent)?run.mainAgent:'',endedAt:typeof run.endedAt==='string'?run.endedAt:'',known:true,complete:this.cursor>=run.lastSequence,truncated:this.truncated||new Set(this.events.map(event=>(event.payload||event).callId)).size>200,error:'',denied:false});
+      this.publish({events:this.events,models:this.models,modelCompletions:this.modelCompletions,contextEvents:this.contextEvents,phase:run.status,startedAt:typeof run.startedAt==='string'?run.startedAt:'',mainAgent:typeof run.mainAgent==='string'&&valid(run.mainAgent)?run.mainAgent:'',endedAt:typeof run.endedAt==='string'?run.endedAt:'',known:true,complete:this.cursor>=run.lastSequence,truncated:this.truncated||new Set(this.events.map(event=>(event.payload||event).callId)).size>200,error:'',denied:false});
     } catch (error) {
       if (version !== this.version || error.name === 'AbortError') return
       if (error.denied) {
         this.events = []
         this.models = []
+        this.modelCompletions = []
+        this.contextEvents = []
         this.cursor = 0
         this.truncated = false
       }
-      this.publish({ events:this.events, models:this.models, denied:!!error.denied, complete:false,
+      this.publish({ events:this.events, models:this.models, modelCompletions:this.modelCompletions, contextEvents:this.contextEvents, denied:!!error.denied, complete:false,
         known:!error.denied && this.state.known, truncated:!error.denied && this.state.truncated,
         error:error.denied ? '当前账号无权读取此执行，已清除记录' : '执行记录未更新，请重新读取' })
     } finally {

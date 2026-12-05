@@ -56,7 +56,16 @@ public final class AgentContextCompaction implements MiddlewareBase {
             }
             var candidate=new Compacted(messages,cutoff,operation.summary.get());
             beforeApply.accept(candidate);
-            operation.record("CONTEXT_COMPLETED",Map.of("result","APPLIED","afterMessages",messages.size(),"afterChars",characters(messages)));
+            var completed=new LinkedHashMap<String,Object>();
+            completed.put("result","APPLIED");
+            completed.put("afterMessages",messages.size());
+            completed.put("afterChars",characters(messages));
+            completed.put("sourceLabel","Compact-checkpoint");
+            String preview=com.ruanzhu.doorhandle.module.ai.journal.ToolSummaryRedactor.summarizePreview(
+                    "This is an automatically generated checkpoint condensing an earlier span of the conversation to free up context. Treat the captured context as established background and build on it without restating it.\n\n<compacted-summary>\n"
+                            + candidate.summary() + "\n</compacted-summary>", 2000);
+            if(!preview.isEmpty())completed.put("summaryPreview",preview);
+            operation.record("CONTEXT_COMPLETED",completed);
             return Optional.of(candidate);
         });
     }

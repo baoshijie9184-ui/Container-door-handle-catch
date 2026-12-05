@@ -15,6 +15,7 @@ public final class ToolSummaryRedactor {
     public static final int MAX_ARGS_CHARS = 240;
     public static final int MAX_RESULT_CHARS = 280;
     public static final int MAX_SUMMARY_CHARS = 300;
+    public static final int MAX_PREVIEW_CHARS = 2200;
     private static final int MAX_ARG_VALUE_CHARS = 120;
     private static final int MAX_NODE_STRING_CHARS = 96;
     private static final int MAX_RAW_SLICE = 16384;
@@ -97,6 +98,46 @@ public final class ToolSummaryRedactor {
         text = KV_SECRET.matcher(text).replaceAll("$1[已脱敏]");
         text = EMAIL.matcher(text).replaceAll("[已脱敏]");
         return text;
+    }
+
+    public static String summarizePreview(String raw, int maxChars) {
+        if (raw == null || raw.isBlank()) return "";
+        int cap = Math.min(Math.max(1, maxChars), MAX_PREVIEW_CHARS);
+        String slice = raw.length() > MAX_RAW_SLICE ? raw.substring(0, MAX_RAW_SLICE) : raw;
+        var clean = new StringBuilder(slice.length());
+        for (int i = 0; i < slice.length(); i++) {
+            char ch = slice.charAt(i);
+            if (ch == '\r') continue;
+            if (ch == '\n' || ch == '\t' || !Character.isISOControl(ch)) {
+                clean.append(ch == '\t' ? ' ' : ch);
+            }
+        }
+        String text = clean.toString().trim();
+        if (text.isEmpty()) return "";
+        text = URL_QUERY.matcher(text).replaceAll("$1?[已脱敏]");
+        text = BEARER.matcher(text).replaceAll("Bearer [已脱敏]");
+        text = SK_TOKEN.matcher(text).replaceAll("[已脱敏]");
+        text = AQ_TOKEN.matcher(text).replaceAll("[已脱敏]");
+        text = JDBC_URI.matcher(text).replaceAll("jdbc:[已脱敏]");
+        text = KV_SECRET.matcher(text).replaceAll("$1[已脱敏]");
+        text = EMAIL.matcher(text).replaceAll("[已脱敏]");
+        String out = truncateRaw(text, cap);
+        return isSafePreview(out) ? out : "[内容已脱敏]";
+    }
+
+    public static boolean isSafePreview(String value) {
+        if (value == null || value.isEmpty() || value.length() > MAX_PREVIEW_CHARS) return false;
+        for (int i = 0; i < value.length(); i++) {
+            char ch = value.charAt(i);
+            if (ch != '\n' && Character.isISOControl(ch)) return false;
+        }
+        return !BEARER.matcher(value).find()
+                && !SK_TOKEN.matcher(value).find()
+                && !AQ_TOKEN.matcher(value).find()
+                && !JDBC_URI.matcher(value).find()
+                && !URL_QUERY.matcher(value).find()
+                && !KV_SECRET.matcher(value).find()
+                && !EMAIL.matcher(value).find();
     }
 
     public static boolean isSafeSummary(String value) {

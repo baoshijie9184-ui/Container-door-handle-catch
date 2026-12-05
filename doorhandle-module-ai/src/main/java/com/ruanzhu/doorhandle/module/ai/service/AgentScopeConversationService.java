@@ -60,10 +60,18 @@ public class AgentScopeConversationService implements AgentConversationApi {
                 if (type.startsWith("MODEL_") && payload.get("modelRequestId") instanceof String) {
                     var receipt = new java.util.LinkedHashMap<String,Object>();
                     for (String key : java.util.List.of("modelRequestId","parentCallId","modelId","provider","model","attempt","durationMs",
-                            "firstContentMs","nextModelId","failureReason","httpStatus","inputTokens","outputTokens","elapsedMs")) {
+                            "firstContentMs","nextModelId","failureReason","httpStatus","inputTokens","outputTokens","elapsedMs","thinkingSummary")) {
                         if (payload.get(key) != null) receipt.put(key,payload.get(key));
                     }
                     events.accept(new Event(type,java.util.Objects.toString(payload.get("agent"),"agent"),null,null,0,null,receipt));
+                }
+                if (java.util.Set.of("CONTEXT_STARTED","CONTEXT_COMPLETED","CONTEXT_FAILED","SKILL_COMMAND_LOADED").contains(type)) {
+                    var receipt = new java.util.LinkedHashMap<String,Object>();
+                    for (String key : java.util.List.of("purpose","result","beforeMessages","afterMessages","beforeChars","afterChars","durationMs",
+                            "sourceLabel","summaryPreview","skillId","skillName","skillPreview","version","sha256")) {
+                        if (payload.get(key) != null) receipt.put(key,payload.get(key));
+                    }
+                    events.accept(new Event(type,java.util.Objects.toString(payload.get("agent"),"context"),null,null,0,null,receipt));
                 }
                 if(java.util.Set.of("TOOL_STARTED","TOOL_COMPLETED","TOOL_ERROR","TOOL_CANCELLED").contains(type)) {
                     long elapsed=payload.get("elapsedMs") instanceof Number number?number.longValue():0;
@@ -109,6 +117,74 @@ public class AgentScopeConversationService implements AgentConversationApi {
         this.factory = factory; this.registry = registry; this.properties = properties; this.journal = journal; this.research=research;
         this.controls=controls;
     }
+    private static String executeManualCompact(String agent, List<Message> history, String focus, AgentJournal.Run audit) {
+        long began = System.nanoTime();
+        var prior = history.size() > 1 ? history.subList(0, history.size() - 1) : List.<Message>of();
+        int beforeMessages = prior.size();
+        int beforeChars = prior.stream().mapToInt(m -> m.content() == null ? 0 : m.content().length()).sum();
+        var startFields = new java.util.LinkedHashMap<String, Object>();
+        startFields.put("agent", agent);
+        startFields.put("purpose", "CONTEXT_COMPACTION");
+        startFields.put("policyVersion", "context-summary-v1");
+        startFields.put("beforeMessages", beforeMessages);
+        startFields.put("beforeChars", beforeChars);
+        audit.event("CONTEXT_STARTED", startFields);
+
+        var summary = new StringBuilder();
+        summary.append("This is an automatically generated checkpoint condensing an earlier span of the conversation to free up context. ")
+               .append("Treat the captured context as established background and build on it without restating it. ")
+               .append("Continue the task directly from the messages that follow, without acknowledging this checkpoint.\n\n")
+               .append("<compacted-summary>\n## Primary Request and Intent\n");
+        if (focus != null && !focus.isBlank()) {
+            summary.append("- Focus: ").append(ToolSummaryRedactor.redactText(focus)).append("\n");
+        }
+        int userTurns = 0;
+        var facts = new ArrayList<String>();
+        for (var m : prior) {
+            String snippet = ToolSummaryRedactor.redactText(m.content());
+            if (snippet.isEmpty()) continue;
+            if (snippet.length() > 160) snippet = snippet.substring(0, 159) + "…";
+            if ("user".equals(m.role())) {
+                userTurns++;
+                if (userTurns <= 6) summary.append("- User #").append(userTurns).append(": ").append(snippet).append("\n");
+            } else if (facts.size() < 6) {
+                facts.add(snippet);
+            }
+        }
+        if (userTurns == 0) {
+            summary.append("- Initial session checkpoint (no earlier turns to condense).\n");
+        }
+        if (!facts.isEmpty()) {
+            summary.append("\n## Key Outcomes & Facts\n");
+            for (String fact : facts) summary.append("- ").append(fact).append("\n");
+        }
+        summary.append("</compacted-summary>");
+
+        String preview = ToolSummaryRedactor.summarizePreview(summary.toString(), 2000);
+        int afterChars = preview.length();
+        long durationMs = Math.max(0L, (System.nanoTime() - began) / 1_000_000L);
+
+        var doneFields = new java.util.LinkedHashMap<String, Object>();
+        doneFields.put("agent", agent);
+        doneFields.put("purpose", "CONTEXT_COMPACTION");
+        doneFields.put("policyVersion", "context-summary-v1");
+        doneFields.put("result", "APPLIED");
+        doneFields.put("sourceLabel", "Compact-checkpoint");
+        doneFields.put("beforeMessages", beforeMessages);
+        doneFields.put("afterMessages", 1);
+        doneFields.put("beforeChars", beforeChars);
+        doneFields.put("afterChars", afterChars);
+        doneFields.put("durationMs", durationMs);
+        if (!preview.isEmpty()) doneFields.put("summaryPreview", preview);
+        audit.event("CONTEXT_COMPLETED", doneFields);
+
+        if (beforeMessages == 0) {
+            return "已创建初始上下文检查点（Compact-checkpoint）。当前暂无更早历史消息需要压缩，后续对话可直接基于检查点继续。";
+        }
+        return "已压缩当前会话上下文：覆盖 " + beforeMessages + " 条历史消息（" + beforeChars + " 字符 → " + afterChars
+                + " 字符），已生成 Compact-checkpoint 检查点。可在「轨迹」视图查看已压缩上下文详情。";
+    }
+
     @Override public Status status() { return new Status("AgentScope", (factory.confirmationEnabled()||factory.retryEnabled())?"CONFIRMABLE":factory.reportDraftsEnabled()||factory.evolutionEnabled()?"DRAFTS":"READ_ONLY", properties.getModel(), journal.enabled(),factory.reportsEnabled(),factory.reportDraftsEnabled()); }
     @Override public int maxRunSeconds(){return controls==null?180:controls.maxRunSeconds();}
     @Override public void checkRequest(AgentActor actor, String entryPoint, String requestId) { journal.checkRequest(actor, entryPoint, requestId); }
@@ -170,7 +246,9 @@ public class AgentScopeConversationService implements AgentConversationApi {
             var command = restriction == null && last.stripLeading().startsWith("/")
                     && !(work != null && com.ruanzhu.doorhandle.module.ai.workbench.AgentWorkbenchService.requestsPlan(last))
                     ? factory.slashCommands().prepare(actor,last,audit) : null;
-            String serverReply = restriction != null ? restriction.refusal() : command == null ? null : command.reply();
+            String serverReply = restriction != null ? restriction.refusal()
+                    : command != null && command.compact() ? executeManualCompact(main, history, command.question(), audit)
+                    : command == null ? null : command.reply();
             if(serverReply!=null){
                 consumer.accept(new Event("RUN_STARTED",main,null,null,0));
                 if (restriction != null) audit.event("AUTHORIZATION_DENIED", java.util.Map.of(

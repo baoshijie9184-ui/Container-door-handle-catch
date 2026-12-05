@@ -1,5 +1,5 @@
 import React,{forwardRef,useEffect,useId,useImperativeHandle,useRef,useState} from 'react';
-import {Lock,Square,ArrowUp,WifiOff,TriangleAlert} from 'lucide-react';
+import {Lock,Square,ArrowUp,WifiOff,TriangleAlert,Minimize2} from 'lucide-react';
 import {APPROVAL_MODES,approvalModeDetails,ComposerResources,modelLabel,selectedModelMissing} from '../../frontend/src/utils/composerResources.js';
 import {composerDefaultModel,composerModelTitle} from '../../frontend/src/utils/composerPresentation';
 import {canGuide} from '../../frontend/src/utils/conversationControl.js';
@@ -38,6 +38,7 @@ export const ComposerToolbar=forwardRef(function Toolbar({sessionId,base,locked,
         {APPROVAL_MODES.map(option=><option key={option.value} value={option.value}>{option.label}</option>)}
       </select>
      </div>}
+    {sessionId&&<button type="button" className="composer-compact-btn" disabled={disabled||blocksSend||runLocked} title="压缩当前会话上下文，生成检查点摘要 (/compact)" onClick={()=>onSend('/compact')}><Minimize2 size={14} aria-hidden="true"/><span>压缩上下文</span></button>}
    </div>
    {state.busy&&<span className="composer-upload-status" role="status">处理中</span>}
    {streaming||run?.local&&run.runId&&!draft.trim()?<button type="button" className="gpt-stop" aria-label="停止任务" title="停止当前任务" onClick={onStop}><Square size={14} fill="currentColor" aria-hidden="true"/></button>:<button type="button" className="gpt-send" aria-label="发送消息" title="发送消息" disabled={disabled||blocksSend||!draft.trim()} onClick={()=>onSend(draft)}><ArrowUp size={18} aria-hidden="true"/></button>}
