@@ -875,13 +875,21 @@ function renderDetectionTrend() {
     charts.detectionTrend.setOption(buildEmptyOption('所选时段没有已完成或部分失败的检测任务'), true)
     return
   }
+  const formatAxisK = v => v >= 10000 ? `${(v / 10000).toFixed(v % 10000 === 0 ? 0 : 1)}万` : v >= 1000 ? `${(v / 1000).toFixed(v % 1000 === 0 ? 0 : 1)}k` : String(v)
   charts.detectionTrend.setOption({
     ...chartMotionOptions(),
     color: targetView ? [CHART_COLORS.steel, CHART_COLORS.amber, CHART_COLORS.violet, CHART_COLORS.red, CHART_COLORS.purple, CHART_COLORS.cyan] : [CHART_COLORS.blue],
     title: available ? undefined : { text: targetView ? '所选时段无完整分类记录' : '所选时段没有已完成任务记录',
       left: 'center', top: 'middle', textStyle: { color: '#475569', fontSize: 14, fontWeight: 500 } },
     tooltip: {
-      trigger: 'axis', renderMode: 'richText',
+      trigger: 'axis',
+      backgroundColor: '#fff',
+      borderColor: '#e2e8f0',
+      borderWidth: 1,
+      textStyle: { color: '#0f172a', fontSize: 12.5 },
+      extraCssText: 'box-shadow:0 8px 24px rgba(15,23,42,0.10);border-radius:10px;padding:10px 12px;',
+      axisPointer: { type: 'shadow', shadowStyle: { color: 'rgba(37,99,235,0.06)' } },
+      renderMode: 'richText',
       formatter: params => {
         const row = rows[params[0]?.dataIndex]
         if (!row) return ''
@@ -890,26 +898,35 @@ function renderDetectionTrend() {
         return [row.period, row.coverage, ...coverage, ...lines].join('\n')
       }
     },
-    legend: { show: targetView, top: 0, textStyle: { color: '#475569', fontSize: 12 }, itemGap: 14 },
-    grid: { left: 12, right: 15, bottom: 14, top: targetView ? 50 : 30, containLabel: true },
+    legend: { show: targetView, top: 0, icon: 'roundRect', itemWidth: 10, itemHeight: 10, textStyle: { color: '#475569', fontSize: 12 }, itemGap: 14 },
+    grid: { left: 12, right: 16, bottom: 14, top: targetView ? 48 : 34, containLabel: true },
     xAxis: {
       type: 'category', data: rows.map(row => row.period),
-      axisLine: { lineStyle: { color: '#cbd5e1' } },
+      axisLine: { lineStyle: { color: '#e2e8f0' } },
+      axisTick: { show: false },
       axisLabel: {
-        color: '#475569', fontSize: 12, hideOverlap: true,
+        color: '#64748b', fontSize: 11.5, hideOverlap: true, margin: 10,
         interval: detectionTimeRange.value === 'month' ? 0 : 'auto',
         formatter: (label, index) => detectionTimeRange.value === 'month' && index > 0 && !label.endsWith('-01')
           ? `${Number(label.slice(5))}月` : label
       }
     },
     yAxis: {
-      type: 'value', name: targetView ? '目标数（个）' : '图片数（张）', minInterval: 1,
-      splitLine: { lineStyle: { color: '#e8edf4' } },
-      axisLabel: { color: '#475569', fontSize: 12 }
+      type: 'value', name: targetView ? '目标数' : '图片数', nameTextStyle: { color: '#94a3b8', fontSize: 11.5, padding: [0, 0, 0, 6] }, minInterval: 1,
+      splitLine: { lineStyle: { color: '#eef2f6', type: 'dashed' } },
+      axisLabel: { color: '#64748b', fontSize: 11.5, formatter: formatAxisK }
     },
     series: metrics.map(([key, label]) => ({
-      name: label, type: 'bar', stack: targetView ? 'result' : undefined, barMaxWidth: 30,
-      itemStyle: targetView ? undefined : { borderRadius: [4, 4, 0, 0] }, data: rows.map(row => row[key])
+      name: label, type: 'bar', stack: targetView ? 'result' : undefined, barMaxWidth: 28,
+      itemStyle: targetView ? { borderRadius: [2, 2, 0, 0] } : {
+        borderRadius: [6, 6, 0, 0],
+        color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+          { offset: 0, color: '#2563eb' },
+          { offset: 1, color: '#60a5fa' }
+        ])
+      },
+      emphasis: { itemStyle: { shadowBlur: 10, shadowColor: 'rgba(37,99,235,0.22)' } },
+      data: rows.map(row => row[key])
     }))
   }, true)
 }
@@ -933,18 +950,26 @@ async function updateDetectionDistributionChart() {
     chartReadouts.distribution={rows:Object.entries(resultMap).map(([label,count])=>({label,count})),loaded:true}
     if (Object.values(resultMap).every(v => v === 0)) { charts.detectionDistribution.setOption(buildEmptyOption('暂无分布数据')); return }
 
+    const totalTargets = Object.values(resultMap).reduce((s, v) => s + (v || 0), 0) || 1
+    const normalRate = ((resultMap.正常 / totalTargets) * 100).toFixed(1) + '%'
     charts.detectionDistribution.setOption({
       ...chartMotionOptions(),
       color: [CHART_COLORS.steel, CHART_COLORS.amber, CHART_COLORS.violet, CHART_COLORS.red, CHART_COLORS.purple, CHART_COLORS.cyan],
-      tooltip: { trigger: 'item', backgroundColor: '#fff', borderColor: '#e2e8f0', textStyle: { color: '#0f172a' }, formatter: '{b}：{c}（{d}%）' },
-      legend: { bottom: 2, itemGap: 12, textStyle: { color: '#475569', fontSize: 12 } },
+      title: {
+        text: normalRate, subtext: '正常占比', left: 'center', top: '37%',
+        textStyle: { fontSize: 20, fontWeight: 700, color: '#0f172a' },
+        subtextStyle: { fontSize: 11.5, color: '#64748b' },
+        itemGap: 4
+      },
+      tooltip: { trigger: 'item', backgroundColor: '#fff', borderColor: '#e2e8f0', textStyle: { color: '#0f172a', fontSize: 12.5 }, extraCssText: 'box-shadow:0 8px 24px rgba(15,23,42,0.10);border-radius:10px;padding:8px 12px;', formatter: '{b}：{c}（{d}%）' },
+      legend: { bottom: 2, itemGap: 12, icon: 'circle', itemWidth: 9, itemHeight: 9, textStyle: { color: '#475569', fontSize: 12 } },
       series: [{
-        type: 'pie', radius: ['40%', '60%'], center: ['50%', '45%'],
+        type: 'pie', radius: ['44%', '64%'], center: ['50%', '45%'],
         avoidLabelOverlap: true,
         label: { formatter: '{b}\n{d}%', fontSize: 11.5, color: '#475569' },
         labelLine: { length: 8, length2: 8 },
         itemStyle: { borderRadius: 10, borderColor: '#fff', borderWidth: 3 },
-        emphasis: { scaleSize: 8, label: { fontSize: 13, fontWeight: 'bold' } },
+        emphasis: { scaleSize: 8, label: { fontSize: 12.5, fontWeight: 'bold' } },
         data: [
           { name: '正常', value: resultMap.正常 },
           { name: '弯曲', value: resultMap.弯曲 },
@@ -977,17 +1002,24 @@ function updateDeviceStatusChart() {
     { name: '离线', value: deviceStatus.offline }
   ]
   const deviceValueMap = Object.fromEntries(deviceItems.map(i => [i.name, i.value]))
+  const deviceTotal = deviceItems.reduce((s, i) => s + (i.value || 0), 0)
   charts.deviceStatus.setOption({
     ...chartMotionOptions(),
     color: [CHART_COLORS.blue, CHART_COLORS.pale, CHART_COLORS.amber, CHART_COLORS.slate],
-    tooltip: { trigger: 'item', backgroundColor: '#fff', borderColor: '#e2e8f0', textStyle: { color: '#0f172a' }, formatter: '{b}：{c} 台（{d}%）' },
+    title: {
+      text: `${deviceTotal}`, subtext: '登记设备(台)', left: 'center', top: '33%',
+      textStyle: { fontSize: 22, fontWeight: 700, color: '#0f172a' },
+      subtextStyle: { fontSize: 11.5, color: '#64748b' },
+      itemGap: 4
+    },
+    tooltip: { trigger: 'item', backgroundColor: '#fff', borderColor: '#e2e8f0', textStyle: { color: '#0f172a', fontSize: 12.5 }, extraCssText: 'box-shadow:0 8px 24px rgba(15,23,42,0.10);border-radius:10px;padding:8px 12px;', formatter: '{b}：{c} 台（{d}%）' },
     legend: {
       bottom: 2, itemGap: 14, icon: 'circle', itemWidth: 9, itemHeight: 9,
       textStyle: { color: '#475569', fontSize: 12 },
       formatter: name => `${name} ${deviceValueMap[name] ?? 0}台`
     },
     series: [{
-      type: 'pie', radius: ['48%', '72%'], center: ['50%', '41%'],
+      type: 'pie', radius: ['50%', '72%'], center: ['50%', '41%'],
       label: { show: false },
       labelLine: { show: false },
       itemStyle: { borderRadius: 10, borderColor: '#fff', borderWidth: 3 },
@@ -1019,14 +1051,20 @@ function updateEmployeeStatusChart() {
   charts.employeeStatus.setOption({
     ...chartMotionOptions(),
     color: [CHART_COLORS.steel, CHART_COLORS.amber, CHART_COLORS.slate],
-    tooltip: { trigger: 'item', backgroundColor: '#fff', borderColor: '#e2e8f0', textStyle: { color: '#0f172a' }, formatter: '{b}：{c} 人（{d}%）' },
+    title: {
+      text: `${empTotal}`, subtext: '登记人员(人)', left: 'center', top: '33%',
+      textStyle: { fontSize: 22, fontWeight: 700, color: '#0f172a' },
+      subtextStyle: { fontSize: 11.5, color: '#64748b' },
+      itemGap: 4
+    },
+    tooltip: { trigger: 'item', backgroundColor: '#fff', borderColor: '#e2e8f0', textStyle: { color: '#0f172a', fontSize: 12.5 }, extraCssText: 'box-shadow:0 8px 24px rgba(15,23,42,0.10);border-radius:10px;padding:8px 12px;', formatter: '{b}：{c} 人（{d}%）' },
     legend: {
       bottom: 2, itemGap: 12, icon: 'circle', itemWidth: 9, itemHeight: 9,
       textStyle: { color: '#475569', fontSize: 12 },
       formatter: name => `${name} ${empMap[name] || ''}`
     },
     series: [{
-      type: 'pie', radius: ['48%', '72%'], center: ['50%', '41%'],
+      type: 'pie', radius: ['50%', '72%'], center: ['50%', '41%'],
       label: { show: false },
       labelLine: { show: false },
       itemStyle: { borderRadius: 10, borderColor: '#fff', borderWidth: 3 },
@@ -1054,6 +1092,7 @@ async function updateRegionChart() {
     chartReadouts.region={rows:data.map((item,index)=>({label:item.region,images:imageCounts[index],tasks:taskCounts[index]})),loaded:true,unassignedImages,unassignedTasks}
     if (!data.length) { charts.region.setOption(buildEmptyOption(unassignedTasks ? '暂无可确认城市的采集记录' : '暂无城市数据')); return }
 
+    const formatCityAxis = v => v >= 10000 ? `${(v / 10000).toFixed(v % 10000 === 0 ? 0 : 1)}万` : v >= 1000 ? `${(v / 1000).toFixed(0)}k` : String(v)
     charts.region.setOption({
       ...chartMotionOptions(),
       color: [CHART_COLORS.cyan, CHART_COLORS.blue],
@@ -1061,42 +1100,45 @@ async function updateRegionChart() {
         trigger: 'axis',
         backgroundColor: '#fff',
         borderColor: '#e2e8f0',
-        textStyle: { color: '#0f172a', fontSize: 13 },
-        axisPointer: { type: 'shadow' }
+        borderWidth: 1,
+        textStyle: { color: '#0f172a', fontSize: 12.5 },
+        extraCssText: 'box-shadow:0 8px 24px rgba(15,23,42,0.10);border-radius:10px;padding:10px 12px;',
+        axisPointer: { type: 'shadow', shadowStyle: { color: 'rgba(8,145,178,0.06)' } }
       },
-      legend: { top: 0, textStyle: { color: '#475569', fontSize: 12 }, itemGap: 16 },
-      grid: { left: 20, right: 28, bottom: 26, top: 44, containLabel: true },
+      legend: { top: 0, icon: 'roundRect', itemWidth: 10, itemHeight: 10, textStyle: { color: '#475569', fontSize: 12 }, itemGap: 16 },
+      grid: { left: 16, right: 24, bottom: 26, top: 42, containLabel: true },
       xAxis: {
         type: 'category', data: regions,
         axisLine: { lineStyle: { color: '#e2e8f0' } },
-        axisLabel: { color: '#475569', fontSize: 12, rotate: regions.length > 6 ? 30 : 0 }
+        axisTick: { show: false },
+        axisLabel: { color: '#64748b', fontSize: 11.5, interval: 0, rotate: regions.length > 6 ? 28 : 0 }
       },
       yAxis: [
         {
-          type: 'value', name: '图片数',
-          splitLine: { lineStyle: { color: '#f1f5f9' } },
-          axisLabel: { color: '#475569', fontSize: 12 }
+          type: 'value', name: '图片数', nameTextStyle: { color: '#94a3b8', fontSize: 11.5 },
+          splitLine: { lineStyle: { color: '#eef2f6', type: 'dashed' } },
+          axisLabel: { color: '#64748b', fontSize: 11.5, formatter: formatCityAxis }
         },
         {
-          type: 'value', name: '任务数',
+          type: 'value', name: '任务数', nameTextStyle: { color: '#94a3b8', fontSize: 11.5 },
           splitLine: { show: false },
-          axisLabel: { color: '#475569', fontSize: 12 }
+          axisLabel: { color: '#64748b', fontSize: 11.5 }
         }
       ],
       series: [
         {
-          name: '采集图片数', type: 'bar', barMaxWidth: 32,
+          name: '采集图片数', type: 'bar', barMaxWidth: 26,
           itemStyle: { borderRadius: [6, 6, 0, 0], color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-            { offset: 0, color: CHART_COLORS.cyan },
-            { offset: 1, color: 'rgba(8,145,178,0.4)' }
+            { offset: 0, color: '#0891b2' },
+            { offset: 1, color: '#67e8f9' }
           ])},
           data: imageCounts
         },
         {
           name: '采集任务数', type: 'line', yAxisIndex: 1,
-          smooth: true, symbolSize: 6, symbol: 'circle',
-          lineStyle: { width: 2, color: CHART_COLORS.blue },
-          itemStyle: { color: CHART_COLORS.blue },
+          smooth: true, symbolSize: 7, symbol: 'circle',
+          lineStyle: { width: 2.5, color: CHART_COLORS.blue },
+          itemStyle: { color: CHART_COLORS.blue, borderColor: '#fff', borderWidth: 2 },
           data: taskCounts
         }
       ]

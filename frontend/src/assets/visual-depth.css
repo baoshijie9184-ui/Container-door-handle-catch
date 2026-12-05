@@ -117,9 +117,30 @@ input, textarea { caret-color: var(--app-primary); }
 #app .stats-bar-label { color: var(--app-text-secondary); }
 
 /* ── Tables ── */
-#app .layout-content .el-table { --el-table-header-bg-color: var(--table-head); --el-table-row-hover-bg-color: #f3f7ff; --el-table-border-color: #e9edf3; }
-#app .layout-content .el-table th.el-table__cell { color: #4a5468; background: var(--table-head); border-bottom: 1px solid var(--surface-line); }
-#app .layout-content .el-table__inner-wrapper::before { background-color: #e9edf3; }
+#app .layout-content .el-table {
+  --el-table-header-bg-color: #f8fafc;
+  --el-table-row-hover-bg-color: #f0f7ff;
+  --el-table-border-color: #eef2f6;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  overflow: hidden;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+#app .layout-content .el-table th.el-table__cell {
+  color: #475569;
+  background: #f8fafc;
+  font-size: 13px;
+  font-weight: 600;
+  padding-block: 10px;
+  border-bottom: 1px solid #e2e8f0;
+}
+#app .layout-content .el-table td.el-table__cell {
+  padding-block: 10px;
+  font-size: 14px;
+  color: #1e293b;
+}
+#app .layout-content .el-table__inner-wrapper::before { background-color: transparent; }
 #app .layout-content .el-table .el-table__row--striped td.el-table__cell { background: #fafbfd; }
 
 /* ── Controls ── */
