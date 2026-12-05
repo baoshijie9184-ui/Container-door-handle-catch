@@ -5,7 +5,10 @@ const retry=()=>({actionId:'action-1',version:1,status:'PENDING',operation:'RETR
 test('a known retry DTO permits absent legacy flow and binds any completion receipt to its exact task',async()=>{
  const {validAgentAction:valid}=await mod;const value=retry();assert.equal(valid(value),true);
  value.status='SUCCEEDED';value.execution={taskId:'other',operation:'RETRY',dispatchId:'dispatch-1',status:'QUEUED'};assert.equal(valid(value),false);
- value.execution.taskId='task-1';assert.equal(valid(value),true);value.execution.status='COMPLETED';assert.equal(valid(value),false);
+ value.execution.taskId='task-1';assert.equal(valid(value),true);
+ value.execution.taskNumber='JC-R2-343';assert.equal(valid(value),true);
+ value.execution.taskNumber='../bad';assert.equal(valid(value),false);
+ value.execution.taskNumber=null;value.execution.status='COMPLETED';assert.equal(valid(value),false);
 });
 test('missing payload, unknown operation/status, invalid IDs and stale DTO shapes fail closed',async()=>{
  const {validAgentAction:valid}=await mod;

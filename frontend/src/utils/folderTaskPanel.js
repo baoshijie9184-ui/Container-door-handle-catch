@@ -36,3 +36,12 @@ export function isFolderDetectionSession({ messages = [], items = [], files = []
 
   return false
 }
+
+export function hasWorkbenchAttention({ items = [], attentionPhase = '', pendingToolReview = '' } = {}) {
+  if (['WAITING_PLAN', 'WAITING_INPUT', 'AWAITING_RECOVERY'].includes(attentionPhase)) return true
+  if (pendingToolReview) return true
+  return Array.isArray(items) && items.some(row => row && (
+    row.status === 'NEEDS_REVIEW' ||
+    (row.status === 'PENDING' && ['PLAN', 'QUESTION'].includes(row.kind))
+  ))
+}

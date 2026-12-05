@@ -41,5 +41,5 @@ export function validAgentAction(value){
  }
  if(value.operation!=='RETRY_DETECTION')return false
  const p=value.retry
- return !!p&&token(p.taskId)&&/^[a-f0-9]{64}$/.test(p.resourceVersion)&&typeof p.status==='string'&&(p.flowStatus==null||typeof p.flowStatus==='string')&&typeof p.impact==='string'&&Number.isSafeInteger(p.imageCount)&&p.imageCount>0&&(!value.execution||value.execution.operation==='RETRY'&&value.execution.taskId===p.taskId&&token(value.execution.dispatchId)&&value.execution.status==='QUEUED')
+ return !!p&&token(p.taskId)&&/^[a-f0-9]{64}$/.test(p.resourceVersion)&&typeof p.status==='string'&&(p.flowStatus==null||typeof p.flowStatus==='string')&&typeof p.impact==='string'&&Number.isSafeInteger(p.imageCount)&&p.imageCount>0&&(!value.execution||value.execution.operation==='RETRY'&&value.execution.taskId===p.taskId&&token(value.execution.dispatchId)&&value.execution.status==='QUEUED'&&(value.execution.taskNumber==null||token(value.execution.taskNumber)))
 }

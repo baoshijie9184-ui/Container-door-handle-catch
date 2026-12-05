@@ -30,10 +30,11 @@ public class DetectionExecutionApiImpl implements DetectionExecutionApi {
     private final BusinessUserDirectory users;
     private final OperationsAuditApi audit;
     private final DetectionExecutionPersistence persistence;
+    private final JdbcTemplate jdbc;
     private final ObjectMapper json;
     public DetectionExecutionApiImpl(DetectionTaskMapper tasks,DetectionTaskService service,DetectionTaskAccessPolicy access,
                                     BusinessUserDirectory users,OperationsAuditApi audit,JdbcTemplate jdbc,ObjectMapper json) {
-        this.tasks=tasks;this.service=service;this.access=access;this.users=users;this.audit=audit;this.persistence=new DetectionExecutionPersistence(jdbc,json);this.json=json;
+        this.tasks=tasks;this.service=service;this.access=access;this.users=users;this.audit=audit;this.jdbc=jdbc;this.persistence=new DetectionExecutionPersistence(jdbc,json);this.json=json;
     }
     @PostConstruct public void verifySchema() {
         persistence.validateSchema();
@@ -77,7 +78,7 @@ public class DetectionExecutionApiImpl implements DetectionExecutionApi {
             throw new IllegalStateException("新的检测派发未核实");
         var events=persistence.dispatch(saved.getTaskId(),saved.getDispatchId(),actor.userId(),requestId);
         if(events.size()!=1)throw new IllegalStateException("检测事务消息未保存");
-        var result=new Receipt(UUID.randomUUID().toString(),"RETRY",saved.getTaskId(),saved.getDispatchId(),"QUEUED");
+        var result=new Receipt(UUID.randomUUID().toString(),"RETRY",saved.getTaskId(),saved.getDispatchId(),"QUEUED",saved.getDetectionNumber());
         persistence.saveCommand(result.commandId(),actor.userId(),requestId,result.operation(),fingerprint,proposalId,result.taskId(),result.dispatchId(),encoded(result));
         audit.append(new OperationsAuditApi.Event(actor,"ENTERPRISE","DETECTION","RETRY_ACCEPTED",result.taskId(),requestId,"APPLIED",null));
         return result;
@@ -99,6 +100,10 @@ public class DetectionExecutionApiImpl implements DetectionExecutionApi {
             if(!Objects.equals(receipt.commandId(),row.get("command_id")) || !Objects.equals(receipt.operation(),row.get("command_type"))
                     || !Objects.equals(receipt.taskId(),row.get("task_id")) || !Objects.equals(receipt.dispatchId(),row.get("dispatch_id"))
                     || !"QUEUED".equals(receipt.status()))throw new IllegalStateException();
+            if(receipt.taskNumber()==null) {
+                var numbers=jdbc.queryForList("SELECT s.scope_key FROM runtime_state s JOIN detection_task t ON t.id=s.owner_id WHERE s.namespace='BATCH_STAGE' AND s.scope_key LIKE 'JC-%' AND t.task_id=? AND JSON_UNQUOTE(JSON_EXTRACT(s.payload_json,'$.snapshot.dispatchId'))=?",String.class,receipt.taskId(),receipt.dispatchId());
+                if(!numbers.isEmpty())receipt=new Receipt(receipt.commandId(),receipt.operation(),receipt.taskId(),receipt.dispatchId(),receipt.status(),numbers.get(0));
+            }
             return Optional.of(new Stored((String)row.get("payload_sha256"),receipt));
         } catch(Exception error) { throw new IllegalStateException("已保存的检测命令回执不可核实"); }
     }

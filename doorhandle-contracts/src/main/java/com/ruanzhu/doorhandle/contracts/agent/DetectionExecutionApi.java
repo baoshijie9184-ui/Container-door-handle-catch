@@ -14,7 +14,12 @@ public interface DetectionExecutionApi {
     }
     record RetryApproval(String taskId, String resourceVersion) {}
     /** status is the acceptance-time dispatch status, not a fresh detection result. */
-    record Receipt(String commandId, String operation, String taskId, String dispatchId, String status) {}
+    record Receipt(String commandId, String operation, String taskId, String dispatchId, String status,
+                   @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL) String taskNumber) {
+        public Receipt(String commandId, String operation, String taskId, String dispatchId, String status) {
+            this(commandId, operation, taskId, dispatchId, status, null);
+        }
+    }
     RetryPreview previewRetry(AgentActor actor, String taskId);
     Receipt retry(AgentActor actor, String requestId, String proposalId, RetryApproval approval);
     /** An empty receipt is not permission to replay an uncertain external write. */

@@ -10,7 +10,7 @@ import AgentForkPanel from './AgentForkPanel';
 import AgentChildTask from './AgentChildTask';
 import AgentTaskChecklist from './AgentTaskChecklist';
 import AgentRecoveryPanel from './AgentRecoveryPanel';
-import {recoveryReviewError} from '../../frontend/src/utils/recoveryPresentation';
+import {canSelectRecoveryModel,recoveryReviewError} from '../../frontend/src/utils/recoveryPresentation';
 import {contextStatusCode} from '../../frontend/src/utils/contextPresentation';
 import WorkbenchInteraction from './WorkbenchInteraction';
 import WorkbenchInteractionRecord from './WorkbenchInteractionRecord';
@@ -49,7 +49,7 @@ export function AgentWorkbenchPanel({sessionId,base='',client,state,messages=[],
  async function run(action){if(operationBusy.current)return;const generation=client.generation,operation=++operationVersion.current;operationBusy.current=true;setBusy(true);setError('');try{const result=await action();return generation===client.generation&&operation===operationVersion.current?result:undefined}catch(cause){if(generation===client.generation&&operation===operationVersion.current){setError(cause.message||'操作结果尚未核对，请刷新任务面板')}}finally{if(operation===operationVersion.current){operationBusy.current=false;setBusy(false)}}}
  function confirmWorkbench(options){return Modal.confirm({transitionName:reducedMotion?'':'ant-zoom',maskTransitionName:reducedMotion?'':'ant-fade',...options})}
  const act=(item,action,input={})=>run(()=>client.command(item,action,input));
- const recoveryPayload=item=>recoveryInput(item.kind==='EXECUTION'?(recoveryChoicesRef.current[item.id]||'KEEP'):'KEEP',client.value);
+ const recoveryPayload=item=>recoveryInput(canSelectRecoveryModel(item,client.value)?(recoveryChoicesRef.current[item.id]||'KEEP'):'KEEP',client.value);
  function resume(item){
   if(operationBusy.current)return;
   try{

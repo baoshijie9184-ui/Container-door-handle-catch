@@ -65,7 +65,7 @@ import AgentForkPanel from './AgentForkPanel.vue'
 import AgentChildTask from './AgentChildTask.vue'
 import AgentTaskChecklist from './AgentTaskChecklist.vue'
 import AgentRecoveryPanel from './AgentRecoveryPanel.vue'
-import {recoveryReviewError} from '@/utils/recoveryPresentation'
+import {canSelectRecoveryModel,recoveryReviewError} from '@/utils/recoveryPresentation'
 import { contextStatusCode } from '@/utils/contextPresentation'
 import WorkbenchInteraction from './WorkbenchInteraction.vue'
 import WorkbenchInteractionRecord from './WorkbenchInteractionRecord.vue'
@@ -103,7 +103,7 @@ onBeforeUnmount(()=>{operationVersion++;client.close()})
 async function run(action){if(busy.value)return;const generation=client.generation,operation=++operationVersion;busy.value=true;error.value='';try{const result=await action();return generation===client.generation&&operation===operationVersion?result:undefined}catch(cause){if(generation===client.generation&&operation===operationVersion){error.value=cause.message||'操作结果尚未核对，请刷新任务面板'}}finally{if(operation===operationVersion)busy.value=false}}
 async function act(item,action,input){await run(()=>client.command(item,action,input));}
 function updateInteraction(item,value){if(busy.value)return;if(item.kind==='QUESTION'&&item.data.questionType==='MULTIPLE')selections[item.id]=value;else drafts[item.id]=value}
-function recoveryPayload(item){return recoveryInput(item.kind==='EXECUTION'?(recoveryChoices[item.id]||'KEEP'):'KEEP',state.value)}
+function recoveryPayload(item){return recoveryInput(canSelectRecoveryModel(item,state.value)?(recoveryChoices[item.id]||'KEEP'):'KEEP',state.value)}
 async function resume(item){
  if(busy.value)return
  const generation=client.generation

@@ -47,6 +47,7 @@
         <dt>检测模型</dt><dd>{{ action.retry.modelId ?? '未知' }} · 阈值 {{ action.retry.threshold ?? '未知' }}</dd>
         <dt>任务版本</dt><dd>{{ action.retry.resourceVersion }}</dd>
         <dt>重试影响</dt><dd>{{ action.retry.impact }}</dd>
+        <template v-if="action.execution?.taskNumber"><dt>新检测轮次</dt><dd><TaskNumber :resolve="false" :task-id="action.retry.taskId" :number="action.execution.taskNumber" /></dd></template>
         <template v-if="action.execution"><dt>新派发编号</dt><dd>{{ action.execution.dispatchId }}</dd></template>
       </dl>
       <AgentAssignmentReview v-else-if="action.command && action.before" :key="action.actionId+':'+action.version" :action="action" />

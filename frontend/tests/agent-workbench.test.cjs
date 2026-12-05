@@ -111,3 +111,20 @@ test('background completion notifies once after an observed transition, without 
   await client.open('two');assert.deepEqual(client.value.notifications,[])
  }finally{client.close()}
 })
+
+test('interrupted child task allows recovery model switch when parent is waiting and no sibling is running',async()=>{
+ const {canSelectRecoveryModel,recoveryPresentation,recoveryReviewError}=await importFrontendModule('src','utils','recoveryPresentation.js')
+ const parent={id:'00000000-0000-0000-0000-000000000010',kind:'EXECUTION',status:'WAITING_CHILD',revision:3,data:{logicalTaskId:'task-main'}}
+ const child={id:'00000000-0000-0000-0000-000000000011',kind:'CHILD',status:'NEEDS_REVIEW',revision:2,data:{parentId:parent.id,parentTaskId:'task-main',logicalTaskId:'task-child',modelId:'gemini:gemini-4-neon',modelConfigVersion:7}}
+ const state={loaded:true,capabilities:{recovery:true,modelConfig:true},recoveryConfigVersion:8,recoveryDefault:'dashscope:qwen3.5-flash',recoveryModels:[{id:'dashscope:qwen3.5-flash',model:'qwen3.5-flash',provider:'dashscope'}],items:[parent,child]}
+ assert.equal(canSelectRecoveryModel(child,state),true)
+ const view=recoveryPresentation(child,state,'dashscope:qwen3.5-flash')
+ assert.equal(view.canSelectModel,true)
+ assert.equal(view.canResume,true)
+ assert.equal(recoveryReviewError(child,state,'dashscope:qwen3.5-flash',{replacementModelId:'dashscope:qwen3.5-flash',replacementConfigVersion:8}),'')
+
+ const runningSibling={id:'00000000-0000-0000-0000-000000000012',kind:'CHILD',status:'RUNNING',revision:1,data:{parentId:parent.id,parentTaskId:'task-main',logicalTaskId:'task-sib'}}
+ assert.equal(canSelectRecoveryModel(child,{...state,items:[parent,child,runningSibling]}),false)
+ assert.equal(canSelectRecoveryModel({...child,data:{parentId:parent.id,logicalTaskId:'task-child'}},state),true)
+ assert.equal(canSelectRecoveryModel(child,{...state,items:[{...parent,status:'COMPLETED'},child]}),false)
+})

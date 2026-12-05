@@ -258,6 +258,42 @@ class AgentWorkbenchServiceTest {
         assertThat(service.command(alice,"s1",interrupted.id(),interrupted.revision(),"explicit-new-model","resume",Map.of("replacementModelId","","replacementConfigVersion",8))).isEqualTo(resumed);
         assertThat((List<?>)store.require(1,"s1",interrupted.id()).data().get("modelConfigurationHistory")).hasSize(1);
     }
+    @Test void interruptedBackgroundChildSurfacesRecoveryAllowsModelSwitchAndUnblocksNewTurn(){
+        var configuration=versionedModels();when(configuration.active()).thenReturn(new ModelConfigurationApi.Active(7,"gemini:gemini-4-neon","dashscope:memory"));
+        var main=scope("查询 JC-R2-343 最终结果");
+        call(main,"start_background_task","child-1",Map.of("specialist","detection-task","question","核对 JC-R2-343"));
+        var parent=store.require(1,"s1",item("EXECUTION").id());
+        var child=item("CHILD");
+        String childSdk="wb:"+child.data().get("logicalTaskId")+":"+child.id();
+        new JdbcWorkbenchStateStore(store).saveIfVersion("1",childSdk,"agent_state",
+                AgentState.builder().userId("1").sessionId(childSdk).context(List.of(new UserMessage("核对 JC-R2-343"))).build(),0);
+        // While queued, waitingPhase stays WAITING_CHILD.
+        assertThat(service.waitingPhase(alice,"s1")).isEqualTo("WAITING_CHILD");
+        assertThat(service.canDispatchInput(alice,"s1",UUID.randomUUID().toString())).isFalse();
+        // Once the child enters NEEDS_REVIEW with no running siblings, waitingPhase surfaces AWAITING_RECOVERY.
+        store.update(store.require(1,"s1",child.id()),"NEEDS_REVIEW",store.require(1,"s1",child.id()).data(),"PROVIDER_429");
+        assertThat(service.waitingPhase(alice,"s1")).isEqualTo("AWAITING_RECOVERY");
+        assertThat(service.canDispatchInput(alice,"s1",UUID.randomUUID().toString())).isTrue();
+
+        when(configuration.active()).thenReturn(new ModelConfigurationApi.Active(8,"dashscope:qwen3.5-flash","dashscope:memory"));
+        var interruptedChild=item("CHILD");
+        var resumedChild=service.command(alice,"s1",interruptedChild.id(),interruptedChild.revision(),"child-switch-model","resume",
+                Map.of("replacementModelId","dashscope:qwen3.5-flash","replacementConfigVersion",8));
+        assertThat(resumedChild.status()).isEqualTo("QUEUED");
+        assertThat(store.require(1,"s1",parent.id()).status()).isEqualTo("WAITING_CHILD");
+        assertThat(store.require(1,"s1",parent.id()).data().get("modelId")).isEqualTo("dashscope:qwen3.5-flash");
+        assertThat(((Number)store.require(1,"s1",parent.id()).data().get("modelConfigVersion")).longValue()).isEqualTo(8);
+        assertThat(store.require(1,"s1",interruptedChild.id()).data().get("modelId")).isEqualTo("dashscope:qwen3.5-flash");
+        assertThat(service.waitingPhase(alice,"s1")).isEqualTo("WAITING_CHILD");
+
+        // If the child fails again and the user submits a fresh turn instead, the superseded child is cleanly cancelled.
+        store.update(store.require(1,"s1",interruptedChild.id()),"NEEDS_REVIEW",store.require(1,"s1",interruptedChild.id()).data(),"SECOND_FAILURE");
+        assertThat(service.waitingPhase(alice,"s1")).isEqualTo("AWAITING_RECOVERY");
+        var freshTurn=service.prepare(alice,"s1","开始新的检测查询","fresh-run");
+        assertThat(store.require(1,"s1",interruptedChild.id()).status()).isEqualTo("CANCELLED");
+        assertThat(item("EXECUTION").status()).isEqualTo("RUNNING");
+        freshTurn.release();
+    }
     @Test void separateAccountsAndConversationsKeepIndependentModelChoices(){
         var bob=new AgentActor(2,"bob",AgentActor.Role.SUPERVISOR);
         when(users.current(2,"bob")).thenReturn(new BusinessUserDirectory.Identity(2,"bob",true));

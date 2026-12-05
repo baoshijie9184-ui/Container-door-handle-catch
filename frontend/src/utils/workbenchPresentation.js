@@ -116,4 +116,4 @@ export function workbenchFileSummary(files = []) {
 export function workbenchUsagePurpose(purpose) {
   return ({SESSION_TOTAL:'本会话已记录汇总',CONTEXT_COMPACTION:'上下文摘要',AGENT_REASONING:'Agent 推理'})[purpose] || purpose || '用途未记录'
 }
-export { isFolderDetectionSession } from './folderTaskPanel.js'
+export { isFolderDetectionSession, hasWorkbenchAttention } from './folderTaskPanel.js'

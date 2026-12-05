@@ -104,7 +104,11 @@ public class AgentWorkbenchService implements AgentWorkbenchApi,AutoCloseable {
             if ("READY".equals(job.status())) {
                 return WorkbenchStore.stable(actor.userId(), session, "continue:" + job.id() + ":" + job.revision()).equals(input);
             }
-            if (Set.of("RUNNING", "WAITING_PLAN", "WAITING_INPUT", "WAITING_CHILD").contains(job.status())) return false;
+            if ("WAITING_CHILD".equals(job.status())) {
+                if (!stalledOnRecoverableChildren(actor, session, job)) return false;
+            } else if (Set.of("RUNNING", "WAITING_PLAN", "WAITING_INPUT").contains(job.status())) {
+                return false;
+            }
         }
         // Native clients submit random UUIDs. An old deterministic continuation must never start a fresh turn.
         return !slot.followsLegacy() || UUID.fromString(input).version() == 4;
@@ -127,7 +131,42 @@ public class AgentWorkbenchService implements AgentWorkbenchApi,AutoCloseable {
     }
     @Override public void assertForkPoint(AgentActor actor,String session,long message){owned(actor,session);var turn=store.find(actor.userId(),session,WorkbenchStore.stable(actor.userId(),session,"turn:"+message));if(turn!=null&&!turn.status().equals("COMPLETED"))throw fail(409,"此轮仍在等待或已中断，不能作为完成切点");}
     @Override public void forked(AgentActor actor,String source,String target,long message){owned(actor,source);owned(actor,target);var turn=store.find(actor.userId(),source,WorkbenchStore.stable(actor.userId(),source,"turn:"+message));if(turn!=null)store.create(actor.userId(),target,WorkbenchStore.stable(actor.userId(),target,"fork-snapshot"),"FORK_SNAPSHOT","REFERENCE_ONLY",Map.of("text",store.encode(turn.data().get("snapshot")),"sourceSessionId",source,"throughMessageId",message));if(contexts!=null&&contexts.getIfAvailable()!=null)contexts.getObject().fork(actor,source,target,message);}
-    @Override public String waitingPhase(AgentActor actor,String session){var job=mainSlot(actor,session).current();if(job==null)return null;return switch(job.status()){case "WAITING_PLAN"->"WAITING_PLAN";case "WAITING_INPUT"->"WAITING_INPUT";case "WAITING_CHILD"->"WAITING_CHILD";case "NEEDS_REVIEW","UNKNOWN"->"AWAITING_RECOVERY";default->null;};}
+    @Override public String waitingPhase(AgentActor actor,String session){
+        var job=mainSlot(actor,session).current();
+        if(job==null)return null;
+        return switch(job.status()){
+            case "WAITING_PLAN"->"WAITING_PLAN";
+            case "WAITING_INPUT"->"WAITING_INPUT";
+            case "WAITING_CHILD"->waitingChildPhase(actor,session,job);
+            case "NEEDS_REVIEW","UNKNOWN"->"AWAITING_RECOVERY";
+            default->null;
+        };
+    }
+    private String waitingChildPhase(AgentActor actor,String session,WorkbenchStore.Row job){
+        var children=store.childRows(actor.userId(),session,job.id(),job.data().get("logicalTaskId"));
+        if(children.isEmpty()||children.stream().anyMatch(child->child.legacyClockEvidence()!=null||Set.of("RUNNING","QUEUED").contains(child.status())))
+            return "WAITING_CHILD";
+        if(children.stream().anyMatch(child->"WAITING_PLAN".equals(child.status())))return "WAITING_PLAN";
+        if(children.stream().anyMatch(child->"WAITING_INPUT".equals(child.status())))return "WAITING_INPUT";
+        if(children.stream().anyMatch(child->Set.of("NEEDS_REVIEW","UNKNOWN").contains(child.status())))return "AWAITING_RECOVERY";
+        return "WAITING_CHILD";
+    }
+    private boolean stalledOnRecoverableChildren(AgentActor actor,String session,WorkbenchStore.Row job){
+        if(job==null||!"WAITING_CHILD".equals(job.status())||job.legacyClockEvidence()!=null)return false;
+        String parentTask=(String)job.data().get("logicalTaskId");
+        if(parentTask==null||hasUnknownWrite(actor.userId(),session,parentTask))return false;
+        var children=store.childRows(actor.userId(),session,job.id(),parentTask);
+        if(children.isEmpty())return false;
+        boolean anyInterrupted=false;
+        for(var child:children){
+            if(Set.of("COMPLETED","CANCELLED").contains(child.status()))continue;
+            if(child.legacyClockEvidence()!=null||!Set.of("NEEDS_REVIEW","UNKNOWN").contains(child.status()))return false;
+            String childTask=(String)child.data().get("logicalTaskId");
+            if(childTask==null||hasUnknownWrite(actor.userId(),session,childTask))return false;
+            anyInterrupted=true;
+        }
+        return anyInterrupted;
+    }
     private AgentModelService models;
     @org.springframework.beans.factory.annotation.Autowired
     public void setModels(AgentModelService models) { this.models = models; }
@@ -137,9 +176,15 @@ public class AgentWorkbenchService implements AgentWorkbenchApi,AutoCloseable {
         requireAllowedRequest(question);
         return store.locked(actor.userId(),()->{
             var slot=mainSlot(actor,session);String id=slot.id();var job=slot.current();
-            if(job!=null&&Set.of("WAITING_PLAN","WAITING_INPUT","WAITING_CHILD").contains(job.status()))throw fail(409,"当前任务需要先在工作面板处理等待项");
+            if(job!=null&&(Set.of("WAITING_PLAN","WAITING_INPUT").contains(job.status())
+                    ||("WAITING_CHILD".equals(job.status())&&!stalledOnRecoverableChildren(actor,session,job))))
+                throw fail(409,"当前任务需要先在工作面板处理等待项");
             if(job!=null&&"RUNNING".equals(job.status()))throw fail(409,"工作任务正在运行");
             boolean continuation=job!=null&&"READY".equals(job.status());
+            if(!continuation&&job!=null&&job.data().get("logicalTaskId") instanceof String supersededTask){
+                cancelInteractions(actor,session,id,supersededTask);
+                cancelChildren(actor,session,id,supersededTask);
+            }
             var data=continuation?new LinkedHashMap<>(job.data()):new LinkedHashMap<String,Object>();
             if(continuation&&!actor.role().name().equals(data.get("role")))throw fail(403,"账号角色已变化，不能继续原任务");
             if(continuation){
@@ -297,13 +342,25 @@ public class AgentWorkbenchService implements AgentWorkbenchApi,AutoCloseable {
         var configuration=modelConfigurations==null?null:modelConfigurations.getIfAvailable();
         if(configuration==null)throw fail(409,"当前未启用版本化模型配置");
         if(!(choice instanceof String selected)||selected.length()>160)throw fail(400,"恢复模型选择无效");
-        if(!execution.kind().equals("EXECUTION"))throw fail(409,"请先在主任务恢复卡片选择模型配置，再恢复专业任务");
+        WorkbenchStore.Row root=execution;
+        if(execution.kind().equals("CHILD")){
+            String parentId=(String)execution.data().get("parentId");
+            if(parentId==null)throw fail(409,"专业任务缺少关联主任务");
+            root=store.require(actor.userId(),session,parentId);
+            if(!root.kind().equals("EXECUTION")||!Objects.equals(execution.data().get("parentTaskId"),root.data().get("logicalTaskId"))
+                    ||Set.of("COMPLETED","CANCELLED").contains(root.status()))
+                throw fail(409,"所属主任务已结束或进入新一轮，请保留原配置或结束此子任务");
+            if("RUNNING".equals(root.status()))throw fail(409,"主任务仍在执行，请先暂停后重新选择模型");
+        }else if(!execution.kind().equals("EXECUTION")){
+            throw fail(409,"请先在主任务恢复卡片选择模型配置，再恢复专业任务");
+        }
         var active=configuration.active();
         if(!(expectedRevision instanceof Number expected)||expected.longValue()!=active.version()||expected.doubleValue()!=expected.longValue())throw fail(409,"可用模型配置已变化，请刷新模型列表后重新确认");
         configuration.assertTaskConfiguration(active.version(),selected.isBlank()?active.defaultModel():selected);
-        // Rebind inactive descendants atomically with the parent. Running executions must first stop.
+        // Rebind root and inactive descendants atomically. Running executions must first stop.
         var descendants=new ArrayList<WorkbenchStore.Row>();
-        var parents=new ArrayDeque<WorkbenchStore.Row>();parents.add(execution);
+        if(!root.id().equals(execution.id()))descendants.add(root);
+        var parents=new ArrayDeque<WorkbenchStore.Row>();parents.add(root);
         var visited=new HashSet<String>();
         while(!parents.isEmpty()){
             var parent=parents.removeFirst();if(!visited.add(parent.id()))throw fail(409,"专业任务关系需要核对");
@@ -311,7 +368,7 @@ public class AgentWorkbenchService implements AgentWorkbenchApi,AutoCloseable {
                 parents.addLast(child);
                 if(Set.of("COMPLETED","CANCELLED").contains(child.status()))continue;
                 if(child.status().equals("RUNNING"))throw fail(409,"专业任务仍在执行，请先暂停或取消后重新选择模型");
-                descendants.add(child);
+                if(!child.id().equals(execution.id()))descendants.add(child);
             }
         }
         for(var child:descendants){
