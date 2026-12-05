@@ -32,7 +32,7 @@ function SubAgentRow({item,now,open,onToggle,onTasks,base}){
       {typeof data.result==='string'&&data.result?<pre tabIndex={0} aria-label="子智能体保存的结果">{data.result}</pre>
         :<p className="sp-muted">{item.status==='COMPLETED'?'本次读取没有返回可显示的结果。':'子智能体仍在处理，结果保存后显示在这里。'}</p>}
       <div className="sp-agent-actions">
-        <button type="button" onClick={onTasks}><ListChecks size={14} aria-hidden="true"/>在任务面板中处理</button>
+        {onTasks&&<button type="button" onClick={onTasks}><ListChecks size={14} aria-hidden="true"/>在任务面板中处理</button>}
         {runId&&<a href={base+'/#/agent/trace?runId='+encodeURIComponent(runId)}>查看执行轨迹</a>}
       </div>
     </div>}
