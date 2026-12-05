@@ -217,7 +217,8 @@ const navGroups = [
     icon: ChatDotRound,
     items: [
       { path: '/agent/chat', label: '对话', icon: 'ChatDotRound', desc: '与智能助手对话' },
-      { path: '/agent/memory', label: '个人记忆', icon: 'User', advanced: true, desc: '本人记忆与保存设置' }
+      { path: '/agent/memory', label: '个人记忆', icon: 'User', advanced: true, desc: '本人记忆与保存设置' },
+      { path: '/agent/plugins', label: '内置插件', icon: 'Operation', advanced: true, desc: '查看内置会话插件、工具与 Agent 预设' }
     ]
   },
   {
@@ -289,7 +290,14 @@ const sidebarNavGroups = computed(() => visibleNavGroups.value
 const agentItems = computed(() => visibleNavGroups.value
   .filter(group => ['agent', 'agentCapabilities', 'agentModels'].includes(group.key))
   .flatMap(group => group.items))
-const agentNavigation = computed(() => agentItems.value.filter(item => item.path === '/agent/chat' || item.path === '/agent/memory'))
+const agentNavigation = computed(() => {
+  const base = agentItems.value.filter(item => ['/agent/chat', '/agent/memory', '/agent/plugins'].includes(item.path))
+  if (!isSupervisor.value) {
+    const quota = visibleNavGroups.value.flatMap(group => group.items).find(item => item.path === '/agent/model-quotas')
+    if (quota) base.push({ ...quota, label: '个人额度', icon: 'Cpu' })
+  }
+  return base
+})
 const menuTitleMap = computed(() => Object.fromEntries(visibleNavGroups.value
   .flatMap(group => group.items.map(item => [item.path, { ...item, group: group.label }]))))
 

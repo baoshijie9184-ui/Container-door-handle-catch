@@ -1,0 +1,806 @@
+<template>
+  <section class="plugins-shell app-panel" aria-label="插件与预设设置">
+    <aside class="plugins-sidebar" aria-label="设置分类">
+      <div class="plugins-sidebar-title">设置</div>
+      <nav class="plugins-nav">
+        <button
+          v-for="tab in tabs"
+          :key="tab.key"
+          type="button"
+          class="plugins-nav-item"
+          :class="{ active: activeTab === tab.key }"
+          @click="activeTab = tab.key"
+        >
+          <AppIcon :name="tab.icon" :size="16" />
+          <span>{{ tab.label }}</span>
+        </button>
+      </nav>
+    </aside>
+
+    <div class="plugins-content">
+      <header class="plugins-header">
+        <div>
+          <h2>{{ currentTabMeta.title }}</h2>
+          <p>{{ currentTabMeta.subtitle }}</p>
+        </div>
+        <div class="plugins-header-actions">
+          <el-button :loading="loading" @click="loadAll">
+            <AppIcon name="Refresh" :size="15" />刷新
+          </el-button>
+        </div>
+      </header>
+
+      <el-alert v-if="error" :title="error" type="warning" :closable="false" class="plugins-alert" />
+
+      <!-- 1. 内置插件 -->
+      <template v-if="activeTab === 'plugins'">
+        <div class="plugins-search-row">
+          <el-input
+            v-model="query"
+            clearable
+            placeholder="搜索插件"
+            aria-label="搜索插件"
+            class="plugins-search-input"
+          >
+            <template #prefix><AppIcon name="Search" :size="16" /></template>
+          </el-input>
+        </div>
+
+        <!-- 会话插件分组 -->
+        <section class="plugin-group">
+          <div class="plugin-group-header">
+            <button type="button" class="plugin-group-toggle" @click="sessionOpen = !sessionOpen">
+              <AppIcon :name="sessionOpen ? 'ArrowDown' : 'ArrowRight'" :size="14" />
+              <span class="plugin-group-title">会话插件</span>
+            </button>
+            <el-select v-model="modeFilter" size="small" class="plugin-mode-select" aria-label="插件模式筛选">
+              <el-option label="标准模式 (默认)" value="standard" />
+              <el-option label="全部插件" value="all" />
+              <el-option label="仅看已启用" value="enabled" />
+              <el-option label="仅看已停用" value="disabled" />
+            </el-select>
+          </div>
+          <p class="plugin-group-desc">由 Agent 预设按会话组成</p>
+
+          <div v-if="sessionOpen" class="plugin-grid">
+            <article
+              v-for="plugin in filteredSessionPlugins"
+              :key="plugin.id"
+              class="plugin-card"
+              :class="{ 'is-disabled': !plugin.enabled, 'is-expanded': expanded[plugin.id] }"
+            >
+              <button
+                type="button"
+                class="plugin-card-head"
+                :aria-expanded="!!expanded[plugin.id]"
+                @click="toggleExpand(plugin.id)"
+              >
+                <div class="plugin-card-title-row">
+                  <strong class="plugin-card-title">{{ plugin.title }}</strong>
+                  <div class="plugin-card-meta">
+                    <span v-if="!plugin.enabled" class="plugin-status-pill is-off">已停用</span>
+                    <AppIcon :name="expanded[plugin.id] ? 'ArrowUp' : 'ArrowDown'" :size="14" class="plugin-chevron" />
+                  </div>
+                </div>
+                <p class="plugin-card-desc">{{ plugin.description }}</p>
+                <div class="plugin-card-footer">
+                  <code class="plugin-id-pill">{{ plugin.id }}</code>
+                </div>
+              </button>
+              <div v-if="expanded[plugin.id]" class="plugin-card-detail">
+                <div class="plugin-detail-row"><span>状态</span><strong>{{ plugin.enabled ? '已启用' : '已停用' }}</strong></div>
+                <div class="plugin-detail-row"><span>作用域</span><span>{{ plugin.scope }}</span></div>
+                <div class="plugin-detail-row"><span>说明</span><span>{{ plugin.detail }}</span></div>
+              </div>
+            </article>
+          </div>
+          <p v-if="sessionOpen && !filteredSessionPlugins.length" class="plugin-empty">未找到匹配的会话插件</p>
+        </section>
+
+        <!-- 内置工具插件分组 -->
+        <section class="plugin-group">
+          <div class="plugin-group-header">
+            <button type="button" class="plugin-group-toggle" @click="toolsOpen = !toolsOpen">
+              <AppIcon :name="toolsOpen ? 'ArrowDown' : 'ArrowRight'" :size="14" />
+              <span class="plugin-group-title">内置工具插件</span>
+              <span class="plugin-group-count">{{ filteredToolPlugins.length }}</span>
+            </button>
+          </div>
+          <p class="plugin-group-desc">按当前账号角色授权的业务查询、委派与扩展工具</p>
+
+          <div v-if="toolsOpen" class="plugin-grid" v-loading="loading && !toolPlugins.length">
+            <article
+              v-for="tool in filteredToolPlugins"
+              :key="tool.id"
+              class="plugin-card"
+              :class="{ 'is-expanded': expanded[tool.id] }"
+            >
+              <button
+                type="button"
+                class="plugin-card-head"
+                :aria-expanded="!!expanded[tool.id]"
+                @click="toggleExpand(tool.id)"
+              >
+                <div class="plugin-card-title-row">
+                  <strong class="plugin-card-title">{{ tool.title }}</strong>
+                  <div class="plugin-card-meta">
+                    <AppIcon :name="expanded[tool.id] ? 'ArrowUp' : 'ArrowDown'" :size="14" class="plugin-chevron" />
+                  </div>
+                </div>
+                <p class="plugin-card-desc">{{ tool.description }}</p>
+                <div class="plugin-card-footer">
+                  <code class="plugin-id-pill">{{ tool.id }}</code>
+                </div>
+              </button>
+              <div v-if="expanded[tool.id]" class="plugin-card-detail">
+                <div class="plugin-detail-row"><span>工具标识</span><code>{{ tool.id }}</code></div>
+                <div class="plugin-detail-row"><span>类别</span><span>{{ tool.category }}</span></div>
+                <div v-if="tool.schemaText" class="plugin-schema-box">
+                  <span class="plugin-schema-label">参数 Schema</span>
+                  <pre class="plugin-schema-pre">{{ tool.schemaText }}</pre>
+                </div>
+              </div>
+            </article>
+          </div>
+          <p v-if="toolsOpen && !loading && !filteredToolPlugins.length" class="plugin-empty">未找到匹配的内置工具插件</p>
+        </section>
+      </template>
+
+      <!-- 2. 技能与 MCP -->
+      <template v-else-if="activeTab === 'extensions'">
+        <section class="plugin-group">
+          <div class="plugin-group-header">
+            <span class="plugin-group-title">已发布斜杠技能</span>
+            <router-link to="/agent/skills" class="plugin-manage-link">前往技能管理 →</router-link>
+          </div>
+          <p class="plugin-group-desc">在对话或轨迹输入框中输入 <code>/</code> 即可调用以下技能与内置命令</p>
+          <div class="plugin-grid">
+            <article v-for="cmd in commands" :key="cmd.name" class="plugin-card">
+              <div class="plugin-card-head is-static">
+                <div class="plugin-card-title-row">
+                  <strong class="plugin-card-title">{{ cmd.title || cmd.name }}</strong>
+                  <span class="plugin-status-pill">{{ cmd.kind === 'BUILTIN' ? '内置命令' : '技能' }}</span>
+                </div>
+                <p class="plugin-card-desc">{{ cmd.description || '已授权斜杠技能命令' }}</p>
+                <div class="plugin-card-footer">
+                  <code class="plugin-id-pill">/{{ cmd.name }}</code>
+                </div>
+              </div>
+            </article>
+          </div>
+          <p v-if="!commands.length" class="plugin-empty">暂无可用技能命令</p>
+        </section>
+
+        <section class="plugin-group">
+          <div class="plugin-group-header">
+            <span class="plugin-group-title">MCP 外部工具连接</span>
+            <router-link to="/agent/mcp" class="plugin-manage-link">前往 MCP 配置 →</router-link>
+          </div>
+          <p class="plugin-group-desc">受控接入当前账号已配置的 MCP 扩展服务</p>
+          <div class="plugin-grid">
+            <article class="plugin-card" :class="{ 'is-disabled': !mcpEnabled }">
+              <div class="plugin-card-head is-static">
+                <div class="plugin-card-title-row">
+                  <strong class="plugin-card-title">Fetch 网页抓取工具</strong>
+                  <span class="plugin-status-pill" :class="{ 'is-off': !mcpEnabled }">{{ mcpEnabled ? '已启用' : '已停用' }}</span>
+                </div>
+                <p class="plugin-card-desc">允许智能体按用户明确提供的公开网页地址读取页面内容。</p>
+                <div class="plugin-card-footer">
+                  <code class="plugin-id-pill">mcp-fetch</code>
+                </div>
+              </div>
+            </article>
+          </div>
+        </section>
+      </template>
+
+      <!-- 3. 模型概览 -->
+      <template v-else-if="activeTab === 'models'">
+        <section class="plugin-group">
+          <div class="plugin-group-header">
+            <span class="plugin-group-title">当前可用对话模型</span>
+            <router-link to="/agent/model-quotas" class="plugin-manage-link">{{ isSupervisor ? '前往 LLM 额度审批 →' : '查看个人额度 →' }}</router-link>
+          </div>
+          <p class="plugin-group-desc">当前账号在智能对话中可选择的模型列表</p>
+          <div class="plugin-grid">
+            <article v-for="m in models" :key="m.id || m.modelId" class="plugin-card" :class="{ 'is-disabled': m.available === false }">
+              <div class="plugin-card-head is-static">
+                <div class="plugin-card-title-row">
+                  <strong class="plugin-card-title">{{ m.label || m.model || m.id }}</strong>
+                  <span v-if="m.available === false" class="plugin-status-pill is-off">暂不可用</span>
+                </div>
+                <p class="plugin-card-desc">{{ m.provider || '系统托管模型' }} · {{ m.reason || '可用于当前会话对话与工具调用' }}</p>
+                <div class="plugin-card-footer">
+                  <code class="plugin-id-pill">{{ m.id || m.modelId }}</code>
+                </div>
+              </div>
+            </article>
+          </div>
+          <p v-if="!models.length" class="plugin-empty">暂无可用模型记录</p>
+        </section>
+      </template>
+
+      <!-- 4. Agent 预设 -->
+      <template v-else-if="activeTab === 'presets'">
+        <section class="plugin-group">
+          <div class="plugin-group-header">
+            <span class="plugin-group-title">主助手与专业子智能体</span>
+          </div>
+          <p class="plugin-group-desc">系统按当前账号角色（{{ isSupervisor ? '企业主管' : '一线员工' }}）自动组合主助手与专业委派智能体</p>
+          <div class="plugin-grid">
+            <article v-if="catalog?.mainAgent" class="plugin-card">
+              <div class="plugin-card-head is-static">
+                <div class="plugin-card-title-row">
+                  <strong class="plugin-card-title">{{ isSupervisor ? '主管工作助手（主控）' : '员工工作助手（主控）' }}</strong>
+                  <span class="plugin-status-pill">主智能体</span>
+                </div>
+                <p class="plugin-card-desc">负责对话编排、上下文管理、技能调度以及向专业子智能体发起委派。</p>
+                <div class="plugin-card-footer">
+                  <code class="plugin-id-pill">{{ catalog.mainAgent }}</code>
+                </div>
+              </div>
+            </article>
+            <article v-for="sp in specialists" :key="sp.id" class="plugin-card">
+              <div class="plugin-card-head is-static">
+                <div class="plugin-card-title-row">
+                  <strong class="plugin-card-title">{{ sp.name || sp.id }}</strong>
+                  <span class="plugin-status-pill">专业子智能体</span>
+                </div>
+                <p class="plugin-card-desc">{{ sp.description || sp.role || '负责专项业务数据分析与工具调用' }}</p>
+                <div class="plugin-card-footer">
+                  <code class="plugin-id-pill">{{ sp.id }}</code>
+                </div>
+              </div>
+            </article>
+          </div>
+        </section>
+      </template>
+    </div>
+  </section>
+</template>
+
+<script setup>
+import { computed, onMounted, reactive, ref } from 'vue'
+import { captureAccountRequest } from '@/api/request'
+import { useUserStore } from '@/stores/user'
+
+const request = captureAccountRequest()
+
+const userStore = useUserStore()
+const isSupervisor = computed(() => userStore.role === 'SUPERVISOR')
+
+const tabs = [
+  { key: 'plugins', label: '内置插件', icon: 'Operation', title: '内置插件', subtitle: '查看内置部署的插件列表' },
+  { key: 'extensions', label: '技能与 MCP', icon: 'Connection', title: '技能与 MCP', subtitle: '查看当前账号已加载的斜杠技能与 MCP 扩展' },
+  { key: 'models', label: '模型', icon: 'Cpu', title: '模型', subtitle: '查看当前账号可用对话模型与额度入口' },
+  { key: 'presets', label: 'Agent 预设', icon: 'ChatDotRound', title: 'Agent 预设', subtitle: '查看当前角色的主助手与专业子智能体组合' }
+]
+
+const activeTab = ref('plugins')
+const currentTabMeta = computed(() => tabs.find(t => t.key === activeTab.value) || tabs[0])
+
+const query = ref('')
+const modeFilter = ref('standard')
+const sessionOpen = ref(true)
+const toolsOpen = ref(true)
+const expanded = reactive({})
+
+const loading = ref(false)
+const error = ref('')
+const catalog = ref(null)
+const toolSchemaMap = ref({})
+const commands = ref([])
+const models = ref([])
+const mcpEnabled = ref(false)
+
+function toggleExpand(id) {
+  expanded[id] = !expanded[id]
+}
+
+const sessionPlugins = computed(() => {
+  const caps = catalog.value?.capabilities || {}
+  const roleLabel = isSupervisor.value ? '主管助手预设' : '员工助手预设'
+  return [
+    {
+      id: 'persona',
+      title: '智能体角色设定',
+      description: '为当前智能体提供组合中定义的角色与行为说明。',
+      enabled: true,
+      scope: roleLabel,
+      detail: '根据当前登录身份自动注入业务权限边界、回答规范与安全约束。'
+    },
+    {
+      id: 'time-context',
+      title: '时间感知',
+      description: '每一步把当前北京时间与会话时间上下文告诉模型。',
+      enabled: true,
+      scope: '全局会话',
+      detail: '帮助模型准确理解“今天 / 本周 / 近7天”等业务查询时间范围。'
+    },
+    {
+      id: 'long-term-memory',
+      title: '长期记忆检索',
+      description: '按个人记忆设置检索并注入历史偏好与业务背景。',
+      enabled: true,
+      scope: '本人长期记忆',
+      detail: '受「个人记忆」页面中的读取与自动保存开关控制，默认以简体中文提炼。'
+    },
+    {
+      id: 'context-compaction',
+      title: '上下文压缩',
+      description: '支持 /compact 手动压缩与长对话自动生成检查点摘要。',
+      enabled: true,
+      scope: '当前对话线程',
+      detail: '在保持关键结论的前提下释放上下文窗口，并在「轨迹」视图展示压缩检查点。'
+    },
+    {
+      id: 'skill-loader',
+      title: '业务技能加载',
+      description: '支持通过 /技能名 加载已发布的标准作业技能指令。',
+      enabled: caps.evolution !== false,
+      scope: '角色授权技能',
+      detail: '技能内容以 <skill_content> 上下文块注入，可在轨迹检查器中核对原文。'
+    },
+    {
+      id: 'subagent-delegation',
+      title: '子智能体委派',
+      description: '将检测、复检、报告与设备分析委派给专业子智能体协同完成。',
+      enabled: (catalog.value?.specialists || []).length > 0,
+      scope: roleLabel,
+      detail: '委派过程实时同步至右侧「子智能体」面板与「轨迹」视图。'
+    },
+    {
+      id: 'trajectory-journal',
+      title: '执行轨迹记录',
+      description: '记录模型请求、思考摘要、工具入参与耗时统计。',
+      enabled: true,
+      scope: '当前对话线程',
+      detail: '支持在「轨迹」视图按轮次检查每次工具调用的 Schema、参数与结果。'
+    },
+    {
+      id: 'mcp-bridge',
+      title: 'MCP 扩展桥接',
+      description: '让智能体按当前账号配置调用外部受控 MCP 工具。',
+      enabled: mcpEnabled.value,
+      scope: '本人 MCP 配置',
+      detail: mcpEnabled.value ? '当前账号已启用 Fetch MCP 工具服务。' : '当前未启用外部 MCP 服务，可在「技能与 MCP」中前往开启。'
+    }
+  ]
+})
+
+function readableToolTitle(name) {
+  if (name.startsWith('delegate_')) {
+    const map = {
+      delegate_detection_specialist: '委派 · 检测分析专家',
+      delegate_quality_specialist: '委派 · 质检报告专家',
+      delegate_device_specialist: '委派 · 设备运维专家',
+      delegate_task_specialist: '委派 · 任务调度专家',
+      delegate_dispatch_specialist: '委派 · 产线派单专家'
+    }
+    return map[name] || `委派 · ${name.replace(/^delegate_/, '').replace(/_/g, ' ')}`
+  }
+  if (name === 'load_skill') return '加载业务技能'
+  return name.replace(/_/g, ' ')
+}
+
+const toolPlugins = computed(() => {
+  const entries = Object.entries(toolSchemaMap.value || {})
+  return entries.map(([key, schema]) => {
+    const name = schema?.name || key
+    const desc = schema?.description || '内置业务与系统工具'
+    const params = schema?.parameters
+    return {
+      id: name,
+      title: readableToolTitle(name),
+      description: desc,
+      category: name.startsWith('delegate_') ? '子智能体委派工具' : name === 'load_skill' ? '技能加载工具' : '业务查询 / 操作工具',
+      schemaText: params ? JSON.stringify(params, null, 2) : ''
+    }
+  })
+})
+
+const filteredSessionPlugins = computed(() => {
+  const q = query.value.trim().toLowerCase()
+  return sessionPlugins.value.filter(item => {
+    if (modeFilter.value === 'enabled' && !item.enabled) return false
+    if (modeFilter.value === 'disabled' && item.enabled) return false
+    if (!q) return true
+    return item.title.toLowerCase().includes(q)
+      || item.description.toLowerCase().includes(q)
+      || item.id.toLowerCase().includes(q)
+  })
+})
+
+const filteredToolPlugins = computed(() => {
+  const q = query.value.trim().toLowerCase()
+  if (modeFilter.value === 'disabled') return []
+  return toolPlugins.value.filter(item => {
+    if (!q) return true
+    return item.title.toLowerCase().includes(q)
+      || item.description.toLowerCase().includes(q)
+      || item.id.toLowerCase().includes(q)
+  })
+})
+
+const specialists = computed(() => Array.isArray(catalog.value?.specialists) ? catalog.value.specialists : [])
+
+async function loadAll() {
+  loading.value = true
+  error.value = ''
+  try {
+    const [catRes, schemaRes, cmdRes, modelRes, mcpRes] = await Promise.allSettled([
+      request.get('/api/agent/catalog'),
+      request.get('/api/agent/tool-schemas'),
+      request.get('/api/agent/commands'),
+      request.get('/api/agent/models'),
+      request.get('/api/agent/mcp/fetch')
+    ])
+    if (catRes.status === 'fulfilled') catalog.value = catRes.value.data || null
+    if (schemaRes.status === 'fulfilled') toolSchemaMap.value = schemaRes.value.data || {}
+    if (cmdRes.status === 'fulfilled') {
+      const data = cmdRes.value.data
+      commands.value = Array.isArray(data?.commands) ? data.commands : Array.isArray(data) ? data : []
+    }
+    if (modelRes.status === 'fulfilled') {
+      const data = modelRes.value.data
+      models.value = Array.isArray(data?.models) ? data.models : Array.isArray(data) ? data : []
+    }
+    if (mcpRes.status === 'fulfilled') {
+      mcpEnabled.value = Boolean(mcpRes.value.data?.enabled)
+    }
+  } catch (e) {
+    error.value = e?.response?.data?.message || '部分插件目录读取失败，请点击刷新重试'
+  } finally {
+    loading.value = false
+  }
+}
+
+onMounted(loadAll)
+</script>
+
+<style scoped>
+.plugins-shell {
+  display: grid;
+  grid-template-columns: 210px minmax(0, 1fr);
+  min-height: calc(100vh - 110px);
+  background: #fff;
+  border-radius: 14px;
+  border: 1px solid #e5e7eb;
+  overflow: hidden;
+}
+
+.plugins-sidebar {
+  padding: 20px 14px;
+  border-right: 1px solid #eef0f4;
+  background: #fbfcfd;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.plugins-sidebar-title {
+  padding: 0 10px;
+  font-size: 16px;
+  font-weight: 600;
+  color: #111827;
+}
+
+.plugins-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.plugins-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #4b5563;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.plugins-nav-item:hover {
+  background: #f1f5f9;
+  color: #111827;
+}
+
+.plugins-nav-item.active {
+  background: #eef2f7;
+  color: #111827;
+  font-weight: 600;
+}
+
+.plugins-content {
+  padding: 26px 32px 36px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+.plugins-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.plugins-header h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 650;
+  color: #111827;
+}
+
+.plugins-header p {
+  margin: 6px 0 0;
+  font-size: 13.5px;
+  color: #6b7280;
+}
+
+.plugins-search-row {
+  max-width: 100%;
+}
+
+.plugins-search-input :deep(.el-input__wrapper) {
+  border-radius: 10px;
+  box-shadow: 0 0 0 1px #e5e7eb inset;
+  padding-block: 4px;
+}
+
+.plugin-group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.plugin-group-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.plugin-group-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #1f2937;
+  font: inherit;
+  cursor: pointer;
+}
+
+.plugin-group-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: #1f2937;
+}
+
+.plugin-group-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #f3f4f6;
+  color: #6b7280;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.plugin-group-desc {
+  margin: -4px 0 4px;
+  font-size: 13px;
+  color: #9ca3af;
+}
+
+.plugin-mode-select {
+  width: 150px;
+}
+
+.plugin-manage-link {
+  font-size: 13.5px;
+  color: #2563eb;
+  text-decoration: none;
+  font-weight: 500;
+}
+
+.plugin-manage-link:hover {
+  text-decoration: underline;
+}
+
+.plugin-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.plugin-card {
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  background: #fff;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  overflow: hidden;
+}
+
+.plugin-card:hover {
+  border-color: #cbd5e1;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+}
+
+.plugin-card.is-disabled {
+  background: #fafbfc;
+}
+
+.plugin-card-head {
+  width: 100%;
+  padding: 16px 18px;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.plugin-card-head.is-static {
+  cursor: default;
+}
+
+.plugin-card-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.plugin-card-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: #111827;
+  line-height: 1.4;
+}
+
+.plugin-card-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.plugin-status-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #eff6ff;
+  color: #2563eb;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.plugin-status-pill.is-off {
+  background: #f3f4f6;
+  color: #9ca3af;
+}
+
+.plugin-chevron {
+  color: #9ca3af;
+}
+
+.plugin-card-desc {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: #6b7280;
+}
+
+.plugin-card-footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.plugin-id-pill {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: #f3f4f6;
+  color: #6b7280;
+  font-family: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+  font-size: 12px;
+}
+
+.plugin-card-detail {
+  padding: 12px 18px 16px;
+  border-top: 1px solid #f1f5f9;
+  background: #f8fafc;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+  color: #475569;
+}
+
+.plugin-detail-row {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.plugin-detail-row > span:first-child {
+  flex: 0 0 62px;
+  color: #94a3b8;
+}
+
+.plugin-schema-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.plugin-schema-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #64748b;
+}
+
+.plugin-schema-pre {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  font-family: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.55;
+  color: #1e293b;
+  max-height: 220px;
+  overflow: auto;
+}
+
+.plugin-empty {
+  margin: 8px 0;
+  color: #9ca3af;
+  font-size: 13.5px;
+}
+
+@media (max-width: 900px) {
+  .plugins-shell {
+    grid-template-columns: 1fr;
+  }
+  .plugins-sidebar {
+    border-right: 0;
+    border-bottom: 1px solid #eef0f4;
+  }
+  .plugins-nav {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+  .plugins-nav-item {
+    width: auto;
+  }
+  .plugin-grid {
+    grid-template-columns: 1fr;
+  }
+}
+</style>

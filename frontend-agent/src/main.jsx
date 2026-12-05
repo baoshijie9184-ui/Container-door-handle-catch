@@ -50,6 +50,7 @@ const API = import.meta.env.VITE_AGENT_API_URL || '/agui/run';
 const LOGIN = new URL(import.meta.env.VITE_BUSINESS_LOGIN_URL || '/#/login', window.location.href).toString();
 const ACTIONS = LOGIN.replace(/#.*$/, '') + '#/agent/actions';
 const MEMORIES = LOGIN.replace(/#.*$/, '') + '#/agent/memory';
+const PLUGINS = LOGIN.replace(/#.*$/, '') + '#/agent/plugins';
 const SKILLS = LOGIN.replace(/#.*$/, '') + '#/agent/skills';
 const MCP = LOGIN.replace(/#.*$/, '') + '#/agent/mcp';
 const MARKETS = LOGIN.replace(/#.*$/, '') + '#/agent/markets';
@@ -401,9 +402,11 @@ function App() {
   const prepareQuestion = query => { setDraft(query); senderRef.current?.focus?.(); };
   const traceHref=TRACE+(threadId?'?sessionId='+encodeURIComponent(threadId):'');
   const actionsHref=ACTIONS+(threadId?'?sessionId='+encodeURIComponent(threadId):'');
-  const moreLinks={actions:actionsHref,trace:traceHref,memory:MEMORIES};
+  const moreLinks={actions:actionsHref,trace:traceHref,memory:MEMORIES,plugins:PLUGINS,quotas:MODEL_QUOTAS};
   const moreActions=[
     {key:'memory',label:<a href={moreLinks.memory}>个人记忆</a>,icon:<BrainCircuit size={15} aria-hidden="true"/>},
+    {key:'plugins',label:<a href={moreLinks.plugins}>内置插件</a>,icon:<Blocks size={15} aria-hidden="true"/>},
+    ...(catalog && catalog.role !== 'SUPERVISOR' ? [{key:'quotas',label:<a href={moreLinks.quotas}>个人额度</a>,icon:<Cpu size={15} aria-hidden="true"/>}] : []),
   ];
   function showWorkbench(){
     if(showModels){

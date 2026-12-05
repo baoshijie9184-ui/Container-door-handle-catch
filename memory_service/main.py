@@ -184,6 +184,13 @@ def memory_llm_options(provider, model, api_key, base_url):
     return options
 
 
+CHINESE_MEMORY_INSTRUCTIONS = (
+    "所有提炼保存的长期记忆必须使用简洁、自然的简体中文表述；"
+    "保留原始任务编号、型号、城市名与专有名词（如 JC-294、YOLO、agent-reach 等），"
+    "不要将中文对话翻译成英文保存。"
+)
+
+
 def get_memory_config():
     """构建 mem0 配置"""
     collection = memory_collection_name()
@@ -212,6 +219,7 @@ def get_memory_config():
     # History/receipts/configuration still require one persistent single-writer SQLite volume.
     storage = Path(os.getenv("MEM0_DATA_DIR", "/data"))
     config["history_db_path"] = str(storage / "history.db")
+    config["custom_instructions"] = CHINESE_MEMORY_INSTRUCTIONS
     return config
 
 

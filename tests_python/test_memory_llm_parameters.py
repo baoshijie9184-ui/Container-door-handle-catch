@@ -109,3 +109,12 @@ def test_provider_models_retain_the_native_output_budget(monkeypatch, model, man
     finally:
         llm.client.close()
         original.close()
+
+
+def test_memory_config_enforces_simplified_chinese_instructions(monkeypatch):
+    for name in ('DASHSCOPE_API_KEY', 'EMBEDDING_API_KEY'):
+        monkeypatch.setenv(name, 'fixture-not-real')
+    monkeypatch.setenv('MEM0_LLM_MODEL', 'qwen-plus')
+    config = main.get_memory_config()
+    assert '简体中文' in config.get('custom_instructions', '')
+    assert '不要将中文对话翻译成英文' in config.get('custom_instructions', '')
