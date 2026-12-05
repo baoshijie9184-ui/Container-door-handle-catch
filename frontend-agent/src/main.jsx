@@ -473,7 +473,7 @@ function App() {
         </header>
         <section className="chat-panel" aria-label="智能对话">
           {sessionError&&<p role="alert" className="session-error">{sessionError} <a href={LOGIN}>前往登录</a> · <button onClick={()=>loadSession(threadId)}>重试</button></p>}
-          {chatView==='trace'&&threadId&&<SessionTrajectory sessionId={threadId} items={visibleItems} compactDisabled={streaming||controlState.busy} onCompact={()=>{if(!streaming&&!controlState.busy)send('/compact');}}/>}
+          {chatView==='trace'&&threadId&&<SessionTrajectory sessionId={threadId} items={visibleItems} compactDisabled={loading||controlState.busy} onCompact={()=>{if(!loading&&!controlState.busy)submit('/compact');}}/>}
           <div ref={transcriptRef} hidden={chatView==='trace'&&!!threadId} className="bubble-list transcript-reading-region" tabIndex={0} role="region" aria-label="对话消息，可在此区域滚动阅读" onScroll={handleTranscriptScroll}>
             {!items.length && !sessionLoading && (
               <div className="chat-welcome">
