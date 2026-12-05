@@ -79,17 +79,10 @@ public class AgentJournalMiddleware implements MiddlewareBase {
             var trace=new com.ruanzhu.doorhandle.module.ai.model.ModelAttemptTrace((type,metadata)->{
                 var payload=fields(agent.getName());payload.putAll(metadata);payload.put("modelRequestId",requestId);run.event(type,payload);
             });
-            var thinking=new StringBuilder();
             return Flux.defer(()->next.apply(input)).doOnNext(event->{
-                if(event instanceof ModelCallDataDeltaEvent delta&&delta.getData() instanceof io.agentscope.core.message.ThinkingBlock block&&block.getThinking()!=null&&thinking.length()<2000) {
-                    thinking.append(block.getThinking(),0,Math.min(block.getThinking().length(),2000-thinking.length()));
-                } else if(event instanceof ModelCallEndEvent end) {
+                if(event instanceof ModelCallEndEvent end) {
                     var payload=duration(agent,start);payload.put("modelRequestId",requestId);
                     if(end.getUsage()!=null) {payload.put("inputTokens",Math.max(0,end.getUsage().getInputTokens()));payload.put("outputTokens",Math.max(0,end.getUsage().getOutputTokens()));}
-                    if(thinking.length()>0) {
-                        String redactedThinking=ToolSummaryRedactor.summarizePreview(thinking.toString(),1600);
-                        if(!redactedThinking.isEmpty())payload.put("thinkingSummary",redactedThinking);
-                    }
                     run.event("MODEL_COMPLETED",payload);
                 }
             }).doOnError(error->{var payload=duration(agent,start);payload.put("modelRequestId",requestId);run.event(yielded(error)?"MODEL_YIELDED":"MODEL_ERROR",payload);})

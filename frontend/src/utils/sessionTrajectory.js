@@ -50,6 +50,9 @@ function extractRunMetrics(state, requestIndex) {
     }
     if (!durationMs && typeof p.durationMs === 'number') durationMs += p.durationMs
     if (typeof p.modelId === 'string' && p.modelId) modelId = p.modelId
+    if (typeof p.thinkingSummary === 'string' && p.thinkingSummary.trim() && !thinkingParts.includes(p.thinkingSummary.trim())) {
+      thinkingParts.push(p.thinkingSummary.trim())
+    }
   }
   const startedAt = startedEvents[0]?.occurredAt || state.startedAt || ''
   const totalTokens = inputTokens + outputTokens

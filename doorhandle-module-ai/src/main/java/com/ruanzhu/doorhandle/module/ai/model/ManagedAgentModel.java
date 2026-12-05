@@ -91,6 +91,7 @@ final class ManagedAgentModel implements Model {
             var emitted = new AtomicBoolean();
             var terminal = new AtomicBoolean();
             var firstContentMs = new AtomicLong(-1);
+            var thinkingBuf = new StringBuilder();
             String usageId=java.util.UUID.randomUUID().toString();
             var reportedUsage=new java.util.concurrent.atomic.AtomicReference<ChatUsage>();
             var telemetry=new java.util.concurrent.atomic.AtomicReference<ProviderAttemptTelemetry>();
@@ -126,13 +127,26 @@ final class ManagedAgentModel implements Model {
                     .doOnNext(chunk -> {
                         emitted.set(true);
                         firstContentMs.compareAndSet(-1, (System.nanoTime() - started) / 1_000_000);
+                        if (chunk.getContent() != null && thinkingBuf.length() < 2000) {
+                            for (var block : chunk.getContent()) {
+                                if (block instanceof ThinkingBlock tb && tb.getThinking() != null && !tb.getThinking().isEmpty()) {
+                                    int remain = 2000 - thinkingBuf.length();
+                                    if (remain > 0) thinkingBuf.append(tb.getThinking(), 0, Math.min(tb.getThinking().length(), remain));
+                                }
+                            }
+                        }
                     })
                     .switchIfEmpty(Flux.error(new ModelFailureClassifier.EmptyResponseException()))
                     .doOnComplete(() -> {
                         if(telemetry.get()!=null)telemetry.get().complete(reportedUsage.get());
                         terminal.set(true);
                         recordUsage(ticket.get(),usageTrace,usageId,usageFields(candidate,index,started,firstContentMs.get(),reportedUsage.get(),"COMPLETED"));
-                        trace.event("MODEL_ATTEMPT_COMPLETED", completedFields(candidate, index, started, firstContentMs.get()));
+                        var doneFields = completedFields(candidate, index, started, firstContentMs.get());
+                        if (thinkingBuf.length() > 0) {
+                            String redacted = com.ruanzhu.doorhandle.module.ai.journal.ToolSummaryRedactor.summarizePreview(thinkingBuf.toString(), 1600);
+                            if (!redacted.isEmpty()) doneFields.put("thinkingSummary", redacted);
+                        }
+                        trace.event("MODEL_ATTEMPT_COMPLETED", doneFields);
                         if (circuitEnabled) candidate.circuit().success(permit);
                         if (index > 0) log.info("备用模型请求完成：model={}", candidate.id());
                         if (permit.probe()) log.info("模型恢复验证成功：model={}", candidate.id());
