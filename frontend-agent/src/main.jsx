@@ -493,7 +493,7 @@ function App() {
           {pendingToolReview&&(!infoOpen||showModels)&&<div className="composer-guidance" role="status">
             <button type="button" onClick={()=>{setShowModels(false);setPanelTab('tasks');setInfoOpen(true)}}>查看待审查的工具调用</button>
           </div>}
-          <div className="composer-area" hidden={chatView==='trace'&&!!threadId}><div className="resource-input" title="Enter 发送 · Shift + Enter 换行 · / 选择技能"><AgentMessageInput senderRef={senderRef} catalog={commandCatalog} draft={draft} loading={loading}
+          <div className="composer-area"><div className="resource-input" title="Enter 发送 · Shift + Enter 换行 · / 选择技能"><AgentMessageInput senderRef={senderRef} catalog={commandCatalog} draft={draft} loading={loading}
             disabled={!catalog||!threadId||sessionLoading||catalogAuthRequired||modelAuthRequired}
             onChange={setDraft} onFocus={refreshCommands} onSubmit={submit} /><ComposerToolbar ref={resourcesRef} sessionId={threadId} base={new URL(API,window.location.href).origin} locked={loading||!!controlState.run&&controlState.run.phase!=='IDLE'} run={controlState.run} draft={draft} onDraft={setDraft} onSend={submit} streaming={loading} onStop={()=>loading?stopStream():controlsRef.current?.cancel()} disabled={!catalog||!threadId||sessionLoading||catalogAuthRequired||modelAuthRequired}/></div>{commandError&&draft.startsWith('/')&&<p className="command-hint" role="status">{commandError}</p>}</div>
         </section>
