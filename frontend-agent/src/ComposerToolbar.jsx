@@ -60,13 +60,13 @@ export const ComposerToolbar=forwardRef(function Toolbar({sessionId,base,locked,
   <div className="composer-resource-toolbar">
    <div className="composer-tools-left">
     <input ref={fileInputRef} type="file" multiple className="composer-a11y-only" tabIndex={-1} aria-hidden="true" onChange={handleFileChange}/>
-    <button type="button" className="composer-pill-btn composer-upload-btn" disabled={!sessionId||!state.filesEnabled||state.busy||runLocked||disabled} title={state.filesEnabled?'上传文件（最多 8 个，单个 ≤ 25 MB）':'当前会话暂未开启文件上传'} aria-label="上传文件" onClick={()=>fileInputRef.current?.click()}>
-     <Paperclip size={14} aria-hidden="true"/><span>上传文件</span>
+    <button type="button" className="composer-icon-btn composer-upload-btn" disabled={!sessionId||!state.filesEnabled||state.busy||runLocked||disabled} title={state.filesEnabled?'上传文件（最多 8 个，单个 ≤ 25 MB）':'当前会话暂未开启文件上传'} aria-label="上传文件" onClick={()=>fileInputRef.current?.click()}>
+     <Paperclip size={16} aria-hidden="true"/>
     </button>
     <div className="composer-preferences" data-locked={runLocked?'true':undefined} role="group" aria-label="模型与审批">
      <select className="composer-model" aria-label="使用模型" title={runLocked?'智能体正在调用中，当前不可修改模型':composerModelTitle(state,locked,disabled)} value={state.modelId} disabled={!state.ready||state.busy||runLocked||disabled} onChange={event=>{if(runLocked)return;client.current.select(event.target.value).catch(()=>{})}}><option value="">{composerDefaultModel(state)}</option>{selectedModelMissing(state)&&<option value={state.modelId} disabled>{state.modelId}（已不可用）</option>}{state.models.map(model=><option key={model.id} value={model.id}>{modelLabel(model)}</option>)}</select>
      {showApprovalMode&&<div className="composer-approval-mode">
-       <Lock size={14} aria-hidden="true" />
+       <Lock size={13} aria-hidden="true" />
        <select aria-label="审批模式" aria-describedby={approvalModeHintId} title={runLocked?'智能体正在调用中，当前不可修改审批权限':approvalModeHint}
          value={approvalMode.ready?approvalMode.mode:''}
          disabled={!approvalMode.ready||approvalMode.loading||state.busy||runLocked||disabled}
@@ -80,12 +80,11 @@ export const ComposerToolbar=forwardRef(function Toolbar({sessionId,base,locked,
    <div className="composer-tools-right">
     {sessionId&&<span className={`composer-context-meter is-${contextUsage.tone}`} title={contextUsage.tooltip} aria-label={contextUsage.tooltip}>
      <ContextRing ratio={contextUsage.ratio} tone={contextUsage.tone}/>
-     <span className="composer-context-text">{contextUsage.shortLabel}</span>
      <span className="composer-context-pct">{contextUsage.percentLabel}</span>
     </span>}
-    {sessionId&&<button type="button" className="composer-compact-btn" disabled={disabled||blocksSend||runLocked} title="压缩当前会话上下文，生成检查点摘要 (/compact)" onClick={()=>onSend('/compact')}><Minimize2 size={14} aria-hidden="true"/><span>压缩上下文</span></button>}
+    {sessionId&&<button type="button" className="composer-compact-btn" disabled={disabled||blocksSend||runLocked} title="压缩当前会话上下文，生成检查点摘要 (/compact)" onClick={()=>onSend('/compact')}><Minimize2 size={13} aria-hidden="true"/><span>压缩</span></button>}
     {state.busy&&<span className="composer-upload-status" role="status">处理中</span>}
-    {streaming||run?.local&&run.runId&&!hasContent?<button type="button" className="gpt-stop" aria-label="停止任务" title="停止当前任务" onClick={onStop}><Square size={14} fill="currentColor" aria-hidden="true"/></button>:<button type="button" className="gpt-send" aria-label="发送消息" title="发送消息" disabled={disabled||blocksSend||!hasContent} onClick={()=>onSend(draft)}><ArrowUp size={18} aria-hidden="true"/></button>}
+    {streaming||run?.local&&run.runId&&!hasContent?<button type="button" className="gpt-stop" aria-label="停止任务" title="停止当前任务" onClick={onStop}><Square size={14} fill="currentColor" aria-hidden="true"/></button>:<button type="button" className="gpt-send" aria-label="发送消息" title="发送消息" disabled={disabled||blocksSend||!hasContent} onClick={()=>onSend(draft)}><ArrowUp size={17} aria-hidden="true"/></button>}
    </div>
   </div>
   {state.error&&<p className="control-error" role="alert">{state.error}</p>}

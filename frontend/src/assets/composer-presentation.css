@@ -72,12 +72,12 @@
   #app :is(.composer-toolbar,.composer-resource-toolbar) .composer-approval-mode { padding-inline-start:0; border-inline-start:0; }
 }
 
-/* ── Polished Agent Composer Toolbar (Balanced Left/Right + Upload + Context Meter) ── */
+/* ── Polished Agent Composer Toolbar (Single-Row Balanced Layout) ── */
 .resource-input {
   border: 1px solid #dce3ee;
   border-radius: 16px;
   background: #fff;
-  padding: 10px 14px 10px;
+  padding: 10px 14px 8px;
   box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
@@ -92,8 +92,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px 10px;
+  flex-wrap: nowrap;
+  gap: 8px;
   margin-top: 6px;
   padding-top: 8px;
   border-top: 1px solid #f1f5f9;
@@ -102,88 +102,95 @@
 .composer-tools-right {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 6px;
   min-width: 0;
 }
+.composer-tools-left {
+  flex: 1 1 auto;
+  overflow: hidden;
+}
 .composer-tools-right {
+  flex: 0 0 auto;
   margin-inline-start: auto;
-  flex-shrink: 0;
 }
 .composer-tools-left .composer-preferences {
   margin-inline-start: 0;
-  gap: 6px;
-  flex-wrap: wrap;
+  gap: 4px;
+  flex-wrap: nowrap;
+  min-width: 0;
+  overflow: hidden;
 }
-.composer-resource-toolbar button.composer-pill-btn,
+.composer-resource-toolbar button.composer-icon-btn,
 .composer-resource-toolbar button.composer-upload-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
-  width: auto;
-  min-width: max-content;
-  flex: 0 0 auto;
-  height: 32px;
-  padding: 0 10px;
-  border: 1px solid #dce3ee;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  padding: 0;
+  border: 1px solid transparent;
   border-radius: 8px;
-  background: #fff;
-  color: #334155;
-  font: inherit;
-  font-size: 12.5px;
-  font-weight: 500;
-  white-space: nowrap;
+  background: transparent;
+  color: #475569;
   cursor: pointer;
   transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
-.composer-resource-toolbar button.composer-pill-btn:hover:not(:disabled) {
-  border-color: #93c5fd;
-  background: #eff6ff;
-  color: #1d4ed8;
+.composer-resource-toolbar button.composer-icon-btn:hover:not(:disabled),
+.composer-resource-toolbar button.composer-upload-btn:hover:not(:disabled) {
+  border-color: #e2e8f0;
+  background: #f1f5f9;
+  color: #0f172a;
   transform: none;
 }
-.composer-resource-toolbar button.composer-pill-btn:disabled {
-  opacity: 0.45;
+.composer-resource-toolbar button.composer-icon-btn:disabled,
+.composer-resource-toolbar button.composer-upload-btn:disabled {
+  opacity: 0.4;
   cursor: not-allowed;
 }
 .composer-tools-left .composer-preferences select.composer-model,
 .composer-tools-left .composer-approval-mode select {
-  height: 32px;
-  min-height: 32px;
-  padding: 0 10px;
-  border: 1px solid #e2e8f0;
+  height: 30px;
+  min-height: 30px;
+  padding: 0 8px;
+  border: 1px solid transparent;
   border-radius: 8px;
-  background: #f8fafc;
-  color: #334155;
+  background: transparent;
+  color: #475569;
   font-size: 12.5px;
   font-weight: 500;
   line-height: 1;
   margin: 0;
   cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 .composer-tools-left .composer-preferences select.composer-model {
-  max-width: 215px;
+  max-width: 185px;
+  min-width: 96px;
 }
 .composer-tools-left .composer-approval-mode {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding-inline-start: 2px;
+  gap: 2px;
+  padding-inline-start: 4px;
+  border-inline-start: 1px solid #eef0f4;
   color: #64748b;
+  flex-shrink: 0;
 }
 .composer-tools-left .composer-preferences select:hover:not(:disabled) {
-  border-color: #cbd5e1;
-  background: #f1f5f9;
+  border-color: #e2e8f0;
+  background: #f8fafc;
+  color: #0f172a;
 }
 .composer-context-meter {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  height: 32px;
-  padding: 0 9px;
+  height: 30px;
+  padding: 0 8px;
   border-radius: 8px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid #eef0f4;
   background: #f8fafc;
   color: #475569;
   font-size: 12px;
@@ -202,7 +209,7 @@
 }
 .composer-context-pct {
   font-weight: 600;
-  color: #1e293b;
+  color: #334155;
 }
 .composer-context-meter.is-warning .composer-context-pct { color: #b45309; }
 .composer-context-meter.is-danger .composer-context-pct { color: #b91c1c; }
@@ -211,15 +218,23 @@
 .composer-context-ring.is-warning .composer-context-fill { stroke: #d97706; }
 .composer-context-ring.is-danger .composer-context-fill { stroke: #dc2626; }
 .resource-input .composer-resource-toolbar button.composer-compact-btn {
-  height: 32px;
+  height: 30px;
+  padding: 0 9px;
   border-radius: 8px;
+  border-color: #e2e8f0;
+  font-size: 12px;
 }
 .resource-input .composer-resource-toolbar button.gpt-send,
 .resource-input .composer-resource-toolbar button.gpt-stop {
-  width: 34px;
-  height: 34px;
-  flex: 0 0 34px;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
   margin-inline-start: 2px;
+}
+@container (max-width: 480px) {
+  .resource-input .composer-resource-toolbar {
+    flex-wrap: wrap;
+  }
 }
 .resource-input .composer-attachments {
   margin: 0 0 6px;
