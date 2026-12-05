@@ -34,7 +34,7 @@
         <ChatSidebar :compact="compactSidebar">
           <template v-if="!fullScreen" #footer="{ collapsed }">
             <div class="drawer-sidebar-actions" :class="{ compact: collapsed }">
-              <ChatConversationMenu :tasks-enabled="controlState.enabled" workspace-enabled :show-label="!collapsed" placement="top-start" @command="handleMenuCommand" />
+              <ChatConversationMenu :tasks-enabled="controlState.enabled" :workspace-enabled="hasFolderTaskPanel" :show-label="!collapsed" placement="top-start" @command="handleMenuCommand" />
               <button type="button" class="drawer-sidebar-close" title="关闭助手" aria-label="关闭助手" @click="chatStore.close()">
                 <AppIcon name="Close" :size="16" /><span v-if="!collapsed">关闭助手</span>
               </button>
@@ -54,7 +54,7 @@
               </div>
             </div>
             <div class="chat-header-actions">
-              <button ref="contextToggleRef" type="button" class="chat-header-btn context-toggle" :aria-expanded="contextOpen" :aria-controls="contextOpen ? 'chat-workspace-context' : undefined" @click="contextOpen ? closeContext() : contextOpen = true"><el-icon aria-hidden="true"><Operation /></el-icon><span>任务面板</span></button>
+              <button v-if="hasFolderTaskPanel" ref="contextToggleRef" type="button" class="chat-header-btn context-toggle" :aria-expanded="contextOpen" :aria-controls="contextOpen ? 'chat-workspace-context' : undefined" @click="contextOpen ? closeContext() : contextOpen = true"><el-icon aria-hidden="true"><Operation /></el-icon><span>任务面板</span></button>
               <ChatConversationMenu :tasks-enabled="controlState.enabled" @command="handleMenuCommand" />
             </div>
           </header>
@@ -87,7 +87,7 @@
           />
 
           <!-- 输入区 -->
-          <div v-if="pendingToolReview && !contextOpen && !isTraceView" class="composer-guidance" role="status">
+          <div v-if="hasFolderTaskPanel && pendingToolReview && !contextOpen && !isTraceView" class="composer-guidance" role="status">
             <button type="button" @click="contextOpen=true">查看待审查的工具调用</button>
           </div>
            <ChatComposer v-show="!isTraceView" ref="composerRef" :active="fullScreen || chatStore.visible" :show-presets="chatStore.messages.length > 0" :loading="chatStore.loading || chatStore.openingFirstSession" :session-id="chatStore.sessionId" :run="controlState.run" :model-locked="Boolean(sendingToAgent || chatStore.loading || (!!controlState.run && controlState.run.phase !== 'IDLE') || pendingToolReview)" @send="handleSend" @stop="conversationControlsRef?.cancel()"><template #queue><ConversationControls v-if="chatStore.sessionId" ref="conversationControlsRef" :session-id="chatStore.sessionId" @snapshot="controlState=$event" @refresh="chatStore.refreshControlHistory"><template #navigation><ChatQuestionNavigator inline :questions="questionItems" :active-key="activeQuestionKey" :reset-key="`${chatStore.sessionId}-${chatStore.visible}`" @locate="handleLocateQuestion" /></template></ConversationControls></template></ChatComposer>
@@ -123,6 +123,7 @@ import { Operation } from '@element-plus/icons-vue'
 import { buildQuestionItems } from '@/utils/chatMessageNavigation'
 import { observeTranscriptLayout } from '@/utils/transcriptLayout'
 import { hasForegroundDialog, keepTabInWorkspace } from '@/utils/workspaceFocus'
+import { isFolderDetectionSession } from '@/utils/workbenchPresentation'
 
 const props = defineProps({
   fullScreen: { type: Boolean, default: false }
@@ -142,14 +143,16 @@ const resizeTooltip = '拖拽或使用左右方向键调整面板宽度'
 const diagnosticsVisible = ref(false)
 const workspaceRef=ref(null),contextToggleRef=ref(null),contextOpen=ref(false),workspaceWidth=ref(0)
 const pendingToolReview=ref('')
+const hasFolderTaskPanel=computed(()=>isFolderDetectionSession({messages:controlledMessages.value}))
+watch(hasFolderTaskPanel,allowed=>{if(!allowed&&contextOpen.value)contextOpen.value=false})
 const observeToolReviews=computed(()=>{
   const run=controlState.value.run
-  return !!chatStore.sessionId && (props.fullScreen||chatStore.visible) &&
+  return hasFolderTaskPanel.value && !!chatStore.sessionId && (props.fullScreen||chatStore.visible) &&
     (chatStore.loading||!!run&&run.phase!=='IDLE'||!!pendingToolReview.value)
 })
 function showToolReview({sessionId,id}){
   if(sessionId!==chatStore.sessionId)return
-  if(id&&id!==pendingToolReview.value&&(props.fullScreen||chatStore.visible))contextOpen.value=true
+  if(hasFolderTaskPanel.value&&id&&id!==pendingToolReview.value&&(props.fullScreen||chatStore.visible))contextOpen.value=true
   pendingToolReview.value=id
 }
 const contextDocked=computed(()=>props.fullScreen&&workspaceWidth.value>=1000)
@@ -157,7 +160,7 @@ const taskAttention=computed(()=>{
   const run=controlState.value.run
   return run&&['WAITING_PLAN','WAITING_INPUT','AWAITING_RECOVERY'].includes(run.phase) ? `${run.runId}:${run.phase}` : ''
 })
-watch(taskAttention,value=>{if(value&&(props.fullScreen||chatStore.visible))contextOpen.value=true})
+watch(taskAttention,value=>{if(hasFolderTaskPanel.value&&value&&(props.fullScreen||chatStore.visible))contextOpen.value=true})
 let workspaceObserver
 const closeContext=()=>{
   if(!contextOpen.value)return

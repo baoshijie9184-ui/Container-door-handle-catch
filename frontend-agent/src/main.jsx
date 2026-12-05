@@ -44,6 +44,7 @@ import { AgentErrorBoundary } from './AgentErrorBoundary';
 import {useReadableMessageRegions} from './useReadableMessageRegions';
 import {observeTranscriptLayout} from '../../frontend/src/utils/transcriptLayout';
 import {hasForegroundDialog,keepTabInWorkspace} from '../../frontend/src/utils/workspaceFocus';
+import {isFolderDetectionSession} from '../../frontend/src/utils/workbenchPresentation';
 import {useReducedMotion} from './useReducedMotion';
 
 const API = import.meta.env.VITE_AGENT_API_URL || '/agui/run';
@@ -129,13 +130,6 @@ function App() {
     saveInfoWidth(next);
   }
   const attentionPhase=controlState.run?.phase;
-  useEffect(()=>{
-    if(['WAITING_PLAN','WAITING_INPUT','AWAITING_RECOVERY'].includes(attentionPhase)){
-      setShowModels(false);
-      setPanelTab('tasks');
-      setInfoOpen(true);
-    }
-  },[attentionPhase]);
   const senderRef = useRef(null);
   const infoToggleRef = useRef(null);
   const infoPanelRef = useRef(null);
@@ -252,11 +246,26 @@ function App() {
   const [threadId,setThreadId]=useState('');
   const [reportedToolReview,setReportedToolReview]=useState(null);
   const pendingToolReview=reportedToolReview?.sessionId===threadId?reportedToolReview.id:'';
-  useEffect(()=>{
-    if(pendingToolReview){setShowModels(false);setPanelTab('tasks');setInfoOpen(true);}
-  },[pendingToolReview]);
   const workbench=useWorkbench(new URL(API,window.location.href).origin,threadId);
   const subAgents=subAgentGroups(workbench.state.sessionId===threadId?workbench.state.items:[]);
+  const hasFolderTaskPanel=isFolderDetectionSession({
+    messages: items,
+    items: workbench.state.sessionId===threadId?workbench.state.items:[],
+    files: workbench.state.sessionId===threadId?workbench.state.files:[]
+  });
+  useEffect(()=>{
+    if(!hasFolderTaskPanel&&panelTab==='tasks')setPanelTab('agents');
+  },[hasFolderTaskPanel,panelTab]);
+  useEffect(()=>{
+    if(hasFolderTaskPanel&&['WAITING_PLAN','WAITING_INPUT','AWAITING_RECOVERY'].includes(attentionPhase)){
+      setShowModels(false);
+      setPanelTab('tasks');
+      setInfoOpen(true);
+    }
+  },[hasFolderTaskPanel,attentionPhase]);
+  useEffect(()=>{
+    if(hasFolderTaskPanel&&pendingToolReview){setShowModels(false);setPanelTab('tasks');setInfoOpen(true);}
+  },[hasFolderTaskPanel,pendingToolReview]);
   useReadableMessageRegions(transcriptRef,threadId);
   useEffect(()=>{
     const viewport=transcriptRef.current;
@@ -482,7 +491,7 @@ function App() {
           {chatView!=='trace' && showTranscriptReturn && items.length > 0 && <div className="transcript-return"><button type="button" onClick={handleReturnToLatest}><ArrowDown size={16} aria-hidden="true"/>回到最新消息</button></div>}
           {(catalogError || catalogAuthRequired || modelAuthRequired) && <p className="agent-service-error agent-service-gate" role="alert">{catalogError || modelCatalogError || '正在核对目录访问权限'}<button type="button" disabled={catalogLoading || modelCatalogLoading} onClick={refreshServiceCatalogs}><RefreshCw size={13} aria-hidden="true"/>重新读取目录</button>{(catalogAuthRequired || modelAuthRequired) && <a href={LOGIN}>前往登录</a>}</p>}
           <ConversationControls ref={controlsRef} sessionId={threadId} base={CONVERSATION_CONTROLS} onSnapshot={setControlState} onRefresh={refreshControlHistory}/>
-          {pendingToolReview&&(!infoOpen||showModels)&&<div className="composer-guidance" role="status">
+          {hasFolderTaskPanel&&pendingToolReview&&(!infoOpen||showModels)&&<div className="composer-guidance" role="status">
             <button type="button" onClick={()=>{setShowModels(false);setPanelTab('tasks');setInfoOpen(true)}}>查看待审查的工具调用</button>
           </div>}
           <div className="composer-area"><div className="resource-input" title="Enter 发送 · Shift + Enter 换行 · / 选择技能"><AgentMessageInput senderRef={senderRef} catalog={commandCatalog} draft={draft} loading={loading}
@@ -510,7 +519,7 @@ function App() {
           {showModels&&<Button type="text" aria-label="返回侧栏" title="返回侧栏" icon={<ArrowLeft size={17} aria-hidden="true"/>} onClick={()=>setShowModels(false)}/>}
           {showModels?<strong id="agent-info-heading">模型与能力</strong>:<div className="sp-tabs" role="tablist" aria-labelledby="agent-info-heading">
             <strong id="agent-info-heading" className="composer-a11y-only">侧栏</strong>
-            {[['agents','子智能体',Bot],['chats','侧边聊天',MessagesSquare]].map(([key,label,Icon])=><button key={key} type="button" role="tab" id={'sp-tab-'+key} aria-selected={panelTab===key} aria-controls={'sp-panel-'+key} className={panelTab===key?'active':''} onClick={()=>setPanelTab(key)}><Icon size={15} aria-hidden="true"/>{label}{key==='agents'&&subAgents.active.length>0&&<span className="sp-tab-count">{subAgents.active.length}</span>}</button>)}
+            {[['agents','子智能体',Bot],['chats','侧边聊天',MessagesSquare],...(hasFolderTaskPanel?[['tasks','任务面板',ListChecks]]:[])].map(([key,label,Icon])=><button key={key} type="button" role="tab" id={'sp-tab-'+key} aria-selected={panelTab===key} aria-controls={'sp-panel-'+key} className={panelTab===key?'active':''} onClick={()=>setPanelTab(key)}><Icon size={15} aria-hidden="true"/>{label}{key==='agents'&&subAgents.active.length>0&&<span className="sp-tab-count">{subAgents.active.length}</span>}</button>)}
           </div>}
           <Button ref={closeInfoRef} type="text" aria-label="关闭侧栏" title="关闭侧栏" icon={<X size={17} aria-hidden="true"/>} onClick={closeWorkbench}/>
         </header>
