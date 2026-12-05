@@ -12,7 +12,7 @@ test('model choice is persisted through a versioned server command with stable r
 test('model labels distinguish provider routes and show the actual default without changing selection',async()=>{
  const {ComposerResources,modelLabel,defaultModelLabel,selectedModelMissing}=await mod;
  const client=new ComposerResources({fetcher:async(path)=>path==='/agui/models'?response({selectedModel:'dashscope:flash',fallbackEnabled:true,models:[{id:'dashscope:flash',provider:'dashscope',model:'flash',configured:true},{id:'deepseek:flash',provider:'deepseek',model:'flash',configured:true}]}):fixture(path)});
- await client.open('mine');assert.equal(client.state.modelId,'');assert.equal(defaultModelLabel(client.state),'系统默认 · flash · 百炼');assert.equal(client.state.fallbackEnabled,true);assert.equal(modelLabel(client.state.models[1]),'flash · DeepSeek 直连');assert.equal(selectedModelMissing({...client.state,modelId:'removed'}),true);
+ await client.open('mine');assert.equal(client.state.modelId,'');assert.equal(defaultModelLabel(client.state),'系统默认 · flash');assert.equal(client.state.fallbackEnabled,true);assert.equal(modelLabel(client.state.models[1]),'flash');assert.equal(selectedModelMissing({...client.state,modelId:'removed'}),true);
 });
 
 test('stale selection can be reconciled read-only without losing the draft or replaying a write',async()=>{

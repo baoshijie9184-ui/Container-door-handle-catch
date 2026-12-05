@@ -16,7 +16,7 @@ function validApprovalSelection(value){
   return {mode:value.mode,revision:value.revision}
 }
 
-export function modelLabel(model){const provider={dashscope:'百炼',deepseek:'DeepSeek 直连',openai:'OpenAI',gemini:'Google Gemini'}[model.provider]||model.provider;return provider?`${model.model} · ${provider}`:model.model}
+export function modelLabel(model){return model?.model||model?.id||''}
 export function defaultModelLabel(state){const model=state.models.find(item=>item.id===state.defaultModelId);return model?'系统默认 · '+modelLabel(model):'系统默认'}
 export function selectedModelMissing(state){return !!state.modelId&&!state.models.some(model=>model.id===state.modelId)}
 function validSelection(value){if(typeof value?.modelId!=='string'||!Number.isSafeInteger(value.revision)||value.revision<0)throw Error('模型选择响应无效，请核对后再试');return value}
