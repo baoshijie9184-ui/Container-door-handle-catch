@@ -82,7 +82,18 @@ public class DashboardController {
 
     @GetMapping("/collection-cities")
     public Result<List<String>> getCollectionCities() {
-        return Result.success(RegisteredRegionNames.COLLECTION_CITIES);
+        var merged = new java.util.LinkedHashSet<String>(RegisteredRegionNames.COLLECTION_CITIES);
+        try {
+            var summary = dashboardService.getRegionSummary(DashboardScope.COMPANY);
+            if (summary != null && summary.regions() != null) {
+                for (var r : summary.regions()) {
+                    if (r.region() != null && !r.region().isBlank()) merged.add(r.region());
+                }
+            }
+        } catch (RuntimeException ignored) {
+            // Fall back to default city list if summary is unavailable
+        }
+        return Result.success(List.copyOf(merged));
     }
 
     /**

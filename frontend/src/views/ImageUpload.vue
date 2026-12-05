@@ -105,8 +105,8 @@
             </el-form-item>
             <el-form-item label="采集地" required class="capture-wide">
               <div class="capture-location">
-                <el-select v-model="captureCity" filterable aria-label="采集城市" placeholder="城市"
-                  :loading="loadingCities" :disabled="formLocked || !collectionCities.length">
+                <el-select v-model="captureCity" filterable allow-create default-first-option aria-label="采集城市" placeholder="选择或输入城市"
+                  :loading="loadingCities" :disabled="formLocked || (!collectionCities.length && loadingCities)">
                   <el-option v-for="city in collectionCities" :key="city" :label="city" :value="city" :disabled="!!orderCity && city !== orderCity" />
                 </el-select>
                 <el-input v-model="folderInfo.captureLocation" aria-label="具体采集地点" maxlength="200"
@@ -350,7 +350,8 @@ const currentBatch = computed(() => taskList.value.find(task => task.taskId === 
 
 function matchCity(value) {
   const name = value?.trim()
-  return collectionCities.value.find(city => city === name || city === name + '市') || ''
+  if (!name) return ''
+  return collectionCities.value.find(city => city === name || city === name + '市') || (name.endsWith('市') ? name : name + '市')
 }
 
 const orderCity = computed(() => matchCity(selectedHandoff.value?.city))

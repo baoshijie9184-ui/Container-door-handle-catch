@@ -32,12 +32,12 @@ class DetectionCreationCityTest {
             when(users.current(actor.userId(), actor.username())).thenReturn(
                     new BusinessUserDirectory.Identity(actor.userId(), actor.username(), actor.supervisor()));
             when(source.describe(actor, "session", List.of("id"))).thenReturn(List.of(file));
-            var invalid = input("北京市");
+            var invalid = input("无效城市");
             assertThatThrownBy(() -> service.preview(actor, "session", invalid))
                     .isInstanceOf(IllegalArgumentException.class).hasMessage(CollectionCities.INVALID);
-            var preview = service.preview(actor, "session", input("钦州"));
-            assertThat(preview.capture().region()).isEqualTo("钦州市");
-            assertThat(service.preview(actor, "session", input("钦州市"))).isEqualTo(preview);
+            var preview = service.preview(actor, "session", input("厦门"));
+            assertThat(preview.capture().region()).isEqualTo("厦门市");
+            assertThat(service.preview(actor, "session", input("厦门市"))).isEqualTo(preview);
             service.revalidate(actor, preview);
             var legacy = new DetectionCreationApi.Preview(preview.sessionId(), preview.images(), model,
                     preview.threshold(), invalid.capture(), preview.resourceVersion());

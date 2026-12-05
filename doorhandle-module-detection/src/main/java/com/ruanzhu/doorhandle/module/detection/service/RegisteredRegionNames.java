@@ -53,8 +53,8 @@ public final class RegisteredRegionNames {
             boolean topLevel = code.endsWith("0000");
             boolean county = !code.endsWith("00");
             List<String> local = county ? List.of(name) : aliases(name);
-            String collectionCity = COLLECTION_CITIES.contains(province) ? province
-                    : city != null && COLLECTION_CITIES.contains(city) ? city : "";
+            String collectionCity = CollectionCities.canonical(province) != null ? CollectionCities.canonical(province)
+                    : city != null && CollectionCities.canonical(city) != null ? CollectionCities.canonical(city) : "";
             for (String alias : local) add(labels, alias, collectionCity);
             if (topLevel) return;
 
