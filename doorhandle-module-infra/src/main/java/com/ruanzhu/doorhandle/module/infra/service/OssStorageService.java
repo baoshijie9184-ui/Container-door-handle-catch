@@ -20,6 +20,8 @@ public interface OssStorageService {
 
     /** 使用 OSS SDK 直接上传文件内容，利用 SDK 内置的连接池和重试机制 */
     void putObject(String objectKey, InputStream content, long contentLength, String contentType);
+    /** 同桶服务端拷贝对象（零流量下载/重传）；不支持的实现返回 false，由调用方回退到渲染重传。 */
+    default boolean copyObject(String sourceKey, String targetKey) { return false; }
     /** Internal object keys only; returns bounded bytes, never follows a caller-provided URL. */
     default byte[] readObject(String objectKey,long maxBytes){throw new UnsupportedOperationException("Bounded OSS read unavailable");}
     /** Checks the registered upload without downloading image contents. */

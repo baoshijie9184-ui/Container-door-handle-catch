@@ -76,4 +76,9 @@ public interface DetectionTaskService {
     DetectionTaskProgressResponse retryTaskForAgent(com.ruanzhu.doorhandle.contracts.agent.AgentActor actor, String taskId, String requestId);
 
     void markUploaded(String taskId, List<DetectionUploadedFileItem> uploadedFiles);
+
+    /** 主管/管理员手动解锁因 Worker 异常中断悬挂的 RUNNING/NEEDS_REVIEW 执行回执，由在线 Worker 自动接管续跑。 */
+    default Map<String, Object> reconcileWorkerReceipt(String taskId) {
+        throw new UnsupportedOperationException("Worker receipt reconciliation unavailable");
+    }
 }

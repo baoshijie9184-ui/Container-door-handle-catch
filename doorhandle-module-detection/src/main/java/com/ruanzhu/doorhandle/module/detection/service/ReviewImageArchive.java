@@ -58,7 +58,7 @@ public class ReviewImageArchive {
             record ArchivedEntry(String source, String key, ReviewAnnotations.Exported rendered) {}
             if (!activeSources.isEmpty()) {
                 var report = annotations.loadReport(task);
-                int threads=Math.min(4, activeSources.size());
+                int threads=Math.min(6, activeSources.size());
                 String basePrefix=prefix;
                 ExecutorService pool=Executors.newFixedThreadPool(threads);
                 try {
@@ -68,8 +68,13 @@ public class ReviewImageArchive {
                         final String key=basePrefix+"images/"+String.format(Locale.ROOT,"%04d.jpg",idx+1);
                         futures.add(pool.submit(() -> {
                             Exception last = null;
+                            var copyCandidate = annotations.fastCopyCandidate(task, source, report);
                             for (int attempt = 0; attempt < 3; attempt++) {
                                 try {
+                                    if (copyCandidate != null && storage.copyObject(copyCandidate.previewKey(), key)) {
+                                        return new ArchivedEntry(source, key,
+                                                new ReviewAnnotations.Exported(null, copyCandidate.revision(), copyCandidate.targets()));
+                                    }
                                     var rendered=annotations.exportImage(task,source,report);
                                     put(key,rendered.jpeg(),"image/jpeg");
                                     return new ArchivedEntry(source,key,rendered);

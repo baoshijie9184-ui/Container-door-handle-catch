@@ -232,6 +232,9 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
     @org.springframework.beans.factory.annotation.Autowired
     private com.ruanzhu.doorhandle.module.model.service.DetectionModelCalls modelCalls;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
+
     public void dispatchAssignedFolder(String taskId, String callConfigId, Integer modelId, BigDecimal threshold) {
         var task = getTaskForSystemLocked(taskId);
         if (!"OSS_FOLDER".equals(task.getTaskType()) || !Set.of("READY","FAILED").contains(task.getStatus()))
@@ -1034,6 +1037,34 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         if(identities!=null)identities.recordPerformed(task,"rework");
         saveIdentity(task);
         return buildProgressResponse(task, recheckRequired ? "返工结果已提交，等待重新检测" : "返工结果已提交，等待复检");
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Map<String, Object> reconcileWorkerReceipt(String taskId) {
+        DetectionTask task = getTaskForSystemLocked(taskId);
+        accessPolicy.assertCanAccess(task, SecurityContextHolder.getContext().getAuthentication());
+        if (!Set.of("QUEUED", "DETECTING").contains(task.getStatus())) {
+            throw new BusinessException(409, "当前任务状态为 " + task.getStatus() + "，无需解锁 Worker 回执");
+        }
+        if (jdbcTemplate == null) {
+            throw new BusinessException(503, "当前运行环境不支持回执解锁");
+        }
+        int released = jdbcTemplate.update(
+                "UPDATE workflow_instance " +
+                        "SET status='RUNNING', updated_at=DATE_SUB(UTC_TIMESTAMP(6), INTERVAL 1 DAY), revision=revision+1 " +
+                        "WHERE kind='DETECTION_WORKER' AND resource_id=? AND status IN ('RUNNING','NEEDS_REVIEW')",
+                taskId
+        );
+        Map<String, Object> receipt = new LinkedHashMap<>();
+        receipt.put("taskId", taskId);
+        receipt.put("detectionNumber", task.getDetectionNumber());
+        receipt.put("taskStatus", task.getStatus());
+        receipt.put("releasedReceipts", released);
+        receipt.put("message", released > 0
+                ? "已释放悬挂 Worker 执行回执，在线检测 Worker 将在数秒内自动接管续跑"
+                : "未发现悬挂中的 Worker 执行回执");
+        return receipt;
     }
 
     @Override

@@ -204,6 +204,39 @@ public class ReviewAnnotations {
     }
 
     public record Exported(byte[] jpeg, long revision, List<Target> targets) {}
+    public record CopyCandidate(String previewKey, long revision, List<Target> targets) {}
+
+    /**
+     * When the reviewer did not modify annotations for {@code sourceKey}, the existing
+     * model-rendered preview image in OSS can be copied server-side into the JY archive
+     * without downloading/re-encoding the JPEG. Returns null when edited or ineligible.
+     */
+    public CopyCandidate fastCopyCandidate(DetectionTask task, String sourceKey, JsonNode preloadedReport) {
+        if (preloadedReport == null || !contains(task.getOriginalImageKeysJson(), sourceKey)) return null;
+        if (edition(task, sourceKey) != null) return null;
+        JsonNode row = null;
+        for (var item : preloadedReport.path("results")) {
+            if (sourceKey.equals(item.path("sourceKey").textValue())) {
+                if (row != null) return null;
+                row = item;
+            }
+        }
+        if (row == null || !row.path("detections").isArray() || row.path("detections").size() > 300) return null;
+        String preview = row.path("previewKey").asText("");
+        if (preview.isBlank() || !contains(task.getPreviewImageKeysJson(), preview)) return null;
+        var targets = new ArrayList<Target>();
+        for (var d : row.path("detections")) {
+            var box = new ArrayList<Double>();
+            for (var n : d.path("box")) {
+                if (!n.isNumber()) return null;
+                box.add(n.doubleValue());
+            }
+            String label = d.path("label").asText();
+            if (!LABELS.contains(label) || box.size() != 4) return null;
+            targets.add(new Target(label, box));
+        }
+        return new CopyCandidate(preview, 0L, List.copyOf(targets));
+    }
 
     /** Called with a locked, authorized task by final review submission. */
     public Exported exportImage(DetectionTask task, String sourceKey) {

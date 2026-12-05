@@ -112,6 +112,13 @@ public class OssStorageServiceImpl implements OssStorageService {
         PutObjectRequest request = new PutObjectRequest(ossProperties.getBucketName(), objectKey, content, metadata);
         getClient().putObject(request);
     }
+    @Override
+    public boolean copyObject(String sourceKey, String targetKey) {
+        if (!isConfigured() || !StringUtils.hasText(sourceKey) || !StringUtils.hasText(targetKey)) return false;
+        ensureWritable(targetKey);
+        getClient().copyObject(ossProperties.getBucketName(), sourceKey, ossProperties.getBucketName(), targetKey);
+        return true;
+    }
     @Override public long objectSize(String objectKey) {
         ensureWritable(objectKey);
         try { return approvedWriteClient().getObjectMetadata(ossProperties.getBucketName(),objectKey).getContentLength(); }

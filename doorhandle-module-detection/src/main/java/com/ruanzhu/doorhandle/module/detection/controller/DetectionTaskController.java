@@ -242,6 +242,12 @@ public class DetectionTaskController {
         return Result.success(detectionTaskService.retryTask(taskId));
     }
 
+    @PostMapping("/{taskId}/reconcile-worker")
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('SUPERVISOR','ADMIN')")
+    public Result<Map<String, Object>> reconcileWorkerReceipt(@PathVariable String taskId) {
+        return Result.success(detectionTaskService.reconcileWorkerReceipt(taskId));
+    }
+
     @PostMapping("/{taskId}/mark-uploaded")
     public Result<Void> markUploaded(
             @PathVariable String taskId,

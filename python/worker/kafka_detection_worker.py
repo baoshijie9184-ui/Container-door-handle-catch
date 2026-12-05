@@ -21,7 +21,9 @@ from urllib.parse import parse_qs, urlsplit
 from kafka_event_models import DetectionTaskCreatedEvent, DetectionTaskFinishedEvent
 from kafka_settings import KafkaWorkerSettings
 from oss_result_uploader import OssResultUploader
-from detection_worker_receipts import MysqlDetectionReceipts, ReceiptPending, execute_once
+from detection_worker_receipts import (
+    MysqlDetectionReceipts, ReceiptPending, ReceiptReclaimable, execute_once,
+)
 from runtime_telemetry import RuntimeTelemetry
 
 DetectionFunction = Callable[[bytes, float], Tuple[Any, List[Dict[str, Any]]]]
@@ -665,8 +667,53 @@ def run_worker() -> None:
     telemetry = RuntimeTelemetry.from_env("doorhandle-detection-worker", default_metrics_port=9464)
     telemetry.set_ready(assigned)
 
+    dlq_topic = os.getenv("KAFKA_TASK_DLQ_TOPIC") or f"{settings.task_created_topic}.dlq"
+    active_lease = {"task": None, "owner": None, "last_touch": 0.0}
+
+    def publish_dlq_and_commit(source_message, reason: str):
+        raw_bytes = source_message.value() or b""
+        envelope = {
+            "originalTopic": source_message.topic(),
+            "partition": source_message.partition(),
+            "offset": source_message.offset(),
+            "reason": reason[:500],
+            "receivedAt": datetime.now(BUSINESS_TIMEZONE).isoformat(),
+            "rawPayloadBase64": base64.b64encode(raw_bytes[:65536]).decode("ascii"),
+        }
+        payload = json.dumps(envelope, ensure_ascii=False).encode("utf-8")
+        try:
+            publish_finished_and_commit(
+                producer, consumer, source_message=source_message, topic=dlq_topic,
+                key=source_message.key() or b"poison", payload=payload,
+                timeout_seconds=settings.delivery_timeout_seconds, telemetry=telemetry)
+            logging.warning(
+                "Routed poison detection message to DLQ topic=%s partition=%s offset=%s reason=%s",
+                dlq_topic, source_message.partition(), source_message.offset(), reason[:200],
+            )
+        except Exception:
+            logging.exception("Failed to route poison message to DLQ; committing offset to prevent crash loop")
+            consumer.commit(message=source_message, asynchronous=False)
+
+    def heartbeat_with_lease():
+        heartbeat()
+        if receipts is not None and active_lease["task"] is not None and active_lease["owner"]:
+            now_mono = time.monotonic()
+            if now_mono - active_lease["last_touch"] >= 15.0:
+                try:
+                    receipts.touch(active_lease["task"], active_lease["owner"])
+                    active_lease["last_touch"] = now_mono
+                except Exception:
+                    logging.warning("Failed to refresh worker receipt lease heartbeat")
+
     def handle_message(message, waiting=False):
-        task = parse_created_event(message.value().decode('utf-8'))
+        try:
+            raw_value = message.value()
+            if raw_value is None:
+                raise ValueError("Empty Kafka message payload")
+            task = parse_created_event(raw_value.decode('utf-8'))
+        except (UnicodeDecodeError, json.JSONDecodeError, KeyError, ValueError, TypeError) as parse_error:
+            publish_dlq_and_commit(message, f"{type(parse_error).__name__}: {parse_error}")
+            return
         attributes = {"task.id": task.task_id, "dispatch.id": task.dispatch_id,
                       "event.id": task.event_id, "model.id": task.model_id,
                       "image.count": len(task.original_keys)}
@@ -680,9 +727,9 @@ def run_worker() -> None:
                     detector = detectors[model_id]
                     if task.task_id.startswith("det_folder_"):
                         report_progress = (lambda n, ok, failed: receipts.folder_progress(task,n,ok,failed)) if receipts else None
-                        result = process_folder(task, bucket, detector, model_id, heartbeat, report_progress)
+                        result = process_folder(task, bucket, detector, model_id, heartbeat_with_lease, report_progress)
                     else:
-                        result = process_created_event(task, bucket, detector, model_id, heartbeat)
+                        result = process_created_event(task, bucket, detector, model_id, heartbeat_with_lease)
                     # Only counts/status leave the process; business error text,
                     # image keys, capture metadata and detections remain private.
                     if hasattr(result, "successful_images"):
@@ -695,7 +742,18 @@ def run_worker() -> None:
                 finished_payload = receipts.completed(task)
                 consume_span.set_outcome("replayed")
             else:
-                finished_payload = execute_once(task, receipts, operation) if receipts is not None else operation()
+                def on_claimed(claim):
+                    active_lease["task"] = task
+                    active_lease["owner"] = claim.owner
+                    active_lease["last_touch"] = time.monotonic()
+                try:
+                    finished_payload = (
+                        execute_once(task, receipts, operation, on_claimed=on_claimed)
+                        if receipts is not None else operation()
+                    )
+                finally:
+                    active_lease["task"] = None
+                    active_lease["owner"] = None
             with telemetry.span("worker.publish", attributes):
                 publish_finished_and_commit(
                     producer, consumer, source_message=message, topic=settings.task_finished_topic,
@@ -716,6 +774,12 @@ def run_worker() -> None:
                         handle_message(waiting, waiting=True)
                     except ReceiptPending:
                         continue
+                    except ReceiptReclaimable:
+                        logging.warning('Reclaiming stale RUNNING receipt on paused partition %s', key)
+                        try:
+                            handle_message(waiting, waiting=False)
+                        except ReceiptPending:
+                            continue
                     pending.pop(key, None)
                     consumer.resume([TopicPartition(*key)])
             if message is None:

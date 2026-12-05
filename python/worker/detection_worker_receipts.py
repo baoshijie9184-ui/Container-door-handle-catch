@@ -16,6 +16,11 @@ class ReceiptPending(RuntimeError):
         super().__init__('Detection execution requires receipt reconciliation')
 
 
+class ReceiptReclaimable(RuntimeError):
+    def __init__(self):
+        super().__init__('Abandoned RUNNING receipt exceeded lease timeout and can be reclaimed')
+
+
 class ReceiptUnavailable(RuntimeError):
     def __init__(self):
         super().__init__('Detection receipt store unavailable or inconsistent')
@@ -45,19 +50,22 @@ class Claim:
 
 
 class MysqlDetectionReceipts:
-    def __init__(self, connect):
+    def __init__(self, connect, stale_seconds=0):
         self.connect = connect
+        self.stale_seconds = max(0, int(stale_seconds or 0))
 
     @classmethod
     def from_settings(cls, settings):
+        import os
         import pymysql
+        stale = int(os.getenv('DETECTION_STALE_RECEIPT_SECONDS', '0') or '0')
         return cls(lambda: pymysql.connect(
             host=settings.receipt_db_host, port=settings.receipt_db_port,
             database=settings.receipt_db_database, user=settings.receipt_db_user,
             password=settings.receipt_db_password, charset='utf8mb4',
             connect_timeout=5, read_timeout=10, write_timeout=10, autocommit=False,
             cursorclass=pymysql.cursors.DictCursor,
-            init_command="SET time_zone = '+08:00'"))
+            init_command="SET time_zone = '+08:00'"), stale_seconds=stale)
 
     @contextmanager
     def transaction(self):
@@ -67,7 +75,7 @@ class MysqlDetectionReceipts:
             with connection.cursor() as cursor:
                 yield cursor
             connection.commit()
-        except (ReceiptPending, ReceiptUnavailable):
+        except (ReceiptPending, ReceiptReclaimable, ReceiptUnavailable):
             if connection is not None:
                 connection.rollback()
             raise
@@ -121,8 +129,25 @@ class MysqlDetectionReceipts:
     def select_receipt():
         return ('SELECT workflow_id,resource_id AS task_id,run_id AS dispatch_id,request_id AS event_id,'
                 'request_sha256 AS payload_sha256,claim_token AS owner_id,status,result_json,result_sha256,'
-                'payload_version,payload_json FROM workflow_instance '
+                'payload_version,payload_json,'
+                'TIMESTAMPDIFF(SECOND, updated_at, UTC_TIMESTAMP(6)) AS idle_seconds '
+                'FROM workflow_instance '
                 "WHERE kind='DETECTION_WORKER' AND resource_id=%s AND run_id=%s")
+
+    def touch(self, task, owner_id):
+        if not owner_id:
+            return
+        with self.transaction() as cursor:
+            cursor.execute("UPDATE workflow_instance SET updated_at=UTC_TIMESTAMP(6) "
+                           "WHERE kind='DETECTION_WORKER' AND resource_id=%s AND run_id=%s "
+                           "AND claim_token=%s AND status='RUNNING'",
+                           (task.task_id, task.dispatch_id, owner_id))
+
+    def _is_stale_running(self, row):
+        if self.stale_seconds <= 0 or row is None or row.get('status') != 'RUNNING':
+            return False
+        idle = row.get('idle_seconds')
+        return idle is not None and int(idle) >= self.stale_seconds
 
     def claim(self, task):
         for value, limit in ((task.task_id, 128), (task.dispatch_id, 64), (task.event_id, 128)):
@@ -146,6 +171,15 @@ class MysqlDetectionReceipts:
             if (row is None or row['workflow_id'] != self.workflow_id(task)
                     or row['payload_sha256'] != fingerprint or row['event_id'] != task.event_id):
                 raise ReceiptUnavailable()
+            if row['owner_id'] != owner and self._is_stale_running(row):
+                cursor.execute(
+                    "UPDATE workflow_instance SET claim_token=%s,fence=fence+1,revision=revision+1,"
+                    "updated_at=UTC_TIMESTAMP(6) "
+                    "WHERE kind='DETECTION_WORKER' AND resource_id=%s AND run_id=%s "
+                    "AND claim_token=%s AND status='RUNNING'",
+                    (owner, task.task_id, task.dispatch_id, row['owner_id']))
+                if cursor.rowcount == 1:
+                    row = dict(row, owner_id=owner)
             if row['owner_id'] == owner and row['status'] == 'RUNNING':
                 if task.result_prefix and re.match(r"^CDHC/(?:主管/SUP|员工/DET)-[0-9]{3}/JC/", task.result_prefix):
                     cursor.execute("SELECT id FROM detection_task WHERE task_id=%s AND dispatch_id=%s "
@@ -161,7 +195,10 @@ class MysqlDetectionReceipts:
         with self.transaction() as cursor:
             cursor.execute(self.select_receipt(),
                            (task.task_id, task.dispatch_id))
-            return self.completed_result(task, self.receipt_row(cursor.fetchone()))
+            row = self.receipt_row(cursor.fetchone())
+            if self._is_stale_running(row):
+                raise ReceiptReclaimable()
+            return self.completed_result(task, row)
 
     def completed_result(self, task, row):
         if (row is None or row['workflow_id'] != self.workflow_id(task)
@@ -208,11 +245,13 @@ class MysqlDetectionReceipts:
                            (task.task_id, task.dispatch_id, claim.owner))
 
 
-def execute_once(task, store, operation):
+def execute_once(task, store, operation, on_claimed=None):
     """Persist the full finished event before it is published or its input committed."""
     claim = store.claim(task)
     if claim.result is not None:
         return claim.result
+    if on_claimed is not None:
+        on_claimed(claim)
     try:
         result = operation()
         store.complete(task, claim, result)
