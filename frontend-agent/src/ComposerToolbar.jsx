@@ -49,10 +49,11 @@ export const ComposerToolbar=forwardRef(function Toolbar({sessionId,base,locked,
   {state.files&&state.files.length>0&&<div className="composer-attachments" role="list" aria-label="已上传附件">
    {state.files.map(file=>{
     const info=composerAttachment(file);
+    const displayName=file.name||info.label||'已上传文件';
     return <div key={file.id} className="composer-attachment" role="listitem">
      <span className="composer-file-icon" aria-hidden="true"><FileText size={15}/></span>
-     <span className="composer-file-copy"><strong title={info.name}>{info.name}</strong><small>{info.size}</small></span>
-     <button type="button" aria-label={`移除附件 ${info.name}`} title="移除附件" disabled={state.busy||runLocked||disabled} onClick={()=>client.current.remove(file.id)}><X size={14} aria-hidden="true"/></button>
+     <span className="composer-file-copy"><strong title={displayName}>{displayName}</strong><small>{info.size}</small></span>
+     <button type="button" aria-label={`移除附件 ${displayName}`} title="移除附件" disabled={state.busy||runLocked||disabled} onClick={()=>client.current.remove(file.id)}><X size={14} aria-hidden="true"/></button>
     </div>;
    })}
   </div>}

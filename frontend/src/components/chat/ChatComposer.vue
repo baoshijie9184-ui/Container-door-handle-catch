@@ -15,8 +15,8 @@
       <div v-if="resources.files?.length" class="composer-attachments" role="list" aria-label="已上传附件">
         <div v-for="file in resources.files" :key="file.id" class="composer-attachment" role="listitem">
           <span class="composer-file-icon" aria-hidden="true"><AppIcon name="Document" :size="15" /></span>
-          <span class="composer-file-copy"><strong :title="composerAttachment(file).name">{{ composerAttachment(file).name }}</strong><small>{{ composerAttachment(file).size }}</small></span>
-          <button type="button" :aria-label="'移除附件 ' + composerAttachment(file).name" title="移除附件" :disabled="resources.busy || runLocked" @click="resourceClient.remove(file.id)"><AppIcon name="Close" :size="14" /></button>
+          <span class="composer-file-copy"><strong :title="file.name || composerAttachment(file).label">{{ file.name || composerAttachment(file).label }}</strong><small>{{ composerAttachment(file).size }}</small></span>
+          <button type="button" :aria-label="'移除附件 ' + (file.name || composerAttachment(file).label)" title="移除附件" :disabled="resources.busy || runLocked" @click="resourceClient.remove(file.id)"><AppIcon name="Close" :size="14" /></button>
         </div>
       </div>
       <textarea
