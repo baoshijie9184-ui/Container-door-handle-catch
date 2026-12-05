@@ -5,8 +5,18 @@ export const inputStatusLabels={QUEUED:'待处理',STARTED:'已领取执行',APP
 export function canGuide(run) {
  return !!run?.local && !!run.runId && ['RUNNING','PAUSE_REQUESTED','PAUSED'].includes(run.phase)
 }
+export function isRunBlockingComposer(run) {
+ return Boolean(run?.phase && !['IDLE', 'AWAITING_RECOVERY'].includes(run.phase))
+}
+export function isInternalQueueItem(item) {
+ const text = typeof item?.content === 'string' ? item.content.trim() : ''
+ return text.startsWith('专业子任务已结束，请使用 get_background_task')
+}
+export function visibleQueuedInputs(inputs) {
+ return Array.isArray(inputs) ? inputs.filter(item => item.status === 'QUEUED' && !isInternalQueueItem(item)) : []
+}
 export function showConversationQueue(state){
- return state?.enabled===true && state.inputs?.some(item=>item.status==='QUEUED')
+ return state?.enabled===true && visibleQueuedInputs(state.inputs).length > 0
 }
 export function latestDeliveryNotice(state){
  const item=state?.inputs?.[0]

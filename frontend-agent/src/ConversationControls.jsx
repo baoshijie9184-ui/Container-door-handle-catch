@@ -1,7 +1,7 @@
 import React,{forwardRef,useEffect,useImperativeHandle,useRef,useState} from 'react';
 import {Button,Modal,Input,Dropdown} from 'antd';
 import {Pause,Play,RefreshCw,GripVertical,CornerDownRight,ArrowRight,Trash2,Ellipsis,Pencil,ListX,Clock} from 'lucide-react';
-import {ConversationControlClient,canGuide,controlPhaseLabels,inputStatusLabels,showConversationQueue,latestDeliveryNotice} from '../../frontend/src/utils/conversationControl.js';
+import {ConversationControlClient,canGuide,controlPhaseLabels,inputStatusLabels,showConversationQueue,latestDeliveryNotice,visibleQueuedInputs} from '../../frontend/src/utils/conversationControl.js';
 import {queueSorting} from '../../frontend/src/utils/conversationQueueSort.js';
 import '../../frontend/src/assets/conversation-control.css';
 import StatusBadge from './StatusBadge';
@@ -49,7 +49,7 @@ export const ConversationControls=forwardRef(function Controls({sessionId,base,o
  }
  useImperativeHandle(ref,()=>({ready:async()=>{await ready.current;return client.current.enabled},submit:content=>mutate(()=>client.current.submit(content)),guide:(content,runId)=>mutate(()=>client.current.guide(content,runId)),cancel:requestCancel,openOptions:()=>{if(client.current.enabled)setOptionsOpen(true)}}));
  async function command(action){try{await mutate(()=>client.current.command(action))}catch{/* Show the result and require a new explicit action. */}}
- const run=state.run,pending=state.inputs.filter(item=>item.status==='QUEUED').reverse();
+ const run=state.run,pending=visibleQueuedInputs(state.inputs).reverse();
  const movable=pending.filter(item=>item.clockStatus!=='UNRESOLVED');
  const canSort=item=>movable.length>1 && item.clockStatus!=='UNRESOLVED';
  const sortingState=useRef(null),sortRef=useRef(null);

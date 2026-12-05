@@ -153,7 +153,7 @@ public class ConversationInboxService implements AgentSteeringInboxApi {
                 if(workflows.count(KIND,current.userId(),null,run.runId(),Set.of("QUEUED","APPLIED"))>=6)throw fail(429,"本轮补充要求已达上限，请使用排队发送");target=run.runId();
             }else actualMode="NEXT_TURN";
             var payload=new ConversationInputV1(current.username(),actualMode,mode,entryPoint,content,hash(content));
-            boolean idle = startIfIdle && "IDLE".equals(run.phase())
+            boolean idle = startIfIdle && Set.of("IDLE", "AWAITING_RECOVERY").contains(run.phase())
                     && workflows.count(KIND,current.userId(),session,null,PENDING)==0 && canDispatch(current,session,id);
             var saved=workflows.create(new WorkflowDraft(id,KIND,"GLOBAL",id,digest,current.userId(),current.userId(),null,"SESSION",session,null,session,target,"QUEUED",now().plusMinutes(15),1,payload));
             if(traceContexts!=null)traceContexts.remember("inbox:"+id,Duration.ofMinutes(30));
@@ -269,7 +269,7 @@ public class ConversationInboxService implements AgentSteeringInboxApi {
     private boolean dispatch(WorkflowRecord candidate){
         long user=candidate.ownerUserId();String session=candidate.sessionId(),id=candidate.workflowId();AgentActor actor;
         try{actor=owned(new AgentActor(user,body(candidate).username(),AgentActor.Role.INSPECTOR),session);}catch(RuntimeException error){failQueued(user,id,"ACCOUNT_OR_SESSION_UNAVAILABLE");return false;}
-        if (!"IDLE".equals(control.getObject().inspect(actor,session).phase())) return false;
+        if (!Set.of("IDLE", "AWAITING_RECOVERY").contains(control.getObject().inspect(actor,session).phase())) return false;
         return tx.execute(status->{
             lock(user);
             if(workflows.count(KIND,user,session,null,Set.of("STARTED"))>0) return false;

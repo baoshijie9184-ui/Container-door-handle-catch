@@ -90,7 +90,7 @@
           <div v-if="hasFolderTaskPanel && pendingToolReview && !contextOpen && !isTraceView" class="composer-guidance" role="status">
             <button type="button" @click="contextOpen=true">查看待审查的工具调用</button>
           </div>
-           <ChatComposer v-show="!isTraceView" ref="composerRef" :active="fullScreen || chatStore.visible" :show-presets="chatStore.messages.length > 0" :loading="chatStore.loading || chatStore.openingFirstSession" :session-id="chatStore.sessionId" :run="controlState.run" :model-locked="Boolean(sendingToAgent || chatStore.loading || (!!controlState.run && controlState.run.phase !== 'IDLE') || pendingToolReview)" @send="handleSend" @stop="conversationControlsRef?.cancel()"><template #queue><ConversationControls v-if="chatStore.sessionId" ref="conversationControlsRef" :session-id="chatStore.sessionId" @snapshot="controlState=$event" @refresh="chatStore.refreshControlHistory"><template #navigation><ChatQuestionNavigator inline :questions="questionItems" :active-key="activeQuestionKey" :reset-key="`${chatStore.sessionId}-${chatStore.visible}`" @locate="handleLocateQuestion" /></template></ConversationControls></template></ChatComposer>
+           <ChatComposer v-show="!isTraceView" ref="composerRef" :active="fullScreen || chatStore.visible" :show-presets="chatStore.messages.length > 0" :loading="chatStore.loading || chatStore.openingFirstSession" :session-id="chatStore.sessionId" :run="controlState.run" :model-locked="Boolean(sendingToAgent || chatStore.loading || isRunBlockingComposer(controlState.run) || pendingToolReview)" @send="handleSend" @stop="conversationControlsRef?.cancel()"><template #queue><ConversationControls v-if="chatStore.sessionId" ref="conversationControlsRef" :session-id="chatStore.sessionId" @snapshot="controlState=$event" @refresh="chatStore.refreshControlHistory"><template #navigation><ChatQuestionNavigator inline :questions="questionItems" :active-key="activeQuestionKey" :reset-key="`${chatStore.sessionId}-${chatStore.visible}`" @locate="handleLocateQuestion" /></template></ConversationControls></template></ChatComposer>
         </div>
         <button v-if="contextOpen&&!contextDocked" class="context-scrim" type="button" tabindex="-1" aria-label="收起工作面板遮罩" @click="closeContext"></button>
         <Transition name="workspace-context">
@@ -124,6 +124,7 @@ import { buildQuestionItems } from '@/utils/chatMessageNavigation'
 import { observeTranscriptLayout } from '@/utils/transcriptLayout'
 import { hasForegroundDialog, keepTabInWorkspace } from '@/utils/workspaceFocus'
 import { isFolderDetectionSession } from '@/utils/workbenchPresentation'
+import { isRunBlockingComposer } from '@/utils/conversationControl'
 
 const props = defineProps({
   fullScreen: { type: Boolean, default: false }

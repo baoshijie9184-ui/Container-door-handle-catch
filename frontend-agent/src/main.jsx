@@ -23,6 +23,7 @@ import {SessionTrajectory} from './SessionTrajectory';
 import './workbench-ui.css';
 import { AgentResultCards } from './AgentResultCards';
 import { validCardReference } from '../../frontend/src/utils/agentCards';
+import { isRunBlockingComposer } from '../../frontend/src/utils/conversationControl.js';
 import { AgentMessageInput } from './AgentMessageInput';
 import { readSession, sessionItems } from './sessionClient';
 import { ConversationControls } from './ConversationControls';
@@ -496,7 +497,7 @@ function App() {
           </div>}
           <div className="composer-area"><div className="resource-input" title="Enter 发送 · Shift + Enter 换行 · / 选择技能"><AgentMessageInput senderRef={senderRef} catalog={commandCatalog} draft={draft} loading={loading}
             disabled={!catalog||!threadId||sessionLoading||catalogAuthRequired||modelAuthRequired}
-            onChange={setDraft} onFocus={refreshCommands} onSubmit={submit} /><ComposerToolbar ref={resourcesRef} sessionId={threadId} base={new URL(API,window.location.href).origin} locked={loading||!!controlState.run&&controlState.run.phase!=='IDLE'} run={controlState.run} draft={draft} messages={items} workbenchItems={workbench.state.sessionId===threadId?workbench.state.items:[]} onDraft={setDraft} onSend={submit} streaming={loading} onStop={()=>loading?stopStream():controlsRef.current?.cancel()} disabled={!catalog||!threadId||sessionLoading||catalogAuthRequired||modelAuthRequired}/></div>{commandError&&draft.startsWith('/')&&<p className="command-hint" role="status">{commandError}</p>}</div>
+            onChange={setDraft} onFocus={refreshCommands} onSubmit={submit} /><ComposerToolbar ref={resourcesRef} sessionId={threadId} base={new URL(API,window.location.href).origin} locked={loading||isRunBlockingComposer(controlState.run)} run={controlState.run} draft={draft} messages={items} workbenchItems={workbench.state.sessionId===threadId?workbench.state.items:[]} onDraft={setDraft} onSend={submit} streaming={loading} onStop={()=>loading?stopStream():controlsRef.current?.cancel()} disabled={!catalog||!threadId||sessionLoading||catalogAuthRequired||modelAuthRequired}/></div>{commandError&&draft.startsWith('/')&&<p className="command-hint" role="status">{commandError}</p>}</div>
         </section>
       </main>
       <aside ref={infoPanelRef} id="agent-info" className="agent-info" aria-labelledby="agent-info-heading" hidden={!infoOpen}>

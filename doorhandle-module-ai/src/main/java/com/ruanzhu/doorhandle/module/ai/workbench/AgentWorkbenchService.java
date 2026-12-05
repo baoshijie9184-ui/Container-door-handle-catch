@@ -104,7 +104,7 @@ public class AgentWorkbenchService implements AgentWorkbenchApi,AutoCloseable {
             if ("READY".equals(job.status())) {
                 return WorkbenchStore.stable(actor.userId(), session, "continue:" + job.id() + ":" + job.revision()).equals(input);
             }
-            if (Set.of("RUNNING", "WAITING_PLAN", "WAITING_INPUT", "WAITING_CHILD", "UNKNOWN", "NEEDS_REVIEW").contains(job.status())) return false;
+            if (Set.of("RUNNING", "WAITING_PLAN", "WAITING_INPUT", "WAITING_CHILD").contains(job.status())) return false;
         }
         // Native clients submit random UUIDs. An old deterministic continuation must never start a fresh turn.
         return !slot.followsLegacy() || UUID.fromString(input).version() == 4;
@@ -137,7 +137,7 @@ public class AgentWorkbenchService implements AgentWorkbenchApi,AutoCloseable {
         requireAllowedRequest(question);
         return store.locked(actor.userId(),()->{
             var slot=mainSlot(actor,session);String id=slot.id();var job=slot.current();
-            if(job!=null&&Set.of("WAITING_PLAN","WAITING_INPUT","WAITING_CHILD","NEEDS_REVIEW","UNKNOWN").contains(job.status()))throw fail(409,"当前任务需要先在工作面板处理等待项");
+            if(job!=null&&Set.of("WAITING_PLAN","WAITING_INPUT","WAITING_CHILD").contains(job.status()))throw fail(409,"当前任务需要先在工作面板处理等待项");
             if(job!=null&&"RUNNING".equals(job.status()))throw fail(409,"工作任务正在运行");
             boolean continuation=job!=null&&"READY".equals(job.status());
             var data=continuation?new LinkedHashMap<>(job.data()):new LinkedHashMap<String,Object>();

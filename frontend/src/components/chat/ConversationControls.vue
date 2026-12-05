@@ -49,7 +49,7 @@
 import {ref,computed,watch,onBeforeUnmount} from 'vue'
 import {ElMessageBox} from 'element-plus'
 import {VideoPause,VideoPlay,Refresh,Right,Delete,MoreFilled,Edit,Close} from '@element-plus/icons-vue'
-import {ConversationControlClient,canGuide,controlPhaseLabels,inputStatusLabels,showConversationQueue,latestDeliveryNotice} from '@/utils/conversationControl'
+import {ConversationControlClient,canGuide,controlPhaseLabels,inputStatusLabels,showConversationQueue,latestDeliveryNotice,visibleQueuedInputs} from '@/utils/conversationControl'
 import {queueSorting} from '@/utils/conversationQueueSort'
 import '@/assets/conversation-control.css'
 const props=defineProps({sessionId:String}),emit=defineEmits(['snapshot','refresh'])
@@ -60,7 +60,7 @@ let ready=Promise.resolve()
 watch(()=>props.sessionId,session=>{error.value='';editing.value=false;optionsOpen.value=false;busy.value=false;ready=client.open(session)},{immediate:true})
 onBeforeUnmount(()=>client.close())
 const deliveryNotice=computed(()=>latestDeliveryNotice(state.value))
-const pending=computed(()=>state.value.inputs.filter(item=>item.status==='QUEUED').reverse())
+const pending=computed(()=>visibleQueuedInputs(state.value.inputs).reverse())
 const movable=computed(()=>pending.value.filter(item=>item.clockStatus!=='UNRESOLVED'))
 const canSort=item=>movable.value.length>1 && item.clockStatus!=='UNRESOLVED'
 const sorting=queueSorting(()=>movable.value,order=>{if(!busy.value)mutate(()=>client.reorder(order)).catch(()=>{})})

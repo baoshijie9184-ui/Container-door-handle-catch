@@ -57,7 +57,7 @@ public class ConversationModelPreferences {
                 ModelSelection.class, () -> {
                     if (!modelId.isEmpty() && !configured.contains(modelId)) throw fail(400, "模型未配置或不可选择");
                     var job = WorkbenchStore.mainSlot(store, actor.userId(), session).current();
-                    if (runs.isActive(actor, session) || job != null && !Set.of("COMPLETED", "CANCELLED").contains(job.status()))
+                    if (runs.isActive(actor, session) || job != null && !Set.of("COMPLETED", "CANCELLED", "FAILED", "NEEDS_REVIEW", "UNKNOWN").contains(job.status()))
                         throw fail(409, "请先结束当前任务，再选择新任务使用的模型");
                     String id = WorkbenchStore.stable(actor.userId(), session, "model-selection");
                     var row = store.find(actor.userId(), session, id);

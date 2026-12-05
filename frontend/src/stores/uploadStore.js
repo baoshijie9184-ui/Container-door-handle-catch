@@ -4,6 +4,7 @@ import request from '../api/request'
 import { accountSession } from '../utils/accountContext'
 import { resourceVersion, mutationHeaders, responseResourceVersion } from '../utils/mutationVersion'
 import { createUiRequestId } from '../utils/requestIdentity'
+import { createOssBatchUploader } from '../utils/ossDirectUpload'
 import { ElMessage } from 'element-plus'
 import { useTaskStore } from './taskStore'
 
@@ -141,9 +142,21 @@ export const useUploadStore = defineStore('upload', () => {
         currentIndex: 0
       },account)
 
-      // 并发上传池：同时上传 CONCURRENCY 个文件
-      const CONCURRENCY = 10
+      // 并发上传池：优先阿里云 OSS 预签名直连，不可用时自动回退至同源 /oss-upload 代理
+      const CONCURRENCY = 8
       let nextIndex = 0
+      const batchUploader = createOssBatchUploader({
+        account,
+        onFallback: () => {
+          if (current()) taskStore.pushTaskLog(taskData.taskId, 'OSS 直连不可用或未开放 CORS，已自动切换至代理通道 (/oss-upload) 继续上传。')
+        }
+      })
+      taskStore.pushTaskLog(
+        taskData.taskId,
+        batchUploader.initialMode === 'direct'
+          ? `已启用阿里云 OSS 预签名直连模式（并发 ${CONCURRENCY}，失败自动回退代理）。`
+          : `已按配置使用代理通道 (/oss-upload) 上传（并发 ${CONCURRENCY}）。`
+      )
 
       const uploadOne = async (i) => {
         if(!current())return
@@ -154,20 +167,18 @@ export const useUploadStore = defineStore('upload', () => {
           return
         }
 
-        const ossUrl = new URL(uploadItem.putUrl)
-        const proxyUrl = `/oss-upload${ossUrl.pathname}${ossUrl.search}`
-
         try {
-          await request.put(proxyUrl, item.file, {
-            headers: { 'Content-Type': item.contentType },
-            timeout: 30000, _accountStamp:account
+          await batchUploader.uploadObject({
+            putUrl: uploadItem.putUrl,
+            file: item.file,
+            contentType: item.contentType
           })
           if(!current())return
           uploadedFiles.push({ fileName: uploadItem.fileName, objectKey: uploadItem.objectKey, relativePath: item.relativePath })
           completedFileNames.push(item.relativePath)
         } catch (err) {
           if(!current())return
-          const status = err.response?.status || '无响应'
+          const status = err.response?.status || err.status || '无响应'
           console.error(`[上传失败] ${uploadItem.fileName}: HTTP ${status}`, err.message)
           failedFileNameList.push(item.relativePath)
         }
@@ -268,9 +279,15 @@ export const useUploadStore = defineStore('upload', () => {
         currentIndex: existingTask.imageCount - totalCount
       },account)
 
-      // 并发上传池
-      const CONCURRENCY = 10
+      // 并发上传池：优先 OSS 预签名直连，自动回退代理
+      const CONCURRENCY = 8
       let nextIndex = 0
+      const batchUploader = createOssBatchUploader({
+        account,
+        onFallback: () => {
+          if (current()) taskStore.pushTaskLog(taskId, '续传时 OSS 直连不可用，已自动回退至代理通道 (/oss-upload)。')
+        }
+      })
 
       const uploadOne = async (i) => {
         if(!current())return
@@ -281,13 +298,11 @@ export const useUploadStore = defineStore('upload', () => {
           return
         }
 
-        const ossUrl = new URL(uploadItem.putUrl)
-        const proxyUrl = `/oss-upload${ossUrl.pathname}${ossUrl.search}`
-
         try {
-          await request.put(proxyUrl, item.file, {
-            headers: { 'Content-Type': item.contentType },
-            timeout: 30000, _accountStamp:account
+          await batchUploader.uploadObject({
+            putUrl: uploadItem.putUrl,
+            file: item.file,
+            contentType: item.contentType
           })
           if(!current())return
           uploadedFiles.set(uploadItem.objectKey, { fileName: uploadItem.fileName, objectKey: uploadItem.objectKey, relativePath: item.relativePath })

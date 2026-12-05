@@ -120,7 +120,7 @@ import { filterSkillCommands } from '@/utils/skillCommands'
 import {APPROVAL_MODES,approvalModeDetails,ComposerResources,modelLabel,selectedModelMissing} from '@/utils/composerResources'
 import {composerAttachment,composerDefaultModel,composerModelTitle} from '@/utils/composerPresentation'
 import {computeContextUsage} from '@/utils/contextUsage'
-import {canGuide} from '@/utils/conversationControl'
+import {canGuide,isRunBlockingComposer} from '@/utils/conversationControl'
 import '@/assets/composer-presentation.css'
 
 const props = defineProps({
@@ -162,7 +162,7 @@ const approvalModeHint=computed(()=>{
 const blocksSend=()=>resources.value.busy||approvalMode.value?.unverified===true
 watch(draft,value=>{draftRevision++;resourceClient.draft(value)},{flush:'sync'})
 watch(()=>props.sessionId,id=>resourceClient.open(id),{immediate:true})
-const runLocked = computed(() => Boolean(props.loading || props.modelLocked || (props.run && props.run.phase && props.run.phase !== 'IDLE')))
+const runLocked = computed(() => Boolean(props.loading || props.modelLocked || isRunBlockingComposer(props.run)))
 async function selectModel(event){
   if(runLocked.value){event.target.value=resources.value.modelId;return}
   try{await resourceClient.select(event.target.value)}catch{/* Keep the server-confirmed selection. */}finally{event.target.value=resources.value.modelId}

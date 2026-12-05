@@ -97,7 +97,7 @@ final class WorkbenchProtocol {
             result.put("RUNNING",Set.of("RUNNING","WAITING_PLAN","WAITING_INPUT","WAITING_CHILD","NEEDS_REVIEW","COMPLETED","CANCELLED","QUEUED"));
             for(String waiting:List.of("WAITING_PLAN","WAITING_INPUT","WAITING_CHILD"))result.put(waiting,Set.of(waiting,"READY","QUEUED","CANCELLED","NEEDS_REVIEW"));
             result.put("READY",Set.of("READY","RUNNING","CANCELLED","NEEDS_REVIEW"));result.put("QUEUED",Set.of("QUEUED","RUNNING","CANCELLED","NEEDS_REVIEW"));
-            result.put("NEEDS_REVIEW",Set.of("NEEDS_REVIEW","READY","QUEUED","CANCELLED"));result.put("UNKNOWN",Set.of("NEEDS_REVIEW","CANCELLED"));
+            result.put("NEEDS_REVIEW",Set.of("NEEDS_REVIEW","READY","QUEUED","RUNNING","CANCELLED"));result.put("UNKNOWN",Set.of("NEEDS_REVIEW","RUNNING","CANCELLED"));
             result.put("COMPLETED",type.equals("CHILD")?Set.of("COMPLETED","QUEUED"):Set.of("COMPLETED","RUNNING"));
             result.put("CANCELLED",type.equals("EXECUTION")?Set.of("RUNNING"):Set.of());return result;
         }

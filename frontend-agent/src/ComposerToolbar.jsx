@@ -3,7 +3,7 @@ import {Lock,Square,ArrowUp,WifiOff,TriangleAlert,Minimize2,Paperclip,FileText,X
 import {APPROVAL_MODES,approvalModeDetails,ComposerResources,modelLabel,selectedModelMissing} from '../../frontend/src/utils/composerResources.js';
 import {composerAttachment,composerDefaultModel,composerModelTitle} from '../../frontend/src/utils/composerPresentation';
 import {computeContextUsage} from '../../frontend/src/utils/contextUsage.js';
-import {canGuide} from '../../frontend/src/utils/conversationControl.js';
+import {canGuide,isRunBlockingComposer} from '../../frontend/src/utils/conversationControl.js';
 import '../../frontend/src/assets/composer-presentation.css';
 
 function ContextRing({ratio,tone}){
@@ -34,7 +34,7 @@ export const ComposerToolbar=forwardRef(function Toolbar({sessionId,base,locked,
  const approvalModeHint=approvalMode?.error||approvalMode?.notice||
    (approvalMode?.ready?approvalModeDetails(approvalMode.mode).description:'正在读取当前会话的审批模式。');
  const blocksSend=state.busy||approvalMode?.unverified;
- const runLocked=Boolean(locked||streaming||(run&&run.phase&&run.phase!=='IDLE'));
+ const runLocked=Boolean(locked||streaming||isRunBlockingComposer(run));
  const hasContent=Boolean(draft.trim()||(state.files&&state.files.length>0));
  const contextUsage=computeContextUsage({workbenchItems,messages});
 
