@@ -9,7 +9,6 @@
         <el-dropdown-menu>
           <el-dropdown-item v-if="workspaceEnabled" command="workspace"><AppIcon name="Operation" :size="15" />任务面板</el-dropdown-item>
           <el-dropdown-item v-if="tasksEnabled" command="tasks"><AppIcon name="List" :size="15" />任务操作</el-dropdown-item>
-          <el-dropdown-item command="trace"><AppIcon name="Connection" :size="15" />执行记录</el-dropdown-item>
           <el-dropdown-item command="memory"><AppIcon name="Collection" :size="15" />个人记忆</el-dropdown-item>
           <el-dropdown-item command="diagnostics" :disabled="chat.diagnosticsLoading || !chat.sessionId"><AppIcon name="DataAnalysis" :size="15" />助手诊断</el-dropdown-item>
           <el-dropdown-item command="retry" :disabled="chat.loading"><AppIcon name="Refresh" :size="15" />重试最后一条消息</el-dropdown-item>

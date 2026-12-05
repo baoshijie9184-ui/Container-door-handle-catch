@@ -231,7 +231,6 @@ const navGroups = [
     icon: ChatDotRound,
     items: [
       { path: '/agent/chat', label: '对话', icon: 'ChatDotRound', desc: '与智能助手对话' },
-      { path: '/agent/trace', label: '执行记录', icon: 'DataAnalysis', advanced: true, desc: '查看调用过程与关联结果' },
       { path: '/agent/memory', label: '个人记忆', icon: 'User', advanced: true, desc: '本人记忆与保存设置' }
     ]
   },
