@@ -12,10 +12,41 @@ export const ConversationControls=forwardRef(function Controls({sessionId,base,o
  const reducedMotion=useReducedMotion();
  const callbacks=useRef({onSnapshot,onRefresh});callbacks.current={onSnapshot,onRefresh};
  const ready=useRef(Promise.resolve());
+ const cancelModalRef=useRef(null),cancelRunIdRef=useRef(''),cancelledInputIdRef=useRef('');
  const client=useRef(null);if(!client.current)client.current=new ConversationControlClient({base,entryPoint:'AGUI',onState:value=>{setState(value);callbacks.current.onSnapshot(value)},onRefresh:session=>callbacks.current.onRefresh(session)});
- useEffect(()=>{setError('');setEdit(null);setOptionsOpen(false);setBusy(false);ready.current=client.current.open(sessionId);return()=>client.current.close()},[sessionId]);
+ useEffect(()=>{cancelModalRef.current?.destroy();cancelModalRef.current=null;cancelRunIdRef.current='';cancelledInputIdRef.current='';setError('');setEdit(null);setOptionsOpen(false);setBusy(false);ready.current=client.current.open(sessionId);return()=>{cancelModalRef.current?.destroy();cancelModalRef.current=null;client.current.close()}},[sessionId]);
+ useEffect(()=>{
+  if(!cancelModalRef.current)return;
+  if(!state.run||state.run.phase==='IDLE'||(cancelRunIdRef.current&&state.run.runId!==cancelRunIdRef.current)){
+   cancelModalRef.current.destroy();
+   cancelModalRef.current=null;
+   cancelRunIdRef.current='';
+  }
+ },[state.run?.runId,state.run?.phase]);
  async function mutate(action){const generation=client.current.generation;setBusy(true);setError('');try{return await action()}catch(cause){if(generation===client.current.generation)setError(cause.message);throw cause}finally{if(generation===client.current.generation)setBusy(false)}}
- function requestCancel(){const generation=client.current.generation,runId=client.current.state?.run?.runId;return Modal.confirm({transitionName:reducedMotion?'':'ant-zoom',maskTransitionName:reducedMotion?'':'ant-fade',title:'停止当前任务',content:'取消本轮执行，排队消息保留并在本轮结束后处理。如需停止后续消息，请先逐条撤回。已完成的工具操作不会回滚。',okText:'确认停止',cancelText:'继续执行',onOk:()=>{if(generation!==client.current.generation)return;if(runId!==client.current.state?.run?.runId){setError('当前任务已变化，请重新核对后操作');return}return command('cancel')}})}
+ function requestCancel(){
+  const generation=client.current.generation,runId=client.current.state?.run?.runId;
+  if(!runId)return;
+  cancelModalRef.current?.destroy();
+  cancelRunIdRef.current=runId;
+  cancelModalRef.current=Modal.confirm({
+   transitionName:reducedMotion?'':'ant-zoom',
+   maskTransitionName:reducedMotion?'':'ant-fade',
+   title:'停止当前任务',
+   content:'取消本轮执行，排队消息保留并在本轮结束后处理。如需停止后续消息，请先逐条撤回。已完成的工具操作不会回滚。',
+   okText:'确认停止',
+   cancelText:'继续执行',
+   onCancel:()=>{cancelModalRef.current=null;cancelRunIdRef.current='';},
+   onOk:()=>{
+    cancelModalRef.current=null;cancelRunIdRef.current='';
+    if(generation!==client.current.generation)return;
+    if(runId!==client.current.state?.run?.runId){setError('当前任务已变化，请重新核对后操作');return}
+    cancelledInputIdRef.current=client.current.state?.inputs?.[0]?.id||'__cancelled__';
+    return command('cancel');
+   }
+  });
+  return cancelModalRef.current;
+ }
  useImperativeHandle(ref,()=>({ready:async()=>{await ready.current;return client.current.enabled},submit:content=>mutate(()=>client.current.submit(content)),guide:(content,runId)=>mutate(()=>client.current.guide(content,runId)),cancel:requestCancel,openOptions:()=>{if(client.current.enabled)setOptionsOpen(true)}}));
  async function command(action){try{await mutate(()=>client.current.command(action))}catch{/* Show the result and require a new explicit action. */}}
  const run=state.run,pending=state.inputs.filter(item=>item.status==='QUEUED').reverse();
@@ -29,7 +60,9 @@ export const ConversationControls=forwardRef(function Controls({sessionId,base,o
  });
  const sorting=sortRef.current;
  useEffect(()=>sorting.end,[sessionId,sorting]);
- const deliveryNotice=latestDeliveryNotice(state);
+ const latestInput=state.inputs?.[0];
+ const userCancelledLatest=latestInput?.status==='FAILED'&&!!cancelledInputIdRef.current&&(cancelledInputIdRef.current==='__cancelled__'||cancelledInputIdRef.current===latestInput.id);
+ const deliveryNotice=userCancelledLatest?'已停止本次回复。':latestDeliveryNotice(state);
  const currentEdit=state.inputs.find(item=>item.id===edit?.id),editStale=!currentEdit||currentEdit.status!=='QUEUED'||currentEdit.revision!==edit?.revision;
  if(!state.enabled)return null;
  return <>
@@ -46,7 +79,7 @@ export const ConversationControls=forwardRef(function Controls({sessionId,base,o
   {state.queueEnabled===false&&<p className="queue-preference">消息排队已关闭，已有消息继续处理<button type="button" onClick={()=>client.current.setQueueEnabled(true)}>开启排队</button></p>}
   </Modal>
   {!edit&&!optionsOpen&&(error||state.error)&&<p className="control-error conversation-control-error" role="alert">{error||state.error}</p>}
-  {deliveryNotice&&!optionsOpen&&!edit&&<p className="control-note" role="status">{deliveryNotice}</p>}
+  {deliveryNotice&&!optionsOpen&&!edit&&<p className="control-note control-delivery-banner" role="status">{deliveryNotice}</p>}
   {showConversationQueue(state)&&<section className="conversation-controls" aria-label="待处理消息队列">
   {state.queueEnabled===false&&!optionsOpen&&<p className="queue-preference" role="status"><Clock size={14} aria-hidden="true"/><span>消息排队已关闭</span><button type="button" disabled={busy} onClick={()=>client.current.setQueueEnabled(true)}>开启排队</button></p>}
   {!!pending.length&&<p className="queue-count" role="status">{state.queueEnabled===false?'已有 ':''}{pending.length} 条消息待处理</p>}

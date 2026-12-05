@@ -60,7 +60,7 @@
 
 /* ── Right-hand Step Inspector (matches reference screenshots) ── */
 .ti-inspector { flex:0 0 min(400px, 44%); min-width:300px; max-width:520px; display:flex; flex-direction:column; min-height:0; border-left:1px solid #e5e7eb; background:#fff; color:#1f2937; font-size:13.5px; }
-.ti-header { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:11px 16px; border-bottom:1px solid #eef0f4; }
+.ti-header { flex:0 0 auto; display:flex; align-items:center; justify-content:space-between; gap:10px; padding:11px 16px; border-bottom:1px solid #eef0f4; }
 .ti-header-title { display:flex; align-items:center; gap:9px; min-width:0; }
 .ti-badge { display:inline-flex; align-items:center; justify-content:center; padding:2px 8px; border-radius:5px; font-size:12px; font-weight:600; color:#6d28d9; background:#f3e8ff; }
 .ti-badge[data-type="tool"] { color:#b45309; background:#fef3c7; }
@@ -71,7 +71,7 @@
 .ti-close { display:grid; place-items:center; width:28px; height:28px; border:0; border-radius:6px; background:transparent; color:#64748b; cursor:pointer; }
 .ti-close:hover { background:#f1f5f9; color:#0f172a; }
 
-.ti-tabs { display:flex; align-items:center; gap:18px; padding:0 16px; border-bottom:1px solid #e5e7eb; overflow-x:auto; }
+.ti-tabs { flex:0 0 auto; min-height:42px; display:flex; align-items:center; gap:18px; padding:0 16px; border-bottom:1px solid #e5e7eb; overflow-x:auto; }
 .ti-tabs button { position:relative; padding:10px 2px; border:0; background:transparent; color:#64748b; font:inherit; font-size:13.5px; font-weight:500; white-space:nowrap; cursor:pointer; }
 .ti-tabs button:hover { color:#0f172a; }
 .ti-tabs button.is-active { color:#2563eb; font-weight:600; }

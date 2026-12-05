@@ -345,7 +345,7 @@ const sessionPlugins = computed(() => {
       id: 'subagent-delegation',
       title: '子智能体委派',
       description: '将检测、复检、报告与设备分析委派给专业子智能体协同完成。',
-      enabled: (catalog.value?.specialists || []).length > 0,
+      enabled: specialists.value.length > 0,
       scope: roleLabel,
       detail: '委派过程实时同步至右侧「子智能体」面板与「轨迹」视图。'
     },
@@ -422,7 +422,11 @@ const filteredToolPlugins = computed(() => {
   })
 })
 
-const specialists = computed(() => Array.isArray(catalog.value?.specialists) ? catalog.value.specialists : [])
+const specialists = computed(() => {
+  if (Array.isArray(catalog.value?.agents)) return catalog.value.agents
+  if (Array.isArray(catalog.value?.specialists)) return catalog.value.specialists
+  return []
+})
 
 async function loadAll() {
   loading.value = true
@@ -439,7 +443,7 @@ async function loadAll() {
     if (schemaRes.status === 'fulfilled') toolSchemaMap.value = schemaRes.value.data || {}
     if (cmdRes.status === 'fulfilled') {
       const data = cmdRes.value.data
-      commands.value = Array.isArray(data?.commands) ? data.commands : Array.isArray(data) ? data : []
+      commands.value = Array.isArray(data?.skills) ? data.skills : Array.isArray(data?.commands) ? data.commands : Array.isArray(data) ? data : []
     }
     if (modelRes.status === 'fulfilled') {
       const data = modelRes.value.data

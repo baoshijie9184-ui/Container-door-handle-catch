@@ -6,6 +6,7 @@
 .conversation-control-bar>span{font-weight:600;color:#245cc6}
 .conversation-control-bar>div{display:flex;gap:6px;flex-wrap:wrap}
 .control-note,.control-receipt{margin:6px 0 0;color:#708096;font-size:15px;line-height:1.65}
+.control-delivery-banner{width:100%;max-width:840px;margin:4px auto 6px;padding:0 24px;box-sizing:border-box;font-size:13.5px;color:#64748b}
 .control-help{margin-top:6px;color:#708096;font-size:15px}.control-help summary{cursor:pointer;min-height:22px;line-height:22px}.control-help summary:focus-visible{outline:2px solid #2563eb;outline-offset:2px}
 .conversation-delivery{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}
 .conversation-delivery select{border:1px solid #dce3ee;background:#f8faff;color:#244674;border-radius:6px;padding:5px}
