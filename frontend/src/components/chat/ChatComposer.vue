@@ -12,6 +12,13 @@
     <p v-if="commandError && draft.startsWith('/')" class="command-error" role="status">{{ commandError }}</p>
     <slot name="queue" />
     <div class="composer-input-wrap gpt-composer-input">
+      <div v-if="resources.files?.length" class="composer-attachments" role="list" aria-label="已上传附件">
+        <div v-for="file in resources.files" :key="file.id" class="composer-attachment" role="listitem">
+          <span class="composer-file-icon" aria-hidden="true"><AppIcon name="Document" :size="15" /></span>
+          <span class="composer-file-copy"><strong :title="composerAttachment(file).name">{{ composerAttachment(file).name }}</strong><small>{{ composerAttachment(file).size }}</small></span>
+          <button type="button" :aria-label="'移除附件 ' + composerAttachment(file).name" title="移除附件" :disabled="resources.busy || runLocked" @click="resourceClient.remove(file.id)"><AppIcon name="Close" :size="14" /></button>
+        </div>
+      </div>
       <textarea
         ref="textareaRef"
         v-model="draft"
@@ -32,6 +39,8 @@
       </div>
       <div class="composer-toolbar">
         <div class="composer-tools">
+          <input ref="fileInputRef" type="file" multiple class="composer-a11y-only" tabindex="-1" aria-hidden="true" @change="handleFileUpload" />
+          <button type="button" class="composer-add" :disabled="!sessionId || !resources.filesEnabled || resources.busy || runLocked" :title="resources.filesEnabled ? '上传文件（最多 8 个，单个 ≤ 25 MB）' : '当前会话暂未开启文件上传'" aria-label="上传文件" @click="fileInputRef?.click()"><AppIcon name="Upload" :size="17" /></button>
           <el-dropdown v-if="!loading&&showPresets" trigger="click" @command="sendPreset"><button type="button" class="composer-add" aria-label="快捷提问" title="快捷提问" :disabled="blocksSend()"><AppIcon name="MagicStick" :size="17" /></button><template #dropdown><el-dropdown-menu><el-dropdown-item v-for="chip in quickChips" :key="chip.text" :command="chip.text" :disabled="blocksSend()"><AppIcon :name="chip.icon" :size="14" />{{ chip.label }}</el-dropdown-item></el-dropdown-menu></template></el-dropdown>
           <button
             class="composer-voice"
@@ -63,6 +72,10 @@
               <option v-for="option in APPROVAL_MODES" :key="option.value" :value="option.value">{{ option.label }}</option>
             </select>
           </div>
+          <span v-if="sessionId" class="composer-context-meter" :class="'is-' + contextUsage.tone" :title="contextUsage.tooltip" :aria-label="contextUsage.tooltip">
+            <span class="composer-context-text">{{ contextUsage.shortLabel }}</span>
+            <span class="composer-context-pct">{{ contextUsage.percentLabel }}</span>
+          </span>
         </div>
         <span v-if="resources.busy" class="composer-upload-status" role="status">处理中</span>
       </div>
@@ -102,9 +115,11 @@ import { transcribeChatVoice } from '@/api/chatAssistant'
 import { captureAccountRequest } from '@/api/request'
 const request=captureAccountRequest()
 import { useUserStore } from '@/stores/user'
+import { useChatAssistantStore } from '@/stores/chatAssistant'
 import { filterSkillCommands } from '@/utils/skillCommands'
 import {APPROVAL_MODES,approvalModeDetails,ComposerResources,modelLabel,selectedModelMissing} from '@/utils/composerResources'
-import {composerDefaultModel,composerModelTitle} from '@/utils/composerPresentation'
+import {composerAttachment,composerDefaultModel,composerModelTitle} from '@/utils/composerPresentation'
+import {computeContextUsage} from '@/utils/contextUsage'
 import {canGuide} from '@/utils/conversationControl'
 import '@/assets/composer-presentation.css'
 
@@ -126,7 +141,16 @@ const browserOffline = ref(navigator.onLine === false)
 const updateBrowserConnection = () => { browserOffline.value = navigator.onLine === false }
 window.addEventListener('online',updateBrowserConnection)
 window.addEventListener('offline',updateBrowserConnection)
-const resources=ref({ready:false,files:[],models:[],modelId:'',busy:false,error:''})
+const resources=ref({ready:false,filesEnabled:false,files:[],models:[],modelId:'',busy:false,error:''})
+const fileInputRef=ref(null)
+const chatStore=useChatAssistantStore()
+const contextUsage=computed(()=>computeContextUsage({messages:chatStore.messages}))
+async function handleFileUpload(event){
+  const list=Array.from(event.target.files||[])
+  event.target.value=''
+  if(!list.length)return
+  try{await resourceClient.upload(list)}catch{/* Error published to resources.error */}
+}
 const resourceClient=new ComposerResources({base:(import.meta.env.VITE_API_URL||'').replace(/\/$/,''),onState:value=>{resources.value=value},onDraft:value=>{draft.value=value}})
 const approvalMode=computed(()=>resources.value.approvalMode)
 const showApprovalMode=computed(()=>props.sessionId && approvalMode.value && !approvalMode.value.unavailable)
