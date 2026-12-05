@@ -228,28 +228,41 @@
 
     <!-- ── 图表 + 摘要区（主管端展示企业全局分析，员工端聚焦个人待办与快捷入口） ── -->
     <section v-if="isSupervisor" class="content-grid">
-      <!-- 检测趋势 (左侧宽) -->
+      <!-- 检测量统计：按时间 / 按模型统一切换 (左侧宽) -->
       <el-card class="chart-card-wide">
         <template #header>
           <div class="panel-header">
             <div>
-              <h3 ref="trendHeading" tabindex="-1" class="app-panel-title">检测趋势</h3>
-              <p class="app-panel-subtitle">企业汇总 · {{ trendScopeLabel }} · 按任务创建日期</p>
+              <h3 ref="trendHeading" tabindex="-1" class="app-panel-title">检测量统计</h3>
+              <p class="app-panel-subtitle">{{ volumeDimension === 'time' ? `企业汇总 · ${trendScopeLabel} · 按任务创建日期` : '企业累计 · 按检测模型分布' }}</p>
             </div>
-            <el-radio-group v-model="detectionTimeRange" size="small" aria-label="检测趋势统计范围">
-              <el-radio-button label="week">近 7 天</el-radio-button>
-              <el-radio-button label="month">近 12 个月</el-radio-button>
-              <el-radio-button label="year">全部年份</el-radio-button>
-            </el-radio-group>
+            <div class="volume-header-controls">
+              <div class="volume-dim-switch" role="tablist" aria-label="检测量统计维度">
+                <button type="button" role="tab" :aria-selected="volumeDimension === 'time'" :class="{ active: volumeDimension === 'time' }" @click="volumeDimension = 'time'">按时间</button>
+                <button type="button" role="tab" :aria-selected="volumeDimension === 'model'" :class="{ active: volumeDimension === 'model' }" @click="volumeDimension = 'model'">按模型</button>
+              </div>
+              <el-radio-group v-if="volumeDimension === 'time'" v-model="detectionTimeRange" size="small" aria-label="检测趋势统计范围">
+                <el-radio-button label="week">近 7 天</el-radio-button>
+                <el-radio-button label="month">近 12 个月</el-radio-button>
+                <el-radio-button label="year">全部年份</el-radio-button>
+              </el-radio-group>
+            </div>
           </div>
         </template>
-        <el-radio-group v-model="trendMetric" size="small" aria-label="检测趋势统计指标" class="trend-metric">
-          <el-radio-button value="total">任务图片</el-radio-button>
-          <el-radio-button value="targets">目标分布</el-radio-button>
-        </el-radio-group>
-        <div ref="detectionTrendChartRef" class="chart" role="img" :aria-label="`${trendScopeLabel}检测趋势：${trendMetric === 'targets' ? '各类已记录目标数' : '任务图片数'}`" :aria-busy="trendLoading"></div>
-        <p class="dashboard-data-note">{{ trendMetric === 'targets' ? '仅含分类记录完整的任务。' : '无完成记录的时段显示为“—”。' }}</p>
-        <ChartDataDetails title="查看趋势数据" :columns="trendColumns" :rows="chartReadouts.trend.rows" :scope="chartReadouts.trend.scope || trendScopeLabel" :loaded="chartReadouts.trend.loaded" :loading="trendLoading" :read-error="failedSections.includes('检测趋势')?'趋势统计暂不可读取。':''" />
+        <div v-show="volumeDimension === 'time'" class="volume-panel-pane">
+          <el-radio-group v-model="trendMetric" size="small" aria-label="检测趋势统计指标" class="trend-metric">
+            <el-radio-button value="total">任务图片</el-radio-button>
+            <el-radio-button value="targets">目标分布</el-radio-button>
+          </el-radio-group>
+          <div ref="detectionTrendChartRef" class="chart" role="img" :aria-label="`${trendScopeLabel}检测趋势：${trendMetric === 'targets' ? '各类已记录目标数' : '任务图片数'}`" :aria-busy="trendLoading"></div>
+          <p class="dashboard-data-note">{{ trendMetric === 'targets' ? '仅含分类记录完整的任务。' : '无完成记录的时段显示为“—”。' }}</p>
+          <ChartDataDetails title="查看趋势数据" :columns="trendColumns" :rows="chartReadouts.trend.rows" :scope="chartReadouts.trend.scope || trendScopeLabel" :loaded="chartReadouts.trend.loaded" :loading="trendLoading" :read-error="failedSections.includes('检测趋势')?'趋势统计暂不可读取。':''" />
+        </div>
+        <div v-show="volumeDimension === 'model'" class="volume-panel-pane">
+          <CollectionEmptyState v-if="!modelStats.length" :loading="modelStatsLoading" :error="failedSections.includes('模型') ? '模型使用量暂不可读取，请重新读取。' : ''" empty-title="暂无模型使用记录" empty-description="完成检测任务后，这里会显示各模型的累计使用量。" @retry="fetchModelStats" />
+          <p v-else-if="failedSections.includes('模型')" class="dashboard-data-note" role="status">本次读取失败，保留上次模型统计，请刷新核对。</p>
+          <ModelUsageOverview v-if="modelStats.length" :models="modelStats" />
+        </div>
       </el-card>
 
       <!-- 快速状态 (右侧窄) -->
@@ -299,20 +312,6 @@
             </div>
           </router-link>
         </div>
-      </el-card>
-
-      <el-card class="chart-card-full model-usage-card">
-        <template #header>
-          <div class="panel-header">
-            <div>
-              <h3 class="app-panel-title">模型使用量</h3>
-              <p class="app-panel-subtitle">企业累计检测任务分布</p>
-            </div>
-          </div>
-        </template>
-        <CollectionEmptyState v-if="!modelStats.length" :loading="modelStatsLoading" :error="failedSections.includes('模型') ? '模型使用量暂不可读取，请重新读取。' : ''" empty-title="暂无模型使用记录" empty-description="完成检测任务后，这里会显示各模型的累计使用量。" @retry="fetchModelStats" />
-        <p v-else-if="failedSections.includes('模型')" class="dashboard-data-note" role="status">本次读取失败，保留上次模型统计，请刷新核对。</p>
-        <ModelUsageOverview v-if="modelStats.length" :models="modelStats" />
       </el-card>
 
       <!-- 城市采集量 (左半) -->
@@ -548,6 +547,7 @@ const historicalAccountScope = () => JSON.stringify([userStore.identity?.userId,
 watch(historicalAccountScope, () => { historicalSummary.value = null }, { flush: 'sync' })
 const totalEmployees = ref(null)
 const totalDevices = ref(null)
+const volumeDimension = ref('time')
 const detectionTimeRange = ref('month')
 const trendMetric = ref('total')
 const modelStats = ref([])
@@ -624,6 +624,9 @@ const employeeTypeItems = computed(() => [
 
 // ── 生命周期 ──
 
+watch(volumeDimension, mode => {
+  if (mode === 'time') nextTick(() => charts.detectionTrend?.resize())
+})
 watch(detectionTimeRange, () => updateDetectionTrendChart())
 watch(trendMetric, () => renderDetectionTrend())
 
@@ -1480,6 +1483,43 @@ button.highlight-card { text-align:left; font:inherit; color:inherit; cursor:poi
   flex-shrink: 0;
   flex-wrap: nowrap;
   white-space: nowrap;
+}
+.volume-header-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.volume-dim-switch {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--app-surface-muted, #f1f5f9);
+}
+.volume-dim-switch button {
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--app-text-secondary, #64748b);
+  padding: 4px 12px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+.volume-dim-switch button.active {
+  background: var(--app-surface, #fff);
+  color: var(--app-primary, #2563eb);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+}
+.volume-panel-pane {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
 }
 
 .chart {
