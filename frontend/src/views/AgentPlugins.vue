@@ -429,10 +429,10 @@ async function loadAll() {
   error.value = ''
   try {
     const [catRes, schemaRes, cmdRes, modelRes, mcpRes] = await Promise.allSettled([
-      request.get('/api/agent/catalog'),
+      request.get('/agui/catalog'),
       request.get('/api/agent/tool-schemas'),
       request.get('/api/agent/commands'),
-      request.get('/api/agent/models'),
+      request.get('/agui/models'),
       request.get('/api/agent/mcp/fetch')
     ])
     if (catRes.status === 'fulfilled') catalog.value = catRes.value.data || null
