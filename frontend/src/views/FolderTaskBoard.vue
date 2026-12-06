@@ -101,8 +101,9 @@
           <el-table-column v-if="uploadsOnly" label="登记时间" min-width="155"><template #default="{row}">
             {{ row.registeredAt || '—' }}
           </template></el-table-column>
-          <el-table-column v-if="uploadsOnly" label="当前状态" min-width="188"><template #default="{row}">
+          <el-table-column v-if="uploadsOnly" label="当前状态" min-width="240"><template #default="{row}">
             <strong :class="{ 'batch-available': row.usable === true }">{{ availabilityLabel(row) }}</strong>
+            <small v-if="initialDetectorLabel(row)" class="batch-detector">{{ initialDetectorLabel(row) }}</small>
             <el-tooltip v-if="row.uploadApprovalStatus === 'REJECTED' && row.uploadApprovalReason" :content="row.uploadApprovalReason">
               <small class="batch-rejection">退回原因 {{ row.uploadApprovalReason }}</small>
             </el-tooltip>
@@ -132,7 +133,7 @@
               <template v-if="uploadsOnly">
                 <div><dt>上传人</dt><dd>{{ [row.creator, row.creatorName].filter(Boolean).join(' · ') || '未关联' }}</dd></div>
                 <div><dt>登记时间</dt><dd>{{ row.registeredAt || '—' }}</dd></div>
-                <div><dt>当前状态</dt><dd :class="{ 'batch-available': row.usable === true }">{{ availabilityLabel(row) }}</dd></div>
+                <div><dt>当前状态</dt><dd :class="{ 'batch-available': row.usable === true }">{{ availabilityLabel(row) }}<small v-if="initialDetectorLabel(row)" class="batch-detector">{{ initialDetectorLabel(row) }}</small></dd></div>
                 <div v-if="row.uploadApprovalStatus === 'REJECTED' && row.uploadApprovalReason"><dt>退回原因</dt><dd>{{ row.uploadApprovalReason }}</dd></div>
               </template>
               <template v-else>
@@ -192,7 +193,7 @@ import FolderMetadataLink from '@/components/FolderMetadataLink.vue'
 import QualityAssigneePicker from '@/components/QualityAssigneePicker.vue'
 import TaskBoardActions from '@/components/TaskBoardActions.vue'
 import TaskBoardStage from '@/components/TaskBoardStage.vue'
-import {availabilityLabel, uploadApprovalActions} from '@/utils/uploadAvailability'
+import {availabilityLabel, initialDetectorLabel, uploadApprovalActions} from '@/utils/uploadAvailability'
 import {boardDialog,employeeInbox,listLocation} from '@/utils/taskBoardNavigation'
 import {needsDetectionBatch} from '@/utils/workUnitApplications'
 import {beijingDateTime} from '@/utils/beijingTime'
@@ -453,6 +454,7 @@ onBeforeUnmount(()=>{clearInterval(timer);read++})
 .board-links .new-upload { background:var(--app-primary); color:var(--app-surface); border-color:var(--app-primary); }
 
 .batch-available { color:var(--el-color-success-dark-2,#23815b); }
+.batch-detector { display:block; margin-top:2px; font-size:13px; font-weight:400; color:var(--app-text-secondary); }
 .batch-rejection { display:block; max-width:230px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--app-text-secondary); }
 .approval-actions { display:flex; justify-content:flex-end; gap:8px; margin-top:24px; }
 .approval-summary { font-weight:600; line-height:1.6; }

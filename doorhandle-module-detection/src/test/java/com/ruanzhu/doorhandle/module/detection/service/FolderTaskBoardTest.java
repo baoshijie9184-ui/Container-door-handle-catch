@@ -76,4 +76,85 @@ class FolderTaskBoardTest {
         assertFalse(followUp.get(0).containsKey("recheckOriginalKeys"));
         assertFalse(followUp.get(1).containsKey("recheckOriginalKeys"));
     }
+
+    @Test void uploadRecordsExposeEffectiveLifecycleStageAndOperatorLabels() {
+        var db = mock(NamedParameterJdbcTemplate.class);
+        var users = mock(BusinessUserDirectory.class);
+        var access = mock(DetectionTaskAccessPolicy.class);
+        var staff = mock(EmployeeAccountNumbers.class);
+        var personnel = mock(EmployeeNumberDirectory.class);
+        when(access.currentSqlScope("t.")).thenReturn(new DetectionTaskAccessPolicy.SqlScope("1=1", Map.of()));
+        when(users.authenticated()).thenReturn(new BusinessUserDirectory.Identity(1L, "SUP-001", true));
+        when(db.queryForObject(anyString(), any(SqlParameterSource.class), eq(Long.class))).thenReturn(2L);
+
+        var dispatchedUpload = new HashMap<String, Object>();
+        dispatchedUpload.put("taskId", "upload_1");
+        dispatchedUpload.put("uploadNumber", "SC-343");
+        dispatchedUpload.put("canReadTask", 1);
+        dispatchedUpload.put("prefix", "detection/SC-343/");
+        dispatchedUpload.put("listPhase", "READY");
+        dispatchedUpload.put("modelStatus", "UPLOADED");
+        dispatchedUpload.put("reviewStatus", "PENDING");
+        dispatchedUpload.put("recordedId", 1L);
+        dispatchedUpload.put("recordedName", "SUP-001");
+        dispatchedUpload.put("usable", 0);
+
+        var reviewingUpload = new HashMap<String, Object>();
+        reviewingUpload.put("taskId", "upload_2");
+        reviewingUpload.put("uploadNumber", "SC-014");
+        reviewingUpload.put("canReadTask", 1);
+        reviewingUpload.put("prefix", "detection/SC-014/");
+        reviewingUpload.put("listPhase", "VERIFYING");
+        reviewingUpload.put("modelStatus", "COMPLETED");
+        reviewingUpload.put("reviewStatus", "PENDING");
+        reviewingUpload.put("recordedId", 2L);
+        reviewingUpload.put("recordedName", "DET-080");
+        reviewingUpload.put("rawAssigneeId", 33L);
+        reviewingUpload.put("rawAssignee", "DET-004");
+        reviewingUpload.put("usable", 0);
+
+        var childRun = new HashMap<String, Object>();
+        childRun.put("prefix", "detection/SC-343/");
+        childRun.put("listPhase", "CHECKED");
+        childRun.put("modelStatus", "COMPLETED");
+        childRun.put("reviewStatus", "REVIEWED");
+        childRun.put("wuAssigneeId", "20");
+        childRun.put("wuAssigneeName", "DET-001");
+        childRun.put("reviewerId", 1L);
+        childRun.put("reviewer", "SUP-001");
+
+        when(db.queryForList(anyString(), any(SqlParameterSource.class)))
+                .thenReturn(List.of(dispatchedUpload, reviewingUpload))
+                .thenReturn(List.of())
+                .thenReturn(List.of(childRun));
+        when(staff.resolve(anySet(), anySet())).thenReturn(List.of(
+                new EmployeeAccountNumbers.BoundAccount(1L, "SUP-001", new EmployeeNumberDirectory.EmployeeLabel("SUP-001", "张主管")),
+                new EmployeeAccountNumbers.BoundAccount(2L, "DET-080", new EmployeeNumberDirectory.EmployeeLabel("DET-080", "周检")),
+                new EmployeeAccountNumbers.BoundAccount(20L, "DET-001", new EmployeeNumberDirectory.EmployeeLabel("DET-001", "张三")),
+                new EmployeeAccountNumbers.BoundAccount(33L, "DET-004", new EmployeeNumberDirectory.EmployeeLabel("DET-004", "李四"))
+        ));
+        when(personnel.findByNumbers(anySet())).thenReturn(List.of());
+
+        var board = new FolderTaskBoard(db, mock(OssPreviewStorage.class), mock(DetectionTaskServiceImpl.class),
+                access, users, staff, personnel, mock(AgentUserDirectory.class), mock(OssStorageService.class),
+                mock(DetectionUploadMetadataStore.class), mock(DetectionWorkUnitAudit.class),
+                mock(DetectionUploadApproval.class), new ObjectMapper());
+
+        var items = board.uploads("team", null, null, null, false, null, 1, 20).items();
+        assertEquals(2, items.size());
+        assertEquals(true, items.get(0).get("dispatched"));
+        assertEquals("CHECKED", items.get(0).get("effectiveListPhase"));
+        assertEquals("张三", items.get(0).get("detectorName"));
+        assertEquals("DET-001", items.get(0).get("detectorEmployeeNumber"));
+        assertEquals("张主管", items.get(0).get("verifierName"));
+        assertEquals("SUP-001", items.get(0).get("verifierEmployeeNumber"));
+        assertFalse(items.get(0).containsKey("rawAssignee"));
+
+        assertEquals(false, items.get(1).get("dispatched"));
+        assertEquals("VERIFYING", items.get(1).get("effectiveListPhase"));
+        assertEquals("周检", items.get(1).get("detectorName"));
+        assertEquals("DET-080", items.get(1).get("detectorEmployeeNumber"));
+        assertEquals("李四", items.get(1).get("verifierName"));
+        assertEquals("DET-004", items.get(1).get("verifierEmployeeNumber"));
+    }
 }

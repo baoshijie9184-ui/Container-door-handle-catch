@@ -1,49 +1,54 @@
-const reasonLabels = {
-  UPLOAD_INCOMPLETE: '上传未完成',
-  DRAFT: '待提交申请',
-  PENDING: '待主管审批',
-  REJECTED: '已退回',
-  DISPATCHED: '已派单'
+function formatPersonParts(name, number) {
+  return [name?.trim(), number?.trim()].filter(Boolean).join(' · ')
 }
 
-const listPhaseLabels = {
-  CHECKED: '已复检',
-  VERIFYING: '复检中',
-  WAITING_CHECK: '待复检',
-  FOLLOW_UP: '待跟进',
-  MODEL_DONE: '检测完成',
-  DETECTING: '检测中',
-  FAILED: '检测失败',
-  CANCELLED: '已取消',
-  UPLOADING: '上传未完成',
-  READY: '已上传'
+function formatOperator(name, number) {
+  const text = formatPersonParts(name, number)
+  return text ? `（${text}）` : ''
 }
 
-const modelStatusLabels = {
-  COMPLETED: '检测完成',
-  PARTIAL_FAILED: '检测完成',
-  DETECTING: '检测中',
-  RUNNING: '检测中',
-  QUEUED: '检测中',
-  FAILED: '检测失败',
-  CANCELLED: '已取消',
-  UPLOADING: '上传未完成',
-  UPLOADED: '已上传',
-  READY: '已上传'
+function hasCompletedInitialDetection(row) {
+  if (!row) return false
+  const listPhase = row.effectiveListPhase || row.listPhase
+  const modelStatus = row.effectiveModelStatus || row.modelStatus
+  const reviewStatus = row.effectiveReviewStatus || row.reviewStatus
+  return listPhase === 'CHECKED'
+    || reviewStatus === 'REVIEWED'
+    || listPhase === 'VERIFYING'
+    || ['WAITING_CHECK', 'MODEL_DONE', 'FOLLOW_UP'].includes(listPhase)
+    || ['COMPLETED', 'PARTIAL_FAILED'].includes(modelStatus)
 }
 
-function lifecycleStatusLabel(row) {
-  if (listPhaseLabels[row.listPhase]) return listPhaseLabels[row.listPhase]
-  if (row.reviewStatus === 'REVIEWED') return '已复检'
-  if (row.reviewStatus === 'PENDING' && ['COMPLETED', 'PARTIAL_FAILED'].includes(row.modelStatus)) return '待复检'
-  return modelStatusLabels[row.modelStatus] || '—'
+export function initialDetectorLabel(row) {
+  if (!hasCompletedInitialDetection(row)) return ''
+  const person = formatPersonParts(row.detectorName, row.detectorEmployeeNumber)
+  return person ? `初次检测：${person}` : ''
 }
 
 export function availabilityLabel(row) {
-  if (row.usable === true) return '可使用'
-  if (row.usable !== false) return '—'
-  if (reasonLabels[row.availabilityReason]) return reasonLabels[row.availabilityReason]
-  if (row.availabilityReason === 'INELIGIBLE') return lifecycleStatusLabel(row)
+  if (!row) return '—'
+  const listPhase = row.effectiveListPhase || row.listPhase
+  const modelStatus = row.effectiveModelStatus || row.modelStatus
+  const reviewStatus = row.effectiveReviewStatus || row.reviewStatus
+  const dispatched = row.dispatched === true || row.availabilityReason === 'DISPATCHED'
+
+  if (listPhase === 'CHECKED' || reviewStatus === 'REVIEWED') {
+    return `二次复检完成${formatOperator(row.verifierName, row.verifierEmployeeNumber)}`
+  }
+  if (listPhase === 'VERIFYING') {
+    return `二次复检中${formatOperator(row.verifierName, row.verifierEmployeeNumber)}`
+  }
+  if (['WAITING_CHECK', 'MODEL_DONE', 'FOLLOW_UP'].includes(listPhase) || ['COMPLETED', 'PARTIAL_FAILED'].includes(modelStatus)) {
+    return '待二次复检测'
+  }
+  if (listPhase === 'DETECTING' || ['DETECTING', 'RUNNING', 'QUEUED'].includes(modelStatus) || (dispatched && (!modelStatus || ['READY', 'UPLOADED', 'PENDING'].includes(modelStatus)))) {
+    return `初次检测中${formatOperator(row.detectorName, row.detectorEmployeeNumber)}`
+  }
+  if (listPhase === 'FAILED' || modelStatus === 'FAILED') return '检测失败'
+  if (listPhase === 'CANCELLED' || modelStatus === 'CANCELLED') return '已取消'
+  if (row.usable === true || ['UPLOADING', 'UPLOADED', 'READY', 'PENDING'].includes(modelStatus) || ['UPLOAD_INCOMPLETE', 'DRAFT', 'PENDING', 'REJECTED'].includes(row.availabilityReason)) {
+    return '待初次检测'
+  }
   return '—'
 }
 

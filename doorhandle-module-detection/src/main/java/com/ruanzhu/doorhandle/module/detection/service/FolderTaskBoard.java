@@ -231,13 +231,18 @@ public class FolderTaskBoard {
             +permitted+"t.upload_approval_version END AS uploadApprovalVersion, "
             +permitted+"t.upload_approval_reason END AS uploadApprovalReason, "
             +permitted+"CASE WHEN ("+DetectionUploadApproval.COMPLETE+") THEN "+DetectionUploadApproval.STATUS
-            +" ELSE t.upload_approval_status END END AS uploadApprovalStatus";
+            +" ELSE t.upload_approval_status END END AS uploadApprovalStatus, "
+            +permitted+"t.assignee_user_id END AS rawAssigneeId, "
+            +permitted+"t.assignee END AS rawAssignee, "
+            +permitted+"t.reviewer_user_id END AS rawReviewerId, "
+            +permitted+"t.reviewer END AS rawReviewer";
         if (actor.supervisor()) {
             columns += ", "+permitted+"("+FORMAL_VERIFICATION_TASK+" ORDER BY f.id DESC LIMIT 1) END AS formalVerificationTaskId";
         }
         var result=readPage(columns," FROM detection_task t",where,args,page,size);
         populateUploaderLabels(result.items());
         addUploadChains(result.items());
+        populateUploadLifecycleStages(result.items());
         result.items().forEach(row -> {
             row.put("taskNumber", row.get("uploadNumber"));
             if (row.get("uploadNumber") instanceof String upload)
@@ -278,6 +283,136 @@ public class FolderTaskBoard {
             }
             row.put("stageNumbers", chain);
         }
+    }
+
+    private void populateUploadLifecycleStages(List<Map<String,Object>> rows) {
+        if (rows.isEmpty()) return;
+        var prefixes = rows.stream()
+                .filter(FolderTaskBoard::permittedRow)
+                .map(row -> row.get("prefix"))
+                .filter(p -> p instanceof String s && !s.isBlank())
+                .map(String.class::cast)
+                .distinct()
+                .toList();
+        var latestChildByPrefix = new HashMap<String,Map<String,Object>>();
+        if (!prefixes.isEmpty()) {
+            var scope = access.currentSqlScope("t.");
+            var args = new MapSqlParameterSource(scope.parameters()).addValue("prefixes", prefixes);
+            String sql = """
+                    SELECT t.source_oss_prefix AS prefix,
+                           %s AS listPhase,
+                           t.status AS modelStatus,
+                           t.review_status AS reviewStatus,
+                           w.assignee_user_id AS wuAssigneeId,
+                           w.assigned_user_name AS wuAssigneeName,
+                           t.assignee_user_id AS assigneeId,
+                           t.assignee AS assignee,
+                           t.reviewer_user_id AS reviewerId,
+                           t.reviewer AS reviewer,
+                           t.created_user_id AS createdId,
+                           t.created_by AS createdBy
+                      FROM detection_task t
+                      LEFT JOIN detection_work_unit w ON w.work_unit_id=t.task_id COLLATE utf8mb4_0900_ai_ci AND w.strategy='OSS_FOLDER'
+                     WHERE t.task_type='OSS_FOLDER' AND t.status<>'CANCELLED'
+                       AND BINARY t.source_oss_prefix IN (:prefixes)
+                       AND (%s)
+                     ORDER BY t.id DESC
+                    """.formatted(LIST_PHASE, scope.predicate());
+            for (var child : db.queryForList(sql, args)) {
+                if (child.get("prefix") instanceof String prefix) {
+                    latestChildByPrefix.putIfAbsent(prefix, child);
+                }
+            }
+        }
+        var ids = new HashSet<Long>();
+        var accounts = new HashSet<String>();
+        for (var row : rows) {
+            Object rawAssigneeId = row.get("rawAssigneeId");
+            Object rawAssignee = row.get("rawAssignee");
+            Object rawReviewerId = row.get("rawReviewerId");
+            Object rawReviewer = row.get("rawReviewer");
+            if (!permittedRow(row)) continue;
+            var child = row.get("prefix") instanceof String prefix ? latestChildByPrefix.get(prefix) : null;
+            if (child != null) {
+                collectBoth(child.get("wuAssigneeId"), child.get("wuAssigneeName"), ids, accounts);
+                collectBoth(child.get("assigneeId"), child.get("assignee"), ids, accounts);
+                collectBoth(child.get("reviewerId"), child.get("reviewer"), ids, accounts);
+                collectBoth(child.get("createdId"), child.get("createdBy"), ids, accounts);
+            } else {
+                collectBoth(rawAssigneeId, rawAssignee, ids, accounts);
+                collectBoth(rawReviewerId, rawReviewer, ids, accounts);
+            }
+        }
+        var labels = ids.isEmpty() && accounts.isEmpty()
+                ? new EmployeeLabels(Map.of(), Map.of())
+                : resolveLabels(ids, accounts);
+        for (var row : rows) {
+            Object rawAssigneeId = row.remove("rawAssigneeId");
+            Object rawAssignee = row.remove("rawAssignee");
+            Object rawReviewerId = row.remove("rawReviewerId");
+            Object rawReviewer = row.remove("rawReviewer");
+            if (!permittedRow(row)) continue;
+            var child = row.get("prefix") instanceof String prefix ? latestChildByPrefix.get(prefix) : null;
+            boolean dispatched = child != null;
+            Object effListPhase = dispatched ? child.get("listPhase") : row.get("listPhase");
+            Object effModelStatus = dispatched ? child.get("modelStatus") : row.get("modelStatus");
+            Object effReviewStatus = dispatched ? child.get("reviewStatus") : row.get("reviewStatus");
+            row.put("dispatched", dispatched);
+            row.put("effectiveListPhase", effListPhase);
+            row.put("effectiveModelStatus", effModelStatus);
+            row.put("effectiveReviewStatus", effReviewStatus);
+
+            EmployeeLabel detector = null;
+            EmployeeLabel verifier = null;
+            if (dispatched) {
+                detector = firstLabel(labels,
+                        child.get("wuAssigneeId"), child.get("wuAssigneeName"),
+                        child.get("assigneeId"), child.get("assignee"),
+                        child.get("createdId"), child.get("createdBy"));
+                verifier = firstLabel(labels,
+                        child.get("reviewerId"), child.get("reviewer"),
+                        child.get("assigneeId"), child.get("assignee"));
+            } else {
+                boolean verifyingWithoutReviewer = "VERIFYING".equals(effListPhase)
+                        && rawReviewerId == null
+                        && (!(rawReviewer instanceof String r) || r.isBlank());
+                if (verifyingWithoutReviewer) {
+                    if (row.get("creator") instanceof String num && !num.isBlank()) {
+                        detector = new EmployeeLabel(num, row.get("creatorName") instanceof String n ? n : null);
+                    }
+                    verifier = firstLabel(labels, rawAssigneeId, rawAssignee);
+                } else {
+                    detector = firstLabel(labels, rawAssigneeId, rawAssignee);
+                    if (detector == null && row.get("creator") instanceof String num && !num.isBlank()) {
+                        detector = new EmployeeLabel(num, row.get("creatorName") instanceof String n ? n : null);
+                    }
+                    verifier = firstLabel(labels,
+                            rawReviewerId, rawReviewer,
+                            rawAssigneeId, rawAssignee);
+                }
+            }
+            row.put("detectorName", name(detector));
+            row.put("detectorEmployeeNumber", detector == null ? null : detector.employeeNumber());
+            row.put("verifierName", name(verifier));
+            row.put("verifierEmployeeNumber", verifier == null ? null : verifier.employeeNumber());
+        }
+    }
+
+    private static void collectBoth(Object id, Object account, Set<Long> ids, Set<String> accounts) {
+        Long identifier = accountId(id);
+        if (identifier != null) ids.add(identifier);
+        if (account instanceof String value && !value.isBlank()) accounts.add(value);
+    }
+
+    private static EmployeeLabel firstLabel(EmployeeLabels labels, Object... pairs) {
+        for (int i = 0; i + 1 < pairs.length; i += 2) {
+            EmployeeLabel found = labels.find(pairs[i], pairs[i + 1]);
+            if (found == null && pairs[i + 1] instanceof String text && !text.isBlank()) {
+                found = labels.find(null, text);
+            }
+            if (found != null) return found;
+        }
+        return null;
     }
 
     private void populateUploaderLabels(List<Map<String,Object>> rows) {
