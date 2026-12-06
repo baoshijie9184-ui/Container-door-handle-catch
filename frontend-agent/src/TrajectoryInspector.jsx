@@ -329,7 +329,7 @@ export function TrajectoryInspector({ row, toolSchemas = {}, onClose }) {
         {(row.type === 'context' || row.type === 'compacted') && tab === 'overview' && (
           <div className="ti-section-stack">
             <dl className="ti-kv">
-              <div><dt>来源</dt><dd><button type="button" className="ti-inline-link" onClick={() => setTab('source')}>{row.sourceLabel || 'Compact-checkpoint'} ›</button></dd></div>
+              <div><dt>来源</dt><dd><button type="button" className="ti-inline-link" onClick={() => setTab('source')}>{!row.sourceLabel || row.sourceLabel === 'Compact-checkpoint' ? '会话上下文摘要' : row.sourceLabel} ›</button></dd></div>
               <div><dt>状态</dt><dd>{statusText(row.status)}</dd></div>
               <div><dt>时长</dt><dd>{formatDurationLong(row.durationMs ?? 0)}</dd></div>
             </dl>
@@ -350,8 +350,8 @@ export function TrajectoryInspector({ row, toolSchemas = {}, onClose }) {
 
         {(row.type === 'context' || row.type === 'compacted') && tab === 'source' && (
           <dl className="ti-kv ti-kv-spacious">
-            <div><dt>来源标识</dt><dd className="ti-mono">{row.sourceLabel || 'Compact-checkpoint'}</dd></div>
-            <div><dt>类型</dt><dd>{row.contextKind === 'skill' ? '技能指令注入' : '上下文压缩检查点'}</dd></div>
+            <div><dt>来源标识</dt><dd className="ti-mono">{!row.sourceLabel || row.sourceLabel === 'Compact-checkpoint' ? '会话上下文摘要' : row.sourceLabel}</dd></div>
+            <div><dt>类型</dt><dd>{row.contextKind === 'skill' ? '技能指令注入' : '上下文压缩摘要'}</dd></div>
             <div><dt>时间</dt><dd className="ti-mono">{formatTimestamp(row.at)}</dd></div>
             {row.contextKind === 'skill' ? (
               <>

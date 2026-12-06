@@ -328,10 +328,10 @@ const sessionPlugins = computed(() => {
     {
       id: 'context-compaction',
       title: '上下文压缩',
-      description: '支持 /compact 手动压缩与长对话自动生成检查点摘要。',
+      description: '支持 /compact 手动压缩与长对话自动精简历史上下文。',
       enabled: true,
       scope: '当前对话线程',
-      detail: '在保持关键结论的前提下释放上下文窗口，并在「轨迹」视图展示压缩检查点。'
+      detail: '在保持关键结论的前提下释放上下文窗口，并在「轨迹」视图展示压缩摘要。'
     },
     {
       id: 'skill-loader',

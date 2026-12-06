@@ -131,34 +131,30 @@ public class AgentScopeConversationService implements AgentConversationApi {
         audit.event("CONTEXT_STARTED", startFields);
 
         var summary = new StringBuilder();
-        summary.append("This is an automatically generated checkpoint condensing an earlier span of the conversation to free up context. ")
-               .append("Treat the captured context as established background and build on it without restating it. ")
-               .append("Continue the task directly from the messages that follow, without acknowledging this checkpoint.\n\n")
-               .append("<compacted-summary>\n## Primary Request and Intent\n");
+        summary.append("会话上下文摘要：\n");
         if (focus != null && !focus.isBlank()) {
-            summary.append("- Focus: ").append(ToolSummaryRedactor.redactText(focus)).append("\n");
+            summary.append("- 关注重点：").append(ToolSummaryRedactor.redactText(focus)).append("\n");
         }
         int userTurns = 0;
         var facts = new ArrayList<String>();
         for (var m : prior) {
             String snippet = ToolSummaryRedactor.redactText(m.content());
-            if (snippet.isEmpty()) continue;
-            if (snippet.length() > 160) snippet = snippet.substring(0, 159) + "…";
+            if (snippet.isEmpty() || snippet.startsWith("/compact") || snippet.startsWith("[先前回答保留在聊天记录")) continue;
+            if (snippet.length() > 100) snippet = snippet.substring(0, 99) + "…";
             if ("user".equals(m.role())) {
                 userTurns++;
-                if (userTurns <= 6) summary.append("- User #").append(userTurns).append(": ").append(snippet).append("\n");
-            } else if (facts.size() < 6) {
+                if (userTurns <= 6) summary.append("- 用户问题 ").append(userTurns).append("：").append(snippet).append("\n");
+            } else if (facts.size() < 4) {
                 facts.add(snippet);
             }
         }
         if (userTurns == 0) {
-            summary.append("- Initial session checkpoint (no earlier turns to condense).\n");
+            summary.append("- 暂无更早历史消息。\n");
         }
         if (!facts.isEmpty()) {
-            summary.append("\n## Key Outcomes & Facts\n");
+            summary.append("已记录要点：\n");
             for (String fact : facts) summary.append("- ").append(fact).append("\n");
         }
-        summary.append("</compacted-summary>");
 
         String preview = ToolSummaryRedactor.summarizePreview(summary.toString(), 2000);
         int afterChars = preview.length();
@@ -169,7 +165,7 @@ public class AgentScopeConversationService implements AgentConversationApi {
         doneFields.put("purpose", "CONTEXT_COMPACTION");
         doneFields.put("policyVersion", "context-summary-v1");
         doneFields.put("result", "APPLIED");
-        doneFields.put("sourceLabel", "Compact-checkpoint");
+        doneFields.put("sourceLabel", "会话上下文摘要");
         doneFields.put("beforeMessages", beforeMessages);
         doneFields.put("afterMessages", 1);
         doneFields.put("beforeChars", beforeChars);
@@ -179,10 +175,10 @@ public class AgentScopeConversationService implements AgentConversationApi {
         audit.event("CONTEXT_COMPLETED", doneFields);
 
         if (beforeMessages == 0) {
-            return "已创建初始上下文检查点（Compact-checkpoint）。当前暂无更早历史消息需要压缩，后续对话可直接基于检查点继续。";
+            return "当前暂无更早历史消息需要压缩，可直接继续对话。";
         }
         return "已压缩当前会话上下文：覆盖 " + beforeMessages + " 条历史消息（" + beforeChars + " 字符 → " + afterChars
-                + " 字符），已生成 Compact-checkpoint 检查点。可在「轨迹」视图查看已压缩上下文详情。";
+                + " 字符）。可在「轨迹」视图查看已压缩上下文详情。";
     }
 
     @Override public Status status() { return new Status("AgentScope", (factory.confirmationEnabled()||factory.retryEnabled())?"CONFIRMABLE":factory.reportDraftsEnabled()||factory.evolutionEnabled()?"DRAFTS":"READ_ONLY", properties.getModel(), journal.enabled(),factory.reportsEnabled(),factory.reportDraftsEnabled()); }

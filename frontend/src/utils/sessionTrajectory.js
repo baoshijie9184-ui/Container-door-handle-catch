@@ -22,7 +22,7 @@ function toolOutcome(tool, status) {
 }
 
 function summarizeCompactedHeader(preview) {
-  if (!preview) return '已压缩早期会话上下文检查点'
+  if (!preview) return '已压缩早期会话上下文'
   const idx = preview.indexOf('<compacted-summary>')
   const body = idx >= 0 ? preview.slice(idx + '<compacted-summary>'.length).replace(/<\/compacted-summary>/g, '').trim() : preview
   return lines(body.replace(/^#+\s*/gm, '').replace(/\n+/g, ' '))
@@ -110,7 +110,8 @@ function contextRows(state, runId, turn) {
       const preview = typeof p.summaryPreview === 'string' && p.summaryPreview
         ? p.summaryPreview
         : `已压缩早期上下文（${p.beforeMessages ?? '—'} 条消息，${p.beforeChars ?? '—'} → ${p.afterChars ?? '—'} 字符）`
-      const sourceLabel = typeof p.sourceLabel === 'string' && p.sourceLabel ? p.sourceLabel : 'Compact-checkpoint'
+      const rawLabel = typeof p.sourceLabel === 'string' && p.sourceLabel ? p.sourceLabel : '会话上下文摘要'
+      const sourceLabel = rawLabel === 'Compact-checkpoint' ? '会话上下文摘要' : rawLabel
       rows.push({
         key: runId + ':compacted:' + seq,
         type: 'compacted',
@@ -172,7 +173,7 @@ function runRows(state, runId, turn, liveEvents = []) {
       seq: route.seq ?? Number.MAX_SAFE_INTEGER,
       agent: route.agent,
       sub: !!(main && route.agent && route.agent !== main),
-      sourceLabel: route.compaction ? 'Compact-checkpoint' : route.agent || 'model',
+      sourceLabel: route.compaction ? '会话上下文摘要' : route.agent || 'model',
       text: (route.agent ? route.agent + ' · ' : '') + route.text,
       preview: route.text,
       status: route.status,

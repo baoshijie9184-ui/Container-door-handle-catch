@@ -85,7 +85,7 @@ export const ComposerToolbar=forwardRef(function Toolbar({sessionId,base,locked,
      <ContextRing ratio={contextUsage.ratio} tone={contextUsage.tone}/>
      <span className="composer-context-pct">{contextUsage.percentLabel}</span>
     </span>}
-    {sessionId&&<button type="button" className="composer-compact-btn" disabled={disabled||blocksSend||runLocked} title="压缩当前会话上下文，生成检查点摘要 (/compact)" onClick={()=>onSend('/compact')}><Minimize2 size={13} aria-hidden="true"/><span>压缩</span></button>}
+    {sessionId&&<button type="button" className="composer-compact-btn" disabled={disabled||blocksSend||runLocked} title="压缩当前会话上下文，精简历史对话 (/compact)" onClick={()=>onSend('/compact')}><Minimize2 size={13} aria-hidden="true"/><span>压缩</span></button>}
     {state.busy&&<span className="composer-upload-status" role="status">处理中</span>}
     {streaming||run?.local&&run.runId&&!hasContent?<button type="button" className="gpt-stop" aria-label="停止任务" title="停止当前任务" onClick={onStop}><Square size={14} fill="currentColor" aria-hidden="true"/></button>:<button type="button" className="gpt-send" aria-label="发送消息" title="发送消息" disabled={disabled||blocksSend||!hasContent} onClick={()=>onSend(draft)}><ArrowUp size={17} aria-hidden="true"/></button>}
    </div>

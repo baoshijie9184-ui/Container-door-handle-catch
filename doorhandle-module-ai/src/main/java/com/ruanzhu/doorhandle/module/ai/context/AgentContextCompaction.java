@@ -60,10 +60,9 @@ public final class AgentContextCompaction implements MiddlewareBase {
             completed.put("result","APPLIED");
             completed.put("afterMessages",messages.size());
             completed.put("afterChars",characters(messages));
-            completed.put("sourceLabel","Compact-checkpoint");
+            completed.put("sourceLabel","会话上下文摘要");
             String preview=com.ruanzhu.doorhandle.module.ai.journal.ToolSummaryRedactor.summarizePreview(
-                    "This is an automatically generated checkpoint condensing an earlier span of the conversation to free up context. Treat the captured context as established background and build on it without restating it.\n\n<compacted-summary>\n"
-                            + candidate.summary() + "\n</compacted-summary>", 2000);
+                    "会话上下文摘要：\n" + candidate.summary(), 2000);
             if(!preview.isEmpty())completed.put("summaryPreview",preview);
             operation.record("CONTEXT_COMPLETED",completed);
             return Optional.of(candidate);

@@ -15,7 +15,7 @@ public final class AgentSlashCommands {
     private final SkillEvolutionService evolution;
     public AgentSlashCommands(SkillEvolutionService evolution){this.evolution=evolution;}
     public Map<String,Object> catalog(AgentActor actor){return Map.of("commands",List.of(
-            Map.of("value","/compact","description","压缩当前会话上下文，生成检查点摘要"),
+            Map.of("value","/compact","description","压缩当前会话上下文，精简历史对话"),
             Map.of("value","/help","description","查看命令帮助"),
             Map.of("value","/skills","description","列出当前角色可用技能"),
             Map.of("value","/skills manage","description","查看技能管理入口"),
