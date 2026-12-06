@@ -420,8 +420,8 @@ function App() {
   const moreLinks={modelsConfig:MODEL_CONFIG,mcp:MCP,skills:SKILLS,plugins:PLUGINS,memory:MEMORIES,quotas:MODEL_QUOTAS,trace:traceHref,actions:actionsHref};
   const moreActions=[
     ...(catalog && catalog.role === 'SUPERVISOR' ? [{key:'modelsConfig',label:<a href={moreLinks.modelsConfig}>供应商</a>,icon:<Cpu size={15} aria-hidden="true"/>}] : []),
-    {key:'mcp',label:<a href={moreLinks.mcp}>MCP</a>,icon:<Plug size={15} aria-hidden="true"/>},
-    {key:'skills',label:<a href={moreLinks.skills}>Skills</a>,icon:<Compass size={15} aria-hidden="true"/>},
+    {key:'mcp',label:<a href={moreLinks.mcp}>MCP（工具协议）</a>,icon:<Plug size={15} aria-hidden="true"/>},
+    {key:'skills',label:<a href={moreLinks.skills}>Skills（技能）</a>,icon:<Compass size={15} aria-hidden="true"/>},
     {key:'plugins',label:<a href={moreLinks.plugins}>插件</a>,icon:<Blocks size={15} aria-hidden="true"/>},
     {key:'memory',label:<a href={moreLinks.memory}>提示词</a>,icon:<BrainCircuit size={15} aria-hidden="true"/>},
     {key:'quotas',label:<a href={moreLinks.quotas}>用量统计</a>,icon:<ChartNoAxesCombined size={15} aria-hidden="true"/>},

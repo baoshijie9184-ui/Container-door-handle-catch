@@ -324,8 +324,8 @@ const agentNavigation = computed(() => {
     pick('/agent/model-config', '供应商', 'Key')
   ].filter(Boolean)
   const core = [
-    pick('/agent/mcp', 'MCP', 'Connection'),
-    pick('/agent/skills', 'Skills', 'Collection'),
+    pick('/agent/mcp', 'MCP（工具协议）', 'Connection'),
+    pick('/agent/skills', 'Skills（技能）', 'Collection'),
     pick('/agent/plugins', '插件', 'Operation'),
     pick('/agent/memory', '提示词', 'Document'),
     pick('/agent/chat', '会话', 'ChatDotRound'),
@@ -510,7 +510,7 @@ onBeforeUnmount(() => {
 .agent-rail-foot-link {display:grid;place-items:center;min-height:34px;border-radius:8px;color:#52525b;text-decoration:none;font-size:13px;font-weight:500;transition:background-color .14s ease,color .14s ease}
 .agent-rail-foot-link:hover,.agent-rail-foot-link.selected {background:#e8eaef;color:#18181b}
 @media(min-width:1050px) {
-  #app .layout-shell.is-agent-section {grid-template-columns:196px minmax(0,1fr)}
+  #app .layout-shell.is-agent-section {grid-template-columns:210px minmax(0,1fr)}
   .agent-app-rail {align-items:stretch;gap:6px;padding:14px 10px 12px}
   .agent-rail-head {justify-content:flex-start;padding:2px 6px 6px}
   .agent-app-rail .agent-rail-brand {margin-bottom:0;width:30px;height:30px;border-radius:8px;font-size:16px}

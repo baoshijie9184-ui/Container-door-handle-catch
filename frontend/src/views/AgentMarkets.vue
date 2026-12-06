@@ -5,7 +5,7 @@
         <span class="cc-page-icon" aria-hidden="true"><AppIcon name="Compass" :size="18" /></span>
         <div>
           <h2 id="market-title">资源市场</h2>
-          <p>浏览收录的 Agent、MCP 与 Skill 外部生态平台，查看核对来源与接入条件</p>
+          <p>浏览收录的 Agent（智能体）、MCP（工具协议）与 Skill（技能）外部生态平台，查看核对来源与接入条件</p>
         </div>
       </div>
       <div class="cc-page-actions">
@@ -79,7 +79,7 @@ const catalog = ref(null), loading = ref(false), error = ref(''), selected = ref
 const userStore = useUserStore()
 const actor = computed(() => JSON.stringify([userStore.identity?.userId || userStore.username || '',userStore.role,userStore.isAuthenticated]))
 const type = ref('ALL'), region = ref('ALL'), keyword = ref(''), includeInterfaces = ref(false)
-const types = [{ value:'ALL', label:'全部平台', icon:'Compass' }, { value:'AGENT', label:'Agent 智能体', icon:'ChatDotRound' }, { value:'MCP', label:'MCP 工具', icon:'Connection' }, { value:'SKILL', label:'Skill 技能', icon:'Collection' }]
+const types = [{ value:'ALL', label:'全部平台', icon:'Compass' }, { value:'AGENT', label:'Agent（智能体）', icon:'ChatDotRound' }, { value:'MCP', label:'MCP（工具协议）', icon:'Connection' }, { value:'SKILL', label:'Skill（技能）', icon:'Collection' }]
 const hasFilters = computed(() => !!(keyword.value.trim() || type.value !== 'ALL' || region.value !== 'ALL' || includeInterfaces.value))
 function resetFilters() { keyword.value = ''; type.value = 'ALL'; region.value = 'ALL'; includeInterfaces.value = false }
 const markets = computed(() => catalog.value?.markets || [])

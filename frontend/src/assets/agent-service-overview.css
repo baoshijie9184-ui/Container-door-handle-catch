@@ -214,12 +214,14 @@
 .cc-drawer-badge-xs {
   display: inline-grid;
   place-items: center;
-  width: 18px;
+  min-width: 26px;
   height: 18px;
+  padding: 0 3px;
   border-radius: 4px;
   border: 1px solid transparent;
-  font-size: 9.5px;
+  font-size: 10px;
   font-weight: 700;
+  white-space: nowrap;
 }
 
 .agent-model-search {

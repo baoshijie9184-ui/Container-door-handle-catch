@@ -59,7 +59,7 @@
     </div>
 
     <section v-if="sharedModels.length && (activeSection === 'all' || activeSection === 'budgets')" class="operation-panel llm-shared cc-card-surface" aria-labelledby="gemini-shared-title">
-      <header><h2 id="gemini-shared-title">Gemini 免费模型</h2><p>全员可用 · Google 按项目限流</p></header>
+      <header><h2 id="gemini-shared-title">Gemini（谷歌）免费模型</h2><p>全员可用 · Google（谷歌）按项目限流</p></header>
       <ul><li v-for="model in sharedModels" :key="model.modelId">{{ model.model }}</li></ul>
     </section>
     <div v-show="activeSection === 'all' || activeSection === 'budgets'">

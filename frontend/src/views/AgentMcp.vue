@@ -4,8 +4,8 @@
       <div class="cc-page-title-wrap">
         <span class="cc-page-icon" aria-hidden="true"><AppIcon name="Connection" :size="18" /></span>
         <div>
-          <h2>MCP 工具</h2>
-          <p>管理隔离 Fetch 网页抓取工具的安装、连接核验、版本回退与退出清理回执</p>
+          <h2>MCP（模型上下文协议）工具</h2>
+          <p>管理隔离 Fetch（网页抓取）工具的安装、连接核验、版本回退与退出清理回执</p>
         </div>
       </div>
       <div class="cc-page-actions">
@@ -26,7 +26,7 @@
       <p v-if="state.writesEnabled===false" class="execution-panel" role="status">MCP 新安装和新执行已暂停 可以查看历史、停用工具、取消安装及核对原执行退出</p>
       <article class="server-card"><div class="server-title"><el-icon><Connection /></el-icon><h3>{{ state.name }}</h3><StatusBadge domain="mcpInstallation" :code="state.status" :label="statusLabel(state.status)" /><StatusBadge v-if="state.status==='INSTALLED' && typeof state.enabled==='boolean'" domain="mcpEnabled" :code="state.enabled ? 'ENABLED' : 'DISABLED'" /></div>
         <p class="server-purpose">仅可读取你指定的公开网页。</p>
-        <details class="agent-technical-disclosure"><summary><AppIcon name="Document" :size="15" />版本、来源与存储说明<AppIcon name="ArrowDown" :size="13" class="technical-chevron" /></summary><p>固定版本 {{ state.version }} · MIT · {{ state.transport }}</p><p>本人文件目录 <code>{{ state.directory }}</code></p><p v-if="state.transport==='STREAMABLE_HTTP'">通过 AI 网关调用隔离容器 本人目录保存版本登记 包与许可证保留在固定运行镜像中</p><p v-else>包与依赖、隔离 Python 环境、版本清单及许可证保留在本人后端 Agent 目录 其他账号独立安装</p></details><p v-if="state.requiresMigration" class="error">运行环境已更新 请重新确认固定版本后启用</p>
+        <details class="agent-technical-disclosure"><summary><AppIcon name="Document" :size="15" />版本、来源与存储说明<AppIcon name="ArrowDown" :size="13" class="technical-chevron" /></summary><p>固定版本 {{ state.version }} · MIT（开源许可） · {{ protocolLabel(state.transport) }}</p><p>本人文件目录 <code>{{ state.directory }}</code></p><p v-if="state.transport==='STREAMABLE_HTTP'">通过 AI 网关调用隔离容器 本人目录保存版本登记 包与许可证保留在固定运行镜像中</p><p v-else>包与依赖、隔离 Python（脚本运行环境）、版本清单及许可证保留在本人后端 Agent（智能体）目录 其他账号独立安装</p></details><p v-if="state.requiresMigration" class="error">运行环境已更新 请重新确认固定版本后启用</p>
         <p v-if="state.status==='PENDING_CONFIRM'">等待确认来源和许可证，确认后开始安装。</p>
         <p v-if="state.status==='INSTALLING'" role="status">正在后台准备运行环境并检查 MCP 握手 安装后仍需主动启用 可稍后刷新</p>
         <p v-if="state.status==='INSTALLING'&&state.installQueue==='DURABLE'&&state.installPhase==='QUEUED'" role="status">已保存安装任务，正在等待执行；服务重启后可在确认有效期内恢复等待任务。</p>
@@ -51,7 +51,7 @@
         <TransitionGroup name="execution" tag="div" class="execution-list">
           <article v-for="item in state.lifecycle.items || []" :key="item.installationId" class="execution-card">
             <div class="execution-heading"><strong>Fetch {{ item.packageVersion||'版本未记录' }}</strong><div class="mcp-version-state"><span v-if="item.current===true" class="mcp-version-pointer">当前登记</span><span v-else-if="item.retainedForRollback===true" class="mcp-version-pointer">回退保留</span><StatusBadge domain="mcpVersion" :code="item.state" /></div></div>
-            <p>安装编号 {{ item.installationId }} · {{ item.transport }}</p><p v-if="item.imageId">运行镜像 <code>{{ item.imageId }}</code></p>
+            <p>安装编号 {{ item.installationId }} · {{ protocolLabel(item.transport) }}</p><p v-if="item.imageId">运行镜像 <code>{{ item.imageId }}</code></p>
             <p v-if="!item.writerExitVerified&&item.state!=='REMOVED'">安装执行退出尚未核实 文件继续保留</p>
             <p v-if="item.writerEvidenceCode" role="status">{{ writerEvidenceLabel(item.writerEvidenceCode) }}</p>
             <div class="execution-footer"><time>{{ beijingDateTime(item.updatedAt) }}</time><div class="actions">
@@ -70,7 +70,7 @@
         <TransitionGroup name="execution" tag="div" class="execution-list">
           <article v-for="item in state.executionReceipts.items || []" :key="item.executionId" class="execution-card" :class="{'needs-review':item.state==='NEEDS_REVIEW'}">
             <div class="execution-heading"><strong>{{ item.purpose==='INSTALL_PROBE'?'安装连接检查':item.purpose==='PROBE'?'连接检查':['CALL','FETCH'].includes(item.purpose)?'网页抓取':'已登记执行' }}</strong><StatusBadge domain="mcpExecution" :code="item.state" /></div>
-            <p class="execution-id">执行编号 {{ item.executionId }} · {{ item.transport || state.executionReceipts.transport }}</p>
+            <p class="execution-id">执行编号 {{ item.executionId }} · {{ protocolLabel(item.transport || state.executionReceipts.transport) }}</p>
             <div class="execution-evidence"><span :class="{'confirmed':item.exitVerified===true}"><el-icon><CircleCheck v-if="item.exitVerified===true"/><Clock v-else/></el-icon>{{ item.exitVerified===true?'已确认退出':item.exitVerified===false?'退出尚未确认':'退出证明未记录' }}</span><span :class="{'confirmed':item.cleanupConfirmed===true}"><el-icon><CircleCheck v-if="item.cleanupConfirmed===true"/><Clock v-else/></el-icon>{{ item.cleanupConfirmed===true?'已确认清理':item.cleanupConfirmed===false?'清理尚未确认':'清理回执未记录' }}</span></div>
             <div class="execution-footer"><time>{{ beijingDateTime(item.updatedAt) }}</time><el-button v-if="!item.cleanupConfirmed" :disabled="busy" @click="reconcile(item)">{{ ['OPENING','RUNNING'].includes(item.state)?'终止并核对':'核对退出与清理' }}</el-button></div>
           </article>
@@ -100,6 +100,7 @@ import {knownCount} from '@/utils/countPresentation'
 import CollectionEmptyState from '@/components/CollectionEmptyState.vue'
 import { ElMessageBox } from 'element-plus'
 import { captureAccountRequest } from '@/api/request'
+import { protocolLabel } from '@/utils/ccSwitchProviders'
 import '@/assets/cc-switch-hub.css'
 const request=captureAccountRequest()
 const state=ref(null),loading=ref(false),busy=ref(false),error=ref(''),dialogError=ref(''),probeResult=ref(''),installOpen=ref(false),licenseAccepted=ref(false)

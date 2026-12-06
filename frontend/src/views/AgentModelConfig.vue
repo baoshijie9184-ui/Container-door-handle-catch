@@ -14,13 +14,13 @@
       <aside class="cc-hub-sidebar" aria-label="供应商与配置导航">
         <div class="cc-hub-brand">
           <div class="cc-hub-brand-title">
-            <span class="cc-hub-brand-mark" aria-hidden="true">API</span>
+            <span class="cc-hub-brand-mark" aria-hidden="true">密钥</span>
             <span>模型供应商</span>
           </div>
           <span class="cc-tag">V{{ activeRevision }}</span>
         </div>
 
-        <div class="cc-hub-section-label">API-Key 供应商</div>
+        <div class="cc-hub-section-label">API Key（接口密钥）供应商</div>
         <nav class="cc-hub-nav" aria-label="供应商列表">
           <button
             type="button"
@@ -68,7 +68,7 @@
             @click="activeView = 'credentials'"
           >
             <AppIcon name="Key" :size="16" />
-            <span>API Key 凭证</span>
+            <span>API Key（接口密钥）</span>
             <span class="cc-hub-nav-meta">{{ configuredCredentialCount }}/4</span>
           </button>
           <button
@@ -186,7 +186,7 @@
               </span>
             </div>
             <div class="cc-banner-actions">
-              <button v-if="selected.status === 'DRAFT'" type="button" class="cc-btn" :disabled="busy" @click="probe">检查提炼 JSON 兼容性</button>
+              <button v-if="selected.status === 'DRAFT'" type="button" class="cc-btn" :disabled="busy" @click="probe">检查提炼 JSON（结构化格式）兼容性</button>
               <button v-if="selected.status === 'DRAFT'" type="button" class="cc-btn" :disabled="busy" @click="validate">校验草稿</button>
               <button v-if="selected.status === 'VALIDATED'" type="button" class="cc-btn cc-btn-primary" :disabled="busy" @click="publish">发布此版本</button>
               <button v-if="selected.revision !== activeRevision" type="button" class="cc-btn" :disabled="busy" @click="restore">以此版本创建恢复草稿</button>
@@ -197,7 +197,7 @@
             <div v-for="item in selected.jsonProbes" :key="item.requestId" class="cc-settings-row">
               <div class="cc-settings-row-copy">
                 <strong>{{ item.modelId }}</strong>
-                <small>JSON 格式兼容检查回执（不等同提炼质量评测）</small>
+                <small>JSON（结构化数据）格式兼容检查回执（不等同提炼质量评测）</small>
               </div>
               <StatusBadge domain="modelProbe" :code="item.status" :label="probeStates[item.status]" />
             </div>
@@ -215,9 +215,9 @@
           <!-- VIEW 1: Provider Models & Inline Provider API-Key -->
           <template v-if="isProviderView">
             <!-- Single Provider API-Key Card -->
-            <section v-if="currentProviderKey !== 'all'" class="cc-settings-group" aria-label="供应商 API Key">
+            <section v-if="currentProviderKey !== 'all'" class="cc-settings-group" aria-label="供应商 API Key（接口密钥）">
               <h3 class="cc-settings-group-title">
-                <span>{{ currentProviderMeta.label }} · API Key 连接凭证</span>
+                <span>{{ currentProviderMeta.label }} · API Key（接口密钥）连接凭证</span>
                 <span class="cc-tag" :class="active.credentials[currentProviderKey] ? 'teal' : ''">
                   {{ active.credentials[currentProviderKey] ? '已配置' : '未配置或已撤销' }}
                 </span>
@@ -225,8 +225,8 @@
               <div class="cc-settings-card">
                 <div class="cc-settings-row">
                   <div class="cc-settings-row-copy">
-                    <strong>替换 API Key</strong>
-                    <small>仅写入替换值；留空保留现有凭证，服务器不回传明文 Key。</small>
+                    <strong>替换 API Key（接口密钥）</strong>
+                    <small>仅写入替换值；留空保留现有凭证，服务器不回传明文密钥。</small>
                   </div>
                   <div class="cc-settings-row-control cc-key-controls">
                     <template v-if="editor">
@@ -236,14 +236,14 @@
                         show-password
                         autocomplete="new-password"
                         :disabled="busy"
-                        :aria-label="`${currentProviderMeta.label} 新 API Key`"
+                        :aria-label="`${currentProviderMeta.label} 新 API Key（接口密钥）`"
                         placeholder="留空保留现有凭证"
                         class="cc-key-input"
                       />
                     </template>
                     <button v-else type="button" class="cc-btn" :disabled="busy" @click="editActive">
                       <AppIcon name="Key" :size="14" />
-                      <span>编辑草稿以更新 Key</span>
+                      <span>编辑草稿以更新密钥</span>
                     </button>
                     <button
                       type="button"
@@ -252,7 +252,7 @@
                       @click="revoke(currentProviderKey)"
                     >
                       <AppIcon name="Delete" :size="14" />
-                      <span>撤销现有 Key</span>
+                      <span>撤销现有密钥</span>
                     </button>
                   </div>
                 </div>
@@ -337,7 +337,7 @@
                       <code>{{ model.id }}</code>
                       <template v-if="liveModelMeta(model.id)?.protocol">
                         <span>·</span>
-                        <span>{{ liveModelMeta(model.id).protocol }}</span>
+                        <span>{{ protocolLabel(liveModelMeta(model.id).protocol) }}</span>
                       </template>
                     </div>
                   </div>
@@ -396,8 +396,8 @@
           <!-- VIEW 2: API Key Credentials Center -->
           <template v-else-if="activeView === 'credentials'">
             <section class="cc-settings-group" aria-labelledby="config-credentials-heading">
-              <h3 id="config-credentials-heading" class="cc-settings-group-title">供应商 API Key 凭证</h3>
-              <p class="cc-muted">仅写入替换值。留空保留现有凭证，服务器不回传明文 Key，浏览器也不缓存任何凭证。</p>
+              <h3 id="config-credentials-heading" class="cc-settings-group-title">供应商 API Key（接口密钥）凭证</h3>
+              <p class="cc-muted">仅写入替换值。留空保留现有凭证，服务器不回传明文密钥，浏览器也不缓存任何凭证。</p>
               <div class="cc-settings-card">
                 <div v-for="(label, id) in providers" :key="id" class="cc-settings-row">
                   <div class="cc-settings-row-copy cc-cred-copy">
@@ -423,7 +423,7 @@
                       show-password
                       autocomplete="new-password"
                       :disabled="busy"
-                      :aria-label="`${label} 新 API Key`"
+                      :aria-label="`${label} 新 API Key（接口密钥）`"
                       placeholder="留空保留现有凭证"
                       class="cc-key-input"
                     />
@@ -438,7 +438,7 @@
                       @click="revoke(id)"
                     >
                       <AppIcon name="Delete" :size="14" />
-                      <span>撤销现有 Key</span>
+                      <span>撤销现有密钥</span>
                     </button>
                   </div>
                 </div>
@@ -471,7 +471,7 @@
                 <div class="cc-settings-row">
                   <div class="cc-settings-row-copy">
                     <strong>记忆提炼候选模型</strong>
-                    <small>更换连接后须保存草稿并通过 JSON 兼容检查，才能发布</small>
+                    <small>更换连接后须保存草稿并通过 JSON（结构化格式）兼容检查，才能发布</small>
                   </div>
                   <div class="cc-settings-row-control">
                     <el-select v-if="editor" v-model="editor.memoryModel" :disabled="busy" aria-label="提炼候选模型" class="cc-select-wide">
@@ -508,8 +508,8 @@
                 </div>
                 <div class="cc-settings-row">
                   <div class="cc-settings-row-copy">
-                    <strong>最大输出 Token</strong>
-                    <small>单轮响应的最大生成 Token 上限（16 – 65,536）</small>
+                    <strong>最大输出 Token（词元）</strong>
+                    <small>单轮响应的最大生成 Token（词元）上限（16 – 65,536）</small>
                   </div>
                   <div class="cc-settings-row-control">
                     <el-input-number v-if="editor" v-model="editor.maxOutputTokens" :min="16" :max="65536" :disabled="busy" />
@@ -622,7 +622,7 @@
               <span>保存为新草稿后，当前生效版本 V{{ activeRevision }} 不会立即改变，仍需校验并确认发布。</span>
             </div>
             <div class="cc-draft-footer-actions">
-              <button type="button" class="cc-btn" :disabled="busy" @click="activeView = 'versions'">核对改动 Diff</button>
+              <button type="button" class="cc-btn" :disabled="busy" @click="activeView = 'versions'">核对改动对比（Diff）</button>
               <button type="button" class="cc-btn" :disabled="busy" @click="cancelEdit">取消编辑</button>
               <button type="button" class="cc-btn cc-btn-primary" :disabled="busy" @click="saveDraft">
                 <AppIcon name="DocumentChecked" :size="15" />
@@ -653,6 +653,7 @@ import { captureAccountRequest } from '@/api/request'
 import { readModelConfiguration } from '@/utils/modelConfigResponse'
 import {
   providerMeta,
+  protocolLabel,
   stripProviderPrefix,
   summarizeProviders,
   filterModelsByProviderAndQuery,
@@ -673,10 +674,10 @@ const request = captureAccountRequest()
 const user = useUserStore()
 
 const providers = {
-  dashscope: '阿里云百炼',
-  deepseek: 'DeepSeek 直连',
-  openai: '灵算 Responses',
-  gemini: 'Google Gemini'
+  dashscope: '阿里云百炼（DashScope）',
+  deepseek: 'DeepSeek（深度求索直连）',
+  openai: 'OpenAI（灵算响应接口）',
+  gemini: 'Google Gemini（谷歌双子座）'
 }
 function modelProviderLabel(id) {
   const prefix = typeof id === 'string' ? id.split(':', 1)[0] : ''
@@ -756,7 +757,7 @@ const currentProviderMeta = computed(() => (currentProviderKey.value !== 'all' ?
 
 const sectionMeta = computed(() => {
   if (currentProviderMeta.value) return { title: currentProviderMeta.value.label, icon: 'Cpu' }
-  if (activeView.value === 'credentials') return { title: 'API Key 凭证', icon: 'Key' }
+  if (activeView.value === 'credentials') return { title: 'API Key（接口密钥）凭证', icon: 'Key' }
   if (activeView.value === 'fallback') return { title: '备用与超时策略', icon: 'Connection' }
   if (activeView.value === 'versions') return { title: '版本与发布记录', icon: 'Tickets' }
   return { title: '全部供应商', icon: 'Cpu' }

@@ -4,8 +4,8 @@
       <div class="cc-page-title-wrap">
         <span class="cc-page-icon" aria-hidden="true"><AppIcon name="Collection" :size="18" /></span>
         <div>
-          <h2>Skills 技能</h2>
-          <p>从公开链接安装外部技能，或基于已授权运行提炼个人 SOP 并提交规则审核</p>
+          <h2>Skills（技能管理）</h2>
+          <p>从公开链接安装外部技能，或基于已授权运行提炼个人 SOP（标准作业流程）并提交规则审核</p>
         </div>
       </div>
       <div class="cc-page-actions">
@@ -15,12 +15,12 @@
         </button>
         <button type="button" class="cc-btn cc-btn-primary" :disabled="!sources.length || busy" @click="newDraft">
           <AppIcon name="Plus" :size="14" />
-          <span>编写个人 SOP</span>
+          <span>编写个人 SOP（标准流程）</span>
         </button>
       </div>
     </header>
     <p v-if="error" role="alert" class="error">{{ error }}</p>
-    <AgentLifecycleGuide label="个人 SOP 与链接技能使用流程" :steps="skillStages" />
+    <AgentLifecycleGuide label="个人 SOP（标准作业流程）与链接技能使用流程" :steps="skillStages" />
 
     <nav class="cc-underline-tabs" role="tablist" aria-label="技能分区">
       <button type="button" role="tab" :aria-selected="skillTab === 'installed'" :class="{ active: skillTab === 'installed' }" @click="skillTab = 'installed'">
@@ -35,12 +35,12 @@
     </nav>
 
     <section v-show="skillTab === 'link'" class="source-panel link-install-panel">
-      <h3><AgentSectionIcon kind="skills" small />从链接安装 Skill</h3>
-      <dl v-if="storageStatus" class="skill-storage-metrics"><div><dt>本人存储</dt><dd>{{ mib(storageStatus.usedBytes) }} / {{ mib(storageStatus.quotaBytes) }} MiB</dd></div><div><dt>已登记文件</dt><dd>{{ storageStatus.files ?? '—' }}</dd></div><div><dt>下载预留</dt><dd>{{ mib(storageStatus.reservedBytes) }} MiB</dd></div></dl>
-      <p>支持公开 GitHub 目录、skills.sh 技能详情和魔搭 Skill 链接；下载到本人后端存储后，再评测并提交独立审核。</p>
-      <div class="skill-link-form"><label class="skill-link-source">来源链接<el-input v-model="linkUrl" aria-label="Skill 来源链接" placeholder="https://github.com/组织/仓库/tree/main/skills/技能名" maxlength="1000" /></label><el-tag class="skill-link-role" effect="plain" round :type="linkRole ? 'primary' : 'info'">本人角色：{{ linkRole ? roleLabel(linkRole) : '正在核对' }}</el-tag><el-button type="primary" :disabled="busy || !linkUrl.trim() || !linksEnabled || !linkRole" :loading="linkBusy" @click="installLink"><AppIcon name="Download" :size="16" />确认下载为私人草稿</el-button></div>
+      <h3><AgentSectionIcon kind="skills" small />从链接安装 Skill（技能包）</h3>
+      <dl v-if="storageStatus" class="skill-storage-metrics"><div><dt>本人存储</dt><dd>{{ mib(storageStatus.usedBytes) }} / {{ mib(storageStatus.quotaBytes) }} MiB（兆字节）</dd></div><div><dt>已登记文件</dt><dd>{{ storageStatus.files ?? '—' }}</dd></div><div><dt>下载预留</dt><dd>{{ mib(storageStatus.reservedBytes) }} MiB（兆字节）</dd></div></dl>
+      <p>支持公开 GitHub（代码托管平台）目录、skills.sh（技能目录）技能详情和魔搭 Skill（技能）链接；下载到本人后端存储后，再评测并提交独立审核。</p>
+      <div class="skill-link-form"><label class="skill-link-source">来源链接<el-input v-model="linkUrl" aria-label="Skill（技能）来源链接" placeholder="https://github.com/组织/仓库/tree/main/skills/技能名" maxlength="1000" /></label><el-tag class="skill-link-role" effect="plain" round :type="linkRole ? 'primary' : 'info'">本人角色：{{ linkRole ? roleLabel(linkRole) : '正在核对' }}</el-tag><el-button type="primary" :disabled="busy || !linkUrl.trim() || !linksEnabled || !linkRole" :loading="linkBusy" @click="installLink"><AppIcon name="Download" :size="16" />确认下载为私人草稿</el-button></div>
       <p v-if="!linksEnabled && !linkError" class="detail-note">链接安装状态尚未核对，读取成功后才能下载。</p>
-      <p>Git 来源固定提交，魔搭原生归档保存内容快照；脚本和附件只存档，不执行，也不自动启用。</p>
+      <p>Git（版本库）来源固定提交，魔搭原生归档保存内容快照；脚本和附件只存档，不执行，也不自动启用。</p>
       <p v-if="linkError" class="error" role="alert">{{ linkError }}</p>
       <el-table :scrollbar-tabindex="0" role="region" aria-label="本人 Skill 下载记录" v-if="downloads.length" :data="downloads" row-key="download_id">
         <el-table-column label="来源" min-width="200"><template #default="{ row }"><span class="download-source">{{ row.source_url }}</span></template></el-table-column>
@@ -52,11 +52,11 @@
 
     <section v-show="skillTab === 'sources'" class="source-panel">
       <h3><AgentSectionIcon kind="skills" small />本人经验来源</h3>
-      <p>授权已完成运行的工具记录后，即可基于该运行编写脱敏个人 SOP。</p>
+      <p>授权已完成运行的工具记录后，即可基于该运行编写脱敏个人 SOP（标准作业流程）。</p>
       <div class="cc-source-row">
         <el-select v-model="sourceRunId" placeholder="选择本人已完成运行" aria-label="本人来源运行"><el-option v-for="run in runs" :key="run.runId" :value="run.runId" :label="skillTime(run.startedAt) + ' · ' + run.runId" /></el-select>
         <el-button :disabled="!sourceRunId || busy" @click="capture">授权提炼此运行</el-button>
-        <el-button type="primary" :disabled="!sources.length || busy" @click="newDraft">编写个人 SOP</el-button>
+        <el-button type="primary" :disabled="!sources.length || busy" @click="newDraft">编写个人 SOP（标准流程）</el-button>
       </div>
     </section>
 
@@ -69,7 +69,7 @@
       </div>
       <el-table :scrollbar-tabindex="0" role="region" :aria-label="skillGroup==='review'?'待我审核的技能':'可查看的技能记录'" :data="skills" row-key="skillId" v-loading="skillLoading">
         <template #empty><CollectionEmptyState :loading="skillLoading" :error="skillError" :empty-title="skillCursor?'本批记录未能显示':skillGroup==='review'?'暂无待我审核的技能':'暂无可查看的技能'" :empty-description="skillCursor?'可读取下一批记录。':skillGroup==='review'?'这里显示其他账号提交的链接技能。':'可从链接下载私人草稿，或授权已有运行经验后编写。'" @retry="refreshSkills()" /></template>
-        <el-table-column label="技能" min-width="180"><template #default="{row}"><div class="skill-list-name"><strong>{{ row.name||'技能名称未记录' }}</strong><small>最新可见版本 {{ latestVisibleVersion(row)?.version??'未记录' }}</small></div></template></el-table-column>
+        <el-table-column label="技能" min-width="240"><template #default="{row}"><div class="skill-list-name"><strong>{{ row.name||'技能名称未记录' }}</strong><small v-if="latestVisibleVersion(row)?.description" class="skill-list-desc">{{ latestVisibleVersion(row).description }}</small><small>最新可见版本 v{{ latestVisibleVersion(row)?.version??'未记录' }}</small></div></template></el-table-column>
         <el-table-column label="目标角色" width="100"><template #default="{ row }">{{ roleLabel(row.targetRole) }}</template></el-table-column>
         <el-table-column label="最新版本状态" min-width="145"><template #default="{ row }"><StatusBadge domain="skillVersion" :code="latestVisibleVersion(row)?.status" :label="stateLabel(latestVisibleVersion(row)?.status)" /></template></el-table-column>
         <el-table-column label="发布版本" width="100"><template #default="{ row }">{{ activeVisibleVersion(row)?.evidence?.sourceType === 'EXTERNAL_UPLOAD' ? '历史记录' : row.activeVersion ? 'v' + row.activeVersion : '未发布' }}</template></el-table-column>
@@ -112,7 +112,7 @@
         <article v-for="(evaluation, index) in selected.evaluations" :key="index" class="skill-rule-record"><header><strong>版本 {{ evaluation.version_no??'未记录' }}</strong><StatusBadge domain="skillRule" :code="skillRuleState(evaluation.result?.passed)" /></header><details><summary>查看逐项规则</summary><ul><li v-for="(passed, rule) in evaluation.result?.checks||{}" :key="rule"><span :title="rule">{{ skillRuleLabel(rule) }}</span><StatusBadge domain="skillRule" :code="skillRuleState(passed)" /></li></ul></details></article>
         <details class="skill-audit-history"><summary><AppIcon name="DocumentCopy" :size="16" />操作审计（{{ selected.audit.length }} 条已读取）</summary><AgentOperationHistory :records="selected.audit" kind="skill" label="当前 Skill 可见版本的操作记录" scope-note="记录当前可见版本的实际操作。" /></details>
         <div v-if="owned && latest && !externalLatest" class="actions">
-          <el-button v-if="linkedLatest && ['DRAFT','EVALUATED'].includes(latest?.status)" :disabled="busy" @click="perform('eval')">运行规则 Eval</el-button>
+          <el-button v-if="linkedLatest && ['DRAFT','EVALUATED'].includes(latest?.status)" :disabled="busy" @click="perform('eval')">运行规则 Eval（自动评测）</el-button>
           <el-button v-if="linkedLatest && latest?.status === 'EVALUATED'" type="primary" :disabled="busy" @click="perform('submit')">提交独立审核</el-button>
           <el-button v-if="personalLatest && ['DRAFT','EVALUATED','SUBMITTED'].includes(latest.status) && selected.activeVersion!==latest.version" :disabled="busy" @click="perform('eval')">校验并启用</el-button>
           <el-button v-if="personalLatest" :disabled="busy" @click="revise">修订新版本</el-button>
@@ -246,6 +246,7 @@ onMounted(async()=>{await refresh();await refreshDownloads()});onBeforeUnmount((
 </script>
 <style scoped>
 .cc-skills-toolbar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:14px}
+.skill-list-desc{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:#52525b!important;font-size:12.5px!important;line-height:1.5}
 .cc-source-row{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-top:12px}
 .skill-list-controls{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}.skill-list-controls .el-button+.el-button{margin-left:0}.skill-list-more{margin-top:12px}
 .download-source{overflow-wrap:anywhere}.skill-link-role{flex:none;align-self:flex-end;height:36px;margin-right:4px;padding:0 14px;font-size:13.5px;font-weight:550}.link-install-panel>.el-input{margin-bottom:12px}.skills-page{padding:0}.skills-page p{color:#71717a;font-size:13px;line-height:1.7}.source-panel,.version-card,.review-panel,.eval-row{margin:0 0 16px;padding:18px 20px;background:#ffffff;border:1px solid #e5e7eb;border-radius:12px}.source-panel .el-select{width:min(480px,100%)}.version-card pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;line-height:1.8;color:#18181b}.actions,.review-panel{display:flex;gap:12px;flex-wrap:wrap}.review-panel .el-textarea,.review-panel .el-input{width:100%}.error{color:#b42318!important}.audit-row{overflow-wrap:anywhere}.skills-page :deep(.el-dialog__body){max-height:70vh;overflow:auto}@media(max-width:600px){.source-panel .el-button{margin:0}}

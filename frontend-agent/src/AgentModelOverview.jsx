@@ -27,6 +27,7 @@ import {
 } from '../../frontend/src/utils/agentCatalogPresentation';
 import {
   filterModelsByProviderAndQuery,
+  protocolLabel,
   providerMeta,
   stripProviderPrefix,
   summarizeProviders
@@ -86,8 +87,8 @@ export default function AgentModelOverview({
 
   const quickLinks = [
     modelConfigHref && { label: '供应商', href: modelConfigHref, icon: KeyRound },
-    mcpHref && { label: 'MCP', href: mcpHref, icon: Plug },
-    skillsHref && { label: 'Skills', href: skillsHref, icon: Sparkles },
+    mcpHref && { label: 'MCP（工具协议）', href: mcpHref, icon: Plug },
+    skillsHref && { label: 'Skills（技能）', href: skillsHref, icon: Sparkles },
     pluginsHref && { label: '插件', href: pluginsHref, icon: Blocks },
     memoryHref && { label: '提示词', href: memoryHref, icon: BookText },
     modelQuotasHref && { label: '用量统计', href: modelQuotasHref, icon: ChartColumn },
@@ -271,8 +272,8 @@ export default function AgentModelOverview({
                         <div className="cc-drawer-model-copy">
                           <strong>{agentConfigText(model.model, stripProviderPrefix(model.id))}</strong>
                           <small>
-                            {agentConfigText(model.provider, meta.label)}
-                            {model.protocol ? ` · ${model.protocol}` : ''}
+                            {meta.label}
+                            {model.protocol ? ` · ${protocolLabel(model.protocol)}` : ''}
                           </small>
                         </div>
                         {onSelectModel &&
@@ -288,7 +289,7 @@ export default function AgentModelOverview({
                               disabled={!switchable}
                               title={
                                 model.configured === false
-                                  ? '该模型尚未配置 API Key'
+                                  ? '该模型尚未配置 API Key（接口密钥）'
                                   : !canSwitchModel
                                   ? '当前会话正在运行或未就绪'
                                   : '将当前会话切换到此模型'

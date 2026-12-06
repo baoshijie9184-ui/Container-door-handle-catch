@@ -5,48 +5,62 @@ export const CC_PROVIDER_ORDER = ['dashscope', 'deepseek', 'openai', 'gemini']
 export const CC_PROVIDERS = {
   dashscope: {
     key: 'dashscope',
-    label: '阿里云百炼',
+    label: '阿里云百炼（DashScope）',
     shortLabel: '百炼',
-    code: 'BL',
+    code: '百炼',
     unit: 'TOKEN',
-    protocolHint: 'DashScope 兼容协议',
+    protocolHint: 'DashScope（百炼兼容协议）',
     color: '#4f46e5',
     bg: '#eef2ff',
     border: '#c7d2fe'
   },
   deepseek: {
     key: 'deepseek',
-    label: 'DeepSeek 直连',
-    shortLabel: 'DeepSeek',
-    code: 'DS',
+    label: 'DeepSeek（深度求索直连）',
+    shortLabel: 'DeepSeek（深度求索）',
+    code: '深度',
     unit: 'CNY',
-    protocolHint: 'DeepSeek OpenAI 兼容',
+    protocolHint: 'DeepSeek（深度求索兼容协议）',
     color: '#2563eb',
     bg: '#eff6ff',
     border: '#bfdbfe'
   },
   openai: {
     key: 'openai',
-    label: '灵算 Responses',
-    shortLabel: 'OpenAI',
-    code: 'OA',
+    label: 'OpenAI（灵算响应接口）',
+    shortLabel: 'OpenAI（灵算）',
+    code: '灵算',
     unit: 'USD',
-    protocolHint: 'OpenAI Responses API',
+    protocolHint: 'OpenAI Responses（响应接口协议）',
     color: '#059669',
     bg: '#ecfdf5',
     border: '#a7f3d0'
   },
   gemini: {
     key: 'gemini',
-    label: 'Google Gemini',
-    shortLabel: 'Gemini',
-    code: 'GM',
+    label: 'Google Gemini（谷歌双子座）',
+    shortLabel: 'Gemini（谷歌）',
+    code: '谷歌',
     unit: 'USD',
-    protocolHint: 'Gemini 原生协议',
+    protocolHint: 'Gemini（谷歌原生协议）',
     color: '#0284c7',
     bg: '#f0f9ff',
     border: '#bae6fd'
   }
+}
+
+export const CC_PROTOCOL_LABELS = {
+  CHAT_COMPLETIONS: 'CHAT_COMPLETIONS（对话补全接口）',
+  RESPONSES: 'RESPONSES（响应接口）',
+  GENERATE_CONTENT: 'GENERATE_CONTENT（内容生成接口）',
+  STREAMABLE_HTTP: 'STREAMABLE_HTTP（流式 HTTP 传输）',
+  STDIO: 'STDIO（标准输入输出传输）'
+}
+
+export function protocolLabel(raw) {
+  if (typeof raw !== 'string' || !raw.trim()) return ''
+  const key = raw.trim().toUpperCase()
+  return CC_PROTOCOL_LABELS[key] || raw.trim()
 }
 
 export function normalizeProviderKey(raw) {

@@ -60,7 +60,7 @@
               <el-option label="仅看已停用" value="disabled" />
             </el-select>
           </div>
-          <p class="plugin-group-desc">由 Agent 预设按会话组成</p>
+          <p class="plugin-group-desc">由 Agent（智能体）预设按会话组成</p>
 
           <div v-if="sessionOpen" class="plugin-grid">
             <article
@@ -136,7 +136,7 @@
                 <div class="plugin-detail-row"><span>工具标识</span><code>{{ tool.id }}</code></div>
                 <div class="plugin-detail-row"><span>类别</span><span>{{ tool.category }}</span></div>
                 <div v-if="tool.schemaText" class="plugin-schema-box">
-                  <span class="plugin-schema-label">参数 Schema</span>
+                  <span class="plugin-schema-label">参数 Schema（结构定义）</span>
                   <pre class="plugin-schema-pre">{{ tool.schemaText }}</pre>
                 </div>
               </div>
@@ -173,15 +173,15 @@
 
         <section class="plugin-group">
           <div class="plugin-group-header">
-            <span class="plugin-group-title">MCP 外部工具连接</span>
-            <router-link to="/agent/mcp" class="plugin-manage-link">前往 MCP 配置 →</router-link>
+            <span class="plugin-group-title">MCP（工具协议）外部工具连接</span>
+            <router-link to="/agent/mcp" class="plugin-manage-link">前往 MCP（工具协议）配置 →</router-link>
           </div>
-          <p class="plugin-group-desc">受控接入当前账号已配置的 MCP 扩展服务</p>
+          <p class="plugin-group-desc">受控接入当前账号已配置的 MCP（模型上下文协议）扩展服务</p>
           <div class="plugin-grid">
             <article class="plugin-card" :class="{ 'is-disabled': !mcpEnabled }">
               <div class="plugin-card-head is-static">
                 <div class="plugin-card-title-row">
-                  <strong class="plugin-card-title">Fetch 网页抓取工具</strong>
+                  <strong class="plugin-card-title">Fetch（网页抓取）工具</strong>
                   <span class="plugin-status-pill" :class="{ 'is-off': !mcpEnabled }">{{ mcpEnabled ? '已启用' : '已停用' }}</span>
                 </div>
                 <p class="plugin-card-desc">允许智能体按用户明确提供的公开网页地址读取页面内容。</p>
@@ -199,7 +199,7 @@
         <section class="plugin-group">
           <div class="plugin-group-header">
             <span class="plugin-group-title">当前可用对话模型</span>
-            <router-link to="/agent/model-quotas" class="plugin-manage-link">{{ isSupervisor ? '前往 LLM 额度审批 →' : '查看个人额度 →' }}</router-link>
+            <router-link to="/agent/model-quotas" class="plugin-manage-link">{{ isSupervisor ? '前往 LLM（大语言模型）额度审批 →' : '查看个人额度 →' }}</router-link>
           </div>
           <p class="plugin-group-desc">当前账号在智能对话中可选择的模型列表</p>
           <div class="plugin-grid">
@@ -271,9 +271,9 @@ const isSupervisor = computed(() => userStore.role === 'SUPERVISOR')
 
 const tabs = [
   { key: 'plugins', label: '内置插件', icon: 'Operation', title: '内置插件', subtitle: '查看内置部署的插件列表' },
-  { key: 'extensions', label: '技能与 MCP', icon: 'Connection', title: '技能与 MCP', subtitle: '查看当前账号已加载的斜杠技能与 MCP 扩展' },
+  { key: 'extensions', label: '技能与 MCP（工具协议）', icon: 'Connection', title: '技能与 MCP（工具协议）', subtitle: '查看当前账号已加载的斜杠技能与 MCP（模型上下文协议）扩展' },
   { key: 'models', label: '模型', icon: 'Cpu', title: '模型', subtitle: '查看当前账号可用对话模型与额度入口' },
-  { key: 'presets', label: 'Agent 预设', icon: 'ChatDotRound', title: 'Agent 预设', subtitle: '查看当前角色的主助手与专业子智能体组合' }
+  { key: 'presets', label: 'Agent（智能体）预设', icon: 'ChatDotRound', title: 'Agent（智能体）预设', subtitle: '查看当前角色的主助手与专业子智能体组合' }
 ]
 
 const activeTab = ref('plugins')

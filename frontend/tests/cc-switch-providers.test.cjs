@@ -10,6 +10,7 @@ test('ccSwitchProviders normalizes providers, groups summaries, and filters clea
   const {
     normalizeProviderKey,
     providerKeyFromModelId,
+    protocolLabel,
     stripProviderPrefix,
     summarizeProviders,
     filterModelsByProviderAndQuery,
@@ -21,6 +22,9 @@ test('ccSwitchProviders normalizes providers, groups summaries, and filters clea
   assert.equal(providerKeyFromModelId('openai-official:gpt-5.4'), 'openai')
   assert.equal(providerKeyFromModelId('gemini:gemini-2.5-flash'), 'gemini')
   assert.equal(stripProviderPrefix('deepseek:deepseek-chat'), 'deepseek-chat')
+  assert.equal(protocolLabel('CHAT_COMPLETIONS'), 'CHAT_COMPLETIONS（对话补全接口）')
+  assert.equal(protocolLabel('RESPONSES'), 'RESPONSES（响应接口）')
+  assert.equal(protocolLabel('GENERATE_CONTENT'), 'GENERATE_CONTENT（内容生成接口）')
 
   const models = [
     { id: 'dashscope:qwen3.5-plus', enabled: true, healthState: 'CLOSED' },

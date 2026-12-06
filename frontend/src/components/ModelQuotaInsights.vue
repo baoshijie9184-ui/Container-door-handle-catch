@@ -15,13 +15,13 @@
       <div class="kpi-strip cc-kpi-strip" aria-label="用量核心指标">
         <button type="button" class="kpi-card cc-kpi-btn" :class="{ active: chartMetric === 'tokens' }" @click="chartMetric = 'tokens'">
           <span class="kpi-label">{{ team ? '团队' : '我的' }}已结算用量</span>
-          <strong class="kpi-value" data-stat="tokens">{{ numberText(report.tokens) }} <small>token</small></strong>
+          <strong class="kpi-value" data-stat="tokens">{{ numberText(report.tokens) }} <small>Token（词元）</small></strong>
           <span class="kpi-sub">{{ dayLabel(report.daily[0].day) }} 至 {{ dayLabel(report.daily.at(-1).day) }}</span>
         </button>
         <button type="button" class="kpi-card cc-kpi-btn" :class="{ active: chartMetric === 'calls' }" @click="chartMetric = 'calls'">
           <span class="kpi-label">总请求数</span>
           <strong class="kpi-value">{{ numberText(report.calls) }} <small>次</small></strong>
-          <span class="kpi-sub">{{ report.calls ? '均耗 ' + numberText(avgTokensPerCall) + ' token / 次' : '暂无已结算调用' }}</span>
+          <span class="kpi-sub">{{ report.calls ? '均耗 ' + numberText(avgTokensPerCall) + ' Token（词元）/ 次' : '暂无已结算调用' }}</span>
         </button>
         <article class="kpi-card">
           <span class="kpi-label">输入 / 输出占比</span>
@@ -43,8 +43,8 @@
         <div class="trend-section">
           <header class="chart-header">
             <div>
-              <h2>{{ chartMetric === 'calls' ? '请求数 · 按日' : 'Tokens · 按日' }}</h2>
-              <p class="period-stats">{{ chartMetric === 'calls' ? '每日已结算请求次数柱状趋势' : '输入 / 输出 token 堆叠柱与每日调用次数' }}</p>
+              <h2>{{ chartMetric === 'calls' ? '请求数 · 按日' : 'Tokens（词元用量）· 按日' }}</h2>
+              <p class="period-stats">{{ chartMetric === 'calls' ? '每日已结算请求次数柱状趋势' : '输入 / 输出 Token（词元）堆叠柱与每日调用次数' }}</p>
             </div>
           </header>
           <EChartBox v-if="report.calls" :option="trendChartOption" height="248px" aria-label="每日输入输出 token 与调用次数趋势图" />
