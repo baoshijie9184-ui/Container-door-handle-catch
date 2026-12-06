@@ -34,8 +34,8 @@
         </article>
         <article class="kpi-card">
           <span class="kpi-label">活跃调用模型</span>
-          <strong class="kpi-value">{{ numberText(report.ranking.length) }} <small>个</small></strong>
-          <span class="kpi-sub" :title="report.ranking[0]?.modelId || ''">{{ report.ranking.length ? '主力：' + displayName(report.ranking[0].modelId) : '暂无活跃模型' }}</span>
+          <strong class="kpi-value">{{ numberText(filteredRanking.length) }} <small>个</small></strong>
+          <span class="kpi-sub" :title="filteredRanking[0]?.modelId || ''">{{ filteredRanking.length ? '主力：' + displayName(filteredRanking[0].modelId) : '暂无活跃模型' }}</span>
         </article>
       </div>
 
@@ -58,19 +58,22 @@
               <p class="period-stats">按周期内已结算 token 合计排序</p>
             </div>
           </header>
-          <template v-if="report.ranking.length">
+          <template v-if="filteredRanking.length">
             <EChartBox :option="modelShareChartOption" height="200px" aria-label="各模型 token 占比环形图" />
             <ol class="ranking">
-              <li v-for="(row, idx) in report.ranking" :key="row.modelId">
+              <li v-for="(row, idx) in filteredRanking" :key="row.modelId">
                 <div class="rank-label">
                   <span class="rank-name" :title="row.modelId"><i class="dot" :style="{ background: palette[idx % palette.length] }" />{{ displayName(row.modelId) }}</span>
                   <span class="rank-nums"><strong>{{ numberText(row.tokens) }}</strong><small>{{ sharePct(row.tokens) }}%</small></span>
                 </div>
-                <div class="track" aria-hidden="true"><i :style="{ width: pct(row.tokens, report.tokens), background: palette[idx % palette.length] }" /></div>
+                <div class="track" aria-hidden="true"><i :style="{ width: pct(row.tokens, filteredRankingTokens), background: palette[idx % palette.length] }" /></div>
               </li>
             </ol>
           </template>
-          <p v-else class="empty-copy">暂无可比较的模型用量。</p>
+          <p v-else class="empty-copy">
+            {{ provider !== 'all' ? '当前所选厂家在此周期内暂无已结算模型用量。' : '暂无可比较的模型用量。' }}
+            <el-button v-if="provider !== 'all' && report.ranking.length" link type="primary" @click="$emit('reset-provider')">查看全部厂家</el-button>
+          </p>
         </div>
       </div>
       <ChartDataDetails v-if="report.calls" title="查看每日明细" :count-label="days + ' 天'" :scope="(team ? '团队' : '本人') + ' · 按北京时间结算日统计'" :rows="report.daily" :columns="columns" loaded />
@@ -81,14 +84,14 @@
         <div class="trend-section">
           <header class="metric-title"><h2>{{ team ? '团队成员限额' : '我的模型限额' }}</h2><small>token</small></header>
           <EChartBox v-if="limitedAllocations.length" :option="allocationChartOption" :height="Math.min(280, Math.max(150, limitedAllocations.length * 42 + 44)) + 'px'" aria-label="成员与模型限额占用分布图" />
-          <ul v-if="report.allocations.length" class="allocation-list">
-            <li v-for="a in report.allocations" :key="JSON.stringify([a.account,a.modelId])">
+          <ul v-if="filteredAllocations.length" class="allocation-list">
+            <li v-for="a in filteredAllocations" :key="JSON.stringify([a.account,a.modelId])">
               <div class="rank-label"><span>{{ team ? a.account + ' · ' : '' }}{{ displayName(a.modelId) }}</span><strong>{{ a.limit === null ? '未设上限' : numberText(a.limit) }}</strong></div>
               <div v-if="a.limit > 0" class="track" aria-hidden="true"><i :style="{width: pct(a.spent, a.limit)}"></i><i class="reserve-key" :style="{width: pct(a.reserved, a.limit)}"></i></div>
               <small>已用 {{ numberText(a.spent) }} · 预留 {{ numberText(a.reserved) }}<template v-if="a.limit !== null"> · 账面可用 {{ numberText(a.limit - a.spent - a.reserved) }}</template></small>
             </li>
           </ul>
-          <p v-else class="allocation-empty"><AppIcon name="Tickets" :size="22" /><span><strong>尚未登记个人限额</strong><small>模型调用仍按现有权限和企业额度执行。</small></span></p>
+          <p v-else class="allocation-empty"><AppIcon name="Tickets" :size="22" /><span><strong>{{ provider !== 'all' ? '当前厂家尚未登记个人限额' : '尚未登记个人限额' }}</strong><small>模型调用仍按现有权限和企业额度执行。</small></span></p>
           <div v-if="pending.count" class="pending-total">
             <div><span>待审批追加量</span><strong>{{ numberText(pending.tokens) }} <small>token</small></strong></div>
             <button type="button" @click="$emit('pending')">查看 {{ numberText(pending.count) }} 笔待审批申请 <AppIcon name="ArrowRight" :size="14" /></button>
@@ -96,9 +99,9 @@
         </div>
         <div class="rank-section">
           <header class="metric-title"><h2>{{ team ? '团队额度追加申请' : '我的额度追加申请' }}</h2><small>累计 token</small></header>
-          <EChartBox v-if="report.requests.length" :option="requestsChartOption" :height="Math.min(280, Math.max(150, report.requests.length * 44 + 44)) + 'px'" aria-label="额度追加申请对比图" />
-          <div v-if="report.requests.length" class="request-models" :style="requestScale">
-            <div v-for="row in report.requests" :key="row.modelId">
+          <EChartBox v-if="filteredRequests.length" :option="requestsChartOption" :height="Math.min(280, Math.max(150, filteredRequests.length * 44 + 44)) + 'px'" aria-label="额度追加申请对比图" />
+          <div v-if="filteredRequests.length" class="request-models" :style="requestScale">
+            <div v-for="row in filteredRequests" :key="row.modelId">
               <h3 :title="row.modelId">{{ displayName(row.modelId) }}</h3>
               <div v-for="kind in requestKinds" :key="kind.key" class="request-row">
                 <span>{{ kind.label }}</span><div class="track" aria-hidden="true"><i :class="kind.key" :style="{width: pct(row[kind.key+'Tokens'], requestMax)}"></i></div>
@@ -119,12 +122,13 @@ import { captureAccountRequest } from '../api/request'
 import { useAccountOperationScope } from '../composables/useAccountOperationScope'
 import { operationData, operationError } from '../utils/qualityOperations'
 import { modelName, numberText, readModelInsights } from '../utils/modelQuotaInsights'
+import { providerKeyFromModelId } from '../utils/ccSwitchProviders'
 import ChartDataDetails from './ChartDataDetails.vue'
 import EChartBox from './EChartBox.vue'
 import AppIcon from './AppIcon.vue'
 
-defineEmits(['pending'])
-const props = defineProps({ scope: { type: String, required: true } })
+defineEmits(['pending', 'reset-provider'])
+const props = defineProps({ scope: { type: String, required: true }, provider: { type: String, default: 'all' } })
 const team = computed(() => props.scope === 'team')
 const views = computed(() => [{ id: 'usage', label: '调用用量' }, { id: 'allocation', label: team.value ? '额度分配' : '我的额度' }])
 const view = ref('usage'), days = ref(7), chartMetric = ref('tokens'), report = ref(null), error = ref('')
@@ -144,20 +148,26 @@ async function load() {
 defineExpose({ load })
 watch(days, load)
 
+const matchesProvider = modelId => props.provider === 'all' || providerKeyFromModelId(modelId) === props.provider
+const filteredRanking = computed(() => (report.value?.ranking || []).filter(r => matchesProvider(r.modelId)))
+const filteredRankingTokens = computed(() => filteredRanking.value.reduce((s, r) => s + r.tokens, 0))
+const filteredAllocations = computed(() => (report.value?.allocations || []).filter(a => matchesProvider(a.modelId)))
+const filteredRequests = computed(() => (report.value?.requests || []).filter(r => matchesProvider(r.modelId)))
+
 const pct = (value, max) => (max > 0 ? Math.min(100, 100 * value / max) : 0) + '%'
 const totalInput = computed(() => report.value ? report.value.daily.reduce((s, d) => s + d.inputTokens, 0) : 0)
 const totalOutput = computed(() => report.value ? report.value.daily.reduce((s, d) => s + d.outputTokens, 0) : 0)
 const inputRatio = computed(() => report.value?.tokens ? Math.round((totalInput.value * 100) / report.value.tokens) : 0)
 const outputRatio = computed(() => report.value?.tokens ? 100 - inputRatio.value : 0)
 const avgTokensPerCall = computed(() => report.value?.calls ? Math.round(report.value.tokens / report.value.calls) : 0)
-const sharePct = tokens => (report.value?.tokens ? ((tokens * 100) / report.value.tokens).toFixed(1) : '0.0')
+const sharePct = tokens => (filteredRankingTokens.value ? ((tokens * 100) / filteredRankingTokens.value).toFixed(1) : '0.0')
 
-const requestMax = computed(() => report.value.requests.reduce((max, r) => Math.max(max, r.pendingTokens, r.approvedTokens), 0))
-const pending = computed(() => report.value.requests.reduce((sum, r) => ({
+const requestMax = computed(() => filteredRequests.value.reduce((max, r) => Math.max(max, r.pendingTokens, r.approvedTokens), 0))
+const pending = computed(() => filteredRequests.value.reduce((sum, r) => ({
   count: sum.count + r.pendingCount, tokens: sum.tokens + r.pendingTokens
 }), { count: 0, tokens: 0 }))
 const requestScale = computed(() => {
-  const maxCount = report.value.requests.reduce((max, r) => Math.max(max, r.pendingCount, r.approvedCount), 0)
+  const maxCount = filteredRequests.value.reduce((max, r) => Math.max(max, r.pendingCount, r.approvedCount), 0)
   return { '--amount-width': numberText(requestMax.value).length + 'ch', '--count-width': 'calc(' + String(maxCount).length + 'ch + 1.5em)' }
 })
 const shortDate = date => date.slice(5).replace('-', '/')
@@ -241,9 +251,10 @@ const trendChartOption = computed(() => {
       left: 0,
       itemWidth: 10,
       itemHeight: 10,
+      itemGap: 14,
       textStyle: { color: '#71717a', fontSize: 12 },
     },
-    grid: { top: 44, left: 48, right: 44, bottom: 26 },
+    grid: { top: 48, left: 52, right: 44, bottom: 26 },
     xAxis: {
       type: 'category',
       data: daily.map(d => shortDate(d.day)),
@@ -255,7 +266,8 @@ const trendChartOption = computed(() => {
       {
         type: 'value',
         name: 'token',
-        nameTextStyle: { color: '#a1a1aa', fontSize: 11, padding: [0, 20, 0, 0] },
+        nameGap: 10,
+        nameTextStyle: { color: '#a1a1aa', fontSize: 11, align: 'right', padding: [0, 4, 0, 0] },
         splitLine: { lineStyle: { color: '#f3f4f6' } },
         axisLabel: { color: '#71717a', fontSize: 11, formatter: axisCompact },
       },
@@ -301,7 +313,7 @@ const trendChartOption = computed(() => {
 })
 
 const modelShareChartOption = computed(() => {
-  if (!report.value?.ranking.length) return {}
+  if (!filteredRanking.value.length) return {}
   return {
     color: palette,
     tooltip: {
@@ -312,7 +324,7 @@ const modelShareChartOption = computed(() => {
       formatter: p => `<b>${p.name}</b><br/>用量：${numberText(p.value)} token (${p.percent}%)`,
     },
     title: {
-      text: axisCompact(report.value.tokens),
+      text: axisCompact(filteredRankingTokens.value),
       subtext: '总 token',
       left: 'center',
       top: '38%',
@@ -328,13 +340,13 @@ const modelShareChartOption = computed(() => {
         avoidLabelOverlap: true,
         itemStyle: { borderRadius: 4, borderColor: '#ffffff', borderWidth: 2 },
         label: { show: false },
-        data: report.value.ranking.map(r => ({ name: displayName(r.modelId), value: r.tokens })),
+        data: filteredRanking.value.map(r => ({ name: displayName(r.modelId), value: r.tokens })),
       },
     ],
   }
 })
 
-const limitedAllocations = computed(() => (report.value?.allocations || []).filter(a => a.limit !== null && a.limit > 0).slice(0, 8))
+const limitedAllocations = computed(() => filteredAllocations.value.filter(a => a.limit !== null && a.limit > 0).slice(0, 8))
 
 const allocationChartOption = computed(() => {
   const rows = limitedAllocations.value
@@ -361,7 +373,7 @@ const allocationChartOption = computed(() => {
 })
 
 const requestsChartOption = computed(() => {
-  const rows = report.value?.requests || []
+  const rows = filteredRequests.value
   if (!rows.length) return {}
   return {
     tooltip: {

@@ -30,7 +30,7 @@
 /* ---------- Split Hub Container (Left Rail + Right Workspace) ---------- */
 .cc-hub-shell {
   display: grid;
-  grid-template-columns: 252px minmax(0, 1fr);
+  grid-template-columns: 276px minmax(0, 1fr);
   min-height: calc(100vh - 116px);
   background: var(--cc-canvas-bg);
   border: 1px solid var(--cc-border);

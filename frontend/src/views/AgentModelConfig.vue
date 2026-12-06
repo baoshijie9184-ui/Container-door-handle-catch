@@ -1,5 +1,5 @@
 <template>
-  <main class="model-config-page cc-surface" aria-labelledby="model-config-title">
+  <section class="model-config-page cc-surface" aria-labelledby="model-config-title">
     <el-alert v-if="error && available" :title="error" type="error" :closable="false" role="alert" class="cc-top-alert" />
     <el-alert v-if="modelChanged" title="模型配置已有新记录，当前编辑内容已保留" type="warning" :closable="false" class="cc-top-alert">
       <el-button text @click="refreshModelLatest">核对最新状态</el-button>
@@ -642,7 +642,7 @@
       empty-description="请核对当前账号授权及服务状态，读取成功后再操作供应商与模型配置。"
       @retry="refresh"
     />
-  </main>
+  </section>
 </template>
 
 <script setup>

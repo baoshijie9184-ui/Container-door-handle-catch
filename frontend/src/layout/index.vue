@@ -220,7 +220,7 @@ const navGroups = [
     items: [
       { path: '/inspection/applications', label: '检测申请审批', desc: '审批与查看员工提交的检测申请', supervisorOnly: true },
       { path: '/quality/reports', label: '检测报告审批', desc: '审批员工提交的检测报告', supervisorOnly: true },
-      { path: '/agent/model-quotas', label: 'LLM额度审批', desc: '审批员工提交的 LLM 额度申请与查看用量', supervisorOnly: true },
+      { path: '/agent/model-quotas', label: '用量统计', desc: '按供应商与模型查看用量、预算与额度审批', supervisorOnly: true },
       { path: '/profile-approvals', label: '个人资料审批', desc: '审批员工个人信息修改申请', supervisorOnly: true }
     ]
   },

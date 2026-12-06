@@ -16,10 +16,15 @@
     <el-alert v-if="error" :title="error" type="error" :closable="false"/>
     <p v-if="loading && !view" role="status">正在读取额度…</p>
     <template v-if="view">
-      <nav v-if="bailianGroups.length || sharedGroups.length" class="budget-jumps" aria-label="定位厂家额度">
-        <button v-if="bailianGroups.length" type="button" @click="focusPool('bailian-budget-title')">阿里云百炼 <small>token</small><AppIcon name="ArrowDown" :size="13" /></button>
-        <button v-for="group in sharedGroups" :key="group.key" type="button" @click="focusPool('budget-' + group.key)">{{ group.name }} <small>{{ group.unit }}</small><AppIcon name="ArrowDown" :size="13" /></button>
+      <nav v-if="bailianGroups.length || sharedGroups.length" class="budget-jumps" role="group" aria-label="按厂家筛选额度">
+        <button type="button" :class="{ active: selectedVendor === 'all' }" :aria-pressed="selectedVendor === 'all'" @click="selectVendor('all')">全部厂家</button>
+        <button v-if="bailianGroups.length" type="button" :class="{ active: selectedVendor === 'dashscope' }" :aria-pressed="selectedVendor === 'dashscope'" @click="selectVendor('dashscope')">阿里云百炼 <small>token</small></button>
+        <button v-for="group in sharedGroups" :key="group.key" type="button" :class="{ active: selectedVendor === group.vendor }" :aria-pressed="selectedVendor === group.vendor" @click="selectVendor(group.vendor)">{{ group.name }} <small>{{ group.unit }}</small></button>
       </nav>
+      <div v-if="selectedVendor !== 'all' && !visibleBailianGroups.length && !visibleSharedGroups.length" class="budget-empty" role="status">
+        <span>当前厂家暂无已登记的预算池或模型限额。</span>
+        <el-button link type="primary" @click="selectVendor('all')">查看全部厂家</el-button>
+      </div>
       <div v-if="bailianChartItems.length || sharedChartItems.length" class="budget-charts" aria-label="预算使用率可视化总览">
         <section v-if="bailianChartItems.length" class="budget-chart-card">
           <header class="budget-chart-head">
@@ -36,10 +41,10 @@
           <EChartBox :option="sharedChartOption" :height="Math.min(260, Math.max(150, sharedChartItems.length * 46 + 36)) + 'px'" aria-label="共享池厂家预算使用率横向柱状图" />
         </section>
       </div>
-      <BailianBudgetTable v-if="bailianGroups.length" :groups="bailianGroups" :supervisor="supervisor"
+      <BailianBudgetTable v-if="visibleBailianGroups.length" :groups="visibleBailianGroups" :supervisor="supervisor"
                           :employee="employee" @configure="edit" />
-      <div class="budget-pools">
-        <section v-for="group in sharedGroups" :key="group.key" class="pool-card">
+      <div v-if="visibleSharedGroups.length" class="budget-pools">
+        <section v-for="group in visibleSharedGroups" :key="group.key" class="pool-card">
           <header class="pool-heading">
             <span class="currency-mark" aria-hidden="true">{{ group.unit==='USD' ? '$' : '¥' }}</span>
             <div><h3 :id="'budget-' + group.key" tabindex="-1">{{ group.name }}</h3><small>{{ group.label }} · {{ group.unit }}</small></div>
@@ -72,9 +77,12 @@
         </section>
       </div>
       <div class="budget-heading ledger-heading"><h3><AppIcon name="Tickets" :size="17" />调用流水</h3><el-switch v-model="pendingOnly" active-text="只看待核对" @change="load()"/></div>
-      <p v-if="!view.usage.length" class="operation-muted">当前账号还没有按厂家计量的调用。</p>
+      <p v-if="!visibleUsage.length" class="operation-muted">
+        {{ selectedVendor === 'all' ? '当前账号还没有按厂家计量的调用。' : '当前所选厂家暂无调用流水。' }}
+        <el-button v-if="selectedVendor !== 'all' && view.usage.length" link type="primary" @click="selectVendor('all')">查看全部厂家</el-button>
+      </p>
       <div v-else class="ledger-wrap"><table><thead><tr><th>时间</th><th>模型</th><th>输入 / 输出 token</th><th>本次消耗</th><th>状态</th><th v-if="supervisor">核对</th></tr></thead>
-        <tbody><tr v-for="row in view.usage" :key="row.attempt"><td>{{ utcDisplay(row.time) }}</td><td>{{ row.model }}</td>
+        <tbody><tr v-for="row in visibleUsage" :key="row.attempt"><td>{{ utcDisplay(row.time) }}</td><td>{{ row.model }}</td>
           <td>{{ row.inputTokens ?? '—' }} / {{ row.outputTokens ?? '—' }}</td><td>{{ row.cost ?? '—' }} {{ row.unit }}<small v-if="row.basis"> · {{ basisLabels[row.basis] }}</small></td><td>{{ statusLabels[row.status] || '待核对' }}</td><td v-if="supervisor"><el-button v-if="row.status==='NEEDS_REVIEW'" size="small" @click="openReview(row)">核对账单</el-button></td></tr></tbody></table></div>
       <el-button v-if="more" :loading="loading" @click="older">更早的调用</el-button>
     </template>
@@ -116,9 +124,16 @@ import LlmQuotaBar from './LlmQuotaBar.vue'
 import { captureAccountRequest } from '../api/request'
 import { useAccountOperationScope } from '../composables/useAccountOperationScope'
 import { operationData,operationError,utcDisplay } from '../utils/qualityOperations'
+import { providerKeyFromModelId } from '../utils/ccSwitchProviders'
 import { createUiRequestId } from '../utils/requestIdentity'
-const props=defineProps({supervisor:Boolean,selfId:[Number,String],models:{type:Array,default:()=>[]}})
-const emit=defineEmits(['active'])
+const props=defineProps({supervisor:Boolean,selfId:[Number,String],models:{type:Array,default:()=>[]},provider:{type:String,default:undefined}})
+const emit=defineEmits(['active','update:provider'])
+const localVendor=ref('all')
+const selectedVendor=computed(()=>props.provider ?? localVendor.value)
+function selectVendor(vendor){
+  localVendor.value=vendor
+  emit('update:provider',vendor)
+}
 const api=captureAccountRequest(), base='/api/agent/provider-budgets'
 const visible=ref(false),view=ref(null),error=ref(''),loading=ref(false)
 const employees=ref([]),employee=ref(null),selectedName=ref(''),dialog=ref(false),target=ref(null)
@@ -155,6 +170,13 @@ const groups=computed(()=>{
 })
 const sharedGroups=computed(()=>groups.value.filter(group=>group.vendor!=='dashscope'))
 const bailianGroups=computed(()=>groups.value.filter(group=>group.vendor==='dashscope'))
+const visibleSharedGroups=computed(()=>selectedVendor.value==='all'?sharedGroups.value:sharedGroups.value.filter(group=>group.vendor===selectedVendor.value))
+const visibleBailianGroups=computed(()=>selectedVendor.value==='all'||selectedVendor.value==='dashscope'?bailianGroups.value:[])
+const visibleUsage=computed(()=>{
+  const rows=view.value?.usage||[]
+  if(selectedVendor.value==='all')return rows
+  return rows.filter(row=>providerKeyFromModelId(row.model)===selectedVendor.value)
+})
 const cnNum=new Intl.NumberFormat('zh-CN',{maximumFractionDigits:4})
 function utilizationItem(group){
   const acc=props.supervisor?group.pool:group.member
@@ -166,8 +188,8 @@ function utilizationItem(group){
   const usedPct=Math.max(0,Math.min(100,Number(((spent+reserved)*100/limit).toFixed(1))))
   return {name:group.vendor==='dashscope'?group.label:group.name,unit:group.unit,limit,spent,reserved,available,usedPct}
 }
-const bailianChartItems=computed(()=>bailianGroups.value.map(utilizationItem).filter(Boolean).sort((a,b)=>b.usedPct-a.usedPct||b.spent-a.spent).slice(0,8))
-const sharedChartItems=computed(()=>sharedGroups.value.map(utilizationItem).filter(Boolean).sort((a,b)=>b.usedPct-a.usedPct))
+const bailianChartItems=computed(()=>visibleBailianGroups.value.map(utilizationItem).filter(Boolean).sort((a,b)=>b.usedPct-a.usedPct||b.spent-a.spent).slice(0,8))
+const sharedChartItems=computed(()=>visibleSharedGroups.value.map(utilizationItem).filter(Boolean).sort((a,b)=>b.usedPct-a.usedPct))
 function makeBudgetChartOption(items){
   return {
     tooltip:{
@@ -294,10 +316,13 @@ onBeforeUnmount(()=>{window.removeEventListener('focus',onFocus);window.clearInt
 .employee-picker { color:var(--app-text-secondary); font-size:13px; }
 .employee-picker .el-select { width:170px; }
 .budget-jumps { display:flex; flex-wrap:wrap; gap:8px; }
-.budget-jumps button { display:inline-flex; align-items:center; gap:7px; min-height:36px; padding:6px 12px; background:white; border:1px solid var(--app-border-strong); border-radius:8px; color:var(--app-text); font:inherit; font-size:13px; cursor:pointer; }
+.budget-jumps button { display:inline-flex; align-items:center; gap:7px; min-height:36px; padding:6px 12px; background:white; border:1px solid var(--app-border-strong); border-radius:8px; color:var(--app-text); font:inherit; font-size:13px; cursor:pointer; transition:background-color 140ms ease, border-color 140ms ease, color 140ms ease; }
 .budget-jumps button:hover { background:var(--app-primary-light); border-color:var(--app-border-focus); }
+.budget-jumps button.active { background:var(--app-primary-soft); border-color:var(--app-primary); color:var(--app-primary-deep); font-weight:600; }
+.budget-jumps button.active small { color:var(--app-primary-deep); }
 .budget-jumps small { color:var(--app-text-secondary); font-size:12px; }
 .budget-jumps .el-icon { color:var(--app-primary); }
+.budget-empty { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; padding:14px 16px; border:1px dashed var(--app-border-strong); border-radius:10px; background:var(--app-surface-muted); color:var(--app-text-secondary); font-size:13px; }
 .budget-charts { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr)); gap:14px; }
 .budget-chart-card { min-width:0; padding:16px 18px; border:1px solid var(--app-border); border-radius:12px; background:var(--app-surface-muted); display:grid; gap:10px; }
 .budget-chart-head { display:flex; align-items:baseline; justify-content:space-between; flex-wrap:wrap; gap:6px 12px; }

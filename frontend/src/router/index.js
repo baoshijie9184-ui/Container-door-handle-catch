@@ -158,6 +158,10 @@ const routes = [
         meta: { title: '个人资料审批', requiresAuth: true, supervisorOnly: true, icon: 'User' }
       },
       {
+        path: 'personnel',
+        redirect: '/employees'
+      },
+      {
         path: 'employees',
         name: 'employees',
         component: () => import('../views/employee/EmployeeList.vue'),

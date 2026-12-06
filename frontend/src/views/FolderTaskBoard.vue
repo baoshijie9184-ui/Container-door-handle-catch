@@ -85,7 +85,7 @@
           </template>
         </div>
         <el-table v-else class="board-table" :data="rows" row-key="taskId">
-          <el-table-column label="图片文件夹" min-width="195"><template #default="{row}">
+          <el-table-column label="图片文件夹" min-width="165"><template #default="{row}">
             <strong class="folder-name" :title="recordFolderLabel(row)">{{ recordFolderLabel(row) }}</strong>
             <div class="folder-metadata">
               <span v-if="uploadsOnly">{{ row.totalImages ?? '—' }} 张图片</span>
@@ -94,14 +94,14 @@
               <TaskNumber v-else-if="!row.taskNumber" :task-id="row.taskId" />
             </div>
           </template></el-table-column>
-          <el-table-column v-if="uploadsOnly" label="上传人" min-width="150"><template #default="{row}">
+          <el-table-column v-if="uploadsOnly" label="上传人" min-width="120"><template #default="{row}">
             <div><span class="person-label">工号：</span>{{ row.creator || '未关联' }}</div>
             <div><span class="person-label">姓名：</span>{{ row.creatorName || '—' }}</div>
           </template></el-table-column>
-          <el-table-column v-if="uploadsOnly" label="登记时间" min-width="155"><template #default="{row}">
+          <el-table-column v-if="uploadsOnly" label="登记时间" min-width="145"><template #default="{row}">
             {{ row.registeredAt || '—' }}
           </template></el-table-column>
-          <el-table-column v-if="uploadsOnly" label="当前状态" min-width="240"><template #default="{row}">
+          <el-table-column v-if="uploadsOnly" label="当前状态" min-width="195"><template #default="{row}">
             <strong :class="{ 'batch-available': row.usable === true }">{{ availabilityLabel(row) }}</strong>
             <small v-if="initialDetectorLabel(row)" class="batch-detector">{{ initialDetectorLabel(row) }}</small>
             <el-tooltip v-if="row.uploadApprovalStatus === 'REJECTED' && row.uploadApprovalReason" :content="row.uploadApprovalReason">
@@ -114,7 +114,7 @@
           <el-table-column v-if="!uploadsOnly && taskList!=='detection' && inboxKind!=='detection'" label="复检" min-width="145"><template #default="{row}">
             <TaskBoardStage :row="row" verification />
           </template></el-table-column>
-          <el-table-column label="操作" width="320"><template #default="{row}">
+          <el-table-column label="操作" min-width="225"><template #default="{row}">
             <TaskBoardActions v-bind="rowActions(row)" @start="start" @assign="openAssign" @dispatch="openNew" @recheck="startRecheck" @approval="openUploadApproval" />
           </template></el-table-column>
         </el-table>

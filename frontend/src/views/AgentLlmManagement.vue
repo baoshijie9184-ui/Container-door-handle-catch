@@ -38,14 +38,15 @@
           <span v-if="pendingApplicationCount > 0" class="cc-tab-badge">{{ pendingApplicationCount }}</span>
         </button>
       </div>
-      <div v-if="(!supervisor || !nativeBudgets) && (activeSection === 'all' || activeSection === 'budgets')" class="cc-provider-pills" role="group" aria-label="按供应商筛选模型">
-        <button type="button" class="cc-pill-btn" :class="{ active: providerFilter === 'all' }" @click="providerFilter = 'all'">全部</button>
+      <div v-if="activeSection !== 'applications'" class="cc-provider-pills" role="group" aria-label="按供应商筛选模型">
+        <button type="button" class="cc-pill-btn" :class="{ active: providerFilter === 'all' }" :aria-pressed="providerFilter === 'all'" @click="providerFilter = 'all'">全部</button>
         <button
           v-for="p in ccProviders"
           :key="p.key"
           type="button"
           class="cc-pill-btn"
           :class="{ active: providerFilter === p.key }"
+          :aria-pressed="providerFilter === p.key"
           @click="providerFilter = p.key"
         >
           <span class="cc-provider-badge" :style="{ color: p.color, background: p.bg, borderColor: p.border }">{{ p.code }}</span>
@@ -55,15 +56,15 @@
     </div>
 
     <div v-show="activeSection === 'all' || activeSection === 'usage'">
-      <ModelQuotaInsights ref="insights" :scope="listScope" @pending="showPending" />
+      <ModelQuotaInsights ref="insights" :scope="listScope" :provider="providerFilter" @pending="showPending" @reset-provider="providerFilter = 'all'" />
     </div>
 
-    <section v-if="sharedModels.length && (activeSection === 'all' || activeSection === 'budgets')" class="operation-panel llm-shared cc-card-surface" aria-labelledby="gemini-shared-title">
+    <section v-if="visibleSharedModels.length && (activeSection === 'all' || activeSection === 'budgets')" class="operation-panel llm-shared cc-card-surface" aria-labelledby="gemini-shared-title">
       <header><h2 id="gemini-shared-title">Gemini（谷歌）免费模型</h2><p>全员可用 · Google（谷歌）按项目限流</p></header>
-      <ul><li v-for="model in sharedModels" :key="model.modelId">{{ model.model }}</li></ul>
+      <ul><li v-for="model in visibleSharedModels" :key="model.modelId">{{ model.model }}</li></ul>
     </section>
     <div v-show="activeSection === 'all' || activeSection === 'budgets'">
-      <ProviderBudgetPanel :models="models" :supervisor="supervisor" :self-id="user.userId" @active="nativeBudgets = $event" />
+      <ProviderBudgetPanel v-model:provider="providerFilter" :models="models" :supervisor="supervisor" :self-id="user.userId" @active="nativeBudgets = $event" />
     </div>
     <el-alert v-if="supervisor && nativeBudgets && modelsError" :title="modelsError" type="error" :closable="false"><el-button text @click="loadModels">重新读取模型目录</el-button></el-alert>
     <el-alert v-if="quotaChanged" title="额度或申请资料可能已更新 当前未提交内容已保留" type="warning" :closable="false"><el-button text @click="refreshQuotaLatest">核对最新记录</el-button></el-alert>
@@ -221,6 +222,7 @@ const scope = useAccountOperationScope(() => {
 })
 const modelRead = scope.channel(), listReads = { mine: scope.channel(), team: scope.channel() }
 const sharedModels = computed(() => models.value.filter(row => row.sharedFreeTier === true && row.configured === true))
+const visibleSharedModels = computed(() => providerFilter.value === 'all' || providerFilter.value === 'gemini' ? sharedModels.value : [])
 const quotaModels = computed(() => models.value.filter(row => row.sharedFreeTier !== true || row.configured !== true))
 const visibleModels = computed(() => {
   const baseRows = showUnconfigured.value ? quotaModels.value : quotaModels.value.filter(row => row.configured === true)
