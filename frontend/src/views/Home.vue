@@ -37,6 +37,10 @@
       <span v-if="refreshing">正在刷新…</span>
       <span v-else-if="lastUpdated">最近更新 {{ lastUpdated }}</span>
       <span v-else>等待更新</span>
+      <el-button v-if="isSupervisor" text size="small" :loading="refreshing" @click="refreshAll">
+        <el-icon><Refresh /></el-icon>
+        刷新
+      </el-button>
       <el-alert v-if="failedSections.length" type="warning" :closable="false"
         :title="`未更新：${failedSections.join('、')}。显示上次数据或“—”。`" />
     </div>
@@ -94,120 +98,6 @@
       <summary>统计口径</summary>
       <p>检测趋势、目标分类、城市和模型按企业汇总，设备与人员按全部登记资料统计。待办与检测记录按当前账号可见范围显示。已完成任务按正式检测结果去重，历史汇总沿用原台账记录。“—”表示数据缺失或无法计算。</p>
     </details>
-    <!-- ── 顶部 Hero + 运行态势（主管视图聚焦全局，员工视图聚焦个人待办） ── -->
-    <section v-if="isSupervisor" class="hero-grid" aria-label="任务与资源概览">
-      <div class="hero-left-stack">
-      <div class="hero-panel app-panel command-panel">
-        <h2 class="app-panel-title">任务与资源</h2>
-
-        <div class="hero-highlights">
-          <button class="highlight-card hl-primary" type="button" :title="isSupervisor ? '查看已完成检测任务' : '查看企业检测趋势'" @click="openDetectionTotal">
-            <span class="hl-header">
-              <span class="hl-icon hl-icon-blue">
-                <el-icon><DataAnalysis /></el-icon>
-              </span>
-              <span class="hl-trend">累计</span>
-            </span>
-            <strong class="hl-value">{{ formatNumber(companyDetections) }}</strong>
-            <span class="hl-label">企业累计检测任务</span>
-          </button>
-          <router-link class="highlight-card hl-success" title="打开设备列表核对登记状态" to="/devices">
-            <div class="hl-header">
-              <div class="hl-icon hl-icon-steel">
-                <el-icon><Monitor /></el-icon>
-              </div>
-              <span class="hl-trend">{{ formatNumber(deviceStatus.inUse) }} 使用中</span>
-            </div>
-            <strong class="hl-value">{{ inUseRate ?? '—' }}<small v-if="inUseRate !== null">%</small></strong>
-            <span class="hl-label">登记设备使用率</span>
-          </router-link>
-          <router-link class="highlight-card hl-neutral" title="打开人员列表核对在岗状态" to="/employees">
-            <div class="hl-header">
-              <div class="hl-icon hl-icon-blue">
-                <el-icon><User /></el-icon>
-              </div>
-              <span class="hl-trend">{{ formatNumber(employeeStatus.active) }} 在岗</span>
-            </div>
-            <strong class="hl-value">{{ employeeActiveRate ?? '—' }}<small v-if="employeeActiveRate !== null">%</small></strong>
-            <span class="hl-label">人员在岗率</span>
-          </router-link>
-        </div>
-      </div>
-
-      <div class="workflow-summaries in-hero-stack">
-        <section class="workflow-summary app-panel">
-          <h3>{{ workUnitSummary?.scope === 'DEPARTMENT' ? '部门工作单元概览' : '我的工作单元概览' }}</h3>
-          <DashboardStageCounts v-if="workUnitSummary" :summary="workUnitSummary" type="work" />
-          <p v-else>工作单元数据尚未加载成功。</p>
-          <p v-if="workUnitSummary && failedSections.includes('工作单元')" role="status">刷新失败，显示上次统计。</p>
-        </section>
-        <section class="workflow-summary app-panel">
-          <h3>{{ duplicateSummary?.scope === 'DEPARTMENT' ? '部门重复图片复查' : '我的重复图片复查' }}</h3>
-          <p v-if="duplicateSummary?.activeCount === 0">暂无未完成的复查工单。</p>
-          <DashboardStageCounts v-else-if="duplicateSummary" :summary="duplicateSummary" type="duplicate" />
-          <p v-else>复查工单数据尚未加载成功。</p>
-          <p v-if="duplicateSummary && failedSections.includes('复查工单')" role="status">本次刷新失败，保留上次统计，请刷新核对。</p>
-        </section>
-      </div>
-      </div>
-
-      <div class="status-panel app-panel">
-        <div class="status-header">
-          <div>
-            <h3 class="app-panel-title">运行态势</h3>
-            <p class="app-panel-subtitle">按登记状态</p>
-          </div>
-          <el-button text size="small" :loading="refreshing" @click="refreshAll">
-            <el-icon><Refresh /></el-icon>
-            刷新
-          </el-button>
-        </div>
-
-        <div class="status-list">
-          <router-link class="status-item interactive" to="/devices">
-            <div class="si-indicator si-online">
-              <el-icon><Monitor /></el-icon>
-            </div>
-            <div class="si-body">
-              <div class="si-title">设备使用中 <em>{{ formatNumber(deviceStatus.inUse) }}</em> 台</div>
-              <div class="si-desc">
-                <span class="si-metric">离线 {{ formatNumber(deviceStatus.offline) }}</span>
-                <span class="si-sep">|</span>
-                <span class="si-metric">未使用 {{ formatNumber(deviceStatus.unused) }}</span>
-              </div>
-              <div v-if="inUseRate !== null" class="si-bar" aria-hidden="true"><div class="si-bar-fill" :style="{ width: inUseRate + '%' }"></div></div>
-            </div>
-            <el-icon class="si-arrow"><ArrowRight /></el-icon>
-          </router-link>
-          <router-link class="status-item interactive" to="/devices">
-            <div class="si-indicator si-maintain">
-              <el-icon><WarningFilled /></el-icon>
-            </div>
-            <div class="si-body">
-              <div class="si-title">维护关注 <em>{{ formatNumber(deviceStatus.maintenance) }}</em> 台</div>
-              <div class="si-desc">设备维护中，需安排检修</div>
-              <div v-if="maintenanceRate !== null" class="si-bar" aria-hidden="true"><div class="si-bar-fill si-bar-warn" :style="{ width: maintenanceRate + '%' }"></div></div>
-            </div>
-            <el-icon class="si-arrow"><ArrowRight /></el-icon>
-          </router-link>
-          <router-link class="status-item interactive" to="/employees">
-            <div class="si-indicator si-schedule">
-              <el-icon><UserFilled /></el-icon>
-            </div>
-            <div class="si-body">
-              <div class="si-title">人员状态 <em>{{ formatNumber(employeeStatus.active) }}</em> 人在岗</div>
-              <div class="si-desc">
-                <span class="si-metric">休假 {{ formatNumber(employeeStatus.vacation) }}</span>
-                <span class="si-sep">|</span>
-                <span class="si-metric">离职 {{ formatNumber(employeeStatus.resigned) }}</span>
-              </div>
-              <div v-if="employeeActiveRate !== null" class="si-bar" aria-hidden="true"><div class="si-bar-fill si-bar-blue" :style="{ width: employeeActiveRate + '%' }"></div></div>
-            </div>
-            <el-icon class="si-arrow"><ArrowRight /></el-icon>
-          </router-link>
-        </div>
-      </div>
-    </section>
 
     <div v-if="!isSupervisor" class="employee-progress">
       <section class="workflow-summary app-panel">
@@ -464,7 +354,6 @@
 </template>
 
 <script setup>
-import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import EmployeeWorkdesk from '@/components/EmployeeWorkdesk.vue'
 import { useAccountOperationScope } from '@/composables/useAccountOperationScope'
@@ -488,7 +377,7 @@ import WorkUnitApplicationDecision from '@/components/WorkUnitApplicationDecisio
 import * as echarts from 'echarts'
 import {
   User, Monitor,
-  DataAnalysis, Refresh, WarningFilled, UserFilled, ArrowRight
+  DataAnalysis, Refresh, ArrowRight
 } from '@element-plus/icons-vue'
 import { captureAccountRequest } from '../api/request'
 const request=captureAccountRequest()
@@ -547,12 +436,7 @@ function markSectionFailed(section) {
 const totalDetections = ref(null)
 const companyDetections = ref(null)
 const trendHeading = ref(null)
-const router = useRouter()
 const completedDetectionHistory = {path:'/inspection/history',query:{completedResults:'1'}}
-function openDetectionTotal() {
-  if(isSupervisor.value) router.push(completedDetectionHistory)
-  else trendHeading.value?.focus()
-}
 const companyScope = { scope: 'COMPANY' }
 const historicalSummary = ref(null)
 const isSupervisor = computed(() => userStore.isAuthenticated && ['SUPERVISOR', 'ADMIN'].includes(userStore.role))
@@ -618,10 +502,6 @@ const DETECTION_CATEGORY_LABELS = {
 }
 
 // ── 计算属性 ──
-
-const inUseRate = computed(() => ratio(deviceStatus.inUse, totalDevices.value))
-const employeeActiveRate = computed(() => ratio(employeeStatus.active, totalEmployees.value))
-const maintenanceRate = computed(() => ratio(deviceStatus.maintenance, totalDevices.value))
 
 const allocation = reactive({ assigned: null, collectionAssigned: null, maintenanceAssigned: null, unassigned: null })
 const deviceAllocationRows = computed(() => [
@@ -757,8 +637,8 @@ async function refreshAll() {
   try {
     const roleReads = isSupervisor.value
       ? [loadApplications(), fetchDeviceData(), fetchEmployeeData(), fetchModelStats()]
-      : [readInboxGroup('detection'), readInboxGroup('verification'), readEmployeeUsage()]
-    await Promise.all([...roleReads, fetchDashboardStats(), fetchWorkUnitSummary(), fetchDuplicateSummary()])
+      : [readInboxGroup('detection'), readInboxGroup('verification'), readEmployeeUsage(), fetchWorkUnitSummary(), fetchDuplicateSummary()]
+    await Promise.all([...roleReads, fetchDashboardStats()])
     if (!disposed && isSupervisor.value) await updateChartData()
     if (!disposed && !failedSections.value.length && !trendLoading.value && (isSupervisor.value ? charts.region : !inboxQueues.detection.error && !inboxQueues.verification.error)) lastUpdated.value = beijingDateTime()
   } finally {

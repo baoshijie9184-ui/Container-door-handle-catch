@@ -50,4 +50,6 @@ test('Home dashboard places device status, employee status, device allocation, a
   assert.match(source, /maintenanceAssigned/);
   assert.match(source, /label:\s*'主管'/);
   assert.match(source, /employeeStatus\.supervisor/);
+  assert.doesNotMatch(source, /class="hero-grid"/);
+  assert.doesNotMatch(source, /任务与资源概览/);
 });
