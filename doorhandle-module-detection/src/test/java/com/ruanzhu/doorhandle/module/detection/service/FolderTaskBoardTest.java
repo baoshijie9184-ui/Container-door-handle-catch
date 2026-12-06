@@ -157,4 +157,52 @@ class FolderTaskBoardTest {
         assertEquals("李四", items.get(1).get("verifierName"));
         assertEquals("DET-004", items.get(1).get("verifierEmployeeNumber"));
     }
+
+    @Test void awaitingDispatchUploadsHandleRowsWithoutAssigneeOrReviewer() {
+        var db = mock(NamedParameterJdbcTemplate.class);
+        var users = mock(BusinessUserDirectory.class);
+        var access = mock(DetectionTaskAccessPolicy.class);
+        var staff = mock(EmployeeAccountNumbers.class);
+        var personnel = mock(EmployeeNumberDirectory.class);
+        when(access.currentSqlScope("t.")).thenReturn(new DetectionTaskAccessPolicy.SqlScope("1=1", Map.of()));
+        when(users.authenticated()).thenReturn(new BusinessUserDirectory.Identity(1L, "SUP-001", true));
+        when(db.queryForObject(anyString(), any(SqlParameterSource.class), eq(Long.class))).thenReturn(1L);
+
+        var awaitingUpload = new HashMap<String, Object>();
+        awaitingUpload.put("taskId", "upload_ready_1");
+        awaitingUpload.put("uploadNumber", "SC-280");
+        awaitingUpload.put("canReadTask", 1);
+        awaitingUpload.put("prefix", "detection/SC-280/");
+        awaitingUpload.put("listPhase", "READY");
+        awaitingUpload.put("modelStatus", "UPLOADED");
+        awaitingUpload.put("reviewStatus", null);
+        awaitingUpload.put("recordedId", 1L);
+        awaitingUpload.put("recordedName", "SUP-001");
+        awaitingUpload.put("rawAssigneeId", null);
+        awaitingUpload.put("rawAssignee", null);
+        awaitingUpload.put("rawReviewerId", null);
+        awaitingUpload.put("rawReviewer", null);
+        awaitingUpload.put("usable", 1);
+
+        when(db.queryForList(anyString(), any(SqlParameterSource.class)))
+                .thenReturn(List.of(awaitingUpload))
+                .thenReturn(List.of())
+                .thenReturn(List.of());
+        when(staff.resolve(anySet(), anySet())).thenReturn(List.of(
+                new EmployeeAccountNumbers.BoundAccount(1L, "SUP-001", new EmployeeNumberDirectory.EmployeeLabel("SUP-001", "张主管"))
+        ));
+        when(personnel.findByNumbers(anySet())).thenReturn(List.of());
+
+        var board = new FolderTaskBoard(db, mock(OssPreviewStorage.class), mock(DetectionTaskServiceImpl.class),
+                access, users, staff, personnel, mock(AgentUserDirectory.class), mock(OssStorageService.class),
+                mock(DetectionUploadMetadataStore.class), mock(DetectionWorkUnitAudit.class),
+                mock(DetectionUploadApproval.class), new ObjectMapper());
+
+        var items = board.uploads("team", null, null, null, true, null, 1, 20).items();
+        assertEquals(1, items.size());
+        assertEquals(false, items.get(0).get("dispatched"));
+        assertEquals("READY", items.get(0).get("effectiveListPhase"));
+        assertEquals(true, items.get(0).get("usable"));
+        assertNull(items.get(0).get("verifierName"));
+    }
 }

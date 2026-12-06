@@ -406,6 +406,7 @@ public class FolderTaskBoard {
 
     private static EmployeeLabel firstLabel(EmployeeLabels labels, Object... pairs) {
         for (int i = 0; i + 1 < pairs.length; i += 2) {
+            if (pairs[i] == null && pairs[i + 1] == null) continue;
             EmployeeLabel found = labels.find(pairs[i], pairs[i + 1]);
             if (found == null && pairs[i + 1] instanceof String text && !text.isBlank()) {
                 found = labels.find(null, text);
@@ -472,7 +473,8 @@ public class FolderTaskBoard {
     private record EmployeeLabels(Map<Long,EmployeeLabel> byId, Map<String,EmployeeLabel> byAccount) {
         EmployeeLabel find(Object id, Object account) {
             Long identifier = accountId(id);
-            return identifier != null ? byId.get(identifier) : byAccount.get(account);
+            if (identifier != null) return byId.get(identifier);
+            return account == null ? null : byAccount.get(account);
         }
     }
 
