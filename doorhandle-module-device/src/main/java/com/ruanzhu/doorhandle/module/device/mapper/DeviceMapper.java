@@ -76,4 +76,7 @@ public interface DeviceMapper extends BaseMapper<Device> {
         @Result(property = "employee", column = "employee_id", one = @One(select = "com.ruanzhu.doorhandle.module.device.mapper.EmployeeMapper.selectById"))
     })
     List<Device> findAllWithEmployee();
+
+    @Select("SELECT COUNT(*) FROM device_management d JOIN employee e ON d.employee_id = e.id WHERE d.device_type = 'IMAGE_CAPTURE' AND e.employee_type = #{employeeType}")
+    long countAssignedByEmployeeType(@Param("employeeType") String employeeType);
 }

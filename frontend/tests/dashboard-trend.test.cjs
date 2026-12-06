@@ -44,4 +44,8 @@ test('Home dashboard places device status, employee status, device allocation, a
   assert.match(source, /summarizeMaintenanceDistribution/);
   assert.match(source, /distribution-maintenance-strip/);
   assert.match(source, /对应维修类别/);
+  assert.match(source, /采集领用/);
+  assert.match(source, /维修领用/);
+  assert.match(source, /collectionAssigned/);
+  assert.match(source, /maintenanceAssigned/);
 });

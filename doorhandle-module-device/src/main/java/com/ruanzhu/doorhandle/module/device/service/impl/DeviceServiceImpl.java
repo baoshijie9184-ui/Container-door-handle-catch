@@ -228,14 +228,22 @@ public class DeviceServiceImpl implements DeviceService {
     public Map<String, Object> getDeviceStats() {
         long total = deviceMapper.selectCount(captureDevices());
         long assigned = deviceMapper.selectCount(captureDevices().isNotNull("employee_id"));
+        long collectionAssigned = deviceMapper.countAssignedByEmployeeType("COLLECTION");
+        long maintenanceAssigned = deviceMapper.countAssignedByEmployeeType("MAINTENANCE");
         long inUse = deviceMapper.selectCount(captureDevices().in("status", "IN_USE", "使用中"));
-        return new LinkedHashMap<>(Map.of(
-                "total", total, "imageCapture", total,
-                "inUse", inUse, "imageCaptureInUse", inUse,
-                "idle", deviceMapper.selectCount(captureDevices().in("status", "IDLE", "未使用")),
-                "maintenance", deviceMapper.selectCount(captureDevices().in("status", "MAINTENANCE", "维修中", "维护中")),
-                "offline", deviceMapper.selectCount(captureDevices().in("status", "OFFLINE", "离线")),
-                "assigned", assigned, "unassigned", total - assigned));
+        Map<String, Object> stats = new LinkedHashMap<>();
+        stats.put("total", total);
+        stats.put("imageCapture", total);
+        stats.put("inUse", inUse);
+        stats.put("imageCaptureInUse", inUse);
+        stats.put("idle", deviceMapper.selectCount(captureDevices().in("status", "IDLE", "未使用")));
+        stats.put("maintenance", deviceMapper.selectCount(captureDevices().in("status", "MAINTENANCE", "维修中", "维护中")));
+        stats.put("offline", deviceMapper.selectCount(captureDevices().in("status", "OFFLINE", "离线")));
+        stats.put("assigned", assigned);
+        stats.put("collectionAssigned", collectionAssigned);
+        stats.put("maintenanceAssigned", maintenanceAssigned);
+        stats.put("unassigned", total - assigned);
+        return stats;
     }
 
     private QueryWrapper<Device> captureDevices() {

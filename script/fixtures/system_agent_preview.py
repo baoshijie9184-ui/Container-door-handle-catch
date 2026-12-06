@@ -223,7 +223,7 @@ def response(path, method='GET', role='SUPERVISOR', url='', body=None):
         return wrapped(next((m for m in MODELS if str(m['modelId'])==path.split('/')[3]),None))
     if path=='/api/devices': return wrapped(page(DEVICES,query))
     if path=='/api/employees': return wrapped(page(EMPLOYEES,query))
-    if path=='/api/devices/stats': return wrapped(dict(total=4,inUse=2,offline=0,maintenance=1,idle=1,imageCapture=4,imageCaptureInUse=2,assigned=3,unassigned=1))
+    if path=='/api/devices/stats': return wrapped(dict(total=4,inUse=2,offline=0,maintenance=1,idle=1,imageCapture=4,imageCaptureInUse=2,assigned=3,collectionAssigned=2,maintenanceAssigned=1,unassigned=1))
     if path=='/api/employees/stats': return wrapped(dict(total=6,active=5,vacation=1,resigned=0,detection=2,collection=3,maintenance=1))
     if path.startswith('/api/devices/') or path.startswith('/api/employees/'):
         rows=DEVICES if '/devices/' in path else EMPLOYEES

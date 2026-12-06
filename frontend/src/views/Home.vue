@@ -389,19 +389,20 @@
           </div>
         </template>
         <div class="summary-list">
-          <router-link v-for="item in deviceAllocationRows" :key="item.label" class="summary-item interactive" to="/devices">
+          <router-link v-for="item in deviceAllocationRows" :key="item.key" class="summary-item interactive" to="/devices">
             <div class="sm-left">
-              <div class="sm-icon" :class="item.assigned ? 'sm-icon-cyan' : 'sm-icon-indigo'">
+              <div class="sm-icon" :class="`sm-icon-${item.tone}`">
                 <el-icon><Monitor /></el-icon>
               </div>
               <div>
                 <div class="summary-name">{{ item.label }}</div>
+                <div class="summary-meta">{{ item.desc }}</div>
               </div>
             </div>
             <div class="sm-value-block">
               <div class="summary-value">{{ formatNumber(item.value) }} <small>台</small></div>
               <div v-if="ratio(item.value, totalDevices) !== null" class="sm-bar-track" aria-hidden="true">
-                <div class="sm-bar-fill" :class="item.assigned ? 'sm-bar-cyan' : 'sm-bar-indigo'"
+                <div class="sm-bar-fill" :class="`sm-bar-${item.tone}`"
                   :style="{ width: ratio(item.value, totalDevices) + '%' }"></div>
               </div>
             </div>
@@ -622,10 +623,11 @@ const inUseRate = computed(() => ratio(deviceStatus.inUse, totalDevices.value))
 const employeeActiveRate = computed(() => ratio(employeeStatus.active, totalEmployees.value))
 const maintenanceRate = computed(() => ratio(deviceStatus.maintenance, totalDevices.value))
 
-const allocation = reactive({ assigned: null, unassigned: null })
+const allocation = reactive({ assigned: null, collectionAssigned: null, maintenanceAssigned: null, unassigned: null })
 const deviceAllocationRows = computed(() => [
-  { label: '已分配', value: allocation.assigned, assigned: true },
-  { label: '未分配', value: allocation.unassigned, assigned: false }
+  { key: 'collection', label: '采集领用', desc: '采集人员领用中', value: allocation.collectionAssigned, tone: 'cyan' },
+  { key: 'maintenance', label: '维修领用', desc: '维修人员领用中', value: allocation.maintenanceAssigned, tone: 'amber' },
+  { key: 'unassigned', label: '未分配', desc: '待领用 / 闲置可用', value: allocation.unassigned, tone: 'indigo' }
 ])
 
 const employeeTypeItems = computed(() => [
@@ -807,6 +809,8 @@ async function fetchDeviceData() {
     deviceStatus.unused = knownCount(stats.idle)
     totalDevices.value = knownCount(stats.total)
     allocation.assigned = knownCount(stats.assigned)
+    allocation.collectionAssigned = knownCount(stats.collectionAssigned)
+    allocation.maintenanceAssigned = knownCount(stats.maintenanceAssigned)
     allocation.unassigned = knownCount(stats.unassigned)
     if ([totalDevices.value, ...Object.values(deviceStatus), ...Object.values(allocation)].some(value => value === null)) markSectionFailed('设备')
   } catch { /* 保留旧值。 */ }
