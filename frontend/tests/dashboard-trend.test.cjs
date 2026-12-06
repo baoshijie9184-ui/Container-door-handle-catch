@@ -1,5 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const trend = import('../src/utils/dashboardTrend.js');
 
 test('the dashboard plots twelve Beijing calendar months with unknown gaps and genuine zeros', async () => {
@@ -30,4 +32,16 @@ test('the dashboard uses the business date at month and day boundaries, includin
   assert.equal(detectionTrendRows([], 'month', now).at(-1).period, '2026-12');
   assert.deepEqual(detectionTrendRows([], 'year', now), []);
   assert.deepEqual(detectionTrendRows([{ date: '2023', total: 3 }], 'year', now).map(row => row.period), ['2023', '2024', '2025', '2026']);
+});
+
+test('Home dashboard places device status, employee status, device allocation, and employee types in one 4-column row', () => {
+  const source = fs.readFileSync(path.join(__dirname, '../src/views/Home.vue'), 'utf8');
+  for (const title of ['设备状态分布', '人员状态分布', '采集设备领用情况', '人员类型概览']) {
+    const pattern = new RegExp(`<el-card class="chart-card-quarter">[\\s\\S]*?<h3 class="app-panel-title">${title}<\\/h3>`);
+    assert.match(source, pattern, `expected ${title} to use .chart-card-quarter`);
+  }
+  assert.match(source, /\.chart-card-quarter\s*\{\s*grid-column:\s*span 3;\s*\}/);
+  assert.match(source, /summarizeMaintenanceDistribution/);
+  assert.match(source, /distribution-maintenance-strip/);
+  assert.match(source, /对应维修类别/);
 });

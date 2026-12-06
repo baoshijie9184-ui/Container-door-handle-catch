@@ -334,16 +334,27 @@
           <div class="panel-header">
             <div>
               <h3 class="app-panel-title">检测结果分布</h3>
-              <p class="app-panel-subtitle">企业汇总 · 按检测目标计数</p>
+              <p class="app-panel-subtitle">企业汇总 · 六类检测目标与三类维修类别</p>
             </div>
           </div>
         </template>
-        <div ref="detectionDistributionChartRef" class="chart" role="img" aria-label="六类检测目标累计分布，不代表复检结果"></div>
-        <ChartDataDetails title="查看分类目标数" :columns="targetColumns" :rows="chartReadouts.distribution.rows" scope="企业累计完成任务（含部分失败），按检测目标计数" :loaded="chartReadouts.distribution.loaded" :loading="refreshing" :read-error="failedSections.includes('检测分布')?'分类统计暂不可读取。':''" />
+        <div ref="detectionDistributionChartRef" class="chart" role="img" aria-label="六类检测目标与对应三类维修类别累计分布，不代表复检结果"></div>
+        <div v-if="chartReadouts.distribution.maintenance.length" class="distribution-maintenance-strip" aria-label="对应三类维修类别汇总">
+          <div v-for="group in chartReadouts.distribution.maintenance" :key="group.code" class="dist-maint-item" :data-action="group.code">
+            <div class="dist-maint-head">
+              <span class="dist-maint-dot" :style="{ background: group.color }" aria-hidden="true"></span>
+              <span class="dist-maint-title">{{ group.actionLabel }}</span>
+              <span class="dist-maint-pct">{{ group.percentText }}</span>
+            </div>
+            <div class="dist-maint-count">{{ formatNumber(group.count) }} <small>个</small></div>
+            <div class="dist-maint-cats">{{ group.categoriesText }}</div>
+          </div>
+        </div>
+        <ChartDataDetails title="查看分类与维修数据" :columns="targetColumns" :rows="chartReadouts.distribution.rows" scope="企业累计完成任务（含部分失败），按检测目标与对应维修类别汇总" :loaded="chartReadouts.distribution.loaded" :loading="refreshing" :read-error="failedSections.includes('检测分布')?'分类统计暂不可读取。':''" />
       </el-card>
 
       <!-- 设备状态分布 -->
-      <el-card class="chart-card-third">
+      <el-card class="chart-card-quarter">
         <template #header>
           <div class="panel-header">
             <div>
@@ -356,7 +367,7 @@
       </el-card>
 
       <!-- 人员状态分布 -->
-      <el-card class="chart-card-third">
+      <el-card class="chart-card-quarter">
         <template #header>
           <div class="panel-header">
             <div>
@@ -369,7 +380,7 @@
       </el-card>
 
       <!-- 采集设备领用情况 -->
-      <el-card class="chart-card-third">
+      <el-card class="chart-card-quarter">
         <template #header>
           <div class="panel-header">
             <div>
@@ -400,7 +411,7 @@
       </el-card>
 
       <!-- 人员类型概览 -->
-      <el-card class="chart-card-full">
+      <el-card class="chart-card-quarter">
         <template #header>
           <div class="panel-header">
             <div>
@@ -408,7 +419,7 @@
             </div>
           </div>
         </template>
-        <div class="summary-list summary-list-horizontal">
+        <div class="summary-list">
           <router-link v-for="(item, idx) in employeeTypeItems" :key="item.label" class="summary-item interactive" to="/employees">
             <div class="sm-left">
               <div class="sm-icon" :class="['sm-icon-steel', 'sm-icon-blue', 'sm-icon-amber'][idx]">
@@ -471,6 +482,7 @@ import ChartDataDetails from '@/components/ChartDataDetails.vue'
 import HistoricalDetectionOverview from '@/components/HistoricalDetectionOverview.vue'
 import ModelUsageOverview from '@/components/ModelUsageOverview.vue'
 import { detectionTrendRows, TREND_TARGETS } from '@/utils/dashboardTrend'
+import { maintenanceActionForCategory, summarizeMaintenanceDistribution } from '@/utils/modelMaintenance'
 import WorkUnitApplicationDecision from '@/components/WorkUnitApplicationDecision.vue'
 import * as echarts from 'echarts'
 import {
@@ -562,10 +574,10 @@ const deviceStatus = reactive({
 })
 
 // Reading alternatives use the same validated values as the charts, without another request.
-const chartReadouts=reactive({trend:{rows:[],loaded:false,scope:''},region:{rows:[],loaded:false},distribution:{rows:[],loaded:false}})
+const chartReadouts=reactive({trend:{rows:[],loaded:false,scope:''},region:{rows:[],loaded:false},distribution:{rows:[],maintenance:[],loaded:false}})
 const trendColumns=[{key:'period',label:'统计分组'},{key:'coverage',label:'任务记录'},{key:'classificationCoverage',label:'分类覆盖'},...Object.entries({total:'图片数（张）',normal:'正常目标（个）',bent:'弯曲目标（个）',deformed:'形变目标（个）',rusty:'锈蚀目标（个）',missing:'缺失目标（个）',compromised:'结构损伤目标（个）'}).map(([key,label])=>({key,label,numeric:true}))]
 const regionColumns=[{key:'label',label:'登记城市'},{key:'images',label:'图片数（张）',numeric:true},{key:'tasks',label:'任务数（个）',numeric:true}]
-const targetColumns=[{key:'label',label:'检测类别'},{key:'count',label:'目标数（个）',numeric:true}]
+const targetColumns=[{key:'label',label:'检测类别'},{key:'maintenance',label:'对应维修类别'},{key:'count',label:'目标数（个）',numeric:true}]
 const deviceColumns=[{key:'label',label:'设备业务状态'},{key:'count',label:'设备数（台）',numeric:true}]
 const employeeColumns=[{key:'label',label:'人员状态'},{key:'count',label:'人数（人）',numeric:true}]
 const deviceStatusRows=computed(()=>Object.entries({inUse:'使用中',offline:'离线',maintenance:'维护中',unused:'未使用'}).map(([key,label])=>({label,count:deviceStatus[key]})))
@@ -940,15 +952,28 @@ async function updateDetectionDistributionChart() {
     const resultMap = { 正常: null, 弯曲: null, 形变: null, 锈蚀: null, 缺失: null, 结构损伤: null }
     const data = res.data?.data
     if (!Array.isArray(data)) throw new Error('分布统计格式异常')
-    if (!data.length) { chartReadouts.distribution={rows:[],loaded:true};charts.detectionDistribution.setOption(buildEmptyOption('暂无分布数据')); return }
-    if (data.every(item => item?.count == null)) { chartReadouts.distribution={rows:[],loaded:false};charts.detectionDistribution.setOption(buildEmptyOption('尚无已记录的分类统计')); return }
+    if (!data.length) { chartReadouts.distribution={rows:[],maintenance:[],loaded:true};charts.detectionDistribution.setOption(buildEmptyOption('暂无分布数据')); return }
+    if (data.every(item => item?.count == null)) { chartReadouts.distribution={rows:[],maintenance:[],loaded:false};charts.detectionDistribution.setOption(buildEmptyOption('尚无已记录的分类统计')); return }
     data.forEach(item => {
       const label = DETECTION_CATEGORY_LABELS[item.result] || item.result
       if (Object.hasOwn(resultMap, label)) resultMap[label] = knownCount(item.count)
     })
     if (Object.values(resultMap).some(v => v === null)) throw new Error('分布统计字段不完整')
-    chartReadouts.distribution={rows:Object.entries(resultMap).map(([label,count])=>({label,count})),loaded:true}
-    if (Object.values(resultMap).every(v => v === 0)) { charts.detectionDistribution.setOption(buildEmptyOption('暂无分布数据')); return }
+    const maintenanceGroups = summarizeMaintenanceDistribution(resultMap)
+    chartReadouts.distribution = {
+      rows: Object.entries(resultMap).map(([label, count]) => ({
+        label,
+        maintenance: maintenanceActionForCategory(label),
+        count
+      })),
+      maintenance: maintenanceGroups,
+      loaded: true
+    }
+    if (Object.values(resultMap).every(v => v === 0)) {
+      chartReadouts.distribution.maintenance = []
+      charts.detectionDistribution.setOption(buildEmptyOption('暂无分布数据'))
+      return
+    }
 
     const totalTargets = Object.values(resultMap).reduce((s, v) => s + (v || 0), 0) || 1
     const normalRate = ((resultMap.正常 / totalTargets) * 100).toFixed(1) + '%'
@@ -956,29 +981,75 @@ async function updateDetectionDistributionChart() {
       ...chartMotionOptions(),
       color: [CHART_COLORS.steel, CHART_COLORS.amber, CHART_COLORS.violet, CHART_COLORS.red, CHART_COLORS.purple, CHART_COLORS.cyan],
       title: {
-        text: normalRate, subtext: '正常占比', left: 'center', top: '37%',
-        textStyle: { fontSize: 20, fontWeight: 700, color: '#0f172a' },
-        subtextStyle: { fontSize: 11.5, color: '#64748b' },
-        itemGap: 4
+        text: normalRate, subtext: '正常占比', left: 'center', top: '36.5%',
+        textStyle: { fontSize: 17, fontWeight: 700, color: '#0f172a' },
+        subtextStyle: { fontSize: 11, color: '#64748b' },
+        itemGap: 3
       },
-      tooltip: { trigger: 'item', backgroundColor: '#fff', borderColor: '#e2e8f0', textStyle: { color: '#0f172a', fontSize: 12.5 }, extraCssText: 'box-shadow:0 8px 24px rgba(15,23,42,0.10);border-radius:10px;padding:8px 12px;', formatter: '{b}：{c}（{d}%）' },
-      legend: { bottom: 2, itemGap: 12, icon: 'circle', itemWidth: 9, itemHeight: 9, textStyle: { color: '#475569', fontSize: 12 } },
-      series: [{
-        type: 'pie', radius: ['44%', '64%'], center: ['50%', '45%'],
-        avoidLabelOverlap: true,
-        label: { formatter: '{b}\n{d}%', fontSize: 11.5, color: '#475569' },
-        labelLine: { length: 8, length2: 8 },
-        itemStyle: { borderRadius: 10, borderColor: '#fff', borderWidth: 3 },
-        emphasis: { scaleSize: 8, label: { fontSize: 12.5, fontWeight: 'bold' } },
-        data: [
-          { name: '正常', value: resultMap.正常 },
-          { name: '弯曲', value: resultMap.弯曲 },
-          { name: '形变', value: resultMap.形变 },
-          { name: '锈蚀', value: resultMap.锈蚀 },
-          { name: '缺失', value: resultMap.缺失 },
-          { name: '结构损伤', value: resultMap.结构损伤 }
-        ]
-      }]
+      tooltip: {
+        trigger: 'item',
+        backgroundColor: '#fff',
+        borderColor: '#e2e8f0',
+        borderWidth: 1,
+        textStyle: { color: '#0f172a', fontSize: 12.5 },
+        extraCssText: 'box-shadow:0 8px 24px rgba(15,23,42,0.10);border-radius:10px;padding:8px 12px;',
+        renderMode: 'richText',
+        formatter: params => {
+          if (params.seriesIndex === 0) {
+            return `维修类别：${params.name}\n包含：${params.data?.categoriesText || ''}\n目标数：${formatNumber(params.value)}（${params.percent}%）`
+          }
+          return `检测目标：${params.name}\n对应维修类别：${maintenanceActionForCategory(params.name)}\n目标数：${formatNumber(params.value)}（${params.percent}%）`
+        }
+      },
+      legend: {
+        bottom: 0, itemGap: 12, icon: 'circle', itemWidth: 9, itemHeight: 9,
+        textStyle: { color: '#475569', fontSize: 12 },
+        data: ['正常', '弯曲', '形变', '锈蚀', '缺失', '结构损伤']
+      },
+      series: [
+        {
+          name: '维修类别',
+          type: 'pie',
+          radius: ['30%', '45%'],
+          center: ['50%', '43%'],
+          label: {
+            position: 'inner',
+            fontSize: 11,
+            fontWeight: 600,
+            color: '#fff',
+            formatter: params => (params.percent >= 10 ? (params.data?.shortName || params.name) : '')
+          },
+          labelLine: { show: false },
+          itemStyle: { borderRadius: 6, borderColor: '#fff', borderWidth: 2 },
+          emphasis: { scaleSize: 4 },
+          data: maintenanceGroups.map(group => ({
+            name: group.actionLabel,
+            shortName: group.label,
+            value: group.count,
+            categoriesText: group.categoriesText,
+            itemStyle: { color: group.color }
+          }))
+        },
+        {
+          name: '检测目标',
+          type: 'pie',
+          radius: ['52%', '68%'],
+          center: ['50%', '43%'],
+          avoidLabelOverlap: true,
+          label: { formatter: '{b}\n{d}%', fontSize: 11.5, color: '#475569' },
+          labelLine: { length: 8, length2: 8 },
+          itemStyle: { borderRadius: 8, borderColor: '#fff', borderWidth: 2.5 },
+          emphasis: { scaleSize: 6, label: { fontSize: 12.5, fontWeight: 'bold' } },
+          data: [
+            { name: '正常', value: resultMap.正常 },
+            { name: '弯曲', value: resultMap.弯曲 },
+            { name: '形变', value: resultMap.形变 },
+            { name: '锈蚀', value: resultMap.锈蚀 },
+            { name: '缺失', value: resultMap.缺失 },
+            { name: '结构损伤', value: resultMap.结构损伤 }
+          ]
+        }
+      ]
     })
   } catch { if (!disposed) { markSectionFailed('检测分布'); charts.detectionDistribution.setOption(buildEmptyOption('分布加载失败，请刷新重试'), true) } }
 }
@@ -1007,19 +1078,19 @@ function updateDeviceStatusChart() {
     ...chartMotionOptions(),
     color: [CHART_COLORS.blue, CHART_COLORS.pale, CHART_COLORS.amber, CHART_COLORS.slate],
     title: {
-      text: `${deviceTotal}`, subtext: '登记设备(台)', left: 'center', top: '33%',
-      textStyle: { fontSize: 22, fontWeight: 700, color: '#0f172a' },
-      subtextStyle: { fontSize: 11.5, color: '#64748b' },
+      text: `${deviceTotal}`, subtext: '登记设备(台)', left: 'center', top: '30%',
+      textStyle: { fontSize: 20, fontWeight: 700, color: '#0f172a' },
+      subtextStyle: { fontSize: 11, color: '#64748b' },
       itemGap: 4
     },
     tooltip: { trigger: 'item', backgroundColor: '#fff', borderColor: '#e2e8f0', textStyle: { color: '#0f172a', fontSize: 12.5 }, extraCssText: 'box-shadow:0 8px 24px rgba(15,23,42,0.10);border-radius:10px;padding:8px 12px;', formatter: '{b}：{c} 台（{d}%）' },
     legend: {
-      bottom: 2, itemGap: 14, icon: 'circle', itemWidth: 9, itemHeight: 9,
-      textStyle: { color: '#475569', fontSize: 12 },
+      bottom: 2, itemGap: 10, icon: 'circle', itemWidth: 8, itemHeight: 8,
+      textStyle: { color: '#475569', fontSize: 11.5 },
       formatter: name => `${name} ${deviceValueMap[name] ?? 0}台`
     },
     series: [{
-      type: 'pie', radius: ['50%', '72%'], center: ['50%', '41%'],
+      type: 'pie', radius: ['46%', '68%'], center: ['50%', '38%'],
       label: { show: false },
       labelLine: { show: false },
       itemStyle: { borderRadius: 10, borderColor: '#fff', borderWidth: 3 },
@@ -1052,19 +1123,19 @@ function updateEmployeeStatusChart() {
     ...chartMotionOptions(),
     color: [CHART_COLORS.steel, CHART_COLORS.amber, CHART_COLORS.slate],
     title: {
-      text: `${empTotal}`, subtext: '登记人员(人)', left: 'center', top: '33%',
-      textStyle: { fontSize: 22, fontWeight: 700, color: '#0f172a' },
-      subtextStyle: { fontSize: 11.5, color: '#64748b' },
+      text: `${empTotal}`, subtext: '登记人员(人)', left: 'center', top: '30%',
+      textStyle: { fontSize: 20, fontWeight: 700, color: '#0f172a' },
+      subtextStyle: { fontSize: 11, color: '#64748b' },
       itemGap: 4
     },
     tooltip: { trigger: 'item', backgroundColor: '#fff', borderColor: '#e2e8f0', textStyle: { color: '#0f172a', fontSize: 12.5 }, extraCssText: 'box-shadow:0 8px 24px rgba(15,23,42,0.10);border-radius:10px;padding:8px 12px;', formatter: '{b}：{c} 人（{d}%）' },
     legend: {
-      bottom: 2, itemGap: 12, icon: 'circle', itemWidth: 9, itemHeight: 9,
-      textStyle: { color: '#475569', fontSize: 12 },
+      bottom: 2, itemGap: 8, icon: 'circle', itemWidth: 8, itemHeight: 8,
+      textStyle: { color: '#475569', fontSize: 11.5 },
       formatter: name => `${name} ${empMap[name] || ''}`
     },
     series: [{
-      type: 'pie', radius: ['50%', '72%'], center: ['50%', '41%'],
+      type: 'pie', radius: ['46%', '68%'], center: ['50%', '38%'],
       label: { show: false },
       labelLine: { show: false },
       itemStyle: { borderRadius: 10, borderColor: '#fff', borderWidth: 3 },
@@ -1495,11 +1566,12 @@ button.highlight-card { text-align:left; font:inherit; color:inherit; cursor:poi
   align-items: stretch;
 }
 
-.chart-card-full   { grid-column: span 12; }
-.chart-card-wide   { grid-column: span 8; }
-.chart-card-narrow { grid-column: span 4; }
-.chart-card-half   { grid-column: span 6; }
-.chart-card-third  { grid-column: span 4; }
+.chart-card-full    { grid-column: span 12; }
+.chart-card-wide    { grid-column: span 8; }
+.chart-card-narrow  { grid-column: span 4; }
+.chart-card-half    { grid-column: span 6; }
+.chart-card-third   { grid-column: span 4; }
+.chart-card-quarter { grid-column: span 3; }
 
 .content-grid > .el-card {
   display: flex;
@@ -1567,6 +1639,78 @@ button.highlight-card { text-align:left; font:inherit; color:inherit; cursor:poi
 .chart {
   width: 100%;
   height: 320px;
+}
+
+.distribution-maintenance-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+.dist-maint-item {
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: var(--app-surface-muted);
+  border: 1px solid var(--app-border);
+  min-width: 0;
+}
+.dist-maint-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.dist-maint-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+.dist-maint-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--app-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dist-maint-pct {
+  margin-left: auto;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--app-text-secondary);
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+.dist-maint-count {
+  margin-top: 4px;
+  font-size: 19px;
+  font-weight: 800;
+  line-height: 1.2;
+  color: var(--app-text);
+  font-variant-numeric: tabular-nums;
+}
+.dist-maint-count small {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--app-text-muted);
+}
+.dist-maint-item[data-action="REPAIR"] .dist-maint-count {
+  color: #b45309;
+}
+.dist-maint-item[data-action="REPLACE"] .dist-maint-count {
+  color: #b91c1c;
+}
+.dist-maint-cats {
+  margin-top: 3px;
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--app-text-secondary);
+}
+@media (max-width: 640px) {
+  .distribution-maintenance-strip {
+    grid-template-columns: 1fr;
+  }
 }
 
 /* ── 摘要列表 ── */
@@ -1769,6 +1913,50 @@ button.highlight-card { text-align:left; font:inherit; color:inherit; cursor:poi
 .sm-bar-blue   { background: #2563eb; }
 .sm-bar-amber  { background: #d97706; }
 
+.chart-card-quarter .summary-list {
+  gap: 10px;
+}
+.chart-card-quarter .summary-item {
+  padding: 12px 12px;
+  gap: 8px;
+}
+.chart-card-quarter .sm-left {
+  gap: 10px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.chart-card-quarter .sm-left > div {
+  min-width: 0;
+}
+.chart-card-quarter .sm-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  font-size: 16px;
+}
+.chart-card-quarter .summary-name {
+  font-size: 15px;
+}
+.chart-card-quarter .summary-meta {
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+.chart-card-quarter .sm-value-block {
+  min-width: 56px;
+}
+.chart-card-quarter .summary-value {
+  font-size: 20px;
+}
+.chart-card-quarter .summary-value small {
+  font-size: 13.5px;
+}
+.chart-card-quarter .sm-bar-track {
+  min-width: 48px;
+}
+.chart-card-quarter .sm-arrow {
+  display: none;
+}
+
 /* ── 响应式 ── */
 
 @media (max-width: 1200px) {
@@ -1782,6 +1970,9 @@ button.highlight-card { text-align:left; font:inherit; color:inherit; cursor:poi
   .chart-card-third {
     grid-column: span 12;
   }
+  .chart-card-quarter {
+    grid-column: span 6;
+  }
   .summary-list-horizontal {
     grid-template-columns: 1fr;
   }
@@ -1791,6 +1982,9 @@ button.highlight-card { text-align:left; font:inherit; color:inherit; cursor:poi
   .hero-grid,
   .hero-highlights {
     grid-template-columns: 1fr;
+  }
+  .chart-card-quarter {
+    grid-column: span 12;
   }
   .hero-panel, .status-panel {
     padding: 20px;
