@@ -490,19 +490,19 @@ onMounted(loadAll)
 }
 
 .plugins-sidebar {
-  padding: 20px 14px;
-  border-right: 1px solid #eef0f4;
-  background: #fbfcfd;
+  padding: 16px 10px;
+  border-right: 1px solid #e5e7eb;
+  background: #f6f7f9;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 10px;
 }
 
 .plugins-sidebar-title {
-  padding: 0 10px;
-  font-size: 16px;
-  font-weight: 600;
-  color: #111827;
+  padding: 2px 10px;
+  font-size: 15px;
+  font-weight: 700;
+  color: #18181b;
 }
 
 .plugins-nav {
@@ -530,42 +530,45 @@ onMounted(loadAll)
 }
 
 .plugins-nav-item:hover {
-  background: #f1f5f9;
-  color: #111827;
+  background: #eff1f5;
+  color: #18181b;
 }
 
 .plugins-nav-item.active {
-  background: #eef2f7;
-  color: #111827;
+  background: #e8eaef;
+  color: #18181b;
   font-weight: 600;
 }
 
 .plugins-content {
-  padding: 26px 32px 36px;
+  padding: 22px 28px 32px;
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 18px;
   min-width: 0;
 }
 
 .plugins-header {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 16px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid #e5e7eb;
 }
 
 .plugins-header h2 {
   margin: 0;
-  font-size: 20px;
-  font-weight: 650;
-  color: #111827;
+  font-size: 18px;
+  font-weight: 700;
+  color: #18181b;
+  letter-spacing: -0.015em;
 }
 
 .plugins-header p {
-  margin: 6px 0 0;
-  font-size: 13.5px;
-  color: #6b7280;
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  color: #71717a;
 }
 
 .plugins-search-row {
@@ -630,14 +633,14 @@ onMounted(loadAll)
 }
 
 .plugin-mode-select {
-  width: 150px;
+  width: 184px;
 }
 
 .plugin-manage-link {
-  font-size: 13.5px;
-  color: #2563eb;
+  font-size: 13px;
+  color: #ea580c;
   text-decoration: none;
-  font-weight: 500;
+  font-weight: 550;
 }
 
 .plugin-manage-link:hover {
@@ -710,15 +713,17 @@ onMounted(loadAll)
   align-items: center;
   padding: 2px 8px;
   border-radius: 999px;
-  background: #eff6ff;
-  color: #2563eb;
-  font-size: 12px;
-  font-weight: 500;
+  background: #fff7ed;
+  border: 1px solid #fed7aa;
+  color: #c2410c;
+  font-size: 11.5px;
+  font-weight: 600;
 }
 
 .plugin-status-pill.is-off {
-  background: #f3f4f6;
-  color: #9ca3af;
+  background: #f4f4f5;
+  border-color: #e4e4e7;
+  color: #71717a;
 }
 
 .plugin-chevron {

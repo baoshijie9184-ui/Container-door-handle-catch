@@ -1,16 +1,64 @@
 <template>
-  <section class="memory-page app-panel">
-    <header><div><h2><AgentSectionIcon kind="memory" />个人记忆</h2></div><el-button :loading="loading" :disabled="busy||editor.visible||policy.visible" @click="refresh"><AppIcon name="Refresh" :size="16" />刷新</el-button></header>
+  <section class="memory-page cc-surface">
+    <header class="cc-page-header">
+      <div class="cc-page-title-wrap">
+        <span class="cc-page-icon" aria-hidden="true"><AppIcon name="Document" :size="18" /></span>
+        <div>
+          <h2>提示词与个人记忆</h2>
+          <p>管理跨会话自动注入的长期记忆偏好、检索开关与生命周期清理记录</p>
+        </div>
+      </div>
+      <div class="cc-page-actions">
+        <span v-if="settings" class="cc-hub-pill" :class="{ teal: settings.readEnabled }">
+          <i class="cc-status-dot" :class="settings.readEnabled ? 'ok' : ''" />
+          {{ settings.readEnabled ? '记忆注入已开启' : '记忆注入已关闭' }}
+        </span>
+        <button type="button" class="cc-btn" :disabled="loading || busy || editor.visible || policy.visible" @click="refresh">
+          <AppIcon name="Refresh" :size="14" />
+          <span>{{ loading ? '刷新中…' : '刷新' }}</span>
+        </button>
+      </div>
+    </header>
     <p v-if="error" role="alert" class="memory-error">{{ error }}</p>
-    <section class="memory-settings" aria-label="长期记忆设置">
-      <h3><AgentSectionIcon kind="memory" small />记忆设置</h3>
-      <template v-if="settings">
-        <label><span>允许助手读取长期记忆</span><el-switch v-model="form.readEnabled" aria-label="允许读取长期记忆" :disabled="busy" /></label>
-        <label><span>自动保存新的长期记忆</span><el-switch v-model="form.saveEnabled" aria-label="自动保存长期记忆" :disabled="busy" /></label>
-        <div class="memory-settings-actions"><el-button type="primary" :loading="busy" :disabled="loading||!changed" @click="saveSettings"><AppIcon name="CircleCheck" :size="15" />保存设置</el-button><span v-if="changed" role="status">设置尚未保存，保存后适用于两个聊天入口。</span></div><p v-if="settings.saveEnabled && !form.saveEnabled" role="status">关闭后保留已有记忆，已开始的保存会继续。</p>
-        <p v-if="settings.clockStatus==='UNRESOLVED'">历史时区未确认 仍可保存当前设置</p>
-      </template>
-      <p v-else>设置暂不可用 请刷新后重试</p>
+    <section class="cc-settings-group memory-settings-group" aria-label="长期记忆设置">
+      <h3 class="cc-settings-group-title">记忆注入与自动提炼策略</h3>
+      <div class="cc-settings-card">
+        <template v-if="settings">
+          <div class="cc-settings-row">
+            <div class="cc-settings-row-copy">
+              <strong>允许助手读取长期记忆</strong>
+              <small>开启后，对话会自动检索本人有效记忆作为个性化上下文提示</small>
+            </div>
+            <div class="cc-settings-row-control">
+              <el-switch v-model="form.readEnabled" aria-label="允许读取长期记忆" :disabled="busy" />
+            </div>
+          </div>
+          <div class="cc-settings-row">
+            <div class="cc-settings-row-copy">
+              <strong>自动保存新的长期记忆</strong>
+              <small>对话结束后由记忆提炼模型自动归纳稳定偏好；关闭后保留已有记忆</small>
+            </div>
+            <div class="cc-settings-row-control">
+              <el-switch v-model="form.saveEnabled" aria-label="自动保存长期记忆" :disabled="busy" />
+            </div>
+          </div>
+          <div class="cc-settings-row">
+            <div class="cc-settings-row-copy">
+              <small v-if="changed" role="status">设置尚未保存，保存后同时适用于主站与独立工作台。</small>
+              <small v-else-if="settings.saveEnabled && !form.saveEnabled" role="status">关闭后保留已有记忆，已开始的保存会继续。</small>
+              <small v-else-if="settings.clockStatus==='UNRESOLVED'">历史时区未确认，仍可保存当前设置。</small>
+              <small v-else>当前策略已同步生效。</small>
+            </div>
+            <div class="cc-settings-row-control">
+              <button type="button" class="cc-btn cc-btn-primary" :disabled="loading || busy || !changed" @click="saveSettings">
+                <AppIcon name="CircleCheck" :size="14" />
+                <span>保存策略</span>
+              </button>
+            </div>
+          </div>
+        </template>
+        <div v-else class="cc-settings-row"><span class="cc-muted">设置暂不可用，请刷新后重试</span></div>
+      </div>
     </section>
     <section class="memory-list" aria-label="本人已保存记忆" v-loading="loading">
       <div class="memory-list-heading"><h3><AgentSectionIcon kind="memory" small />已保存记忆</h3><span>{{ loading && !items.length ? '正在读取' : listError && !items.length ? '读取未完成' : `已读取 ${items.length} 条` }}{{ items.length && hasMore ? '，还有更多' : '' }}</span></div><p>编辑或删除前请核对正文 原聊天记录继续保留 如需停止后续提取 请关闭自动保存</p>
@@ -109,6 +157,7 @@ import MemoryDuplicateReview from '@/components/agent/MemoryDuplicateReview.vue'
 import MemoryRecord from '@/components/agent/MemoryRecord.vue'
 import CollectionEmptyState from '@/components/CollectionEmptyState.vue'
 import {memoryLifecycleCode,memoryTime} from '@/utils/memoryPresentation'
+import '@/assets/cc-switch-hub.css'
 const duplicatePanel=ref(null)
 const memoryQuery=ref('')
 const visibleItems=computed(()=>{
@@ -197,8 +246,9 @@ onBeforeUnmount(()=>{clearInterval(clockTimer);clearPrivateState()})
 onMounted(()=>{clockTimer=setInterval(()=>clock.value=Date.now(),30000);refresh()})
 </script>
 <style scoped>
-.memory-receipt-reviews{margin-top:20px;padding:16px 20px;border:1px solid #dce6f4;border-radius:14px;background:white}.memory-receipt-reviews h3{display:flex;align-items:center;gap:8px;margin:0 0 12px}.memory-receipt-reviews h4{font-size:14px;margin:12px 0}.memory-receipt-reviews>div+div{margin-top:12px;border-top:1px solid #e3eaf5}
-.memory-page{padding:24px 24px 100px}.memory-page>header{display:flex;align-items:center;justify-content:space-between;gap:16px}.memory-page h2,.memory-page h3{color:#152942}.memory-page p,.memory-settings small{font-size:13px;color:#5a6b82;line-height:1.8}.memory-settings,.memory-list,.memory-audit{padding:20px;margin-top:20px;border:1px solid #dce6f4;border-radius:14px;background:#fff}.memory-settings label{display:flex;justify-content:space-between;align-items:center;gap:20px;padding:12px 0}.memory-settings small{display:block}.memory-lifecycle-history{padding:20px;margin-top:20px;border:1px solid #dce6f4;border-radius:14px;overflow-wrap:anywhere}.memory-lifecycle-history summary{cursor:pointer}.memory-lifecycle-history,.memory-audit{scroll-margin-block:100px}.memory-error{color:#b42318!important}.memory-audit summary{cursor:pointer}.memory-enter-active,.memory-leave-active,.memory-move{transition:opacity .18s ease,transform .18s ease}.memory-enter-from,.memory-leave-to{opacity:0;transform:translateY(5px)}.memory-page :deep(button){transition:transform .15s ease}.memory-page :deep(button:hover:not(:disabled)){transform:scale(1.02)}.memory-page :deep(button:active:not(:disabled)){transform:scale(.98)}@media(prefers-reduced-motion:reduce){.memory-enter-active,.memory-leave-active,.memory-move,.memory-page :deep(button){transition:none;transform:none!important}}@media(max-width:600px){.memory-page,.memory-settings,.memory-list,.memory-audit{padding:12px}.memory-page{padding-bottom:100px}.memory-page>header{align-items:flex-start}}
+.memory-settings-group{margin-top:4px}
+.memory-receipt-reviews{margin-top:16px;padding:18px 20px;border:1px solid #e5e7eb;border-radius:12px;background:#ffffff}.memory-receipt-reviews h3{display:flex;align-items:center;gap:8px;margin:0 0 12px;font-size:15px;color:#18181b}.memory-receipt-reviews h4{font-size:13.5px;margin:12px 0;color:#18181b}.memory-receipt-reviews>div+div{margin-top:12px;border-top:1px solid #f0f2f5}
+.memory-page{padding:0 0 80px}.memory-page h2,.memory-page h3{color:#18181b}.memory-page p,.memory-settings small{font-size:13px;color:#71717a;line-height:1.75}.memory-settings,.memory-list,.memory-audit{padding:18px 20px;margin-top:16px;border:1px solid #e5e7eb;border-radius:12px;background:#ffffff}.memory-settings label{display:flex;justify-content:space-between;align-items:center;gap:20px;padding:12px 0}.memory-settings small{display:block}.memory-lifecycle-history{padding:18px 20px;margin-top:16px;border:1px solid #e5e7eb;border-radius:12px;background:#ffffff;overflow-wrap:anywhere}.memory-lifecycle-history summary{cursor:pointer}.memory-lifecycle-history,.memory-audit{scroll-margin-block:100px}.memory-error{color:#b42318!important}.memory-audit summary{cursor:pointer}.memory-enter-active,.memory-leave-active,.memory-move{transition:opacity .18s ease,transform .18s ease}.memory-enter-from,.memory-leave-to{opacity:0;transform:translateY(5px)}@media(prefers-reduced-motion:reduce){.memory-enter-active,.memory-leave-active,.memory-move{transition:none;transform:none!important}}@media(max-width:600px){.memory-settings,.memory-list,.memory-audit{padding:14px}}
 </style>
 
 <style scoped>

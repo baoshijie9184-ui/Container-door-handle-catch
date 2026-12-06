@@ -235,17 +235,30 @@
 #app .is-agent-section .agent-rail-link.selected { color: #18181b; background: #e8eaef; font-weight: 600; box-shadow: none; }
 #app .is-agent-section .layout-header { background: #ffffff; border-bottom-color: #e5e7eb; }
 #app .is-agent-section .layout-content { background: #fafafa; }
-#app .is-agent-section :is(.memory-page, .mcp-page, .skills-page, .action-page, .model-config-page, .market-page) { max-width: var(--app-content-width); width: 100%; margin-inline: auto; }
-#app .is-agent-section :is(.memory-page, .mcp-page, .skills-page, .action-page, .model-config-page, .market-page) > header { padding-bottom: 20px; margin-bottom: 22px; border-bottom: 1px solid var(--app-border); gap: 16px; }
-#app .is-agent-section :is(.memory-page, .mcp-page, .skills-page, .action-page, .market-page) h2 { font-size: 32px; font-weight: 700; color: var(--app-text); letter-spacing: -.025em; }
+#app .is-agent-section :is(.memory-page, .mcp-page, .skills-page, .action-page, .model-config-page, .market-page) { max-width: 1240px; width: 100%; margin-inline: auto; }
+#app .is-agent-section :is(.memory-page, .mcp-page, .skills-page, .action-page, .model-config-page, .market-page) > header:not(.cc-page-header) { padding-bottom: 16px; margin-bottom: 18px; border-bottom: 1px solid #e5e7eb; gap: 14px; }
+#app .is-agent-section :is(.memory-page, .mcp-page, .skills-page, .action-page, .market-page) > header:not(.cc-page-header) h2 { font-size: 20px; font-weight: 700; color: #18181b; letter-spacing: -.015em; margin: 0; }
 #app .is-agent-section .model-config-page h2.cc-hub-title { font-size: 18px; font-weight: 700; margin: 0; letter-spacing: -.015em; color: #18181b; }
-#app .is-agent-section :is(.source-panel, .memory-settings, .memory-list, .memory-audit, .memory-lifecycle-history, .mcp-card, .server-card, .version-panel, .config-editor, .market-item) { border-color: var(--app-border); background: white; box-shadow: none; border-radius: 12px; }
-#app .is-agent-section .link-install-panel { background: #f9fbff; border-color: #d8e5fb; }
-#app .is-agent-section .market-intro { background: white; border-color: var(--app-border); border-radius: 12px; }
+#app .is-agent-section :is(.source-panel, .memory-settings, .memory-list, .memory-audit, .memory-lifecycle-history, .memory-receipt-reviews, .mcp-card, .server-card, .version-panel, .config-editor, .market-item) { border: 1px solid #e5e7eb; background: #ffffff; box-shadow: none; border-radius: 12px; }
+#app .is-agent-section .memory-settings { border-left: 1px solid #e5e7eb; background: #ffffff; }
+#app .is-agent-section .memory-settings h3, #app .is-agent-section .source-panel h3, #app .is-agent-section .memory-list h3 { color: #18181b; font-size: 15px; font-weight: 650; }
+#app .is-agent-section .link-install-panel { background: #ffffff; border-color: #e5e7eb; }
+#app .is-agent-section .market-intro { background: #ffffff; border-color: #e5e7eb; border-radius: 12px; }
 #app .is-agent-section .market-header .eyebrow { display: none; }
-#app .is-agent-section .market-item:hover { border-color: #b7cdf9; box-shadow: none; }
-#app .is-agent-section .el-table { --el-table-header-bg-color: #f8fafc; border-color: var(--app-border); }
-#app .is-agent-section .el-button--primary:not(.is-plain):not(.is-link):not(.is-text):not(.is-disabled):not(:disabled) { background:var(--app-primary); border-color:var(--app-primary); box-shadow:none; }
+#app .is-agent-section .market-item:hover { border-color: #d4d8e0; box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04); transform: none; }
+#app .is-agent-section .type-filters button { background: #f4f4f5; color: #52525b; border-radius: 8px; font-size: 13.5px; }
+#app .is-agent-section .type-filters button.active { background: #18181b; color: #ffffff; border-color: #18181b; box-shadow: none; }
+#app .is-agent-section .el-table { --el-table-header-bg-color: #fafafa; --el-table-border-color: #e5e7eb; --el-table-row-hover-bg-color: #fafafa; border: 1px solid #e5e7eb; border-radius: 12px; overflow: hidden; font-size: 13.5px; }
+#app .is-agent-section .el-button--primary:not(.is-plain):not(.is-link):not(.is-text):not(.is-disabled):not(:disabled) { --el-button-bg-color: #f97316; --el-button-border-color: #f97316; --el-button-hover-bg-color: #ea580c; --el-button-hover-border-color: #ea580c; background: #f97316; border-color: #f97316; border-radius: 8px; box-shadow: none; }
+#app .is-agent-section .el-button--primary:not(.is-plain):not(.is-link):not(.is-text):not(.is-disabled):not(:disabled):hover { background: #ea580c; border-color: #ea580c; }
+#app .is-agent-section .el-switch.is-checked .el-switch__core { background-color: #f97316; border-color: #f97316; }
+#app .is-agent-section .server-title > .el-icon { width: 36px; height: 36px; border-radius: 10px; color: #ea580c; background: #fff7ed; border: 1px solid #fed7aa; font-size: 18px; }
+#app .is-agent-section .server-title h3 { font-size: 16px; font-weight: 650; color: #18181b; }
+#app .is-agent-section .trace-brand { background: #fff7ed; color: #ea580c; border: 1px solid #fed7aa; border-radius: 10px; box-shadow: none; }
+#app .is-agent-section .trace-history { background: #f6f7f9; border-color: #e5e7eb; }
+#app .is-agent-section .trace-run.active { background: #e8eaef; border-color: #d4d8e0; }
+#app .is-agent-section .trace-filter-chips button.active { background: #fff7ed; color: #c2410c; border-color: #fdba74; }
+#app .is-agent-section .trace-event.selected { background: #fffaf5; border-color: #fed7aa; }
 #app .is-agent-workspace .chat-workspace { background: white; }
 #app .is-agent-workspace .chat-workspace .chat-sidebar { background:var(--app-bg-alt); border-color: var(--app-border); }
 #app .is-agent-workspace .chat-workspace .chat-header { background: white; border-color: var(--app-border); }

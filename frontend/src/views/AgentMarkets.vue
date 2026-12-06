@@ -1,8 +1,19 @@
 <template>
-  <section class="market-page" aria-labelledby="market-title">
-    <header class="market-header">
-      <div><h2 id="market-title"><AgentSectionIcon kind="markets" />资源市场</h2></div>
-      <el-button :loading="loading" @click="refresh"><AppIcon name="Refresh" :size="16" />刷新目录</el-button>
+  <section class="market-page cc-surface" aria-labelledby="market-title">
+    <header class="cc-page-header market-header">
+      <div class="cc-page-title-wrap">
+        <span class="cc-page-icon" aria-hidden="true"><AppIcon name="Compass" :size="18" /></span>
+        <div>
+          <h2 id="market-title">资源市场</h2>
+          <p>浏览收录的 Agent、MCP 与 Skill 外部生态平台，查看核对来源与接入条件</p>
+        </div>
+      </div>
+      <div class="cc-page-actions">
+        <button type="button" class="cc-btn" :disabled="loading" @click="refresh">
+          <AppIcon name="Refresh" :size="14" />
+          <span>{{ loading ? '刷新中…' : '刷新目录' }}</span>
+        </button>
+      </div>
     </header>
 
     <section class="market-intro" aria-label="资源目录与本系统的关系">
@@ -59,6 +70,7 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import AgentSectionIcon from '@/components/chat/AgentSectionIcon.vue'
 import CollectionEmptyState from '@/components/CollectionEmptyState.vue'
+import '@/assets/cc-switch-hub.css'
 import { captureAccountRequest } from '@/api/request'
 const request=captureAccountRequest()
 import { useUserStore } from '@/stores/user'

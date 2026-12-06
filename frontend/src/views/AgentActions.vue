@@ -1,6 +1,14 @@
 <template>
-  <section class="action-page">
-    <header><h2><AgentSectionIcon kind="actions" />助手操作确认</h2></header>
+  <section class="action-page cc-surface">
+    <header class="cc-page-header">
+      <div class="cc-page-title-wrap">
+        <span class="cc-page-icon" aria-hidden="true"><AppIcon name="Finished" :size="18" /></span>
+        <div>
+          <h2>助手操作确认</h2>
+          <p>集中审阅智能体发起的业务写操作草稿、检测核对单与高影响确认记录</p>
+        </div>
+      </div>
+    </header>
     <div v-if="reviewSessionId" id="creation-review" ref="reviewPanel" tabindex="-1" class="creation-review-panel" aria-label="原会话检测核对">
       <DetectionCreationReview :session-id="reviewSessionId" @changed="refreshKey++" />
     </div>
@@ -10,10 +18,11 @@
 <script setup>
 import { computed, ref, nextTick, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import AgentSectionIcon from "@/components/chat/AgentSectionIcon.vue"
+import AppIcon from '@/components/AppIcon.vue'
 import AgentActionList from '@/components/chat/AgentActionList.vue'
 import DetectionCreationReview from '@/components/chat/DetectionCreationReview.vue'
 import { validReviewSession } from '@/utils/agentActions'
+import '@/assets/cc-switch-hub.css'
 
 const route = useRoute()
 const reviewSessionId = computed(() => validReviewSession(route.query.sessionId) ? route.query.sessionId : '')

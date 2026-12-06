@@ -1,6 +1,24 @@
 <template>
-  <section class="mcp-page app-panel">
-    <header><div><h2><AgentSectionIcon kind="mcp" />MCP 工具</h2></div><el-button :loading="loading" @click="refresh"><AppIcon name="Refresh" :size="16" />刷新状态</el-button></header>
+  <section class="mcp-page cc-surface">
+    <header class="cc-page-header">
+      <div class="cc-page-title-wrap">
+        <span class="cc-page-icon" aria-hidden="true"><AppIcon name="Connection" :size="18" /></span>
+        <div>
+          <h2>MCP 工具</h2>
+          <p>管理隔离 Fetch 网页抓取工具的安装、连接核验、版本回退与退出清理回执</p>
+        </div>
+      </div>
+      <div class="cc-page-actions">
+        <span v-if="state" class="cc-hub-pill" :class="{ teal: state.status === 'INSTALLED' && state.enabled }">
+          <i class="cc-status-dot" :class="state.status === 'INSTALLED' && state.enabled ? 'ok' : state.status === 'INSTALLING' ? 'orange' : ''" />
+          {{ statusLabel(state.status) }}{{ state.status === 'INSTALLED' ? (state.enabled ? ' · 已启用' : ' · 未启用') : '' }}
+        </span>
+        <button type="button" class="cc-btn" :disabled="loading" @click="refresh">
+          <AppIcon name="Refresh" :size="14" />
+          <span>{{ loading ? '刷新中…' : '刷新状态' }}</span>
+        </button>
+      </div>
+    </header>
     <p v-if="error&&state" class="error" role="alert">{{ error }}</p>
     <AgentLifecycleGuide label="Fetch 安装与使用说明" :steps="mcpStages" />
     <CollectionEmptyState v-if="!state" :loading="loading" :error="error" empty-title="MCP 状态尚未读取" @retry="refresh" />
@@ -82,6 +100,7 @@ import {knownCount} from '@/utils/countPresentation'
 import CollectionEmptyState from '@/components/CollectionEmptyState.vue'
 import { ElMessageBox } from 'element-plus'
 import { captureAccountRequest } from '@/api/request'
+import '@/assets/cc-switch-hub.css'
 const request=captureAccountRequest()
 const state=ref(null),loading=ref(false),busy=ref(false),error=ref(''),dialogError=ref(''),probeResult=ref(''),installOpen=ref(false),licenseAccepted=ref(false)
 const hasPendingExits=computed(()=>knownCount(state.value?.executionReceipts?.pendingCount)>0)

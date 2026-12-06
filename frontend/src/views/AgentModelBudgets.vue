@@ -1,13 +1,45 @@
 <template>
-  <div class="operation-page">
-    <PageHero title="企业模型额度" icon="DataAnalysis" description="本站用量仅含 AgentScope 请求。"><template #actions><el-button @click="$router.push('/agent/model-quotas')">LLM模型管理</el-button><el-button :loading="loading" @click="load">刷新</el-button><el-button type="primary" @click="configure(null)"><AppIcon name="Plus" :size="16" />登记企业额度</el-button></template></PageHero>
+  <div class="operation-page cc-budgets-page cc-surface">
+    <header class="cc-page-header">
+      <div class="cc-page-title-wrap">
+        <span class="cc-page-icon" aria-hidden="true"><AppIcon name="Tickets" :size="18" /></span>
+        <div>
+          <h2>企业模型额度</h2>
+          <p>登记企业级模型免费/预算额度，追加供应商控制台余额核对记录（本站用量仅含 AgentScope 请求）</p>
+        </div>
+      </div>
+      <div class="cc-page-actions">
+        <router-link to="/agent/model-quotas" class="cc-btn">
+          <AppIcon name="DataAnalysis" :size="14" />
+          <span>用量统计</span>
+        </router-link>
+        <router-link v-if="user.capabilities?.agentModelConfig === true" to="/agent/model-config" class="cc-btn">
+          <AppIcon name="Key" :size="14" />
+          <span>供应商</span>
+        </router-link>
+        <button type="button" class="cc-btn" :disabled="loading" @click="load">
+          <AppIcon name="Refresh" :size="14" />
+          <span>{{ loading ? '刷新中…' : '刷新' }}</span>
+        </button>
+        <button type="button" class="cc-btn cc-btn-primary" @click="configure(null)">
+          <AppIcon name="Plus" :size="14" />
+          <span>登记企业额度</span>
+        </button>
+      </div>
+    </header>
     <el-alert v-if="error && rows.length" :title="error" type="warning" :closable="false" />
     <el-alert v-if="budgetChanged" title="模型额度已有新记录 当前登记或核对内容已保留" type="warning" :closable="false"><el-button text :disabled="busy" @click="readLatestBudgets">核对最新额度</el-button></el-alert>
     <LlmUsageOverviewChart v-if="rows.length" :items="visualItems" unit="token" />
     <section class="operation-cards" aria-label="各模型额度">
-      <article v-for="row in rows" :key="row.model_id" class="operation-card">
-        <h3>{{ row.model_id }}</h3>
-        <el-tag :type="warning(row.alert)?'warning':'info'">{{ labels[row.alert]||row.alert }}</el-tag>
+      <article v-for="row in rows" :key="row.model_id" class="operation-card cc-budget-card">
+        <div class="cc-budget-card-head">
+          <span class="cc-provider-badge lg" :style="budgetBadgeStyle(row.model_id)" aria-hidden="true">{{ providerMeta(row.model_id).code }}</span>
+          <div class="cc-budget-card-title">
+            <h3>{{ stripProviderPrefix(row.model_id) }}</h3>
+            <small>{{ providerMeta(row.model_id).label }} · {{ row.model_id }}</small>
+          </div>
+          <el-tag :type="warning(row.alert)?'warning':'info'">{{ labels[row.alert]||row.alert }}</el-tag>
+        </div>
         <LlmQuotaBar label="企业额度消耗进度" :limit="row.total_tokens" :spent="row.usage?.reportedTokens" :reserved="row.reserved_tokens" :available="row.available_tokens" :warning-percent="Number(row.warning_percent || 80)" unit="Tokens" />
         <div class="operation-metrics">
           <div><strong>{{ row.providerObservation ? count(row.providerObservation.remaining_tokens) : '尚未核对' }}</strong><span>供应商剩余 · 上次核对值</span></div>
@@ -54,7 +86,13 @@ import AppIcon from '../components/AppIcon.vue'
 import LlmQuotaBar from '../components/LlmQuotaBar.vue'
 import LlmUsageOverviewChart from '../components/LlmUsageOverviewChart.vue'
 import CollectionEmptyState from '../components/CollectionEmptyState.vue'
+import { providerMeta, stripProviderPrefix } from '../utils/ccSwitchProviders'
 import '../assets/quality-operations.css'
+import '../assets/cc-switch-hub.css'
+function budgetBadgeStyle(id) {
+  const m = providerMeta(id)
+  return { color: m.color, background: m.bg, borderColor: m.border }
+}
 const rows=ref([]),models=ref([]),loading=ref(false),error=ref(''),busy=ref(false),formError=ref(''),policyVisible=ref(false),observationVisible=ref(false),selected=ref(null),expiry=ref(''),observedAt=ref(''),historyVisible=ref(false),observations=ref(null),historyError=ref('')
 const visualItems = computed(() => rows.value.map(row => ({
   name: row.model_id, limit: row.total_tokens, spent: row.usage?.reportedTokens,
@@ -78,3 +116,11 @@ async function saveObservation(){if(busy.value)return;const token=scope.stamp();
 async function history(row){const token=historyRead.begin();historyVisible.value=true;historyError.value='';observations.value=null;try{const data=operationData(await request.get(base+'/observations',{params:{modelId:row.model_id},signal:token.signal}));if(historyRead.current(token)){if(!Array.isArray(data))throw new Error('核对历史未完整读取');observations.value=data}}catch(e){if(historyRead.current(token))historyError.value=operationError(e)}}
 onMounted(async()=>{await load();const token=scope.stamp();if(!scope.current(token))return;try{const response=await request.get('/agui/models');const value=response.data?.models;if(scope.current(token)&&Array.isArray(value))models.value=value.filter(row=>typeof row.id==='string' && row.sharedFreeTier!==true)}catch{/* Manual policy registration remains available without activating a model. */}})
 </script>
+<style scoped>
+.cc-budgets-page { max-width: 1240px; width: 100%; margin: 0 auto; }
+.cc-budget-card { background: #ffffff; border: 1px solid #e5e7eb; border-radius: 12px; box-shadow: none; }
+.cc-budget-card-head { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 12px; margin-bottom: 12px; }
+.cc-budget-card-title { flex: 1 1 180px; min-width: 0; }
+.cc-budget-card-title h3 { margin: 0; font-size: 15.5px; font-weight: 650; color: #18181b; overflow-wrap: anywhere; }
+.cc-budget-card-title small { display: block; margin-top: 2px; font-size: 12px; color: #71717a; overflow-wrap: anywhere; }
+</style>

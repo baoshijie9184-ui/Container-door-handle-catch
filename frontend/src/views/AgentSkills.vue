@@ -1,9 +1,40 @@
 <template>
-  <section class="skills-page app-panel">
-    <header><div><h2><AgentSectionIcon kind="skills" />技能管理</h2></div><el-button :loading="loading||skillLoading" @click="refresh"><AppIcon name="Refresh" :size="16" />刷新</el-button></header>
+  <section class="skills-page cc-surface">
+    <header class="cc-page-header">
+      <div class="cc-page-title-wrap">
+        <span class="cc-page-icon" aria-hidden="true"><AppIcon name="Collection" :size="18" /></span>
+        <div>
+          <h2>Skills 技能</h2>
+          <p>从公开链接安装外部技能，或基于已授权运行提炼个人 SOP 并提交规则审核</p>
+        </div>
+      </div>
+      <div class="cc-page-actions">
+        <button type="button" class="cc-btn" :disabled="loading || skillLoading" @click="refresh">
+          <AppIcon name="Refresh" :size="14" />
+          <span>{{ loading || skillLoading ? '刷新中…' : '刷新' }}</span>
+        </button>
+        <button type="button" class="cc-btn cc-btn-primary" :disabled="!sources.length || busy" @click="newDraft">
+          <AppIcon name="Plus" :size="14" />
+          <span>编写个人 SOP</span>
+        </button>
+      </div>
+    </header>
     <p v-if="error" role="alert" class="error">{{ error }}</p>
-    <AgentLifecycleGuide label="个人 SOP 使用流程" :steps="skillStages" />
-    <section class="source-panel link-install-panel">
+    <AgentLifecycleGuide label="个人 SOP 与链接技能使用流程" :steps="skillStages" />
+
+    <nav class="cc-underline-tabs" role="tablist" aria-label="技能分区">
+      <button type="button" role="tab" :aria-selected="skillTab === 'installed'" :class="{ active: skillTab === 'installed' }" @click="skillTab = 'installed'">
+        已登记技能 <span class="cc-tab-count">{{ skills.length }}</span>
+      </button>
+      <button type="button" role="tab" :aria-selected="skillTab === 'link'" :class="{ active: skillTab === 'link' }" @click="skillTab = 'link'">
+        从链接安装 <span v-if="downloads.length" class="cc-tab-count">{{ downloads.length }}</span>
+      </button>
+      <button type="button" role="tab" :aria-selected="skillTab === 'sources'" :class="{ active: skillTab === 'sources' }" @click="skillTab = 'sources'">
+        经验提炼来源 <span class="cc-tab-count">{{ sources.length }}</span>
+      </button>
+    </nav>
+
+    <section v-show="skillTab === 'link'" class="source-panel link-install-panel">
       <h3><AgentSectionIcon kind="skills" small />从链接安装 Skill</h3>
       <dl v-if="storageStatus" class="skill-storage-metrics"><div><dt>本人存储</dt><dd>{{ mib(storageStatus.usedBytes) }} / {{ mib(storageStatus.quotaBytes) }} MiB</dd></div><div><dt>已登记文件</dt><dd>{{ storageStatus.files ?? '—' }}</dd></div><div><dt>下载预留</dt><dd>{{ mib(storageStatus.reservedBytes) }} MiB</dd></div></dl>
       <p>支持公开 GitHub 目录、skills.sh 技能详情和魔搭 Skill 链接；下载到本人后端存储后，再评测并提交独立审核。</p>
@@ -18,28 +49,37 @@
       </el-table>
       <details v-if="storageCommands.length"><summary>本人存储清理记录</summary><p v-for="command in storageCommands" :key="command.request_id">{{ command.download_id }} · {{ command.status }} · 已核实清理 {{ command.removed_files }} 文件 {{ mib(command.removed_bytes) }} MiB</p></details>
     </section>
-    <section class="source-panel">
+
+    <section v-show="skillTab === 'sources'" class="source-panel">
       <h3><AgentSectionIcon kind="skills" small />本人经验来源</h3>
-      <el-select v-model="sourceRunId" placeholder="选择本人已完成运行" aria-label="本人来源运行"><el-option v-for="run in runs" :key="run.runId" :value="run.runId" :label="skillTime(run.startedAt) + ' · ' + run.runId" /></el-select>
-      <el-button :disabled="!sourceRunId || busy" @click="capture">授权提炼此运行</el-button>
-      <el-button type="primary" :disabled="!sources.length || busy" @click="newDraft">编写个人 SOP</el-button>
+      <p>授权已完成运行的工具记录后，即可基于该运行编写脱敏个人 SOP。</p>
+      <div class="cc-source-row">
+        <el-select v-model="sourceRunId" placeholder="选择本人已完成运行" aria-label="本人来源运行"><el-option v-for="run in runs" :key="run.runId" :value="run.runId" :label="skillTime(run.startedAt) + ' · ' + run.runId" /></el-select>
+        <el-button :disabled="!sourceRunId || busy" @click="capture">授权提炼此运行</el-button>
+        <el-button type="primary" :disabled="!sources.length || busy" @click="newDraft">编写个人 SOP</el-button>
+      </div>
     </section>
-    <div v-if="supervisor" class="skill-list-controls" role="group" aria-label="技能列表范围">
-      <el-button :type="skillGroup==='all'?'primary':'default'" :aria-pressed="skillGroup==='all'" :disabled="busy" @click="switchSkillGroup('all')">全部可见技能</el-button>
-      <el-button :type="skillGroup==='review'?'primary':'default'" :aria-pressed="skillGroup==='review'" :disabled="busy" @click="switchSkillGroup('review')">待审核的链接技能</el-button>
+
+    <div v-show="skillTab === 'installed'" class="cc-skills-list-wrap">
+      <div v-if="supervisor" class="cc-skills-toolbar">
+        <div class="cc-segmented" role="group" aria-label="技能列表范围">
+          <button type="button" :class="{ active: skillGroup === 'all' }" :aria-pressed="skillGroup === 'all'" :disabled="busy" @click="switchSkillGroup('all')">全部可见技能</button>
+          <button type="button" :class="{ active: skillGroup === 'review' }" :aria-pressed="skillGroup === 'review'" :disabled="busy" @click="switchSkillGroup('review')">待审核的链接技能</button>
+        </div>
+      </div>
+      <el-table :scrollbar-tabindex="0" role="region" :aria-label="skillGroup==='review'?'待我审核的技能':'可查看的技能记录'" :data="skills" row-key="skillId" v-loading="skillLoading">
+        <template #empty><CollectionEmptyState :loading="skillLoading" :error="skillError" :empty-title="skillCursor?'本批记录未能显示':skillGroup==='review'?'暂无待我审核的技能':'暂无可查看的技能'" :empty-description="skillCursor?'可读取下一批记录。':skillGroup==='review'?'这里显示其他账号提交的链接技能。':'可从链接下载私人草稿，或授权已有运行经验后编写。'" @retry="refreshSkills()" /></template>
+        <el-table-column label="技能" min-width="180"><template #default="{row}"><div class="skill-list-name"><strong>{{ row.name||'技能名称未记录' }}</strong><small>最新可见版本 {{ latestVisibleVersion(row)?.version??'未记录' }}</small></div></template></el-table-column>
+        <el-table-column label="目标角色" width="100"><template #default="{ row }">{{ roleLabel(row.targetRole) }}</template></el-table-column>
+        <el-table-column label="最新版本状态" min-width="145"><template #default="{ row }"><StatusBadge domain="skillVersion" :code="latestVisibleVersion(row)?.status" :label="stateLabel(latestVisibleVersion(row)?.status)" /></template></el-table-column>
+        <el-table-column label="发布版本" width="100"><template #default="{ row }">{{ activeVisibleVersion(row)?.evidence?.sourceType === 'EXTERNAL_UPLOAD' ? '历史记录' : row.activeVersion ? 'v' + row.activeVersion : '未发布' }}</template></el-table-column>
+        <el-table-column label="实际加载" width="100"><template #default="{row}">{{ knownCount(row.useCount)??'—' }}</template></el-table-column>
+        <el-table-column label="维护" min-width="140"><template #default="{ row }"><StatusBadge domain="skillMaintenance" :code="skillMaintenance(row).code" /></template></el-table-column>
+        <el-table-column label="操作" width="150"><template #default="{ row }"><el-button text :disabled="busy" @click="select(row)"><AppIcon name="Search" :size="15" />{{ skillGroup==='review'?'查看并审核':'查看与管理' }}</el-button></template></el-table-column>
+      </el-table>
+      <p v-if="skillError && skills.length" class="error" role="alert">{{ skillError }}</p>
+      <el-button v-if="skillCursor" class="skill-list-more" :loading="skillLoading" :disabled="busy" @click="refreshSkills(skillCursor)">加载更多{{ skillGroup==='review'?'待审记录':'技能' }}</el-button>
     </div>
-    <el-table :scrollbar-tabindex="0" role="region" :aria-label="skillGroup==='review'?'待我审核的技能':'可查看的技能记录'" :data="skills" row-key="skillId" v-loading="skillLoading">
-      <template #empty><CollectionEmptyState :loading="skillLoading" :error="skillError" :empty-title="skillCursor?'本批记录未能显示':skillGroup==='review'?'暂无待我审核的技能':'暂无可查看的技能'" :empty-description="skillCursor?'可读取下一批记录。':skillGroup==='review'?'这里显示其他账号提交的链接技能。':'可从链接下载私人草稿，或授权已有运行经验后编写。'" @retry="refreshSkills()" /></template>
-      <el-table-column label="技能" min-width="180"><template #default="{row}"><div class="skill-list-name"><strong>{{ row.name||'技能名称未记录' }}</strong><small>最新可见版本 {{ latestVisibleVersion(row)?.version??'未记录' }}</small></div></template></el-table-column>
-      <el-table-column label="目标角色" width="100"><template #default="{ row }">{{ roleLabel(row.targetRole) }}</template></el-table-column>
-      <el-table-column label="最新版本状态" min-width="145"><template #default="{ row }"><StatusBadge domain="skillVersion" :code="latestVisibleVersion(row)?.status" :label="stateLabel(latestVisibleVersion(row)?.status)" /></template></el-table-column>
-      <el-table-column label="发布版本" width="100"><template #default="{ row }">{{ activeVisibleVersion(row)?.evidence?.sourceType === 'EXTERNAL_UPLOAD' ? '历史记录' : row.activeVersion ? 'v' + row.activeVersion : '未发布' }}</template></el-table-column>
-      <el-table-column label="实际加载" width="100"><template #default="{row}">{{ knownCount(row.useCount)??'—' }}</template></el-table-column>
-      <el-table-column label="维护" min-width="140"><template #default="{ row }"><StatusBadge domain="skillMaintenance" :code="skillMaintenance(row).code" /></template></el-table-column>
-      <el-table-column label="操作" width="150"><template #default="{ row }"><el-button text :disabled="busy" @click="select(row)"><AppIcon name="Search" :size="15" />{{ skillGroup==='review'?'查看并审核':'查看与管理' }}</el-button></template></el-table-column>
-    </el-table>
-    <p v-if="skillError && skills.length" class="error" role="alert">{{ skillError }}</p>
-    <el-button v-if="skillCursor" class="skill-list-more" :loading="skillLoading" :disabled="busy" @click="refreshSkills(skillCursor)">加载更多{{ skillGroup==='review'?'待审记录':'技能' }}</el-button>
     <el-dialog v-model="editing" class="learned-skill-dialog" append-to-body :title="editingSkill ? '修订技能版本' : '创建个人 SOP'" width="min(720px, 94vw)" :close-on-click-modal="false" :close-on-press-escape="!busy" :show-close="!busy">
       <el-form label-position="top" :disabled="busy" @submit.prevent="saveDraft">
         <el-form-item label="名称 小写字母数字和短横线"><el-input v-model="form.name" :disabled="!!editingSkill" maxlength="64" /></el-form-item>
@@ -122,7 +162,9 @@ import {skillTime,skillMaintenance,skillRuleState,skillRuleLabel,readSkillView,r
 import { knownCount } from '@/utils/countPresentation'
 import { computed, ref, onMounted, onBeforeUnmount, watch } from 'vue'
 import { captureAccountRequest } from '@/api/request'
+import '@/assets/cc-switch-hub.css'
 const request=captureAccountRequest()
+const skillTab = ref('installed')
 import { useRoute } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
 const skills=ref([]), sources=ref([]), runs=ref([]), mine=ref(null), selected=ref(null), loading=ref(false), busy=ref(false), error=ref(''), dialogError=ref('')
@@ -203,8 +245,10 @@ watch(detailOpen,open=>{if(!open){detailGeneration++;detailLoading.value=false}}
 onMounted(async()=>{await refresh();await refreshDownloads()});onBeforeUnmount(()=>{stopped=true;generation++;skillGeneration++;downloadGeneration++;detailGeneration++;clearTimeout(downloadTimer)})
 </script>
 <style scoped>
+.cc-skills-toolbar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:14px}
+.cc-source-row{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-top:12px}
 .skill-list-controls{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}.skill-list-controls .el-button+.el-button{margin-left:0}.skill-list-more{margin-top:12px}
-.download-source{overflow-wrap:anywhere}.skill-link-role{flex:none;align-self:flex-end;height:36px;margin-right:4px;padding:0 14px;font-size:15px;font-weight:550}.link-install-panel>.el-input{margin-bottom:12px}.skills-page{padding:24px;background:white;border:1px solid #e3eaf5;border-radius:16px}.skills-page>header{display:flex;justify-content:space-between;align-items:center;gap:16px}.skills-page p{color:#64748b;font-size:13px;line-height:1.7}.source-panel,.version-card,.review-panel,.eval-row{margin:18px 0;padding:16px;background:#f7faff;border:1px solid #dce7f7;border-radius:12px}.source-panel .el-select{width:min(520px,100%);margin-right:12px}.version-card pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;line-height:1.8;color:#23344d}.actions,.review-panel{display:flex;gap:12px;flex-wrap:wrap}.review-panel .el-textarea,.review-panel .el-input{width:100%}.error{color:#b42318!important}.audit-row{overflow-wrap:anywhere}.skills-page :deep(.el-dialog__body){max-height:70vh;overflow:auto}.skills-page :deep(button){transition:transform .15s ease}.skills-page :deep(button:hover:not(:disabled)){transform:scale(1.02)}.skills-page :deep(button:active:not(:disabled)){transform:scale(.98)}@media(prefers-reduced-motion:reduce){.skills-page :deep(button){transition:none;transform:none!important}}@media(max-width:600px){.skills-page{padding:12px}.skills-page>header{align-items:flex-start}.source-panel .el-button{margin:10px 0}}
+.download-source{overflow-wrap:anywhere}.skill-link-role{flex:none;align-self:flex-end;height:36px;margin-right:4px;padding:0 14px;font-size:13.5px;font-weight:550}.link-install-panel>.el-input{margin-bottom:12px}.skills-page{padding:0}.skills-page p{color:#71717a;font-size:13px;line-height:1.7}.source-panel,.version-card,.review-panel,.eval-row{margin:0 0 16px;padding:18px 20px;background:#ffffff;border:1px solid #e5e7eb;border-radius:12px}.source-panel .el-select{width:min(480px,100%)}.version-card pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;line-height:1.8;color:#18181b}.actions,.review-panel{display:flex;gap:12px;flex-wrap:wrap}.review-panel .el-textarea,.review-panel .el-input{width:100%}.error{color:#b42318!important}.audit-row{overflow-wrap:anywhere}.skills-page :deep(.el-dialog__body){max-height:70vh;overflow:auto}@media(max-width:600px){.source-panel .el-button{margin:0}}
 </style>
 <style>
 .learned-skill-dialog .el-dialog__body{max-height:65vh;overflow:auto;overscroll-behavior:contain}.learned-skill-dialog .version-card,.learned-skill-dialog .review-panel,.learned-skill-dialog .eval-row{margin:18px 0;padding:16px;background:#f7faff;border:1px solid #dce7f7;border-radius:12px}.learned-skill-dialog pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;line-height:1.8}.learned-skill-dialog p{line-height:1.7;font-size:13px;overflow-wrap:anywhere}.learned-skill-dialog .actions,.learned-skill-dialog .review-panel{display:flex;gap:12px;flex-wrap:wrap}.learned-skill-dialog .review-panel .el-textarea,.learned-skill-dialog .review-panel .el-input{width:100%}.learned-skill-dialog .error{color:#b42318}.learned-skill-dialog button{transition:transform .15s ease}.learned-skill-dialog button:hover:not(:disabled){transform:scale(1.02)}.learned-skill-dialog button:active:not(:disabled){transform:scale(.98)}@media(prefers-reduced-motion:reduce){.learned-skill-dialog button{transition:none;transform:none!important}}@media(max-width:600px){.learned-skill-dialog .el-dialog__body{padding:12px}.learned-skill-dialog .version-card{padding:12px}}

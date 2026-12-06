@@ -73,4 +73,10 @@ test('CC Switch API-Key scope excludes direct/local-routing proxy modes and keep
   assert.doesNotMatch(configSrc, /localStorage|sessionStorage/)
   assert.ok(quotaSrc.includes('cc-usage-header'))
   assert.ok(overviewSrc.includes('onSelectModel'))
+
+  // Remaining Agent Hub pages adopt the unified CC Switch topbar / tabs
+  for (const file of ['AgentMcp.vue', 'AgentSkills.vue', 'AgentMemory.vue', 'AgentModelBudgets.vue', 'AgentActions.vue', 'AgentMarkets.vue']) {
+    const src = readFrontendFile('src', 'views', file)
+    assert.ok(src.includes('cc-page-header'), `${file} should use unified cc-page-header`)
+  }
 })
