@@ -10,8 +10,7 @@ const reasonLabels = {
 export function availabilityLabel(row) {
   if (row.usable === true) return '可使用'
   if (row.usable !== false) return '—'
-  const reason = reasonLabels[row.availabilityReason]
-  return reason ? `不可使用（${reason}）` : '不可使用'
+  return reasonLabels[row.availabilityReason] || '—'
 }
 
 export function uploadApprovalActions(row, { supervisor, ownUpload }) {

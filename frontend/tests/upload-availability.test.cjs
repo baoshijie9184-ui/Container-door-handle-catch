@@ -5,7 +5,9 @@ const { importFrontendModule } = require('./helpers/project-source.cjs')
 test('批次可用状态和角色操作保持一致',async()=>{
   const {availabilityLabel,uploadApprovalActions}=await importFrontendModule('src','utils','uploadAvailability.js')
   const row={usable:false,uploadApprovalVersion:0,availabilityReason:'DRAFT'}
-  assert.equal(availabilityLabel(row),'不可使用（待提交申请）')
+  assert.equal(availabilityLabel(row),'待提交申请')
+  assert.equal(availabilityLabel({usable:false,availabilityReason:'DISPATCHED'}),'已派单')
+  assert.equal(availabilityLabel({usable:false,availabilityReason:'UNKNOWN'}),'—')
   assert.deepEqual(uploadApprovalActions(row,{supervisor:false,ownUpload:true}),['submit'])
   assert.deepEqual(uploadApprovalActions(row,{supervisor:false,ownUpload:false}),[])
   assert.deepEqual(uploadApprovalActions(row,{supervisor:true,ownUpload:true}),[])
