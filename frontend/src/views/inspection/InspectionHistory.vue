@@ -223,13 +223,10 @@
         show-icon
         :closable="false"
         style="margin-bottom: 14px;"
-        :message="`任务 ${assignmentTask.taskNumber || assignmentTask.taskId} 将分派到复检站点，后续由责任人完成复检与处置。`"
+        :message="`任务 ${assignmentTask.taskNumber || assignmentTask.taskId} 将分派给复检员工，后续由该员工完成复检与处置。`"
       />
       <el-form :model="assignmentForm" label-width="110px">
-        <el-form-item label="复检站点">
-          <el-input v-model="assignmentForm.qualityStation" placeholder="例如：复检站-1 / 产线A复检位" />
-        </el-form-item>
-        <el-form-item label="责任人">
+        <el-form-item label="复检员工">
           <QualityAssigneePicker :task-id="assignmentTask?.taskId" v-model="assignmentForm.assignee" v-model:user-id="assignmentForm.assigneeUserId" v-model:revision="assignmentForm.assigneeRevision" :disabled="assignmentSubmitting||assignmentTask?.mutationConflicted" />
         </el-form-item>
         <el-form-item label="截止时间">
@@ -1203,12 +1200,12 @@ const submitQualityAssignment = async () => {
     ElMessage.error('请选择需要分派的任务')
     return
   }
-  if (!assignmentForm.qualityStation.trim() || !assignmentForm.assignee.trim()) {
-    ElMessage.warning('请填写复检站点和责任人')
+  if (!assignmentForm.assignee.trim()) {
+    ElMessage.warning('请选择复检员工')
     return
   }
 
-  if(!assignmentForm.assigneeUserId||!assignmentForm.assigneeRevision){ElMessage.warning('请从账号列表重新选择责任人');return}
+  if(!assignmentForm.assigneeUserId||!assignmentForm.assigneeRevision){ElMessage.warning('请从账号列表重新选择复检员工');return}
   assignmentSubmitting.value = true
   try {
     const response = await assignDetectionQualityTask(assignmentTask.value.taskId, taskMutationPayload(assignmentTask.value, {

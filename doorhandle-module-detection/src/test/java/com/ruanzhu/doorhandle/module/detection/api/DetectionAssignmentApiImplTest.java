@@ -27,6 +27,16 @@ class DetectionAssignmentApiImplTest {
         var view=api.preview(boss,new DetectionAssignmentApi.Command("task-1"," 站点A ","alice",null,null));
         assertThat(view.command().qualityStation()).isEqualTo("站点A");assertThat(view.command().dueAt()).isEqualTo("2026-10-30T15:00");verifyNoInteractions(service);
     }
+    @Test void allowsAssignmentWithoutQualityStation(){
+        var preview=api.preview(boss,new DetectionAssignmentApi.Command("task-1",null,"alice",null,"直接复检"));
+        assertThat(preview.command().qualityStation()).isNull();
+        TransactionSynchronizationManager.setActualTransactionActive(true);
+        when(service.assignQualityTask(anyString(),any())).thenAnswer(inv->{var request=(com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionTaskAssignmentRequest)inv.getArgument(1);
+            task.setAssignee(request.getAssignee());task.setQualityStation(request.getQualityStation());task.setAssignmentRemark(request.getAssignmentRemark());task.setFlowStatus("REVIEWING");return null;});
+        var applied=api.apply(boss,preview.command(),preview.resourceVersion());
+        assertThat(applied.after().qualityStation()).isNull();
+        assertThat(applied.after().assignee()).isEqualTo("alice");
+    }
     @Test void locksTaskRechecksSnapshotAndVerifiesRealSavedFields(){
         var preview=api.preview(boss,command);TransactionSynchronizationManager.setActualTransactionActive(true);
         when(service.assignQualityTask(anyString(),any())).thenAnswer(inv->{var request=(com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionTaskAssignmentRequest)inv.getArgument(1);

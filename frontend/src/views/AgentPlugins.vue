@@ -372,7 +372,7 @@ function readableToolTitle(name) {
   if (name.startsWith('delegate_')) {
     const map = {
       delegate_detection_specialist: '委派 · 检测分析专家',
-      delegate_quality_specialist: '委派 · 质检报告专家',
+      delegate_quality_specialist: '委派 · 检测报告专家',
       delegate_device_specialist: '委派 · 设备运维专家',
       delegate_task_specialist: '委派 · 任务调度专家',
       delegate_dispatch_specialist: '委派 · 产线派单专家'

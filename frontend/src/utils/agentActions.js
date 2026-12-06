@@ -33,7 +33,7 @@ export function validAgentAction(value){
  if(!value||!token(value.actionId)||!Number.isSafeInteger(value.version)||value.version<1||!states.has(value.status))return false
  if(value.operation==='ASSIGN_QUALITY_TASK'){
   const c=value.command,pinned=c?.assigneeUserId!=null||c?.assigneeRevision!=null
-  return token(c?.taskId)&&!!value.before&&typeof value.before==='object'&&typeof c.qualityStation==='string'&&typeof c.assignee==='string'&&(!pinned||Number.isSafeInteger(c.assigneeUserId)&&c.assigneeUserId>0&&/^[a-f0-9]{64}$/.test(c.assigneeRevision))
+  return token(c?.taskId)&&!!value.before&&typeof value.before==='object'&&(c.qualityStation==null||typeof c.qualityStation==='string')&&typeof c.assignee==='string'&&(!pinned||Number.isSafeInteger(c.assigneeUserId)&&c.assigneeUserId>0&&/^[a-f0-9]{64}$/.test(c.assigneeRevision))
  }
  if(value.operation==='CREATE_DETECTION'){
   const p=value.creation

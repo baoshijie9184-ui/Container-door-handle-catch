@@ -207,10 +207,7 @@
     <el-dialog v-model="assignmentDialogVisible" :top="boardRequest ? '4dvh' : undefined" :append-to-body="!!boardRequest" class="quality-operation-dialog" :class="{ 'board-calibration-dialog': boardRequest }" title="分派复检任务" width="min(640px, 96vw)" :close-on-click-modal="!assignmentSubmitting" :close-on-press-escape="!assignmentSubmitting" :show-close="!assignmentSubmitting">
       <QualityTaskContext :compact="!!boardRequest" :task="assignmentTask" operation="assignment" />
       <el-form :model="assignmentForm" label-position="top" :disabled="assignmentSubmitting||qualityActionAcknowledged.assignment||assignmentTask?.mutationConflicted">
-        <el-form-item label="复检站点">
-          <el-input v-model="assignmentForm.qualityStation" aria-label="例如：复检站-1 / 产线A复检位" placeholder="例如：复检站-1 / 产线A复检位" />
-        </el-form-item>
-        <el-form-item label="责任人">
+        <el-form-item label="复检员工">
           <QualityAssigneePicker :task-id="assignmentTask?.taskId" v-model="assignmentForm.assignee" v-model:user-id="assignmentForm.assigneeUserId" v-model:revision="assignmentForm.assigneeRevision" :disabled="assignmentSubmitting||qualityActionAcknowledged.assignment||assignmentTask?.mutationConflicted" />
         </el-form-item>
         <el-form-item label="截止时间">

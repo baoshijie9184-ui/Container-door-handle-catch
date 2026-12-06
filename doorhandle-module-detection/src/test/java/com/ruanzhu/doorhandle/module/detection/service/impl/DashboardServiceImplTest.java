@@ -117,12 +117,10 @@ class DashboardServiceImplTest {
 
         @SuppressWarnings("unchecked")
         List<Map<String, Object>> series = (List<Map<String, Object>>) stats.get("series");
-        assertEquals(5, series.size());
+        assertEquals(3, series.size());
         assertTrue(series.contains(Map.of("name", "返工", "value", 2)));
         assertTrue(series.contains(Map.of("name", "放行", "value", 3)));
         assertTrue(series.contains(Map.of("name", "重新检测", "value", 0)));
-        assertTrue(series.contains(Map.of("name", "隔离", "value", 0)));
-        assertTrue(series.contains(Map.of("name", "报废", "value", 0)));
     }
 
     @Test

@@ -1,13 +1,13 @@
 <template>
   <section class="page-shell historical-ledger">
-    <PageHero :title="scope === 'all' ? '全部历史台账' : '我的历史台账'" icon="Tickets"
-      description="旧台账仅保留检测汇总，未保存原图和结果文件。">
+    <PageHero :title="scope === 'all' ? '全部历史检测记录' : '历史检测记录'" icon="Tickets"
+      description="早期导入的历史记录仅保留检测汇总，未保存原图和结果文件。">
       <template #actions>
-        <div v-if="isSupervisor" class="ledger-scope" role="group" aria-label="台账查看范围">
+        <div v-if="isSupervisor" class="ledger-scope" role="group" aria-label="记录查看范围">
           <el-button :type="scope === 'mine' ? 'primary' : 'default'" :aria-pressed="scope === 'mine'"
-            @click="switchScope('mine')">我的台账</el-button>
+            @click="switchScope('mine')">本人记录</el-button>
           <el-button :type="scope === 'all' ? 'primary' : 'default'" :aria-pressed="scope === 'all'"
-            @click="switchScope('all')">全部台账</el-button>
+            @click="switchScope('all')">全部记录</el-button>
         </div>
         <el-button :loading="loading" @click="refresh"><AppIcon name="Refresh" :size="16" />刷新</el-button>
       </template>
@@ -15,15 +15,15 @@
 
     <div class="table-panel">
       <div class="collection-heading">
-        <h2>台账记录</h2>
+        <h2>历史记录</h2>
         <span>{{ loading ? '正在读取…' : error ? '本次读取失败' : total === null ? '' : `共 ${total} 条` }}</span>
       </div>
       <el-alert v-if="error && records.length" :title="error + '；下方保留上次已读取的记录。'" type="error" :closable="false" />
       <TableReadHint v-if="records.length" />
-      <el-table :data="records" row-key="id" role="region" aria-label="历史台账记录" :scrollbar-tabindex="0" v-loading="loading">
+      <el-table :data="records" row-key="id" role="region" aria-label="历史检测记录" :scrollbar-tabindex="0" v-loading="loading">
         <template #empty>
           <CollectionEmptyState :loading="loading" :error="error"
-            :empty-title="scope === 'mine' ? '暂无分派到本账号的台账' : '暂无历史台账'"
+            :empty-title="scope === 'mine' ? '暂无分派到本账号的历史记录' : '暂无历史检测记录'"
             :empty-description="scope === 'mine' ? '分派到本账号后会显示在这里。' : ''"
             @retry="retry" />
         </template>

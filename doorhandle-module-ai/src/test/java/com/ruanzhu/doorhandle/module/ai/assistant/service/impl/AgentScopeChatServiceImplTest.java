@@ -184,6 +184,7 @@ class AgentScopeChatServiceImplTest {
         verifyNoInteractions(knowledge, memory);
     }
     @Test void aguiUsesDatabaseHistoryAndSameAccountMemoryAndPersistsBeforeReply()throws Exception{
+        settings.setRagEnabled(true);
         var links=mock(MessageExecutionLinks.class);
         ObjectProvider<MessageExecutionLinks> linkProvider=mock(ObjectProvider.class);
         when(linkProvider.getIfAvailable()).thenReturn(links);service.setExecutionLinks(linkProvider);
@@ -226,6 +227,7 @@ class AgentScopeChatServiceImplTest {
         verify(sessions).appendAssistantMessage(any(),eq("s1"),contains("CSV"),eq("TEXT"),eq("AGENTSCOPE"),isNull());
     }
     @Test void longKnowledgeReferenceCannotTruncateTheAccountPreference(){
+        settings.setRagEnabled(true);
         var memorySource = new Source("MEMORY","own-preference","0:"+"b".repeat(64));
         String memoryText = "[用户历史记忆]\n- 本人时区为 UTC+8";
         when(memory.accountReference(any(),eq("s1"),anyString(),eq(10),eq(2000)))
@@ -240,6 +242,20 @@ class AgentScopeChatServiceImplTest {
         });
         when(sessions.appendAssistantMessage(any(),any(),any(),any(),any(),any())).thenReturn(new ChatMessageResponse());
         service.handleUserMessage("alice",request());
+    }
+    @Test void skipsKnowledgeRagRetrievalByDefault() {
+        var memorySource = new Source("MEMORY", "own-preference", "1:" + "b".repeat(64));
+        when(memory.accountReference(any(), eq("s1"), anyString(), eq(10), eq(2000)))
+                .thenReturn(new ReferenceContext("本人偏好", List.of(memorySource)));
+        when(api.startWithReferences(any(), anyString(), anyList(), any(), any(), eq("CHAT"), anyString())).thenAnswer(inv -> {
+            var reference = inv.getArgument(3, ReferenceContext.class);
+            assertThat(reference.text()).isEqualTo("本人偏好");
+            assertThat(reference.sources()).containsExactly(memorySource);
+            return new AgentConversationApi.Run(CompletableFuture.completedFuture("已回答"), () -> {});
+        });
+        when(sessions.appendAssistantMessage(any(), any(), any(), any(), any(), any())).thenReturn(new ChatMessageResponse());
+        service.handleUserMessage("alice", request());
+        verifyNoInteractions(knowledge);
     }
     @Test void recallRequestsEnoughMatchesForACorrectedPreference(){
         var memorySource = new Source("MEMORY","own-preference","2:"+"b".repeat(64));

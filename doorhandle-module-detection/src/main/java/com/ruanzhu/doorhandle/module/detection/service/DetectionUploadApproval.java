@@ -299,7 +299,7 @@ public class DetectionUploadApproval {
         String id = (String)row.get("taskId");
         if ((expectedId != null && !expectedId.equals(id)) || !flag(row.get("complete"))
                 || !"APPROVED".equals(row.get("approvalStatus"))) {
-            throw new BusinessException(409, "批次当前不可使用，请核对上传及审批状态");
+            throw new BusinessException(409, "批次当前暂不满足派单条件，请核对上传及审批状态");
         }
         if (occupied(prefix)) throw new BusinessException(409, "此批次已派单，请选择其他上传批次");
         return new Source(id, prefix, (String)row.get("manifest"), ((Number)row.get("totalImages")).intValue());

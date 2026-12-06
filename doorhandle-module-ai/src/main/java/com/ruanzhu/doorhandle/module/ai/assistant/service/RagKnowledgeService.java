@@ -57,16 +57,18 @@ public class RagKnowledgeService {
 
     @PostConstruct
     public void loadKnowledgeBase() {
+        if (!Boolean.TRUE.equals(properties.getRagEnabled())) {
+            chunks.clear();
+            contextCache.clear();
+            log.info("智能助手 RAG 已关闭");
+            return;
+        }
         if (properties.getRagStartupMode() == null) throw new IllegalStateException("Explicit RAG startup mode required");
         if (properties.getRagStartupMode() == ChatAssistantProperties.RagStartupMode.PRESERVE_EXISTING) {
             chunks.clear(); contextCache.clear();
             if(semanticRag!=null&&semanticRag.enabled())semanticRag.attachPreservedCollection();
             else chromaRagStoreService.attachPreservedCollection();
             log.info("智能助手 RAG 已连接经过导入凭证校验的既有集合");
-            return;
-        }
-        if (!Boolean.TRUE.equals(properties.getRagEnabled())) {
-            log.info("智能助手 RAG 已关闭");
             return;
         }
         chunks.clear();

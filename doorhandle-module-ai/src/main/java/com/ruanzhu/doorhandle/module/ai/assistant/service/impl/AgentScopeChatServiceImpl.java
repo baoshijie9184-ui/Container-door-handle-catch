@@ -66,7 +66,7 @@ public class AgentScopeChatServiceImpl implements ChatConversationService, Agent
     }
     private AgentConversationApi api() {
         var api = agents.getIfAvailable();
-        if (!Boolean.TRUE.equals(properties.getEnabled()) || api == null) throw new BusinessException(503, "AgentScope 助手尚未启用");
+        if (!Boolean.TRUE.equals(properties.getEnabled()) || api == null) throw new BusinessException(503, "智能助手尚未启用");
         return api;
     }
     @Override public AgentConversationApi.Status status(String username) {
@@ -90,7 +90,7 @@ public class AgentScopeChatServiceImpl implements ChatConversationService, Agent
         emitter.onCompletion(cancel); emitter.onTimeout(cancel); emitter.onError(error -> cancel.run());
         Runnable task = () -> {
             try {
-                send(emitter, "connected", ChatStreamEvent.status(request.getSessionId(), "已连接 AgentScope"));
+                send(emitter, "connected", ChatStreamEvent.status(request.getSessionId(), "已连接智能助手"));
                 var response = execute(actor, request, event -> send(emitter, event.getType(), event), run, disconnected);
                 if (!disconnected.get()) send(emitter, "done", ChatStreamEvent.builder().type("done").sessionId(response.getSessionId()).messageResponse(response).build());
                 emitter.complete();
@@ -186,7 +186,7 @@ public class AgentScopeChatServiceImpl implements ChatConversationService, Agent
             var restriction = AgentRequestRestriction.detect(request.getContent()).orElse(null);
             boolean command=request.getContent().stripLeading().startsWith("/");
             boolean usePrivateContext = !continuation && !command && restriction == null;
-            if (restriction == null) output.accept(ChatStreamEvent.status(sessionId, "AgentScope 正在检索并处理问题"));
+            if (restriction == null) output.accept(ChatStreamEvent.status(sessionId, "智能助手正在处理问题"));
             ReferenceContext context = usePrivateContext ? referenceContext(actor, tenant, sessionId, request.getContent())
                     : new ReferenceContext("", List.of());
             Consumer<AgentConversationApi.Event> consume = event -> {
@@ -242,7 +242,7 @@ public class AgentScopeChatServiceImpl implements ChatConversationService, Agent
         } catch (ExecutionException | TimeoutException error) {
             if(error.getCause() instanceof AgentConversationApi.UnverifiedAnswerException unverified)
                 throw new BusinessException(unverified.getMessage());
-            throw new BusinessException("AgentScope 执行失败，请稍后重试");
+            throw new BusinessException("智能助手执行失败，请稍后重试");
         } finally {
             var run = holder.get(); if (run != null && !run.result().isDone()) run.cancel().run();
             if (!trace.isEmpty()) try {
@@ -254,6 +254,7 @@ public class AgentScopeChatServiceImpl implements ChatConversationService, Agent
     }
     private ReferenceContext referenceContext(AgentActor actor, TenantContext tenant, String sessionId, String query) {
         var personal = memory.accountReference(tenant, sessionId, query, 10, 2000);
+        if (!Boolean.TRUE.equals(properties.getRagEnabled())) return personal;
         int available = 6000 - (personal.text().isBlank() ? 0 : personal.text().length() + 1);
         var documents = knowledge.retrieveAgentContext(query, new Identity(actor.userId(), actor.username(), actor.supervisor()), available);
         if (personal.text().isBlank()) return documents;

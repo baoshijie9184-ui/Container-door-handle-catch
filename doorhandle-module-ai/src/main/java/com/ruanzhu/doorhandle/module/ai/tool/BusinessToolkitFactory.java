@@ -151,11 +151,11 @@ public class BusinessToolkitFactory {
         private final AgentActor actor; private final String runId;
         ProposalTool(AgentActor actor,String runId) {this.actor=actor;this.runId=runId;}
         public String getName() {return AgentActionService.TOOL;}
-        public String getDescription() {return "主管提出复检派单，必须提供任务编号、复检站点和现有员工账号；只保存待确认提议，不执行业务分配。用户必须在确认卡片确认，不接受聊天文本作为批准。返回 PENDING 不代表任务已分配。";}
+        public String getDescription() {return "主管提出复检派单，必须提供任务编号和现有员工账号；只保存待确认提议，不执行业务分配。用户必须在确认卡片确认，不接受聊天文本作为批准。返回 PENDING 不代表任务已分配。";}
         public boolean isReadOnly() {return false;}
-        public Map<String,Object> getParameters() {return Map.of("type","object","additionalProperties",false,"required",List.of("taskId","qualityStation","assignee"),"properties",Map.of(
+        public Map<String,Object> getParameters() {return Map.of("type","object","additionalProperties",false,"required",List.of("taskId","assignee"),"properties",Map.of(
                 "taskId",Map.of("type","string","pattern","^[A-Za-z0-9_-]{1,128}$"),
-                "qualityStation",Map.of("type","string","minLength",1,"maxLength",64),
+                "qualityStation",Map.of("type","string","maxLength",64,"description","可选备注字段，通常省略"),
                 "assignee",Map.of("type","string","pattern","^[A-Za-z0-9_.-]{1,50}$"),
                 "dueAt",Map.of("type","string","maxLength",19,"description","可选本地截止时间 YYYY-MM-DDTHH:mm:ss，省略保留原截止时间"),
                 "assignmentRemark",Map.of("type","string","maxLength",500)));}
@@ -165,12 +165,12 @@ public class BusinessToolkitFactory {
                 var input=param.getInput()==null?Map.<String,Object>of():param.getInput();
                 if(!Set.of("taskId","qualityStation","assignee","dueAt","assignmentRemark").containsAll(input.keySet())) throw new IllegalArgumentException();
                 for(var value:input.values())if(!(value instanceof String))throw new IllegalArgumentException();
-                var command=new DetectionAssignmentApi.Command(canonicalTask(actor,string(input,"taskId")),string(input,"qualityStation"),string(input,"assignee"),(String)input.get("dueAt"),(String)input.get("assignmentRemark"));
+                var command=new DetectionAssignmentApi.Command(canonicalTask(actor,string(input,"taskId")),(String)input.get("qualityStation"),string(input,"assignee"),(String)input.get("dueAt"),(String)input.get("assignmentRemark"));
                 var saved=actions.propose(actor,runId,param.getToolUseBlock()==null?null:param.getToolUseBlock().getId(),command);
                 String message="PENDING".equals(saved.status())?"分配提议已保存，请用户在确认卡片批准；尚未执行分配":
                         "SUCCEEDED".equals(saved.status())?"该提议此前已完成，返回已记录结果，未再次执行":"该提议已终结，返回原状态，未执行新的分配";
                 return ToolResultBlock.text(json.writeValueAsString(Map.of("action",saved,"businessExecuted","SUCCEEDED".equals(saved.status()),"message",message)));
-            }).subscribeOn(Schedulers.boundedElastic()).onErrorResume(error->Mono.just(ToolResultBlock.error(error instanceof DetectionAssignmentApi.IndependentReviewerRequired?error.getMessage():error instanceof SecurityException?"此操作仅允许主管提出":error instanceof IllegalArgumentException?"任务、责任人员工账号或分配参数不符合条件":"分配提议保存失败，未执行分配")));
+            }).subscribeOn(Schedulers.boundedElastic()).onErrorResume(error->Mono.just(ToolResultBlock.error(error instanceof DetectionAssignmentApi.IndependentReviewerRequired?error.getMessage():error instanceof SecurityException?"此操作仅允许主管提出":error instanceof IllegalArgumentException?"任务、复检员工账号或分配参数不符合条件":"分配提议保存失败，未执行分配")));
         }
     }
     private class ReadTool implements AgentTool {

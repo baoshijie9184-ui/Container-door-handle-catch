@@ -5,7 +5,7 @@
         <span class="cc-page-icon" aria-hidden="true"><AppIcon name="Tickets" :size="18" /></span>
         <div>
           <h2>企业模型额度</h2>
-          <p>登记企业级模型免费/预算额度，追加供应商控制台余额核对记录（本站用量仅含 AgentScope（智能体框架）请求）</p>
+          <p>登记企业级模型免费/预算额度，追加供应商控制台余额核对记录（本站用量仅含智能助手请求）</p>
         </div>
       </div>
       <div class="cc-page-actions">

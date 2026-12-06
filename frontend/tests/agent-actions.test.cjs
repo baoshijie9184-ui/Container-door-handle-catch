@@ -17,7 +17,7 @@ test('missing payload, unknown operation/status, invalid IDs and stale DTO shape
 test('old assignment cards remain supported without permitting a retry to be interpreted as assignment',async()=>{
  const {validAgentAction:valid}=await mod;
  const value={actionId:'old-1',version:2,status:'SUCCEEDED',operation:'ASSIGN_QUALITY_TASK',command:{taskId:'task-1',qualityStation:'A',assignee:'alice'},before:{}};
- assert.equal(valid(value),true);assert.equal(valid({...value,before:null}),false);assert.equal(valid({...value,operation:'RETRY_DETECTION'}),false);
+ assert.equal(valid(value),true);assert.equal(valid({...value,command:{taskId:'task-1',qualityStation:null,assignee:'alice'}}),true);assert.equal(valid({...value,before:null}),false);assert.equal(valid({...value,operation:'RETRY_DETECTION'}),false);
 });
 test('paged actions preserve distinct server status groups and a usable cursor after an empty read',async()=>{
  const {readAgentActionPage}=await mod;

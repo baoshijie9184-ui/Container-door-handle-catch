@@ -106,4 +106,11 @@ test('详情页移除统计口径解释、复检站点和责任人展示项', ()
   ]) {
     assert.doesNotMatch(readFrontendFile(...file), /暂挂|报废/)
   }
+  assert.doesNotMatch(readFrontendFile('src', 'views', 'Home.vue'), /统计口径/)
+  assert.doesNotMatch(readFrontendFile('src', 'views', 'ImageDetection.vue'), /复检站点/)
+  assert.doesNotMatch(readFrontendFile('src', 'views', 'AgentPlugins.vue'), /质检报告专家/)
+  assert.doesNotMatch(readFrontendFile('src', 'views', 'inspection', 'HistoricalDetectionLedger.vue'), /我的历史台账|全部历史台账/)
+  assert.doesNotMatch(readFrontendFile('src', 'utils', 'agentCatalogPresentation.js'), /部门业务分析/)
+  assert.doesNotMatch(readFrontendFile('src', 'utils', 'assignmentReviewPresentation.js'), /复检站点|责任人/)
+  assert.doesNotMatch(readFrontendFile('src', 'views', 'AgentModelBudgets.vue'), /AgentScope/)
 })

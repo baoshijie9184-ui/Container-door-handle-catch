@@ -245,13 +245,13 @@ chat-assistant:
   voice-read-timeout-ms: ${CHAT_ASSISTANT_VOICE_READ_TIMEOUT_MS:15000}
   voice-max-bytes: ${CHAT_ASSISTANT_VOICE_MAX_BYTES:10485760}
   voice-transcribe-allowed-hosts: ${CHAT_ASSISTANT_VOICE_TRANSCRIBE_ALLOWED_HOSTS:localhost,127.0.0.1,::1}
-  rag-enabled: ${CHAT_ASSISTANT_RAG_ENABLED:true}
+  rag-enabled: ${CHAT_ASSISTANT_RAG_ENABLED:false}
   rag-startup-mode: ${CHAT_ASSISTANT_RAG_STARTUP_MODE:REINDEX}
   rag-preservation-manifest: ${CHAT_ASSISTANT_RAG_PRESERVATION_MANIFEST:}
   rag-preservation-manifest-sha256: ${CHAT_ASSISTANT_RAG_PRESERVATION_MANIFEST_SHA256:}
   rag-preservation-commit: ${CHAT_ASSISTANT_RAG_PRESERVATION_COMMIT:}
-  rag-query-rewrite-enabled: ${CHAT_ASSISTANT_RAG_QUERY_REWRITE_ENABLED:true}
-  rag-rerank-enabled: ${CHAT_ASSISTANT_RAG_RERANK_ENABLED:true}
+  rag-query-rewrite-enabled: ${CHAT_ASSISTANT_RAG_QUERY_REWRITE_ENABLED:false}
+  rag-rerank-enabled: ${CHAT_ASSISTANT_RAG_RERANK_ENABLED:false}
   rag-top-k: ${CHAT_ASSISTANT_RAG_TOP_K:4}
   rag-candidate-multiplier: ${CHAT_ASSISTANT_RAG_CANDIDATE_MULTIPLIER:3}
   rag-chunk-size: ${CHAT_ASSISTANT_RAG_CHUNK_SIZE:900}
@@ -266,12 +266,7 @@ chat-assistant:
   chroma-embedding-dimension: ${CHAT_ASSISTANT_CHROMA_EMBEDDING_DIMENSION:256}
   chroma-connect-timeout-ms: ${CHAT_ASSISTANT_CHROMA_CONNECT_TIMEOUT_MS:1000}
   chroma-read-timeout-ms: ${CHAT_ASSISTANT_CHROMA_READ_TIMEOUT_MS:3000}
-  rag-sources:
-    - classpath:rag/system-user-guide.md
-    - classpath:rag/assistant-rag-guide.md
-    - file:docs/system-user-guide.md
-    - file:docs/chroma-rag-setup.md
-    - file:README.md
+  rag-sources: []
 # AgentScope 平台适配开关。各项默认关闭，按需在 .env 或部署环境变量中开启。
 agent-platform:
   event-bridge:

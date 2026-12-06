@@ -105,7 +105,7 @@ public final class DetectionQualityWorkflow {
 
     private static String archiveReason(DetectionTask task) {
         if (!ready(task) || !Set.of("RELEASED", "SCRAPPED").contains(value(task.getFlowStatus()))) {
-            return "仅已放行或已报废的任务可以归档，未完成事项须先处理";
+            return "仅已放行的任务可以归档，未完成事项须先处理";
         }
         if (!"REVIEWED".equals(task.getReviewStatus()) || task.getReviewedAt() == null
                 || !"DISPOSED".equals(task.getDispositionStatus()) || task.getDisposedAt() == null) {
@@ -117,7 +117,7 @@ public final class DetectionQualityWorkflow {
             return "放行状态与复检、处置记录不一致，不能归档";
         }
         if ("SCRAPPED".equals(task.getFlowStatus()) && !"SCRAP".equals(task.getDispositionAction())) {
-            return "报废状态与处置记录不一致，不能归档";
+            return "终结状态与处置记录不一致，不能归档";
         }
         return "";
     }
@@ -145,10 +145,10 @@ public final class DetectionQualityWorkflow {
             throw new BusinessException(409, "确认缺陷或仍需重新检测的任务不能直接放行");
         }
         if ("SCRAP".equals(action) && recheck) {
-            throw new BusinessException(409, "报废不能同时安排后续重新检测，请明确选择处置方式");
+            throw new BusinessException(409, "当前处置方式不能同时安排后续重新检测，请重新核对");
         }
         if (held(task) && "HOLD".equals(action)) {
-            throw new BusinessException(409, "任务已经暂挂，请选择后续处置或继续保持现状");
+            throw new BusinessException(409, "任务已处于待进一步处置状态，请选择后续处置或继续保持现状");
         }
     }
 

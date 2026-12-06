@@ -522,8 +522,6 @@ public class DashboardServiceImpl implements DashboardService {
         series.add(dispositionItem("放行", actionCounts.getOrDefault("RELEASE", 0)));
         series.add(dispositionItem("返工", actionCounts.getOrDefault("REWORK", 0)));
         series.add(dispositionItem("重新检测", actionCounts.getOrDefault("RECHECK", 0)));
-        series.add(dispositionItem("隔离", actionCounts.getOrDefault("HOLD", 0)));
-        series.add(dispositionItem("报废", actionCounts.getOrDefault("SCRAP", 0)));
         return series;
     }
 

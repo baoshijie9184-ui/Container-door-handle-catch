@@ -184,7 +184,7 @@ export function useQualityTaskActions({
     if (!allowed(task, 'ASSIGN', canAssignQualityTask)) return
     resetFeedback('assignment')
     assignmentTask.value = captureTaskMutation(task)
-    assignmentForm.qualityStation = task.qualityStation || task.result?.qualityStation || '复检站-1'
+    assignmentForm.qualityStation = ''
     assignmentForm.assignee = task.assignee || task.result?.assignee || ''
     assignmentForm.assigneeUserId = null
     assignmentForm.assigneeRevision = null
@@ -200,11 +200,11 @@ export function useQualityTaskActions({
       ElMessage.error('请选择需要分派的任务')
       return
     }
-    if (!assignmentForm.qualityStation.trim() || !assignmentForm.assignee.trim()) {
-      ElMessage.warning('请填写复检站点和责任人')
+    if (!assignmentForm.assignee.trim()) {
+      ElMessage.warning('请选择复检员工')
       return
     }
-    if(!assignmentForm.assigneeUserId || !assignmentForm.assigneeRevision){ElMessage.warning('请从员工账号列表重新选择责任人，以固定账号 ID');return}
+    if(!assignmentForm.assigneeUserId || !assignmentForm.assigneeRevision){ElMessage.warning('请从员工账号列表重新选择复检员工，以固定账号 ID');return}
 
     if (!allowed(assignmentTask.value, 'ASSIGN', canAssignQualityTask)) return
     assignmentSubmitting.value = true

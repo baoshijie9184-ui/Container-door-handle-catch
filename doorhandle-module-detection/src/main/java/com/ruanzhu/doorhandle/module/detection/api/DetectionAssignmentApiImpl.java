@@ -45,7 +45,8 @@ public class DetectionAssignmentApiImpl implements DetectionAssignmentApi {
         checkIdentity(command,assignee,false);
         requireIndependentReviewer(task,assignee);
         var due = command.dueAt() == null || command.dueAt().isBlank() ? task.getDueAt() : parseDue(command.dueAt());
-        var normalized = new Command(command.taskId(), InspectionTerms.reviewStation(command.qualityStation().trim()), command.assignee().trim(),
+        String station = normalizeStation(command.qualityStation());
+        var normalized = new Command(command.taskId(), station, command.assignee().trim(),
                 due == null ? null : due.toString(), command.assignmentRemark() == null ? "" : command.assignmentRemark().trim(),assignee.userId(),assignee.revision(),task.getDetectionNumber());
         return new Preview(normalized, values(task), version(task,assignee));
     }
@@ -72,7 +73,7 @@ public class DetectionAssignmentApiImpl implements DetectionAssignmentApi {
         service.assignQualityTask(command.taskId(), request);
         var saved = load(command.taskId(), false);
         var expectedDue = command.dueAt() == null ? null : parseDue(command.dueAt());
-        if (!java.util.Objects.equals(saved.getQualityStation(),InspectionTerms.reviewStation(command.qualityStation()))
+        if (!java.util.Objects.equals(saved.getQualityStation(), normalizeStation(command.qualityStation()))
                 || !java.util.Objects.equals(saved.getAssignee(),command.assignee())
                 || !java.util.Objects.equals(saved.getDueAt(),expectedDue)
                 || !java.util.Objects.equals(saved.getAssignmentRemark(),command.assignmentRemark())
@@ -106,10 +107,14 @@ public class DetectionAssignmentApiImpl implements DetectionAssignmentApi {
     }
     private static void validate(Command c) {
         if (c == null || c.taskId() == null || !c.taskId().matches("[A-Za-z0-9_-]{1,128}")
-                || c.qualityStation() == null || c.qualityStation().isBlank() || c.qualityStation().length()>64
+                || (c.qualityStation() != null && c.qualityStation().length() > 64)
                 || c.assignee() == null || !c.assignee().trim().matches("[A-Za-z0-9_.-]{1,50}")
                 || (c.assignmentRemark()!=null && c.assignmentRemark().length()>500)) throw new IllegalArgumentException("分配参数不正确");
         if (c.dueAt()!=null && !c.dueAt().isBlank()) parseDue(c.dueAt());
+    }
+    private static String normalizeStation(String value) {
+        if (value == null || value.isBlank()) return null;
+        return InspectionTerms.reviewStation(value.trim());
     }
     private static LocalDateTime parseDue(String value) {
         try { var date=LocalDateTime.parse(value.replace(' ','T')); if (date.getNano()!=0) throw new IllegalArgumentException(); return date; }

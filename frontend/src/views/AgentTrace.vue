@@ -41,7 +41,7 @@
       <p v-if="!journalEnabled && !initializing" class="trace-note trace-inline-alert">{{ journalKnown?'持久运行日志未启用':'运行日志能力尚未核对' }}，仅展示当前会话已有摘要；历史对话不会补造调用节点或耗时。</p>
       <template v-if="state.selectedRun || (!journalEnabled && events.length)">
         <div class="trace-run-overview">
-          <div class="trace-overview-heading"><h3>{{ state.selectedRun?.mainAgent || store.agentHealth?.framework || 'AgentScope' }}</h3><button v-if="state.selectedRun" class="trace-copy-id" type="button" @click="copyRunId" title="复制运行编号"><el-icon><CopyDocument /></el-icon>{{ state.selectedRun.runId }}</button></div>
+          <div class="trace-overview-heading"><h3>{{ state.selectedRun?.mainAgent || store.agentHealth?.framework || '智能助手' }}</h3><button v-if="state.selectedRun" class="trace-copy-id" type="button" @click="copyRunId" title="复制运行编号"><el-icon><CopyDocument /></el-icon>{{ state.selectedRun.runId }}</button></div>
           <div class="trace-metrics">
             <div><span>已加载事件</span><strong>{{ formatCount(summary.events) }}<small v-if="state.selectedRun"> / {{ formatCount(state.selectedRun.lastSequence) }}</small></strong></div>
             <div><span>工具调用</span><strong>{{ formatCount(summary.tools) }}<small> 次已记录开始</small></strong></div>

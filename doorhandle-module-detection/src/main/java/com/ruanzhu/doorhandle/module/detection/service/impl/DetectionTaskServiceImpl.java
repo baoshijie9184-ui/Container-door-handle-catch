@@ -696,7 +696,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         diskUploader();
         if ("UPLOADED".equals(task.getStatus())) {
             storeUploadMetadata(task);
-            return buildProgressResponse(task, "批次已上传，请查看可用状态");
+            return buildProgressResponse(task, "批次已上传，请查看当前状态");
         }
         if (!"UPLOADING".equals(task.getStatus())) {
             throw new BusinessException(409, "此批次不支持重新确认上传");
@@ -859,7 +859,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         if ("OSS_FOLDER".equals(task.getTaskType())) throw new BusinessException(409, "请由受派员工从任务列表启动检测");
         if (Set.of("BATCH","BATCH_DIRECT").contains(task.getTaskType())) {
             diskUploader();
-            if ("UPLOADED".equals(task.getStatus())) return buildProgressResponse(task,"批次已上传，请查看可用状态");
+            if ("UPLOADED".equals(task.getStatus())) return buildProgressResponse(task,"批次已上传，请查看当前状态");
             if (!"UPLOADING".equals(task.getStatus())) throw new BusinessException(409,"此批次不支持重新确认上传");
             if(request==null || request.getUploadedFiles()==null || request.getUploadedFiles().isEmpty())throw new BusinessException(400,"上传文件不能为空");
             var keys=validateUploadedKeys(task,request.getUploadedFiles());
@@ -1334,14 +1334,14 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         var operator=assignmentActors.authenticated();
         assignmentUsers.assertSupervisor(new com.ruanzhu.doorhandle.contracts.agent.AgentActor(operator.userId(),operator.username(),operator.supervisor()?com.ruanzhu.doorhandle.contracts.agent.AgentActor.Role.SUPERVISOR:com.ruanzhu.doorhandle.contracts.agent.AgentActor.Role.INSPECTOR));
         String nextFlow = DetectionQualityWorkflow.assignedFlow(task);
-        if (request == null || !StringUtils.hasText(request.getQualityStation()) || !StringUtils.hasText(request.getAssignee())) {
-            throw new BusinessException("请选择复检站点和责任人");
+        if (request == null || !StringUtils.hasText(request.getAssignee())) {
+            throw new BusinessException("请选择复检员工");
         }
         var recipient=assignmentUsers.inspector(request.getAssignee().trim());
         verification.check(taskId, recipient.userId());
         var identity=identities==null?null:identities.assignmentIdentity(taskId);
         if(identity!=null && (request.getAssigneeUserId()==null||request.getAssigneeRevision()==null||request.getExpectedAssignmentRevision()==null))
-            throw new BusinessException(409,"分派需要已核对的账号和任务版本，请刷新后重新选择责任人");
+            throw new BusinessException(409,"分派需要已核对的账号和任务版本，请刷新后重新选择复检员工");
         if(request.getExpectedAssignmentRevision()!=null && (identity==null||!Objects.equals(request.getExpectedAssignmentRevision(),identity.revision())))
             throw new BusinessException(409,"分派版本已变化，请刷新任务后重新确认");
         if((request.getAssigneeUserId()!=null||request.getAssigneeRevision()!=null)
@@ -1351,7 +1351,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
 
         LocalDateTime now = LocalDateTime.now();
         if(stageLedger!=null)stageLedger.verification(task);
-        task.setQualityStation(InspectionTerms.reviewStation(request.getQualityStation().trim()));
+        task.setQualityStation(StringUtils.hasText(request.getQualityStation()) ? InspectionTerms.reviewStation(request.getQualityStation().trim()) : null);
         task.setAssignee(request.getAssignee().trim());
         task.setAssignmentRemark(request.getAssignmentRemark());
         task.setAssignedAt(now);

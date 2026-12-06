@@ -94,10 +94,6 @@
       <HistoricalDetectionOverview v-if="historicalSummary && isSupervisor" :summary="historicalSummary" />
       <CollaborationTodos />
     </div>
-    <details v-if="isSupervisor" class="dashboard-data-note count-scope">
-      <summary>统计口径</summary>
-      <p>检测趋势、目标分类、城市和模型按企业汇总，设备与人员按全部登记资料统计。待办与检测记录按当前账号可见范围显示。已完成任务按正式检测结果去重，历史汇总沿用原台账记录。“—”表示数据缺失或无法计算。</p>
-    </details>
 
     <div v-if="!isSupervisor" class="employee-progress">
       <section class="workflow-summary app-panel">

@@ -86,7 +86,7 @@ const routes = [
       {
         path: 'inspection/historical-ledger', name: 'historicalDetectionLedger',
         component: () => import('../views/inspection/HistoricalDetectionLedger.vue'),
-        meta: { title: '历史检测台账', employeeTitle: '我的历史台账', requiresAuth: true }
+        meta: { title: '历史检测记录', employeeTitle: '历史检测记录', requiresAuth: true }
       },
       {
         path: 'inspection/workbench',
