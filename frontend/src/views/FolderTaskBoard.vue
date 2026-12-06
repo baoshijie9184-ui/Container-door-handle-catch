@@ -34,16 +34,13 @@
           </router-link>
           <router-link to="/inspection/uploads/mine">我的上传</router-link>
           <router-link to="/inspection/uploads/all">全部上传</router-link>
-          <router-link v-if="!awaitingDispatch" :to="{name:'recentUploadRecords'}">最近上传</router-link>
         </nav>
         <form v-if="uploadScope==='mine'" class="colleague-search" role="search" aria-label="查他人上传" @submit.prevent="searchColleague">
           <el-input v-model="uploaderInput" maxlength="50" placeholder="输入员工工号" aria-label="上传人工号" clearable/>
           <el-button native-type="submit" :disabled="!uploaderInput.trim()">查他人上传</el-button>
         </form>
       </div>
-      <RecentUploadRecords v-if="recentUploads" :key="user.accountContext" />
-      <template v-else>
-        <div v-if="directory" class="directory-filter"><span>图片文件夹 <strong>{{ imageFolderLabel(directory) }}</strong></span><el-button link @click="changeFilters({ directory: undefined, page: undefined })">清除目录筛选</el-button></div>
+      <div v-if="directory" class="directory-filter"><span>图片文件夹 <strong>{{ imageFolderLabel(directory) }}</strong></span><el-button link @click="changeFilters({ directory: undefined, page: undefined })">清除目录筛选</el-button></div>
         <div class="board-toolbar">
           <nav v-if="employeeTasks" class="upload-scopes worker-scopes" aria-label="我的任务范围">
             <router-link v-for="scope in employeeScopes" :key="scope.label" :to="employeeScopeLink(scope.inbox, scope.kind)" custom v-slot="{ href, navigate }">
@@ -148,7 +145,6 @@
         </ul>
         </div>
         <footer><span>{{ loading ? '正在读取…' : error ? '条数待核对' : '共 '+total+' 项' }}</span><el-pagination v-if="total>20" layout="prev, pager, next" :pager-count="5" :page-size="20" :total="total" :current-page="page" @current-change="turn"/></footer>
-      </template>
     </section>
     <TaskDialogs v-if="activeAction" :key="activeAction.action + ':' + activeAction.taskId" :board-request="activeAction" @dismiss="closeAction" />
     <el-dialog v-model="dialog" :title="applicationId ? '确认申请派单' : target ? '改派检测员工' : '派发检测任务'" width="min(620px, 95vw)" destroy-on-close :close-on-click-modal="false" :show-close="!busy" :close-on-press-escape="!busy">
@@ -203,7 +199,6 @@ import {beijingDateTime} from '@/utils/beijingTime'
 import {mutationHeaders} from '@/utils/mutationVersion'
 import {useUserStore} from '@/stores/user'
 const TaskDialogs=defineAsyncComponent(()=>import('./ImageDetection.vue'))
-const RecentUploadRecords=defineAsyncComponent(()=>import('@/components/RecentUploadRecords.vue'))
 const employeeScopes = [
   {inbox:true, label:'全部待办'}, {inbox:true, kind:'detection', label:'待我检测'},
   {inbox:true, kind:'verification', label:'待我复检'}, {inbox:false, label:'全部任务'}
@@ -211,7 +206,6 @@ const employeeScopes = [
 const user=useUserStore(),supervisor=computed(()=>user.role==='SUPERVISOR'),api=captureAccountRequest()
 const router=useRouter(),route=useRoute()
 const uploadScope=computed(()=>route.meta.uploadScope)
-const recentUploads=computed(()=>uploadScope.value==='recent')
 const awaitingDispatch=computed(()=>Boolean(route.meta.awaitingDispatch))
 const applicationId=computed(()=>supervisor.value && awaitingDispatch.value && typeof route.query.application==='string' ? route.query.application : '')
 const reviewingUploads=computed(()=>supervisor.value && awaitingDispatch.value && !applicationId.value && route.query.review==='1')
@@ -261,7 +255,6 @@ function data(response){if(response.data?.code!==200)throw Error(response.data?.
 const message=e=>e.response?.data?.message || e.message || '操作失败，请重试'
 async function load(quiet=false){
   const generation=++read
-  if(recentUploads.value){loading.value=false;return}
   if(!quiet)loading.value=true
   try{
     const params={page:page.value,size:20,keyword:keyword.value,phase:phase.value}

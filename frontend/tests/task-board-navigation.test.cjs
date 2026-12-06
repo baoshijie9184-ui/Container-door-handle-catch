@@ -1,3 +1,5 @@
+const fs = require('node:fs')
+const path = require('node:path')
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { importFrontendModule } = require('./helpers/project-source.cjs')
@@ -40,4 +42,13 @@ test('上传记录的进度入口直接打开同一批次并保留可返回的�
   assert.deepEqual(boardDialog(route.query,false,false),{action:'trace',taskId:'sample_batch'})
   assert.equal(employeeInbox(route.query),false)
   assert.deepEqual(listLocation(route).query,{keyword:'sample_batch',inbox:'0'})
+})
+
+test('上传页和上传记录页不再展示重复的“最近上传”入口', () => {
+  const boardSource = fs.readFileSync(path.join(__dirname, '../src/views/FolderTaskBoard.vue'), 'utf8')
+  const uploadSource = fs.readFileSync(path.join(__dirname, '../src/views/ImageUpload.vue'), 'utf8')
+  assert.doesNotMatch(boardSource, /最近上传/)
+  assert.doesNotMatch(boardSource, /RecentUploadRecords/)
+  assert.doesNotMatch(uploadSource, /最近上传/)
+  assert.doesNotMatch(uploadSource, /RecentUploadRecords/)
 })
