@@ -12,17 +12,17 @@
       {{ error || '正在读取模型统计…' }} <el-button v-if="error" link type="primary" @click="load">重新读取</el-button>
     </div>
     <template v-else-if="view === 'usage'">
-      <div class="kpi-strip" aria-label="用量核心指标">
-        <article class="kpi-card">
+      <div class="kpi-strip cc-kpi-strip" aria-label="用量核心指标">
+        <button type="button" class="kpi-card cc-kpi-btn" :class="{ active: chartMetric === 'tokens' }" @click="chartMetric = 'tokens'">
           <span class="kpi-label">{{ team ? '团队' : '我的' }}已结算用量</span>
           <strong class="kpi-value" data-stat="tokens">{{ numberText(report.tokens) }} <small>token</small></strong>
           <span class="kpi-sub">{{ dayLabel(report.daily[0].day) }} 至 {{ dayLabel(report.daily.at(-1).day) }}</span>
-        </article>
-        <article class="kpi-card">
-          <span class="kpi-label">已结算调用次数</span>
+        </button>
+        <button type="button" class="kpi-card cc-kpi-btn" :class="{ active: chartMetric === 'calls' }" @click="chartMetric = 'calls'">
+          <span class="kpi-label">总请求数</span>
           <strong class="kpi-value">{{ numberText(report.calls) }} <small>次</small></strong>
           <span class="kpi-sub">{{ report.calls ? '均耗 ' + numberText(avgTokensPerCall) + ' token / 次' : '暂无已结算调用' }}</span>
-        </article>
+        </button>
         <article class="kpi-card">
           <span class="kpi-label">输入 / 输出占比</span>
           <strong class="kpi-value">{{ report.tokens ? inputRatio + '%' : '—' }} <small>/ {{ report.tokens ? outputRatio + '%' : '—' }}</small></strong>
@@ -43,11 +43,11 @@
         <div class="trend-section">
           <header class="chart-header">
             <div>
-              <h2>每日用量与调用趋势</h2>
-              <p class="period-stats">左轴为输入/输出 token 堆叠柱，右轴为每日调用次数</p>
+              <h2>{{ chartMetric === 'calls' ? '请求数 · 按日' : 'Tokens · 按日' }}</h2>
+              <p class="period-stats">{{ chartMetric === 'calls' ? '每日已结算请求次数柱状趋势' : '输入 / 输出 token 堆叠柱与每日调用次数' }}</p>
             </div>
           </header>
-          <EChartBox v-if="report.calls" :option="trendChartOption" height="256px" aria-label="每日输入输出 token 与调用次数趋势图" />
+          <EChartBox v-if="report.calls" :option="trendChartOption" height="248px" aria-label="每日输入输出 token 与调用次数趋势图" />
           <p v-else class="empty-copy">这段时间还没有已结算的模型调用。</p>
         </div>
 
@@ -127,9 +127,9 @@ defineEmits(['pending'])
 const props = defineProps({ scope: { type: String, required: true } })
 const team = computed(() => props.scope === 'team')
 const views = computed(() => [{ id: 'usage', label: '调用用量' }, { id: 'allocation', label: team.value ? '额度分配' : '我的额度' }])
-const view = ref('usage'), days = ref(7), report = ref(null), error = ref('')
+const view = ref('usage'), days = ref(7), chartMetric = ref('tokens'), report = ref(null), error = ref('')
 const request = captureAccountRequest()
-const palette = ['#2563eb', '#0891b2', '#4f46e5', '#0d9488', '#d97706', '#7c3aed', '#64748b']
+const palette = ['#0891b2', '#f97316', '#0d9488', '#4f46e5', '#2563eb', '#d97706', '#64748b']
 
 function clear() { report.value = null; error.value = '' }
 const channel = useAccountOperationScope(() => { clear(); view.value = 'usage' }).channel()
@@ -177,13 +177,52 @@ const displayName = id => modelNames.value.get(modelName(id)) > 1 ? id : modelNa
 const trendChartOption = computed(() => {
   if (!report.value) return {}
   const daily = report.value.daily
+  if (chartMetric.value === 'calls') {
+    return {
+      tooltip: {
+        trigger: 'axis',
+        axisPointer: { type: 'shadow' },
+        backgroundColor: '#ffffff',
+        borderColor: '#e5e7eb',
+        textStyle: { color: '#18181b', fontSize: 12 },
+        formatter(params) {
+          if (!params?.length) return ''
+          const d = daily[params[0].dataIndex]
+          return `<div style="font-weight:600;margin-bottom:4px">${dayLabel(d.day)}</div><div>总请求数：<b>${numberText(d.calls)} 次</b></div><div>合计 token：<b>${numberText(d.tokens)}</b></div>`
+        }
+      },
+      grid: { top: 24, left: 42, right: 16, bottom: 26 },
+      xAxis: {
+        type: 'category',
+        data: daily.map(d => shortDate(d.day)),
+        axisLine: { lineStyle: { color: '#e5e7eb' } },
+        axisTick: { show: false },
+        axisLabel: { color: '#71717a', fontSize: 11, interval: days.value === 30 ? 4 : 0 }
+      },
+      yAxis: {
+        type: 'value',
+        minInterval: 1,
+        splitLine: { lineStyle: { color: '#f3f4f6' } },
+        axisLabel: { color: '#71717a', fontSize: 11 }
+      },
+      series: [
+        {
+          name: '调用次数',
+          type: 'bar',
+          barMaxWidth: days.value === 30 ? 14 : 32,
+          itemStyle: { color: '#0891b2', borderRadius: [4, 4, 0, 0] },
+          data: daily.map(d => d.calls)
+        }
+      ]
+    }
+  }
   return {
     tooltip: {
       trigger: 'axis',
       axisPointer: { type: 'shadow' },
       backgroundColor: '#ffffff',
-      borderColor: '#e2e8f0',
-      textStyle: { color: '#0f172a', fontSize: 12 },
+      borderColor: '#e5e7eb',
+      textStyle: { color: '#18181b', fontSize: 12 },
       formatter(params) {
         if (!params?.length) return ''
         const idx = params[0].dataIndex
@@ -199,34 +238,34 @@ const trendChartOption = computed(() => {
     },
     legend: {
       top: 0,
-      right: 0,
+      left: 0,
       itemWidth: 10,
       itemHeight: 10,
-      textStyle: { color: '#64748b', fontSize: 12 },
+      textStyle: { color: '#71717a', fontSize: 12 },
     },
-    grid: { top: 34, left: 48, right: 42, bottom: 26 },
+    grid: { top: 44, left: 48, right: 44, bottom: 26 },
     xAxis: {
       type: 'category',
       data: daily.map(d => shortDate(d.day)),
-      axisLine: { lineStyle: { color: '#cbd5e1' } },
+      axisLine: { lineStyle: { color: '#e5e7eb' } },
       axisTick: { show: false },
-      axisLabel: { color: '#64748b', fontSize: 11, interval: days.value === 30 ? 4 : 0 },
+      axisLabel: { color: '#71717a', fontSize: 11, interval: days.value === 30 ? 4 : 0 },
     },
     yAxis: [
       {
         type: 'value',
         name: 'token',
-        nameTextStyle: { color: '#94a3b8', fontSize: 11, padding: [0, 20, 0, 0] },
-        splitLine: { lineStyle: { color: '#f1f5f9', type: 'dashed' } },
-        axisLabel: { color: '#64748b', fontSize: 11, formatter: axisCompact },
+        nameTextStyle: { color: '#a1a1aa', fontSize: 11, padding: [0, 20, 0, 0] },
+        splitLine: { lineStyle: { color: '#f3f4f6' } },
+        axisLabel: { color: '#71717a', fontSize: 11, formatter: axisCompact },
       },
       {
         type: 'value',
         name: '次数',
         minInterval: 1,
-        nameTextStyle: { color: '#94a3b8', fontSize: 11, padding: [0, 0, 0, 12] },
+        nameTextStyle: { color: '#a1a1aa', fontSize: 11, padding: [0, 0, 0, 12] },
         splitLine: { show: false },
-        axisLabel: { color: '#64748b', fontSize: 11 },
+        axisLabel: { color: '#71717a', fontSize: 11 },
       },
     ],
     series: [
@@ -235,7 +274,7 @@ const trendChartOption = computed(() => {
         type: 'bar',
         stack: 'tokens',
         barMaxWidth: days.value === 30 ? 12 : 28,
-        itemStyle: { color: '#2563eb' },
+        itemStyle: { color: '#0891b2' },
         data: daily.map(d => d.inputTokens),
       },
       {
@@ -243,7 +282,7 @@ const trendChartOption = computed(() => {
         type: 'bar',
         stack: 'tokens',
         barMaxWidth: days.value === 30 ? 12 : 28,
-        itemStyle: { color: '#1e3a8a', borderRadius: [3, 3, 0, 0] },
+        itemStyle: { color: '#0e7490', borderRadius: [4, 4, 0, 0] },
         data: daily.map(d => d.outputTokens),
       },
       {
@@ -253,8 +292,8 @@ const trendChartOption = computed(() => {
         smooth: true,
         symbol: 'circle',
         symbolSize: 6,
-        lineStyle: { width: 2, color: '#0891b2' },
-        itemStyle: { color: '#0891b2' },
+        lineStyle: { width: 2, color: '#f97316' },
+        itemStyle: { color: '#f97316' },
         data: daily.map(d => d.calls),
       },
     ],
@@ -345,26 +384,31 @@ const requestsChartOption = computed(() => {
 </script>
 
 <style scoped>
-.insights { min-width:0; padding:0 clamp(16px,2vw,30px) 18px; border:1px solid var(--app-border); border-radius:var(--app-radius-md); background:var(--app-surface); color:var(--app-text); }
-.insights-head { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px 16px; min-height:60px; border-bottom:1px solid var(--app-border); }
+.insights { min-width:0; padding:0 clamp(16px,2vw,26px) 18px; border:1px solid #e5e7eb; border-radius:12px; background:#ffffff; color:#18181b; }
+.insights-head { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px 16px; min-height:52px; border-bottom:1px solid #e5e7eb; }
 .view-switch,.range-switch { display:flex; align-items:stretch; }
 .insights button { font:inherit; cursor:pointer; }
 .view-switch { gap:20px; align-self:stretch; }
-.view-switch button { border:0; border-bottom:3px solid transparent; background:transparent; color:var(--app-text-secondary); padding:12px 1px 9px; font-size:15px; font-weight:600; }
-.view-switch button[aria-pressed=true] { border-bottom-color:var(--app-primary); color:var(--app-primary-active); }
-.range-switch { padding:3px; border:1px solid var(--app-border); border-radius:var(--app-radius-sm); background:var(--app-bg); }
-.range-switch button { border:0; background:transparent; padding:5px 11px; border-radius:var(--app-radius-xs); color:var(--app-text-secondary); font-size:13px; }
-.range-switch button[aria-pressed=true] { color:var(--app-primary-active); background:var(--app-surface); box-shadow:0 0 0 1px var(--app-border); font-weight:600; }
-.insights button:focus-visible { outline:2px solid var(--app-primary); outline-offset:2px; z-index:1; }
+.view-switch button { border:0; border-bottom:2px solid transparent; background:transparent; color:#71717a; padding:12px 2px 10px; font-size:14px; font-weight:600; }
+.view-switch button[aria-pressed=true] { border-bottom-color:#18181b; color:#18181b; }
+.range-switch { padding:3px; border:1px solid #e5e7eb; border-radius:8px; background:#f4f4f5; }
+.range-switch button { border:0; background:transparent; padding:4px 11px; border-radius:6px; color:#52525b; font-size:12.5px; }
+.range-switch button[aria-pressed=true] { color:#18181b; background:#ffffff; box-shadow:0 1px 2px rgba(15,23,42,.08); font-weight:600; }
+.insights button:focus-visible { outline:2px solid #f97316; outline-offset:2px; z-index:1; }
 
-.kpi-strip { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:12px; padding:18px 0 4px; }
-.kpi-card { display:flex; flex-direction:column; gap:6px; min-width:0; padding:14px 16px; border:1px solid var(--app-border); border-radius:10px; background:var(--app-surface-muted); }
-.kpi-label { font-size:12px; color:var(--app-text-secondary); font-weight:500; }
-.kpi-value { font-size:clamp(20px, 1.9vw, 26px); line-height:1.2; font-weight:700; color:var(--app-text); font-variant-numeric:tabular-nums; letter-spacing:-0.02em; }
-.kpi-value small { font-size:12px; font-weight:500; color:var(--app-text-secondary); }
-.kpi-sub { font-size:12px; color:var(--app-text-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-.split-bar { display:flex; height:6px; border-radius:4px; overflow:hidden; background:var(--app-border); margin-top:2px; }
+.kpi-strip { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:0; border-bottom:1px solid #e5e7eb; margin:0 calc(-1 * clamp(16px,2vw,26px)); padding:0 clamp(16px,2vw,26px); }
+.kpi-card { display:flex; flex-direction:column; align-items:flex-start; gap:5px; min-width:0; padding:16px 14px 14px; border:0; border-bottom:2px solid transparent; border-radius:0; background:transparent; text-align:left; }
+.cc-kpi-btn { transition:background-color 140ms ease, border-color 140ms ease; }
+.cc-kpi-btn:hover { background:#fafafa; }
+.cc-kpi-btn.active { border-bottom-color:#18181b; }
+.kpi-label { font-size:12.5px; color:#71717a; font-weight:500; }
+.kpi-value { font-size:clamp(22px, 2vw, 28px); line-height:1.15; font-weight:700; color:#18181b; font-variant-numeric:tabular-nums; letter-spacing:-0.025em; }
+.kpi-value small { font-size:12.5px; font-weight:500; color:#71717a; }
+.kpi-sub { font-size:12px; color:#71717a; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; }
+.split-bar { display:flex; height:5px; width:100%; border-radius:4px; overflow:hidden; background:#e5e7eb; margin-top:4px; }
 .split-bar i { display:block; height:100%; }
+.input-key,.track i { background:#0891b2; }
+.output-key { background:#f97316; }
 
 .insights-grid { display:grid; grid-template-columns:minmax(0,1.45fr) minmax(0,1fr); gap:clamp(18px,3vw,36px); padding:18px 0 8px; }
 .insights-grid > div { min-width:0; }
@@ -373,9 +417,7 @@ const requestsChartOption = computed(() => {
 .metric-title { display:flex; align-items:baseline; gap:7px; flex-wrap:wrap; margin-bottom:10px; }
 .metric-title small { color:var(--app-text-secondary); font-size:13px; font-weight:400; }
 .period-stats { color:var(--app-text-secondary); line-height:1.5; font-size:12px; margin:3px 0 0; }
-.input-key,.track i { background:var(--app-primary); }
-.output-key { background:var(--app-primary-deep); }
-.rank-section { padding-left:clamp(16px,2.4vw,32px); border-left:1px solid var(--app-border); }
+.rank-section { padding-left:clamp(16px,2.4vw,32px); border-left:1px solid #e5e7eb; }
 .ranking,.allocation-list { padding:0; list-style:none; margin:12px 0 0; display:grid; gap:11px; max-height:220px; overflow:auto; }
 .rank-label { display:flex; align-items:baseline; justify-content:space-between; flex-wrap:wrap; gap:3px 12px; font-size:13px; }
 .rank-name { display:inline-flex; align-items:center; gap:7px; min-width:0; overflow-wrap:anywhere; color:var(--app-text); }

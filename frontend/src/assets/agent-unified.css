@@ -227,15 +227,18 @@
 .agent-shell :is(.bubble-list, .result-answer) blockquote { border-left-color: #bed2f7; color: var(--app-text-secondary); }
 .agent-shell :is(.bubble-list, .result-answer) pre { max-width: 100%; overflow: auto; white-space: pre; tab-size: 2; font-size: 13.5px; line-height: 1.68; }
 .agent-shell :is(.bubble-list, .result-answer) th { background: #f8fafc; color: var(--app-text-secondary); }
-#app .is-agent-section { background: var(--app-bg); }
-#app .is-agent-section .agent-app-rail { background:var(--app-bg-alt); border-color: var(--app-border); }
-#app .is-agent-section .agent-rail-brand { background:var(--app-primary); box-shadow: none; border-radius: 10px; }
-#app .is-agent-section .agent-rail-link.selected { color: var(--app-primary); background: var(--app-primary-soft); box-shadow: none; }
-#app .is-agent-section .layout-header { background: white; }
-#app .is-agent-section .layout-content { background: var(--app-bg); }
+#app .is-agent-section { background: #fafafa; }
+#app .is-agent-section .agent-app-rail { background: #f6f7f9; border-color: #e5e7eb; }
+#app .is-agent-section .agent-rail-brand { background: linear-gradient(135deg, #f97316, #fb923c); box-shadow: none; border-radius: 9px; }
+#app .is-agent-section .agent-rail-link { color: #52525b; }
+#app .is-agent-section .agent-rail-link:hover { background: #eff1f5; color: #18181b; transform: none; }
+#app .is-agent-section .agent-rail-link.selected { color: #18181b; background: #e8eaef; font-weight: 600; box-shadow: none; }
+#app .is-agent-section .layout-header { background: #ffffff; border-bottom-color: #e5e7eb; }
+#app .is-agent-section .layout-content { background: #fafafa; }
 #app .is-agent-section :is(.memory-page, .mcp-page, .skills-page, .action-page, .model-config-page, .market-page) { max-width: var(--app-content-width); width: 100%; margin-inline: auto; }
 #app .is-agent-section :is(.memory-page, .mcp-page, .skills-page, .action-page, .model-config-page, .market-page) > header { padding-bottom: 20px; margin-bottom: 22px; border-bottom: 1px solid var(--app-border); gap: 16px; }
-#app .is-agent-section :is(.memory-page, .mcp-page, .skills-page, .action-page, .model-config-page, .market-page) h2 { font-size: 32px; font-weight: 700; color: var(--app-text); letter-spacing: -.025em; }
+#app .is-agent-section :is(.memory-page, .mcp-page, .skills-page, .action-page, .market-page) h2 { font-size: 32px; font-weight: 700; color: var(--app-text); letter-spacing: -.025em; }
+#app .is-agent-section .model-config-page h2.cc-hub-title { font-size: 18px; font-weight: 700; margin: 0; letter-spacing: -.015em; color: #18181b; }
 #app .is-agent-section :is(.source-panel, .memory-settings, .memory-list, .memory-audit, .memory-lifecycle-history, .mcp-card, .server-card, .version-panel, .config-editor, .market-item) { border-color: var(--app-border); background: white; box-shadow: none; border-radius: 12px; }
 #app .is-agent-section .link-install-panel { background: #f9fbff; border-color: #d8e5fb; }
 #app .is-agent-section .market-intro { background: white; border-color: var(--app-border); border-radius: 12px; }

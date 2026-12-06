@@ -1,7 +1,7 @@
 <template>
-  <section class="plugins-shell app-panel" aria-label="插件与预设设置">
-    <aside class="plugins-sidebar" aria-label="设置分类">
-      <div class="plugins-sidebar-title">设置</div>
+  <section class="plugins-shell app-panel" aria-label="插件与能力">
+    <aside class="plugins-sidebar" aria-label="能力分类">
+      <div class="plugins-sidebar-title">插件与能力</div>
       <nav class="plugins-nav">
         <button
           v-for="tab in tabs"

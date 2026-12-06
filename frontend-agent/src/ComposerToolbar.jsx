@@ -14,7 +14,7 @@ function ContextRing({ratio,tone}){
  </svg>;
 }
 
-export const ComposerToolbar=forwardRef(function Toolbar({sessionId,base,locked,run,streaming=false,draft='',messages=[],workbenchItems=[],onDraft,onSend,onStop,disabled},ref){
+export const ComposerToolbar=forwardRef(function Toolbar({sessionId,base,locked,run,streaming=false,draft='',messages=[],workbenchItems=[],onDraft,onSend,onStop,onModelState,disabled},ref){
  const [state,setState]=useState({ready:false,filesEnabled:false,files:[],models:[],modelId:'',busy:false,error:''});
  const client=useRef(null);
  const fileInputRef=useRef(null);
@@ -23,9 +23,11 @@ export const ComposerToolbar=forwardRef(function Toolbar({sessionId,base,locked,
  if(!client.current)client.current=new ComposerResources({base,onState:setState,onDraft:value=>onDraft?.(value)});
  useEffect(()=>{client.current.open(sessionId);return()=>client.current.close()},[sessionId]);
  useEffect(()=>{client.current.draft(draft)},[draft]);
+ useEffect(()=>{onModelState?.({ready:Boolean(state.ready),busy:Boolean(state.busy),modelId:state.modelId||'',models:state.models||[]});},[state.ready,state.busy,state.modelId,state.models]);
  useImperativeHandle(ref,()=>({
   content:text=>client.current.content(text),
   clear:()=>client.current.clear(),
+  selectModel:modelId=>client.current.select(modelId),
   busy:()=>client.current.state.busy||client.current.state.approvalMode.unverified
  }));
  const approvalMode=state.approvalMode;

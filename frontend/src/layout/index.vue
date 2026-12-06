@@ -2,14 +2,37 @@
   <div class="layout-shell" :class="{ 'sidebar-collapsed': collapsed, 'is-agent-section': isAgentSection, 'is-agent-workspace': isAgentChatRoute, 'is-trace-workspace': route.path === '/agent/trace' }">
     <button class="skip-link" type="button" @click="skipToMainContent">跳到主要内容</button>
     <nav v-if="isAgentSection" class="agent-app-rail" aria-label="Agent 导航">
-      <router-link to="/home" class="agent-rail-brand" aria-label="返回业务系统" title="返回业务系统"><el-icon><HomeFilled /></el-icon></router-link>
+      <div class="agent-rail-head">
+        <router-link to="/home" class="agent-rail-brand" aria-label="返回业务系统" title="返回业务系统"><el-icon><HomeFilled /></el-icon></router-link>
+        <span class="agent-rail-title">智能体中心</span>
+      </div>
       <button type="button" class="rail-find" aria-label="查找功能" title="查找功能" @click="finder.open()"><AppIcon name="Search" /><span>查找功能</span></button>
       <div class="agent-rail-links">
-        <router-link v-for="item in agentNavigation" :key="item.path" :to="item.path" class="agent-rail-link"
+        <template v-if="agentProviderNavigation.length">
+          <div class="agent-rail-group-label">供应商</div>
+          <router-link v-for="item in agentProviderNavigation" :key="item.path" :to="item.path" class="agent-rail-link"
+            :class="{ selected: route.path === item.path }" :aria-current="route.path === item.path ? 'page' : undefined"
+            :aria-label="item.label" :title="item.label">
+            <AppIcon :name="item.icon" /><span class="rail-item-name">{{ item.label }}</span>
+          </router-link>
+          <div class="agent-rail-divider" aria-hidden="true" />
+        </template>
+        <router-link v-for="item in agentCoreNavigation" :key="item.path" :to="item.path" class="agent-rail-link"
           :class="{ selected: route.path === item.path }" :aria-current="route.path === item.path ? 'page' : undefined"
           :aria-label="item.label" :title="item.label">
           <AppIcon :name="item.icon" /><span class="rail-item-name">{{ item.label }}</span>
         </router-link>
+        <template v-if="agentExtraNavigation.length">
+          <div class="agent-rail-divider" aria-hidden="true" />
+          <router-link v-for="item in agentExtraNavigation" :key="item.path" :to="item.path" class="agent-rail-link"
+            :class="{ selected: route.path === item.path }" :aria-current="route.path === item.path ? 'page' : undefined"
+            :aria-label="item.label" :title="item.label">
+            <AppIcon :name="item.icon" /><span class="rail-item-name">{{ item.label }}</span>
+          </router-link>
+        </template>
+      </div>
+      <div class="agent-rail-footer">
+        <router-link to="/home" class="agent-rail-foot-link" title="返回业务控制台"><AppIcon name="HomeFilled" :size="15" /><span>返回业务台</span></router-link>
       </div>
       <AppAccountMenu compact :username="userStore.username" :role="accountPresentation.role" :department="userStore.identity?.departmentName" :scope="accountPresentation.scope" @home="router.push('/home')" @logout="handleLogout" />
     </nav>
@@ -291,13 +314,33 @@ const agentItems = computed(() => visibleNavGroups.value
   .filter(group => ['agent', 'agentCapabilities', 'agentModels'].includes(group.key))
   .flatMap(group => group.items))
 const agentNavigation = computed(() => {
-  const base = agentItems.value.filter(item => ['/agent/chat', '/agent/memory', '/agent/plugins'].includes(item.path))
-  if (!isSupervisor.value) {
-    const quota = visibleNavGroups.value.flatMap(group => group.items).find(item => item.path === '/agent/model-quotas')
-    if (quota) base.push({ ...quota, label: '个人额度', icon: 'Cpu' })
+  const byPath = new Map(visibleNavGroups.value.flatMap(group => group.items).map(item => [item.path, item]))
+  const pick = (path, label, icon, alwaysAllow = false) => {
+    const found = byPath.get(path)
+    if (!found && !alwaysAllow) return null
+    return { path, label: label || found?.label || path, icon: icon || found?.icon || 'Operation' }
   }
-  return base
+  const providers = [
+    pick('/agent/model-config', '供应商', 'Key')
+  ].filter(Boolean)
+  const core = [
+    pick('/agent/mcp', 'MCP', 'Connection'),
+    pick('/agent/skills', 'Skills', 'Collection'),
+    pick('/agent/plugins', '插件', 'Operation'),
+    pick('/agent/memory', '提示词', 'Document'),
+    pick('/agent/chat', '会话', 'ChatDotRound'),
+    pick('/agent/model-quotas', '用量统计', 'DataAnalysis')
+  ].filter(Boolean)
+  const extra = [
+    pick('/agent/trace', '执行记录', 'Tickets', true),
+    pick('/agent/actions', '操作确认', 'Finished', true),
+    pick('/agent/model-budgets', '企业额度', 'Cpu')
+  ].filter(Boolean)
+  return { providers, core, extra }
 })
+const agentProviderNavigation = computed(() => agentNavigation.value.providers)
+const agentCoreNavigation = computed(() => agentNavigation.value.core)
+const agentExtraNavigation = computed(() => agentNavigation.value.extra)
 const menuTitleMap = computed(() => Object.fromEntries(visibleNavGroups.value
   .flatMap(group => group.items.map(item => [item.path, { ...item, group: group.label }]))))
 
@@ -460,13 +503,24 @@ onBeforeUnmount(() => {
 .sidebar-collapsed .sidebar-finder {justify-content:center;padding:9px 0}
 :is(.rail-find,.sidebar-finder,.mobile-find):hover {color:var(--app-primary);border-color:var(--app-border-focus)}
 :is(.rail-find,.sidebar-finder,.mobile-find):focus-visible {outline:2px solid var(--app-primary);outline-offset:2px}
+.agent-rail-head {display:flex;align-items:center;justify-content:center;gap:9px;width:100%}
+.agent-rail-title,.agent-rail-group-label,.agent-rail-foot-link span {display:none}
+.agent-rail-divider {height:1px;width:100%;margin:5px 0;background:#e5e7eb}
+.agent-rail-footer {display:flex;flex-direction:column;gap:4px;width:100%;padding-top:8px;border-top:1px solid #e5e7eb}
+.agent-rail-foot-link {display:grid;place-items:center;min-height:34px;border-radius:8px;color:#52525b;text-decoration:none;font-size:13px;font-weight:500;transition:background-color .14s ease,color .14s ease}
+.agent-rail-foot-link:hover,.agent-rail-foot-link.selected {background:#e8eaef;color:#18181b}
 @media(min-width:1050px) {
-  #app .layout-shell.is-agent-section {grid-template-columns:148px minmax(0,1fr)}
-  .agent-app-rail {align-items:stretch;gap:8px}
-  .agent-app-rail .agent-rail-brand,.agent-app-rail :deep(.app-account-menu) {align-self:center}
-  .agent-app-rail .agent-rail-brand {margin-bottom:6px}
-  .rail-find,.agent-rail-link {display:flex;align-items:center;justify-content:flex-start;gap:7px;padding:9px 10px;width:100%;min-height:42px;height:auto;border-radius:7px;box-sizing:border-box}
-  .rail-find span,.rail-item-name {display:inline;font-size:16px;white-space:nowrap}
-  .agent-rail-links {gap:3px}
+  #app .layout-shell.is-agent-section {grid-template-columns:196px minmax(0,1fr)}
+  .agent-app-rail {align-items:stretch;gap:6px;padding:14px 10px 12px}
+  .agent-rail-head {justify-content:flex-start;padding:2px 6px 6px}
+  .agent-app-rail .agent-rail-brand {margin-bottom:0;width:30px;height:30px;border-radius:8px;font-size:16px}
+  .agent-rail-title {display:inline;font-size:15px;font-weight:700;color:#18181b;letter-spacing:-.01em;white-space:nowrap}
+  .agent-app-rail :deep(.app-account-menu) {align-self:center;margin-top:2px}
+  .agent-rail-group-label {display:block;padding:6px 10px 2px;font-size:11.5px;font-weight:600;color:#71717a;letter-spacing:.02em}
+  .rail-find,.agent-rail-link {display:flex;align-items:center;justify-content:flex-start;gap:9px;padding:7px 10px;width:100%;min-height:36px;height:auto;border-radius:8px;box-sizing:border-box;font-size:14px}
+  .rail-find span,.rail-item-name {display:inline;font-size:13.5px;font-weight:500;white-space:nowrap}
+  .agent-rail-links {gap:2px}
+  .agent-rail-foot-link {display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:6px 10px;width:100%}
+  .agent-rail-foot-link span {display:inline}
 }
 </style>

@@ -56,6 +56,7 @@ const SKILLS = LOGIN.replace(/#.*$/, '') + '#/agent/skills';
 const MCP = LOGIN.replace(/#.*$/, '') + '#/agent/mcp';
 const MARKETS = LOGIN.replace(/#.*$/, '') + '#/agent/markets';
 const MODEL_QUOTAS=LOGIN.replace(/#.*$/,'')+'#/agent/model-quotas';
+const MODEL_CONFIG=LOGIN.replace(/#.*$/,'')+'#/agent/model-config';
 const BUSINESS = LOGIN.replace(/#.*$/, '') + '#/home';
 const TRACE = LOGIN.replace(/#.*$/, '') + '#/agent/trace';
 const REPORTS = LOGIN.replace(/#.*$/, '') + '#/quality/reports';
@@ -78,6 +79,7 @@ function App() {
   const [items, setItems] = useState([]);
   const [chatView, setChatView] = useState('chat');
   const [controlState,setControlState]=useState({enabled:false,run:null});
+  const [composerModelState,setComposerModelState]=useState({ready:false,busy:false,modelId:'',models:[]});
   const controlsRef=useRef(null);
   const resourcesRef=useRef(null);
   const [sidebarOpen, setSidebarOpen] = useState(window.innerWidth > 900);
@@ -415,17 +417,28 @@ function App() {
   const prepareQuestion = query => { setDraft(query); senderRef.current?.focus?.(); };
   const traceHref=TRACE+(threadId?'?sessionId='+encodeURIComponent(threadId):'');
   const actionsHref=ACTIONS+(threadId?'?sessionId='+encodeURIComponent(threadId):'');
-  const moreLinks={actions:actionsHref,trace:traceHref,memory:MEMORIES,plugins:PLUGINS,quotas:MODEL_QUOTAS};
+  const moreLinks={modelsConfig:MODEL_CONFIG,mcp:MCP,skills:SKILLS,plugins:PLUGINS,memory:MEMORIES,quotas:MODEL_QUOTAS,trace:traceHref,actions:actionsHref};
   const moreActions=[
-    {key:'memory',label:<a href={moreLinks.memory}>个人记忆</a>,icon:<BrainCircuit size={15} aria-hidden="true"/>},
-    {key:'plugins',label:<a href={moreLinks.plugins}>内置插件</a>,icon:<Blocks size={15} aria-hidden="true"/>},
-    ...(catalog && catalog.role !== 'SUPERVISOR' ? [{key:'quotas',label:<a href={moreLinks.quotas}>个人额度</a>,icon:<Cpu size={15} aria-hidden="true"/>}] : []),
+    ...(catalog && catalog.role === 'SUPERVISOR' ? [{key:'modelsConfig',label:<a href={moreLinks.modelsConfig}>供应商</a>,icon:<Cpu size={15} aria-hidden="true"/>}] : []),
+    {key:'mcp',label:<a href={moreLinks.mcp}>MCP</a>,icon:<Plug size={15} aria-hidden="true"/>},
+    {key:'skills',label:<a href={moreLinks.skills}>Skills</a>,icon:<Compass size={15} aria-hidden="true"/>},
+    {key:'plugins',label:<a href={moreLinks.plugins}>插件</a>,icon:<Blocks size={15} aria-hidden="true"/>},
+    {key:'memory',label:<a href={moreLinks.memory}>提示词</a>,icon:<BrainCircuit size={15} aria-hidden="true"/>},
+    {key:'quotas',label:<a href={moreLinks.quotas}>用量统计</a>,icon:<ChartNoAxesCombined size={15} aria-hidden="true"/>},
   ];
   function showWorkbench(){
     if(showModels){
       setShowModels(false);
       setInfoOpen(true);
     }else setInfoOpen(value=>!value);
+  }
+  function toggleModelsPanel(){
+    if(infoOpen && showModels){
+      closeWorkbench();
+    }else{
+      setShowModels(true);
+      setInfoOpen(true);
+    }
   }
   function closeWorkbench(){
     setInfoOpen(false);
@@ -471,6 +484,7 @@ function App() {
           <div className="chat-view-tabs" role="tablist" aria-label="会话视图"><button type="button" role="tab" aria-selected={chatView==='chat'} className={chatView==='chat'?'active':''} onClick={()=>setChatView('chat')}>对话</button><button type="button" role="tab" aria-selected={chatView==='trace'} className={chatView==='trace'?'active':''} disabled={!threadId} onClick={()=>setChatView('trace')}>轨迹</button></div>
           <div className="conversation-heading"><h1>{activeSession?.title||'智能对话助手'}</h1><span className="composer-a11y-only">{catalog?.role === 'SUPERVISOR' ? '主管工作助手' : catalog ? '员工工作助手' : '检测与复检工作助手'}</span></div>
           {window.self === window.top && <BeijingClock />}
+          <Button className="info-toggle" type="text" aria-label="供应商与能力" title="供应商与能力" aria-expanded={infoOpen&&showModels} aria-controls="agent-info" icon={<Cpu size={16} aria-hidden="true"/>} onClick={toggleModelsPanel}><span className="agent-toolbar-label">供应商</span></Button>
           <Button ref={infoToggleRef} className="info-toggle" type="text" aria-label="侧栏：子智能体与侧边聊天" title="侧栏：子智能体与侧边聊天" aria-expanded={infoOpen&&!showModels} aria-controls="agent-info" icon={<PanelRight size={17} aria-hidden="true"/>} onClick={showWorkbench}><span className="agent-toolbar-label">侧栏</span>{subAgents.active.length>0&&<span className="sp-toggle-count" aria-label={subAgents.active.length+' 个子智能体进行中'}>{subAgents.active.length}</span>}</Button>
           <Dropdown autoFocus trigger={['click']} menu={{items:moreActions,onClick:selectMoreAction}}>
             <Button className="agent-more-toggle" type="text" aria-label="更多对话操作" title="更多对话操作" icon={<Ellipsis size={19} aria-hidden="true"/>} />
@@ -500,7 +514,7 @@ function App() {
           </div>}
           <div className="composer-area"><div className="resource-input" title="Enter 发送 · Shift + Enter 换行 · / 选择技能"><AgentMessageInput senderRef={senderRef} catalog={commandCatalog} draft={draft} loading={loading}
             disabled={!catalog||!threadId||sessionLoading||catalogAuthRequired||modelAuthRequired}
-            onChange={setDraft} onFocus={refreshCommands} onSubmit={submit} /><ComposerToolbar ref={resourcesRef} sessionId={threadId} base={new URL(API,window.location.href).origin} locked={loading||isRunBlockingComposer(controlState.run)} run={controlState.run} draft={draft} messages={items} workbenchItems={workbench.state.sessionId===threadId?workbench.state.items:[]} onDraft={setDraft} onSend={submit} streaming={loading} onStop={()=>loading?stopStream():controlsRef.current?.cancel()} disabled={!catalog||!threadId||sessionLoading||catalogAuthRequired||modelAuthRequired}/></div>{commandError&&draft.startsWith('/')&&<p className="command-hint" role="status">{commandError}</p>}</div>
+            onChange={setDraft} onFocus={refreshCommands} onSubmit={submit} /><ComposerToolbar ref={resourcesRef} sessionId={threadId} base={new URL(API,window.location.href).origin} locked={loading||isRunBlockingComposer(controlState.run)} run={controlState.run} draft={draft} messages={items} workbenchItems={workbench.state.sessionId===threadId?workbench.state.items:[]} onDraft={setDraft} onSend={submit} onStop={()=>loading?stopStream():controlsRef.current?.cancel()} onModelState={setComposerModelState} streaming={loading} disabled={!catalog||!threadId||sessionLoading||catalogAuthRequired||modelAuthRequired}/></div>{commandError&&draft.startsWith('/')&&<p className="command-hint" role="status">{commandError}</p>}</div>
         </section>
       </main>
       <aside ref={infoPanelRef} id="agent-info" className="agent-info" aria-labelledby="agent-info-heading" hidden={!infoOpen}>
@@ -521,7 +535,7 @@ function App() {
         />}
         <header className="info-heading">
           {showModels&&<Button type="text" aria-label="返回侧栏" title="返回侧栏" icon={<ArrowLeft size={17} aria-hidden="true"/>} onClick={()=>setShowModels(false)}/>}
-          {showModels?<strong id="agent-info-heading">模型与能力</strong>:<div className="sp-tabs" role="tablist" aria-labelledby="agent-info-heading">
+          {showModels?<strong id="agent-info-heading">供应商与能力</strong>:<div className="sp-tabs" role="tablist" aria-labelledby="agent-info-heading">
             <strong id="agent-info-heading" className="composer-a11y-only">侧栏</strong>
             {[['agents','子智能体',Bot],['chats','侧边聊天',MessagesSquare],...(showTaskPanel?[['tasks','任务面板',ListChecks]]:[])].map(([key,label,Icon])=><button key={key} type="button" role="tab" id={'sp-tab-'+key} aria-selected={panelTab===key} aria-controls={'sp-panel-'+key} className={panelTab===key?'active':''} onClick={()=>setPanelTab(key)}><Icon size={15} aria-hidden="true"/>{label}{key==='agents'&&subAgents.active.length>0&&<span className="sp-tab-count">{subAgents.active.length}</span>}</button>)}
           </div>}
@@ -537,7 +551,7 @@ function App() {
           <AgentWorkbenchPanel sessionId={threadId} base={new URL(API,window.location.href).origin} client={workbench.client} state={workbench.state} messages={items} attentionPhase={attentionPhase} onPendingReview={setReportedToolReview} onFork={openForkInSidePanel} onSource={loadSession}/>
         </div>
         {showModels&&<div className="agent-info-body">
-          <AgentModelOverview catalog={catalog} modelCatalog={modelCatalog} catalogLoading={catalogLoading} modelLoading={modelCatalogLoading} catalogError={catalogError} modelError={modelCatalogError} authRequired={catalogAuthRequired || modelAuthRequired} onRefresh={refreshServiceCatalogs} loginHref={LOGIN} traceHref={traceHref} actionsHref={ACTIONS} reportsHref={REPORTS} modelQuotasHref={MODEL_QUOTAS}/>
+          <AgentModelOverview catalog={catalog} modelCatalog={modelCatalog} catalogLoading={catalogLoading} modelLoading={modelCatalogLoading} catalogError={catalogError} modelError={modelCatalogError} authRequired={catalogAuthRequired || modelAuthRequired} onRefresh={refreshServiceCatalogs} activeSessionModel={composerModelState.modelId} canSwitchModel={Boolean(threadId && composerModelState.ready && !composerModelState.busy && !loading && !isRunBlockingComposer(controlState.run))} onSelectModel={id=>resourcesRef.current?.selectModel?.(id)} loginHref={LOGIN} traceHref={traceHref} actionsHref={ACTIONS} reportsHref={REPORTS} modelQuotasHref={MODEL_QUOTAS} modelConfigHref={MODEL_CONFIG} mcpHref={MCP} skillsHref={SKILLS} pluginsHref={PLUGINS} memoryHref={MEMORIES}/>
         </div>}
       </aside>
     </Layout>
