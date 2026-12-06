@@ -37,7 +37,6 @@
         <router-link v-if="supervisor && !row.qualityAssignee" class="next-action" :to="actionLink(row.taskId, 'assign')">分派复检任务</router-link>
         <router-link v-if="canOperateQuality && Number(row.independentVerifier)" :class="{ 'next-action': !!row.qualityAssignee }"
           :to="actionLink(row.taskId, 'review')">办理复检</router-link>
-        <router-link v-if="supervisor && row.qualityAssignee" :to="actionLink(row.taskId, 'assign')">改派复检</router-link>
       </template>
       <template v-if="row.listPhase === 'FOLLOW_UP'">
         <template v-if="canOperateQuality">
@@ -49,7 +48,7 @@
           <router-link v-else-if="row.flow === 'HOLD' || row.flow === 'CONFIRMED'" class="next-action"
             :to="actionLink(row.taskId, 'disposition')">{{ row.flow === 'HOLD' ? '处理暂挂' : '安排重新检测' }}</router-link>
         </template>
-        <router-link v-if="supervisor" :to="actionLink(row.taskId, 'assign')">{{ row.qualityAssignee ? '改派复检' : '分派复检任务' }}</router-link>
+        <router-link v-if="supervisor && !row.qualityAssignee" :to="actionLink(row.taskId, 'assign')">分派复检任务</router-link>
       </template>
     </template>
   </div>

@@ -1333,7 +1333,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         if(task==null)throw new BusinessException("任务不存在或无访问权限");
         var operator=assignmentActors.authenticated();
         assignmentUsers.assertSupervisor(new com.ruanzhu.doorhandle.contracts.agent.AgentActor(operator.userId(),operator.username(),operator.supervisor()?com.ruanzhu.doorhandle.contracts.agent.AgentActor.Role.SUPERVISOR:com.ruanzhu.doorhandle.contracts.agent.AgentActor.Role.INSPECTOR));
-        DetectionQualityWorkflow.assertAssignable(task);
+        String nextFlow = DetectionQualityWorkflow.assignedFlow(task);
         if (request == null || !StringUtils.hasText(request.getQualityStation()) || !StringUtils.hasText(request.getAssignee())) {
             throw new BusinessException("请选择复检站点和责任人");
         }
@@ -1356,7 +1356,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         task.setAssignmentRemark(request.getAssignmentRemark());
         task.setAssignedAt(now);
         task.setDueAt(parseDateTime(request.getDueAt(), null));
-        task.setFlowStatus(DetectionQualityWorkflow.assignedFlow(task));
+        task.setFlowStatus(nextFlow);
         task.setUpdatedAt(now);
         detectionTaskMapper.updateById(task);
         detectionTaskMapper.clearClaimCandidates(taskId);task.setClaimCandidateIds(null);

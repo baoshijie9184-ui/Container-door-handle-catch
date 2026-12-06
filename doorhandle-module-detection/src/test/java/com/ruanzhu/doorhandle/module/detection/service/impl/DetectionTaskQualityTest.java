@@ -270,6 +270,29 @@ class DetectionTaskQualityTest {
     }
 
     @Test
+    void assignQualityTaskRejectsReassigningAlreadyAssignedTask() {
+        DetectionTask task = new DetectionTask();
+        task.setTaskId("det_reassign_blocked");
+        task.setStatus("COMPLETED");
+        task.setFlowStatus("REVIEWING");
+        task.setReviewStatus("PENDING");
+        task.setAssignee("qa-user");
+
+        DetectionTaskAssignmentRequest request = new DetectionTaskAssignmentRequest();
+        request.setQualityStation("QC-STATION-02");
+        request.setAssignee("qa-user-2");
+
+        when(fixture.detectionTaskMapper.selectOne(any())).thenReturn(task);
+
+        BusinessException exception = assertThrows(
+                BusinessException.class,
+                () -> fixture.service.assignQualityTask("det_reassign_blocked", request)
+        );
+        assertEquals(409, exception.getCode());
+        assertTrue(exception.getMessage().contains("不支持改派复检"));
+    }
+
+    @Test
     void reviewTaskRejectsDisposedTask() {
         DetectionTask task = new DetectionTask();
         task.setTaskId("det_review_done");

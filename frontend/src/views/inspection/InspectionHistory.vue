@@ -1097,7 +1097,9 @@ const canAssignQualityTask = (task) => {
   const status = task.status || task.result?.status
   const stage = task.stage
   const flowStatus = task.flowStatus || task.result?.flowStatus
+  const assignee = task.assignee || task.result?.assignee
   return (stage === 'completed' || status === 'COMPLETED' || status === 'PARTIAL_FAILED') &&
+    !assignee &&
     !['RELEASED', 'SCRAPPED', 'ARCHIVED'].includes(flowStatus)
 }
 
