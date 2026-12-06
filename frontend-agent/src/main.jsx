@@ -410,11 +410,6 @@ function App() {
   const visibleItems=controlState.run?.runId&&controlState.run.phase!=='IDLE'?[...items,{key:'control-preview',role:'assistant',content:controlState.run.text,runId:controlState.run.runId,controlRun:controlState.run}]:items;
   const displayedItems=visibleItems.map(item=>{if(typeof item.content!=='string')return item;const files=splitFileReferences(item.content,item.role);if(item.role==='assistant'){const link=skillInstallNavigation(item.content,LOGIN);if(link)return {...item,content:'',cards:[{code:'SkillInstallNavigation',component:SkillInstallLinkBubble,data:link}]};}if(item.loading&&!item.content&&!Object.keys(item.execution?.tools||{}).length&&!item.runId)return item;const messageText=files.ids.length?files.text:(item.text||item.content);const fileRefs=files.ids.length?{ids:files.ids,text:'',sessionId:threadId,base:new URL(API,window.location.href).origin}:null;return {...item,content:'',cards:[{code:'WorkbenchMessage',component:WorkbenchMessageBubble,data:{text:messageText,fileRefs,role:item.role,createdAt:item.createdAt,status:item.msgStatus,execution:item.execution,runId:item.runId,controlRun:item.controlRun,executionClockStatus:item.executionClockStatus,executionSourceWallTimes:item.executionSourceWallTimes,references:item.references||[],sessionId:threadId,businessBase:LOGIN.replace(/#.*$/,''),onFollowUp:question=>sendUiFollowUp(question),surfaces:item.surfaces}}]};});
   const activeSession = sessions.find(session => session.sessionId === threadId);
-  const prompts = [
-    { icon: ScanLine, title: '查看检测进度', query: '查询最近的检测任务和处理进度' },
-    { icon: ClipboardCheck, title: '查询复检结果', query: '查询我有权限查看的复检结果' },
-  ];
-  const prepareQuestion = query => { setDraft(query); senderRef.current?.focus?.(); };
   const traceHref=TRACE+(threadId?'?sessionId='+encodeURIComponent(threadId):'');
   const actionsHref=ACTIONS+(threadId?'?sessionId='+encodeURIComponent(threadId):'');
   const moreLinks={modelsConfig:MODEL_CONFIG,mcp:MCP,skills:SKILLS,plugins:PLUGINS,memory:MEMORIES,quotas:MODEL_QUOTAS,trace:traceHref,actions:actionsHref};
@@ -497,9 +492,6 @@ function App() {
             {!items.length && !sessionLoading && (
               <div className="chat-welcome">
                 <h2>开始对话</h2>
-                <div className="welcome-shortcuts">
-                  {prompts.map(({icon: Icon,...prompt})=><button type="button" key={prompt.title} disabled={!catalog||!threadId} onClick={()=>prepareQuestion(prompt.query)}><Icon size={16} aria-hidden="true"/>{prompt.title}</button>)}
-                </div>
               </div>
             )}
             {sessionLoading ? <div className="workbench-skeleton" role="status" aria-label="正在加载对话"><Skeleton active paragraph={{rows:4}}/></div> : items.length > 0 && <Bubble.List classNames={{wrapper: 'conversation-transcript', list: 'conversation-messages'}} items={displayedItems} />}

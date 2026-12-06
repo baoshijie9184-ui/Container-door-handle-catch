@@ -41,7 +41,6 @@
         <div class="composer-tools">
           <input ref="fileInputRef" type="file" multiple class="composer-a11y-only" tabindex="-1" aria-hidden="true" @change="handleFileUpload" />
           <button type="button" class="composer-add" :disabled="!sessionId || !resources.filesEnabled || resources.busy || runLocked" :title="resources.filesEnabled ? '上传文件（最多 8 个，单个 ≤ 25 MB）' : '当前会话暂未开启文件上传'" aria-label="上传文件" @click="fileInputRef?.click()"><AppIcon name="Upload" :size="17" /></button>
-          <el-dropdown v-if="!loading&&showPresets" trigger="click" @command="sendPreset"><button type="button" class="composer-add" aria-label="快捷提问" title="快捷提问" :disabled="blocksSend()"><AppIcon name="MagicStick" :size="17" /></button><template #dropdown><el-dropdown-menu><el-dropdown-item v-for="chip in quickChips" :key="chip.text" :command="chip.text" :disabled="blocksSend()"><AppIcon :name="chip.icon" :size="14" />{{ chip.label }}</el-dropdown-item></el-dropdown-menu></template></el-dropdown>
           <button
             class="composer-voice"
             :class="{ recording, transcribing: voiceOpening || voiceStopping || voiceTranscribing }"
@@ -125,7 +124,7 @@ import '@/assets/composer-presentation.css'
 
 const props = defineProps({
   loading: { type: Boolean, default: false },sessionId:String,modelLocked:Boolean,run:Object,
-  showPresets: { type: Boolean, default: true },active:{type:Boolean,default:true}
+  active:{type:Boolean,default:true}
 })
 
 const emit = defineEmits(['send','stop'])
@@ -172,7 +171,6 @@ async function selectApprovalMode(event){
   try{await resourceClient.selectApprovalMode(event.target.value)}catch{/* The server-confirmed mode or the readback status stays visible. */}
   finally{event.target.value=approvalMode.value?.ready?approvalMode.value.mode:''}
 }
-function sendPreset(text){if(props.loading||blocksSend())return;emit('send',resourceClient.content(text));resourceClient.clear()}
 defineExpose({blocksSend,restoreDraft:value=>{if(!draft.value)draft.value=value}})
 const user=useUserStore(), commandCatalog=ref(null), commandError=ref(''), menuDismissed=ref(false), activeCommand=ref(0)
 const commandOptions=computed(()=>filterSkillCommands(commandCatalog.value,draft.value))
@@ -217,16 +215,6 @@ const voiceMimeOptions = [
   { mimeType: 'audio/ogg;codecs=opus', extension: 'ogg' }
 ]
 
-const quickChips = [
-  { label: '业务地图', text: '显示系统业务地图和功能入口', icon: 'Collection' },
-  { label: '缺陷统计', text: '查询最近检测任务的缺陷数量', icon: 'DataAnalysis' },
-  { label: '复检记录', text: '查询我有权限查看的复检记录', icon: 'DocumentChecked' },
-  { label: '按编号查记录', text: '怎么按工单号或批次号查检测记录', icon: 'DocumentCopy' },
-  { label: '模型列表', text: '查询我有权限查看的模型列表', icon: 'Tickets' },
-  { label: '工作统计', text: '查询本周工作统计', icon: 'DataAnalysis' },
-  { label: '执行轨迹', text: '如何查看 AgentScope 调用轨迹', icon: 'Connection' },
-  { label: '助手能力', text: '当前助手支持哪些只读查询', icon: 'ChatDotRound' }
-]
 const textareaRef = ref(null)
 
 const autoResize = () => {

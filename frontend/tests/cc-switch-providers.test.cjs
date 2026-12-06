@@ -83,4 +83,12 @@ test('CC Switch API-Key scope excludes direct/local-routing proxy modes and keep
     const src = readFrontendFile('src', 'views', file)
     assert.ok(src.includes('cc-page-header'), `${file} should use unified cc-page-header`)
   }
+
+  // Quick prompts removed & composer control host aligns with composer width
+  const composerSrc = readFrontendFile('src', 'components', 'chat', 'ChatComposer.vue')
+  const msgListSrc = readFrontendFile('src', 'components', 'chat', 'ChatMessageList.vue')
+  const controlCss = readFrontendFile('src', 'assets', 'conversation-control.css')
+  assert.ok(!composerSrc.includes('快捷提问'), 'ChatComposer must not render 快捷提问')
+  assert.ok(!msgListSrc.includes('welcome-prompts'), 'ChatMessageList must not render welcome-prompts')
+  assert.ok(!controlCss.includes('.conversation-control-host{display:contents}'), 'conversation-control-host must not break composer centering with display:contents')
 })

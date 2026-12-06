@@ -6,13 +6,6 @@
       <div class="empty-avatar"><el-icon><ChatDotRound /></el-icon></div>
       <span class="welcome-eyebrow">{{ SYSTEM_SHORT_NAME }}</span>
       <h2 class="empty-title">今天，想先解决什么？</h2>
-      <div class="welcome-prompts">
-        <button v-for="prompt in welcomePrompts" :key="prompt.title" class="welcome-prompt" @click="$emit('send', prompt.query)">
-          <span class="prompt-icon"><el-icon><component :is="prompt.icon" /></el-icon></span>
-          <strong>{{ prompt.title }}</strong><span>{{ prompt.description }}</span>
-          <el-icon class="prompt-arrow"><TopRight /></el-icon>
-        </button>
-      </div>
       <p class="welcome-note">输入 / 查看可用命令和技能</p>
     </div>
 
@@ -125,12 +118,6 @@ defineProps({
 })
 
 const emit = defineEmits(['confirm', 'send'])
-const welcomePrompts = [
-  { title: '查看检测进度', description: '找到最近任务与处理状态', query: '查询最近的检测任务和处理进度', icon: Search },
-  { title: '梳理复检记录', description: '汇总有权限查看的复检结果', query: '查询我有权限查看的复检记录', icon: CircleCheck },
-  { title: '了解工作统计', description: '整理本周检测与缺陷情况', query: '查询本周工作统计和缺陷数量', icon: DataAnalysis },
-  { title: '找到业务入口', description: '查看批次、工单与报告入口', query: '显示系统业务地图和功能入口', icon: Guide },
-]
 
 const listRef = ref(null)
 let highlightTimer = null
@@ -233,16 +220,8 @@ const formatTime = beijingClock
 }
 
 .welcome-eyebrow { margin-top: 6px; color: #2563eb; letter-spacing: .13em; font-size: 10px; font-weight: 700; }
-.welcome-prompts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; width: 100%; max-width: 600px; margin-top: 28px; }
-.welcome-prompt { position: relative; display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 5px 10px; padding: 18px; background: white; border: 1px solid #e7ebf1; border-radius: 14px; text-align: left; cursor: pointer; transition: border-color .18s, background .18s, transform .18s; }
-.welcome-prompt:hover { border-color: #a9c6ff; background: #f8faff; transform: translateY(-2px); }
-.welcome-prompt:active { transform: scale(.98); }
-.welcome-prompt strong { font-size: 13px; font-weight: 600; color: #24354e; padding-right: 10px; }
-.welcome-prompt > span:not(.prompt-icon) { grid-column: 2; font-size: 11px; line-height: 1.6; color: #68768a; }
-.prompt-icon { grid-row: span 2; display: grid; place-items: center; width: 32px; height: 32px; color: #2563eb; background: #eef4ff; border-radius: 9px; }
-.prompt-arrow { position: absolute; top: 18px; right: 14px; color: #8190a5; }
 .welcome-note { margin-top: 20px; font-size: 11px; color: #68768a; }
-@media (max-width: 540px) { .welcome-prompts { grid-template-columns: 1fr; margin-top: 20px; } .welcome-prompt { padding: 12px 14px; } .msg-empty { padding-top: 12px; } }
+@media (max-width: 540px) { .msg-empty { padding-top: 12px; } }
 
 /* ── 消息行 ── */
 .msg-row {
