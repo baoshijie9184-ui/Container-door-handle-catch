@@ -88,8 +88,8 @@ const domains = {
   qualityDisposition: { PENDING: entry('待处置', 'warning', 'Clock'), DISPOSED: entry('已记录处置', 'info', 'DocumentChecked') },
   dispositionAction: {
     RELEASE: entry('正常放行处置', 'info', 'CircleCheck'), REWORK: entry('返工处理', 'warning', 'Edit'),
-    RECHECK: entry('安排重新检测', 'warning', 'Search'), HOLD: entry('暂挂观察', 'warning', 'Clock'),
-    SCRAP: entry('报废隔离', 'danger', 'Warning')
+    RECHECK: entry('安排重新检测', 'warning', 'Search'), HOLD: entry('待进一步处置', 'warning', 'Clock'),
+    SCRAP: entry('隔离处理', 'danger', 'Warning')
   },
   report: {
     DRAFT: entry('草稿'), SUBMITTED: entry('待审批', 'warning', 'Clock'),
@@ -220,8 +220,8 @@ const domains = {
     DETECTING: entry('检测中', 'info', 'Connection'), PENDING_REVIEW: entry('待复检', 'warning', 'Clock'),
     REVIEWING: entry('复检中', 'info', 'Search'), CONFIRMED: entry('已确认', 'info', 'CircleCheck'),
     REWORK_REQUIRED: entry('待返工', 'warning', 'Clock'), RECHECK_REQUIRED: entry('待重新检测', 'warning', 'Clock'),
-    RELEASED: entry('已放行', 'success', 'CircleCheck'), HOLD: entry('暂挂', 'warning', 'Clock'),
-    SCRAPPED: entry('已报废', 'danger', 'Warning'), ARCHIVED: entry('已归档'), FAILED: entry('失败', 'danger', 'Warning')
+    RELEASED: entry('已放行', 'success', 'CircleCheck'), HOLD: entry('待进一步处置', 'warning', 'Clock'),
+    SCRAPPED: entry('已隔离处理', 'danger', 'Warning'), ARCHIVED: entry('已归档'), FAILED: entry('失败', 'danger', 'Warning')
   },
   audit: {
     PREPARED: entry('已准备', 'info', 'DocumentChecked'), STARTED: entry('已开始', 'info', 'Connection'), ACKNOWLEDGED: entry('已收到回执', 'info', 'DocumentChecked'),

@@ -266,7 +266,7 @@
         show-icon
         :closable="false"
         style="margin-bottom: 14px;"
-        :message="`任务 ${dispositionTask.taskNumber || dispositionTask.taskId} 已完成复检，请选择放行、返工、重新检测、暂挂或报废。`"
+        :message="`任务 ${dispositionTask.taskNumber || dispositionTask.taskId} 已完成复检，请选择放行、返工或重新检测。`"
       />
       <el-form :model="dispositionForm" label-width="110px">
         <el-form-item label="处置动作">
@@ -274,8 +274,6 @@
             <el-option label="正常放行" value="RELEASE" :disabled="!canReleaseDisposition(dispositionTask)" />
             <el-option label="返工处理" value="REWORK" />
             <el-option label="安排重新检测" value="RECHECK" />
-            <el-option label="暂挂观察" value="HOLD" />
-            <el-option label="报废隔离" value="SCRAP" />
           </el-select>
         </el-form-item>
         <el-form-item label="需要重新检测">
@@ -580,7 +578,7 @@ const qualityQueues = [
   { label: '待处置', value: 'PENDING_DISPOSITION', hint: '复检后需决策' },
   { label: '待返工', value: 'REWORK_REQUIRED', hint: '产线返修' },
   { label: '待重新检测', value: 'RECHECK_REQUIRED', hint: '二次确认' },
-  { label: '暂挂', value: 'HOLD', hint: '人工保留' },
+  { label: '待进一步处置', value: 'HOLD', hint: '人工保留' },
   { label: '失败', value: 'FAILED', hint: '异常处理' }
 ]
 
@@ -1033,8 +1031,8 @@ const dispositionActionText = (action) => {
     RELEASE: '正常放行',
     REWORK: '返工处理',
     RECHECK: '安排重新检测',
-    HOLD: '暂挂观察',
-    SCRAP: '报废隔离'
+    HOLD: '待进一步处置',
+    SCRAP: '隔离处理'
   }
   return map[action] || action || '--'
 }
@@ -1252,7 +1250,7 @@ const submitTaskDisposition = async () => {
     return
   }
   if (dispositionForm.dispositionAction === 'RELEASE' && !canReleaseDisposition(dispositionTask.value)) {
-    ElMessage.warning('确认缺陷或待重新检测任务不能直接放行，请选择返工、重新检测、暂挂或报废')
+    ElMessage.warning('确认缺陷或待重新检测任务不能直接放行，请选择返工或重新检测')
     return
   }
 

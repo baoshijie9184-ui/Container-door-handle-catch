@@ -253,17 +253,13 @@ export function useQualityTaskActions({
       return
     }
     if (dispositionForm.dispositionAction === 'RELEASE' && !canReleaseDisposition(dispositionTask.value)) {
-      ElMessage.warning('确认缺陷或待重新检测任务不能直接放行，请选择返工、重新检测、暂挂或报废')
+      ElMessage.warning('确认缺陷或待重新检测任务不能直接放行，请选择返工或重新检测')
       return
     }
 
     if (!allowed(dispositionTask.value, 'DISPOSE', canDisposeTask)) return
-    if (dispositionTask.value?.dispositionAction === 'HOLD' && dispositionForm.dispositionAction === 'HOLD') {
-      ElMessage.warning('任务已经暂挂，请选择后续处置或关闭窗口保留现状')
-      return
-    }
-    if (['RELEASE', 'SCRAP'].includes(dispositionForm.dispositionAction) && dispositionForm.recheckRequired) {
-      ElMessage.warning('放行或报废不能同时安排重新检测，请重新核对处置方式')
+    if (dispositionForm.dispositionAction === 'RELEASE' && dispositionForm.recheckRequired) {
+      ElMessage.warning('正常放行不能同时安排重新检测，请重新核对处置方式')
       return
     }
     dispositionSubmitting.value = true

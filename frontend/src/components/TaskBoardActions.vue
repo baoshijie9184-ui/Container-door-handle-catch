@@ -46,7 +46,7 @@
             <small v-if="row.recheckBlockedReason" class="action-note">{{ row.recheckBlockedReason }}</small>
           </template>
           <router-link v-else-if="row.flow === 'HOLD' || row.flow === 'CONFIRMED'" class="next-action"
-            :to="actionLink(row.taskId, 'disposition')">{{ row.flow === 'HOLD' ? '处理暂挂' : '安排重新检测' }}</router-link>
+            :to="actionLink(row.taskId, 'disposition')">安排重新检测</router-link>
         </template>
         <router-link v-if="supervisor && !row.qualityAssignee" :to="actionLink(row.taskId, 'assign')">分派复检任务</router-link>
       </template>

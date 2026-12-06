@@ -251,12 +251,10 @@
             <el-option label="正常放行" value="RELEASE" :disabled="!canReleaseDisposition(dispositionTask)" />
             <el-option label="返工处理" value="REWORK" />
             <el-option label="安排重新检测" value="RECHECK" />
-            <el-option label="暂挂观察" value="HOLD" :disabled="dispositionTask?.dispositionAction === 'HOLD'" />
-            <el-option label="报废隔离" value="SCRAP" />
           </el-select>
         </el-form-item>
         <el-form-item label="需要重新检测">
-          <el-switch v-model="dispositionForm.recheckRequired" :disabled="['RELEASE', 'SCRAP', 'RECHECK'].includes(dispositionForm.dispositionAction)" /><span v-if="dispositionForm.dispositionAction === 'REWORK'" class="quality-flow-hint">先回填返工结果，再进入重新检测</span>
+          <el-switch v-model="dispositionForm.recheckRequired" :disabled="['RELEASE', 'RECHECK'].includes(dispositionForm.dispositionAction)" /><span v-if="dispositionForm.dispositionAction === 'REWORK'" class="quality-flow-hint">先回填返工结果，再进入重新检测</span>
         </el-form-item>
         <el-form-item label="处置备注">
           <el-input
@@ -265,18 +263,17 @@
             :rows="3"
             maxlength="1000"
             show-word-limit
-            aria-label="记录处置依据、返工要求或隔离说明" placeholder="记录处置依据、返工要求或隔离说明"
+            aria-label="记录处置依据、返工要求或处理说明" placeholder="记录处置依据、返工要求或处理说明"
           />
         </el-form-item>
       </el-form>
       <p v-if="!canReleaseDisposition(dispositionTask)" class="quality-feedback-note"><AppIcon name="Lock" :size="15" />当前条件不允许直接放行，请核对复检结论及重新检测要求，并选择其他可用处置。</p>
-      <p v-if="dispositionForm.dispositionAction==='SCRAP'" class="quality-danger-note"><AppIcon name="Warning" :size="15" />本次将记录报废隔离处置，提交前请再次核对任务对象与隔离说明。</p>
       <el-alert v-if="qualityActionErrors.disposition" :title="qualityActionErrors.disposition" type="warning" show-icon :closable="false" />
       <p v-if="!canDisposeTask(dispositionTask)" class="quality-feedback-note">{{ qualityActionReason(dispositionTask,'DISPOSE') }}</p>
       <template #footer>
         <el-button :disabled="dispositionSubmitting||dispositionTask?.mutationConflicted" @click="dispositionDialogVisible = false"><AppIcon name="Close" :size="16" />取消</el-button>
         <el-button v-if="qualityActionErrors.disposition" :disabled="dispositionSubmitting||dispositionTask?.mutationConflicted" @click="openTraceDialog(dispositionTask.taskId)"><AppIcon name="Search" :size="15" />核对任务状态</el-button>
-        <el-button :type="dispositionForm.dispositionAction==='SCRAP'?'danger':'primary'" :loading="dispositionSubmitting" :disabled="qualityActionAcknowledged.disposition||dispositionTask?.mutationConflicted||!canDisposeTask(dispositionTask)" @click="submitTaskDisposition"><AppIcon name="DocumentChecked" :size="15" />{{ dispositionForm.dispositionAction==='SCRAP'?'确认报废隔离':dispositionForm.dispositionAction==='RELEASE'?'确认正常放行':'提交处置' }}</el-button>
+        <el-button type="primary" :loading="dispositionSubmitting" :disabled="qualityActionAcknowledged.disposition||dispositionTask?.mutationConflicted||!canDisposeTask(dispositionTask)" @click="submitTaskDisposition"><AppIcon name="DocumentChecked" :size="15" />{{ dispositionForm.dispositionAction==='RELEASE'?'确认正常放行':'提交处置' }}</el-button>
       </template>
     </el-dialog>
 

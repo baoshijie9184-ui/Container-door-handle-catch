@@ -13,8 +13,8 @@ const FLOW_STATUS_TEXT = {
   REWORK_REQUIRED: '待返工',
   RECHECK_REQUIRED: '待重新检测',
   RELEASED: '已放行',
-  SCRAPPED: '已报废',
-  HOLD: '暂挂观察',
+  SCRAPPED: '已隔离处理',
+  HOLD: '待进一步处置',
   ARCHIVED: '已归档',
   FAILED: '失败'
 }
@@ -28,8 +28,8 @@ const DISPOSITION_ACTION_TEXT = {
   RELEASE: '正常放行',
   REWORK: '返工处理',
   RECHECK: '安排重新检测',
-  HOLD: '暂挂观察',
-  SCRAP: '报废隔离'
+  HOLD: '待进一步处置',
+  SCRAP: '隔离处理'
 }
 
 const REVIEW_STATUS_TEXT = {

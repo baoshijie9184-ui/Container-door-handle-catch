@@ -7,10 +7,7 @@
       <el-alert v-if="error" :title="error" description="当前显示上次读取的资料。" type="warning" :closable="false" show-icon />
       <nav ref="navigation" class="task-trace-navigation" aria-label="任务详情分区"><button v-for="section in sections" :key="section.key" type="button" @click="go(section.key)"><AppIcon :name="section.icon" :size="15" />{{ section.label }}</button></nav>
       <section :ref="node => targets.overview = node" tabindex="-1" aria-label="任务概览">
-        <QualityStageGuidance :task="detail" />
         <dl v-if="detail.dueAt || detail.assignedAt" class="task-trace-responsibility"><div v-if="detail.dueAt"><dt>复检截止</dt><dd>{{ time(detail.dueAt) }}</dd></div><div v-if="detail.assignedAt"><dt>分派时间</dt><dd>{{ time(detail.assignedAt) }}</dd></div></dl>
-        <p v-if="detail.version!=null" class="task-trace-version">已读资料版本 V{{ detail.version }}</p>
-        <p v-if="Number.isSafeInteger(detail.assignmentRevision) && detail.assignmentRevision >= 0" class="task-trace-version">已读分派版本 V{{ detail.assignmentRevision }}</p>
         <p v-if="detail.assignmentRemark" class="task-trace-assignment-note"><strong>分派说明</strong>{{ detail.assignmentRemark }}</p>
         <dl class="task-trace-image-counts"><div><dt>记录图片总数</dt><dd>{{ count(detail.totalImages) }}</dd></div><div><dt>检测成功图片</dt><dd>{{ count(detail.successfulImages) }}</dd></div><div><dt>检测失败图片</dt><dd :data-error="detail.failedImages > 0">{{ count(detail.failedImages) }}</dd></div></dl>
         <ModelMaintenanceSummary v-if="['COMPLETED','PARTIAL_FAILED'].includes(detail.status) || detail.statistics?.classCounts" :summary="detail.modelMaintenance" />
@@ -33,7 +30,6 @@ import NoDetectionSummary from './NoDetectionSummary.vue'
 import { computed, ref } from 'vue'
 import AppIcon from './AppIcon.vue'
 import CollectionEmptyState from './CollectionEmptyState.vue'
-import QualityStageGuidance from './QualityStageGuidance.vue'
 import ModelMaintenanceSummary from './ModelMaintenanceSummary.vue'
 import EvidenceComparison from './EvidenceComparison.vue'
 import TaskTraceDetails from './TaskTraceDetails.vue'
