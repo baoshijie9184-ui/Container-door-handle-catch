@@ -76,11 +76,8 @@ test('CC Switch API-Key scope excludes direct/local-routing proxy modes and keep
   // Credentials remain never persisted in browser storage
   assert.doesNotMatch(configSrc, /localStorage|sessionStorage/)
   assert.ok(quotaSrc.includes('cc-usage-header'))
-  assert.ok(quotaSrc.includes('v-model:provider="providerFilter"'))
-  const budgetPanelSrc = readFrontendFile('src', 'components', 'ProviderBudgetPanel.vue')
-  assert.ok(budgetPanelSrc.includes('selectVendor('))
-  assert.ok(budgetPanelSrc.includes('visibleSharedGroups'))
-  assert.ok(budgetPanelSrc.includes('visibleUsage'))
+  assert.ok(quotaSrc.includes(':provider="providerFilter"'))
+  assert.doesNotMatch(quotaSrc, /ProviderBudgetPanel|provider-budgets/)
   assert.ok(overviewSrc.includes('onSelectModel'))
 
   // Remaining Agent Hub pages adopt the unified CC Switch topbar / tabs

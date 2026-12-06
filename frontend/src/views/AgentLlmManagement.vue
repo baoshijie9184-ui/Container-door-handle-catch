@@ -5,7 +5,7 @@
         <span class="cc-usage-icon" aria-hidden="true"><AppIcon name="DataAnalysis" :size="18" /></span>
         <div>
           <h1>{{ supervisor ? '用量统计' : '我的用量与额度' }}</h1>
-          <p>{{ supervisor ? '按供应商与模型统计调用消耗、厂家预算及成员额度审批' : '查看本人模型用量趋势、个人限额与追加申请' }}</p>
+          <p>{{ supervisor ? '按供应商与模型统计调用消耗、已登记模型及成员额度审批' : '查看本人模型用量趋势、个人限额与追加申请' }}</p>
         </div>
       </div>
       <div class="cc-usage-actions">
@@ -32,7 +32,7 @@
       <div class="cc-segmented" role="tablist" aria-label="页面分区">
         <button type="button" role="tab" :aria-selected="activeSection === 'all'" :class="{ active: activeSection === 'all' }" @click="activeSection = 'all'">总览</button>
         <button type="button" role="tab" :aria-selected="activeSection === 'usage'" :class="{ active: activeSection === 'usage' }" @click="activeSection = 'usage'">用量趋势</button>
-        <button type="button" role="tab" :aria-selected="activeSection === 'budgets'" :class="{ active: activeSection === 'budgets' }" @click="activeSection = 'budgets'">厂家预算与限额</button>
+        <button type="button" role="tab" :aria-selected="activeSection === 'budgets'" :class="{ active: activeSection === 'budgets' }" @click="activeSection = 'budgets'">模型与限额</button>
         <button type="button" role="tab" :aria-selected="activeSection === 'applications'" :class="{ active: activeSection === 'applications' }" @click="activeSection = 'applications'">
           {{ supervisor ? '额度审批' : '我的申请' }}
           <span v-if="pendingApplicationCount > 0" class="cc-tab-badge">{{ pendingApplicationCount }}</span>
@@ -63,10 +63,6 @@
       <header><h2 id="gemini-shared-title">Gemini（谷歌）免费模型</h2><p>全员可用 · Google（谷歌）按项目限流</p></header>
       <ul><li v-for="model in visibleSharedModels" :key="model.modelId">{{ model.model }}</li></ul>
     </section>
-    <div v-show="activeSection === 'all' || activeSection === 'budgets'">
-      <ProviderBudgetPanel v-model:provider="providerFilter" :models="models" :supervisor="supervisor" :self-id="user.userId" @active="nativeBudgets = $event" />
-    </div>
-    <el-alert v-if="supervisor && nativeBudgets && modelsError" :title="modelsError" type="error" :closable="false"><el-button text @click="loadModels">重新读取模型目录</el-button></el-alert>
     <el-alert v-if="quotaChanged" title="额度或申请资料可能已更新 当前未提交内容已保留" type="warning" :closable="false"><el-button text @click="refreshQuotaLatest">核对最新记录</el-button></el-alert>
 
     <el-alert v-if="notice" :title="notice" type="success" :closable="true" @close="notice = ''" />
@@ -75,12 +71,12 @@
       <el-button :disabled="busy" @click="dialogVisible = true">继续处理</el-button>
     </section>
 
-    <section v-if="(!supervisor || !nativeBudgets) && (activeSection === 'all' || activeSection === 'budgets')" aria-labelledby="llm-models-title" :aria-busy="modelsLoading">
+    <section v-if="activeSection === 'all' || activeSection === 'budgets'" aria-labelledby="llm-models-title" :aria-busy="modelsLoading">
       <div class="llm-section-heading">
         <div><h2 id="llm-models-title">{{ supervisor ? '已登记模型' : '模型与个人额度' }}</h2></div>
         <el-switch v-model="showUnconfigured" active-text="显示未配置模型" />
       </div>
-      <p v-if="!supervisor && !nativeBudgets" class="operation-muted llm-quota-note">调用受企业额度、个人限额和有效期约束。</p>
+      <p v-if="!supervisor" class="operation-muted llm-quota-note">调用受企业额度、个人限额和有效期约束。</p>
       <p v-if="modelsLoading && models.length" class="operation-muted" role="status">正在刷新，下方为上次读取的额度</p>
       <el-alert v-if="modelsError && models.length" :title="modelsError + '；下方为上次读取的记录'" type="warning" :closable="false" />
       <TransitionGroup name="quota-record" tag="div" class="operation-cards llm-model-cards">
@@ -99,7 +95,7 @@
             <div><strong>{{ personalQuotaValue(model, 'reservedTokens') }}</strong><span>个人额度已预留</span></div>
             <div><strong>{{ personalQuotaValue(model, 'spentTokens') }}</strong><span>个人额度已使用</span></div>
           </div>
-          <p v-if="model.hasPersonalQuota === false">{{ nativeBudgets ? '单模型未设限额，适用厂家限额。' : '个人限额未设置' }}</p>
+          <p v-if="model.hasPersonalQuota === false">个人限额未设置</p>
           <p v-else-if="model.hasPersonalQuota === true && model.totalTokens === null">个人额度无上限</p>
           <p v-if="quotaNumber(model.availableTokens) !== null && Number(model.availableTokens) < 0">额度已超用，追加后须覆盖本次调用预留。</p>
           <p v-if="model.hasPersonalQuota === true">个人额度到期时间 {{ model.expiresAt === null ? '未设置' : utcDisplay(model.expiresAt) }}</p>
@@ -189,8 +185,6 @@ import AppIcon from '../components/AppIcon.vue'
 import LlmQuotaBar from '../components/LlmQuotaBar.vue'
 import ModelQuotaInsights from '../components/ModelQuotaInsights.vue'
 const insights = ref(null), applicationsTitle = ref(null)
-import ProviderBudgetPanel from '../components/ProviderBudgetPanel.vue'
-const nativeBudgets = ref(false)
 import CollectionEmptyState from '../components/CollectionEmptyState.vue'
 import { CC_PROVIDER_ORDER, CC_PROVIDERS, providerKeyFromModelId, providerMeta } from '../utils/ccSwitchProviders'
 import '../assets/quality-operations.css'
