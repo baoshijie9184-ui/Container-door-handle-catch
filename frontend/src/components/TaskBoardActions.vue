@@ -9,8 +9,10 @@
         <el-button v-if="approvalActions.includes('approve')" size="small" type="primary" :disabled="busy" @click="emit('approval', { row, action: 'approve' })">批准使用</el-button>
         <el-button v-if="approvalActions.includes('reject')" size="small" :disabled="busy" @click="emit('approval', { row, action: 'reject' })">退回</el-button>
         <el-button v-if="canDispatchUpload" size="small" type="primary" plain :disabled="busy" @click="emit('dispatch', { upload: row })">
-          {{ applicationId ? '选用此批次' : '派发检测任务' }}
+          {{ applicationId ? '选用此批次' : '分配初次检测任务' }}
         </el-button>
+        <el-button v-else-if="!awaitingDispatch && !approvalActions.includes('approve') && isAwaitingInitialDetection(row)" size="small" type="primary" plain :disabled="busy"
+          @click="router.push({ path: '/inspection/uploads/dispatch' })">分配初次检测任务</el-button>
         <el-button v-if="!awaitingDispatch && row.formalVerificationTaskId" size="small" @click="router.push(assignedTrace(row.formalVerificationTaskId))">查看已派任务</el-button>
         <el-button v-else-if="row.taskType !== 'SINGLE' && (['WAITING_CHECK','VERIFYING','FOLLOW_UP'].includes(row.listPhase) || ['COMPLETED','PARTIAL_FAILED'].includes(row.modelStatus) || Number(row.processedImages) > 0)"
           size="small" @click="router.push({ path: '/inspection/tasks/verification', query: { keyword: row.taskId } })">查看复检任务</el-button>
@@ -58,6 +60,7 @@ import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { assignedTrace } from '@/utils/taskBoardNavigation'
 import { canReview, ownsQualityWork } from '@/utils/taskBoardStages'
+import { isAwaitingInitialDetection } from '@/utils/uploadAvailability'
 
 const props = defineProps({
   row: { type: Object, required: true },

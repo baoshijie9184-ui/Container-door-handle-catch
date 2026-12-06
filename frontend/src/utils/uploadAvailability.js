@@ -52,6 +52,10 @@ export function availabilityLabel(row) {
   return '—'
 }
 
+export function isAwaitingInitialDetection(row) {
+  return availabilityLabel(row) === '待初次检测'
+}
+
 export function uploadApprovalActions(row, { supervisor, ownUpload }) {
   if (row.usable !== false || !Number.isSafeInteger(row.uploadApprovalVersion) || row.uploadApprovalVersion < 0) return []
   if (supervisor && row.availabilityReason === 'PENDING') return ['approve', 'reject']

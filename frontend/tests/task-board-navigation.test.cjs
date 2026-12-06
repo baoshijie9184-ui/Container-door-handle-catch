@@ -46,12 +46,16 @@ test('上传记录的进度入口直接打开同一批次并保留可返回的�
 
 test('上传页和上传记录页不再展示重复的“最近上传”入口', () => {
   const boardSource = fs.readFileSync(path.join(__dirname, '../src/views/FolderTaskBoard.vue'), 'utf8')
+  const actionsSource = fs.readFileSync(path.join(__dirname, '../src/components/TaskBoardActions.vue'), 'utf8')
   const uploadSource = fs.readFileSync(path.join(__dirname, '../src/views/ImageUpload.vue'), 'utf8')
   assert.doesNotMatch(boardSource, /最近上传/)
   assert.doesNotMatch(boardSource, /RecentUploadRecords/)
   assert.doesNotMatch(boardSource, /可用状态/)
   assert.match(boardSource, /label="当前状态"/)
   assert.match(boardSource, /<dt>当前状态<\/dt>/)
+  assert.match(boardSource, /分配初次检测任务/)
+  assert.match(actionsSource, /分配初次检测任务/)
+  assert.match(actionsSource, /isAwaitingInitialDetection/)
   assert.doesNotMatch(uploadSource, /最近上传/)
   assert.doesNotMatch(uploadSource, /RecentUploadRecords/)
 })
