@@ -8,7 +8,7 @@
       <nav ref="navigation" class="task-trace-navigation" aria-label="任务详情分区"><button v-for="section in sections" :key="section.key" type="button" @click="go(section.key)"><AppIcon :name="section.icon" :size="15" />{{ section.label }}</button></nav>
       <section :ref="node => targets.overview = node" tabindex="-1" aria-label="任务概览">
         <QualityStageGuidance :task="detail" />
-        <dl class="task-trace-responsibility"><div><dt>记录责任人</dt><dd>{{ detail.assignee || '未记录责任人' }}</dd></div><div><dt>复检截止</dt><dd>{{ time(detail.dueAt) }}</dd></div><div><dt>分派时间</dt><dd>{{ time(detail.assignedAt) }}</dd></div></dl>
+        <dl v-if="detail.dueAt || detail.assignedAt" class="task-trace-responsibility"><div v-if="detail.dueAt"><dt>复检截止</dt><dd>{{ time(detail.dueAt) }}</dd></div><div v-if="detail.assignedAt"><dt>分派时间</dt><dd>{{ time(detail.assignedAt) }}</dd></div></dl>
         <p v-if="detail.version!=null" class="task-trace-version">已读资料版本 V{{ detail.version }}</p>
         <p v-if="Number.isSafeInteger(detail.assignmentRevision) && detail.assignmentRevision >= 0" class="task-trace-version">已读分派版本 V{{ detail.assignmentRevision }}</p>
         <p v-if="detail.assignmentRemark" class="task-trace-assignment-note"><strong>分派说明</strong>{{ detail.assignmentRemark }}</p>
@@ -73,7 +73,7 @@ defineExpose({ showOverview: () => go('overview', false), resetScroll: () => roo
 .task-trace-navigation button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 34px; padding: 6px 10px; border: 0; border-radius: 6px; color: var(--app-text-secondary, #475569); background: transparent; font: inherit; font-size: 12px; cursor: pointer; transition: color 180ms ease, background-color 180ms ease; }
 .task-trace-navigation button:hover { color: var(--app-primary, #2563eb); background: var(--app-primary-soft, #eff6ff); }
 @media (max-width:580px) { .task-trace-heading h3 { font-size:15px; } .task-trace-navigation { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); } }
-.task-trace-responsibility { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin: 16px 0 0; }
+.task-trace-responsibility { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 16px 0 0; }
 .task-trace-responsibility > div { min-width: 0; }
 .task-trace-responsibility dt { font-size: 12px; line-height: 1.8; color: var(--app-text-secondary, #475569); }
 .task-trace-responsibility dd { margin: 5px 0 0; font-size: 13px; line-height: 1.8; overflow-wrap: anywhere; }

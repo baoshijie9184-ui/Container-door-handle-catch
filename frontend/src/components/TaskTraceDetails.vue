@@ -1,8 +1,8 @@
 <template>
   <div class="task-trace-details">
-    <section aria-label="业务环节编号">
+    <section v-if="visible.stageReferences.length || detail.stageHistory?.length" aria-label="业务环节编号">
       <h4><AppIcon name="Tickets" :size="17" />业务关联</h4>
-      <dl><div v-for="item in stageReferences" :key="item.label"><dt>{{ item.label }}</dt><dd><router-link v-if="item.number" :to="item.upload ? uploadBatchLocation(item.number) : detectionHistoryLocation(item.number)">{{ item.number }}</router-link><span v-else>尚未登记</span></dd></div></dl>
+      <dl v-if="visible.stageReferences.length"><div v-for="item in visible.stageReferences" :key="item.label"><dt>{{ item.label }}</dt><dd><router-link :to="item.upload ? uploadBatchLocation(item.number) : detectionHistoryLocation(item.number)">{{ item.number }}</router-link></dd></div></dl>
       <details v-if="detail.stageHistory?.length" class="stage-history"><summary>查看环节记录（{{ detail.stageHistory.length }}）</summary>
         <el-table :data="detail.stageHistory" row-key="number" size="small" aria-label="业务环节记录">
           <el-table-column label="编号" width="120"><template #default="{row}"><strong>{{ displayNumber(row.number) }}</strong><small v-if="row.historical"> · 历史</small></template></el-table-column>
@@ -13,20 +13,20 @@
     </section>
     <section aria-label="任务与采集资料">
       <h4><AppIcon name="Tickets" :size="17" />任务与采集</h4>
-      <dl><div><dt>任务编号</dt><dd><TaskNumber :task-id="detail.taskId" :number="detail.taskNumber" /></dd></div><div><dt>当前状态</dt><dd class="trace-statuses"><StatusBadge domain="flow" :code="detail.flowStatus" /><StatusBadge domain="detection" :code="detail.status" /></dd></div><div><dt>采集日期</dt><dd>{{ detail.captureDate || '未记录' }}</dd></div><div><dt>采集城市</dt><dd>{{ detail.region || '待核对' }}</dd></div><div><dt>采集人</dt><dd>{{ detail.collector || '未记录' }}</dd></div><div><dt>采集设备</dt><dd>{{ detail.deviceName || '未记录' }}</dd></div><div><dt>图片批次</dt><dd>{{ detail.imageFolderName || '未记录' }}</dd></div><div><dt>复检站点</dt><dd>{{ detail.qualityStation || '未记录' }}</dd></div></dl>
+      <dl><div><dt>任务编号</dt><dd><TaskNumber :task-id="detail.taskId" :number="detail.taskNumber" /></dd></div><div><dt>当前状态</dt><dd class="trace-statuses"><StatusBadge domain="flow" :code="detail.flowStatus" /><StatusBadge domain="detection" :code="detail.status" /></dd></div><div><dt>采集日期</dt><dd>{{ detail.captureDate || '未记录' }}</dd></div><div><dt>采集城市</dt><dd>{{ detail.region || '待核对' }}</dd></div><div><dt>采集人</dt><dd>{{ detail.collector || '未记录' }}</dd></div><div><dt>采集设备</dt><dd>{{ detail.deviceName || '未记录' }}</dd></div><div><dt>图片批次</dt><dd>{{ detail.imageFolderName || '未记录' }}</dd></div></dl>
     </section>
-    <section aria-label="检测设置">
+    <section v-if="visible.showDetection" aria-label="检测设置">
       <h4><AppIcon name="Picture" :size="17" />检测设置</h4>
       <dl><div><dt>检测模型编号</dt><dd>{{ detail.modelId ?? '未记录' }}</dd></div><div><dt>模型版本</dt><dd>{{ detail.modelVersion || '未记录' }}</dd></div><div><dt>置信度阈值</dt><dd>{{ formatEvidenceConfidence(detail.threshold) }}</dd></div></dl>
     </section>
-    <section aria-label="复检记录">
+    <section v-if="visible.showReview" aria-label="复检记录">
       <h4><AppIcon name="Search" :size="17" />复检</h4>
       <p v-if="detail.historicalSelfReview">历史签署记录显示，本轮检测和复检由同一人完成。</p>
-      <dl><div><dt>复检状态</dt><dd><StatusBadge domain="review" :code="detail.reviewStatus" :historical-self-review="detail.historicalSelfReview" /></dd></div><div><dt>复检结论</dt><dd><StatusBadge domain="reviewConclusion" :code="detail.reviewConclusion" /></dd></div><div><dt>严重等级</dt><dd><StatusBadge domain="severity" :code="detail.severityLevel" /></dd></div><div><dt>已确认缺陷 / 误报数</dt><dd v-if="detail.reviewStatus==='REVIEWED'">{{ qualityReviewCountText(detail.reviewStatus,detail.confirmedDefectCount) }} / {{ qualityReviewCountText(detail.reviewStatus,detail.falsePositiveCount) }}</dd><dd v-else>{{ qualityReviewCountText(detail.reviewStatus) }}</dd></div><div><dt>复检人</dt><dd>{{ detail.reviewer || '未记录' }}</dd></div><div><dt>复检时间</dt><dd>{{ time(detail.reviewedAt) }}</dd></div><div v-if="detail.reviewRemark" class="trace-detail-wide"><dt>复检备注</dt><dd>{{ detail.reviewRemark }}</dd></div></dl>
+      <dl><div><dt>复检状态</dt><dd><StatusBadge domain="review" :code="detail.reviewStatus" :historical-self-review="detail.historicalSelfReview" /></dd></div><template v-if="visible.showReviewResult"><div><dt>复检结论</dt><dd><StatusBadge domain="reviewConclusion" :code="detail.reviewConclusion" /></dd></div><div><dt>严重等级</dt><dd><StatusBadge domain="severity" :code="detail.severityLevel" /></dd></div><div><dt>已确认缺陷 / 误报数</dt><dd v-if="detail.reviewStatus==='REVIEWED'">{{ qualityReviewCountText(detail.reviewStatus,detail.confirmedDefectCount) }} / {{ qualityReviewCountText(detail.reviewStatus,detail.falsePositiveCount) }}</dd><dd v-else>{{ qualityReviewCountText(detail.reviewStatus) }}</dd></div><div><dt>复检人</dt><dd>{{ detail.reviewer || '未记录' }}</dd></div><div><dt>复检时间</dt><dd>{{ time(detail.reviewedAt) }}</dd></div></template><div v-if="detail.reviewRemark" class="trace-detail-wide"><dt>复检备注</dt><dd>{{ detail.reviewRemark }}</dd></div></dl>
     </section>
-    <section aria-label="处置与返工记录">
-      <h4><AppIcon name="DocumentChecked" :size="17" />处置与返工</h4>
-      <dl><div><dt>处置状态</dt><dd><StatusBadge domain="qualityDisposition" :code="detail.dispositionStatus" /></dd></div><div><dt>处置方式</dt><dd><StatusBadge domain="dispositionAction" :code="detail.dispositionAction" /></dd></div><div><dt>处置操作人</dt><dd>{{ detail.dispositionOperator || '未记录' }}</dd></div><div><dt>处置时间</dt><dd>{{ time(detail.disposedAt) }}</dd></div><div><dt>是否仍需重新检测</dt><dd>{{ detail.recheckRequired === true ? '需要重新检测' : detail.recheckRequired === false ? '当前记录未要求重新检测' : '尚未记录' }}</dd></div><div><dt>返工完成时间</dt><dd>{{ time(detail.reworkCompletedAt) }}</dd></div><div><dt>返工操作人</dt><dd>{{ detail.reworkOperator || '未记录' }}</dd></div><div><dt>返工结果</dt><dd>{{ detail.reworkResult || '未记录' }}</dd></div><div v-if="detail.dispositionRemark" class="trace-detail-wide"><dt>处置备注</dt><dd>{{ detail.dispositionRemark }}</dd></div><div v-if="detail.reworkRemark" class="trace-detail-wide"><dt>返工备注</dt><dd>{{ detail.reworkRemark }}</dd></div></dl>
+    <section v-if="visible.showDisposition" aria-label="处置与返工记录">
+      <h4><AppIcon name="DocumentChecked" :size="17" />{{ visible.showRework ? '处置与返工' : '处置记录' }}</h4>
+      <dl><div><dt>处置状态</dt><dd><StatusBadge domain="qualityDisposition" :code="detail.dispositionStatus" /></dd></div><div><dt>处置方式</dt><dd><StatusBadge domain="dispositionAction" :code="detail.dispositionAction" /></dd></div><div><dt>处置操作人</dt><dd>{{ detail.dispositionOperator || '未记录' }}</dd></div><div><dt>处置时间</dt><dd>{{ time(detail.disposedAt) }}</dd></div><div><dt>是否仍需重新检测</dt><dd>{{ detail.recheckRequired === true ? '需要重新检测' : detail.recheckRequired === false ? '当前记录未要求重新检测' : '尚未记录' }}</dd></div><template v-if="visible.showRework"><div><dt>返工完成时间</dt><dd>{{ time(detail.reworkCompletedAt) }}</dd></div><div><dt>返工操作人</dt><dd>{{ detail.reworkOperator || '未记录' }}</dd></div><div><dt>返工结果</dt><dd>{{ detail.reworkResult || '未记录' }}</dd></div></template><div v-if="detail.dispositionRemark" class="trace-detail-wide"><dt>处置备注</dt><dd>{{ detail.dispositionRemark }}</dd></div><div v-if="visible.showRework && detail.reworkRemark" class="trace-detail-wide"><dt>返工备注</dt><dd>{{ detail.reworkRemark }}</dd></div></dl>
     </section>
   </div>
 </template>
@@ -37,10 +37,10 @@ import AppIcon from './AppIcon.vue'
 import StatusBadge from './StatusBadge.vue'
 import { beijingDateTime } from '@/utils/beijingTime'
 import { formatEvidenceConfidence, qualityReviewCountText } from '@/utils/qualityRecords'
-import { normalizedTaskNumber } from '@/utils/taskNumbers'
+import { formatStageNumber, traceVisibleSections } from '@/utils/taskDetailStages'
 const props=defineProps({ detail: { type: Object, required: true } })
-const displayNumber = value => normalizedTaskNumber(value) || value
-const stageReferences=computed(()=>[{label:'采集派单',number:props.detail.collectionNumber,upload:true},{label:'上传批次',number:displayNumber(props.detail.uploadNumber),upload:true},{label:'检测任务',number:displayNumber(props.detail.detectionNumber)},{label:'复检任务',number:displayNumber(props.detail.verificationNumber)}])
+const displayNumber = formatStageNumber
+const visible = computed(() => traceVisibleSections(props.detail))
 const time = value => value ? beijingDateTime(value) || '时间格式未知' : '未记录'
 </script>
 <style scoped>

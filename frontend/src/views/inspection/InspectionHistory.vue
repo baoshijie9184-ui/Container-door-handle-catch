@@ -352,8 +352,6 @@
             <el-descriptions-item label="采集人">{{ traceDetail.collector || '--' }}</el-descriptions-item>
             <el-descriptions-item label="设备">{{ traceDetail.deviceName || '--' }}</el-descriptions-item>
             <el-descriptions-item label="图片批次">{{ traceDetail.imageFolderName || '--' }}</el-descriptions-item>
-            <el-descriptions-item label="复检站点">{{ traceDetail.qualityStation || '--' }}</el-descriptions-item>
-            <el-descriptions-item label="责任人">{{ traceDetail.assignee || '--' }}</el-descriptions-item>
             <el-descriptions-item label="分派时间">{{ traceDetail.assignedAt || '--' }}</el-descriptions-item>
             <el-descriptions-item label="复检截止">{{ traceDetail.dueAt || '--' }}</el-descriptions-item>
             <el-descriptions-item label="模型">

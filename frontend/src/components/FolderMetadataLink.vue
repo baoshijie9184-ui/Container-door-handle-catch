@@ -7,7 +7,7 @@
     <template v-else-if="metadata">
       <h3 class="metadata-name"><AppIcon name="FolderOpened" :size="20" />{{ recordFolderLabel(metadata, number?.slice(0, 2)) }}</h3>
       <dl class="metadata-fields">
-        <div v-if="metadata.stageNumbers?.length" class="full"><dt>业务链路</dt><dd>{{ metadata.stageNumbers.join(' → ') }}</dd></div>
+        <div v-if="visibleStageNumbers.length" class="full"><dt>业务链路</dt><dd>{{ visibleStageNumbers.join(' → ') }}</dd></div>
         <div><dt>图片数量</dt><dd>{{ metadata.totalImages == null ? '未登记' : metadata.totalImages+' 张' }}</dd></div>
         <div><dt>登记时间</dt><dd>{{ metadata.registeredAt || '未登记' }}</dd></div>
         <div><dt>上传人</dt><dd>{{ uploaderLabel }}</dd></div>
@@ -24,12 +24,12 @@
       <details class="metadata-source">
         <summary>{{ Number(metadata.canReadTask) ? '存储信息' : '任务编号' }}</summary>
         <dl class="metadata-fields">
-          <div><dt>任务编号</dt><dd><code><TaskNumber :task-id="metadata.taskId" :number="metadata.taskNumber" /></code></dd></div>
-          <div v-for="archive in metadata.stageFolders" :key="archive.number" class="full"><dt>{{ archive.number }} 归档目录</dt><dd><code>{{ archive.prefix }}</code></dd></div>
-          <div v-if="Number(metadata.canReadTask) && !metadata.stageFolders?.length"><dt>{{ metadata.prefix?.startsWith('detection/') || metadata.prefix?.startsWith('CDHC/') ? 'OSS 原图目录' : '原图存储路径' }}</dt><dd><code>{{ metadata.prefix || '未登记' }}</code></dd></div>
+          <div><dt>任务编号</dt><dd><code><TaskNumber :task-id="metadata.taskId" :number="number || metadata.taskNumber" /></code></dd></div>
+          <div v-for="archive in visibleStageFolders" :key="archive.number" class="full"><dt>{{ archive.number }} 归档目录</dt><dd><code>{{ archive.prefix }}</code></dd></div>
+          <div v-if="Number(metadata.canReadTask) && !visibleStageFolders.length"><dt>{{ metadata.prefix?.startsWith('detection/') || metadata.prefix?.startsWith('CDHC/') ? 'OSS 原图目录' : '原图存储路径' }}</dt><dd><code>{{ metadata.prefix || '未登记' }}</code></dd></div>
           <div v-if="metadata.metadataOssKey"><dt>上传元数据</dt><dd><code>{{ metadata.metadataOssKey }}</code></dd></div>
-          <div v-if="metadata.detectionMetadataKey"><dt>检测元数据</dt><dd><code>{{ metadata.detectionMetadataKey }}</code></dd></div>
-          <div v-if="metadata.reviewArchive"><dt>复检元数据</dt><dd><code>{{ metadata.reviewArchive.metadataKey }}</code></dd></div>
+          <div v-if="showDetectionArchive && metadata.detectionMetadataKey"><dt>检测元数据</dt><dd><code>{{ metadata.detectionMetadataKey }}</code></dd></div>
+          <div v-if="showReviewArchive && metadata.reviewArchive"><dt>复检元数据</dt><dd><code>{{ metadata.reviewArchive.metadataKey }}</code></dd></div>
         </dl>
       </details>
     </template>
@@ -44,12 +44,19 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { captureAccountRequest } from '@/api/request'
 import { useUserStore } from '@/stores/user'
 import { recordFolderLabel } from '@/utils/imageFolderLabel'
+import { filterStageFoldersUpTo, filterStagesUpTo, stageRank } from '@/utils/taskDetailStages'
 import { downloadMetadata } from '@/utils/uploadMetadata'
 import UploadMetadataContent from './UploadMetadataContent.vue'
 
 const props = defineProps({ taskId: { type: String, required: true }, number: String })
 const user = useUserStore()
 const opened = ref(false), loading = ref(false), error = ref(''), metadata = ref(null)
+const currentStageNumber = computed(() => props.number || metadata.value?.taskNumber || '')
+const currentStageRank = computed(() => stageRank(currentStageNumber.value))
+const visibleStageNumbers = computed(() => filterStagesUpTo(metadata.value?.stageNumbers, currentStageNumber.value))
+const visibleStageFolders = computed(() => filterStageFoldersUpTo(metadata.value?.stageFolders, currentStageNumber.value))
+const showDetectionArchive = computed(() => currentStageRank.value == null || currentStageRank.value >= 2)
+const showReviewArchive = computed(() => currentStageRank.value == null || currentStageRank.value >= 3)
 const capture = computed(() => {
   const row = metadata.value || {}
   const fallback = { captureDate:row.captureDate, region:row.city, collector:row.collector,

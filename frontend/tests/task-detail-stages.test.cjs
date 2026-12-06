@@ -1,0 +1,100 @@
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const { importFrontendModule, readFrontendFile } = require('./helpers/project-source.cjs')
+
+test('详细数据仅展示当前状态及之前的业务链路与归档目录', async () => {
+  const { filterStagesUpTo, filterStageFoldersUpTo } = await importFrontendModule('src', 'utils', 'taskDetailStages.js')
+  const fullChain = ['CJ-343', 'SC-343', 'JC-R2-343', 'JY-343']
+  assert.deepEqual(filterStagesUpTo(fullChain, 'SC-343'), ['CJ-343', 'SC-343'])
+  assert.deepEqual(filterStagesUpTo(fullChain, 'JC-R2-343'), ['CJ-343', 'SC-343', 'JC-R2-343'])
+  assert.deepEqual(filterStagesUpTo(fullChain, 'FJ-343'), ['CJ-343', 'SC-343', 'JC-R2-343', 'FJ-343'])
+
+  const folders = [
+    { number: 'SC-343', prefix: 'CDHC/主管/SUP-001/SC/SC-343/' },
+    { number: 'JC-343', prefix: 'CDHC/员工/DET-001/JC/JC-343/' },
+    { number: 'JY-343', prefix: 'CDHC/员工/DET-002/JY/JY-343/' }
+  ]
+  assert.deepEqual(filterStageFoldersUpTo(folders, 'SC-343').map(f => f.number), ['SC-343'])
+  assert.deepEqual(filterStageFoldersUpTo(folders, 'JC-343').map(f => f.number), ['SC-343', 'JC-343'])
+  assert.deepEqual(filterStageFoldersUpTo(folders, 'FJ-343').map(f => f.number), ['SC-343', 'JC-343', 'FJ-343'])
+})
+
+test('任务详情只展示当前状态及之前已经发生的流程模块', async () => {
+  const { traceVisibleSections } = await importFrontendModule('src', 'utils', 'taskDetailStages.js')
+
+  const pendingReview = traceVisibleSections({
+    collectionNumber: 'CJ-343',
+    uploadNumber: 'SC-343',
+    detectionNumber: 'JC-R2-343',
+    verificationNumber: null,
+    status: 'COMPLETED',
+    flowStatus: 'PENDING_REVIEW',
+    reviewStatus: 'PENDING',
+    dispositionStatus: 'PENDING'
+  })
+  assert.deepEqual(pendingReview.stageReferences.map(r => r.label), ['采集派单', '上传批次', '检测任务'])
+  assert.equal(pendingReview.showAssignmentMeta, false)
+  assert.equal(pendingReview.showDetection, true)
+  assert.equal(pendingReview.showReview, false)
+  assert.equal(pendingReview.showDisposition, false)
+  assert.equal(pendingReview.showRework, false)
+
+  const reviewing = traceVisibleSections({
+    collectionNumber: 'CJ-343',
+    uploadNumber: 'SC-343',
+    detectionNumber: 'JC-343',
+    verificationNumber: 'FJ-343',
+    status: 'COMPLETED',
+    flowStatus: 'REVIEWING',
+    reviewStatus: 'PENDING',
+    assignedAt: '2026-12-06T10:00:00'
+  })
+  assert.deepEqual(reviewing.stageReferences.map(r => r.label), ['采集派单', '上传批次', '检测任务', '复检任务'])
+  assert.equal(reviewing.showAssignmentMeta, true)
+  assert.equal(reviewing.showReview, true)
+  assert.equal(reviewing.showReviewResult, false)
+  assert.equal(reviewing.showDisposition, false)
+
+  const reviewedNotDisposed = traceVisibleSections({
+    status: 'COMPLETED',
+    flowStatus: 'CONFIRMED',
+    reviewStatus: 'REVIEWED',
+    reviewConclusion: 'NORMAL_RELEASE',
+    reviewedAt: '2026-12-06T11:00:00',
+    dispositionStatus: 'PENDING'
+  })
+  assert.equal(reviewedNotDisposed.showReview, true)
+  assert.equal(reviewedNotDisposed.showReviewResult, true)
+  assert.equal(reviewedNotDisposed.showDisposition, false)
+
+  const released = traceVisibleSections({
+    status: 'COMPLETED',
+    flowStatus: 'RELEASED',
+    reviewStatus: 'REVIEWED',
+    dispositionStatus: 'DISPOSED',
+    dispositionAction: 'RELEASE'
+  })
+  assert.equal(released.showDisposition, true)
+  assert.equal(released.showRework, false)
+
+  const rework = traceVisibleSections({
+    status: 'COMPLETED',
+    flowStatus: 'REWORK_REQUIRED',
+    reviewStatus: 'REVIEWED',
+    dispositionStatus: 'DISPOSED',
+    dispositionAction: 'REWORK'
+  })
+  assert.equal(rework.showDisposition, true)
+  assert.equal(rework.showRework, true)
+})
+
+test('详情页移除统计口径解释、复检站点和责任人展示项', () => {
+  const noDetection = readFrontendFile('src', 'components', 'NoDetectionSummary.vue')
+  const tracePanel = readFrontendFile('src', 'components', 'TaskTracePanel.vue')
+  const traceDetails = readFrontendFile('src', 'components', 'TaskTraceDetails.vue')
+  const resultSnapshot = readFrontendFile('src', 'components', 'TaskResultSnapshot.vue')
+  assert.doesNotMatch(noDetection, /统计口径|实测漏检率与 AP 需另行评估/)
+  assert.doesNotMatch(tracePanel, /记录责任人/)
+  assert.doesNotMatch(traceDetails, /复检站点|尚未登记/)
+  assert.doesNotMatch(resultSnapshot, /<dt>责任人<\/dt>/)
+})
