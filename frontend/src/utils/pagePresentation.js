@@ -16,7 +16,7 @@ const sections = [
   ['/organization', '账号与组织', 'User', '人员与设备'],
   ['/models', '检测模型', 'Tickets', '模型中心'],
   ['/operations/identity', '任务归属核对', 'Key', '安全与审计'],
-  ['/operations/audit', '操作审计', 'DocumentChecked', '业务治理'],
+  ['/operations/audit', '系统审计日志', 'DocumentChecked', '业务治理'],
   ['/agent/chat', '智能对话', 'ChatDotRound', '智能助手'],
   ['/agent/trace', '执行记录', 'Connection', '智能助手'],
   ['/agent/actions', '操作确认', 'CircleCheck', '智能助手'],

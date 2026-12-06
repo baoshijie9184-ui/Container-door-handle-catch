@@ -52,4 +52,6 @@ test('Home dashboard places device status, employee status, device allocation, a
   assert.match(source, /employeeStatus\.supervisor/);
   assert.doesNotMatch(source, /class="hero-grid"/);
   assert.doesNotMatch(source, /任务与资源概览/);
+  assert.doesNotMatch(source, /我的历史台账/);
+  assert.match(source, /to="\/operations\/audit"[^>]*>[\s\S]*?系统审计日志/);
 });

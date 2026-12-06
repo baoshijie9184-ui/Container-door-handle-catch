@@ -290,7 +290,7 @@ const navGroups = [
     label: '安全与审计',
     icon: DocumentChecked,
     items: [
-      { path: '/operations/audit', label: '操作审计', desc: '业务变更与交付记录' },
+      { path: '/operations/audit', label: '系统审计日志', desc: '业务变更与交付记录' },
       { path: '/operations/identity', label: '任务归属核对', desc: '历史身份核对与迁移', supervisorOnly: true }
     ]
   }

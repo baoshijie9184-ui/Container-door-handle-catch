@@ -24,7 +24,7 @@
         <InspectionFlowNav overview />
         <div class="work-tools shared-directories">
           <router-link to="/inspection/history"><AppIcon name="Picture" :size="17" />检测记录</router-link>
-          <router-link to="/inspection/historical-ledger"><AppIcon name="Tickets" :size="17" />我的历史台账</router-link>
+          <router-link to="/operations/audit"><AppIcon name="Document" :size="17" />系统审计日志</router-link>
           <router-link to="/quality/reports"><AppIcon name="DocumentChecked" :size="17" />检测报告</router-link>
           <router-link to="/inspection/workbench"><AppIcon name="Operation" :size="17" />图片检测</router-link>
         </div>
@@ -338,7 +338,7 @@
       <nav class="employee-shortcuts app-panel" aria-labelledby="employee-shortcuts-title">
         <h2 id="employee-shortcuts-title">常用入口</h2>
         <div class="shared-directories">
-          <router-link to="/inspection/historical-ledger"><AppIcon name="Tickets" :size="17" />我的历史台账</router-link>
+          <router-link to="/operations/audit"><AppIcon name="Document" :size="17" />系统审计日志</router-link>
           <router-link to="/employees"><AppIcon name="User" :size="17" />人员目录</router-link>
           <router-link to="/devices"><AppIcon name="Monitor" :size="17" />设备目录</router-link>
           <router-link to="/models"><AppIcon name="Cpu" :size="17" />检测模型</router-link>
