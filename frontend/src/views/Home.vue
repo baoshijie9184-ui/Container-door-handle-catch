@@ -421,9 +421,9 @@
           </div>
         </template>
         <div class="summary-list">
-          <router-link v-for="(item, idx) in employeeTypeItems" :key="item.label" class="summary-item interactive" to="/employees">
+          <router-link v-for="item in employeeTypeItems" :key="item.key" class="summary-item interactive" to="/employees">
             <div class="sm-left">
-              <div class="sm-icon" :class="['sm-icon-steel', 'sm-icon-blue', 'sm-icon-amber'][idx]">
+              <div class="sm-icon" :class="`sm-icon-${item.tone}`">
                 <el-icon><User /></el-icon>
               </div>
               <div>
@@ -434,7 +434,7 @@
             <div class="sm-value-block">
               <div class="summary-value">{{ formatNumber(item.value) }} <small>人</small></div>
               <div v-if="ratio(item.value, totalEmployees) !== null" class="sm-bar-track" aria-hidden="true">
-                <div class="sm-bar-fill" :class="['sm-bar-steel', 'sm-bar-blue', 'sm-bar-amber'][idx]"
+                <div class="sm-bar-fill" :class="`sm-bar-${item.tone}`"
                   :style="{ width: ratio(item.value, totalEmployees) + '%' }"></div>
               </div>
             </div>
@@ -585,7 +585,7 @@ const deviceStatusRows=computed(()=>Object.entries({inUse:'使用中',offline:'�
 
 const employeeStatus = reactive({
   active: null, vacation: null, resigned: null,
-  detection: null, collection: null, maintenance: null
+  detection: null, collection: null, maintenance: null, supervisor: null
 })
 const employeeStatusRows=computed(()=>Object.entries({active:'在岗',vacation:'休假',resigned:'离职'}).map(([key,label])=>({label,count:employeeStatus[key]})))
 
@@ -631,9 +631,10 @@ const deviceAllocationRows = computed(() => [
 ])
 
 const employeeTypeItems = computed(() => [
-  { label: '检测人员', value: employeeStatus.detection, desc: '负责检测任务执行' },
-  { label: '采集人员', value: employeeStatus.collection, desc: '负责图像采集与上传' },
-  { label: '维修人员', value: employeeStatus.maintenance, desc: '负责设备维护和异常处理' }
+  { key: 'detection', label: '检测人员', value: employeeStatus.detection, desc: '负责检测任务执行', tone: 'steel' },
+  { key: 'collection', label: '采集人员', value: employeeStatus.collection, desc: '负责图像采集与上传', tone: 'blue' },
+  { key: 'maintenance', label: '维修人员', value: employeeStatus.maintenance, desc: '负责设备维护和异常处理', tone: 'amber' },
+  { key: 'supervisor', label: '主管', value: employeeStatus.supervisor, desc: '负责审核调度与全局管理', tone: 'indigo' }
 ])
 
 // ── 生命周期 ──
@@ -827,6 +828,7 @@ async function fetchEmployeeData() {
     employeeStatus.detection = knownCount(stats.detection)
     employeeStatus.collection = knownCount(stats.collection)
     employeeStatus.maintenance = knownCount(stats.maintenance)
+    employeeStatus.supervisor = knownCount(stats.supervisor)
     totalEmployees.value = knownCount(stats.total)
     if ([totalEmployees.value, ...Object.values(employeeStatus)].some(value => value === null)) markSectionFailed('人员')
   } catch { /* 保留旧值。 */ }
