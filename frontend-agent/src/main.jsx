@@ -236,6 +236,8 @@ function App() {
   }
   const refreshServiceCatalogs=()=>Promise.allSettled([readServiceCatalog('roles'),readServiceCatalog('models')]);
   const [draft, setDraft] = useState('');
+  const [draftError, setDraftError] = useState('');
+  const userCancelledRunIdRef = useRef('');
   const [commandCatalog, setCommandCatalog] = useState(null);
   const [commandError, setCommandError] = useState('');
   const commandGeneration = useRef(0);
@@ -267,11 +269,13 @@ function App() {
   },[showTaskPanel,panelTab]);
   useEffect(()=>{
     if(needsTaskAttention){
+      const currentRunId=controlState.run?.runId||'';
+      if(attentionPhase==='AWAITING_RECOVERY'&&userCancelledRunIdRef.current&&(!currentRunId||userCancelledRunIdRef.current===currentRunId))return;
       setShowModels(false);
       setPanelTab('tasks');
       setInfoOpen(true);
     }
-  },[needsTaskAttention]);
+  },[needsTaskAttention,attentionPhase,controlState.run?.runId]);
   useReadableMessageRegions(transcriptRef,threadId);
   useEffect(()=>{
     const viewport=transcriptRef.current;
@@ -316,7 +320,7 @@ function App() {
       }
       const session=selected?await readSession(await operationFetch(SESSIONS+'/'+encodeURIComponent(selected),{credentials:'include',cache:'no-store'})):await readSession(await operationFetch(SESSIONS,{method:'POST',credentials:'include'}));
       if(generation!==sessionGeneration.current)return;
-      if(currentSession.current!==session.sessionId){setDraft('');setRunState(null);setStreamNotice('');executionCache.current.clear();followTranscript.current=true;setShowTranscriptReturn(false);if(!sideTarget)setActiveSideChatId('');}currentSession.current=session.sessionId;setThreadId(session.sessionId);
+      if(currentSession.current!==session.sessionId){setDraft('');setDraftError('');userCancelledRunIdRef.current='';setRunState(null);setStreamNotice('');executionCache.current.clear();followTranscript.current=true;setShowTranscriptReturn(false);if(!sideTarget)setActiveSideChatId('');}currentSession.current=session.sessionId;setThreadId(session.sessionId);
       if(sideTarget){setShowModels(false);setPanelTab('chats');setActiveSideChatId(sideTarget);setInfoOpen(true);}
       const nextSessions=list.some(s=>s.sessionId===session.sessionId)?list:[session,...list];
       setSessions(current=>metadataVersion===sessionMetadataVersion.current?nextSessions:nextSessions.map(row=>{const latest=current.find(value=>value.sessionId===row.sessionId);return latest?{...row,title:latest.title,pinned:latest.pinned}:row;}));
@@ -347,6 +351,13 @@ function App() {
     const operationFetch=fetch.capture();
     if(resourcesRef.current?.busy() || catalogAuthRequired || modelAuthRequired)return;
     const query = resourcesRef.current?.content(text)||text.trim();
+    const limit = guideRunId ? 4000 : 8000;
+    if (query.length > limit) {
+      setDraftError(`消息长度不能超过 ${limit} 字符（当前 ${query.length} 字符），请精简后再发送。`);
+      return false;
+    }
+    setDraftError('');
+    userCancelledRunIdRef.current='';
     const selectedSession=currentSession.current
     const controlled=await controlsRef.current?.ready()
     operationFetch.assert()
@@ -463,7 +474,7 @@ function App() {
       <nav id="agent-sessions" className="session-sidebar" aria-label="对话历史" hidden={!sidebarOpen}>
         <a className="agent-brand" href={BUSINESS} title={SYSTEM_NAME} aria-label={SYSTEM_NAME}><span className="brand-symbol"><ScanLine size={20} aria-hidden="true" /></span><span>{SYSTEM_SHORT_NAME}</span></a>
         <Button className="new-session" aria-label="新建对话" type="primary" icon={<PlusOutlined aria-hidden="true" />} onClick={newSession} disabled={loading||sessionLoading}>新建对话</Button>
-        <SessionHistory sessions={primarySessions(sessions)} selectedId={threadId} disabled={loading||sessionLoading} loading={sessionLoading} error={sessionError} currentTaskActive={!!controlState.run&&controlState.run.phase!=='IDLE'} base={SESSIONS} traceBase={TRACE} businessBase={LOGIN.replace(/#.*$/,'')} onSelect={selectHistorySession} onRefresh={()=>loadSession(threadId)} onChanged={(id,patch)=>{sessionMetadataVersion.current++;setSessions(current=>current.map(session=>session.sessionId===id?{...session,...patch}:session));}}/>
+        <SessionHistory sessions={primarySessions(sessions)} selectedId={threadId} disabled={loading||sessionLoading} loading={sessionLoading} error={sessionError} currentTaskActive={!!controlState.run&&controlState.run.phase!=='IDLE'} base={SESSIONS} traceBase={TRACE} businessBase={LOGIN.replace(/#.*$/,'')} onSelect={selectHistorySession} onRefresh={()=>loadSession(threadId)} onChanged={(id,patch)=>{sessionMetadataVersion.current++;setSessions(current=>current.map(session=>session.sessionId===id?{...session,...patch}:session));}} onDeleted={async id=>{sessionMetadataVersion.current++;const nextList=sessions.filter(session=>session.sessionId!==id&&session.sourceSessionId!==id);setSessions(nextList);if(threadId===id)await loadSession(primarySessions(nextList)[0]?.sessionId||'');}}/>
         <div className="sidebar-links"><a href={BUSINESS}><ArrowLeft size={16} aria-hidden="true"/>返回业务系统</a></div>
       </nav>
       {!sidebarOpen && <nav className="agent-rail" aria-label="Agent 快捷导航">
@@ -500,15 +511,16 @@ function App() {
           </div>
           {chatView!=='trace' && showTranscriptReturn && items.length > 0 && <div className="transcript-return"><button type="button" onClick={handleReturnToLatest}><ArrowDown size={16} aria-hidden="true"/>回到最新消息</button></div>}
           {(catalogError || catalogAuthRequired || modelAuthRequired) && <p className="agent-service-error agent-service-gate" role="alert">{catalogError || modelCatalogError || '正在核对目录访问权限'}<button type="button" disabled={catalogLoading || modelCatalogLoading} onClick={refreshServiceCatalogs}><RefreshCw size={13} aria-hidden="true"/>重新读取目录</button>{(catalogAuthRequired || modelAuthRequired) && <a href={LOGIN}>前往登录</a>}</p>}
-          <ConversationControls ref={controlsRef} sessionId={threadId} base={CONVERSATION_CONTROLS} onSnapshot={setControlState} onRefresh={refreshControlHistory}/>
+          <ConversationControls ref={controlsRef} sessionId={threadId} base={CONVERSATION_CONTROLS} onSnapshot={setControlState} onRefresh={refreshControlHistory} onUserCancel={runId=>{userCancelledRunIdRef.current=runId||'__cancelled__';}}/>
           {showTaskPanel&&pendingToolReview&&(!infoOpen||showModels)&&<div className="composer-guidance" role="status">
             <button type="button" onClick={()=>{setShowModels(false);setPanelTab('tasks');setInfoOpen(true)}}>查看待审查的工具调用</button>
           </div>}
           <div className="composer-area"><div className="resource-input" title="Enter 发送 · Shift + Enter 换行 · / 选择技能"><AgentMessageInput senderRef={senderRef} catalog={commandCatalog} draft={draft} loading={loading}
             disabled={!catalog||!threadId||sessionLoading||catalogAuthRequired||modelAuthRequired}
-            onChange={setDraft} onFocus={refreshCommands} onSubmit={submit} /><ComposerToolbar ref={resourcesRef} sessionId={threadId} base={new URL(API,window.location.href).origin} locked={loading||isRunBlockingComposer(controlState.run)} run={controlState.run} draft={draft} messages={items} workbenchItems={workbench.state.sessionId===threadId?workbench.state.items:[]} onDraft={setDraft} onSend={submit} onStop={()=>loading?stopStream():controlsRef.current?.cancel()} onModelState={setComposerModelState} streaming={loading} disabled={!catalog||!threadId||sessionLoading||catalogAuthRequired||modelAuthRequired}/></div>{commandError&&draft.startsWith('/')&&<p className="command-hint" role="status">{commandError}</p>}</div>
+            onChange={value=>{setDraft(value);if(draftError&&value.trim().length<=8000)setDraftError('');}} onFocus={refreshCommands} onSubmit={submit} /><ComposerToolbar ref={resourcesRef} sessionId={threadId} base={new URL(API,window.location.href).origin} locked={loading||isRunBlockingComposer(controlState.run)} run={controlState.run} draft={draft} messages={items} workbenchItems={workbench.state.sessionId===threadId?workbench.state.items:[]} onDraft={value=>{setDraft(value);if(draftError&&value.trim().length<=8000)setDraftError('');}} onSend={submit} onStop={()=>loading?stopStream():controlsRef.current?.cancel()} onModelState={setComposerModelState} streaming={loading} disabled={!catalog||!threadId||sessionLoading||catalogAuthRequired||modelAuthRequired}/></div>{draftError&&<p className="control-error" role="alert">{draftError}</p>}{commandError&&draft.startsWith('/')&&<p className="command-hint" role="status">{commandError}</p>}</div>
         </section>
       </main>
+      {infoOpen && <button className="info-scrim" type="button" aria-label="收起右侧栏" onClick={closeWorkbench} />}
       <aside ref={infoPanelRef} id="agent-info" className="agent-info" aria-labelledby="agent-info-heading" hidden={!infoOpen}>
         {viewportWidth>900&&<div
           className={`sp-resizer ${resizingInfo?'is-active':''}`}

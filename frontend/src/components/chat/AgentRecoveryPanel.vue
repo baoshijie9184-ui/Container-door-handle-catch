@@ -21,7 +21,7 @@
   </template>
   <p class="wb-recovery-choice"><AppIcon name="Cpu" :size="15" /><span>本次选择：{{ view.selected }}</span></p>
   <p v-if="view.reason" class="wb-recovery-blocked" role="status">{{ view.reason }}</p>
-  <button type="button" class="wb-button-primary wb-recovery-restore" :disabled="busy || !view.canResume" @click="$emit('resume')"><AppIcon name="Refresh" :size="14" />核对并从检查点恢复</button>
+  <button type="button" class="wb-button-primary wb-recovery-restore" :disabled="busy || !view.canResume" @click="$emit('resume')"><AppIcon name="Refresh" :size="14" />核对并恢复任务</button>
   <div v-if="view.supported" class="wb-recovery-end"><p>{{ view.endNote }}</p><button type="button" class="wb-button-danger" :disabled="busy" @click="$emit('end')"><AppIcon name="Close" :size="14" />结束此任务</button></div>
  </section>
 </template>

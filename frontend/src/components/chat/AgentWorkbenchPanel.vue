@@ -73,13 +73,13 @@ import {workbenchKind,workbenchTabIcon,workbenchInteractionStatus,workbenchTitle
 import {isWorkbenchToolReview,pendingWorkbenchToolReview} from '@/utils/workbenchToolReview'
 import '@/assets/agent-workbench.css'
 const props=defineProps({sessionId:String,taskAttention:String,active:{type:Boolean,default:true},messages:{type:Array,default:()=>[]}})
-const emit=defineEmits(['pending-review'])
+const emit=defineEmits(['pending-review','items-change'])
 const state=ref({enabled:false,items:[],files:[],capabilities:{}}),tab=ref('TASK'),advancedOpen=ref(false),error=ref(''),busy=ref(false),drafts=reactive({}),selections=reactive({})
 const workbenchTabs=ref(null)
 function selectMain(view){tab.value=view;advancedOpen.value=false}
 const recoveryChoices=reactive({})
 let operationVersion=0
-const client=new AgentWorkbenchClient({base:(import.meta.env.VITE_API_URL||'').replace(/\/$/,''),onState:value=>{state.value=value;for(const item of value.items){if(item.kind==='QUESTION'&&item.data.questionType==='MULTIPLE'&&!selections[item.id])selections[item.id]=[];if(item.status==='NEEDS_REVIEW'&&!recoveryChoices[item.id])recoveryChoices[item.id]='KEEP'}}})
+const client=new AgentWorkbenchClient({base:(import.meta.env.VITE_API_URL||'').replace(/\/$/,''),onState:value=>{state.value=value;emit('items-change',{sessionId:value.sessionId||props.sessionId,items:value.items||[]});for(const item of value.items){if(item.kind==='QUESTION'&&item.data.questionType==='MULTIPLE'&&!selections[item.id])selections[item.id]=[];if(item.status==='NEEDS_REVIEW'&&!recoveryChoices[item.id])recoveryChoices[item.id]='KEEP'}}})
 const mainTabs=computed(()=>[['TASK','任务','Operation']])
 const advancedTabs=computed(()=>availableWorkbenchTabs(state.value.capabilities).filter(([key])=>['USAGE','FORK'].includes(key)))
 const status=workbenchStatus,tokens=tokenDisplay

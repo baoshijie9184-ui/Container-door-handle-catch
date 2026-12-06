@@ -22,7 +22,7 @@ export default function AgentRecoveryPanel({item,state,choice='KEEP',busy,onChoi
   </>:<p className="wb-recovery-note">存在仍在运行的其他子任务或所属主任务已结束，当前沿用绑定配置；如需更换模型请先停止运行中的子任务。</p>)}
   <p className="wb-recovery-choice"><Cpu size={15} aria-hidden="true"/><span>本次选择：{view.selected}</span></p>
   {view.reason&&<p className="wb-recovery-blocked" role="status">{view.reason}</p>}
-  <button type="button" className="wb-button-primary wb-recovery-restore" disabled={busy||!view.canResume} onClick={onResume}><RefreshCw size={14} aria-hidden="true"/>核对并从检查点恢复</button>
+  <button type="button" className="wb-button-primary wb-recovery-restore" disabled={busy||!view.canResume} onClick={onResume}><RefreshCw size={14} aria-hidden="true"/>核对并恢复任务</button>
   {view.supported&&<div className="wb-recovery-end"><p>{view.endNote}</p><button type="button" className="wb-button-danger" disabled={busy} onClick={onEnd}><X size={14} aria-hidden="true"/>结束此任务</button></div>}
  </section>;
 }

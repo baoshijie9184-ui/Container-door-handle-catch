@@ -90,11 +90,11 @@
           <div v-if="showTaskPanel && pendingToolReview && !contextOpen && !isTraceView" class="composer-guidance" role="status">
             <button type="button" @click="contextOpen=true">查看待审查的工具调用</button>
           </div>
-           <ChatComposer v-show="!isTraceView" ref="composerRef" :active="fullScreen || chatStore.visible" :loading="chatStore.loading || chatStore.openingFirstSession" :session-id="chatStore.sessionId" :run="controlState.run" :model-locked="Boolean(sendingToAgent || chatStore.loading || isRunBlockingComposer(controlState.run) || pendingToolReview)" @send="handleSend" @stop="conversationControlsRef?.cancel()"><template #queue><ConversationControls v-if="chatStore.sessionId" ref="conversationControlsRef" :session-id="chatStore.sessionId" @snapshot="controlState=$event" @refresh="chatStore.refreshControlHistory"><template #navigation><ChatQuestionNavigator inline :questions="questionItems" :active-key="activeQuestionKey" :reset-key="`${chatStore.sessionId}-${chatStore.visible}`" @locate="handleLocateQuestion" /></template></ConversationControls></template></ChatComposer>
+           <ChatComposer v-show="!isTraceView" ref="composerRef" :active="fullScreen || chatStore.visible" :loading="chatStore.loading || chatStore.openingFirstSession" :session-id="chatStore.sessionId" :run="controlState.run" :workbench-items="workbenchItems" :model-locked="Boolean(sendingToAgent || chatStore.loading || isRunBlockingComposer(controlState.run) || pendingToolReview)" @send="handleSend" @stop="conversationControlsRef?.cancel()"><template #queue><ConversationControls v-if="chatStore.sessionId" ref="conversationControlsRef" :session-id="chatStore.sessionId" @snapshot="controlState=$event" @refresh="chatStore.refreshControlHistory" @user-cancelled="userCancelledRunId = $event || '__cancelled__'"><template #navigation><ChatQuestionNavigator inline :questions="questionItems" :active-key="activeQuestionKey" :reset-key="`${chatStore.sessionId}-${chatStore.visible}`" @locate="handleLocateQuestion" /></template></ConversationControls></template></ChatComposer>
         </div>
         <button v-if="contextOpen&&!contextDocked" class="context-scrim" type="button" tabindex="-1" aria-label="收起工作面板遮罩" @click="closeContext"></button>
         <Transition name="workspace-context">
-          <AgentWorkspacePanel v-if="contextOpen || observeToolReviews" v-show="contextOpen" id="chat-workspace-context" :active="contextOpen" :class="{ 'context-floating': !contextDocked }" :session-id="chatStore.sessionId" :messages="chatStore.messages" :task-attention="taskAttention" @pending-review="showToolReview" :trace="chatStore.executionTrace" :loading="chatStore.diagnosticsLoading" :trace-loaded="chatStore.diagnosticsLoaded.trace" :trace-error="chatStore.diagnosticsErrors.trace" @close="closeContext" @refresh="chatStore.loadDiagnostics" />
+          <AgentWorkspacePanel v-if="contextOpen || observeToolReviews || (fullScreen && !!chatStore.sessionId)" v-show="contextOpen" id="chat-workspace-context" :active="contextOpen" :class="{ 'context-floating': !contextDocked }" :session-id="chatStore.sessionId" :messages="chatStore.messages" :task-attention="taskAttention" @pending-review="showToolReview" @items-change="handleWorkbenchItems" :trace="chatStore.executionTrace" :loading="chatStore.diagnosticsLoading" :trace-loaded="chatStore.diagnosticsLoaded.trace" :trace-error="chatStore.diagnosticsErrors.trace" @close="closeContext" @refresh="chatStore.loadDiagnostics" />
         </Transition>
       </div>
 
@@ -144,6 +144,12 @@ const resizeTooltip = '拖拽或使用左右方向键调整面板宽度'
 const diagnosticsVisible = ref(false)
 const workspaceRef=ref(null),contextToggleRef=ref(null),contextOpen=ref(false),workspaceWidth=ref(0)
 const pendingToolReview=ref('')
+const workbenchItems=ref([])
+const userCancelledRunId=ref('')
+function handleWorkbenchItems(payload){
+  if(!payload||payload.sessionId!==chatStore.sessionId)return
+  workbenchItems.value=Array.isArray(payload.items)?payload.items:[]
+}
 const hasFolderTaskPanel=computed(()=>isFolderDetectionSession({messages:controlledMessages.value}))
 const needsTaskAttention=computed(()=>hasWorkbenchAttention({
   attentionPhase:controlState.value.run?.phase||'',
@@ -166,7 +172,12 @@ const taskAttention=computed(()=>{
   const run=controlState.value.run
   return run&&['WAITING_PLAN','WAITING_INPUT','AWAITING_RECOVERY'].includes(run.phase) ? `${run.runId}:${run.phase}` : ''
 })
-watch(taskAttention,value=>{if(value&&(props.fullScreen||chatStore.visible))contextOpen.value=true})
+watch(taskAttention,value=>{
+  if(!value||!(props.fullScreen||chatStore.visible))return
+  const run=controlState.value.run
+  if(run?.phase==='AWAITING_RECOVERY'&&userCancelledRunId.value&&(!run.runId||userCancelledRunId.value==='__cancelled__'||userCancelledRunId.value===run.runId))return
+  contextOpen.value=true
+})
 let workspaceObserver
 const closeContext=()=>{
   if(!contextOpen.value)return
@@ -203,6 +214,8 @@ const handleLocateQuestion = (key) => {
 
 watch(() => chatStore.sessionId, () => {
   pendingToolReview.value = ''
+  workbenchItems.value = []
+  userCancelledRunId.value = ''
   activeQuestionKey.value = ''
   followTranscript.value = true
   scrollToBottom()
@@ -390,6 +403,7 @@ watch(() => chatStore.visible, (val) => {
 
 const sendingToAgent = ref(false)
 const handleSend = async (content, guideRunId) => {
+  userCancelledRunId.value = ''
   const account=accountSession.stamp()
   const currentSession=chatStore.sessionId
   sendingToAgent.value = true

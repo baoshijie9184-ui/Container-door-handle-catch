@@ -97,10 +97,15 @@ public class RoleAgentController {
             });
             holder.set(run);if(closed.get())run.cancel().run();
             run.result().whenComplete((reply,error)->{
+                synchronized(emitter){
                 if(closed.get())return;
                 try {
-                    if(error!=null)send(emitter,Map.of("type","RUN_ERROR","message","智能助手执行失败，请稍后重试"));
-                    else {
+                    if(error!=null){
+                        if(started.compareAndSet(false,true))send(emitter,Map.of("type","RUN_STARTED","threadId",input.getThreadId(),"runId",input.getRunId()));
+                        Throwable cause=error instanceof java.util.concurrent.CompletionException&&error.getCause()!=null?error.getCause():error;
+                        String message=cause instanceof com.ruanzhu.doorhandle.common.BusinessException&&cause.getMessage()!=null&&!cause.getMessage().isBlank()?cause.getMessage():"智能助手执行失败，请稍后重试";
+                        send(emitter,Map.of("type","RUN_ERROR","message",message));
+                    } else {
                         if(started.compareAndSet(false,true))send(emitter,Map.of("type","RUN_STARTED","threadId",input.getThreadId(),"runId",input.getRunId()));
                         if(emitted.compareAndSet(false,true)){
                             send(emitter,Map.of("type","TEXT_MESSAGE_START","messageId",messageId,"role","assistant"));
@@ -119,6 +124,7 @@ public class RoleAgentController {
                     }
                     emitter.complete();
                 }catch(RuntimeException failure){cancel.run();emitter.complete();}
+                }
             });
             return emitter;
         }catch(RuntimeException error){cancel.run();throw error;}

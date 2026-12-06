@@ -67,6 +67,30 @@ class AgentContextCompactionTest {
         try(var agent=main(alice)){agent.call(history()).block(Duration.ofSeconds(10));}
         assertThat(summaries).hasValue(1);assertThat(combined(reasoning.get(0))).doesNotContain("OLD_PRIVATE_USER");
     }
+    @Test void highContextWindowUsageTriggersAutoCompactionAndUsesChineseSourceLabel(){
+        var events=new CopyOnWriteArrayList<Map<String,Object>>();
+        properties.getContextCompaction().setEnabled(true);
+        properties.getContextCompaction().setTriggerMessages(32);
+        properties.getContextCompaction().setTriggerTokens(24000);
+        properties.getContextCompaction().setKeepMessages(2);
+        var hugeHistory=new ArrayList<Msg>();
+        // Simulate ~95%+ of a 128k context window (~122k tokens) in fewer than 32 messages
+        for(int i=0;i<10;i++){
+            hugeHistory.add(new UserMessage("HIGH_CTX_USER_"+i+" "+"a".repeat(25000)));
+            hugeHistory.add(new AssistantMessage("HIGH_CTX_ASST_"+i+" "+"b".repeat(25000)));
+        }
+        hugeHistory.add(new AssistantMessage("RECENT_TAIL_ASST"));
+        hugeHistory.add(new UserMessage("RECENT_TAIL_USER"));
+        var compactor=new AgentContextCompaction(properties.getContextCompaction(),model,(type,fields)->{
+            var entry=new LinkedHashMap<>(fields);entry.put("type",type);events.add(entry);
+        });
+        var compacted=compactor.compact(null,hugeHistory,"supervisor-main",c->{}).block(Duration.ofSeconds(10));
+        assertThat(compacted).isPresent();
+        assertThat(compacted.get().messages()).hasSize(3);
+        assertThat(events).anyMatch(e->"CONTEXT_COMPLETED".equals(e.get("type"))
+                &&"会话上下文摘要".equals(e.get("sourceLabel"))
+                &&"APPLIED".equals(e.get("result")));
+    }
     @Test void summaryThatIncreasesContextSizeIsNotApplied(){
         var shortHistory=List.<Msg>of(new UserMessage("one"),new AssistantMessage("two"),new UserMessage("three"),new AssistantMessage("four"),new UserMessage("five"));
         try(var agent=main(alice)){agent.call(shortHistory).block(Duration.ofSeconds(10));}

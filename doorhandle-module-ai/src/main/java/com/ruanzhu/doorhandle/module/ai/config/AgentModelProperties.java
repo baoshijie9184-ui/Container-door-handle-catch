@@ -17,7 +17,7 @@ public class AgentModelProperties {
     public void setMaxConcurrentCalls(int value){maxConcurrentCalls=value;}
     private Duration timeout = Duration.ofSeconds(60);
     @Min(0) @Max(3) private int maxRetries = 2;
-    @Min(16) private int maxOutputTokens = 2048;
+    @Min(16) private int maxOutputTokens = 4096;
     private boolean fallbackEnabled;
     private String fallbackModel = "deepseek:deepseek-flash";
     private List<String> fallbackModels = List.of();

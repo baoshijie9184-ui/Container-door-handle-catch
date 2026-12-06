@@ -52,14 +52,19 @@ import {VideoPause,VideoPlay,Refresh,Right,Delete,MoreFilled,Edit,Close} from '@
 import {ConversationControlClient,canGuide,controlPhaseLabels,inputStatusLabels,showConversationQueue,latestDeliveryNotice,visibleQueuedInputs} from '@/utils/conversationControl'
 import {queueSorting} from '@/utils/conversationQueueSort'
 import '@/assets/conversation-control.css'
-const props=defineProps({sessionId:String}),emit=defineEmits(['snapshot','refresh'])
-const state=ref({enabled:false,run:null,inputs:[]}),busy=ref(false),error=ref(''),editing=ref(false),editText=ref(''),editItem=ref(null)
+const props=defineProps({sessionId:String}),emit=defineEmits(['snapshot','refresh','user-cancelled'])
+const state=ref({enabled:false,run:null,inputs:[]}),busy=ref(false),error=ref(''),notice=ref(''),cancelledInputId=ref(''),editing=ref(false),editText=ref(''),editItem=ref(null)
 const optionsOpen=ref(false),showQueue=computed(()=>showConversationQueue(state.value))
 const client=new ConversationControlClient({base:(import.meta.env.VITE_API_URL||'').replace(/\/$/,'')+'/api/agent/conversations',onState:value=>{state.value=value;emit('snapshot',value)},onRefresh:session=>emit('refresh',session)})
 let ready=Promise.resolve()
-watch(()=>props.sessionId,session=>{error.value='';editing.value=false;optionsOpen.value=false;busy.value=false;ready=client.open(session)},{immediate:true})
+watch(()=>props.sessionId,session=>{error.value='';notice.value='';cancelledInputId.value='';editing.value=false;optionsOpen.value=false;busy.value=false;ready=client.open(session)},{immediate:true})
 onBeforeUnmount(()=>client.close())
-const deliveryNotice=computed(()=>latestDeliveryNotice(state.value))
+const deliveryNotice=computed(()=>{
+ if(notice.value)return notice.value
+ const latest=state.value.inputs?.[0]
+ if(latest?.status==='FAILED'&&cancelledInputId.value&&(cancelledInputId.value==='__cancelled__'||cancelledInputId.value===latest.id))return '已停止本次回复，可直接继续对话。'
+ return latestDeliveryNotice(state.value)
+})
 const pending=computed(()=>visibleQueuedInputs(state.value.inputs).reverse())
 const movable=computed(()=>pending.value.filter(item=>item.clockStatus!=='UNRESOLVED'))
 const canSort=item=>movable.value.length>1 && item.clockStatus!=='UNRESOLVED'
@@ -72,8 +77,8 @@ function rowAction(action,item){
 watch(()=>props.sessionId,sorting.end)
 const receipts=computed(()=>state.value.inputs.filter(item=>item.status!=='QUEUED').slice(0,3))
 const editStale=computed(()=>{const current=state.value.inputs.find(item=>item.id===editItem.value?.id);return !current||current.status!=='QUEUED'||current.revision!==editItem.value?.revision})
-async function mutate(action){const generation=client.generation;busy.value=true;error.value='';try{return await action()}catch(cause){if(generation===client.generation)error.value=cause.message;throw cause}finally{if(generation===client.generation)busy.value=false}}
-async function command(action){const generation=client.generation,runId=state.value.run?.runId;if(action==='cancel'){try{await ElMessageBox.confirm('取消本轮执行，排队消息保留并在本轮结束后处理。如需停止后续消息，请先逐条撤回。已完成的工具操作不会回滚。','取消任务',{confirmButtonText:'确认取消',cancelButtonText:'继续执行'})}catch{return}if(generation!==client.generation)return;if(runId!==state.value.run?.runId){error.value='当前任务已变化，请重新核对后操作';return}}try{await mutate(()=>client.command(action))}catch{/* 状态已显示，用户手动核对 */}}
+async function mutate(action){const generation=client.generation;busy.value=true;error.value='';notice.value='';try{return await action()}catch(cause){if(generation===client.generation)error.value=cause.message;throw cause}finally{if(generation===client.generation)busy.value=false}}
+async function command(action){const generation=client.generation,runId=state.value.run?.runId;if(action==='cancel'){try{await ElMessageBox.confirm('取消本轮执行，排队消息保留并在本轮结束后处理。如需停止后续消息，请先逐条撤回。已完成的工具操作不会回滚。','取消任务',{confirmButtonText:'确认取消',cancelButtonText:'继续执行'})}catch{return}if(generation!==client.generation)return;const latestRun=state.value.run;if(!latestRun?.runId||latestRun.phase==='IDLE'||latestRun.phase==='AWAITING_RECOVERY'){cancelledInputId.value=state.value.inputs?.[0]?.id||'__cancelled__';emit('user-cancelled',runId);notice.value='当前任务已结束，可直接继续输入。';return}if(runId!==latestRun.runId){error.value='当前任务已变化，请重新核对后操作';return}cancelledInputId.value=state.value.inputs?.[0]?.id||'__cancelled__';emit('user-cancelled',runId)}try{await mutate(()=>client.command(action))}catch{/* 状态已显示，用户手动核对 */}}
 function edit(item){error.value='';editItem.value=item;editText.value=item.content;editing.value=true}
 async function saveEdit(){if(busy.value||editStale.value||!editText.value.trim())return;const generation=client.generation,item=editItem.value;try{await mutate(()=>client.change(item,editText.value));if(generation===client.generation&&editItem.value?.id===item.id)editing.value=false}catch{/* 保留草稿 */}}
 async function withdraw(item){try{await mutate(()=>client.change(item,null))}catch{/* 结果已显示，不重试 */}}

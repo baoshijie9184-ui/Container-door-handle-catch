@@ -15,9 +15,9 @@ function SideChatThread({chat,sessionsBase,api,agentId,onBack,onChanged}){
   const [localTitle,setLocalTitle]=useState('');
   const abort=useRef(null),list=useRef(null),alive=useRef(true);
   const displayTitle=localTitle||(chat.title&&chat.title!=='新对话'?chat.title:'')||'侧边聊天';
-  async function load(){
-    try{const session=await readSession(await fetch(sessionsBase+'/'+encodeURIComponent(chat.sessionId),{credentials:'include',cache:'no-store'}));if(alive.current){setMessages(sessionItems(session.messages,plainCards));setError('')}}
-    catch(cause){if(alive.current)setError(cause.message)}
+  async function load({preserveError=false}={}){
+    try{const session=await readSession(await fetch(sessionsBase+'/'+encodeURIComponent(chat.sessionId),{credentials:'include',cache:'no-store'}));if(alive.current){setMessages(sessionItems(session.messages,plainCards));if(!preserveError)setError('')}}
+    catch(cause){if(alive.current&&!preserveError)setError(cause.message)}
     finally{if(alive.current)setLoading(false)}
   }
   useEffect(()=>{alive.current=true;setLoading(true);setMessages([]);setLocalTitle('');load();return()=>{alive.current=false;abort.current?.abort()}},[chat.sessionId]);
@@ -25,8 +25,10 @@ function SideChatThread({chat,sessionsBase,api,agentId,onBack,onChanged}){
   async function send(event){
     event?.preventDefault();
     const text=draft.trim();if(!text||streaming||!agentId)return;
+    if(text.length>4000){setError(`侧边聊天单条消息不能超过 4000 字符（当前 ${text.length} 字符），请精简后再发送。`);return;}
     const controller=new AbortController();abort.current=controller;
     const needsAutoTitle=!localTitle&&(!chat.title||chat.title==='新对话');
+    let failed=false;
     setStreaming(true);setLive('');setError('');setDraft('');
     setMessages(old=>[...old,{key:'side-user-'+Date.now(),role:'user',text}]);
     try{
@@ -40,8 +42,8 @@ function SideChatThread({chat,sessionsBase,api,agentId,onBack,onChanged}){
       const response=await fetch(api,{method:'POST',credentials:'include',signal:controller.signal,headers:{'Content-Type':'application/json',Accept:'text/event-stream','X-Agent-Id':agentId},
         body:JSON.stringify({threadId:chat.sessionId,runId:crypto.randomUUID(),messages:[{id:crypto.randomUUID(),role:'user',content:text}]})});
       await readAnswer(response,content=>{if(alive.current)setLive(content)},()=>{},{signal:controller.signal});
-    }catch(cause){if(alive.current){setError(controller.signal.aborted?'已停止接收，已完成的工具操作不会回滚。':cause.message);setDraft(current=>current||text)}}
-    finally{abort.current=null;if(alive.current){setStreaming(false);setLive('');await load();onChanged?.()}}
+    }catch(cause){failed=true;if(alive.current){setError(controller.signal.aborted?'已停止接收，已完成的工具操作不会回滚。':cause.message||'侧边聊天发送失败，请稍后重试');setDraft(current=>current||text)}}
+    finally{abort.current=null;if(alive.current){setStreaming(false);setLive('');await load({preserveError:failed});onChanged?.()}}
   }
   return <section className="sp-thread" aria-label={'侧边聊天：'+displayTitle}>
     <header className="sp-thread-head">

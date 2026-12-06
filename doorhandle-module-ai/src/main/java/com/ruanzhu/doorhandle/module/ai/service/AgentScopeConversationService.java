@@ -314,13 +314,13 @@ public class AgentScopeConversationService implements AgentConversationApi {
                     if (!"INTERRUPTED".equals(terminal)) work.finish(error == null ? "COMPLETED" : cancelled ? "CANCELLED" : "NEEDS_REVIEW", error == null ? value.text() : "");
                 }
             } catch (RuntimeException finalizationError) {
-                failure = new IllegalStateException("AgentScope 执行收尾失败，请稍后重试");
+                failure = new IllegalStateException("智能助手执行收尾失败，请稍后重试");
             }
             if (failure == null && control != null) control.text(value.text());
             try { cleanup.run(); }
-            catch (RuntimeException cleanupError) { failure = new IllegalStateException("AgentScope 执行清理失败，请稍后重试"); }
+            catch (RuntimeException cleanupError) { failure = new IllegalStateException("智能助手执行清理失败，请稍后重试"); }
             try { audit.finish(failure != null && !cancelled ? "ERROR" : terminal); }
-            catch (RuntimeException journalError) { failure = new IllegalStateException("AgentScope 运行状态保存失败，请稍后重试"); }
+            catch (RuntimeException journalError) { failure = new IllegalStateException("智能助手运行状态保存失败，请稍后重试"); }
             if (failure == null) {
                 try {
                     long elapsed=(System.nanoTime()-started)/1_000_000;

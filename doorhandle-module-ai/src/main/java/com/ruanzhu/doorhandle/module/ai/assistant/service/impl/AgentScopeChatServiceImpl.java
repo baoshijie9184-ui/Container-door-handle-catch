@@ -146,7 +146,11 @@ public class AgentScopeChatServiceImpl implements ChatConversationService, Agent
                 var run = holder.get(); result.complete(new AgentChatSessionApi.Reply(text, run == null ? null : run.runId(), cards,saved.getId()));
             } catch (Exception error) {
                 log.warn("持久 AG-UI 会话执行失败：errorType={}", error.getClass().getSimpleName());
-                result.completeExceptionally(new IllegalStateException("智能助手执行失败，请稍后重试"));
+                if (error instanceof BusinessException business && business.getMessage() != null && !business.getMessage().isBlank()) {
+                    result.completeExceptionally(new BusinessException(business.getCode(), business.getMessage()));
+                } else {
+                    result.completeExceptionally(new IllegalStateException("智能助手执行失败，请稍后重试"));
+                }
             }
         });
         return new AgentChatSessionApi.Run(result, cancel);
@@ -176,8 +180,11 @@ public class AgentScopeChatServiceImpl implements ChatConversationService, Agent
             if (disconnected.get()) throw new CancellationException();
             var stored = sessions.listMessages(actor.username(), sessionId);
             int keep = Math.min(38, Math.max(0, properties.getMaxHistoryMessages()));
+            boolean compactCommand = request.getContent().stripLeading().startsWith("/compact");
             var history = new ArrayList<AgentConversationApi.Message>();
-            var textHistory = stored.stream().map(this::textHistory).filter(Objects::nonNull).filter(message -> "user".equals(message.getRole())
+            var textHistory = stored.stream()
+                    .map(message -> compactCommand ? compactHistory(message) : textHistory(message))
+                    .filter(Objects::nonNull).filter(message -> "user".equals(message.getRole())
                     || "assistant".equals(message.getRole()) && (message.getMessageType() == null || "TEXT".equals(message.getMessageType())))
                     .filter(message -> message.getContent() != null && message.getContent().length() <= 8000).toList();
             for (var message : textHistory.subList(Math.max(0, textHistory.size() - keep), textHistory.size()))
@@ -262,6 +269,33 @@ public class AgentScopeChatServiceImpl implements ChatConversationService, Agent
         var sources = new ArrayList<>(documents.sources());
         sources.addAll(personal.sources());
         return new ReferenceContext(documents.text() + "\n" + personal.text(), sources);
+    }
+
+    private ChatMessageResponse compactHistory(ChatMessageResponse message) {
+        if (message == null || message.getContent() == null) return null;
+        String content = message.getContent().strip();
+        if (content.isEmpty() || content.startsWith("/compact") || content.startsWith("已压缩当前会话上下文") || content.startsWith("当前暂无更早历史消息需要压缩")) {
+            return null;
+        }
+        if ("assistant".equals(message.getRole())) {
+            if ("GREETING".equals(message.getIntent())) return null;
+            if (message.getMessageType() != null && !Set.of("TEXT", AgentCards.MESSAGE_TYPE).contains(message.getMessageType())) return null;
+            String text = content;
+            if (AgentCards.MESSAGE_TYPE.equals(message.getMessageType())) {
+                try {
+                    text = json.readValue(content, AgentCards.Envelope.class).text();
+                } catch (Exception ignored) {
+                    return null;
+                }
+            }
+            if (text == null || text.isBlank()) return null;
+            var copy = new ChatMessageResponse();
+            copy.setRole("assistant");
+            copy.setMessageType("TEXT");
+            copy.setContent(text.length() > 400 ? text.substring(0, 399) + "…" : text);
+            return copy;
+        }
+        return message;
     }
 
     private ChatMessageResponse textHistory(ChatMessageResponse message) {

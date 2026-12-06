@@ -64,8 +64,8 @@ public final class AgentSlashCommands {
     private SkillDtos.LoadedSkill skill(AgentActor actor,String selector,boolean record,AgentJournal.Run audit){if(evolution==null)throw new ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT,"技能演化尚未启用");return evolution.commandSkill(actor,selector,record,audit.id(),"slash-"+UUID.randomUUID());}
     private Plan reply(String message){return new Plan(message,null,null);}
     private String list(AgentActor actor){if(evolution==null)return "技能演化尚未启用";var skills=evolution.availableSkills(actor);
-        if(skills.isEmpty())return "当前角色没有可用的已发布技能。私人草稿、已停用版本及历史上传 Skill 不在可用列表中。\n技能管理入口：/#/agent/skills";
+        if(skills.isEmpty())return "当前角色没有可用的已发布技能。私人草稿、已停用版本及历史上传 Skill 不在可用列表中。\n[前往技能管理](/#/agent/skills)";
         StringBuilder result=new StringBuilder("当前角色可用技能\n");for(var s:skills.subList(0,Math.min(15,skills.size())))result.append("\n").append(s.name()).append(" · v").append(s.version()).append("\n").append(s.description()).append("\n/skill ").append(s.skillId()).append(" 你的问题\n");if(skills.size()>15)result.append("\n此处显示前 15 个，其余可通过输入框命令搜索或技能页面查看。");return result.toString();}
     private String describe(SkillDtos.LoadedSkill s){return s.metadata().name()+" · v"+s.metadata().version()+"\n"+s.metadata().description()+"\n适用工具："+String.join("、",s.metadata().tools())+"\n\n"+s.instructions();}
-    private String help(){return "支持的技能命令\n/help 查看帮助\n/skills 或 /skills list 列出当前角色可用技能\n/skills info 技能名 查看已发布技能\n/skills manage 查看技能管理入口\n/skill 技能名或skill-id 你的问题 明确加载并使用技能\n/技能名 你的问题 也可直接调用；同名技能需用 skill-id\n\n技能只能指导已授权工具，不能增加权限或代替业务审批。"+(evolution!=null&&evolution.linksEnabled()?"/skills install 公开链接 打开页面确认下载，审批后可用；卸载在技能页面执行。":"外部 Skill 自动安装、卸载尚未接入。");}
+    private String help(){return "支持的命令\n- `/compact` 压缩当前会话上下文，精简历史对话\n- `/help` 查看帮助\n- `/skills` 或 `/skills list` 列出当前角色可用技能\n- `/skills info 技能名` 查看已发布技能\n- `/skills manage` 查看技能管理入口\n- `/skill 技能名或skill-id 你的问题` 明确加载并使用技能\n- `/技能名 你的问题` 也可直接调用；同名技能需用 skill-id\n\n技能只能指导已授权工具，不能增加权限或代替业务审批。\n"+(evolution!=null&&evolution.linksEnabled()?"- `/skills install 公开链接` 打开页面确认下载，审批后可用；卸载在技能页面执行。":"外部 Skill 自动安装、卸载尚未接入。");}
 }

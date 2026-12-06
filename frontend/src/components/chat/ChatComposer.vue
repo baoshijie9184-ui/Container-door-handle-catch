@@ -124,7 +124,8 @@ import '@/assets/composer-presentation.css'
 
 const props = defineProps({
   loading: { type: Boolean, default: false },sessionId:String,modelLocked:Boolean,run:Object,
-  active:{type:Boolean,default:true}
+  active:{type:Boolean,default:true},
+  workbenchItems:{type:Array,default:()=>[]}
 })
 
 const emit = defineEmits(['send','stop'])
@@ -143,7 +144,7 @@ window.addEventListener('offline',updateBrowserConnection)
 const resources=ref({ready:false,filesEnabled:false,files:[],models:[],modelId:'',busy:false,error:''})
 const fileInputRef=ref(null)
 const chatStore=useChatAssistantStore()
-const contextUsage=computed(()=>computeContextUsage({messages:chatStore.messages}))
+const contextUsage=computed(()=>computeContextUsage({workbenchItems:props.workbenchItems,messages:chatStore.messages}))
 async function handleFileUpload(event){
   const list=Array.from(event.target.files||[])
   event.target.value=''
@@ -230,6 +231,11 @@ watch(draft,autoResize,{flush:'post'})
 const handleSend = (guideRunId) => {
   const value = resourceClient.content(draft.value)
   if (!value || props.loading||blocksSend()) return
+  const limit = guideRunId ? 4000 : 8000
+  if (value.length > limit) {
+    ElMessage.warning(`消息长度不能超过 ${limit} 字符（当前 ${value.length} 字符），请精简后再发送。`)
+    return
+  }
   emit('send', value, guideRunId)
   resourceClient.clear()
   draft.value = ''

@@ -6,15 +6,15 @@ import {queueSorting} from '../../frontend/src/utils/conversationQueueSort.js';
 import '../../frontend/src/assets/conversation-control.css';
 import StatusBadge from './StatusBadge';
 import {useReducedMotion} from './useReducedMotion';
-export const ConversationControls=forwardRef(function Controls({sessionId,base,onSnapshot,onRefresh},ref){
- const [state,setState]=useState({enabled:false,run:null,inputs:[]}),[busy,setBusy]=useState(false),[error,setError]=useState(''),[edit,setEdit]=useState(null);
+export const ConversationControls=forwardRef(function Controls({sessionId,base,onSnapshot,onRefresh,onUserCancel},ref){
+ const [state,setState]=useState({enabled:false,run:null,inputs:[]}),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[edit,setEdit]=useState(null);
  const [optionsOpen,setOptionsOpen]=useState(false);
  const reducedMotion=useReducedMotion();
- const callbacks=useRef({onSnapshot,onRefresh});callbacks.current={onSnapshot,onRefresh};
+ const callbacks=useRef({onSnapshot,onRefresh,onUserCancel});callbacks.current={onSnapshot,onRefresh,onUserCancel};
  const ready=useRef(Promise.resolve());
  const cancelModalRef=useRef(null),cancelRunIdRef=useRef(''),cancelledInputIdRef=useRef('');
  const client=useRef(null);if(!client.current)client.current=new ConversationControlClient({base,entryPoint:'AGUI',onState:value=>{setState(value);callbacks.current.onSnapshot(value)},onRefresh:session=>callbacks.current.onRefresh(session)});
- useEffect(()=>{cancelModalRef.current?.destroy();cancelModalRef.current=null;cancelRunIdRef.current='';cancelledInputIdRef.current='';setError('');setEdit(null);setOptionsOpen(false);setBusy(false);ready.current=client.current.open(sessionId);return()=>{cancelModalRef.current?.destroy();cancelModalRef.current=null;client.current.close()}},[sessionId]);
+ useEffect(()=>{cancelModalRef.current?.destroy();cancelModalRef.current=null;cancelRunIdRef.current='';cancelledInputIdRef.current='';setError('');setNotice('');setEdit(null);setOptionsOpen(false);setBusy(false);ready.current=client.current.open(sessionId);return()=>{cancelModalRef.current?.destroy();cancelModalRef.current=null;client.current.close()}},[sessionId]);
  useEffect(()=>{
   if(!cancelModalRef.current)return;
   if(!state.run||state.run.phase==='IDLE'||(cancelRunIdRef.current&&state.run.runId!==cancelRunIdRef.current)){
@@ -23,7 +23,7 @@ export const ConversationControls=forwardRef(function Controls({sessionId,base,o
    cancelRunIdRef.current='';
   }
  },[state.run?.runId,state.run?.phase]);
- async function mutate(action){const generation=client.current.generation;setBusy(true);setError('');try{return await action()}catch(cause){if(generation===client.current.generation)setError(cause.message);throw cause}finally{if(generation===client.current.generation)setBusy(false)}}
+ async function mutate(action){const generation=client.current.generation;setBusy(true);setError('');setNotice('');try{return await action()}catch(cause){if(generation===client.current.generation)setError(cause.message);throw cause}finally{if(generation===client.current.generation)setBusy(false)}}
  function requestCancel(){
   const generation=client.current.generation,runId=client.current.state?.run?.runId;
   if(!runId)return;
@@ -40,8 +40,16 @@ export const ConversationControls=forwardRef(function Controls({sessionId,base,o
    onOk:()=>{
     cancelModalRef.current=null;cancelRunIdRef.current='';
     if(generation!==client.current.generation)return;
-    if(runId!==client.current.state?.run?.runId){setError('当前任务已变化，请重新核对后操作');return}
+    const latestRun=client.current.state?.run;
+    if(!latestRun?.runId||latestRun.phase==='IDLE'||latestRun.phase==='AWAITING_RECOVERY'){
+     cancelledInputIdRef.current=client.current.state?.inputs?.[0]?.id||'__cancelled__';
+     callbacks.current.onUserCancel?.(runId);
+     setNotice('当前任务已结束，可直接继续输入。');
+     return;
+    }
+    if(runId!==latestRun.runId){setError('当前任务已变化，请重新核对后操作');return}
     cancelledInputIdRef.current=client.current.state?.inputs?.[0]?.id||'__cancelled__';
+    callbacks.current.onUserCancel?.(runId);
     return command('cancel');
    }
   });
@@ -62,7 +70,7 @@ export const ConversationControls=forwardRef(function Controls({sessionId,base,o
  useEffect(()=>sorting.end,[sessionId,sorting]);
  const latestInput=state.inputs?.[0];
  const userCancelledLatest=latestInput?.status==='FAILED'&&!!cancelledInputIdRef.current&&(cancelledInputIdRef.current==='__cancelled__'||cancelledInputIdRef.current===latestInput.id);
- const deliveryNotice=userCancelledLatest?'已停止本次回复。':latestDeliveryNotice(state);
+ const deliveryNotice=notice||(userCancelledLatest?'已停止本次回复，可直接继续对话。':latestDeliveryNotice(state));
  const currentEdit=state.inputs.find(item=>item.id===edit?.id),editStale=!currentEdit||currentEdit.status!=='QUEUED'||currentEdit.revision!==edit?.revision;
  if(!state.enabled)return null;
  return <>
