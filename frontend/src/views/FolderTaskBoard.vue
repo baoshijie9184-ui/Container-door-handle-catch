@@ -101,7 +101,7 @@
           <el-table-column v-if="uploadsOnly" label="登记时间" min-width="155"><template #default="{row}">
             {{ row.registeredAt || '—' }}
           </template></el-table-column>
-          <el-table-column v-if="uploadsOnly" label="可用状态" min-width="188"><template #default="{row}">
+          <el-table-column v-if="uploadsOnly" label="当前状态" min-width="188"><template #default="{row}">
             <strong :class="{ 'batch-available': row.usable === true }">{{ availabilityLabel(row) }}</strong>
             <el-tooltip v-if="row.uploadApprovalStatus === 'REJECTED' && row.uploadApprovalReason" :content="row.uploadApprovalReason">
               <small class="batch-rejection">退回原因 {{ row.uploadApprovalReason }}</small>
@@ -132,7 +132,7 @@
               <template v-if="uploadsOnly">
                 <div><dt>上传人</dt><dd>{{ [row.creator, row.creatorName].filter(Boolean).join(' · ') || '未关联' }}</dd></div>
                 <div><dt>登记时间</dt><dd>{{ row.registeredAt || '—' }}</dd></div>
-                <div><dt>可用状态</dt><dd :class="{ 'batch-available': row.usable === true }">{{ availabilityLabel(row) }}</dd></div>
+                <div><dt>当前状态</dt><dd :class="{ 'batch-available': row.usable === true }">{{ availabilityLabel(row) }}</dd></div>
                 <div v-if="row.uploadApprovalStatus === 'REJECTED' && row.uploadApprovalReason"><dt>退回原因</dt><dd>{{ row.uploadApprovalReason }}</dd></div>
               </template>
               <template v-else>
