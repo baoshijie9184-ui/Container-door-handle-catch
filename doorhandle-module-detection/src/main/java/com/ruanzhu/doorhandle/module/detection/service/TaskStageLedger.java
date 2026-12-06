@@ -142,7 +142,7 @@ public class TaskStageLedger {
     public void verification(DetectionTask task){
         if(task.getVerificationNumber()!=null)return;
         if(task.getDetectionNumber()==null)throw new BusinessException(409,"缺少本轮检测编号");
-        task.setVerificationNumber(open(task,"JY",task.getDetectionNumber(),"JY"+task.getDetectionNumber().substring(2)));saveNumbers(task);capture(task);
+        task.setVerificationNumber(open(task,"FJ",task.getDetectionNumber(),"FJ"+task.getDetectionNumber().substring(2)));saveNumbers(task);capture(task);
     }
     /** Only a formal new run creates a new JC; delivery retries retain the same JC. */
     public void nextDetection(DetectionTask task){
@@ -191,8 +191,9 @@ public class TaskStageLedger {
     }
     /** Caller must authorize the returned task before exposing a reference or snapshot. */
     public DetectionTask snapshot(String reference){
-        String number=TaskNumbers.normalize(reference);if(number==null)return null;
-        var rows=db.queryForList("SELECT payload_json FROM runtime_state WHERE namespace='BATCH_STAGE' AND scope_key=?",String.class,number);
+        var variants=TaskNumbers.lookupVariants(reference);if(variants.isEmpty())return null;
+        var placeholders=String.join(",",Collections.nCopies(variants.size(),"?"));
+        var rows=db.queryForList("SELECT payload_json FROM runtime_state WHERE namespace='BATCH_STAGE' AND scope_key IN ("+placeholders+")",String.class,variants.toArray());
         if(rows.isEmpty())return null;
         try{return json.treeToValue(json.readTree(rows.get(0)).path("snapshot"),DetectionTask.class);}
         catch(java.io.IOException invalid){throw new IllegalStateException("Invalid task stage snapshot",invalid);}
@@ -204,11 +205,11 @@ public class TaskStageLedger {
                 var data=json.readTree(row.getString(3));var snap=data.path("snapshot");var result=new LinkedHashMap<String,Object>();
                 for(String key:List.of("totalImages","processedImages","defectCount","reviewConclusion","reviewStatus","reviewer","reviewedAt","modelVersion","createdBy","assignedAt","assignee","finishedAt","flowStatus"))
                     if(!snap.path(key).isMissingNode()&&!snap.path(key).isNull())result.put(key,json.convertValue(snap.get(key),Object.class));
-                String stage=data.path("stage").asText(),status="JY".equals(stage)?snap.path("reviewStatus").asText("PENDING"):snap.path("status").asText();
-                return new Stage(row.getString(1),stage,task.getTaskId(),data.path("uploadNumber").asText(null),data.path("detectionNumber").asText(null),"SEALED".equals(row.getString(2)),status,row.getString(4),result);
+                String stage=data.path("stage").asText(),status=("FJ".equals(stage)||"JY".equals(stage))?snap.path("reviewStatus").asText("PENDING"):snap.path("status").asText();
+                return new Stage(TaskNumbers.display(row.getString(1)),"JY".equals(stage)?"FJ":stage,task.getTaskId(),data.path("uploadNumber").asText(null),data.path("detectionNumber").asText(null),"SEALED".equals(row.getString(2)),status,row.getString(4),result);
             }catch(java.io.IOException invalid){throw new IllegalStateException(invalid);}
         },task.getId());
-        var reviews = history.stream().filter(s -> "JY".equals(s.stage()) && "REVIEWED".equals(s.status())
+        var reviews = history.stream().filter(s -> ("FJ".equals(s.stage()) || "JY".equals(s.stage())) && "REVIEWED".equals(s.status())
                 && s.detectionNumber() != null).toList();
         var selfReviews = historicalSelfReviews(reviews.stream().map(Stage::detectionNumber).distinct().toList());
         reviews.forEach(s -> s.result().put("historicalSelfReview", selfReviews.contains(s.detectionNumber())));

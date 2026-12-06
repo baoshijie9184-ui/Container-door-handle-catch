@@ -5,9 +5,9 @@
       <dl><div v-for="item in stageReferences" :key="item.label"><dt>{{ item.label }}</dt><dd><router-link v-if="item.number" :to="item.upload ? uploadBatchLocation(item.number) : detectionHistoryLocation(item.number)">{{ item.number }}</router-link><span v-else>尚未登记</span></dd></div></dl>
       <details v-if="detail.stageHistory?.length" class="stage-history"><summary>查看环节记录（{{ detail.stageHistory.length }}）</summary>
         <el-table :data="detail.stageHistory" row-key="number" size="small" aria-label="业务环节记录">
-          <el-table-column label="编号" width="120"><template #default="{row}"><strong>{{ row.number }}</strong><small v-if="row.historical"> · 历史</small></template></el-table-column>
-          <el-table-column label="环节" width="90"><template #default="{row}">{{ {SC:'上传',JC:'检测',JY:'复检'}[row.stage] }}</template></el-table-column>
-          <el-table-column label="结果"><template #default="{row}"><StatusBadge :domain="row.stage==='JY'?'review':'detection'" :code="row.status" :historical-self-review="row.result.historicalSelfReview" /><span v-if="row.stage==='JC'"> · {{ row.result.processedImages ?? '—' }} / {{ row.result.totalImages ?? '—' }} 张</span><StatusBadge v-if="row.stage==='JY'" domain="reviewConclusion" :code="row.result.reviewConclusion" /></template></el-table-column>
+          <el-table-column label="编号" width="120"><template #default="{row}"><strong>{{ displayNumber(row.number) }}</strong><small v-if="row.historical"> · 历史</small></template></el-table-column>
+          <el-table-column label="环节" width="90"><template #default="{row}">{{ {SC:'上传',JC:'检测',FJ:'复检',JY:'复检'}[row.stage] }}</template></el-table-column>
+          <el-table-column label="结果"><template #default="{row}"><StatusBadge :domain="(row.stage==='FJ'||row.stage==='JY')?'review':'detection'" :code="row.status" :historical-self-review="row.result.historicalSelfReview" /><span v-if="row.stage==='JC'"> · {{ row.result.processedImages ?? '—' }} / {{ row.result.totalImages ?? '—' }} 张</span><StatusBadge v-if="row.stage==='FJ'||row.stage==='JY'" domain="reviewConclusion" :code="row.result.reviewConclusion" /></template></el-table-column>
         </el-table>
       </details>
     </section>
@@ -37,8 +37,10 @@ import AppIcon from './AppIcon.vue'
 import StatusBadge from './StatusBadge.vue'
 import { beijingDateTime } from '@/utils/beijingTime'
 import { formatEvidenceConfidence, qualityReviewCountText } from '@/utils/qualityRecords'
+import { normalizedTaskNumber } from '@/utils/taskNumbers'
 const props=defineProps({ detail: { type: Object, required: true } })
-const stageReferences=computed(()=>[{label:'采集派单',number:props.detail.collectionNumber,upload:true},{label:'上传批次',number:props.detail.uploadNumber,upload:true},{label:'检测任务',number:props.detail.detectionNumber},{label:'复检任务',number:props.detail.verificationNumber}])
+const displayNumber = value => normalizedTaskNumber(value) || value
+const stageReferences=computed(()=>[{label:'采集派单',number:props.detail.collectionNumber,upload:true},{label:'上传批次',number:displayNumber(props.detail.uploadNumber),upload:true},{label:'检测任务',number:displayNumber(props.detail.detectionNumber)},{label:'复检任务',number:displayNumber(props.detail.verificationNumber)}])
 const time = value => value ? beijingDateTime(value) || '时间格式未知' : '未记录'
 </script>
 <style scoped>

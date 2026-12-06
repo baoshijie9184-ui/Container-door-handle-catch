@@ -180,7 +180,7 @@ public class BusinessToolkitFactory {
         public String getName() { return name; }
         public String getDescription() {
             return switch (name) {
-                case "get_task_detail" -> "按 taskId 或 SC-001、JC-001、JY-001 短号一次查询授权任务的处理状态、进度、缺陷总数、当前复检状态、复检结论及任务记录中的设备名称。同一任务当前复检情况无需再查询复检历史列表；不含六分类分布或实时设备状态";
+                case "get_task_detail" -> "按 taskId 或 SC-001、JC-001、FJ-001 短号一次查询授权任务的处理状态、进度、缺陷总数、当前复检状态、复检结论及任务记录中的设备名称。同一任务当前复检情况无需再查询复检历史列表；不含六分类分布或实时设备状态";
                 case "get_my_work_metrics", "get_department_work_metrics" -> "按任务创建时间统计最近 days 天的任务数、图片数和缺陷数量；缺陷数量不能当作缺陷图片数计算不良率";
                 case "get_my_quality_records", "get_quality_records" -> "分页查询已登记复检状态的记录，包含历史记录，不等同于待办队列";
                 case "find_employees_by_name" -> "按完整姓名查询人员登记资料，返回员工编号、部门、岗位、在岗状态及入职日期。两种账号都可查询。每页 10 条；total=0 表示未查到同名记录，多人同名时按员工编号分别列出。SUPERVISOR=主管、DETECTION=检测、COLLECTION=采集、MAINTENANCE=维修；ACTIVE=在岗、VACATION=休假、RESIGNED=离职。";

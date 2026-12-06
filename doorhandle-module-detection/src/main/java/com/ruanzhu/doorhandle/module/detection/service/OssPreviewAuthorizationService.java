@@ -64,13 +64,17 @@ public class OssPreviewAuthorizationService {
         // Migrated archives are catalogued by their exact physical prefix and verified member keys.
         if (key.startsWith("CDHC/") && jdbc != null) {
             String[] parts=key.split("/",6);
-            if (parts.length==6 && parts[3].matches("SC|JC|JY") && parts[4].startsWith(parts[3]+"-")) {
+            if (parts.length==6 && parts[3].matches("SC|JC|FJ|JY") && parts[4].startsWith(parts[3]+"-")) {
                 String prefix=key.substring(0,key.length()-parts[5].length());
+                String normalizedScope=com.ruanzhu.doorhandle.contracts.agent.TaskNumbers.normalize(parts[4]);
+                String legacyScope=com.ruanzhu.doorhandle.contracts.agent.TaskNumbers.legacyVerification(parts[4]);
+                String alternateScope=legacyScope!=null && !legacyScope.equals(parts[4])
+                        ? legacyScope : (normalizedScope!=null ? normalizedScope : parts[4]);
                 var owners=jdbc.queryForList("""
                         SELECT owner_id FROM runtime_state WHERE namespace='STAGE_ARCHIVE_FOLDER'
-                          AND scope_key=? AND BINARY current_ref=BINARY ?
+                          AND scope_key IN (?, ?) AND BINARY current_ref=BINARY ?
                           AND (BINARY ?=BINARY 'metadata.json' OR JSON_CONTAINS(payload_json,JSON_QUOTE(?),'$.images'))
-                        """,Long.class,parts[4],prefix,parts[5],parts[5]);
+                        """,Long.class,parts[4],alternateScope,prefix,parts[5],parts[5]);
                 if (owners.size()==1 && accessPolicy.canAccess(detectionTaskMapper.selectById(owners.get(0)),authentication)) return;
             }
         }

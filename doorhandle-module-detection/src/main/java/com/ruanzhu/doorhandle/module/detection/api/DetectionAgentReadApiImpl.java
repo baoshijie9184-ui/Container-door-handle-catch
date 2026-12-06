@@ -57,7 +57,7 @@ public class DetectionAgentReadApiImpl implements DetectionAgentReadApi {
         if(number!=null && historical==null)throw new SecurityException("任务不存在或无访问权限");
         DetectionTask task = mapper.selectOne(scope(actor).select(SUMMARY_COLUMNS).eq("task_id",historical==null?taskId:historical.getTaskId()));
         if (task == null) throw new SecurityException("任务不存在或无访问权限");
-        if(historical!=null && !java.util.Arrays.asList(task.getUploadNumber(),task.getDetectionNumber(),task.getVerificationNumber()).contains(number))task=historical;
+        if(historical!=null && !TaskNumbers.sameReference(number,task.getUploadNumber()) && !TaskNumbers.sameReference(number,task.getDetectionNumber()) && !TaskNumbers.sameReference(number,task.getVerificationNumber()))task=historical;
         return view(task, number, stages != null && stages.historicalSelfReview(task));
     }
 
@@ -86,7 +86,7 @@ public class DetectionAgentReadApiImpl implements DetectionAgentReadApi {
     private TaskView view(DetectionTask t, String reference, boolean historicalSelfReview) {
         return new TaskView(t.getTaskId(), t.getStatus(), t.getFlowStatus(), t.getDeviceName(),
                 t.getTotalImages(), t.getProcessedImages(), t.getDefectCount(),
-                t.getReviewStatus(), t.getReviewConclusion(), t.getCreatedAt(),reference==null?t.displayNumber():reference,t.getUploadNumber(),t.getDetectionNumber(),t.getVerificationNumber(),historicalSelfReview);
+                t.getReviewStatus(), t.getReviewConclusion(), t.getCreatedAt(),reference==null?t.displayNumber():TaskNumbers.display(reference),t.getUploadNumber(),t.getDetectionNumber(),TaskNumbers.display(t.getVerificationNumber()),historicalSelfReview);
     }
 
     private void checkPage(int page, int size) {

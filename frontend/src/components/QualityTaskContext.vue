@@ -1,10 +1,10 @@
 <template>
   <section v-if="task && compact" class="board-context" aria-label="当前复检任务">
     <header><strong>{{ folderName }}</strong><span>{{ value('assignee') || '待分派' }}</span><StatusBadge domain="flow" :code="value('flowStatus')" /></header>
-    <details><summary>任务信息</summary><div>任务号 <TaskNumber :task-id="task.taskId" :number="task.verificationNumber || task.taskNumber" stage="JY" /><span v-if="value('dueAt')"> · 截止 {{ deadline }}</span></div></details>
+    <details><summary>任务信息</summary><div>任务号 <TaskNumber :task-id="task.taskId" :number="task.verificationNumber || task.taskNumber" stage="FJ" /><span v-if="value('dueAt')"> · 截止 {{ deadline }}</span></div></details>
   </section>
   <section v-else-if="task" class="quality-task-context" aria-label="当前复检任务">
-    <header><span class="quality-context-icon"><AppIcon :name="operationIcon" :size="20" /></span><div><small>当前任务</small><strong><TaskNumber :task-id="task.taskId" :number="task.verificationNumber || task.taskNumber" stage="JY" /></strong></div><StatusBadge domain="flow" :code="value('flowStatus')" /></header>
+    <header><span class="quality-context-icon"><AppIcon :name="operationIcon" :size="20" /></span><div><small>当前任务</small><strong><TaskNumber :task-id="task.taskId" :number="task.verificationNumber || task.taskNumber" stage="FJ" /></strong></div><StatusBadge domain="flow" :code="value('flowStatus')" /></header>
     <dl><div><dt>责任人</dt><dd>{{ value('assignee') || '未记录责任人' }}</dd></div><div><dt>截止时间</dt><dd>{{ deadline }}</dd></div><div><dt>复检</dt><dd><StatusBadge domain="review" :code="value('reviewStatus')" :historical-self-review="value('historicalSelfReview')" /></dd></div><div><dt>已记录的确认缺陷数</dt><dd>{{ confirmedDefects }}</dd></div></dl>
     <p>{{ operationNote }}</p>
   </section>
@@ -19,7 +19,7 @@ import { recordFolderLabel } from '@/utils/imageFolderLabel'
 import { beijingDateTime } from '@/utils/beijingTime'
 const props=defineProps({task:Object,compact:Boolean,operation:{type:String,default:'review'}})
 const value = key => props.task?.[key] ?? props.task?.result?.[key]
-const folderName=computed(()=>recordFolderLabel({...props.task?.result, ...props.task}, 'JY'))
+const folderName=computed(()=>recordFolderLabel({...props.task?.result, ...props.task}, 'FJ'))
 const deadline=computed(()=>{const due=value('dueAt');return due?beijingDateTime(due)||'时间未记录':'未记录截止时间'})
 const confirmedDefects=computed(()=>qualityReviewCountText(value('reviewStatus'),value('confirmedDefectCount')))
 const operationIcon=computed(()=>({review:'Search',assignment:'User',disposition:'DocumentChecked',rework:'Edit'})[props.operation]||'Tickets')

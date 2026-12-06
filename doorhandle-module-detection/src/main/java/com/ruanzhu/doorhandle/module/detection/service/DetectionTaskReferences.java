@@ -19,16 +19,17 @@ public class DetectionTaskReferences {
     public List<Reference> readable(AgentActor actor,List<String> references){
         if(references==null||references.isEmpty()||references.size()>100||references.stream().anyMatch(v->v==null||!v.matches("[A-Za-z0-9_-]{1,128}")))
             throw new IllegalArgumentException("一次可查询 1 至 100 个任务编号");
-        var numbers=references.stream().map(TaskNumbers::normalize).filter(Objects::nonNull).distinct().toList();
+        var numbers=references.stream().flatMap(v->TaskNumbers.lookupVariants(v).stream()).distinct().toList();
         var aliases=new LinkedHashMap<String,Long>();
-        if(!numbers.isEmpty())jdbc.query("SELECT scope_key,owner_id FROM runtime_state WHERE namespace='BATCH_STAGE' AND scope_key IN ("+String.join(",",Collections.nCopies(numbers.size(),"?"))+")",rs->{aliases.put(rs.getString(1),rs.getLong(2));},numbers.toArray());
+        if(!numbers.isEmpty())jdbc.query("SELECT scope_key,owner_id FROM runtime_state WHERE namespace='BATCH_STAGE' AND scope_key IN ("+String.join(",",Collections.nCopies(numbers.size(),"?"))+")",rs->{aliases.put(TaskNumbers.display(rs.getString(1)),rs.getLong(2));},numbers.toArray());
         var query=new QueryWrapper<DetectionTask>().select("id","task_id","upload_number","detection_number","verification_number");
         access.applyAgentReadScope(query,actor);
         query.and(q->{q.in("task_id",references);if(!aliases.isEmpty())q.or().in("id",aliases.values());});
         var result=new ArrayList<Reference>();
         for(var t:mapper.selectList(query)){
-            if(references.contains(t.getTaskId()))result.add(new Reference(t.getTaskId(),t.displayNumber(),t.getUploadNumber(),t.getDetectionNumber(),t.getVerificationNumber()));
-            aliases.forEach((number,id)->{if(id.equals(t.getId()))result.add(new Reference(t.getTaskId(),number,t.getUploadNumber(),t.getDetectionNumber(),t.getVerificationNumber()));});
+            String verificationNumber=TaskNumbers.display(t.getVerificationNumber());
+            if(references.contains(t.getTaskId()))result.add(new Reference(t.getTaskId(),t.displayNumber(),t.getUploadNumber(),t.getDetectionNumber(),verificationNumber));
+            aliases.forEach((number,id)->{if(id.equals(t.getId()))result.add(new Reference(t.getTaskId(),number,t.getUploadNumber(),t.getDetectionNumber(),verificationNumber));});
         }
         return result;
     }

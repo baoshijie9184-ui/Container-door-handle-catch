@@ -44,7 +44,7 @@ public final class UploadFolders {
     }
 
     public static String review(boolean supervisor,String employee,String review) {
-        return owner(supervisor,employee)+"JY/"+number(review,"JY");
+        return owner(supervisor,employee)+"FJ/"+number(review,"FJ");
     }
 
     public static String attempt(String prefix,String runId) {

@@ -13,7 +13,7 @@ export function imageFolderLabel(path) {
 }
 
 export function recordFolderLabel(row, stage) {
-  const reference = { SC: row.uploadNumber, JC: row.detectionNumber, JY: row.verificationNumber }[stage]
+  const reference = { SC: row.uploadNumber, JC: row.detectionNumber, FJ: row.verificationNumber, JY: row.verificationNumber }[stage]
   for (const value of [reference, row.taskNumber, row.detectionNumber, row.uploadNumber, row.verificationNumber]) {
     const number = normalizedTaskNumber(value)
     if (number) return number

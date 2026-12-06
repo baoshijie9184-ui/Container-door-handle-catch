@@ -67,7 +67,7 @@ const tabs = computed(() => [
 ])
 const visibleGroups = computed(() => groups.value.filter(g => selected.value === 'all' || selected.value === g.key))
 const preview = computed(() => visibleGroups.value.flatMap(group => group.items.map(row => ({
-  kind:group.key, row, number:recordFolderLabel(row, group.key === 'verification' ? 'JY' : 'JC')
+  kind:group.key, row, number:recordFolderLabel(row, group.key === 'verification' ? 'FJ' : 'JC')
 }))))
 const reading = computed(() => visibleGroups.value.some(g => g.total === null && !g.error))
 const pendingLocation = computed(() => ({ path:'/inspection/tasks', query:{ inbox:'1', kind:selected.value === 'all' ? undefined : selected.value } }))

@@ -223,7 +223,7 @@ class TaskStageMySqlTest {
   assertThat(upload).startsWith("SC-");assertThat(first).isEqualTo("JC"+upload.substring(2));assertThat(t.getVerificationNumber()).isNull();
   tx.execute(s->{ledger.upload(t);ledger.detection(t);return null;});assertThat(t.getDetectionNumber()).isEqualTo(first);
   t.setStatus("COMPLETED");t.setProcessedImages(2);t.setDefectCount(1);
-  tx.execute(s->{ledger.verification(t);t.setReviewStatus("REVIEWED");t.setReviewConclusion("CONFIRMED_DEFECT");t.setReviewer("stage-owner");t.setReviewedAt(LocalDateTime.now());ledger.capture(t);mapper.updateById(t);return null;});String review=t.getVerificationNumber();assertThat(review).startsWith("JY-");
+  tx.execute(s->{ledger.verification(t);t.setReviewStatus("REVIEWED");t.setReviewConclusion("CONFIRMED_DEFECT");t.setReviewer("stage-owner");t.setReviewedAt(LocalDateTime.now());ledger.capture(t);mapper.updateById(t);return null;});String review=t.getVerificationNumber();assertThat(review).startsWith("FJ-");
   tx.execute(s->{ledger.nextDetection(t);t.setStatus("DETECTING");t.setProcessedImages(0);t.setReviewStatus("PENDING");t.setReviewConclusion(null);ledger.capture(t);mapper.updateById(t);return null;});
   assertThat(t.getUploadNumber()).isEqualTo(upload);assertThat(t.getDetectionNumber()).isNotEqualTo(first);assertThat(t.getVerificationNumber()).isNull();
   assertThat(ledger.snapshot(first).getProcessedImages()).isEqualTo(2);assertThat(ledger.snapshot(review).getReviewConclusion()).isEqualTo("CONFIRMED_DEFECT");
@@ -254,7 +254,7 @@ class TaskStageMySqlTest {
   String suffix=source.getUploadNumber().substring(3);
   assertThat(a.getDetectionNumber()).isEqualTo("JC-"+suffix);
   assertThat(b.getDetectionNumber()).isEqualTo("JC-R2-"+suffix);
-  assertThat(b.getVerificationNumber()).isEqualTo("JY-R2-"+suffix);
+  assertThat(b.getVerificationNumber()).isEqualTo("FJ-R2-"+suffix);
   assertThat(ledger.snapshot(b.getVerificationNumber()).getTaskId()).isEqualTo(b.getTaskId());
  }
  @Test void reservedAgentTransferAndTaskUseTheSameUploadFolderAcrossTransactions() {
@@ -352,8 +352,8 @@ class TaskStageMySqlTest {
  }
  @Test void concurrentNumbersAreUniqueAndRollbackDoesNotReuseAReservedNumber()throws Exception{
   var pool=Executors.newFixedThreadPool(4);try{var results=new HashSet<String>();var jobs=new ArrayList<Future<String>>();for(int n=0;n<16;n++)jobs.add(pool.submit(()->sequence.next("JC")));for(var f:jobs)results.add(f.get(15,TimeUnit.SECONDS));assertThat(results).hasSize(16);}finally{pool.shutdownNow();}
-  var reserved=new String[1];assertThatThrownBy(()->tx.execute(s->{reserved[0]=sequence.next("JY");throw new IllegalStateException("rollback");})).isInstanceOf(IllegalStateException.class);
-  assertThat(Long.parseLong(sequence.next("JY").substring(3))).isGreaterThan(Long.parseLong(reserved[0].substring(3)));
+  var reserved=new String[1];assertThatThrownBy(()->tx.execute(s->{reserved[0]=sequence.next("FJ");throw new IllegalStateException("rollback");})).isInstanceOf(IllegalStateException.class);
+  assertThat(Long.parseLong(sequence.next("FJ").substring(3))).isGreaterThan(Long.parseLong(reserved[0].substring(3)));
  }
  @Test void signedHistoricalSelfReviewsUseTheIdentityForThatDetectionRound() {
   var task = task();
@@ -384,7 +384,7 @@ class TaskStageMySqlTest {
   assertThat(ledger.historicalSelfReviews(List.of(first, task.getDetectionNumber()))).containsExactly(first);
   assertThat(api.task(actor, first).historicalSelfReview()).isTrue();
   assertThat(ledger.history(task)).anySatisfy(stage -> {
-   assertThat(stage.stage()).isEqualTo("JY");
+   assertThat(stage.stage()).isEqualTo("FJ");
    assertThat(stage.result()).containsEntry("historicalSelfReview", true);
   });
  }

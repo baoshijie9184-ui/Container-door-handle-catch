@@ -144,16 +144,19 @@ public class FolderTaskBoard {
         }
         if (keyword != null && !keyword.isBlank()) {
             if(keyword.length()>255) throw bad("搜索内容过长");
+            String normalizedQ = Objects.requireNonNullElse(com.ruanzhu.doorhandle.contracts.agent.TaskNumbers.normalize(keyword), keyword.strip());
+            String legacyQ = legacySearchKeyword(keyword, normalizedQ);
             where+="""
-                 AND (LOCATE(:q,t.task_id)>0 OR LOCATE(UPPER(:q),t.upload_number)>0 OR LOCATE(UPPER(:q),t.detection_number)>0 OR LOCATE(UPPER(:q),t.verification_number)>0 OR EXISTS(SELECT 1 FROM runtime_state sn WHERE sn.namespace='BATCH_STAGE' AND sn.owner_id=t.id AND sn.scope_key=UPPER(:q)) OR (LOCATE(:q,t.image_folder_name)>0 OR LOCATE(:q,t.registered_folder_name)>0 OR EXISTS(SELECT 1 FROM runtime_state original WHERE original.namespace='ORIGINAL_BATCH_REFERENCE' AND original.owner_id=t.id AND original.scope_key='SOURCE' AND (LOCATE(:q,original.payload_json->>'$.folder')>0 OR LOCATE(:q,original.payload_json->>'$.batchNo')>0))) OR LOCATE(:q,t.source_oss_prefix)>0
+                 AND (LOCATE(:q,t.task_id)>0 OR LOCATE(UPPER(:q),t.upload_number)>0 OR LOCATE(UPPER(:q),t.detection_number)>0 OR LOCATE(UPPER(:q),t.verification_number)>0 OR LOCATE(UPPER(:qLegacy),t.verification_number)>0 OR EXISTS(SELECT 1 FROM runtime_state sn WHERE sn.namespace='BATCH_STAGE' AND sn.owner_id=t.id AND sn.scope_key IN (UPPER(:q),UPPER(:qLegacy))) OR (LOCATE(:q,t.image_folder_name)>0 OR LOCATE(:q,t.registered_folder_name)>0 OR EXISTS(SELECT 1 FROM runtime_state original WHERE original.namespace='ORIGINAL_BATCH_REFERENCE' AND original.owner_id=t.id AND original.scope_key='SOURCE' AND (LOCATE(:q,original.payload_json->>'$.folder')>0 OR LOCATE(:q,original.payload_json->>'$.batchNo')>0))) OR LOCATE(:q,t.source_oss_prefix)>0
                    OR LOCATE(:q,t.created_by)>0 OR LOCATE(:q,w.assigned_user_name)>0 OR LOCATE(:q,t.assignee)>0
                    OR LOCATE(:q,t.reviewer)>0 OR EXISTS (SELECT 1 FROM detection_work_unit a
                        WHERE a.work_unit_id=:q AND a.batch_id=w.work_unit_id AND a.strategy<>'OSS_FOLDER'))
                 """;
-            args.addValue("q",com.ruanzhu.doorhandle.contracts.agent.TaskNumbers.normalize(keyword)==null?keyword.strip():com.ruanzhu.doorhandle.contracts.agent.TaskNumbers.normalize(keyword));
+            args.addValue("q", normalizedQ).addValue("qLegacy", legacyQ);
         }
         var result = readPage(columns,SOURCE,where,args,page,size);
         populateStageNames(result.items());
+        result.items().forEach(FolderTaskBoard::normalizeVerificationNumber);
         if("verification".equals(taskList)||"verification".equals(inboxKind))result.items().forEach(row->{if(row.get("verificationNumber")!=null)row.put("taskNumber",row.get("verificationNumber"));});
         for (var row : result.items()) {
             row.computeIfPresent("historicalSelfReview", (key, flag) -> flag instanceof Number n && n.intValue() == 1);
@@ -206,8 +209,10 @@ public class FolderTaskBoard {
                 where += " AND t.upload_number=:collectionUpload";
                 args.addValue("collectionUpload", byDispatch);
             } else {
-                where += " AND (LOCATE(:q,t.task_id)>0 OR LOCATE(UPPER(:q),t.upload_number)>0 OR LOCATE(UPPER(:q),t.detection_number)>0 OR LOCATE(UPPER(:q),t.verification_number)>0 OR EXISTS(SELECT 1 FROM runtime_state sn WHERE sn.namespace='BATCH_STAGE' AND sn.owner_id=t.id AND sn.scope_key=UPPER(:q)) OR (LOCATE(:q,t.image_folder_name)>0 OR LOCATE(:q,t.registered_folder_name)>0 OR EXISTS(SELECT 1 FROM runtime_state original WHERE original.namespace='ORIGINAL_BATCH_REFERENCE' AND original.owner_id=t.id AND original.scope_key='SOURCE' AND (LOCATE(:q,original.payload_json->>'$.folder')>0 OR LOCATE(:q,original.payload_json->>'$.batchNo')>0))) OR LOCATE(:q,t.created_by)>0 OR ("+readable+" AND LOCATE(:q,t.source_oss_prefix)>0))";
-                args.addValue("q", Objects.requireNonNullElse(com.ruanzhu.doorhandle.contracts.agent.TaskNumbers.normalize(keyword), keyword.strip()));
+                String normalizedQ = Objects.requireNonNullElse(com.ruanzhu.doorhandle.contracts.agent.TaskNumbers.normalize(keyword), keyword.strip());
+                String legacyQ = legacySearchKeyword(keyword, normalizedQ);
+                where += " AND (LOCATE(:q,t.task_id)>0 OR LOCATE(UPPER(:q),t.upload_number)>0 OR LOCATE(UPPER(:q),t.detection_number)>0 OR LOCATE(UPPER(:q),t.verification_number)>0 OR LOCATE(UPPER(:qLegacy),t.verification_number)>0 OR EXISTS(SELECT 1 FROM runtime_state sn WHERE sn.namespace='BATCH_STAGE' AND sn.owner_id=t.id AND sn.scope_key IN (UPPER(:q),UPPER(:qLegacy))) OR (LOCATE(:q,t.image_folder_name)>0 OR LOCATE(:q,t.registered_folder_name)>0 OR EXISTS(SELECT 1 FROM runtime_state original WHERE original.namespace='ORIGINAL_BATCH_REFERENCE' AND original.owner_id=t.id AND original.scope_key='SOURCE' AND (LOCATE(:q,original.payload_json->>'$.folder')>0 OR LOCATE(:q,original.payload_json->>'$.batchNo')>0))) OR LOCATE(:q,t.created_by)>0 OR ("+readable+" AND LOCATE(:q,t.source_oss_prefix)>0))";
+                args.addValue("q", normalizedQ).addValue("qLegacy", legacyQ);
             }
         }
         if (phase != null && !phase.isBlank()) {
@@ -244,6 +249,7 @@ public class FolderTaskBoard {
         addUploadChains(result.items());
         populateUploadLifecycleStages(result.items());
         result.items().forEach(row -> {
+            normalizeVerificationNumber(row);
             row.put("taskNumber", row.get("uploadNumber"));
             if (row.get("uploadNumber") instanceof String upload)
                 row.put("collectionNumber", com.ruanzhu.doorhandle.contracts.agent.TaskNumbers.collectionForUpload(upload));
@@ -279,7 +285,8 @@ public class FolderTaskBoard {
             var run = latest.get(number);
             if (run != null) {
                 chain.add((String) run.get("detectionNumber"));
-                if (run.get("verificationNumber") instanceof String verification) chain.add(verification);
+                if (run.get("verificationNumber") instanceof String verification)
+                    chain.add(com.ruanzhu.doorhandle.contracts.agent.TaskNumbers.display(verification));
             }
             row.put("stageNumbers", chain);
         }
@@ -537,6 +544,7 @@ public class FolderTaskBoard {
         if (rows.isEmpty()) throw new BusinessException(404,"文件夹登记不存在或无权查看");
         populateUploaderLabels(rows);
         var row = rows.get(0);
+        normalizeVerificationNumber(row);
         Object archive = row.remove("reviewArchiveJson");
         if (archive != null) {
             try { row.put("reviewArchive",json.readTree(archive.toString())); }
@@ -573,27 +581,50 @@ public class FolderTaskBoard {
         row.put("uploadFolder",shortName((String) row.get("uploadFolder")));
         if (permittedRow(row)) {
             var numbers = java.util.stream.Stream.of("uploadNumber","detectionNumber","verificationNumber")
-                    .map(row::get).filter(Objects::nonNull).distinct().toList();
+                    .map(row::get).filter(String.class::isInstance).map(String.class::cast)
+                    .flatMap(value -> {
+                        var variants = com.ruanzhu.doorhandle.contracts.agent.TaskNumbers.lookupVariants(value);
+                        return variants.isEmpty() ? java.util.stream.Stream.of(value) : variants.stream();
+                    }).distinct().toList();
             if (!numbers.isEmpty()) {
                 var folders = db.queryForList("""
                         SELECT scope_key AS number, current_ref AS prefix,
                                JSON_LENGTH(payload_json,'$.images') AS imageCount
                         FROM runtime_state WHERE namespace='STAGE_ARCHIVE_FOLDER' AND scope_key IN (:numbers)
-                        ORDER BY FIELD(LEFT(scope_key,2),'SC','JC','JY')
+                        ORDER BY FIELD(LEFT(scope_key,2),'SC','JC','FJ','JY')
                         """, new MapSqlParameterSource("numbers",numbers));
-                row.put("stageFolders", folders);
                 for (var folder : folders) {
+                    if (folder.get("number") instanceof String num) {
+                        folder.put("number", com.ruanzhu.doorhandle.contracts.agent.TaskNumbers.display(num));
+                    }
                     String prefix = (String) folder.get("prefix");
-                    if (folder.get("number").equals(row.get("uploadNumber"))) {
+                    if (Objects.equals(folder.get("number"), row.get("uploadNumber"))) {
                         row.put("prefix",prefix+"images/");
                         row.put("metadataOssKey",prefix+"metadata.json");
-                    } else if (folder.get("number").equals(row.get("detectionNumber")) && row.get("detectionMetadataKey") != null) {
+                    } else if (Objects.equals(folder.get("number"), row.get("detectionNumber")) && row.get("detectionMetadataKey") != null) {
                         row.put("detectionMetadataKey",prefix+"metadata.json");
                     }
                 }
+                row.put("stageFolders", folders);
             }
         }
         return row;
+    }
+
+    private static void normalizeVerificationNumber(Map<String, Object> row) {
+        if (row.get("verificationNumber") instanceof String verification) {
+            row.put("verificationNumber", com.ruanzhu.doorhandle.contracts.agent.TaskNumbers.display(verification));
+        }
+    }
+
+    private static String legacySearchKeyword(String raw, String normalized) {
+        String legacy = com.ruanzhu.doorhandle.contracts.agent.TaskNumbers.legacyVerification(normalized);
+        if (legacy != null) return legacy;
+        String stripped = raw.strip();
+        String upper = stripped.toUpperCase(Locale.ROOT);
+        if (upper.startsWith("FJ-")) return "JY-" + stripped.substring(3);
+        if ("FJ".equals(upper)) return "JY";
+        return normalized;
     }
 
     private void addMyDetectionTasks(List<Map<String,Object>> uploads, long userId) {
@@ -640,7 +671,7 @@ public class FolderTaskBoard {
             throw bad("请选择 CDHC 下的上传图片目录");
         String[] segments=prefix.split("/");
         if (segments.length>=4 && UploadFolders.ROOT.equals(segments[0])
-                && Set.of("JC","JY").contains(segments[3])) throw bad("请选择 SC 原图目录");
+                && Set.of("JC","FJ","JY").contains(segments[3])) throw bad("请选择 SC 原图目录");
         for(String part:segments) {
             if(Set.of(".","..","result","results","folder-results",UploadFolders.DETECTION,UploadFolders.REVIEW,"质检图片").contains(part.toLowerCase(Locale.ROOT))) throw bad("请选择原图目录");
         }

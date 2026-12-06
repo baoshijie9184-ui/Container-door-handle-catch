@@ -188,6 +188,7 @@ import {useRoute,useRouter} from 'vue-router'
 import {ElMessage,ElMessageBox} from 'element-plus'
 import {captureAccountRequest} from '@/api/request'
 import {imageFolderLabel,recordFolderLabel} from '@/utils/imageFolderLabel'
+import {normalizedTaskNumber} from '@/utils/taskNumbers'
 import InspectionFlowNav from '@/components/InspectionFlowNav.vue'
 import FolderMetadataLink from '@/components/FolderMetadataLink.vue'
 import QualityAssigneePicker from '@/components/QualityAssigneePicker.vue'
@@ -309,10 +310,11 @@ function approvalActions(row) {
   return uploadApprovalActions(row, {supervisor:supervisor.value, ownUpload:uploadScope.value === 'mine' && row.creator === user.username})
 }
 function stageChain(row) {
-  if (row.stageNumbers?.length) return row.stageNumbers.join(' → ')
+  const format = n => normalizedTaskNumber(n) || n
+  if (row.stageNumbers?.length) return row.stageNumbers.map(format).join(' → ')
   const numbers = [row.collectionNumber || 'CJ' + row.uploadNumber.slice(2), row.uploadNumber]
   if (!uploadsOnly.value || row.canReadTask) numbers.push(row.detectionNumber, row.verificationNumber)
-  return numbers.filter(Boolean).join(' → ')
+  return numbers.filter(Boolean).map(format).join(' → ')
 }
 function rowActions(row) {
   return {

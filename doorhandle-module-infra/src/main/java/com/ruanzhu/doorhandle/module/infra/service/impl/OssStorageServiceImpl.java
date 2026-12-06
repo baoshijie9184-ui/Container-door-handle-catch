@@ -45,10 +45,10 @@ public class OssStorageServiceImpl implements OssStorageService {
         if (parts.length<5 || !"CDHC".equals(parts[0])
                 || !(("主管".equals(parts[1]) && parts[2].matches("SUP-[0-9]{3}"))
                 || ("员工".equals(parts[1]) && parts[2].matches("DET-[0-9]{3}")))
-                || !java.util.Set.of("SC","JC","JY").contains(parts[3])) return;
+                || !java.util.Set.of("SC","JC","FJ","JY").contains(parts[3])) return;
         String owner="CDHC/"+parts[1]+"/"+parts[2]+"/";
         ownerFolders.computeIfAbsent(owner,folder->{
-            for (String stage:java.util.List.of("SC","JC","JY")) {
+            for (String stage:java.util.List.of("SC","JC","FJ")) {
                 String key=folder+stage+"/";
                 ensureWritable(key);
                 var metadata=new ObjectMetadata();

@@ -2,6 +2,7 @@ package com.ruanzhu.doorhandle.module.detection.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ruanzhu.doorhandle.common.BusinessException;
+import com.ruanzhu.doorhandle.contracts.agent.TaskNumbers;
 import com.ruanzhu.doorhandle.contracts.security.BusinessUserDirectory;
 import com.ruanzhu.doorhandle.module.detection.entity.DetectionTask;
 import com.ruanzhu.doorhandle.module.detection.service.detection.UploadFolders;
@@ -28,7 +29,8 @@ public class ReviewImageArchive {
     public void archive(DetectionTask task) {
         var actor=users.authenticated();
         String employee=users.employeeNumber(actor.userId());
-        String prefix=UploadFolders.review(actor.supervisor(),employee,task.getVerificationNumber());
+        String verificationNumber=TaskNumbers.display(task.getVerificationNumber());
+        String prefix=UploadFolders.review(actor.supervisor(),employee,verificationNumber);
         try {
             storage.ensureOwnerFolders(prefix);
             if (task.getReviewAnnotationsJson()!=null) {
@@ -37,7 +39,7 @@ public class ReviewImageArchive {
             }
             var metadata=json.createObjectNode().put("schemaVersion",1).put("stage",UploadFolders.REVIEW)
                     .put("taskId",task.getTaskId()).put("dispatchId",task.getDispatchId())
-                    .put("uploadNumber",task.getUploadNumber()).put("detectionNumber",task.getDetectionNumber()).put("verificationNumber",task.getVerificationNumber())
+                    .put("uploadNumber",task.getUploadNumber()).put("detectionNumber",task.getDetectionNumber()).put("verificationNumber",verificationNumber)
                     .put("batchNo",task.getBatchNo()).put("workOrderNo",task.getWorkOrderNo())
                     .put("sourcePrefix",task.getSourceOssPrefix()).put("detectionMetadataKey",task.getResultJsonOssKey());
             metadata.putObject("operator").put("userId",actor.userId()).put("employeeNumber",employee)

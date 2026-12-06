@@ -470,7 +470,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         return CreateDetectionTaskResponse.builder()
                 .taskId(taskId)
                 .taskNumber(task.displayNumber())
-                .uploadNumber(task.getUploadNumber()).detectionNumber(task.getDetectionNumber()).verificationNumber(task.getVerificationNumber())
+                .uploadNumber(task.getUploadNumber()).detectionNumber(task.getDetectionNumber()).verificationNumber(TaskNumbers.display(task.getVerificationNumber()))
                 .version(Long.toString(resolvedVersion))
                 .workflowUuid(task.getWorkflowUuid())
                 .status(task.getStatus())
@@ -843,7 +843,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         return ResumeUploadResponse.builder()
                 .taskId(taskId)
                 .taskNumber(task.displayNumber())
-                .uploadNumber(task.getUploadNumber()).detectionNumber(task.getDetectionNumber()).verificationNumber(task.getVerificationNumber())
+                .uploadNumber(task.getUploadNumber()).detectionNumber(task.getDetectionNumber()).verificationNumber(TaskNumbers.display(task.getVerificationNumber()))
                 .version(task.getVersion() == null ? null : task.getVersion().toString())
                 .postPolicy(postPolicy)
                 .uploadUrls(uploadUrls)
@@ -967,7 +967,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
                 .historicalSelfReview(isHistoricalSelfReview(task))
                 .taskId(task.getTaskId())
                 .taskNumber(task.displayNumber())
-                .uploadNumber(task.getUploadNumber()).detectionNumber(task.getDetectionNumber()).verificationNumber(task.getVerificationNumber())
+                .uploadNumber(task.getUploadNumber()).detectionNumber(task.getDetectionNumber()).verificationNumber(TaskNumbers.display(task.getVerificationNumber()))
                 .status(task.getStatus())
                 .batchNo(task.getBatchNo())
                 .workOrderNo(task.getWorkOrderNo())
@@ -1040,7 +1040,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         report.put("reportType", "QUALITY_INSPECTION_REPORT");
         report.put("taskId", task.getTaskId());
         report.put("taskNumber",task.displayNumber());
-        report.put("uploadNumber",task.getUploadNumber());report.put("detectionNumber",task.getDetectionNumber());report.put("verificationNumber",task.getVerificationNumber());
+        report.put("uploadNumber",task.getUploadNumber());report.put("detectionNumber",task.getDetectionNumber());report.put("verificationNumber",TaskNumbers.display(task.getVerificationNumber()));
         report.put("workflowUuid", task.getWorkflowUuid());
         report.put("batchNo", task.getBatchNo());
         report.put("workOrderNo", task.getWorkOrderNo());
@@ -1069,7 +1069,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
                 .stageHistory(stageLedger==null?List.of():stageLedger.history(task))
                 .taskId(task.getTaskId())
                 .taskNumber(task.displayNumber())
-                .uploadNumber(task.getUploadNumber()).detectionNumber(task.getDetectionNumber()).verificationNumber(task.getVerificationNumber())
+                .uploadNumber(task.getUploadNumber()).detectionNumber(task.getDetectionNumber()).verificationNumber(TaskNumbers.display(task.getVerificationNumber()))
                 .version(task.getVersion() == null ? null : task.getVersion().toString())
                 .workflowUuid(task.getWorkflowUuid())
                 .batchNo(task.getBatchNo())
@@ -1154,11 +1154,16 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         // 关键字搜索：任务ID、文件夹名、批次号或工单号
         String taskNumber = TaskNumbers.normalize(keyword);
         if (taskNumber != null) {
+            String legacyVerification = TaskNumbers.legacyVerification(taskNumber);
             wrapper.and(w -> {
                 w.eq(DetectionTask::getUploadNumber, taskNumber)
                         .or().eq(DetectionTask::getDetectionNumber, taskNumber)
                         .or().eq(DetectionTask::getVerificationNumber, taskNumber)
                         .or().apply("id IN (SELECT owner_id FROM runtime_state WHERE namespace='BATCH_STAGE' AND scope_key={0})", taskNumber);
+                if (legacyVerification != null) {
+                    w.or().eq(DetectionTask::getVerificationNumber, legacyVerification)
+                            .or().apply("id IN (SELECT owner_id FROM runtime_state WHERE namespace='BATCH_STAGE' AND scope_key={0})", legacyVerification);
+                }
                 if (taskNumber.startsWith("SC-")) {
                     w.or().apply(BusinessDetectionTasks.formalTaskForBatchNumber("detection_task."), taskNumber);
                 }
@@ -2037,7 +2042,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
                         && selfReviews.contains(task.getDetectionNumber()))
                 .taskId(task.getTaskId())
                 .taskNumber(task.displayNumber())
-                .uploadNumber(task.getUploadNumber()).detectionNumber(task.getDetectionNumber()).verificationNumber(task.getVerificationNumber())
+                .uploadNumber(task.getUploadNumber()).detectionNumber(task.getDetectionNumber()).verificationNumber(TaskNumbers.display(task.getVerificationNumber()))
                 .taskType(task.getTaskType())
                 .version(task.getVersion() == null ? null : task.getVersion().toString())
                 .workflowUuid(task.getWorkflowUuid())
@@ -2142,7 +2147,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         DetectionTask task=getTaskForSystem(snapshot==null?taskId:snapshot.getTaskId());
         accessPolicy.assertCanAccess(task, SecurityContextHolder.getContext().getAuthentication());
         // Old references are tied to their original result, never silently relabel the latest run.
-        if(snapshot!=null && !Objects.equals(number,task.getUploadNumber()) && !Objects.equals(number,task.getDetectionNumber()) && !Objects.equals(number,task.getVerificationNumber()))return snapshot;
+        if(snapshot!=null && !TaskNumbers.sameReference(number,task.getUploadNumber()) && !TaskNumbers.sameReference(number,task.getDetectionNumber()) && !TaskNumbers.sameReference(number,task.getVerificationNumber()))return snapshot;
         return task;
     }
     /** Serialize business decisions against the same current, authorized task row. */

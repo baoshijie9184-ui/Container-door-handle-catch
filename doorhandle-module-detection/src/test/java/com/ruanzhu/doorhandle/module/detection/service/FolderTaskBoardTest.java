@@ -205,4 +205,43 @@ class FolderTaskBoardTest {
         assertEquals(true, items.get(0).get("usable"));
         assertNull(items.get(0).get("verifierName"));
     }
+
+    @Test void legacyVerificationNumbersDisplayAsFjAndSearchMatchesBoth() {
+        var db = mock(NamedParameterJdbcTemplate.class);
+        var users = mock(BusinessUserDirectory.class);
+        var access = mock(DetectionTaskAccessPolicy.class);
+        var staff = mock(EmployeeAccountNumbers.class);
+        var personnel = mock(EmployeeNumberDirectory.class);
+        when(access.currentSqlScope("t.")).thenReturn(new DetectionTaskAccessPolicy.SqlScope("1=1", Map.of()));
+        when(access.qualityAssigneeSql("t.", ":actor", ":username")).thenReturn("t.assignee_user_id=:actor");
+        when(users.authenticated()).thenReturn(new BusinessUserDirectory.Identity(1L, "SUP-001", true));
+        when(db.queryForObject(anyString(), any(SqlParameterSource.class), eq(Long.class))).thenReturn(1L);
+
+        var row = new HashMap<String, Object>();
+        row.put("taskId", "task_343");
+        row.put("taskNumber", "JC-343");
+        row.put("uploadNumber", "SC-343");
+        row.put("detectionNumber", "JC-343");
+        row.put("verificationNumber", "JY-343");
+        row.put("flow", "CONFIRMED");
+        when(db.queryForList(anyString(), any(SqlParameterSource.class))).thenReturn(List.of(row));
+        when(staff.resolve(anySet(), anySet())).thenReturn(List.of());
+        when(personnel.findByNumbers(anySet())).thenReturn(List.of());
+
+        var board = new FolderTaskBoard(db, mock(OssPreviewStorage.class), mock(DetectionTaskServiceImpl.class),
+                access, users, staff, personnel, mock(AgentUserDirectory.class), mock(OssStorageService.class),
+                mock(DetectionUploadMetadataStore.class), mock(DetectionWorkUnitAudit.class),
+                mock(DetectionUploadApproval.class), new ObjectMapper());
+
+        var items = board.list(null, "FJ-343", null, false, false, null, "verification", null, 1, 20).items();
+        assertEquals(1, items.size());
+        assertEquals("FJ-343", items.get(0).get("verificationNumber"));
+        assertEquals("FJ-343", items.get(0).get("taskNumber"));
+        assertEquals("FJ-343", items.get(0).get("folder"));
+
+        var params = ArgumentCaptor.forClass(SqlParameterSource.class);
+        verify(db).queryForObject(anyString(), params.capture(), eq(Long.class));
+        assertEquals("FJ-343", params.getValue().getValue("q"));
+        assertEquals("JY-343", params.getValue().getValue("qLegacy"));
+    }
 }

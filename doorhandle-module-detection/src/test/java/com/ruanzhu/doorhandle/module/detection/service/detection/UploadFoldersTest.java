@@ -14,7 +14,7 @@ class UploadFoldersTest {
         assertEquals("SUP-002",UploadFolders.uploadEmployee(folder));
         assertEquals("CDHC/主管/SUP-002/SC/SC-296/metadata.json",UploadFolders.metadataKey(folder));
         assertEquals("CDHC/员工/DET-001/JC/JC-312/",UploadFolders.detection(false,"DET-001","JC-312"));
-        assertEquals("CDHC/主管/SUP-002/JY/JY-161/",UploadFolders.review(true,"SUP-002","JY-161"));
+        assertEquals("CDHC/主管/SUP-002/FJ/FJ-161/",UploadFolders.review(true,"SUP-002","FJ-161"));
         assertEquals("CDHC/员工/DET-001/JC/JC-161/",UploadFolders.detection(false,"DET-001","JC-161"));
         assertEquals("detection/old/Original/metadata.json",UploadFolders.metadataKey("detection/old/Original/images/"));
     }
@@ -22,6 +22,6 @@ class UploadFoldersTest {
         assertThrows(BusinessException.class,()->UploadFolders.batch(false,"../DET-001","SC-123"));
         assertThrows(BusinessException.class,()->UploadFolders.batch(false,"SUP-001","SC-123"));
         assertThrows(BusinessException.class,()->UploadFolders.batch(false,"DET-001","JC-123"));
-        assertThrows(BusinessException.class,()->UploadFolders.metadataKey("CDHC/主管/SUP-002/JY/JY-001/images/"));
+        assertThrows(BusinessException.class,()->UploadFolders.metadataKey("CDHC/主管/SUP-002/FJ/FJ-001/images/"));
     }
 }

@@ -1,8 +1,9 @@
 export function normalizedTaskNumber(value) {
   if (typeof value !== 'string') return ''
-  const match = /^(SC|JC|JY)(?:-R([1-9][0-9]{0,5}))?-([0-9]{1,19})$/i.exec(value.trim())
+  const match = /^(SC|JC|FJ|JY)(?:-R([1-9][0-9]{0,5}))?-([0-9]{1,19})$/i.exec(value.trim())
   if (!match) return ''
-  const stage = match[1].toUpperCase(), round = match[2]
+  const rawStage = match[1].toUpperCase(), round = match[2]
+  const stage = rawStage === 'JY' ? 'FJ' : rawStage
   if (round && (stage === 'SC' || round === '1')) return ''
   const id = BigInt(match[3])
   if (id <= 0n || id > 9223372036854775807n) return ''
