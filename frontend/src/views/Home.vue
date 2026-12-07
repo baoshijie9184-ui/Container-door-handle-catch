@@ -1149,11 +1149,12 @@ useResourceChanges({refresh:()=>refreshAll()})
 button.focus-action { border:0;cursor:pointer;text-align:left;font:inherit }
 .application-list { list-style:none;padding:0 6px 32px 0;margin:0;max-height:330px;overflow-y:auto;scroll-padding-bottom:32px;-webkit-mask-image:linear-gradient(to bottom,#000 0,#000 calc(100% - 40px),transparent 100%);mask-image:linear-gradient(to bottom,#000 0,#000 calc(100% - 40px),transparent 100%) }
 .application-list li:last-child { border-bottom:0 }
-.application-list li { display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 12px;padding:10px 0;border-bottom:1px solid var(--app-border) }
+.application-list li { display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px 16px;padding:10px 0;border-bottom:1px solid var(--app-border) }
 .application-list li>div { min-width:0;overflow-wrap:anywhere;font-size:17.5px }.application-list small { display:block;margin-top:3px;font-size:16px;color:var(--app-text-secondary) }
-.application-list li a { display:inline-flex;align-items:center;min-height:36px;font-size:16.5px;color:var(--app-primary);font-weight:600;flex-shrink:0 }
+.application-list li a { display:inline-flex;align-items:center;min-height:36px;font-size:16.5px;color:var(--app-primary);font-weight:600;flex-shrink:0;white-space:nowrap }
 .application-row-actions { display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px; }
-.application-row-actions :deep(.el-button) { min-height:36px; }
+.application-list li > .application-row-actions { flex-wrap:nowrap;justify-content:flex-end;white-space:nowrap; }
+.application-row-actions :deep(.el-button) { min-height:36px;margin-left:0; }
 .application-notice { margin:0 0 8px;font-size:16.5px;color:var(--app-text-secondary); }
 .work-entry { min-width:0;display:grid;align-content:center;background:var(--app-surface,#fff);border:1px solid var(--app-border);border-radius:var(--app-radius-lg) }
 .work-entry :deep(.inspection-flow) { border:0;padding:12px 16px 8px }.work-entry :deep(.flow-steps a){padding:9px 11px;gap:8px}
