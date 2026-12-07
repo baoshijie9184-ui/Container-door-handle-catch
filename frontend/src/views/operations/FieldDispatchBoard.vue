@@ -256,7 +256,7 @@
                     :disabled="Boolean(rowBusyId)"
                     @click="promptStatusTransition(row, 'COMPLETED')"
                   >
-                    标记完成
+                    {{ isCollection ? '确认归还完成' : '标记完成' }}
                   </el-button>
                   <el-button
                     link
@@ -274,7 +274,7 @@
                     :disabled="Boolean(rowBusyId)"
                     @click="promptStatusTransition(row, 'COMPLETED')"
                   >
-                    标记完成
+                    {{ isCollection ? '确认归还完成' : '标记完成' }}
                   </el-button>
                   <el-button
                     link
@@ -904,16 +904,19 @@ async function transitionStatus(row, targetStatus, note = '') {
 
 async function promptStatusTransition(row, targetStatus) {
   const isComplete = targetStatus === 'COMPLETED'
+  const collectionComplete = isComplete && isCollection.value
   try {
     const { value } = await ElMessageBox.prompt(
-      isComplete
-        ? `确认将任务「${row.title}」标记为已完成？可填写完成结果说明（选填）：`
-        : `确认取消任务「${row.title}」？取消后不可恢复，可填写取消原因（选填）：`,
-      isComplete ? '标记任务完成' : '取消派发任务',
+      collectionComplete
+        ? `主管确认已收回设备「${row.deviceCode || '采集设备'}」并完成采集派单 ${row.dispatchId}？确认后设备使用记录将同步标记为「已归还」，随后可上传本批原图（可填写归还备注）：`
+        : isComplete
+          ? `确认将任务「${row.title}」标记为已完成？可填写完成结果说明（选填）：`
+          : `确认取消任务「${row.title}」？取消后不可恢复${isCollection.value ? '，关联设备使用记录也将同步归还释放' : ''}，可填写取消原因（选填）：`,
+      collectionComplete ? '主管确认归还并完成采集' : isComplete ? '标记任务完成' : '取消派发任务',
       {
-        confirmButtonText: isComplete ? '确认完成' : '确认取消任务',
+        confirmButtonText: collectionComplete ? '确认归还完成' : isComplete ? '确认完成' : '确认取消任务',
         cancelButtonText: '返回',
-        inputPlaceholder: isComplete ? '例如：已完成现场采集 / 故障已修复并测试正常' : '例如：产线计划调整，改派其他班次',
+        inputPlaceholder: collectionComplete ? '例如：设备完好已归还，原图硬盘已交接' : isComplete ? '例如：已完成现场采集 / 故障已修复并测试正常' : '例如：产线计划调整，改派其他班次',
         inputValidator: val => (!val || val.trim().length <= 300 ? true : '备注不超过 300 个字符'),
         type: isComplete ? 'success' : 'warning'
       }

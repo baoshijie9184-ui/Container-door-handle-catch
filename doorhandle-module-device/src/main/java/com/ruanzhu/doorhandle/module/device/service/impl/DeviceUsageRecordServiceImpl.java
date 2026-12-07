@@ -39,6 +39,9 @@ public class DeviceUsageRecordServiceImpl extends ServiceImpl<DeviceUsageRecordM
     
     @Autowired
     private EmployeeMapper employeeMapper;
+
+    @Autowired(required = false)
+    private com.ruanzhu.doorhandle.module.device.service.CollectionUsageLinkService collectionUsageLinkService;
     
     private static final DateTimeFormatter DATE_TIME_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
@@ -97,6 +100,9 @@ public class DeviceUsageRecordServiceImpl extends ServiceImpl<DeviceUsageRecordM
         
         // 使用手动SQL查询替代MybatisPlus的Page查询
         List<DeviceUsageRecord> records = deviceUsageRecordMapper.selectRecordsByConditions(params);
+        if (collectionUsageLinkService != null) {
+            collectionUsageLinkService.enrichUsageRecords(records);
+        }
         int total = deviceUsageRecordMapper.countRecordsByConditions(params);
         
         log.info("查询到{}条设备使用记录", records.size());
@@ -115,7 +121,11 @@ public class DeviceUsageRecordServiceImpl extends ServiceImpl<DeviceUsageRecordM
     @Override
     public List<DeviceUsageRecord> getDeviceUsageRecordsByDeviceId(Long deviceId) {
         log.info("查询设备ID={}的使用记录", deviceId);
-        return deviceUsageRecordMapper.findByDeviceId(deviceId);
+        List<DeviceUsageRecord> records = deviceUsageRecordMapper.findByDeviceId(deviceId);
+        if (collectionUsageLinkService != null) {
+            collectionUsageLinkService.enrichUsageRecords(records);
+        }
+        return records;
     }
 
     @Override
@@ -142,6 +152,9 @@ public class DeviceUsageRecordServiceImpl extends ServiceImpl<DeviceUsageRecordM
             device.setStatus("MAINTENANCE".equals(assignee.getEmployeeType()) ? "MAINTENANCE" : "IN_USE");
             device.setEmployeeId(deviceUsageRecord.getEmployeeId());
             if (deviceMapper.updateById(device) != 1) throw new BusinessException(409, "设备已变化，请刷新后重试");
+            if (collectionUsageLinkService != null && "COLLECTION".equals(assignee.getEmployeeType())) {
+                collectionUsageLinkService.openCollectionForUsage(deviceUsageRecord, device, assignee);
+            }
         }
     }
 
@@ -160,7 +173,8 @@ public class DeviceUsageRecordServiceImpl extends ServiceImpl<DeviceUsageRecordM
         validateChangedReferences(deviceUsageRecord, existingRecord);
         
         // 如果状态从"IN_USE"变为"RETURNED"，则设置归还时间
-        if ("IN_USE".equals(existingRecord.getStatus()) && "RETURNED".equals(deviceUsageRecord.getStatus())) {
+        boolean returning = "IN_USE".equals(existingRecord.getStatus()) && "RETURNED".equals(deviceUsageRecord.getStatus());
+        if (returning) {
             if (deviceUsageRecord.getEndTime() == null) {
                 deviceUsageRecord.setEndTime(LocalDateTime.now());
             }
@@ -171,6 +185,9 @@ public class DeviceUsageRecordServiceImpl extends ServiceImpl<DeviceUsageRecordM
         
         // 更新记录
         deviceUsageRecordMapper.updateById(deviceUsageRecord);
+        if (returning && collectionUsageLinkService != null) {
+            collectionUsageLinkService.completeCollectionForUsage(existingRecord.getId(), deviceUsageRecord.getRemarks());
+        }
     }
 
     @Override
@@ -279,8 +296,13 @@ public class DeviceUsageRecordServiceImpl extends ServiceImpl<DeviceUsageRecordM
         
         boolean updated = updateById(record);
         
-        // 更新设备状态
-        if (updated) releaseCurrentAssignment(assigned);
+        // 更新设备状态并完结对应的 CJ 采集编号
+        if (updated) {
+            releaseCurrentAssignment(assigned);
+            if (collectionUsageLinkService != null) {
+                collectionUsageLinkService.completeCollectionForUsage(record.getId(), remarks);
+            }
+        }
         
         return updated;
     }
@@ -318,12 +340,15 @@ public class DeviceUsageRecordServiceImpl extends ServiceImpl<DeviceUsageRecordM
         
         boolean saved = save(record);
         
-        // 更新设备状态
+        // 更新设备状态并生成对应的 CJ 采集编号
         if (saved) {
             device.setStatus("MAINTENANCE".equals(employee.getEmployeeType()) ? "MAINTENANCE" : "IN_USE");
             device.setEmployeeId(employeeId);
             if (deviceMapper.updateById(device) != 1) {
                 throw new BusinessException(409, "设备已被其他主管修改，请刷新后重试");
+            }
+            if (collectionUsageLinkService != null && "COLLECTION".equals(employee.getEmployeeType())) {
+                collectionUsageLinkService.openCollectionForUsage(record, device, employee);
             }
         }
         
@@ -428,6 +453,9 @@ public class DeviceUsageRecordServiceImpl extends ServiceImpl<DeviceUsageRecordM
             throw new BusinessException(409, "设备领用记录已变化，请刷新后重试");
         }
         releaseCurrentAssignment(device);
+        if (collectionUsageLinkService != null) {
+            collectionUsageLinkService.completeCollectionForUsage(record.getId(), remarks);
+        }
         return true;
     }
 } 

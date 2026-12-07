@@ -22,6 +22,9 @@ public class DeviceUsageRecordController {
     
     @Autowired
     private DeviceUsageRecordService deviceUsageRecordService;
+
+    @Autowired(required = false)
+    private com.ruanzhu.doorhandle.module.device.service.CollectionUsageLinkService collectionUsageLinkService;
     
     /**
      * 分页查询设备使用记录
@@ -72,7 +75,34 @@ public class DeviceUsageRecordController {
     public Result createDeviceUsageRecord(@RequestBody DeviceUsageRecord deviceUsageRecord) {
         log.info("创建设备使用记录: {}", deviceUsageRecord);
         deviceUsageRecordService.createDeviceUsageRecord(deviceUsageRecord);
-        return Result.success();
+        return Result.success(deviceUsageRecord);
+    }
+
+    /**
+     * 主管确认归还采集设备（同步完结对应 CJ 编号，使其进入待上传列表）
+     */
+    @PostMapping("/{id}/return")
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('SUPERVISOR')")
+    public Result<Map<String, Object>> returnDeviceUsageRecord(
+            @PathVariable Long id,
+            @RequestBody(required = false) Map<String, Object> body) {
+        String remarks = body != null && body.get("remarks") != null ? String.valueOf(body.get("remarks")) : null;
+        boolean returned = deviceUsageRecordService.returnDevice(id, remarks);
+        if (!returned) {
+            return Result.error(404, "设备使用记录不存在");
+        }
+        DeviceUsageRecord updated = deviceUsageRecordService.getById(id);
+        if (updated != null && collectionUsageLinkService != null) {
+            collectionUsageLinkService.enrichUsageRecords(List.of(updated));
+        }
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("id", id);
+        payload.put("status", updated != null ? updated.getStatus() : "RETURNED");
+        payload.put("collectionNumber", updated != null ? updated.getCollectionNumber() : null);
+        payload.put("collectionStatus", updated != null ? updated.getCollectionStatus() : null);
+        payload.put("deviceCode", updated != null ? updated.getDeviceCode() : null);
+        payload.put("employeeNumber", updated != null ? updated.getEmployeeNumber() : null);
+        return Result.success(payload);
     }
     
     /**

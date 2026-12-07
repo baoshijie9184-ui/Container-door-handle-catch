@@ -58,7 +58,7 @@ class ManagementAuthorizationTest {
                 checked++;
             }
         }
-        assertEquals(13, checked);
+        assertEquals(14, checked);
         verifyNoInteractions(context.getBean(DeviceService.class), context.getBean(EmployeeService.class),
                 context.getBean(DeviceUsageRecordService.class), context.getBean(DeviceMapper.class));
     }

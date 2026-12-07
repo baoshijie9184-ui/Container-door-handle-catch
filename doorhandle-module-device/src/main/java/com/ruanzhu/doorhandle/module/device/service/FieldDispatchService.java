@@ -56,6 +56,12 @@ public class FieldDispatchService {
     private final BusinessUserDirectory businessUsers;
     private final ObjectProvider<OperationsAuditApi> operationsAudit;
     private final ObjectMapper objectMapper;
+    private CollectionUsageLinkService collectionUsageLinks;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setCollectionUsageLinks(CollectionUsageLinkService collectionUsageLinks) {
+        this.collectionUsageLinks = collectionUsageLinks;
+    }
 
     public FieldDispatchService(JdbcTemplate jdbc,
                                 EmployeeMapper employeeMapper,
@@ -325,6 +331,10 @@ public class FieldDispatchService {
                 ? TaskNumbers.collectionForUpload(numbers.next("SC"))
                 : "MNT-" + ID_DATE.format(Instant.now()) + "-"
                         + UUID.randomUUID().toString().replace("-", "").substring(0, 6).toUpperCase(Locale.ROOT);
+        Long usageRecordId = null;
+        if ("COLLECTION".equals(taskType) && collectionUsageLinks != null) {
+            usageRecordId = collectionUsageLinks.openUsageForCollectionDispatch(dispatchId, device, employee, remarks);
+        }
         String nowIso = Instant.now().toString();
         String requestId = "field-dispatch-" + UUID.randomUUID();
 
@@ -336,6 +346,7 @@ public class FieldDispatchService {
         payload.put("priority", priority);
         payload.put("dueDate", dueDate);
         if (city != null) payload.put("city", city);
+        if (usageRecordId != null) payload.put("usageRecordId", usageRecordId);
         payload.put("portLocation", portLocation.isEmpty() ? (device.getStationCode() == null ? "" : device.getStationCode()) : portLocation);
         payload.put("targetCount", targetCount);
         payload.put("faultSummary", faultSummary);
@@ -431,6 +442,16 @@ public class FieldDispatchService {
                 "UPDATE runtime_state SET state_code = ?, revision = ?, payload_json = ?, updated_at = UTC_TIMESTAMP(6) "
                         + "WHERE namespace = ? AND owner_id = ? AND scope_key = ?",
                 targetStatus, nextRevision, toJson(payload), NAMESPACE, ownerId, trimmedId);
+
+        if ("COLLECTION".equals(String.valueOf(payload.get("taskType")))
+                && ("COMPLETED".equals(targetStatus) || "CANCELLED".equals(targetStatus))
+                && collectionUsageLinks != null) {
+            Long usageId = payload.get("usageRecordId") instanceof Number num ? num.longValue() : null;
+            Long devId = payload.get("deviceId") instanceof Number num ? num.longValue() : null;
+            String returnNote = !note.isEmpty() ? note
+                    : ("COMPLETED".equals(targetStatus) ? ("采集派单 " + trimmedId + " 主管确认归还完成") : ("采集派单 " + trimmedId + " 已取消归还"));
+            collectionUsageLinks.returnUsageForCollectionDispatch(usageId, devId, returnNote);
+        }
 
         if ("MAINTENANCE".equals(String.valueOf(payload.get("taskType")))
                 && "COMPLETED".equals(targetStatus)

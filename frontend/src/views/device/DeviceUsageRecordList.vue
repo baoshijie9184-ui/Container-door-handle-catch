@@ -8,7 +8,7 @@
       </template>
     </PageHero>
     <el-alert v-if="routeError" :title="routeError" type="error" show-icon :closable="false" />
-    <div v-if="creationReceipt" class="usage-receipt" role="status"><StatusBadge domain="apiReceipt" :code="creationReceipt.state" /><p>{{ creationReceipt.message }}</p><router-link v-if="creationReceipt.deviceId" :to="{name:'deviceDetail',params:{id:creationReceipt.deviceId}}">核对设备资料<AppIcon name="ArrowRight" :size="14" /></router-link></div>
+    <div v-if="creationReceipt" class="usage-receipt" role="status"><StatusBadge domain="apiReceipt" :code="creationReceipt.state" /><p>{{ creationReceipt.message }}</p><router-link v-if="creationReceipt.uploadTarget" :to="creationReceipt.uploadTarget">去上传原图（{{ creationReceipt.uploadTarget.query.cj }}）<AppIcon name="ArrowRight" :size="14" /></router-link><router-link v-if="creationReceipt.deviceId" :to="{name:'deviceDetail',params:{id:creationReceipt.deviceId}}">核对设备资料<AppIcon name="ArrowRight" :size="14" /></router-link></div>
 
     <section class="toolbar-panel app-panel">
       <form class="usage-filter-grid" @submit.prevent="searchRecords">
@@ -48,16 +48,44 @@
         <template #empty>
           <CollectionEmptyState :loading="loading" :error="listError" :filtered="!!hasFilters" empty-title="暂无设备使用记录" :empty-description="deviceIdFromRoute ? '当前设备与已查询条件下未找到使用记录。' : '设备使用登记后，可在这里查看使用人与归还情况。'" @retry="retryRecords" @reset="resetFilters" />
         </template>
-        <el-table-column label="设备资料" min-width="185"><template #default="{row}"><div class="usage-cell"><strong>{{ usageDeviceLabel(row) }}</strong><small>{{ getDeviceTypeName(row.deviceType)||'类型未记录' }} · {{ row.modelName||'型号未记录' }}</small></div></template></el-table-column>
-        <el-table-column label="使用人" min-width="140"><template #default="{row}"><div class="usage-cell"><strong>{{ row.employeeName||'姓名未记录' }}</strong><small>{{ row.employeeNumber||'员工编号未记录' }}</small></div></template></el-table-column>
-        <el-table-column v-if="userStore.capabilities?.changeHistory" label="最近修改" min-width="205"><template #default="{row}"><ResourceMutationSummary :latest="usageChanges[String(row.id)]" :revision="row.version" resource-type="DEVICE_USAGE" :resource-id="row.id" domain="DEVICE_USAGE" /></template></el-table-column>
-        <el-table-column label="使用时间" min-width="235"><template #default="{row}"><div class="usage-cell"><strong>开始 {{ formatDateTime(row.startTime) }}</strong><small>结束 {{ row.endTime ? formatDateTime(row.endTime) : ['IN_USE','使用中'].includes(row.status) ? '使用中，尚无结束时间' : '未记录' }}</small></div></template></el-table-column>
-        <el-table-column label="使用状态" width="110">
+        <el-table-column label="采集编号" min-width="148">
+          <template #default="{ row }">
+            <div v-if="row.collectionNumber" class="usage-cell">
+              <span class="usage-cj-pill">{{ row.collectionNumber }}</span>
+              <small>{{ row.uploadNumber ? `已上传 ${row.uploadNumber}` : isOpenStatus(row.status) ? '采集中' : '已归还 · 待上传' }}</small>
+            </div>
+            <span v-else class="usage-empty-cj">—</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="设备资料" min-width="180"><template #default="{row}"><div class="usage-cell"><strong>{{ usageDeviceLabel(row) }}</strong><small>{{ getDeviceTypeName(row.deviceType)||'类型未记录' }} · {{ row.modelName||'型号未记录' }}</small></div></template></el-table-column>
+        <el-table-column label="使用人" min-width="136"><template #default="{row}"><div class="usage-cell"><strong>{{ row.employeeName||'姓名未记录' }}</strong><small>{{ row.employeeNumber||'员工编号未记录' }}</small></div></template></el-table-column>
+        <el-table-column v-if="userStore.capabilities?.changeHistory" label="最近修改" min-width="195"><template #default="{row}"><ResourceMutationSummary :latest="usageChanges[String(row.id)]" :revision="row.version" resource-type="DEVICE_USAGE" :resource-id="row.id" domain="DEVICE_USAGE" /></template></el-table-column>
+        <el-table-column label="使用时间" min-width="225"><template #default="{row}"><div class="usage-cell"><strong>开始 {{ formatDateTime(row.startTime) }}</strong><small>结束 {{ row.endTime ? formatDateTime(row.endTime) : isOpenStatus(row.status) ? '使用中，尚无结束时间' : '未记录' }}</small></div></template></el-table-column>
+        <el-table-column label="使用状态" width="104">
           <template #default="{ row }">
             <StatusBadge domain="usage" :code="row.status" :label="getStatusLabel(row.status)" />
           </template>
         </el-table-column>
-        <el-table-column label="详情" width="88"><template #default="{row}"><el-button text type="primary" :aria-label="'查看使用记录 '+row.id" @click="openDetails(row)"><AppIcon name="Search" :size="14" />查看</el-button></template></el-table-column>
+        <el-table-column label="操作" width="188" fixed="right">
+          <template #default="{ row }">
+            <div class="usage-row-actions">
+              <el-button
+                v-if="isSupervisor && isOpenStatus(row.status)"
+                text
+                type="success"
+                :loading="returningId === resourceId(row.id)"
+                :disabled="!!returningId && returningId !== resourceId(row.id)"
+                @click="confirmReturn(row)"
+              >确认归还</el-button>
+              <router-link
+                v-else-if="row.collectionNumber && !row.uploadNumber && !isOpenStatus(row.status)"
+                class="usage-upload-link"
+                :to="uploadLocationForRow(row)"
+              >去上传</router-link>
+              <el-button text type="primary" :aria-label="'查看使用记录 '+row.id" @click="openDetails(row)"><AppIcon name="Search" :size="14" />查看</el-button>
+            </div>
+          </template>
+        </el-table-column>
       </el-table>
 
       <div v-if="total!==null" class="page-footer">
@@ -119,7 +147,22 @@
        <dl class="usage-detail-facts"><template v-for="field in detailFacts" :key="field.label"><dt>{{ field.label }}</dt><dd>{{ field.value }}</dd></template></dl>
        <ResourceChangeHistory v-if="userStore.capabilities?.changeHistory" resource-type="DEVICE_USAGE" :resource-id="selectedRecord.id" domain="DEVICE_USAGE" compact />
       </template>
-      <template #footer><el-button v-if="resourceId(selectedRecord?.deviceId)" @click="router.push({name:'deviceDetail',params:{id:resourceId(selectedRecord.deviceId)}})"><AppIcon name="Monitor" :size="15" />当前设备资料</el-button><el-button v-if="resourceId(selectedRecord?.employeeId)" @click="router.push({name:'employeeDetail',params:{id:resourceId(selectedRecord.employeeId)}})"><AppIcon name="User" :size="15" />当前人员资料</el-button><el-button @click="detailVisible=false">关闭详情</el-button></template>
+      <template #footer>
+        <el-button
+          v-if="isSupervisor && selectedRecord && isOpenStatus(selectedRecord.status)"
+          type="success"
+          :loading="returningId === resourceId(selectedRecord.id)"
+          @click="confirmReturn(selectedRecord)"
+        >主管确认归还</el-button>
+        <el-button
+          v-else-if="selectedRecord?.collectionNumber && !selectedRecord?.uploadNumber && !isOpenStatus(selectedRecord.status)"
+          type="primary"
+          @click="router.push(uploadLocationForRow(selectedRecord))"
+        >去上传原图（{{ selectedRecord.collectionNumber }}）</el-button>
+        <el-button v-if="resourceId(selectedRecord?.deviceId)" @click="router.push({name:'deviceDetail',params:{id:resourceId(selectedRecord.deviceId)}})"><AppIcon name="Monitor" :size="15" />当前设备资料</el-button>
+        <el-button v-if="resourceId(selectedRecord?.employeeId)" @click="router.push({name:'employeeDetail',params:{id:resourceId(selectedRecord.employeeId)}})"><AppIcon name="User" :size="15" />当前人员资料</el-button>
+        <el-button @click="detailVisible=false">关闭详情</el-button>
+      </template>
     </el-dialog>
   </div>
 </template>
@@ -127,6 +170,7 @@
 <script setup>
 import { ref, reactive, computed, onBeforeUnmount, nextTick, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { captureAccountRequest } from '../../api/request'
 const request=captureAccountRequest()
 import { resourceVersion, mutationHeaders } from '../../utils/mutationVersion'
@@ -175,6 +219,47 @@ function resourceList(value){
 const denied=error=>[401,403].includes(error.response?.status || error.httpStatus)
 const getDeviceTypeName=type=>({IMAGE_CAPTURE:'图片采集设备'})[type] || type || '类型未记录'
 const getStatusLabel=status=>({IN_USE:'使用中','使用中':'使用中',RETURNED:'已归还','已归还':'已归还'})[status] || status || '状态未记录'
+const isOpenStatus=status=>['IN_USE','使用中'].includes(status)
+const uploadLocationForRow=row=>({name:'upload',query:{cj:row.collectionNumber,collector:row.employeeNumber,device:row.deviceCode}})
+const returningId=ref('')
+async function confirmReturn(row){
+  const id=resourceId(row?.id)
+  if(!id || !isSupervisor.value || returningId.value)return
+  const cjLabel=row.collectionNumber ? `，并完结采集编号 ${row.collectionNumber}（归还后可立即上传本批原图）` : ''
+  try{
+    const { value }=await ElMessageBox.prompt(
+      `主管确认已收回设备「${usageDeviceLabel(row)}」（使用人：${row.employeeName || '未记录'}）${cjLabel}？可填写归还备注（选填）：`,
+      '主管确认归还设备',
+      {
+        confirmButtonText:'确认归还',
+        cancelButtonText:'取消',
+        inputPlaceholder:'例如：设备完好已入库，原图硬盘已交接',
+        type:'success'
+      }
+    )
+    returningId.value=id
+    const response=await request.post(`/api/device-usage-records/${id}/return`,{remarks:(value || '').trim()},{headers:mutationHeaders(resourceVersion(row),createUiRequestId())})
+    if(response.data?.code!==200)throw new Error(response.data?.message || '归还确认未成功')
+    const data=response.data.data || {}
+    const cj=data.collectionNumber || row.collectionNumber || ''
+    detailVisible.value=false
+    creationReceipt.value={
+      state:'SUCCEEDED',
+      deviceId:resourceId(row.deviceId),
+      uploadTarget:cj ? {name:'upload',query:{cj,collector:data.employeeNumber || row.employeeNumber,device:data.deviceCode || row.deviceCode}} : null,
+      message:cj
+        ? `设备 ${usageDeviceLabel(row)} 已由主管确认归还，对应采集编号 ${cj} 已完结，可直接上传本批原图。`
+        : `设备 ${usageDeviceLabel(row)} 已由主管确认归还。`
+    }
+    ElMessage.success(cj ? `已确认归还并完结 ${cj}` : '设备已确认归还')
+    await refreshRecords()
+  }catch(error){
+    if(error==='cancel' || error==='close')return
+    ElMessage.error(error?.response?.data?.message || error?.message || '确认归还失败，请刷新重试')
+  }finally{
+    returningId.value=''
+  }
+}
 const formatDateTime=value=>value?beijingDateTime(value) || '时间格式未知':'未记录'
 function filterSnapshot(){
   return {deviceId:deviceIdFromRoute.value,deviceCode:filters.deviceCode.trim(),employeeName:filters.employeeName.trim(),employeeNumber:filters.employeeNumber.trim(),status:filters.status || '',startTimeRange:Array.isArray(filters.startTimeRange)?[...filters.startTimeRange]:[]}
@@ -229,7 +314,7 @@ const backToDeviceList=()=>router.push({name:'devices'})
 function openDetails(row){if(!records.value.some(item=>resourceId(item.id)===resourceId(row?.id)))return;selectedRecord.value=Object.freeze({...row});detailVisible.value=true}
 const detailFacts=computed(()=>{
   const row=selectedRecord.value || {}
-  const facts=[['设备 ID',row.deviceId],['设备类型',getDeviceTypeName(row.deviceType)],['设备型号',row.modelName],['设备序列号',row.serialNumber],
+  const facts=[['采集编号（CJ）',row.collectionNumber || '非采集领用 / 未绑定'],['上传编号（SC）',row.uploadNumber || (row.collectionNumber ? '尚未上传' : '—')],['设备 ID',row.deviceId],['设备类型',getDeviceTypeName(row.deviceType)],['设备型号',row.modelName],['设备序列号',row.serialNumber],
     ['员工姓名',row.employeeName],['员工编号',row.employeeNumber],['员工 ID',row.employeeId]]
   if(isSupervisor.value)facts.push(['联系方式',row.contact])
   facts.push(['开始时间',formatDateTime(row.startTime)],
@@ -314,7 +399,10 @@ async function handleCreate(){
     if(!currentCreate(proposal.generation,proposal.context))return
     // This existing endpoint acknowledges a void command with code 200; it does not return a record ID or Boolean.
     if(response.data?.code===200){
-      creationReceipt.value={state:'SUCCEEDED',deviceId:proposal.payload.deviceId,message:`已收到设备 ${proposal.deviceLabel} 的使用登记成功回执；请核对刷新后的记录与设备关系。`}
+      const cj=response.data?.data?.collectionNumber
+      creationReceipt.value={state:'SUCCEEDED',deviceId:proposal.payload.deviceId,message:cj
+        ? `设备 ${proposal.deviceLabel} 使用登记成功，已自动签发采集编号 ${cj}；采集完成后由主管点击「确认归还」即可上传原图。`
+        : `已收到设备 ${proposal.deviceLabel} 的使用登记成功回执；请核对刷新后的记录与设备关系。`}
       createPhase.value='IDLE';dialogVisible.value=false;refreshRecords();return
     }
     const error=new Error(response.data?.message || '接口未确认保存成功');error.httpStatus=response.data?.code;throw error
@@ -373,6 +461,11 @@ useResourceChanges({domains:['DEVICE_USAGE','DEVICE'],isEditing:()=>dialogVisibl
 .usage-receipt p { flex:1 1 260px; margin:0; color:var(--app-text-secondary); font-size:12px; line-height:1.9; overflow-wrap:anywhere; }
 .usage-receipt a { display:inline-flex; align-items:center; gap:6px; color:var(--app-primary); font-size:12px; line-height:1.9; text-decoration:none; }
 .usage-receipt a:focus-visible { outline:2px solid var(--app-primary); outline-offset:3px; }
+.usage-cj-pill { display:inline-flex; align-items:center; width:fit-content; padding:2px 8px; border-radius:6px; background:#edf4ff; border:1px solid #cddff9; color:var(--app-primary-deep,#143967); font-size:12px; font-weight:650; font-variant-numeric:tabular-nums; }
+.usage-empty-cj { color:var(--app-text-muted); font-size:12px; }
+.usage-row-actions { display:flex; align-items:center; flex-wrap:wrap; gap:6px; }
+.usage-upload-link { display:inline-flex; align-items:center; padding:3px 8px; border-radius:6px; background:#eff6ff; color:var(--app-primary); font-size:12px; font-weight:600; text-decoration:none; }
+.usage-upload-link:hover { background:#dbeafe; }
 .usage-create-review { outline-offset:4px; }
 .usage-create-review h3 { display:flex; align-items:center; gap:8px; margin:4px 0 18px; font-size:15px; font-weight:600; color:var(--app-text); }
 .usage-create-review h3 > .el-icon { color:var(--app-primary); }

@@ -93,4 +93,16 @@ public class DeviceUsageRecord {
     /** 更新时间 */
     @TableField("updated_at")
     private LocalDateTime updatedTime;
+
+    /** 关联的采集编号（CJ-XXX，由 runtime_state FIELD_DISPATCH_TASK 双向绑定） */
+    @TableField(exist = false)
+    private String collectionNumber;
+
+    /** 关联采集任务状态（ASSIGNED / IN_PROGRESS / COMPLETED / CANCELLED） */
+    @TableField(exist = false)
+    private String collectionStatus;
+
+    /** 对应的上传编号（SC-XXX，若已完成上传） */
+    @TableField(exist = false)
+    private String uploadNumber;
 }
