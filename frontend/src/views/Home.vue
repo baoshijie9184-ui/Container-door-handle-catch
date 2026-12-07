@@ -37,7 +37,7 @@
       <span v-if="refreshing">正在刷新…</span>
       <span v-else-if="lastUpdated">最近更新 {{ lastUpdated }}</span>
       <span v-else>等待更新</span>
-      <el-button v-if="isSupervisor" text size="small" :loading="refreshing" @click="refreshAll">
+      <el-button text size="small" :loading="refreshing" @click="refreshAll">
         <el-icon><Refresh /></el-icon>
         刷新
       </el-button>
@@ -54,7 +54,6 @@
           <div class="application-row-actions">
             <router-link :to="{path:'/inspection/uploads/dispatch',query:{review:'1'}}">查看审批</router-link>
             <router-link to="/inspection/applications">申请审批记录</router-link>
-            <el-button text type="primary" :loading="applicationsLoading" @click="loadApplications">刷新申请</el-button>
           </div>
         </header>
         <p v-if="applicationsNotice" class="application-notice" role="status">{{ applicationsNotice }}</p>
@@ -108,7 +107,7 @@
           <p v-if="duplicateSummary && failedSections.includes('复查工单')" role="status">本次刷新失败，显示上次统计。</p>
         </details>
       </section>
-      <CollaborationTodos />
+      <CollaborationTodos ref="employeeTodosRef" :show-refresh="false" />
     </div>
 
     <!-- ── 图表 + 摘要区（主管端展示企业全局分析，员工端聚焦个人待办与快捷入口） ── -->
@@ -546,6 +545,7 @@ onBeforeUnmount(() => {
 // ── 数据获取 ──
 
 const taskPanel=ref(null)
+const employeeTodosRef=ref(null)
 const pendingApplications=ref(null), applicationsLoading=ref(false), applicationsError=ref(''), applicationsNotice=ref('')
 const pendingUploads=ref([]),pendingUploadTotal=ref(null)
 const rejection=ref(null)
@@ -584,7 +584,7 @@ async function loadApplications() {
       pendingApplications.value=null
       pendingUploads.value=[]
       pendingUploadTotal.value=null
-      applicationsError.value='员工检测申请暂不可读取，请刷新申请。'
+      applicationsError.value='员工审批申请暂不可读取，请点击上方刷新重试。'
     }
   } finally {
     if(!disposed && read===applicationRead)applicationsLoading.value=false
@@ -632,7 +632,7 @@ async function refreshAll() {
   try {
     const roleReads = isSupervisor.value
       ? [loadApplications(), fetchDeviceData(), fetchEmployeeData(), fetchModelStats()]
-      : [readInboxGroup('detection'), readInboxGroup('verification'), readEmployeeUsage(), fetchWorkUnitSummary(), fetchDuplicateSummary()]
+      : [readInboxGroup('detection'), readInboxGroup('verification'), readEmployeeUsage(), fetchWorkUnitSummary(), fetchDuplicateSummary(), employeeTodosRef.value?.refresh?.()]
     await Promise.all([...roleReads, fetchDashboardStats()])
     if (!disposed && isSupervisor.value) await updateChartData()
     if (!disposed && !failedSections.value.length && !trendLoading.value && (isSupervisor.value ? charts.region : !inboxQueues.detection.error && !inboxQueues.verification.error)) lastUpdated.value = beijingDateTime()

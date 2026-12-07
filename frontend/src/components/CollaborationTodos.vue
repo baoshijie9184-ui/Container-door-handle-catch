@@ -2,7 +2,7 @@
   <section class="collaboration-todos app-panel" aria-labelledby="collaboration-todos-title">
     <header>
       <h2 id="collaboration-todos-title">{{ supervisor ? '审批待办' : '等待主管审批' }}</h2>
-      <el-button text type="primary" :loading="loading" @click="refresh">刷新待办</el-button>
+      <el-button v-if="showRefresh" text type="primary" :loading="loading" @click="refresh">刷新待办</el-button>
     </header>
     <div v-if="!supervisor" class="employee-submissions">
       <details v-for="group in groups" :key="group.key">
@@ -42,6 +42,7 @@ import { useResourceChanges } from '../composables/useResourceChanges'
 import { knownCount } from '../utils/countPresentation'
 import { needsDetectionBatch } from '../utils/workUnitApplications'
 
+const props = defineProps({ showRefresh: { type: Boolean, default: true } })
 const user = useUserStore(), supervisor = computed(() => ['SUPERVISOR', 'ADMIN'].includes(user.role)), loading = ref(false)
 const request = captureAccountRequest()
 const emptyGroup = () => ({ items: [], total: null, error: '' })
@@ -155,6 +156,7 @@ useResourceChanges({
   refresh
 })
 onMounted(refresh)
+defineExpose({ refresh })
 
 const groups = computed(() => {
   if (!supervisor.value) {
