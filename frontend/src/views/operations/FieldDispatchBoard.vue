@@ -40,7 +40,7 @@
         <div class="kpi-icon success"><AppIcon name="FolderOpened" :size="20" /></div>
         <div class="kpi-body">
           <div class="kpi-value">{{ summary.uploaded }}</div>
-          <div class="kpi-label">已上传批次（SC）</div>
+          <div class="kpi-label">已上传记录（SC）</div>
         </div>
       </div>
       <button
@@ -514,7 +514,7 @@ const pageConfig = computed(() => {
       dutyAlert: '采集员须绑定可用的采集设备。',
       employeePlaceholder: '按工号、姓名或部门查找采集员',
       devicePlaceholder: '输入设备编号、型号或工位搜索图像采集设备',
-      titlePlaceholder: '例如：A1 产线门把手批次原图采集',
+      titlePlaceholder: '例如：A1 产线门把手原图采集',
       locationLabel: '采集地点 / 工位',
       locationPlaceholder: '例如：A1-CAM-01 工位（留空默认取设备工位）',
       emptyText: '暂无采集派单。'

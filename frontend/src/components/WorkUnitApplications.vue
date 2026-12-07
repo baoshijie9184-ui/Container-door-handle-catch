@@ -39,7 +39,7 @@
               <summary>编号</summary>
               <dl>
                 <dt>申请编号</dt><dd><code>{{ row.workUnitId }}</code></dd>
-                <template v-if="row.sourceBatchId"><dt>原图批次编号</dt><dd><code>{{ row.sourceBatchId }}</code></dd></template>
+                <template v-if="row.sourceBatchId"><dt>原图上传编号</dt><dd><code>{{ row.sourceBatchId }}</code></dd></template>
                 <template v-if="linkedTask(row)"><dt>已派任务编号</dt><dd><code>{{ row.batchId }}</code></dd></template>
               </dl>
             </details>

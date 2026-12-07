@@ -545,7 +545,7 @@ export const useUploadStore = defineStore('upload', () => {
       uploadPipelineStage: 'FINALIZING',
       progressPercent: 98,
       error: '',
-      message: '正在后置写入批次元数据并封存上传批次…'
+      message: '正在后置写入元数据并封存上传记录…'
     })
     taskStore.saveTaskList(account)
 
@@ -584,7 +584,7 @@ export const useUploadStore = defineStore('upload', () => {
         error: '',
         message: response.data?.data?.message || `已上传 ${totalCount} 张原图并完成元数据落盘`
       })
-      taskStore.pushTaskLog(taskId, `阶段 5/5：元数据已落盘 OSS，批次正式可用（共 ${totalCount} 张）。`)
+      taskStore.pushTaskLog(taskId, `阶段 5/5：元数据已落盘 OSS，上传记录正式可用（共 ${totalCount} 张）。`)
       taskStore.removeFileState(taskId, account)
       activeDraftSessions.delete(taskId)
       activeBatchPolicies.delete(taskId)
@@ -781,11 +781,11 @@ export const useUploadStore = defineStore('upload', () => {
               defectiveFiles: [],
               uploadConfirmation: null,
               error: '',
-              message: `批次已完成上传确认（共 ${pipeData.totalImages} 张）`
+              message: `上传记录已完成确认（共 ${pipeData.totalImages} 张）`
             })
             taskStore.removeFileState(taskId, account)
             taskStore.saveTaskList(account, { immediate: true })
-            ElMessage.success('服务端已完成该批次上传确认')
+            ElMessage.success('服务端已完成该上传记录确认')
             return
           }
           if (Array.isArray(pipeData.verifiedObjectKeys)) {

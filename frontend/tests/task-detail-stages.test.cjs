@@ -32,7 +32,7 @@ test('任务详情只展示当前状态及之前已经发生的流程模块', as
     reviewStatus: 'PENDING',
     dispositionStatus: 'PENDING'
   })
-  assert.deepEqual(pendingReview.stageReferences.map(r => r.label), ['采集派单', '上传批次', '检测任务'])
+  assert.deepEqual(pendingReview.stageReferences.map(r => r.label), ['采集派单', '上传记录', '检测任务'])
   assert.equal(pendingReview.showAssignmentMeta, false)
   assert.equal(pendingReview.showDetection, true)
   assert.equal(pendingReview.showReview, false)
@@ -49,7 +49,7 @@ test('任务详情只展示当前状态及之前已经发生的流程模块', as
     reviewStatus: 'PENDING',
     assignedAt: '2026-12-06T10:00:00'
   })
-  assert.deepEqual(reviewing.stageReferences.map(r => r.label), ['采集派单', '上传批次', '检测任务', '复检任务'])
+  assert.deepEqual(reviewing.stageReferences.map(r => r.label), ['采集派单', '上传记录', '检测任务', '复检任务'])
   assert.equal(reviewing.showAssignmentMeta, true)
   assert.equal(reviewing.showReview, true)
   assert.equal(reviewing.showReviewResult, false)

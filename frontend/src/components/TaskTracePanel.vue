@@ -14,7 +14,7 @@
         <NoDetectionSummary :result="detail" />
       </section>
       <section :ref="node => targets.images = node" tabindex="-1" aria-label="图片对照"><EvidenceComparison :task-id="detail.taskId" :maintenance="detail.modelMaintenance" :defects="detail.defectEvidence" :originals="detail.originalImages || []" :annotations="detail.previewImages || []">
-        <template v-if="detail.uploadNumber" #empty-action><router-link :to="uploadBatchLocation(detail.uploadNumber)">查看上传批次 {{ detail.uploadNumber }}</router-link></template>
+        <template v-if="detail.uploadNumber" #empty-action><router-link :to="uploadBatchLocation(detail.uploadNumber)">查看上传记录 {{ detail.uploadNumber }}</router-link></template>
       </EvidenceComparison></section>
       <section :ref="node => targets.records = node" tabindex="-1" aria-label="任务及人工处理资料"><TaskTraceDetails :detail="detail" /></section>
       <ResourceChangeHistory resource-type="DETECTION_TASK" :resource-id="detail.taskId" domain="DETECTION" compact />

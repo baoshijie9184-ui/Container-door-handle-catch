@@ -313,13 +313,13 @@
       <template v-if="browsingImages">
         <CollectionEmptyState v-if="!traceDetail" :loading="traceLoading" :error="traceError" empty-title="尚未读取图片清单" @retry="refreshTrace" />
         <template v-else-if="traceDialogVisible">
-          <p class="browser-task-id"><template v-if="route.meta.uploadScope && traceDetail.uploadNumber">上传批次 <strong>{{ traceDetail.uploadNumber }}</strong> · 关联任务 </template><template v-else>任务 </template><TaskNumber :task-id="traceDetail.taskId" :number="traceDetail.taskNumber" /></p>
+          <p class="browser-task-id"><template v-if="route.meta.uploadScope && traceDetail.uploadNumber">上传记录 <strong>{{ traceDetail.uploadNumber }}</strong> · 关联任务 </template><template v-else>任务 </template><TaskNumber :task-id="traceDetail.taskId" :number="traceDetail.taskNumber" /></p>
           <el-alert v-if="traceError" :title="traceError" type="warning" :closable="false" />
           <EvidenceComparison ref="imageBrowser" :maintenance="traceDetail.modelMaintenance" :defects="traceDetail.defectEvidence" :task-id="traceDetail.taskId" :originals="traceDetail.originalImages || []"
                               :annotations="traceDetail.previewImages || []" :initial-annotation-url="initialAnnotationUrl">
             <template v-if="traceDetail.uploadNumber" #empty-action>
               <FolderMetadataLink v-if="route.meta.uploadScope" :task-id="traceDetail.taskId" :number="traceDetail.uploadNumber" />
-              <router-link v-else :to="uploadBatchLocation(traceDetail.uploadNumber)">查看上传批次 {{ traceDetail.uploadNumber }}</router-link>
+              <router-link v-else :to="uploadBatchLocation(traceDetail.uploadNumber)">查看上传记录 {{ traceDetail.uploadNumber }}</router-link>
             </template>
           </EvidenceComparison>
         </template>

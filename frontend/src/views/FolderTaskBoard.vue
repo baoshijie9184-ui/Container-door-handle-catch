@@ -16,7 +16,7 @@
     <InspectionFlowNav v-if="supervisor" class="board-flow" />
     <div v-if="applicationId" class="application-dispatch" aria-live="polite">
       <div v-if="application">
-        <strong>{{ application.status==='WAITING' ? '为检测申请选择原图批次' : '为已批准的申请补选原图批次' }}</strong>
+        <strong>{{ application.status==='WAITING' ? '为检测申请选择原图文件夹' : '为已批准的申请补选原图文件夹' }}</strong>
         <p>{{ application.applicantUserId }} · 申请 #{{ application.id }} · 最多 {{ application.imageCount }} 张</p>
       </div>
       <p v-else>{{ applicationError || '正在读取检测申请…' }}</p>
@@ -27,10 +27,10 @@
       <div v-if="uploadsOnly" class="upload-navigation">
         <nav class="upload-scopes" aria-label="上传记录范围">
           <router-link v-if="supervisor" to="/inspection/uploads/dispatch" custom v-slot="{ href, navigate }">
-            <a :href="href" :aria-current="awaitingDispatch && !reviewingUploads ? 'page' : undefined" @click="navigate">可派单批次</a>
+            <a :href="href" :aria-current="awaitingDispatch && !reviewingUploads ? 'page' : undefined" @click="navigate">可派单上传</a>
           </router-link>
           <router-link v-if="supervisor && !applicationId" :to="{path:'/inspection/uploads/dispatch',query:{review:'1'}}" custom v-slot="{ href, navigate }">
-            <a :href="href" :aria-current="reviewingUploads ? 'page' : undefined" @click="navigate">待审批批次</a>
+            <a :href="href" :aria-current="reviewingUploads ? 'page' : undefined" @click="navigate">待审批上传</a>
           </router-link>
           <router-link to="/inspection/uploads/mine">我的上传</router-link>
           <router-link to="/inspection/uploads/all">全部上传</router-link>
@@ -118,7 +118,7 @@
             <TaskBoardActions v-bind="rowActions(row)" @start="start" @assign="openAssign" @dispatch="openNew" @recheck="startRecheck" @approval="openUploadApproval" />
           </template></el-table-column>
         </el-table>
-        <ul v-if="rows.length" class="board-cards" aria-label="任务与批次">
+        <ul v-if="rows.length" class="board-cards" aria-label="任务与上传记录">
           <li v-for="row in rows" :key="row.taskId" class="board-card">
             <header class="board-card-heading">
               <div>
@@ -166,7 +166,7 @@
       :close-on-click-modal="false" :show-close="!approvalBusy" :close-on-press-escape="!approvalBusy">
       <el-form v-if="approval" label-position="top" @submit.prevent="saveUploadApproval">
         <p class="approval-summary">{{ recordFolderLabel(approval.row) }} · {{ approval.row.totalImages }} 张图片</p>
-        <p v-if="approval.action === 'approve'" class="dispatch-duty-note">审批通过后，该批次可用于检测派单。</p>
+        <p v-if="approval.action === 'approve'" class="dispatch-duty-note">审批通过后，该上传记录可用于检测派单。</p>
         <p v-else-if="approval.action === 'submit'" class="dispatch-duty-note">提交后由主管审批，继续使用这个图片文件夹。</p>
         <el-form-item v-else label="退回原因" required>
           <el-input v-model="approvalReason" type="textarea" :rows="3" maxlength="500" show-word-limit :disabled="approvalBusy"/>
@@ -233,8 +233,8 @@ const page=computed(()=>Number.isSafeInteger(Number(route.query.page)) && Number
 const query=ref(''),uploaderInput=ref(''),total=ref(0),rows=ref([]),loading=ref(false),error=ref('')
 const boardIcon=computed(()=>uploadsOnly.value ? 'FolderOpened' : verificationList.value || inboxKind.value==='verification' ? 'CircleCheck' : 'Tickets')
 const emptyMessage=computed(()=>{
-  if(reviewingUploads.value)return '没有符合条件的待审批批次。'
-  if(awaitingDispatch.value)return '没有符合条件的可使用批次。'
+  if(reviewingUploads.value)return '没有符合条件的待审批上传记录。'
+  if(awaitingDispatch.value)return '没有符合条件的可派单上传记录。'
   if(inbox.value && !keyword.value && !phase.value) {
     return { detection:'当前没有待你处理的图片文件夹推理任务。', verification:'当前没有分派给你的复检任务。' }[inboxKind.value] || '当前没有待你处理的任务。'
   }
@@ -248,7 +248,7 @@ const callSelection=ref(null)
 const dialog=ref(false),target=ref(null),recipient=ref({}),busy=ref(false),saveError=ref(''),requestId=ref('')
 const sourceUpload=ref(null)
 const approval=ref(null),approvalDialog=ref(false),approvalReason=ref(''),approvalBusy=ref(false),approvalError=ref('')
-const approvalTitle=computed(()=>({submit:approval.value?.row.uploadApprovalStatus === 'REJECTED' ? '重新提交申请' : '提交申请',approve:'批准使用',reject:'退回申请'}[approval.value?.action] || '批次审批'))
+const approvalTitle=computed(()=>({submit:approval.value?.row.uploadApprovalStatus === 'REJECTED' ? '重新提交申请' : '提交申请',approve:'批准使用',reject:'退回申请'}[approval.value?.action] || '上传审批'))
 const canSubmit=computed(()=>applicationId.value ? Boolean(application.value && sourceUpload.value?.usable === true) :
   Boolean(recipient.value.userId && (target.value || sourceUpload.value?.usable === true)))
 let read=0,timer
@@ -365,7 +365,7 @@ async function saveUploadApproval(){
     }))
     api.assert()
     approvalDialog.value=false
-    ElMessage.success({submit:'申请已提交',approve:'批次已批准，可用于派单',reject:'申请已退回'}[action])
+    ElMessage.success({submit:'申请已提交',approve:'上传记录已批准，可用于派单',reject:'申请已退回'}[action])
     await load()
   }catch(e){
     if (!e.accountContextChanged && approvalDialog.value) approvalError.value=message(e)

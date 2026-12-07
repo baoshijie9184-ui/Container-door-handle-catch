@@ -51,7 +51,7 @@
 
     <p v-if="!canUpload && userStore.identity" role="status">图片上传由主管或检测人员办理。</p>
     <el-card v-if="canUpload" class="upload-card" shadow="never">
-      <template #header><h2 class="upload-card-title">新建上传批次</h2><p v-if="userStore.role !== 'SUPERVISOR'" class="upload-next-step">上传后到「我的上传记录」提交使用申请，主管批准后可检测。</p></template>
+      <template #header><h2 class="upload-card-title">新建图片上传</h2><p v-if="userStore.role !== 'SUPERVISOR'" class="upload-next-step">上传后到「我的上传记录」提交使用申请，主管批准后可检测。</p></template>
       <el-form label-position="top" @submit.prevent>
         <section aria-label="本次上传图片">
           <input
@@ -177,7 +177,7 @@
               </li>
             </ul>
             <div v-if="!uploadingToOss && pipelineDisplayTask?.stage === 'uploading' && ['CONTENT_VERIFIED', 'METADATA_FAILED'].includes(pipelineDisplayTask.uploadPipelineStage)" class="upload-stage5-notes">
-              <el-input v-model="batchMetadata.notes" maxlength="1000" clearable placeholder="可在落盘前补充或修正批次备注（选填）" aria-label="完善元数据批次备注" />
+              <el-input v-model="batchMetadata.notes" maxlength="1000" clearable placeholder="可在落盘前补充或修正上传备注（选填）" aria-label="完善元数据上传备注" />
             </div>
           </div></Transition>
           <div v-if="(uploadAttempted || draftCreationState.status === 'failed') && !uploadingToOss" class="upload-attempt-note" role="status">

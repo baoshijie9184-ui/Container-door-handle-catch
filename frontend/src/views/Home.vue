@@ -52,7 +52,7 @@
             <div><h2 id="quality-overview-title">员工申请审批</h2></div>
           </div>
           <div class="application-row-actions">
-            <router-link :to="{path:'/inspection/uploads/dispatch',query:{review:'1'}}">批次使用审批</router-link>
+            <router-link :to="{path:'/inspection/uploads/dispatch',query:{review:'1'}}">原图使用审批</router-link>
             <router-link to="/inspection/applications">申请审批记录</router-link>
             <el-button text type="primary" :loading="applicationsLoading" @click="loadApplications">刷新申请</el-button>
           </div>
@@ -70,24 +70,24 @@
               <small>待审批 · {{ row.totalImages }} 张图片</small>
               <small>{{ row.folder }}</small>
             </div>
-            <router-link :to="{path:'/inspection/uploads/dispatch',query:{review:'1',keyword:row.taskId}}">审批批次使用</router-link>
+            <router-link :to="{path:'/inspection/uploads/dispatch',query:{review:'1',keyword:row.taskId}}">审批原图使用</router-link>
           </li>
           <li v-for="row in pendingApplications" :key="row.workUnitId" :data-status="row.status">
             <div>
               <strong>{{ row.applicantUserId }}</strong>
-              <small>{{ row.status==='WAITING' ? '待审批' : '待补原图批次' }} · 最多 {{ row.imageCount }} 张</small>
+              <small>{{ row.status==='WAITING' ? '待审批' : '待补原图文件夹' }} · 最多 {{ row.imageCount }} 张</small>
               <small>申请 #{{ row.id }}</small>
               <small v-if="row.remark">{{ row.remark }}</small>
             </div>
             <div class="application-row-actions">
               <router-link :to="{path:'/inspection/uploads/dispatch',query:{application:row.workUnitId}}">
-                {{ row.status==='WAITING' ? '选择批次并审批' : '补选原图批次' }}
+                {{ row.status==='WAITING' ? '选择原图并审批' : '补选原图文件夹' }}
               </router-link>
               <el-button v-if="row.status==='WAITING'" link type="danger" @click="rejection=row">驳回申请</el-button>
             </div>
           </li>
         </ul>
-        <router-link v-if="pendingUploadTotal > pendingUploads.length" :to="{path:'/inspection/uploads/dispatch',query:{review:'1'}}">查看全部 {{ pendingUploadTotal }} 个待审批批次</router-link>
+        <router-link v-if="pendingUploadTotal > pendingUploads.length" :to="{path:'/inspection/uploads/dispatch',query:{review:'1'}}">查看全部 {{ pendingUploadTotal }} 条待审批上传</router-link>
         <WorkUnitApplicationDecision v-if="rejection" :application="rejection" action="reject"
           @close="rejection=null" @completed="recordRejection" @refresh="loadApplications()" />
       </section>
@@ -210,7 +210,7 @@
           </div>
         </template>
         <div ref="regionChartRef" class="chart" role="img" aria-label="登记城市的累计任务图片数与任务数"></div>
-        <ChartDataDetails title="查看城市数据" :columns="regionColumns" :rows="chartReadouts.region.rows" scope="批量采集任务（含单张图片批次）· 按登记城市" :loaded="chartReadouts.region.loaded" :loading="refreshing" :read-error="failedSections.includes('城市采集')?'城市统计暂不可读取。':''" />
+        <ChartDataDetails title="查看城市数据" :columns="regionColumns" :rows="chartReadouts.region.rows" scope="批量采集任务（含单张图片）· 按登记城市" :loaded="chartReadouts.region.loaded" :loading="refreshing" :read-error="failedSections.includes('城市采集')?'城市统计暂不可读取。':''" />
       </el-card>
 
       <!-- 检测结果分布 (右半) -->

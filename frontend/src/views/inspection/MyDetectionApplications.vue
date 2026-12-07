@@ -12,10 +12,10 @@
     <div class="application-workspace">
       <section class="form-panel application-form-card" aria-labelledby="apply-form-title">
         <div class="collection-heading">
-          <h2 id="apply-form-title">图片批次使用申请</h2>
+          <h2 id="apply-form-title">原图文件夹使用申请</h2>
           <span>主管批准后可派单检测。</span>
         </div>
-        <router-link to="/inspection/uploads/mine" class="hero-upload-link"><el-button type="primary">查看批次并提交申请</el-button></router-link>
+        <router-link to="/inspection/uploads/mine" class="hero-upload-link"><el-button type="primary">查看上传记录并提交申请</el-button></router-link>
       </section>
 
       <!-- 完成检测后提交检测元数据审批 -->
@@ -100,7 +100,7 @@
               :loading="loading"
               :error="error"
               empty-title="暂无申请记录"
-              empty-description="图片批次申请见「我的上传记录」。"
+              empty-description="原图使用申请见「我的上传记录」。"
               @retry="loadApplications"
             />
           </template>
@@ -190,7 +190,7 @@
             :rows="2"
             maxlength="500"
             show-word-limit
-            placeholder="例如：批次数量调整，需重新提交"
+            placeholder="例如：图片数量调整，需重新提交"
           />
         </el-form-item>
       </el-form>

@@ -1,6 +1,6 @@
 <template>
-  <section v-if="notes" class="metadata-notes" aria-label="批次备注">
-    <h4>批次备注</h4>
+  <section v-if="notes" class="metadata-notes" aria-label="上传备注">
+    <h4>上传备注</h4>
     <p>{{ notes }}</p>
   </section>
   <details v-if="images?.length" class="metadata-image-details" @toggle="imagesOpen=$event.currentTarget.open">

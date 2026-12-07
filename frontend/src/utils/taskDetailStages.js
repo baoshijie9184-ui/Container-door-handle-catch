@@ -53,7 +53,7 @@ export function traceVisibleSections(detail) {
 
   const stageReferences = [
     { label: '采集派单', number: row.collectionNumber, upload: true },
-    { label: '上传批次', number: formatStageNumber(row.uploadNumber), upload: true },
+    { label: '上传记录', number: formatStageNumber(row.uploadNumber), upload: true },
     { label: '检测任务', number: formatStageNumber(row.detectionNumber) },
     { label: '复检任务', number: formatStageNumber(row.verificationNumber) }
   ].filter(item => Boolean(item.number))

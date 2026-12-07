@@ -13,7 +13,7 @@
     </section>
     <section aria-label="任务与采集资料">
       <h4><AppIcon name="Tickets" :size="17" />任务与采集</h4>
-      <dl><div><dt>任务编号</dt><dd><TaskNumber :task-id="detail.taskId" :number="detail.taskNumber" /></dd></div><div><dt>当前状态</dt><dd class="trace-statuses"><StatusBadge domain="flow" :code="detail.flowStatus" /><StatusBadge domain="detection" :code="detail.status" /></dd></div><div><dt>采集日期</dt><dd>{{ detail.captureDate || '未记录' }}</dd></div><div><dt>采集城市</dt><dd>{{ detail.region || '待核对' }}</dd></div><div><dt>采集人</dt><dd>{{ detail.collector || '未记录' }}</dd></div><div><dt>采集设备</dt><dd>{{ detail.deviceName || '未记录' }}</dd></div><div><dt>图片批次</dt><dd>{{ detail.imageFolderName || '未记录' }}</dd></div></dl>
+      <dl><div><dt>任务编号</dt><dd><TaskNumber :task-id="detail.taskId" :number="detail.taskNumber" /></dd></div><div><dt>当前状态</dt><dd class="trace-statuses"><StatusBadge domain="flow" :code="detail.flowStatus" /><StatusBadge domain="detection" :code="detail.status" /></dd></div><div><dt>采集日期</dt><dd>{{ detail.captureDate || '未记录' }}</dd></div><div><dt>采集城市</dt><dd>{{ detail.region || '待核对' }}</dd></div><div><dt>采集人</dt><dd>{{ detail.collector || '未记录' }}</dd></div><div><dt>采集设备</dt><dd>{{ detail.deviceName || '未记录' }}</dd></div><div><dt>图片文件夹</dt><dd>{{ detail.imageFolderName || '未记录' }}</dd></div></dl>
     </section>
     <section v-if="visible.showDetection" aria-label="检测设置">
       <h4><AppIcon name="Picture" :size="17" />检测设置</h4>

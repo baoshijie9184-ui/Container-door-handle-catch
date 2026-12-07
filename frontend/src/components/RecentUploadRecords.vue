@@ -5,7 +5,7 @@
       <el-input
         id="upload-history-keyword"
         v-model="searchKeyword"
-        aria-label="搜索批次编号或文件夹名" placeholder="搜索批次编号或文件夹名"
+        aria-label="搜索上传编号或文件夹名" placeholder="搜索上传编号或文件夹名"
         clearable
         class="history-search-input"
       >
@@ -41,7 +41,7 @@
       :error="historyError"
       :filtered="hasHistoryFilters"
       empty-title="暂无上传记录"
-      empty-description="上传批次后可在这里查看进度。"
+      empty-description="上传图片文件夹后可在这里查看进度。"
       @retry="loadUploadHistory"
       @reset="resetHistoryFilters"
     />
@@ -102,7 +102,7 @@
             :to="task.stage === 'uploaded' ? {name:'imageUploadRecords',query:{keyword:task.taskId}} : assignedTrace(task.taskId)"
             class="upload-next-link"
           >
-            <el-icon aria-hidden="true"><Right /></el-icon>{{ task.stage === 'uploaded' ? '查看批次状态' : task.stage === 'completed' ? '查看检测结果' : '查看检测进度' }}
+            <el-icon aria-hidden="true"><Right /></el-icon>{{ task.stage === 'uploaded' ? '查看上传状态' : task.stage === 'completed' ? '查看检测结果' : '查看检测进度' }}
           </router-link>
           <el-button link size="small" :loading="removeCacheBusy===task.taskId" :disabled="uploadingToOss || !!removeCacheBusy" @click="removeCachedUploadTask(task)">
             <el-icon><Delete /></el-icon>清除本机缓存
