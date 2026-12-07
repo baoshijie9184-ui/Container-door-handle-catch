@@ -25,4 +25,5 @@ test('FieldDispatchBoard clarifies supervisor device return and keeps form conci
   assert.match(dispatch, /label:\s*'已派单'/)
   assert.match(dispatch, /ASSIGNED:\s*'已派单'/)
   assert.doesNotMatch(dispatch, /已派发/)
+  assert.doesNotMatch(dispatch, /开始执行/)
 })

@@ -53,7 +53,7 @@ class CollectionUsageLinkServiceTest {
         String cj = service.openCollectionForUsage(usage, device, collector);
         assertEquals("CJ-042", cj);
         assertEquals("CJ-042", usage.getCollectionNumber());
-        assertEquals("IN_PROGRESS", usage.getCollectionStatus());
+        assertEquals("ASSIGNED", usage.getCollectionStatus());
         verify(jdbc).update(contains("INSERT INTO runtime_state"),
                 eq(FieldDispatchService.NAMESPACE), eq(21L), eq("CJ-042"), eq("COLLECTION:CAM-007"), contains("\"usageRecordId\":88"));
 

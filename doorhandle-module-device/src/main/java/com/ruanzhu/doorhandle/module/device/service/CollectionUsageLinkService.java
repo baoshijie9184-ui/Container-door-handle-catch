@@ -79,7 +79,7 @@ public class CollectionUsageLinkService {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("dispatchId", dispatchId);
         payload.put("taskType", "COLLECTION");
-        payload.put("status", "IN_PROGRESS");
+        payload.put("status", "ASSIGNED");
         payload.put("title", (device.getDeviceCode() == null ? "采集设备" : device.getDeviceCode()) + " 采集领用");
         payload.put("priority", "NORMAL");
         payload.put("dueDate", "");
@@ -112,11 +112,11 @@ public class CollectionUsageLinkService {
         String currentRef = "COLLECTION:" + (device.getDeviceCode() == null ? device.getId() : device.getDeviceCode());
         jdbc.update(
                 "INSERT INTO runtime_state(namespace, owner_id, scope_key, revision, state_code, current_ref, payload_version, payload_json, created_at, updated_at) "
-                        + "VALUES(?, ?, ?, 1, 'IN_PROGRESS', ?, 1, ?, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6))",
+                        + "VALUES(?, ?, ?, 1, 'ASSIGNED', ?, 1, ?, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6))",
                 FieldDispatchService.NAMESPACE, employee.getId(), dispatchId, currentRef, toJson(payload));
 
         usage.setCollectionNumber(dispatchId);
-        usage.setCollectionStatus("IN_PROGRESS");
+        usage.setCollectionStatus("ASSIGNED");
         return dispatchId;
     }
 

@@ -51,20 +51,8 @@
       >
         <div class="kpi-icon warning"><AppIcon name="Clock" :size="20" /></div>
         <div class="kpi-body">
-          <div class="kpi-value">{{ summary.assigned }}</div>
-          <div class="kpi-label">待执行</div>
-        </div>
-      </button>
-      <button
-        type="button"
-        class="kpi-card"
-        :class="{ active: statusFilter === 'IN_PROGRESS' }"
-        @click="selectStatus('IN_PROGRESS')"
-      >
-        <div class="kpi-icon cyan"><AppIcon name="Operation" :size="20" /></div>
-        <div class="kpi-body">
-          <div class="kpi-value">{{ summary.inProgress }}</div>
-          <div class="kpi-label">执行中</div>
+          <div class="kpi-value">{{ summary.assigned + summary.inProgress }}</div>
+          <div class="kpi-label">已派单</div>
         </div>
       </button>
       <button
@@ -235,37 +223,11 @@
                 <router-link v-if="isCollection && !row.uploadNumber && !row.uploadStarted && row.source !== 'UPLOAD_REGISTER' && row.status === 'COMPLETED'"
                   :to="{name:'upload',query:{cj:row.dispatchId,collector:row.employeeNumber,device:row.deviceCode}}">上传原图</router-link>
                 <span v-if="row.source === 'UPLOAD_REGISTER'" class="terminal-text">{{ row.uploadNumber ? '已归档' : '上传中' }}</span>
-                <template v-else-if="row.status === 'ASSIGNED'">
+                <template v-else-if="row.status === 'ASSIGNED' || row.status === 'IN_PROGRESS'">
                   <el-button
                     link
-                    type="primary"
+                    type="success"
                     :loading="rowBusyId === row.dispatchId"
-                    :disabled="Boolean(rowBusyId && rowBusyId !== row.dispatchId)"
-                    @click="transitionStatus(row, 'IN_PROGRESS')"
-                  >
-                    开始执行
-                  </el-button>
-                  <el-button
-                    link
-                    type="success"
-                    :disabled="Boolean(rowBusyId)"
-                    @click="promptStatusTransition(row, 'COMPLETED')"
-                  >
-                    {{ isCollection ? '确认归还完成' : '标记完成' }}
-                  </el-button>
-                  <el-button
-                    link
-                    type="danger"
-                    :disabled="Boolean(rowBusyId || row.uploadStarted)"
-                    @click="promptStatusTransition(row, 'CANCELLED')"
-                  >
-                    取消
-                  </el-button>
-                </template>
-                <template v-else-if="row.status === 'IN_PROGRESS'">
-                  <el-button
-                    link
-                    type="success"
                     :disabled="Boolean(rowBusyId)"
                     @click="promptStatusTransition(row, 'COMPLETED')"
                   >
@@ -546,8 +508,7 @@ const summary = reactive({
 
 const statusOptions = computed(() => [
   { value: '', label: '全部', count: summary.total },
-  { value: 'ASSIGNED', label: '已派单', count: summary.assigned },
-  { value: 'IN_PROGRESS', label: '执行中', count: summary.inProgress },
+  { value: 'ASSIGNED', label: '已派单', count: summary.assigned + summary.inProgress },
   { value: 'COMPLETED', label: '已完成', count: summary.completed },
   { value: 'CANCELLED', label: '已取消', count: summary.cancelled }
 ])
@@ -684,7 +645,7 @@ function priorityTagType(priority) {
 function statusLabel(status) {
   return ({
     ASSIGNED: '已派单',
-    IN_PROGRESS: '执行中',
+    IN_PROGRESS: '已派单',
     COMPLETED: '已完成',
     CANCELLED: '已取消'
   })[status] || status || '未知'
@@ -693,7 +654,7 @@ function statusLabel(status) {
 function statusTagType(status) {
   return ({
     ASSIGNED: 'warning',
-    IN_PROGRESS: 'primary',
+    IN_PROGRESS: 'warning',
     COMPLETED: 'success',
     CANCELLED: 'info'
   })[status] || 'info'
@@ -1053,7 +1014,7 @@ onBeforeUnmount(() => {
 
 .kpi-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 14px;
 }
 
@@ -1515,6 +1476,6 @@ onBeforeUnmount(() => {
   }
 }
 @media (min-width: 1100px) {
-  .kpi-grid.collection-kpis { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .kpi-grid.collection-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 </style>
