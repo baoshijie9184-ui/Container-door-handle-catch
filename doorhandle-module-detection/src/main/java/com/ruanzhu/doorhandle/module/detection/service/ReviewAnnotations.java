@@ -16,6 +16,7 @@ import com.ruanzhu.doorhandle.module.model.service.DetectionModelCalls;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -49,6 +50,22 @@ public class ReviewAnnotations {
     ) {
         public static CorrectionSummary empty() {
             return new CorrectionSummary(0, 0, 0, 0, 0, 0, List.of(), List.of(), List.of());
+        }
+    }
+    public record DashboardCorrectionSummary(
+            int editedTaskCount,
+            int editedImageCount,
+            int totalCorrectionCount,
+            int labelChangedCount,
+            int addedCount,
+            int removedCount,
+            int boxAdjustedCount,
+            List<LabelTransition> transitions,
+            List<LabelCount> added,
+            List<LabelCount> removed
+    ) {
+        public static DashboardCorrectionSummary empty() {
+            return new DashboardCorrectionSummary(0, 0, 0, 0, 0, 0, 0, List.of(), List.of(), List.of());
         }
     }
     @JsonIgnoreProperties(ignoreUnknown = true)
@@ -166,6 +183,70 @@ public class ReviewAnnotations {
         int total = labelChanged + added + removed + boxAdjusted;
         return new CorrectionSummary(
                 editedImages, total, labelChanged, added, removed, boxAdjusted,
+                toTransitionList(transitionCounts), toLabelCountList(addedCounts), toLabelCountList(removedCounts)
+        );
+    }
+
+    public DashboardCorrectionSummary summarizeDashboardCorrections(DashboardScope scope) {
+        DashboardScope effectiveScope = scope == null ? DashboardScope.ACCOUNT : scope;
+        var sqlScope = effectiveScope.forAggregate(access, "dt.");
+        String sql = """
+                SELECT dt.task_id, dt.dispatch_id, dt.last_finished_event_id, dt.result_json_oss_key,
+                       dt.original_image_keys_json, dt.review_annotations_json
+                  FROM detection_task dt
+                 WHERE dt.review_annotations_json IS NOT NULL
+                   AND JSON_LENGTH(dt.review_annotations_json) > 0
+                   AND (%s)
+                """.formatted(sqlScope.predicate());
+        var namedJdbc = new NamedParameterJdbcTemplate(jdbc);
+        List<DetectionTask> candidates = namedJdbc.query(sql, sqlScope.parameters(), (rs, rowNum) -> {
+            var task = new DetectionTask();
+            task.setTaskId(rs.getString("task_id"));
+            task.setDispatchId(rs.getString("dispatch_id"));
+            task.setLastFinishedEventId(rs.getString("last_finished_event_id"));
+            task.setResultJsonOssKey(rs.getString("result_json_oss_key"));
+            task.setOriginalImageKeysJson(rs.getString("original_image_keys_json"));
+            task.setReviewAnnotationsJson(rs.getString("review_annotations_json"));
+            return task;
+        });
+        return aggregateCorrections(candidates);
+    }
+
+    DashboardCorrectionSummary aggregateCorrections(List<DetectionTask> tasksToAggregate) {
+        if (tasksToAggregate == null || tasksToAggregate.isEmpty()) return DashboardCorrectionSummary.empty();
+        int editedTasks = 0;
+        int editedImages = 0;
+        int labelChanged = 0;
+        int added = 0;
+        int removed = 0;
+        int boxAdjusted = 0;
+        Map<String, Integer> transitionCounts = new LinkedHashMap<>();
+        Map<String, Integer> addedCounts = new LinkedHashMap<>();
+        Map<String, Integer> removedCounts = new LinkedHashMap<>();
+
+        for (DetectionTask task : tasksToAggregate) {
+            CorrectionSummary summary = summarizeCorrections(task);
+            if (summary.editedImageCount() <= 0) continue;
+            editedTasks++;
+            editedImages += summary.editedImageCount();
+            labelChanged += summary.labelChangedCount();
+            added += summary.addedCount();
+            removed += summary.removedCount();
+            boxAdjusted += summary.boxAdjustedCount();
+            for (var t : summary.transitions()) {
+                transitionCounts.merge(t.fromLabel() + "\u0000" + t.toLabel(), t.count(), Integer::sum);
+            }
+            for (var a : summary.added()) {
+                addedCounts.merge(a.label(), a.count(), Integer::sum);
+            }
+            for (var r : summary.removed()) {
+                removedCounts.merge(r.label(), r.count(), Integer::sum);
+            }
+        }
+        if (editedTasks == 0) return DashboardCorrectionSummary.empty();
+        int total = labelChanged + added + removed + boxAdjusted;
+        return new DashboardCorrectionSummary(
+                editedTasks, editedImages, total, labelChanged, added, removed, boxAdjusted,
                 toTransitionList(transitionCounts), toLabelCountList(addedCounts), toLabelCountList(removedCounts)
         );
     }

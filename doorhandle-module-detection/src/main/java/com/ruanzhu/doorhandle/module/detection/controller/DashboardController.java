@@ -34,6 +34,9 @@ public class DashboardController {
     @Autowired
     private com.ruanzhu.doorhandle.module.detection.service.DetectionWorkloadDashboardService workloadDashboardService;
 
+    @Autowired
+    private com.ruanzhu.doorhandle.module.detection.service.ReviewAnnotations reviewAnnotations;
+
     @GetMapping("/work-unit-summary")
     @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('INSPECTOR', 'SUPERVISOR', 'ADMIN')")
     public Result<Map<String, Object>> getWorkUnitSummary() {
@@ -114,6 +117,15 @@ public class DashboardController {
     @GetMapping("/model-stats")
     public Result getModelStats(@RequestParam(defaultValue = "ACCOUNT") DashboardScope scope) {
         return Result.success(dashboardService.getModelStats(scope));
+    }
+
+    /**
+     * 获取复检人工修正统计汇总（例如 弯曲 -> 形变 的修正次数排行）
+     */
+    @GetMapping("/review-correction-stats")
+    public Result<com.ruanzhu.doorhandle.module.detection.service.ReviewAnnotations.DashboardCorrectionSummary> getReviewCorrectionStats(
+            @RequestParam(defaultValue = "ACCOUNT") DashboardScope scope) {
+        return Result.success(reviewAnnotations.summarizeDashboardCorrections(scope));
     }
 
     /**

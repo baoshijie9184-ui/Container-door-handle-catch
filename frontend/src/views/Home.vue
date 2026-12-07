@@ -112,8 +112,8 @@
 
     <!-- ── 图表 + 摘要区（主管端展示企业全局分析，员工端聚焦个人待办与快捷入口） ── -->
     <section v-if="isSupervisor" class="content-grid">
-      <!-- 检测量统计：按时间 / 按模型统一切换 (整行宽) -->
-      <el-card class="chart-card-full">
+      <!-- 检测量统计：按时间 / 按模型统一切换 (左侧宽) -->
+      <el-card class="chart-card-wide">
         <template #header>
           <div class="panel-header">
             <div>
@@ -146,6 +146,78 @@
           <CollectionEmptyState v-if="!modelStats.length" :loading="modelStatsLoading" :error="failedSections.includes('模型') ? '模型使用量暂不可读取，请重新读取。' : ''" empty-title="暂无模型使用记录" empty-description="完成检测任务后，这里会显示各模型的累计使用量。" @retry="fetchModelStats" />
           <p v-else-if="failedSections.includes('模型')" class="dashboard-data-note" role="status">本次读取失败，保留上次模型统计，请刷新核对。</p>
           <ModelUsageOverview v-if="modelStats.length" :models="modelStats" />
+        </div>
+      </el-card>
+
+      <!-- 复检修正统计 (右侧窄) -->
+      <el-card class="chart-card-narrow review-correction-dashboard-card">
+        <template #header>
+          <div class="panel-header">
+            <div>
+              <h3 class="app-panel-title">复检修正统计</h3>
+              <p class="app-panel-subtitle">企业累计 · 模型识别 → 人工修正</p>
+            </div>
+            <router-link class="correction-panel-link" :to="{ path: '/inspection/records/detection', query: { reviewStage: 'REVIEWED' } }">
+              已复检记录<AppIcon name="ArrowRight" :size="14" />
+            </router-link>
+          </div>
+        </template>
+        <CollectionEmptyState
+          v-if="!hasDashboardReviewCorrections"
+          :loading="reviewCorrectionLoading"
+          :error="failedSections.includes('复检修正') ? '复检修正统计暂不可读取，请重新读取。' : ''"
+          empty-title="暂无复检修正记录"
+          empty-description="在复检中调整标注类别（如弯曲 → 形变）并保存后，这里会自动汇总数量。"
+          @retry="fetchReviewCorrectionStats"
+        />
+        <div v-else class="dashboard-corrections-body">
+          <p v-if="failedSections.includes('复检修正')" class="dashboard-data-note" role="status">本次读取失败，保留上次统计，请刷新核对。</p>
+          <dl class="dashboard-correction-kpis">
+            <div class="kpi-primary">
+              <dt>类别修正</dt>
+              <dd>{{ formatNumber(reviewCorrectionStats.labelChangedCount) }}<small>处</small></dd>
+            </div>
+            <div>
+              <dt>修正图片</dt>
+              <dd>{{ formatNumber(reviewCorrectionStats.editedImageCount) }}<small>张</small></dd>
+            </div>
+            <div>
+              <dt>涉及任务</dt>
+              <dd>{{ formatNumber(reviewCorrectionStats.editedTaskCount) }}<small>个</small></dd>
+            </div>
+          </dl>
+
+          <div v-if="dashboardTransitionRows.length" class="dashboard-transition-section">
+            <h4 class="dashboard-transition-heading">类别修正明细</h4>
+            <ul class="dashboard-transition-list" aria-label="模型识别到人工修正的类别数量排行">
+              <li v-for="row in dashboardTransitionRows" :key="row.key" class="dashboard-transition-row">
+                <div class="transition-row-top">
+                  <span class="transition-pair">
+                    <span class="transition-from">{{ row.fromName }}</span>
+                    <span class="transition-arrow" aria-hidden="true">→</span>
+                    <span class="transition-to">{{ row.toName }}</span>
+                  </span>
+                  <strong class="transition-count">{{ formatNumber(row.count) }} 处</strong>
+                </div>
+                <span class="transition-meter" aria-hidden="true"><i :style="{ width: row.width }" /></span>
+              </li>
+            </ul>
+          </div>
+          <p v-else class="dashboard-data-note">当前人工修正以框位微调或增删为主，尚未产生改类记录。</p>
+
+          <div v-if="dashboardExtraCorrections.length || (reviewCorrectionStats.boxAdjustedCount || 0) > 0" class="dashboard-extra-corrections">
+            <span
+              v-for="item in dashboardExtraCorrections"
+              :key="item.key"
+              class="extra-correction-pill"
+              :class="'kind-' + item.kind"
+            >
+              {{ item.text }} × {{ formatNumber(item.count) }}
+            </span>
+            <span v-if="(reviewCorrectionStats.boxAdjustedCount || 0) > 0" class="extra-correction-pill kind-box">
+              仅调框位置 × {{ formatNumber(reviewCorrectionStats.boxAdjustedCount) }}
+            </span>
+          </div>
         </div>
       </el-card>
 
@@ -326,6 +398,7 @@ import {
 } from '@element-plus/icons-vue'
 import { captureAccountRequest } from '../api/request'
 const request=captureAccountRequest()
+import { formatReviewCorrectionItems, hasReviewCorrections } from '../utils/reviewCorrections'
 import { getWorkUnitSummary, getDuplicateSummary } from '../api/dashboard'
 
 const userStore = useUserStore()
@@ -394,6 +467,16 @@ const detectionTimeRange = ref('month')
 const trendMetric = ref('total')
 const modelStats = ref([])
 const modelStatsLoading = ref(false)
+const reviewCorrectionStats = ref(null)
+const reviewCorrectionLoading = ref(false)
+const hasDashboardReviewCorrections = computed(() => hasReviewCorrections(reviewCorrectionStats.value))
+const dashboardCorrectionItems = computed(() => formatReviewCorrectionItems(reviewCorrectionStats.value))
+const dashboardTransitionRows = computed(() => {
+  const rows = dashboardCorrectionItems.value.filter(item => item.kind === 'transition')
+  const peak = Math.max(1, ...rows.map(item => Number(item.count) || 0))
+  return rows.map(item => ({ ...item, width: `${Math.max(8, Math.round(((Number(item.count) || 0) / peak) * 100))}%` }))
+})
+const dashboardExtraCorrections = computed(() => dashboardCorrectionItems.value.filter(item => item.kind !== 'transition'))
 const trendLoading = ref(false)
 const trendScopeLabel = computed(() => ({ week: '近 7 天，按日', month: '近 12 个月，按月', year: '全部年份，按年' })[detectionTimeRange.value])
 let trendRequestGeneration = 0
@@ -582,7 +665,7 @@ async function refreshAll() {
   refreshing.value = true
   try {
     const roleReads = isSupervisor.value
-      ? [loadApplications(), fetchDeviceData(), fetchEmployeeData(), fetchModelStats()]
+      ? [loadApplications(), fetchDeviceData(), fetchEmployeeData(), fetchModelStats(), fetchReviewCorrectionStats()]
       : [readInboxGroup('detection'), readInboxGroup('verification'), readEmployeeUsage(), fetchWorkUnitSummary(), fetchDuplicateSummary(), employeeTodosRef.value?.refresh?.()]
     await Promise.all([...roleReads, fetchDashboardStats()])
     if (!disposed && isSupervisor.value) await updateChartData()
@@ -670,6 +753,19 @@ async function fetchModelStats() {
     modelStats.value = res.data.data
   } catch { if (!disposed) markSectionFailed('模型') }
   finally { if (!disposed) modelStatsLoading.value = false }
+}
+
+async function fetchReviewCorrectionStats() {
+  if (reviewCorrectionLoading.value || disposed) return
+  reviewCorrectionLoading.value = true
+  try {
+    const res = await dashboardRequest('复检修正', '/api/dashboard/review-correction-stats', { params: companyScope })
+    if (disposed) return
+    const data = res.data?.data
+    if (!data || typeof data !== 'object') throw new Error('复检修正统计格式异常')
+    reviewCorrectionStats.value = data
+  } catch { if (!disposed) markSectionFailed('复检修正') }
+  finally { if (!disposed) reviewCorrectionLoading.value = false }
 }
 
 // ── 图表更新 ──
@@ -1575,6 +1671,152 @@ button.highlight-card { text-align:left; font:inherit; color:inherit; cursor:poi
 .employee-history-summary > summary:focus-visible { outline:2px solid var(--app-primary); outline-offset:3px; border-radius:4px; }
 .text-danger { color: var(--app-danger); }
 .text-success { color: var(--app-success); }
+
+/* ── 首页复检修正统计卡片 ── */
+.correction-panel-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--app-primary);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.correction-panel-link:hover { text-decoration: underline; }
+.dashboard-corrections-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  flex: 1 1 auto;
+}
+.dashboard-correction-kpis {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 12px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #f8fbff 0%, #f1f6fe 100%);
+  border: 1px solid #dbe6f6;
+  font-variant-numeric: tabular-nums;
+}
+.dashboard-correction-kpis dt {
+  font-size: 12px;
+  color: var(--app-text-secondary);
+}
+.dashboard-correction-kpis dd {
+  margin: 4px 0 0;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--app-text);
+}
+.dashboard-correction-kpis .kpi-primary dd {
+  color: var(--app-primary);
+}
+.dashboard-correction-kpis small {
+  margin-left: 2px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--app-text-muted);
+}
+.dashboard-transition-section {
+  display: grid;
+  gap: 10px;
+}
+.dashboard-transition-heading {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--app-text-secondary);
+}
+.dashboard-transition-list {
+  display: grid;
+  gap: 11px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 240px;
+  overflow-y: auto;
+  font-variant-numeric: tabular-nums;
+}
+.dashboard-transition-row {
+  display: grid;
+  gap: 5px;
+}
+.transition-row-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13.5px;
+}
+.transition-pair {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.transition-from {
+  color: var(--app-text-secondary);
+}
+.transition-arrow {
+  color: var(--app-primary);
+  font-weight: 650;
+}
+.transition-to {
+  color: var(--app-primary-deep, #143967);
+  font-weight: 650;
+}
+.transition-count {
+  color: var(--app-text);
+  font-weight: 650;
+  white-space: nowrap;
+}
+.transition-meter {
+  display: block;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--app-primary-soft, #e8f0fe);
+  overflow: hidden;
+}
+.transition-meter i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #2563eb 0%, #3b82f6 100%);
+}
+.dashboard-extra-corrections {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid var(--app-border);
+  font-variant-numeric: tabular-nums;
+}
+.extra-correction-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 550;
+  border: 1px solid #d5e1f2;
+  background: #f8fafd;
+  color: var(--app-text-secondary);
+}
+.extra-correction-pill.kind-removed {
+  border-color: #f3c8c8;
+  background: #fff6f6;
+  color: #9f2424;
+}
+.extra-correction-pill.kind-added {
+  border-color: #bfe4d5;
+  background: #f2fbf7;
+  color: #136b50;
+}
 
 .summary-item {
   display: flex;

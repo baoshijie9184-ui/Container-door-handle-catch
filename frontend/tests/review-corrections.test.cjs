@@ -34,12 +34,16 @@ test('formatReviewCorrectionItems formats label transitions, removals, and addit
   )
 })
 
-test('review correction summary is wired into task trace panel, review dialog, and annotation controls', () => {
+test('review correction summary is wired into home dashboard, task trace panel, review dialog, and annotation controls', () => {
+  const home = fs.readFileSync(path.resolve(__dirname, '../src/views/Home.vue'), 'utf8')
   const trace = fs.readFileSync(path.resolve(__dirname, '../src/components/TaskTracePanel.vue'), 'utf8')
   const detection = fs.readFileSync(path.resolve(__dirname, '../src/views/ImageDetection.vue'), 'utf8')
   const annotation = fs.readFileSync(path.resolve(__dirname, '../src/components/ImageAnnotationReview.vue'), 'utf8')
   const evidence = fs.readFileSync(path.resolve(__dirname, '../src/components/EvidenceComparison.vue'), 'utf8')
 
+  assert.match(home, /\/api\/dashboard\/review-correction-stats/)
+  assert.match(home, /chart-card-narrow review-correction-dashboard-card/)
+  assert.match(home, /复检修正统计/)
   assert.match(trace, /<ReviewCorrectionSummary/)
   assert.match(detection, /<ReviewCorrectionSummary/)
   assert.match(detection, /onReviewCorrectionsUpdated/)

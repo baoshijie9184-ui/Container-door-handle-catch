@@ -144,5 +144,17 @@ class ReviewAnnotationsTest {
         assertEquals(3, summary.totalCorrectionCount());
         assertEquals(List.of(new ReviewAnnotations.LabelTransition("Bent", "Deformed", 2)), summary.transitions());
         assertEquals(List.of(new ReviewAnnotations.LabelCount("Rusty", 1)), summary.removed());
+
+        var emptyTask = new DetectionTask();
+        emptyTask.setTaskId("det_task_archive_only");
+        emptyTask.setOriginalImageKeysJson("[\"src/z.jpg\"]");
+        emptyTask.setReviewAnnotationsJson("{\"archive\":{\"prefix\":\"JY/\"}}");
+        var dashboard = service.aggregateCorrections(List.of(task, emptyTask));
+        assertEquals(1, dashboard.editedTaskCount());
+        assertEquals(2, dashboard.editedImageCount());
+        assertEquals(2, dashboard.labelChangedCount());
+        assertEquals(1, dashboard.removedCount());
+        assertEquals(3, dashboard.totalCorrectionCount());
+        assertEquals(List.of(new ReviewAnnotations.LabelTransition("Bent", "Deformed", 2)), dashboard.transitions());
     }
 }
