@@ -233,7 +233,7 @@
 <script setup>
 import InspectionFlowNav from '@/components/InspectionFlowNav.vue'
 import { recordFolderLabel } from '@/utils/imageFolderLabel'
-import { createFolderMetadata, downloadMetadata, folderRoot, imageContentType, MAX_METADATA_BYTES, parseUploadMetadata } from '@/utils/uploadMetadata'
+import { createFolderMetadata, downloadMetadata, folderRoot, handoffDefaultCaptureTime, imageContentType, MAX_METADATA_BYTES, parseUploadMetadata } from '@/utils/uploadMetadata'
 import { resolveUploadStepper } from '@/utils/uploadPipelineStateMachine'
 import { computed, onMounted, onBeforeUnmount, reactive, ref, toRaw } from 'vue'
 import { storeToRefs } from 'pinia'
@@ -279,6 +279,7 @@ const handoffs = ref([])
 const handoffError = ref('')
 const selectedHandoff = computed(() => handoffs.value.find(row => row.collectionNumber === folderInfo.collectionNumber))
 let lastHandoffLocation = ''
+let lastHandoffCaptureTime = ''
 const captureEmployees = computed(() => {
   const order = selectedHandoff.value
   const people = employeeList.value.filter(person => person.employeeType === 'COLLECTION' || /^COL-/.test(person.employeeNumber))
@@ -293,6 +294,10 @@ function selectHandoff() {
   if (!folderInfo.captureLocation || folderInfo.captureLocation === lastHandoffLocation)
     folderInfo.captureLocation = order?.captureLocation || ''
   lastHandoffLocation = order?.captureLocation || ''
+  const defaultTime = handoffDefaultCaptureTime(order)
+  if (!folderInfo.captureTime || folderInfo.captureTime === lastHandoffCaptureTime)
+    folderInfo.captureTime = defaultTime
+  lastHandoffCaptureTime = defaultTime
   if (order) folderInfo.collector = order.collector
 }
 function fillHandoffDetails() {
@@ -302,6 +307,9 @@ function fillHandoffDetails() {
   folderInfo.deviceName = order.deviceCode
   folderInfo.captureLocation ||= order.captureLocation || ''
   lastHandoffLocation = order.captureLocation || ''
+  const defaultTime = handoffDefaultCaptureTime(order)
+  folderInfo.captureTime ||= defaultTime
+  lastHandoffCaptureTime = defaultTime
 }
 async function loadHandoffs() {
   const scope = accountScope()
@@ -591,6 +599,7 @@ const resetBatchState = () => {
   folderInfo.photoCount = null
   folderInfo.storageDevice = ''
   lastHandoffLocation = ''
+  lastHandoffCaptureTime = ''
   folderError.value = ''
   cityHint.value = ''
   folderInfo.collector = ''

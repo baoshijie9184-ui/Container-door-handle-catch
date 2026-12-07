@@ -1,9 +1,18 @@
+import { beijingDateTime } from './beijingTime.js'
+
 const captureTextLimits = {
   captureDate: 10, captureTime: 19, region: 128, captureLocation: 200, collector: 128,
   collectorName: 128, deviceName: 128, imageFolderName: 255, storageDevice: 128, storageFolder: 1024
 }
 
 export const MAX_METADATA_BYTES = 256 * 1024
+
+export function handoffDefaultCaptureTime(order) {
+  const raw = order?.completedAt || order?.createdAt || ''
+  if (!raw) return ''
+  const formatted = beijingDateTime(raw)
+  return formatted ? formatted.replace(' ', 'T') : ''
+}
 
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value)
 function knownFields(value, keys, label) {

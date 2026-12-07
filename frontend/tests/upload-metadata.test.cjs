@@ -62,3 +62,20 @@ test('counts supported picture files regardless of browser MIME and resumes sepa
   assert.deepEqual(remainingFolderImages(folder,[{fileName:'a.jpg',relativePath:folder[0].webkitRelativePath}]),[folder[1]])
   assert.deepEqual(remainingFolderImages(folder,[{fileName:'a.jpg'}]),folder)
 })
+
+test('derives Beijing default capture time from supervisor submission timestamps while remaining editable', async () => {
+  const { handoffDefaultCaptureTime } = await importFrontendModule('src', 'utils', 'uploadMetadata.js')
+  assert.equal(
+    handoffDefaultCaptureTime({
+      completedAt: '2026-12-07T15:41:55.454903942Z',
+      createdAt: '2026-12-07T15:34:06.643621557Z'
+    }),
+    '2026-12-07T23:41:55'
+  )
+  assert.equal(
+    handoffDefaultCaptureTime({ createdAt: '2026-11-26T01:55:00Z' }),
+    '2026-11-26T09:55:00'
+  )
+  assert.equal(handoffDefaultCaptureTime(null), '')
+  assert.equal(handoffDefaultCaptureTime({}), '')
+})

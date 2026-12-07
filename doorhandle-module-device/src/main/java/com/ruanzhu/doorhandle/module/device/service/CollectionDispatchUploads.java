@@ -56,7 +56,14 @@ public class CollectionDispatchUploads implements CollectionUploadRegister {
                 SELECT f.scope_key AS collectionNumber, f.payload_json->>'$.employeeNumber' AS collector,
                        f.payload_json->>'$.employeeName' AS collectorName, f.payload_json->>'$.deviceCode' AS deviceCode,
                        f.payload_json->>'$.title' AS title, f.payload_json->>'$.portLocation' AS captureLocation,
-                       f.payload_json->>'$.city' AS city
+                       f.payload_json->>'$.city' AS city,
+                       NULLIF(NULLIF(f.payload_json->>'$.createdAt', ''), 'null') AS createdAt,
+                       COALESCE(
+                           NULLIF(NULLIF(f.payload_json->>'$.completedAt', ''), 'null'),
+                           NULLIF(NULLIF(f.payload_json->>'$.updatedAt', ''), 'null'),
+                           NULLIF(NULLIF(f.payload_json->>'$.createdAt', ''), 'null'),
+                           DATE_FORMAT(f.updated_at, '%Y-%m-%dT%H:%i:%sZ')
+                       ) AS completedAt
                 FROM runtime_state f
                 WHERE f.namespace='FIELD_DISPATCH_TASK' AND f.state_code='COMPLETED'
                   AND f.payload_json->>'$.taskType'='COLLECTION'
