@@ -1,6 +1,6 @@
 <template>
   <section class="page-shell application-history">
-    <PageHero title="检测申请审批" icon="DocumentChecked">
+    <PageHero title="任务申请审批" icon="DocumentChecked">
       <template #actions>
         <el-button type="primary" plain @click="$router.push({ path: '/inspection/uploads/dispatch', query: { review: '1' } })"><AppIcon name="CircleCheck" :size="16" />处理待审批上传</el-button>
         <el-button :loading="loading" @click="refresh"><AppIcon name="Refresh" :size="16" />刷新</el-button>

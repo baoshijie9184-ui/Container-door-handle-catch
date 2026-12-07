@@ -76,12 +76,12 @@ const routes = [
       {
         path: 'inspection/applications', name: 'detectionApplicationHistory',
         component: () => import('../views/inspection/DetectionApplicationHistory.vue'),
-        meta: { title: '检测申请审批', requiresAuth: true, supervisorOnly: true }
+        meta: { title: '任务申请审批', requiresAuth: true, supervisorOnly: true }
       },
       {
         path: 'inspection/my-applications', name: 'myDetectionApplications',
         component: () => import('../views/inspection/MyDetectionApplications.vue'),
-        meta: { title: '我的检测申请', requiresAuth: true }
+        meta: { title: '我的任务申请', requiresAuth: true }
       },
       {
         path: 'inspection/historical-ledger', name: 'historicalDetectionLedger',
@@ -242,7 +242,7 @@ const routes = [
         path: 'agent/markets', name: 'agentMarkets', component: () => import('../views/AgentMarkets.vue'),
         meta: { title: '资源市场', requiresAuth: true, icon: 'Operation' }
       },
-      {path:'agent/model-quotas',name:'agentLlmManagement',component:()=>import('../views/AgentLlmManagement.vue'),meta:{title:'用量统计',requiresAuth:true}},
+      {path:'agent/model-quotas',name:'agentLlmManagement',component:()=>import('../views/AgentLlmManagement.vue'),meta:{title:'模型额度审批',requiresAuth:true}},
       {path:'agent/model-budgets',name:'agentModelBudgets',component:()=>import('../views/AgentModelBudgets.vue'),meta:{title:'企业模型额度',requiresAuth:true,supervisorOnly:true}},
       {path:'agent/model-config',name:'agentModelConfig',component:()=>import('../views/AgentModelConfig.vue'),meta:{title:'Agent 模型配置',requiresAuth:true,supervisorOnly:true,requiresCapability:'agentModelConfig'}},
       {path:'operations/identity',name:'detectionIdentity',component:()=>import('../views/DetectionIdentity.vue'),meta:{title:'任务归属核对',requiresAuth:true,supervisorOnly:true,requiresCapability:'detectionIdentity'}},

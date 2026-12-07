@@ -151,10 +151,19 @@ test('tests\\hash-route-anchor-contract.test.cjs', () => {
     const presentation = readFrontendFile('src', 'utils', 'pagePresentation.js')
     assert.match(todos, /'审批待办'/)
     assert.doesNotMatch(todos, /协同审批待办/)
+    for (const section of ['待审任务申请', '待审报告', '待审额度申请', '待审个人资料']) {
+      assert.ok(todos.includes(section), `CollaborationTodos missing ${section}`)
+    }
     const supervisorOverview = home.slice(home.indexOf('class="dashboard-overview"'), home.indexOf('class="employee-progress"'))
     assert.doesNotMatch(supervisorOverview, /<CollaborationTodos\b/)
     assert.match(router, /path:\s*'approvals\/todos'/)
     assert.match(layout, /path:\s*'\/approvals\/todos',\s*label:\s*'审批待办'/)
+    assert.match(layout, /path:\s*'\/inspection\/applications',\s*label:\s*'任务申请审批'/)
+    assert.match(layout, /path:\s*'\/agent\/model-quotas',\s*label:\s*'模型额度审批'/)
+    assert.match(layout, /label:\s*'资源与模型'/)
+    assert.doesNotMatch(layout, /label:\s*'模型中心'/)
+    assert.doesNotMatch(layout, /'提示词'/)
     assert.match(presentation, /\['\/approvals\/todos',\s*'审批待办',\s*'DocumentChecked',\s*'审批中心'\]/)
+    assert.match(presentation, /\['\/models',\s*'检测模型管理',\s*'Tickets',\s*'资源与模型'\]/)
   })
 }

@@ -63,7 +63,7 @@ test('CC Switch API-Key scope excludes direct/local-routing proxy modes and keep
   const overviewSrc = readProjectFile('frontend-agent', 'src', 'AgentModelOverview.jsx')
 
   // Required CC Switch hubs in Agent rail
-  for (const label of ['供应商', 'MCP', 'Skills', '插件', '提示词', '会话', '用量统计']) {
+  for (const label of ['供应商', 'MCP 工具', '技能管理', '插件', '个人记忆', '会话', '用量统计']) {
     assert.ok(layoutSrc.includes(label), `layout rail missing ${label}`)
   }
 

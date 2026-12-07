@@ -3,21 +3,23 @@ import { productionDispatch } from './workspaceActions.js'
 // Presentation metadata only: route guards and API permissions remain authoritative.
 const sections = [
   ...Object.values(productionDispatch).map(({path, label, icon}) => [path, label, icon, '产线派单']),
-  ['/personal-profile', '个人信息', 'User', '人员与设备'],
   ['/approvals/todos', '审批待办', 'DocumentChecked', '审批中心'],
+  ['/inspection/applications', '任务申请审批', 'DocumentChecked', '审批中心'],
+  ['/inspection/my-applications', '我的任务申请', 'DocumentAdd', '我的申请'],
+  ['/quality/reports', '检测报告审批', 'DocumentChecked', '审批中心'],
   ['/profile-approvals', '个人资料审批', 'User', '审批中心'],
+  ['/personal-profile', '个人信息', 'User', '资源与模型'],
   ['/inspection/tasks', '任务列表', 'Tickets', '检测业务'],
   ['/inspection/uploads', '图片上传记录', 'FolderOpened', '检测业务'],
   ['/inspection/history', '检测记录', 'DocumentCopy', '检测业务'],
   ['/inspection', '检测工作台', 'Picture', '检测业务'],
-  ['/quality/reports', '报告与审批', 'Document', '质量管理'],
-  ['/device-records', '设备使用记录', 'DocumentCopy', '人员与设备'],
-  ['/devices', '设备管理', 'Monitor', '人员与设备'],
-  ['/employees', '人员管理', 'User', '人员与设备'],
-  ['/organization', '账号与组织', 'User', '人员与设备'],
-  ['/models', '检测模型', 'Tickets', '模型中心'],
+  ['/device-records', '设备使用记录', 'DocumentCopy', '资源与模型'],
+  ['/devices', '设备管理', 'Monitor', '资源与模型'],
+  ['/employees', '人员管理', 'User', '资源与模型'],
+  ['/organization', '账号与组织', 'User', '资源与模型'],
+  ['/models', '检测模型管理', 'Tickets', '资源与模型'],
   ['/operations/identity', '任务归属核对', 'Key', '安全与审计'],
-  ['/operations/audit', '系统审计日志', 'DocumentChecked', '业务治理'],
+  ['/operations/audit', '系统审计日志', 'DocumentChecked', '安全与审计'],
   ['/agent/chat', '智能对话', 'ChatDotRound', '智能助手'],
   ['/agent/trace', '执行记录', 'Connection', '智能助手'],
   ['/agent/actions', '操作确认', 'CircleCheck', '智能助手'],
@@ -27,7 +29,7 @@ const sections = [
   ['/agent/plugins', '内置插件', 'Operation', '智能助手'],
   ['/agent/mcp', 'MCP 工具', 'Operation', '智能助手'],
   ['/agent/model-config', '模型配置', 'Tickets', '智能助手'],
-  ['/agent/model-quotas', 'LLM模型管理', 'Cpu', '智能助手'],
+  ['/agent/model-quotas', '模型额度审批', 'Cpu', '审批中心'],
   ['/agent/model-budgets', '企业模型额度', 'DataAnalysis', '智能助手'],
   ['/upload', '图片上传', 'Upload', '检测业务'],
   ['/home', '首页总览', 'DataAnalysis', '工作空间'],
@@ -43,6 +45,9 @@ export function pagePresentation(route) {
   const tab = String(route.query?.tab || route.meta?.detectionTab || 'workspace')
   if (route.path === '/detection' || route.meta?.detectionTab) {
     return { group: '检测与复检', ...(detectionPresentation[tab] || detectionPresentation.workspace) }
+  }
+  if (route.path === '/agent/model-quotas' && route.query?.hub === 'agent') {
+    return { title: '用量统计', icon: 'DataAnalysis', group: '智能助手' }
   }
   const entry = sections.find(([path]) => route.path === path || route.path.startsWith(path + '/'))
   return entry ? { title: route.meta?.title || entry[1], icon: entry[2], group: entry[3] }

@@ -17,7 +17,7 @@
           </router-link>
           <div class="agent-rail-divider" aria-hidden="true" />
         </template>
-        <router-link v-for="item in agentCoreNavigation" :key="item.path" :to="item.path" class="agent-rail-link"
+        <router-link v-for="item in agentCoreNavigation" :key="item.path" :to="item.query ? { path: item.path, query: item.query } : item.path" class="agent-rail-link"
           :class="{ selected: route.path === item.path }" :aria-current="route.path === item.path ? 'page' : undefined"
           :aria-label="item.label" :title="item.label">
           <AppIcon :name="item.icon" /><span class="rail-item-name">{{ item.label }}</span>
@@ -179,7 +179,7 @@ watch(() => route.path, () => {
 }, {flush:'post'})
 const showBackTop = ref(false)
 const isAgentChatRoute = computed(() => route.path === '/agent/chat')
-const isAgentSection = computed(() => route.path.startsWith('/agent/') && (route.path !== '/agent/model-quotas' || isSupervisor.value))
+const isAgentSection = computed(() => route.path.startsWith('/agent/') && (route.path !== '/agent/model-quotas' || route.query.hub === 'agent'))
 
 const isSupervisor = computed(() => ['SUPERVISOR', 'ADMIN'].includes(userStore.role))
 
@@ -218,10 +218,10 @@ const navGroups = [
     label: '审批中心',
     icon: Checked,
     items: [
-      { path: '/approvals/todos', label: '审批待办', desc: '汇总查看待审批的检测报告与模型额度申请', supervisorOnly: true },
-      { path: '/inspection/applications', label: '检测申请审批', desc: '审批与查看员工提交的检测申请', supervisorOnly: true },
+      { path: '/approvals/todos', label: '审批待办', desc: '汇总查看任务申请、检测报告、模型额度与个人资料待办', supervisorOnly: true },
+      { path: '/inspection/applications', label: '任务申请审批', desc: '审批与查看员工提交的检测与复检申请', supervisorOnly: true },
       { path: '/quality/reports', label: '检测报告审批', desc: '审批员工提交的检测报告', supervisorOnly: true },
-      { path: '/agent/model-quotas', label: '用量统计', desc: '按供应商与模型查看用量、预算与额度审批', supervisorOnly: true },
+      { path: '/agent/model-quotas', label: '模型额度审批', desc: '查看用量、预算并审批员工模型额度申请', supervisorOnly: true },
       { path: '/profile-approvals', label: '个人资料审批', desc: '审批员工个人信息修改申请', supervisorOnly: true }
     ]
   },
@@ -230,7 +230,7 @@ const navGroups = [
     label: '我的申请',
     icon: DocumentAdd,
     items: [
-      { path: '/inspection/my-applications', label: '我的检测申请', desc: '提交检测结果并查看历史申请', inspectorOnly: true },
+      { path: '/inspection/my-applications', label: '我的任务申请', desc: '提交检测/复检申请并查看审批进度', inspectorOnly: true },
       { path: '/quality/reports', label: '我的检测报告', desc: '编写个人草稿并提交主管审批', inspectorOnly: true },
       { path: '/agent/model-quotas', label: '我的模型额度', desc: '查看本人调用用量、个人限额并申请追加', inspectorOnly: true }
     ]
@@ -267,18 +267,11 @@ const navGroups = [
     ]
   },
   {
-    key: 'model',
-    label: '模型中心',
-    icon: Tickets,
-    items: [
-      { path: '/models', label: '检测模型管理', employeeLabel: '检测模型目录', desc: '图像检测模型及其版本' },
-    ]
-  },
-  {
     key: 'resources',
-    label: '人员与设备',
+    label: '资源与模型',
     icon: Operation,
     items: [
+      { path: '/models', label: '检测模型管理', employeeLabel: '检测模型目录', desc: '图像检测模型及其版本' },
       { path: '/devices', label: '设备管理', employeeLabel: '设备目录', desc: '图像采集设备' },
       { path: '/device-records', label: '设备使用记录', desc: '设备调用与维护记录' },
       { path: '/employees', label: '人员管理', employeeLabel: '人员目录', desc: '采集、检测、维修人员' },
@@ -316,21 +309,21 @@ const agentItems = computed(() => visibleNavGroups.value
   .flatMap(group => group.items))
 const agentNavigation = computed(() => {
   const byPath = new Map(visibleNavGroups.value.flatMap(group => group.items).map(item => [item.path, item]))
-  const pick = (path, label, icon, alwaysAllow = false) => {
+  const pick = (path, label, icon, alwaysAllow = false, query = undefined) => {
     const found = byPath.get(path)
     if (!found && !alwaysAllow) return null
-    return { path, label: label || found?.label || path, icon: icon || found?.icon || 'Operation' }
+    return { path, label: label || found?.label || path, icon: icon || found?.icon || 'Operation', query }
   }
   const providers = [
     pick('/agent/model-config', '供应商', 'Key')
   ].filter(Boolean)
   const core = [
-    pick('/agent/mcp', 'MCP（工具协议）', 'Connection'),
-    pick('/agent/skills', 'Skills（技能）', 'Collection'),
+    pick('/agent/mcp', 'MCP 工具', 'Connection'),
+    pick('/agent/skills', '技能管理', 'Collection'),
     pick('/agent/plugins', '插件', 'Operation'),
-    pick('/agent/memory', '提示词', 'Document'),
+    pick('/agent/memory', '个人记忆', 'Document'),
     pick('/agent/chat', '会话', 'ChatDotRound'),
-    pick('/agent/model-quotas', '用量统计', 'DataAnalysis')
+    pick('/agent/model-quotas', '用量统计', 'DataAnalysis', false, { hub: 'agent' })
   ].filter(Boolean)
   const extra = [
     pick('/agent/trace', '执行记录', 'Tickets', true),

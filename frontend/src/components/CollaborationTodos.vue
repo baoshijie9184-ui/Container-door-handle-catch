@@ -40,18 +40,25 @@ import { captureAccountRequest } from '../api/request'
 import { useAccountOperationScope } from '../composables/useAccountOperationScope'
 import { useResourceChanges } from '../composables/useResourceChanges'
 import { knownCount } from '../utils/countPresentation'
+import { needsDetectionBatch } from '../utils/workUnitApplications'
 
-const user = useUserStore(), supervisor = computed(() => user.role === 'SUPERVISOR'), loading = ref(false)
+const user = useUserStore(), supervisor = computed(() => ['SUPERVISOR', 'ADMIN'].includes(user.role)), loading = ref(false)
 const request = captureAccountRequest()
-const reports = ref({ items: [], total: null, error: '' })
-const quota = ref({ items: [], total: null, error: '' })
+const emptyGroup = () => ({ items: [], total: null, error: '' })
+const tasks = ref(emptyGroup())
+const reports = ref(emptyGroup())
+const quota = ref(emptyGroup())
+const profiles = ref(emptyGroup())
 const scope = useAccountOperationScope(() => {
-  reports.value = { items: [], total: null, error: '' }
-  quota.value = { items: [], total: null, error: '' }
+  tasks.value = emptyGroup()
+  reports.value = emptyGroup()
+  quota.value = emptyGroup()
+  profiles.value = emptyGroup()
 })
 const read = scope.channel()
 const reportQuery = computed(() => ({ status: 'SUBMITTED', ...(supervisor.value ? { awaitingMyApproval: '1' } : {}) }))
 const quotaQuery = computed(() => ({ scope: supervisor.value ? 'team' : 'mine', status: 'PENDING' }))
+const profileQuery = computed(() => ({ scope: supervisor.value ? 'team' : 'mine', status: 'PENDING' }))
 
 function readPreview(response, field) {
   const data = response.data?.code === 200 ? response.data.data : response.data
@@ -65,9 +72,11 @@ function readPreview(response, field) {
 async function refresh() {
   const token = read.begin()
   loading.value = true
+  const isSup = supervisor.value
   const reportFilter = reportQuery.value
   const quotaFilter = quotaQuery.value
-  await Promise.allSettled([
+  const profileFilter = profileQuery.value
+  const requests = [
     request.get('/api/detection/reports', {
       params: { page: 1, size: 5, ...reportFilter }, signal: token.signal
     }).then(response => {
@@ -90,20 +99,90 @@ async function refresh() {
           to: { path: '/agent/model-quotas', query: { ...quotaFilter, applicationId: row.id } }
         }))
       }
-    }).catch(() => { if (read.current(token)) quota.value = { ...quota.value, error: '额度待办暂不可读取，请到额度页核对。' } })
-  ])
+    }).catch(() => { if (read.current(token)) quota.value = { ...quota.value, error: '额度待办暂不可读取，请到额度页核对。' } }),
+    request.get('/api/profile-change-requests', {
+      params: { ...profileFilter, page: 1, size: 5 }, signal: token.signal
+    }).then(response => {
+      const { items, total } = readPreview(response, 'records')
+      if (read.current(token)) profiles.value = {
+        total, error: '', items: items.map(row => ({
+          id: row.id,
+          title: (row.applicantName || row.employeeNumber || '员工资料申请') + (row.employeeNumber && row.applicantName ? `（${row.employeeNumber}）` : ''),
+          description: row.reason ? `修改说明：${row.reason}` : '个人资料修改待审核',
+          to: isSup ? '/profile-approvals' : '/personal-profile'
+        }))
+      }
+    }).catch(() => { if (read.current(token)) profiles.value = { ...profiles.value, error: '个人资料待办暂不可读取，请到审批页核对。' } })
+  ]
+  if (isSup) {
+    requests.push(
+      Promise.all([
+        request.get('/api/detection/supervisor/work-units/pending', { signal: token.signal }),
+        request.get('/api/detection/board/uploads', { params: { scope: 'team', approvalStatus: 'PENDING', page: 1, size: 5 }, signal: token.signal })
+      ]).then(([appRes, uploadRes]) => {
+        const appRows = appRes.data?.code === 200 && Array.isArray(appRes.data.data) ? appRes.data.data.filter(needsDetectionBatch) : null
+        const uploadData = uploadRes.data?.code === 200 ? uploadRes.data.data : null
+        const uploadTotal = knownCount(uploadData?.total)
+        if (!appRows || !Array.isArray(uploadData?.items) || uploadTotal === null) throw new Error('任务申请待办未完整读取')
+        const combined = [
+          ...uploadData.items.map(row => ({
+            id: 'upload-' + row.taskId,
+            title: `${row.creatorName || row.creator}（${row.creator}）`,
+            description: `待审批 · ${row.totalImages} 张图片 · ${row.folder || '原图上传'}`,
+            to: { path: '/inspection/uploads/dispatch', query: { review: '1', keyword: row.taskId } }
+          })),
+          ...appRows.map(row => ({
+            id: 'app-' + row.workUnitId,
+            title: `${row.applicantUserId} · 申请 #${row.id}`,
+            description: `${row.status === 'WAITING' ? '待审批' : '待补原图文件夹'} · 最多 ${row.imageCount} 张`,
+            to: { path: '/inspection/uploads/dispatch', query: { application: row.workUnitId } }
+          }))
+        ]
+        if (read.current(token)) tasks.value = {
+          total: appRows.length + uploadTotal,
+          error: '',
+          items: combined.slice(0, 5)
+        }
+      }).catch(() => { if (read.current(token)) tasks.value = { ...tasks.value, error: '任务申请待办暂不可读取，请到任务申请审批页核对。' } })
+    )
+  }
+  await Promise.allSettled(requests)
   if (read.current(token)) loading.value = false
 }
 
-useResourceChanges({ domains: ['QUALITY_REPORT', 'LLM_QUOTA_APPLICATION', 'MODEL_BUDGET'], refresh })
+useResourceChanges({
+  domains: ['QUALITY_REPORT', 'LLM_QUOTA_APPLICATION', 'MODEL_BUDGET', 'WORK_UNIT_APPLICATION', 'DETECTION_TASK', 'EMPLOYEE_PROFILE'],
+  refresh
+})
 onMounted(refresh)
-const groups = computed(() => [{
-  key: 'report', icon: 'DocumentChecked', label: supervisor.value ? '待审报告' : '已提交的报告', ...reports.value,
-  to: { path: '/quality/reports', query: reportQuery.value }, link: '查看待审批报告', allLabel: '查看全部待审批报告'
-}, {
-  key: 'quota', icon: 'Cpu', label: supervisor.value ? '待审额度申请' : '模型额度申请', ...quota.value,
-  to: { path: '/agent/model-quotas', query: quotaQuery.value }, link: '查看待审批申请', allLabel: '查看全部待审批申请'
-}])
+
+const groups = computed(() => {
+  if (!supervisor.value) {
+    return [{
+      key: 'report', icon: 'DocumentChecked', label: '已提交的报告', ...reports.value,
+      to: { path: '/quality/reports', query: reportQuery.value }, link: '查看我的检测报告', allLabel: '查看全部待审批报告'
+    }, {
+      key: 'quota', icon: 'Cpu', label: '模型额度申请', ...quota.value,
+      to: { path: '/agent/model-quotas', query: quotaQuery.value }, link: '查看我的模型额度', allLabel: '查看全部待审批申请'
+    }, {
+      key: 'profile', icon: 'User', label: '个人资料修改申请', ...profiles.value,
+      to: '/personal-profile', link: '查看个人信息', allLabel: '查看全部修改记录'
+    }]
+  }
+  return [{
+    key: 'task', icon: 'FolderOpened', label: '待审任务申请', ...tasks.value,
+    to: '/inspection/applications', link: '前往任务申请审批', allLabel: '查看全部任务申请审批'
+  }, {
+    key: 'report', icon: 'DocumentChecked', label: '待审报告', ...reports.value,
+    to: { path: '/quality/reports', query: reportQuery.value }, link: '查看待审批报告', allLabel: '查看全部待审批报告'
+  }, {
+    key: 'quota', icon: 'Cpu', label: '待审额度申请', ...quota.value,
+    to: { path: '/agent/model-quotas', query: quotaQuery.value }, link: '前往模型额度审批', allLabel: '查看全部待审批额度申请'
+  }, {
+    key: 'profile', icon: 'User', label: '待审个人资料', ...profiles.value,
+    to: '/profile-approvals', link: '前往个人资料审批', allLabel: '查看全部个人资料审批'
+  }]
+})
 </script>
 <style scoped>
 .employee-submissions {margin-top:7px}
