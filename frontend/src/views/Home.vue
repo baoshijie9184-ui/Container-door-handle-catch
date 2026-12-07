@@ -112,8 +112,8 @@
 
     <!-- ── 图表 + 摘要区（主管端展示企业全局分析，员工端聚焦个人待办与快捷入口） ── -->
     <section v-if="isSupervisor" class="content-grid">
-      <!-- 检测量统计：按时间 / 按模型统一切换 (左侧宽) -->
-      <el-card class="chart-card-wide">
+      <!-- 检测量统计：按时间 / 按模型统一切换 (整行宽) -->
+      <el-card class="chart-card-full">
         <template #header>
           <div class="panel-header">
             <div>
@@ -146,55 +146,6 @@
           <CollectionEmptyState v-if="!modelStats.length" :loading="modelStatsLoading" :error="failedSections.includes('模型') ? '模型使用量暂不可读取，请重新读取。' : ''" empty-title="暂无模型使用记录" empty-description="完成检测任务后，这里会显示各模型的累计使用量。" @retry="fetchModelStats" />
           <p v-else-if="failedSections.includes('模型')" class="dashboard-data-note" role="status">本次读取失败，保留上次模型统计，请刷新核对。</p>
           <ModelUsageOverview v-if="modelStats.length" :models="modelStats" />
-        </div>
-      </el-card>
-
-      <!-- 快速状态 (右侧窄) -->
-      <el-card class="chart-card-narrow">
-        <template #header>
-          <div class="panel-header">
-            <div>
-              <h3 class="app-panel-title">快速状态</h3>
-            </div>
-          </div>
-        </template>
-        <div class="quick-stats">
-          <router-link class="quick-stat-item" :to="completedDetectionHistory">
-            <div class="qs-icon qs-icon-blue">
-              <el-icon><DataAnalysis /></el-icon>
-            </div>
-            <div class="qs-content">
-              <div class="qs-value">{{ formatNumber(totalDetections) }}</div>
-              <div class="qs-label">{{ isSupervisor ? '企业累计检测任务' : '我可查看的已完成任务' }}</div>
-            </div>
-          </router-link>
-          <router-link class="quick-stat-item" to="/devices">
-            <div class="qs-icon qs-icon-steel">
-              <el-icon><Monitor /></el-icon>
-            </div>
-            <div class="qs-content">
-              <div class="qs-value">{{ formatNumber(deviceStatus.inUse) }}/{{ formatNumber(totalDevices) }}</div>
-              <div class="qs-label">使用中 / 登记设备</div>
-            </div>
-          </router-link>
-          <router-link class="quick-stat-item" to="/employees">
-            <div class="qs-icon qs-icon-blue">
-              <el-icon><User /></el-icon>
-            </div>
-            <div class="qs-content">
-              <div class="qs-value">{{ formatNumber(employeeStatus.active) }}/{{ formatNumber(totalEmployees) }}</div>
-              <div class="qs-label">人员在岗</div>
-            </div>
-          </router-link>
-          <router-link class="quick-stat-item" to="/employees">
-            <div class="qs-icon qs-icon-slate">
-              <el-icon><User /></el-icon>
-            </div>
-            <div class="qs-content">
-              <div class="qs-value">{{ formatNumber(totalEmployees) }}</div>
-              <div class="qs-label">登记人员总数</div>
-            </div>
-          </router-link>
         </div>
       </el-card>
 
@@ -1624,65 +1575,6 @@ button.highlight-card { text-align:left; font:inherit; color:inherit; cursor:poi
 .employee-history-summary > summary:focus-visible { outline:2px solid var(--app-primary); outline-offset:3px; border-radius:4px; }
 .text-danger { color: var(--app-danger); }
 .text-success { color: var(--app-success); }
-
-/* ── 快速状态 ── */
-
-.quick-stats {
-  display: grid;
-  gap: 12px;
-  align-content: start;
-}
-
-.quick-stat-item {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 16px 18px;
-  border-radius: 12px;
-  background: var(--app-surface);
-  border: 1px solid rgba(37, 99, 235, 0.08);
-  cursor: pointer;
-  transition: border-color var(--app-transition-fast), background-color var(--app-transition-fast), box-shadow var(--app-transition-fast), transform var(--app-transition-fast);
-}
-
-.quick-stat-item:hover {
-  border-color: rgba(37, 99, 235, 0.18);
-  background: var(--app-surface-strong);
-  transform: translateX(2px);
-  box-shadow: var(--app-shadow-sm);
-}
-
-.qs-icon {
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
-  display: grid;
-  place-items: center;
-  font-size: 20px;
-  flex-shrink: 0;
-}
-
-.qs-icon-blue  { color: var(--app-primary); background: var(--app-primary-soft); }
-.qs-icon-steel { color: var(--app-success); background: var(--app-success-soft); }
-.qs-icon-slate { color: var(--app-text-secondary); background: var(--app-info-soft); }
-
-.qs-content {
-  flex: 1;
-  min-width: 0;
-}
-
-.qs-value {
-  font-size: 30px;
-  font-weight: 800;
-  color: var(--app-text);
-  line-height: 1.2;
-}
-
-.qs-label {
-  margin-top: 4px;
-  font-size: 16.5px;
-  color: var(--app-text-muted);
-}
 
 .summary-item {
   display: flex;
