@@ -220,8 +220,6 @@
           <el-table-column label="操作" width="238" fixed="right">
             <template #default="{ row }">
               <div class="row-actions">
-                <router-link v-if="isCollection && !row.uploadNumber && !row.uploadStarted && row.source !== 'UPLOAD_REGISTER' && row.status === 'COMPLETED'"
-                  :to="{name:'upload',query:{cj:row.dispatchId,collector:row.employeeNumber,device:row.deviceCode}}">上传原图</router-link>
                 <span v-if="row.source === 'UPLOAD_REGISTER'" class="terminal-text">{{ row.uploadNumber ? '已归档' : '上传中' }}</span>
                 <template v-else-if="row.status === 'ASSIGNED' || row.status === 'IN_PROGRESS'">
                   <el-button
