@@ -95,7 +95,11 @@ test('详情页移除统计口径解释、复检站点和责任人展示项', ()
   const resultSnapshot = readFrontendFile('src', 'components', 'TaskResultSnapshot.vue')
   assert.doesNotMatch(noDetection, /统计口径|实测漏检率与 AP 需另行评估/)
   assert.doesNotMatch(tracePanel, /记录责任人|QualityStageGuidance|已读资料版本|已读分派版本/)
-  assert.doesNotMatch(traceDetails, /复检站点|尚未登记/)
+  assert.doesNotMatch(traceDetails, /复检站点|尚未登记|检测设置|检测模型编号|置信度阈值/)
+  const reportBasis = readFrontendFile('src', 'components', 'ReportBasis.vue')
+  assert.match(reportBasis, /检测模型编号/)
+  assert.match(reportBasis, /模型版本/)
+  assert.match(reportBasis, /置信度阈值/)
   assert.doesNotMatch(resultSnapshot, /<dt>责任人<\/dt>/)
   for (const file of [
     ['src', 'components', 'QualityStageGuidance.vue'],

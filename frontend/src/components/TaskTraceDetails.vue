@@ -15,10 +15,6 @@
       <h4><AppIcon name="Tickets" :size="17" />任务与采集</h4>
       <dl><div><dt>任务编号</dt><dd><TaskNumber :task-id="detail.taskId" :number="detail.taskNumber" /></dd></div><div><dt>当前状态</dt><dd class="trace-statuses"><StatusBadge domain="flow" :code="detail.flowStatus" /><StatusBadge domain="detection" :code="detail.status" /></dd></div><div><dt>采集日期</dt><dd>{{ detail.captureDate || '未记录' }}</dd></div><div><dt>采集城市</dt><dd>{{ detail.region || '待核对' }}</dd></div><div><dt>采集人</dt><dd>{{ detail.collector || '未记录' }}</dd></div><div><dt>采集设备</dt><dd>{{ detail.deviceName || '未记录' }}</dd></div><div><dt>图片文件夹</dt><dd>{{ detail.imageFolderName || '未记录' }}</dd></div></dl>
     </section>
-    <section v-if="visible.showDetection" aria-label="检测设置">
-      <h4><AppIcon name="Picture" :size="17" />检测设置</h4>
-      <dl><div><dt>检测模型编号</dt><dd>{{ detail.modelId ?? '未记录' }}</dd></div><div><dt>模型版本</dt><dd>{{ detail.modelVersion || '未记录' }}</dd></div><div><dt>置信度阈值</dt><dd>{{ formatEvidenceConfidence(detail.threshold) }}</dd></div></dl>
-    </section>
     <section v-if="visible.showReview" aria-label="复检记录">
       <h4><AppIcon name="Search" :size="17" />复检</h4>
       <p v-if="detail.historicalSelfReview">历史签署记录显示，本轮检测和复检由同一人完成。</p>
@@ -36,7 +32,7 @@ import {computed} from 'vue'
 import AppIcon from './AppIcon.vue'
 import StatusBadge from './StatusBadge.vue'
 import { beijingDateTime } from '@/utils/beijingTime'
-import { formatEvidenceConfidence, qualityReviewCountText } from '@/utils/qualityRecords'
+import { qualityReviewCountText } from '@/utils/qualityRecords'
 import { formatStageNumber, traceVisibleSections } from '@/utils/taskDetailStages'
 const props=defineProps({ detail: { type: Object, required: true } })
 const displayNumber = formatStageNumber

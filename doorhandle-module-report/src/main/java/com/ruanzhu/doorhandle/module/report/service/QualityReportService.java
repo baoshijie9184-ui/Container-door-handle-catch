@@ -461,7 +461,7 @@ public class QualityReportService {
     private View view(Row r){var shown=display(r);return new View(r.reportId(),r.previousReportId(),r.ownerUserId(),r.ownerUsername(),r.taskId(),InspectionTerms.reportTitle(r.title()),shown.narrative(),r.status(),r.version(),shown.source(),r.sourceSha256(),r.snapshotSha256(),r.submittedAt(),r.decidedAt(),r.deciderUsername(),r.decisionReason(),r.createdAt(),r.updatedAt(),reportTaskNumber(r));}
     private Map<String,Object> facts(DetectionTask t){
         var facts=new LinkedHashMap<String,Object>();facts.put("taskId",t.getTaskId());facts.put("dispatchId",t.getDispatchId());
-        facts.put("modelId",t.getModelId());facts.put("modelVersion",t.getModelVersion());facts.put("detectionStatus",t.getStatus());
+        facts.put("modelId",t.getModelId());facts.put("modelVersion",t.getModelVersion());facts.put("threshold",t.getThreshold());facts.put("detectionStatus",t.getStatus());
         facts.put("totalImages",t.getTotalImages());facts.put("processedImages",t.getProcessedImages());facts.put("successfulImages",t.getSuccessfulImages());
         facts.put("failedImages",t.getFailedImages());facts.put("defectCount",t.getDefectCount());facts.put("reviewStatus",t.getReviewStatus());
         facts.put("reviewConclusion",t.getReviewConclusion());facts.put("reviewer",t.getReviewer());facts.put("reviewedAt",Objects.toString(t.getReviewedAt(),null));
@@ -471,7 +471,7 @@ public class QualityReportService {
     }
     private static int number(Integer n){return n==null?0:n;}
     private static final Map<String,String> SOURCE_LABELS=Map.ofEntries(
-            Map.entry("taskId","任务编号"),Map.entry("dispatchId","检测运行编号"),Map.entry("modelId","模型编号"),Map.entry("modelVersion","模型版本"),
+            Map.entry("taskId","任务编号"),Map.entry("dispatchId","检测运行编号"),Map.entry("modelId","模型编号"),Map.entry("modelVersion","模型版本"),Map.entry("threshold","置信度阈值"),
             Map.entry("detectionStatus","检测状态"),Map.entry("totalImages","图片总数"),Map.entry("processedImages","已处理图片"),Map.entry("successfulImages","成功图片"),
             Map.entry("failedImages","失败图片"),Map.entry("defectCount","缺陷数量"),Map.entry("reviewStatus","复检状态"),Map.entry("reviewConclusion","复检结论"),
             Map.entry("reviewer","复检账号"),Map.entry("reviewedAt","复检时间"),Map.entry("confirmedDefectCount","确认缺陷数"),Map.entry("falsePositiveCount","误报数"),
