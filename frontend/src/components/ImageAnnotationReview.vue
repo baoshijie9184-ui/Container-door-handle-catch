@@ -1,6 +1,6 @@
 <template>
   <div class="annotation-controls">
-    <el-button v-if="allowEdit && view?.editable" size="small" :loading="opening" @click="openEditor"><AppIcon name="Edit" :size="15"/>调整标注</el-button>
+    <el-button v-if="allowEdit && view?.editable" size="small" :loading="opening" @click="openEditor()"><AppIcon name="Edit" :size="15"/>调整标注</el-button>
     <template v-if="view?.edition">
       <span>人工标注 · {{ view.edition.employee }} · 第 {{ view.edition.revision }} 版</span>
       <a v-if="renderedUrl" :href="renderedUrl" :download="fileName+'-人工标注.jpg'">下载人工标注图</a>
@@ -8,6 +8,7 @@
     <span v-if="error && !opened" role="alert">{{ error }} <button type="button" @click="load">重试</button></span>
     <el-dialog v-model="opened" append-to-body destroy-on-close title="调整标注" width="min(1080px, 96vw)"
       class="annotation-edit-dialog" :before-close="askClose" :close-on-click-modal="false" :close-on-press-escape="!saving" :show-close="!saving">
+      <p v-if="importNote" class="annotation-import-banner" role="status">{{ importNote }}</p>
       <div v-if="view?.model" class="annotation-editor">
         <div class="annotation-stage">
           <svg ref="svg" :viewBox="'0 0 '+width+' '+height" role="group" aria-label="原图标注编辑区"
@@ -28,7 +29,7 @@
           </svg>
         </div>
         <div class="annotation-fields">
-          <label>检测目标<select v-model.number="selected" :disabled="!draft.length || saving">
+          <label>检测目标（{{ draft.length }} 个）<select v-model.number="selected" :disabled="!draft.length || saving">
             <option v-for="(t,i) in draft" :key="i" :value="i">目标 {{ i+1 }} · {{ annotationClasses[t.label][0] }}</option>
           </select></label>
           <template v-if="current">
@@ -39,16 +40,18 @@
               <label v-for="(label,i) in axisLabels" :key="label">{{ label }}<input type="number" step="any" :disabled="saving"
                 :value="Number(current.box[i].toFixed(2))" @change="setCoordinate(i,$event)"/></label>
             </div>
+            <el-button size="small" type="danger" plain :disabled="saving" @click="removeCurrent">删除当前框</el-button>
             <p>拖动框内移动，拖动角点缩放。重叠框可从「检测目标」切换。</p>
           </template>
-          <p v-else>这张图没有检测框。</p>
+          <p v-else>当前没有标注框；保存后将清空本图的人工标注框。</p>
+          <el-button v-if="canResetToModel" size="small" :disabled="saving" @click="resetToInitialModel">恢复初检模型框</el-button>
         </div>
       </div>
       <p v-if="error" class="annotation-error" role="alert">{{error}}</p>
       <template #footer>
         <span class="annotation-filename">{{fileName}}</span>
         <el-button :disabled="saving" @click="askClose(()=>opened=false)">取消</el-button>
-        <el-button type="primary" :disabled="!dirty || !current || blocked" :loading="saving" @click="save">保存标注</el-button>
+        <el-button type="primary" :disabled="!dirty || blocked" :loading="saving" @click="save">保存标注</el-button>
       </template>
     </el-dialog>
   </div>
@@ -60,13 +63,15 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { captureAccountRequest } from '@/api/request'
 import AppIcon from './AppIcon.vue'
 import { annotationClasses, moveBox, renderReviewedImage } from '../utils/annotationGeometry'
+import { normalizeTrialTargets } from '../utils/reviewModelPreview'
 
 const props=defineProps({ taskId:String, sourceKey:String, originalUrl:String, fileName:String, allowEdit:Boolean })
-const emit=defineEmits(['rendition'])
+const emit=defineEmits(['rendition','editable'])
 const api=captureAccountRequest(), endpoint='/api/detection/tasks/'+encodeURIComponent(props.taskId)+'/annotations'
 const view=ref(null), opened=ref(false), opening=ref(false), saving=ref(false), blocked=ref(false), error=ref(''), renderedUrl=ref('')
-const draft=ref([]), originalDraft=ref(''), selected=ref(0), svg=ref(null)
+const draft=ref([]), originalDraft=ref(''), selected=ref(0), svg=ref(null), importNote=ref('')
 const current=computed(()=>draft.value[selected.value]), dirty=computed(()=>JSON.stringify(draft.value)!==originalDraft.value)
+const canResetToModel=computed(()=>!!view.value?.model && JSON.stringify(draft.value)!==JSON.stringify(view.value.model.targets || []))
 const width=computed(()=>view.value?.model?.width || 1), height=computed(()=>view.value?.model?.height || 1)
 const fontSize=computed(()=>Math.max(12,Math.min(width.value,height.value)*.04))
 const handleSize=computed(()=>Math.max(3,Math.min(width.value,height.value)*.012))
@@ -85,6 +90,7 @@ function unpack(r){
 async function applyView(data){
   if(controller.signal.aborted)return
   view.value=data
+  emit('editable', !!data?.editable)
   if(!data.edition)return
   const blob=await renderReviewedImage(props.originalUrl,data.edition)
   if(controller.signal.aborted)return
@@ -97,10 +103,10 @@ function read(withModel){return api.get(endpoint,{params:{sourceKey:props.source
 async function load(){
   error.value=''
   try{await applyView(await read(false))}
-  catch(e){if(!controller.signal.aborted)error.value=e.response?.data?.message || e.message || '标注读取失败'}
+  catch(e){if(!controller.signal.aborted){emit('editable',false);error.value=e.response?.data?.message || e.message || '标注读取失败'}}
 }
-async function openEditor(){
-  opening.value=true;error.value='';blocked.value=false
+async function openEditor(importedTargets = null, meta = null){
+  opening.value=true;error.value='';blocked.value=false;importNote.value=''
   try{
     const data=await read(true)
     if(controller.signal.aborted)return
@@ -110,11 +116,38 @@ async function openEditor(){
     img.src=props.originalUrl;await img.decode()
     if(controller.signal.aborted)return
     if(img.naturalWidth!==data.model.width || img.naturalHeight!==data.model.height)throw Error('原图尺寸与模型标注不一致')
-    view.value=data;draft.value=JSON.parse(JSON.stringify(data.edition?.targets || data.model.targets))
-    selected.value=0;originalDraft.value=JSON.stringify(draft.value);opened.value=true
+    view.value=data
+    emit('editable', true)
+    const baseline = JSON.parse(JSON.stringify(data.edition?.targets || data.model.targets || []))
+    originalDraft.value=JSON.stringify(baseline)
+    if (Array.isArray(importedTargets)) {
+      const normalized = normalizeTrialTargets(importedTargets, data.model.width, data.model.height)
+      draft.value = normalized
+      const sourceLabel = meta?.label || '所选模型'
+      importNote.value = normalized.length
+        ? `已导入「${sourceLabel}」检出的 ${normalized.length} 个框，可微调后点击「保存标注」生效。`
+        : `已导入「${sourceLabel}」的无目标结果；若确认本图无缺陷框，点击「保存标注」即可清空人工标注框。`
+    } else {
+      draft.value = baseline
+    }
+    selected.value=0;opened.value=true
   }catch(e){if(!controller.signal.aborted)error.value=e.response?.data?.message || e.message}
   finally{opening.value=false}
 }
+function removeCurrent(){
+  if(saving.value || !current.value)return
+  draft.value.splice(selected.value, 1)
+  selected.value = Math.max(0, Math.min(selected.value, draft.value.length - 1))
+}
+function resetToInitialModel(){
+  if(saving.value || !view.value?.model)return
+  draft.value = JSON.parse(JSON.stringify(view.value.model.targets || []))
+  selected.value = 0
+  importNote.value = ''
+}
+defineExpose({
+  openWithTargets: (targets, meta) => openEditor(targets, meta)
+})
 function point(event){
   const p=new DOMPoint(event.clientX,event.clientY).matrixTransform(svg.value.getScreenCTM().inverse())
   return {x:p.x,y:p.y}
@@ -176,5 +209,6 @@ onBeforeUnmount(()=>{controller.abort();if(renderedUrl.value)URL.revokeObjectURL
 .annotation-fields select,.annotation-fields input{width:100%;padding:6px;border:1px solid var(--app-border);background:white;border-radius:5px;color:var(--app-text)}
 .coordinate-fields{display:grid;grid-template-columns:1fr 1fr;gap:8px}.annotation-fields p,.annotation-filename{font-size:12px;color:var(--app-text-secondary)}
 .annotation-filename{margin-right:auto;overflow-wrap:anywhere}.annotation-edit-dialog .el-dialog__footer{display:flex;align-items:center;gap:6px}.annotation-error{color:#a02920}
+.annotation-import-banner{margin:0 0 12px;padding:8px 12px;border:1px solid #cfe0fb;border-radius:8px;background:#f2f7ff;color:#143967;font-size:12px;line-height:1.6}
 @media(max-width:700px){.annotation-editor{grid-template-columns:1fr}.annotation-fields{grid-template-columns:1fr 1fr}.coordinate-fields,.annotation-fields p{grid-column:1/-1}}
 </style>

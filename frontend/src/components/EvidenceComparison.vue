@@ -9,10 +9,20 @@
       <p class="comparison-selection">{{ current.label }}<span v-if="unpairedCount">{{ unpairedCount }} 张仅有原图或标注图</span></p>
       <ImageListNavigation ref="pager" :index="currentIndex" :total="pairs.length" @select="selectIndex" />
     </div>
-    <ImageAnnotationReview v-if="annotationKey" :key="taskId+'|'+annotationKey" :task-id="taskId" :source-key="annotationKey"
+    <ImageAnnotationReview v-if="annotationKey" ref="annotationReviewRef" :key="taskId+'|'+annotationKey" :task-id="taskId" :source-key="annotationKey"
       :file-name="current.name" :original-url="evidencePreviewUrl(current.original)" :allow-edit="editAnnotations"
-      @rendition="onRendition"/>
+      @rendition="onRendition" @editable="annotationEditable = $event"/>
     <div v-if="reviewed" class="annotation-controls"><button type="button" @click="showModel=!showModel">{{showModel?'查看人工标注':'对照模型标注'}}</button></div>
+    <ReviewModelTrialBar
+      v-if="trialSourceKey"
+      :task-id="taskId"
+      :source-key="trialSourceKey"
+      :can-import="!!(annotationKey && annotationEditable)"
+      :trial="currentTrial"
+      @result="onTrialResult"
+      @clear="clearCurrentTrial"
+      @import="importTrialToAnnotation"
+    />
     <ul v-if="maintenanceRows.length" class="image-maintenance" aria-label="本图缺陷维修建议">
       <li v-for="row in maintenanceRows" :key="row.label">{{ row.label }} × {{ row.count }} · <strong>{{ row.action }}</strong></li>
     </ul>
@@ -20,9 +30,13 @@
     <div v-if="!pairs.length" class="comparison-note comparison-empty">
       <AppIcon name="Files" :size="16" /><span>本次读取未返回可预览的原图或标注图。</span><slot name="empty-action" />
     </div>
-    <div v-else class="comparison-images">
-      <figure v-for="side in sideViews" :key="side.key">
-        <figcaption><strong>{{ side.label }}</strong><a v-if="side.url" :href="side.url" :aria-label="'在新标签页打开'+side.label+'：'+(current.name || '名称未记录')" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer"><span class="external-label">新标签页打开</span><AppIcon name="TopRight" :size="13" /></a></figcaption>
+    <div v-else class="comparison-images" :class="{ 'has-trial': !!currentTrial }">
+      <figure v-for="side in sideViews" :key="side.key" :class="{ 'trial-figure': side.key === 'trial' }">
+        <figcaption>
+          <strong>{{ side.label }}</strong>
+          <a v-if="side.url && side.key !== 'trial'" :href="side.url" :aria-label="'在新标签页打开'+side.label+'：'+(current.name || '名称未记录')" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer"><span class="external-label">新标签页打开</span><AppIcon name="TopRight" :size="13" /></a>
+          <a v-else-if="side.url && side.key === 'trial'" :href="side.url" :download="(current?.name || 'image') + '-模型试跑.jpg'"><span class="external-label">下载试跑图</span><AppIcon name="Download" :size="13" /></a>
+        </figcaption>
         <button v-if="side.url && !side.failed" type="button" class="comparison-image-button" :aria-label="'放大'+side.label+'：'+(current.name || '名称未记录')" @click="openZoom(side)"><img :key="side.url" :src="side.url" :alt="side.label+' '+(current.name || '名称未记录')" loading="lazy" decoding="async" @load="markLoaded(side.key,$event.currentTarget.getAttribute('src'))" @error="markFailed(side.key, $event.currentTarget.getAttribute('src'))"/><span :role="side.loaded ? undefined : 'status'"><AppIcon :name="side.loaded ? 'Search' : 'Connection'" :size="14" />{{ side.loaded ? '放大核对' : '正在读取图片' }}</span></button>
         <div v-else class="comparison-image-empty" :data-state="side.file ? 'unavailable' : 'missing'"><AppIcon :name="side.file ? 'Warning' : 'Picture'" :size="25" /><strong><OssPreviewFailure v-if="side.failed" :src="side.url" :fallback="side.emptyTitle" /><template v-else>{{ side.emptyTitle }}</template></strong><p v-if="!side.failed || !side.url">{{ side.emptyDescription }}</p><el-button v-if="side.url" size="small" :aria-label="'重新读取'+side.label" @click="retryImage(side)"><AppIcon name="Refresh" :size="14" />重新读取图片</el-button></div>
         <p class="comparison-filename">{{ side.file?.imageName || '名称未记录' }}</p>
@@ -31,14 +45,16 @@
     <el-dialog v-model="zoomOpen" :title="zoomTitle" width="min(1100px, 96vw)" append-to-body class="evidence-zoom-dialog" @opened="zoomPager?.focus()">
       <p class="comparison-zoom-note"><AppIcon name="Picture" :size="16" />图片仅供核对，复检结论及放行状态请查看对应业务记录。</p>
       <div v-if="!zoomUrl" class="comparison-image-empty"><strong>当前图片没有可打开的{{ zoomSideLabel }}</strong></div><div v-else-if="zoomError" class="comparison-image-empty" data-state="unavailable" role="alert"><AppIcon name="Warning" :size="26" /><strong><OssPreviewFailure :src="zoomUrl" /></strong></div><img v-else :key="zoomUrl" :src="zoomUrl" :alt="zoomTitle" class="comparison-zoom-image" @error="zoomError = $event.currentTarget.getAttribute('src') === zoomUrl"/>
-      <template #footer><div class="comparison-zoom-actions"><ImageListNavigation v-if="current" ref="zoomPager" :index="currentIndex" :total="pairs.length" @select="selectIndex" /><a v-if="zoomUrl" :href="zoomUrl" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">在新标签页打开原预览<AppIcon name="TopRight" :size="14" /></a><el-button @click="zoomOpen = false">关闭图片</el-button></div></template>
+      <template #footer><div class="comparison-zoom-actions"><ImageListNavigation v-if="current" ref="zoomPager" :index="currentIndex" :total="pairs.length" @select="selectIndex" /><a v-if="zoomUrl && zoomSide !== 'trial'" :href="zoomUrl" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">在新标签页打开原预览<AppIcon name="TopRight" :size="14" /></a><el-button @click="zoomOpen = false">关闭图片</el-button></div></template>
     </el-dialog>
   </section>
 </template>
 
 <script setup>
 import ImageAnnotationReview from './ImageAnnotationReview.vue'
+import ReviewModelTrialBar from './ReviewModelTrialBar.vue'
 import {annotationClasses} from '../utils/annotationGeometry'
+import { formatTrialCaption, formatTrialThreshold } from '../utils/reviewModelPreview'
 import OssPreviewFailure from '@/components/OssPreviewFailure.vue'
 import { computed, getCurrentInstance, ref, watch } from 'vue'
 import AppIcon from './AppIcon.vue'
@@ -49,6 +65,8 @@ const props = defineProps({ compactCompare:Boolean, editAnnotations:Boolean, mai
 const headingId = 'evidence-comparison-' + getCurrentInstance().uid
 const selection = ref(''), failed = ref(new Set()), loaded = ref(new Set()), zoomOpen = ref(false), zoomError = ref(false)
 const pager = ref(null), zoomPager = ref(null), zoomSide = ref('original')
+const annotationReviewRef = ref(null), annotationEditable = ref(false)
+const trialResults = ref({})
 const sides = [{ key: 'original', label: '原图' }, { key: 'annotation', label: '标注图' }]
 const pairs = computed(() => evidenceComparisonPairs(props.originals, props.annotations))
 const unpairedCount = computed(() => pairs.value.filter(pair => !pair.original || !pair.annotation).length)
@@ -56,9 +74,31 @@ const options = computed(() => pairs.value.map(pair => ({ value: pair.key, label
 const currentIndex = computed(() => Math.max(0, pairs.value.findIndex(pair => pair.key === selection.value)))
 const current = computed(() => pairs.value[currentIndex.value])
 const annotationKey=computed(()=>props.taskId && !current.value?.ambiguous && current.value?.annotation && evidencePreviewUrl(current.value.original) && current.value.original?.objectKey)
+const trialSourceKey = computed(() => (props.editAnnotations && props.taskId && !current.value?.ambiguous && current.value?.original?.objectKey) || '')
+const currentTrial = computed(() => (trialSourceKey.value ? trialResults.value[trialSourceKey.value] || null : null))
+const activeSides = computed(() => currentTrial.value ? [...sides, { key: 'trial', label: formatTrialCaption(currentTrial.value) }] : sides)
 const reviewed=ref(null), showModel=ref(false)
-watch([annotationKey,()=>props.taskId],()=>{reviewed.value=null;showModel.value=false},{flush:'sync'})
+watch([annotationKey,()=>props.taskId],()=>{reviewed.value=null;showModel.value=false;annotationEditable.value=false},{flush:'sync'})
+watch(()=>props.taskId,()=>{trialResults.value={}},{flush:'sync'})
 function onRendition(data){reviewed.value=data;showModel.value=false}
+function onTrialResult({ sourceKey, preview }) {
+  if (!sourceKey || !preview) return
+  trialResults.value = { ...trialResults.value, [sourceKey]: preview }
+}
+function clearCurrentTrial() {
+  if (!trialSourceKey.value || !trialResults.value[trialSourceKey.value]) return
+  const next = { ...trialResults.value }
+  delete next[trialSourceKey.value]
+  trialResults.value = next
+  if (zoomSide.value === 'trial') zoomOpen.value = false
+}
+function importTrialToAnnotation(trial) {
+  if (!trial || !annotationReviewRef.value) return
+  const modelName = trial.modelName || (trial.modelId ? `模型 #${trial.modelId}` : '试跑模型')
+  annotationReviewRef.value.openWithTargets(Array.isArray(trial.detections) ? trial.detections : [], {
+    label: `${modelName}（阈值 ${formatTrialThreshold(trial.threshold)}）`
+  })
+}
 const maintenanceRows=computed(()=>{
   if(!reviewed.value || showModel.value)return imageMaintenance(props.maintenance,props.defects,current.value)
   const counts=new Map()
@@ -67,9 +107,30 @@ const maintenanceRows=computed(()=>{
     action:props.maintenance?.groups?.find(g=>g.categories.some(c=>c.code===code))?.label || '待核对'}))
 })
 const selectIndex = index => { if (pairs.value[index]) selection.value = pairs.value[index].key }
-const imageUrl = side => side==='annotation' && reviewed.value && !showModel.value ? reviewed.value.url : evidencePreviewUrl(current.value?.[side])
-const sideLabel = side => side.key==='annotation' && reviewed.value ? (showModel.value?'模型标注图':'人工标注图') : side.label
-const sideViews = computed(() => sides.map(side => {
+const imageUrl = side => {
+  if (side === 'trial') return currentTrial.value?.annotationUrl || ''
+  return side==='annotation' && reviewed.value && !showModel.value ? reviewed.value.url : evidencePreviewUrl(current.value?.[side])
+}
+const sideLabel = side => {
+  if (!side) return ''
+  if (side.key === 'trial') return formatTrialCaption(currentTrial.value)
+  return side.key==='annotation' && reviewed.value ? (showModel.value?'模型标注图':'人工标注图') : side.label
+}
+const sideViews = computed(() => activeSides.value.map(side => {
+  if (side.key === 'trial') {
+    const trial = currentTrial.value
+    const url = trial?.annotationUrl || ''
+    return {
+      ...side,
+      label: sideLabel(side),
+      file: trial ? { imageName: `${trial.modelName || ('模型 #' + trial.modelId)} · 检出 ${trial.targetCount ?? 0} 个目标` } : null,
+      url,
+      loaded: loaded.value.has('trial:' + url),
+      failed: !!url && failed.value.has('trial:' + url),
+      emptyTitle: '暂无试跑标注图',
+      emptyDescription: '请选择模型点击试跑当前图。'
+    }
+  }
   const file=current.value?.[side.key],url=imageUrl(side.key)
   const unavailable=!!file && (!url || failed.value.has(side.key+':'+url))
   return {...side,label:sideLabel(side),file,url,loaded:loaded.value.has(side.key+':'+url),failed:unavailable,emptyTitle:unavailable?'图片暂不可读取':current.value?.ambiguous?'未自动匹配':'暂无'+side.label,emptyDescription:unavailable?url?'可重新读取图片、在新标签页打开，或重新读取任务详情。':'已返回图片资料，但没有可使用的预览地址，请重新读取任务详情。':current.value?.ambiguous?'同名资料存在多份，请分别核对。':'当前任务没有返回对应图片资料。'}
@@ -81,7 +142,7 @@ function retryImage(side) {
   const key=side.key+':'+side.url,nextFailed=new Set(failed.value),nextLoaded=new Set(loaded.value)
   nextFailed.delete(key);nextLoaded.delete(key);loaded.value=nextLoaded;failed.value=nextFailed
 }
-const zoomSideLabel = computed(() => sideLabel(sides.find(side => side.key === zoomSide.value)))
+const zoomSideLabel = computed(() => sideLabel(activeSides.value.find(side => side.key === zoomSide.value) || activeSides.value[0]))
 const zoomUrl = computed(() => imageUrl(zoomSide.value))
 const zoomTitle = computed(() => zoomSideLabel.value + ' · ' + (current.value?.label || '名称未记录'))
 function openZoom(side) {
@@ -113,7 +174,10 @@ defineExpose({ focusNavigation: () => pager.value?.focus() })
 .comparison-selection { display:grid; gap:5px; margin:0; color:var(--app-text); font-size:12px; line-height:1.8; overflow-wrap:anywhere; }
 .comparison-selection > span { color:var(--app-text-secondary); }
 .comparison-images { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.comparison-images.has-trial { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .comparison-images figure { min-width: 0; margin: 0; overflow: hidden; border: 1px solid var(--app-border); border-radius: 9px; }
+.comparison-images figure.trial-figure { border-color: #bfd4f6; }
+.comparison-images figure.trial-figure figcaption { background: #eff5ff; border-bottom-color: #d6e4fb; color: var(--app-primary-deep, #143967); }
 .comparison-images figcaption { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 10px 12px; background: #f8fafc; border-bottom: 1px solid var(--app-border); font-size: 12px; }
 .comparison-images figcaption a { display: inline-flex; align-items: center; gap: 4px; color: var(--app-primary); font-size: 12px; text-underline-offset:3px; }
 .comparison-image-button { display: block; position: relative; width: 100%; height: 260px; padding: 0; border: 0; background: #f4f6fa; cursor: zoom-in; overflow: hidden; }
@@ -136,7 +200,8 @@ defineExpose({ focusNavigation: () => pager.value?.focus() })
 .comparison-zoom-actions a { display:inline-flex; align-items:center; gap:6px; color:var(--app-primary); font-size:12px; line-height:1.8; text-underline-offset:3px; }
 .evidence-comparison :is(button,a):focus-visible,.comparison-zoom-actions :is(button,a):focus-visible { outline:2px solid var(--app-primary); outline-offset:3px; }
 .comparison-image-button > span { transition:background-color 180ms ease,color 180ms ease; }
-@media(max-width:640px) { .evidence-comparison { padding-bottom:18px; }.comparison-images { grid-template-columns:minmax(0,1fr); }.comparison-image-button { height:230px; }.comparison-image-empty { min-height:230px; } }
+@media(max-width:920px) { .comparison-images.has-trial { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media(max-width:640px) { .evidence-comparison { padding-bottom:18px; }.comparison-images, .comparison-images.has-trial { grid-template-columns:minmax(0,1fr); }.comparison-image-button { height:230px; }.comparison-image-empty { min-height:230px; } }
 @media(max-width:640px) {
   .compact-comparison > header { gap:8px; margin-bottom:8px; }
   .compact-comparison header p { display:none; }

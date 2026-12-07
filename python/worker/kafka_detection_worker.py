@@ -93,7 +93,22 @@ def start_image_preview(token, detectors, port=9087, revisions=None):
                             raise ValueError("Unsupported image")
                         source.verify()
                     image, detections = detectors[model_id](data, threshold)
+                    orig_width, orig_height = image.size
                     counts = build_statistics([{"detections": detections}], 0)
+                    serialized_detections = []
+                    for item in detections[:300]:
+                        if not (
+                            isinstance(item, dict)
+                            and isinstance(item.get("label"), str)
+                            and isinstance(item.get("box"), (list, tuple))
+                            and len(item["box"]) == 4
+                        ):
+                            continue
+                        raw_score = item.get("score") if item.get("score") is not None else item.get("confidence")
+                        entry = {"label": str(item["label"]), "box": [float(coord) for coord in item["box"]]}
+                        if isinstance(raw_score, (int, float)) and math.isfinite(float(raw_score)):
+                            entry["score"] = float(raw_score)
+                        serialized_detections.append(entry)
                     image.thumbnail((1800, 1800))
                     with io.BytesIO() as buffer:
                         image.save(buffer, format="JPEG", quality=90)
@@ -105,7 +120,9 @@ def start_image_preview(token, detectors, port=9087, revisions=None):
                     logging.warning("Single image preview inference failed")
                     return self.respond(500, {})
                 return self.respond(200, {**result, "modelId": model_id, "targetCount": len(detections),
-                                          "classCounts": counts["classCounts"], "annotationBase64": annotation})
+                                          "classCounts": counts["classCounts"], "annotationBase64": annotation,
+                                          "width": orig_width, "height": orig_height,
+                                          "detections": serialized_detections})
             finally:
                 slots.release()
 

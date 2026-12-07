@@ -76,7 +76,7 @@ def test_single_image_preview_uses_the_selected_live_detector():
         return detect
 
     server = start_image_preview("private-preview", {
-        106: detector(106, [{"label": "Bent", "confidence": 0.73}]),
+        106: detector(106, [{"label": "Bent", "confidence": 0.73, "box": [1.0, 2.0, 10.0, 7.0]}]),
         107: detector(107, []),
     }, port=0, revisions={106: "a" * 64, 107: "b" * 64})
 
@@ -105,11 +105,14 @@ def test_single_image_preview_uses_the_selected_live_detector():
         assert status == 200
         assert (first["modelId"], first["category"], first["confidence"]) == (106, "Bent", 0.73)
         assert first["targetCount"] == first["classCounts"]["Bent"] == 1
+        assert (first["width"], first["height"]) == (12, 8)
+        assert first["detections"] == [{"label": "Bent", "box": [1.0, 2.0, 10.0, 7.0], "score": 0.73}]
         with Image.open(io.BytesIO(base64.b64decode(first["annotationBase64"]))) as annotation:
             assert annotation.format == "JPEG" and annotation.size == (12, 8)
         status, second = request(107, threshold="1")
         assert status == 200
         assert (second["modelId"], second["targetCount"], second["confidence"]) == (107, 0, None)
+        assert (second["width"], second["height"], second["detections"]) == (12, 8, [])
         assert request(106, data=bmp_bytes)[0] == 200
         assert calls == [(106, 0.5), (107, 1.0), (106, 0.5)]
     finally:

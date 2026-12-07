@@ -15,11 +15,13 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
 
 @Service
 public class SingleImagePreviewService {
     private static final int MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+    private static final int MAX_DETECTIONS = 300;
 
     private final ObjectMapper json;
     private final DetectionModelCalls models;
@@ -36,11 +38,21 @@ public class SingleImagePreviewService {
         this.token = token;
     }
 
+    public record DetectionBox(String label, List<Double> box, Double score) {}
+
     public record Preview(int modelId, String modelName, String version, String category, Double confidence,
-                          int targetCount, ModelMaintenance modelMaintenance, String annotationBase64, double threshold) {}
+                          int targetCount, ModelMaintenance modelMaintenance, String annotationBase64, double threshold,
+                          Integer width, Integer height, List<DetectionBox> detections) {
+        public Preview(int modelId, String modelName, String version, String category, Double confidence,
+                       int targetCount, ModelMaintenance modelMaintenance, String annotationBase64, double threshold) {
+            this(modelId, modelName, version, category, confidence, targetCount, modelMaintenance, annotationBase64,
+                    threshold, null, null, List.of());
+        }
+    }
 
     private record WorkerResult(int modelId, String category, Double confidence, int targetCount,
-                                Map<String, Integer> classCounts, String annotationBase64) {}
+                                Map<String, Integer> classCounts, String annotationBase64,
+                                Integer width, Integer height, List<DetectionBox> detections) {}
 
     public Preview detect(InputStream input, long contentLength, Integer modelId, double threshold) {
         if (!Double.isFinite(threshold)) throw new BusinessException(400, "置信度阈值须介于 0 和 1 之间");
@@ -72,13 +84,26 @@ public class SingleImagePreviewService {
             if (result.modelId() != call.modelId() || result.classCounts() == null || result.annotationBase64() == null
                     || result.annotationBase64().isBlank()) throw unavailable();
             return new Preview(call.modelId(), call.modelName(), call.version(), result.category(), result.confidence(),
-                result.targetCount(), ModelMaintenance.from(Map.of("classCounts", result.classCounts())), result.annotationBase64(), threshold);
+                result.targetCount(), ModelMaintenance.from(Map.of("classCounts", result.classCounts())),
+                result.annotationBase64(), threshold, result.width(), result.height(), sanitizeDetections(result.detections()));
         } catch (InterruptedException error) {
             Thread.currentThread().interrupt();
             throw unavailable();
         } catch (IOException error) {
             throw unavailable();
         }
+    }
+
+    private static List<DetectionBox> sanitizeDetections(List<DetectionBox> raw) {
+        if (raw == null || raw.isEmpty()) return List.of();
+        return raw.stream()
+                .filter(d -> d != null && d.label() != null && !d.label().isBlank()
+                        && d.box() != null && d.box().size() == 4
+                        && d.box().stream().allMatch(n -> n != null && Double.isFinite(n)))
+                .limit(MAX_DETECTIONS)
+                .map(d -> new DetectionBox(d.label(), List.copyOf(d.box()),
+                        d.score() != null && Double.isFinite(d.score()) ? d.score() : null))
+                .toList();
     }
 
     private static BusinessException imageSizeError() {

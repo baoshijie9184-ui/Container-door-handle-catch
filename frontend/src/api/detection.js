@@ -2,6 +2,9 @@ import request from './request'
 
 export const detectSingleImage = (formData) => request.post('/api/image-detection/upload', formData)
 
+export const previewReviewTaskModel = (taskId, payload, config = {}) =>
+  request.post(`/api/detection/tasks/${encodeURIComponent(taskId)}/annotations/model-preview`, payload, config)
+
 export const fetchAvailableModels = () => request.get('/api/models')
 
 export const advanceDetectionTaskFlow = (taskId, target) => request.post(`/api/detection/tasks/${taskId}/flow`, null, {

@@ -10,6 +10,7 @@ import com.ruanzhu.doorhandle.module.detection.mapper.DetectionTaskMapper;
 import com.ruanzhu.doorhandle.module.detection.security.DetectionTaskAccessPolicy;
 import com.ruanzhu.doorhandle.module.detection.service.detection.DetectionQualityWorkflow;
 import com.ruanzhu.doorhandle.module.infra.service.OssPreviewStorage;
+import com.ruanzhu.doorhandle.module.model.service.DetectionModelCalls;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -19,6 +20,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import javax.imageio.ImageIO;
 import javax.imageio.stream.MemoryCacheImageInputStream;
 import java.io.*;
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.security.MessageDigest;
@@ -42,12 +44,27 @@ public class ReviewAnnotations {
     private final ObjectMapper json;
     private final OssPreviewStorage storage;
     private final IndependentVerification verification;
+    private final SingleImagePreviewService previewService;
+    private final DetectionModelCalls modelCalls;
     @Value("${folder.results.dir:}") private String folderResults;
 
     public View get(String id, String sourceKey, boolean withModel) {
         var task = task(id, sourceKey, false);
         var actor = users.authenticated();
         return new View(editable(task, actor), edition(task, sourceKey), withModel ? model(task, sourceKey) : null);
+    }
+
+    public SingleImagePreviewService.Preview previewWithModel(
+            String id, String sourceKey, Integer modelId, BigDecimal threshold, String callConfigId) {
+        var task = task(id, sourceKey, false);
+        var call = modelCalls.invocation(callConfigId, modelId, threshold, null, null);
+        try (var stream = open(task, sourceKey)) {
+            return previewService.detect(stream, -1L, call);
+        } catch (BusinessException expected) {
+            throw expected;
+        } catch (IOException error) {
+            throw new BusinessException(409, "当前无法读取复检原图，请稍后重试");
+        }
     }
 
     public View save(String id, Save input) {
@@ -126,8 +143,8 @@ public class ReviewAnnotations {
     private static BusinessException conflict() { return new BusinessException(409,"标注版本已变化，请重新打开后调整"); }
 
     static void validate(List<Target> targets, Model model) {
-        if (targets == null || targets.size()!=model.targets().size() || targets.size()>300)
-            throw new BusinessException(400,"请保留当前图片的检测框数量");
+        if (targets == null || targets.size()>300)
+            throw new BusinessException(400,"单张图片的检测框数量须在 0 到 300 之间");
         for (var target : targets) {
             if (target == null || target.label()==null || !LABELS.contains(target.label()) || target.box()==null || target.box().size()!=4)
                 throw new BusinessException(400,"框或类别无效");
