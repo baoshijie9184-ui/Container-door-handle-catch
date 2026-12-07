@@ -105,9 +105,11 @@ input, textarea { caret-color: var(--app-primary); }
 
 /* Clickable surfaces lift. */
 #app .home-page :is(a.status-item, a.summary-item, a.quick-stat-item, .focus-action, .work-tools a),
-#app .layout-content :is(.task-item, .history-record-card) { transition: box-shadow var(--app-transition-base), transform var(--app-transition-base), border-color var(--app-transition-base), background-color var(--app-transition-base); }
+#app .layout-content :is(.task-item, .history-record-card, .detection-history-card) { transition: box-shadow var(--app-transition-base), transform var(--app-transition-base), border-color var(--app-transition-base), background-color var(--app-transition-base); }
 #app .home-page :is(a.status-item, a.summary-item, .focus-action:not(:disabled), .work-tools a):hover,
-#app .layout-content :is(.task-item, .history-record-card):hover { box-shadow: var(--elev-2); transform: translateY(-1px); border-color: #d3dbe7; }
+#app .layout-content :is(.task-item, .history-record-card, .detection-history-card):hover { box-shadow: var(--elev-2); transform: translateY(-1px); border-color: #c7d6ee; }
+#app .layout-content .detection-history-card { border-color: var(--surface-line); border-radius: var(--surface-radius); box-shadow: var(--elev-1); }
+#app .approval-todos-page .collaboration-todos { border: 1px solid var(--surface-line); border-radius: var(--surface-radius); background: var(--app-surface); box-shadow: var(--elev-1); }
 
 /* ── Metrics ── */
 #app .stats-bar-item { position: relative; }
@@ -164,8 +166,13 @@ input, textarea { caret-color: var(--app-primary); }
 
 /* ── Overlays ── */
 .el-overlay { background-color: #0d16264d; backdrop-filter: blur(3px); }
-.el-dialog, .el-drawer, .el-message-box { box-shadow: var(--elev-3); border-color: var(--surface-line); }
-.el-dialog__header, .el-drawer__header { background: transparent; }
+.el-dialog, .el-drawer, .el-message-box { box-shadow: var(--elev-3); border: 1px solid var(--surface-line); border-radius: 16px; }
+.el-dialog__header, .el-drawer__header { background: linear-gradient(180deg, #ffffff 0, #fafcff 100%); border-bottom: 1px solid var(--surface-line); margin-right: 0; padding: 18px 22px 14px; }
+.el-dialog__title, .el-drawer__title { font-weight: 680; letter-spacing: -.01em; color: var(--app-text); }
+.el-dialog__body { padding: 18px 22px; }
+.el-dialog__footer { border-top: 1px solid var(--surface-line); padding: 14px 22px 16px; }
+.el-tag { border-radius: 6px; font-weight: 550; font-variant-numeric: tabular-nums; }
+#app .layout-content .el-table__row td.el-table__cell { transition: background-color 140ms ease; }
 .el-popper.is-light, .el-dropdown__popper.el-popper, .el-select__popper.el-popper, .workspace-nav-popover .el-menu--popup { border-color: var(--surface-line) !important; box-shadow: var(--app-shadow-lg) !important; border-radius: 12px; }
 .el-message { box-shadow: var(--app-shadow-lg); border-radius: 12px; }
 

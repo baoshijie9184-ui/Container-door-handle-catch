@@ -19,6 +19,7 @@
       <article v-for="slot in slots" :key="slot.stage" class="stage-report-slot" :data-ready="slot.stageDone" :data-uploaded="slot.reports.length > 0">
         <header class="slot-header">
           <div class="slot-title-wrap">
+            <i class="slot-step-badge" :data-done="slot.stageDone" aria-hidden="true">{{ slot.stepNo }}</i>
             <strong>{{ slot.title }}</strong>
             <el-tag :type="slot.statusTag.type" size="small" effect="light">{{ slot.statusTag.label }}</el-tag>
           </div>
@@ -194,7 +195,8 @@ const slots = computed(() => {
   return [
     {
       stage: 'INITIAL',
-      title: '① 初次检测报告',
+      stepNo: '1',
+      title: '初次检测报告',
       stageDone: initialDone,
       canUpload: initialDone && mutable,
       uploadLabel: '上传初检报告',
@@ -205,7 +207,8 @@ const slots = computed(() => {
     },
     {
       stage: 'REVIEW',
-      title: '② 复检报告',
+      stepNo: '2',
+      title: '复检报告',
       stageDone: reviewDone,
       canUpload: reviewDone && mutable,
       uploadLabel: '上传复检报告',
@@ -342,11 +345,13 @@ async function exportMarkdown(report) {
 .stage-reports-alert { margin-bottom: 12px; }
 
 .stage-report-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-.stage-report-slot { min-width: 0; padding: 14px 16px; border: 1px solid var(--app-border, #e2e8f0); border-radius: 10px; background: var(--app-surface-muted, #f8fafc); }
-.stage-report-slot[data-uploaded=true] { background: #ffffff; }
+.stage-report-slot { min-width: 0; padding: 16px 18px; border: 1px solid var(--surface-line, #e4e9f0); border-radius: 12px; background: #f8fafd; transition: border-color 160ms ease, box-shadow 160ms ease; }
+.stage-report-slot[data-uploaded=true] { background: #ffffff; box-shadow: 0 1px 3px #0f172a0a; }
 .slot-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
 .slot-title-wrap { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.slot-title-wrap strong { font-size: 14px; font-weight: 650; color: var(--app-text, #0f172a); }
+.slot-step-badge { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 999px; background: #e2e8f0; color: #475569; font-style: normal; font-size: 11px; font-weight: 700; }
+.slot-step-badge[data-done=true] { background: #dbeafe; color: #1d4ed8; }
+.slot-title-wrap strong { font-size: 14.5px; font-weight: 660; color: var(--app-text, #0f172a); }
 .slot-empty-note { margin: 0; font-size: 12.5px; line-height: 1.65; color: var(--app-text-secondary, #475569); }
 .slot-pending-upload { padding: 10px 12px; border-radius: 8px; background: #fffbeb; border: 1px solid #fde68a; color: #92400e; }
 

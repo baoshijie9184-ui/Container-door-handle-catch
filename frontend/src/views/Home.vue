@@ -1183,7 +1183,9 @@ button.focus-action { border:0;cursor:pointer;text-align:left;font:inherit }
 }
 .queue-empty { display:flex; align-items:flex-start; gap:12px; padding:19px 16px; border-radius:9px; background:var(--app-primary-light); color:var(--app-primary-deep); }
 .queue-empty strong { font-size:17.5px; }
-.home-page > .dashboard-refresh-note { margin:0; }
+.home-page > .dashboard-refresh-note { display:inline-flex; align-items:center; flex-wrap:wrap; gap:8px; width:fit-content; max-width:100%; margin:0; padding:5px 12px 5px 14px; border:1px solid var(--surface-line, #e4e9f0); border-radius:999px; background:#ffffffd9; box-shadow:0 1px 2px #0f172a08; font-size:13.5px; color:var(--app-text-secondary); font-variant-numeric:tabular-nums; }
+.home-page > .dashboard-refresh-note :deep(.el-button) { height:26px; padding:0 8px; border-radius:999px; font-size:13px; font-weight:550; color:var(--app-primary); }
+.home-page > .dashboard-refresh-note :deep(.el-button:hover) { background:var(--app-primary-soft); }
 .home-page .hero-panel > .app-panel-title { font-size:20px; font-weight:600; margin-bottom:16px; }
 .home-page .hero-panel .hero-telemetry { margin:0 0 20px; gap:12px; }
 .home-page .hero-panel .metric-chip { padding:0; min-height:24px; border:0; border-radius:0; background:transparent; color:var(--app-text-muted); font-weight:400; }

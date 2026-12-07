@@ -1166,10 +1166,10 @@ async function validateCollaborationAccess(){
 .upload-route:hover { border-color:var(--app-border-focus); background:var(--app-primary-light); }
 .detection-entry-btn.is-active { background:var(--app-primary); border-color:var(--app-primary); color:#ffffff; }
 .detection-entry-btn.is-active:hover { background:var(--app-primary-active, #1d4ed8); border-color:var(--app-primary-active, #1d4ed8); color:#ffffff; }
-.history-stage-tabs { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 14px; }
-.history-stage-tabs button { padding:6px 14px; border:1px solid var(--app-border); border-radius:999px; background:var(--app-surface-muted); color:var(--app-text-secondary); font:inherit; font-size:13px; font-weight:550; cursor:pointer; transition:all 150ms ease; }
-.history-stage-tabs button:hover:not(:disabled) { border-color:var(--app-border-focus); color:var(--app-primary); }
-.history-stage-tabs button.active { background:var(--app-primary); border-color:var(--app-primary); color:#ffffff; }
+.history-stage-tabs { display:inline-flex; flex-wrap:wrap; gap:4px; margin:0 0 14px; padding:4px; border:1px solid var(--surface-line, #e4e9f0); border-radius:11px; background:#f2f5fa; }
+.history-stage-tabs button { padding:6px 14px; border:0; border-radius:8px; background:transparent; color:var(--app-text-secondary); font:inherit; font-size:13px; font-weight:550; cursor:pointer; transition:background-color 150ms ease, color 150ms ease, box-shadow 150ms ease; }
+.history-stage-tabs button:hover:not(:disabled) { color:var(--app-text); background:#ffffff80; }
+.history-stage-tabs button.active { background:#ffffff; color:var(--app-primary); font-weight:650; box-shadow:0 1px 3px #0f172a14, 0 0 0 1px #e2e8f0 inset; }
 .history-stage-tabs button:disabled { opacity:.6; cursor:not-allowed; }
 .history-scope-note { display:flex; align-items:center; flex-wrap:wrap; gap:4px 12px; margin:0 0 12px; color:var(--app-text-secondary); font-size:14px; line-height:1.6; }
 .history-scope-note a { color:var(--app-primary); }

@@ -67,9 +67,9 @@ defineExpose({ showOverview: () => go('overview', false), resetScroll: () => roo
 .task-trace-heading h3 { margin: 0; font-size: 17px; font-weight: 650; line-height: 1.7; overflow-wrap: anywhere; }
 .task-trace-heading p { margin: 5px 0 0; font-size: 12px; line-height: 1.85; color: var(--app-text-secondary, #475569); }
 .task-trace-read-note { margin: 12px 0; padding: 10px 12px; border-left: 3px solid var(--app-primary, #2563eb); background: var(--app-primary-soft, #eff6ff); font-size: 12px; line-height: 1.8; color: var(--app-text-secondary, #475569); }
-.task-trace-navigation { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: 6px; margin-block: 16px; padding-block: 9px; border-block: 1px solid var(--app-border, #e2e8f0); background: var(--app-surface, #fff); }
-.task-trace-navigation button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 34px; padding: 6px 10px; border: 0; border-radius: 6px; color: var(--app-text-secondary, #475569); background: transparent; font: inherit; font-size: 12px; cursor: pointer; transition: color 180ms ease, background-color 180ms ease; }
-.task-trace-navigation button:hover { color: var(--app-primary, #2563eb); background: var(--app-primary-soft, #eff6ff); }
+.task-trace-navigation { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: 4px; margin-block: 14px; padding: 5px; border: 1px solid var(--surface-line, #e4e9f0); border-radius: 11px; background: #f4f7fb; box-shadow: 0 4px 12px -8px #0f172a26; }
+.task-trace-navigation button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 34px; padding: 6px 12px; border: 0; border-radius: 8px; color: var(--app-text-secondary, #475569); background: transparent; font: inherit; font-size: 13px; font-weight: 550; cursor: pointer; transition: color 160ms ease, background-color 160ms ease, box-shadow 160ms ease; }
+.task-trace-navigation button:hover { color: var(--app-primary, #2563eb); background: #ffffff; box-shadow: 0 1px 2px #0f172a12; }
 @media (max-width:580px) { .task-trace-heading h3 { font-size:15px; } .task-trace-navigation { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); } }
 .task-trace-responsibility { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 16px 0 0; }
 .task-trace-responsibility > div { min-width: 0; }

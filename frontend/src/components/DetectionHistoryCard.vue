@@ -20,15 +20,15 @@
     </header>
 
     <div class="history-stages-summary">
-      <div class="stage-summary-row" aria-label="初次检测（模型）">
-        <span class="stage-row-label">① 初次检测（模型）</span>
+      <div class="stage-summary-row" :data-done="stageSummary.initialDone" aria-label="初次检测（模型）">
+        <span class="stage-row-label"><i class="stage-step-badge" aria-hidden="true">1</i>初次检测（模型）</span>
         <span class="stage-row-value">
           共 <strong>{{ count(task.totalImages ?? task.imageCount) }}</strong> 张（成功 {{ count(task.successfulImages) }}<template v-if="knownCount(task.failedImages) > 0"> · <em class="is-danger">失败 {{ count(task.failedImages) }}</em></template>）
           <template v-if="totalModelDefects !== null"> · 模型检出 <strong>{{ totalModelDefects.toLocaleString('zh-CN') }}</strong> 个</template>
         </span>
       </div>
       <div class="stage-summary-row" :data-done="stageSummary.reviewDone" aria-label="人工复检校核">
-        <span class="stage-row-label">② 人工复检校核</span>
+        <span class="stage-row-label"><i class="stage-step-badge" aria-hidden="true">2</i>人工复检校核</span>
         <span v-if="stageSummary.reviewDone" class="stage-row-value">
           确认缺陷 <strong>{{ qualityReviewCountText(task.reviewStatus, task.confirmedDefectCount) }}</strong> · 误报 <strong>{{ qualityReviewCountText(task.reviewStatus, task.falsePositiveCount) }}</strong>
           <template v-if="task.reviewer"> · {{ task.reviewer }}</template>
@@ -120,24 +120,28 @@ const briefMeta = computed(() => {
 .history-card-spacer { flex:1 0 0; }
 
 .history-card-heading { display:flex; align-items:flex-start; gap:11px; }
-.history-card-symbol { display:grid; place-items:center; width:36px; height:36px; flex:0 0 36px; border-radius:9px; background:var(--app-primary-soft); color:var(--app-primary); }
+.history-card-symbol { display:grid; place-items:center; width:38px; height:38px; flex:0 0 38px; border-radius:10px; background:linear-gradient(145deg, #edf3ff, #dce7ff); box-shadow:inset 0 0 0 1px #cadbfb; color:var(--app-primary); }
 .history-title-group { flex:1; min-width:0; }
-.history-title-group h3 { margin:0 0 4px; font-size:15.5px; font-weight:650; line-height:1.45; overflow-wrap:anywhere; color:var(--app-text); }
+.history-title-group h3 { margin:0 0 4px; font-size:15.5px; font-weight:660; letter-spacing:-.01em; line-height:1.45; overflow-wrap:anywhere; color:var(--app-text); }
 .history-number-chain { display:flex; flex-wrap:wrap; align-items:center; gap:4px 6px; }
 .stage-number-chip { display:inline-flex; align-items:center; gap:5px; }
 .stage-chain-arrow { color:var(--app-text-muted); font-size:11px; }
-.history-task-link { padding:0; border:0; background:none; color:var(--app-primary); font:inherit; font-size:12px; line-height:1.5; cursor:pointer; }
+.history-task-link { padding:1px 6px; border:0; border-radius:5px; background:var(--app-primary-light, #f5f8ff); color:var(--app-primary); font:inherit; font-size:12px; font-weight:550; line-height:1.5; cursor:pointer; transition:background-color 140ms ease; }
+.history-task-link:hover { background:var(--app-primary-soft, #e8f0ff); }
 .history-task-link small { color:var(--app-text-secondary); font-weight:500; }
 .history-head-badges { display:flex; align-items:center; flex-wrap:wrap; justify-content:flex-end; gap:6px; flex-shrink:0; }
 
-.history-stages-summary { display:grid; gap:8px; padding:12px 14px; border-radius:9px; background:var(--app-surface-muted, #f8fafc); border:1px solid var(--app-border, #e2e8f0); }
-.stage-summary-row { display:grid; grid-template-columns:126px minmax(0, 1fr); align-items:baseline; gap:4px 10px; font-size:13px; line-height:1.6; }
-.stage-row-label { font-size:12.5px; font-weight:600; color:var(--app-text-secondary); white-space:nowrap; }
+.history-stages-summary { display:grid; gap:0; padding:4px 14px; border-radius:10px; background:#f8fafd; border:1px solid var(--surface-line, #e4e9f0); }
+.stage-summary-row { display:grid; grid-template-columns:138px minmax(0, 1fr); align-items:center; gap:4px 10px; padding:9px 0; font-size:13px; line-height:1.55; }
+.stage-summary-row + .stage-summary-row { border-top:1px solid #e9eef5; }
+.stage-row-label { display:inline-flex; align-items:center; gap:7px; font-size:12.5px; font-weight:600; color:var(--app-text-secondary); white-space:nowrap; }
+.stage-step-badge { display:inline-grid; place-items:center; width:19px; height:19px; border-radius:999px; background:#e2e8f0; color:#475569; font-style:normal; font-size:11px; font-weight:700; font-variant-numeric:tabular-nums; flex-shrink:0; }
+.stage-summary-row[data-done=true] .stage-step-badge { background:#dcfce7; color:#15803d; }
+.stage-summary-row[data-done=true] .stage-row-label { color:#166534; }
 .stage-row-value { color:var(--app-text); font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
 .stage-row-value strong { font-weight:650; }
 .stage-row-value.is-muted { color:var(--app-text-muted, #64748b); }
 .stage-row-value .is-danger { font-style:normal; color:var(--app-danger, #b91c1c); font-weight:600; }
-.stage-summary-row[data-done=true] .stage-row-label { color:#15803d; }
 
 .history-brief-meta { margin:0; font-size:12px; color:var(--app-text-muted, #64748b); font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
 .history-task-error { display:flex; align-items:center; gap:6px; margin:0; padding:8px 10px; border-radius:7px; background:var(--app-warning-soft); color:var(--app-warning); font-size:12px; line-height:1.5; overflow-wrap:anywhere; }

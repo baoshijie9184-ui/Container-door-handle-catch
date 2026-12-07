@@ -1,7 +1,8 @@
 <template>
-  <div class="approval-todos-page">
-    <CollaborationTodos />
-  </div>
+  <section class="page-shell approval-todos-page">
+    <PageHero title="审批待办" icon="DocumentChecked" />
+    <CollaborationTodos :show-title="false" />
+  </section>
 </template>
 
 <script setup>

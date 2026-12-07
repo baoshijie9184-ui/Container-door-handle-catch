@@ -1,8 +1,9 @@
 <template>
   <section class="collaboration-todos app-panel" aria-labelledby="collaboration-todos-title">
-    <header>
-      <h2 id="collaboration-todos-title">{{ supervisor ? '审批待办' : '等待主管审批' }}</h2>
-      <el-button v-if="showRefresh" text type="primary" :loading="loading" @click="refresh">刷新待办</el-button>
+    <header v-if="showTitle || showRefresh" class="todos-card-header">
+      <h2 v-if="showTitle" id="collaboration-todos-title">{{ supervisor ? '审批待办' : '等待主管审批' }}</h2>
+      <span v-else id="collaboration-todos-title" class="todos-summary-label">汇总任务申请、检测报告、模型额度与个人资料待办</span>
+      <el-button v-if="showRefresh" size="small" plain :loading="loading" @click="refresh"><AppIcon name="Refresh" :size="14" />刷新待办</el-button>
     </header>
     <div v-if="!supervisor" class="employee-submissions">
       <details v-for="group in groups" :key="group.key">
@@ -42,7 +43,7 @@ import { useResourceChanges } from '../composables/useResourceChanges'
 import { knownCount } from '../utils/countPresentation'
 import { needsDetectionBatch } from '../utils/workUnitApplications'
 
-const props = defineProps({ showRefresh: { type: Boolean, default: true } })
+const props = defineProps({ showRefresh: { type: Boolean, default: true }, showTitle: { type: Boolean, default: true } })
 const user = useUserStore(), supervisor = computed(() => ['SUPERVISOR', 'ADMIN'].includes(user.role)), loading = ref(false)
 const request = captureAccountRequest()
 const emptyGroup = () => ({ items: [], total: null, error: '' })
@@ -199,7 +200,8 @@ const groups = computed(() => {
 .employee-submissions li small {display:block;color:var(--app-text-secondary)}
 .employee-submissions .submission-all {display:inline-flex;align-items:center;gap:4px;margin:9px 0;color:var(--app-primary-active);font-size:14px}
 .employee-submissions summary:focus-visible {outline:2px solid var(--app-primary)}
-.collaboration-todos{padding:18px 20px;margin:16px 0}.collaboration-todos>header{display:flex;justify-content:space-between;align-items:center;gap:14px}.collaboration-todos h2{font-size:21.5px;font-weight:650;margin:0;color:var(--app-text)}.collaboration-todos p{font-size:16.5px;color:var(--app-text-secondary);line-height:1.55}.collaboration-todo-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:14px}
-.collaboration-todo-columns>section{min-width:0;padding:14px 16px;background:var(--app-surface-muted);border-radius:10px}
-.collaboration-todo-columns h3>.el-icon{color:var(--app-primary)}
-.collaboration-todo-columns h3+p{margin-top:8px}.collaboration-todo-columns h3{display:flex;align-items:center;gap:7px;font-size:19px;font-weight:600;margin:0 0 8px}.collaboration-todo-columns h3 span{font-size:16.5px;color:var(--app-text-secondary);font-weight:500;margin-left:auto}.collaboration-todo-columns ul{list-style:none;padding:0 4px 0 0;margin:0;max-height:310px;overflow-y:auto}.collaboration-todo-columns li{border-top:1px solid var(--app-border)}.collaboration-todo-columns li a{display:grid;grid-template-columns:1fr auto;gap:4px 8px;padding:10px 0;color:var(--app-text);text-decoration:none}.collaboration-todo-columns li strong{font-size:18px;font-weight:550;line-height:1.45}.collaboration-todo-columns li small{grid-row:2;font-size:16px;color:var(--app-text-secondary);line-height:1.45}.collaboration-todo-columns li .el-icon{grid-column:2;grid-row:1/3;align-self:center;color:var(--app-primary)}.collaboration-todo-all{display:inline-flex;margin-top:10px;color:var(--app-primary);font-size:16.5px;font-weight:550}.collaboration-todos a:focus-visible{outline:2px solid var(--app-primary);outline-offset:3px}@media(max-width:650px){.collaboration-todo-columns{grid-template-columns:1fr;gap:10px}.collaboration-todos{padding:14px 16px}}</style>
+.collaboration-todos{padding:20px 22px;margin:16px 0}.collaboration-todos>header{display:flex;justify-content:space-between;align-items:center;gap:14px;padding-bottom:12px;border-bottom:1px solid var(--app-border)}.todos-summary-label{font-size:13.5px;color:var(--app-text-secondary)}.collaboration-todos h2{font-size:20px;font-weight:650;margin:0;color:var(--app-text)}.collaboration-todos p{font-size:14px;color:var(--app-text-secondary);line-height:1.6}.collaboration-todo-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:16px}
+.collaboration-todo-columns>section{display:flex;flex-direction:column;min-width:0;padding:16px 18px;background:#f8fafd;border:1px solid var(--surface-line, #e4e9f0);border-radius:12px;transition:border-color 160ms ease,box-shadow 160ms ease}
+.collaboration-todo-columns>section:hover{border-color:#cbd9f0;box-shadow:0 4px 14px -6px #0f172a1a}
+.collaboration-todo-columns h3>.el-icon{display:grid;place-items:center;width:30px;height:30px;border-radius:8px;background:linear-gradient(145deg,#edf3ff,#dce7ff);color:var(--app-primary);flex-shrink:0}
+.collaboration-todo-columns h3+p{margin-top:8px}.collaboration-todo-columns h3{display:flex;align-items:center;gap:9px;font-size:16px;font-weight:650;margin:0 0 10px;color:var(--app-text)}.collaboration-todo-columns h3 span{font-size:12.5px;padding:2px 9px;border-radius:999px;background:#ffffff;border:1px solid var(--surface-line, #e4e9f0);color:var(--app-text-secondary);font-weight:600;margin-left:auto;font-variant-numeric:tabular-nums}.collaboration-todo-columns ul{list-style:none;padding:0 4px 0 0;margin:0;max-height:280px;overflow-y:auto}.collaboration-todo-columns li{border-top:1px solid #e9eef5}.collaboration-todo-columns li a{display:grid;grid-template-columns:1fr auto;gap:3px 10px;padding:10px 6px;border-radius:8px;color:var(--app-text);text-decoration:none;transition:background-color 140ms ease}.collaboration-todo-columns li a:hover{background:#ffffff}.collaboration-todo-columns li strong{font-size:14.5px;font-weight:600;line-height:1.45}.collaboration-todo-columns li small{grid-row:2;font-size:13px;color:var(--app-text-secondary);line-height:1.45}.collaboration-todo-columns li .el-icon{grid-column:2;grid-row:1/3;align-self:center;color:var(--app-primary)}.collaboration-todo-all{display:inline-flex;align-items:center;gap:4px;margin-top:auto;padding-top:12px;color:var(--app-primary);font-size:13.5px;font-weight:600;text-decoration:none}.collaboration-todo-all:hover{text-decoration:underline}.collaboration-todos a:focus-visible{outline:2px solid var(--app-primary);outline-offset:3px}@media(max-width:720px){.collaboration-todo-columns{grid-template-columns:1fr;gap:12px}.collaboration-todos{padding:16px}}</style>
