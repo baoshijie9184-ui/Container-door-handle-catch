@@ -52,7 +52,7 @@
             <div><h2 id="quality-overview-title">员工申请审批</h2></div>
           </div>
           <div class="application-row-actions">
-            <router-link :to="{path:'/inspection/uploads/dispatch',query:{review:'1'}}">查看审批申请</router-link>
+            <router-link :to="{path:'/inspection/uploads/dispatch',query:{review:'1'}}">查看审批</router-link>
             <router-link to="/inspection/applications">申请审批记录</router-link>
             <el-button text type="primary" :loading="applicationsLoading" @click="loadApplications">刷新申请</el-button>
           </div>
@@ -81,7 +81,7 @@
             </div>
             <div class="application-row-actions">
               <router-link :to="{path:'/inspection/uploads/dispatch',query:{application:row.workUnitId}}">
-                {{ row.status==='WAITING' ? '选择原图并审批' : '补选原图文件夹' }}
+                {{ row.status==='WAITING' ? '查看详情' : '补选原图文件夹' }}
               </router-link>
               <el-button v-if="row.status==='WAITING'" link type="danger" @click="rejection=row">驳回申请</el-button>
             </div>
