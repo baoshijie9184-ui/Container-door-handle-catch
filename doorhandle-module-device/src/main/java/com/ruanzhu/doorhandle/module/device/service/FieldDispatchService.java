@@ -347,7 +347,7 @@ public class FieldDispatchService {
         payload.put("dueDate", dueDate);
         if (city != null) payload.put("city", city);
         if (usageRecordId != null) payload.put("usageRecordId", usageRecordId);
-        payload.put("portLocation", portLocation.isEmpty() ? (device.getStationCode() == null ? "" : device.getStationCode()) : portLocation);
+        payload.put("portLocation", portLocation);
         payload.put("targetCount", targetCount);
         payload.put("faultSummary", faultSummary);
         payload.put("remarks", remarks);

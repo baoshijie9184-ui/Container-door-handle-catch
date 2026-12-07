@@ -110,7 +110,7 @@
                   <el-option v-for="city in collectionCities" :key="city" :label="city" :value="city" :disabled="!!orderCity && city !== orderCity" />
                 </el-select>
                 <el-input v-model="folderInfo.captureLocation" aria-label="具体采集地点" maxlength="200"
-                  placeholder="具体地点，例如车间、产线或工位" :disabled="formLocked" />
+                  placeholder="具体地点，例如港区、车间或产线" :disabled="formLocked" />
               </div>
               <p v-if="cityError" class="capture-read-error" role="alert">城市列表读取失败<button type="button" @click="loadCities">重新读取</button></p>
               <p v-else-if="cityIssue" class="capture-read-error" role="alert">{{ cityIssue }}</p>

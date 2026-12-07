@@ -12,8 +12,13 @@ test('DeviceUsageRecordList shows CJ collection number, supervisor return confir
   assert.match(usage, /去上传原图/)
 })
 
-test('FieldDispatchBoard clarifies supervisor device return when completing collection dispatch', () => {
+test('FieldDispatchBoard clarifies supervisor device return and keeps form concise in Chinese', () => {
   const dispatch = fs.readFileSync(path.resolve(__dirname, '../src/views/operations/FieldDispatchBoard.vue'), 'utf8')
   assert.match(dispatch, /确认归还完成/)
   assert.match(dispatch, /主管确认归还并完成采集/)
+  assert.doesNotMatch(dispatch, /采集员须绑定可用的采集设备/)
+  assert.doesNotMatch(dispatch, /采集地点 \/ 工位/)
+  assert.match(dispatch, /locationLabel:\s*'采集地点'/)
+  assert.match(dispatch, /IN_USE:\s*'使用中'/)
+  assert.match(dispatch, /IDLE:\s*'空闲'/)
 })

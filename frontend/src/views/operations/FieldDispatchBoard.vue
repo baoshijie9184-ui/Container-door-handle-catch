@@ -177,14 +177,9 @@
             </template>
           </el-table-column>
 
-          <el-table-column label="关联设备" min-width="180">
+          <el-table-column label="关联设备" min-width="136">
             <template #default="{ row }">
-              <div class="cell-stack">
-                <strong class="primary-line clamp-two" :title="[row.deviceCode, row.modelName].filter(Boolean).join(' · ')">
-                  {{ row.deviceCode || '—' }}<span v-if="row.modelName"> · {{ row.modelName }}</span>
-                </strong>
-                <small class="muted-line">{{ row.stationCode ? '工位 ' + row.stationCode : '未登记工位' }}</small>
-              </div>
+              <strong class="primary-line">{{ row.deviceCode || '—' }}</strong>
             </template>
           </el-table-column>
 
@@ -310,11 +305,6 @@
       :show-close="!submitting"
       :close-on-press-escape="!submitting"
     >
-      <div class="dialog-duty-banner" :class="isCollection ? 'is-collection' : 'is-maintenance'">
-        <AppIcon name="Lock" :size="16" />
-        <span>{{ pageConfig.dutyAlert }}</span>
-      </div>
-
       <el-form
         ref="createFormRef"
         :model="form"
@@ -387,8 +377,6 @@
               <div class="select-option-row">
                 <span class="select-option-main">
                   <strong>{{ item.deviceCode }}</strong>
-                  <span v-if="item.modelName">{{ item.modelName }}</span>
-                  <small v-if="item.stationCode" class="option-station">{{ item.stationCode }}</small>
                 </span>
                 <span class="device-status-pill" :class="deviceStatusClass(item)">
                   {{ isDeviceDisabled(item) ? '不可选 · ' + formatDeviceStatus(item) : formatDeviceStatus(item) }}
@@ -396,7 +384,6 @@
               </div>
             </el-option>
           </el-select>
-          <p v-if="isCollection" class="field-hint">维护中或离线设备不可派单。</p>
         </el-form-item>
 
         <div class="form-row-two">
@@ -511,12 +498,11 @@ const pageConfig = computed(() => {
       roleShortLabel: '采集人员',
       createLabel: '新建采集派单',
       dialogTitle: '新建采集派单',
-      dutyAlert: '采集员须绑定可用的采集设备。',
       employeePlaceholder: '按工号、姓名或部门查找采集员',
-      devicePlaceholder: '输入设备编号、型号或工位搜索图像采集设备',
+      devicePlaceholder: '搜索采集设备编号（如 CAM-001）',
       titlePlaceholder: '例如：A1 产线门把手原图采集',
-      locationLabel: '采集地点 / 工位',
-      locationPlaceholder: '例如：A1-CAM-01 工位（留空默认取设备工位）',
+      locationLabel: '采集地点',
+      locationPlaceholder: '例如：前湾港区 A1 产线',
       emptyText: '暂无采集派单。'
     }
   }
@@ -526,12 +512,11 @@ const pageConfig = computed(() => {
     roleShortLabel: '设备维修人员',
     createLabel: '新建维修派单',
     dialogTitle: '新建维修派单',
-    dutyAlert: '完工后自动更新设备维护记录。',
     employeePlaceholder: '按工号、姓名或部门查找维修员',
-    devicePlaceholder: '输入设备编号、型号或工位搜索待维修的采集设备',
+    devicePlaceholder: '搜索待维修设备编号（如 CAM-003）',
     titlePlaceholder: '例如：CAM-03 工业相机光源闪烁故障排查',
-    locationLabel: '设备所在工位',
-    locationPlaceholder: '例如：B2-ST-04 工位（留空默认取设备工位）',
+    locationLabel: '设备位置',
+    locationPlaceholder: '例如：前湾港区二号厂房',
     emptyText: '暂无维修派单。'
   }
 })
@@ -642,10 +627,10 @@ function formatAssigneeLabel(item) {
 
 function formatDeviceLabel(item) {
   if (!item) return ''
-  return [item.deviceCode, item.modelName, item.stationCode].filter(Boolean).join(' · ')
+  return item.deviceCode || ''
 }
 
-const UNAVAILABLE_COLLECTION_STATUSES = new Set(['MAINTENANCE', 'OFFLINE', '维修中', '维护中', '离线'])
+const UNAVAILABLE_COLLECTION_STATUSES = new Set(['IN_USE', 'MAINTENANCE', 'OFFLINE', '使用中', '维修中', '维护中', '离线'])
 
 function isDeviceDisabled(item) {
   if (!isCollection.value) return false
@@ -664,8 +649,12 @@ function formatDeviceStatus(item) {
 function translateDeviceStatus(status) {
   const upper = String(status || '').toUpperCase()
   const map = {
-    NORMAL: '正常',
-    RUNNING: '运行中',
+    IN_USE: '使用中',
+    IDLE: '空闲',
+    UNUSED: '空闲',
+    STANDBY: '空闲',
+    NORMAL: '空闲',
+    RUNNING: '使用中',
     ACTIVE: '正常',
     MAINTENANCE: '维修中',
     OFFLINE: '离线',
@@ -678,7 +667,7 @@ function deviceStatusClass(item) {
   const online = String(item?.onlineStatus || '').toUpperCase()
   const rawStatus = String(item?.status || '').trim()
   const status = rawStatus.toUpperCase()
-  if (status === 'MAINTENANCE' || status === 'FAULT' || rawStatus === '维修中' || rawStatus === '维护中') return 'is-warning'
+  if (status === 'IN_USE' || rawStatus === '使用中' || status === 'MAINTENANCE' || status === 'FAULT' || rawStatus === '维修中' || rawStatus === '维护中') return 'is-warning'
   if (status === 'OFFLINE' || rawStatus === '离线' || online === 'OFFLINE') return 'is-offline'
   if (online === 'ONLINE') return 'is-online'
   return 'is-neutral'
@@ -832,12 +821,7 @@ function handleDeviceDropdownVisible(visible) {
   }
 }
 
-function handleDeviceChange(deviceId) {
-  const picked = deviceOptions.value.find(item => item.id === deviceId)
-  if (picked?.stationCode && !form.portLocation.trim()) {
-    form.portLocation = picked.stationCode
-  }
-}
+function handleDeviceChange() {}
 
 async function submitCreate() {
   if (submitting.value || !createFormRef.value) return

@@ -83,7 +83,7 @@ public class CollectionUsageLinkService {
         payload.put("title", (device.getDeviceCode() == null ? "采集设备" : device.getDeviceCode()) + " 采集领用");
         payload.put("priority", "NORMAL");
         payload.put("dueDate", "");
-        payload.put("portLocation", device.getStationCode() == null ? "" : device.getStationCode());
+        payload.put("portLocation", "");
         payload.put("targetCount", null);
         payload.put("faultSummary", "");
         payload.put("remarks", usage.getRemarks() == null ? "" : usage.getRemarks());
