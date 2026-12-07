@@ -3,6 +3,9 @@
     <el-button v-if="allowEdit && view?.editable" size="small" :loading="opening" @click="openEditor()"><AppIcon name="Edit" :size="15"/>调整标注</el-button>
     <template v-if="view?.edition">
       <span>人工标注 · {{ view.edition.employee }} · 第 {{ view.edition.revision }} 版</span>
+      <span v-for="chip in imageCorrectionChips" :key="chip.key" class="annotation-correction-chip" :class="'kind-' + chip.kind">
+        {{ chip.text }} × {{ chip.count }}
+      </span>
       <a v-if="renderedUrl" :href="renderedUrl" :download="fileName+'-人工标注.jpg'">下载人工标注图</a>
     </template>
     <span v-if="error && !opened" role="alert">{{ error }} <button type="button" @click="load">重试</button></span>
@@ -64,14 +67,16 @@ import { captureAccountRequest } from '@/api/request'
 import AppIcon from './AppIcon.vue'
 import { annotationClasses, moveBox, renderReviewedImage } from '../utils/annotationGeometry'
 import { normalizeTrialTargets } from '../utils/reviewModelPreview'
+import { formatReviewCorrectionItems } from '../utils/reviewCorrections'
 
 const props=defineProps({ taskId:String, sourceKey:String, originalUrl:String, fileName:String, allowEdit:Boolean })
-const emit=defineEmits(['rendition','editable'])
+const emit=defineEmits(['rendition','editable','corrections-updated'])
 const api=captureAccountRequest(), endpoint='/api/detection/tasks/'+encodeURIComponent(props.taskId)+'/annotations'
 const view=ref(null), opened=ref(false), opening=ref(false), saving=ref(false), blocked=ref(false), error=ref(''), renderedUrl=ref('')
 const draft=ref([]), originalDraft=ref(''), selected=ref(0), svg=ref(null), importNote=ref('')
 const current=computed(()=>draft.value[selected.value]), dirty=computed(()=>JSON.stringify(draft.value)!==originalDraft.value)
 const canResetToModel=computed(()=>!!view.value?.model && JSON.stringify(draft.value)!==JSON.stringify(view.value.model.targets || []))
+const imageCorrectionChips=computed(()=>formatReviewCorrectionItems(view.value?.imageCorrections))
 const width=computed(()=>view.value?.model?.width || 1), height=computed(()=>view.value?.model?.height || 1)
 const fontSize=computed(()=>Math.max(12,Math.min(width.value,height.value)*.04))
 const handleSize=computed(()=>Math.max(3,Math.min(width.value,height.value)*.012))
@@ -182,6 +187,7 @@ async function save(){
     if(controller.signal.aborted)return
     originalDraft.value=JSON.stringify(draft.value);opened.value=false
     ElMessage.success('人工标注已保存')
+    if(data.taskCorrections)emit('corrections-updated', data.taskCorrections)
     await applyView(data)
   }catch(e){
     if(!controller.signal.aborted){
@@ -210,5 +216,8 @@ onBeforeUnmount(()=>{controller.abort();if(renderedUrl.value)URL.revokeObjectURL
 .coordinate-fields{display:grid;grid-template-columns:1fr 1fr;gap:8px}.annotation-fields p,.annotation-filename{font-size:12px;color:var(--app-text-secondary)}
 .annotation-filename{margin-right:auto;overflow-wrap:anywhere}.annotation-edit-dialog .el-dialog__footer{display:flex;align-items:center;gap:6px}.annotation-error{color:#a02920}
 .annotation-import-banner{margin:0 0 12px;padding:8px 12px;border:1px solid #cfe0fb;border-radius:8px;background:#f2f7ff;color:#143967;font-size:12px;line-height:1.6}
+.annotation-correction-chip{display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;border:1px solid #cddcf2;background:#f5f9ff;color:#143967;font-size:11px;font-weight:600;font-variant-numeric:tabular-nums}
+.annotation-correction-chip.kind-removed{border-color:#f3c8c8;background:#fff6f6;color:#9f2424}
+.annotation-correction-chip.kind-added{border-color:#bfe4d5;background:#f2fbf7;color:#136b50}
 @media(max-width:700px){.annotation-editor{grid-template-columns:1fr}.annotation-fields{grid-template-columns:1fr 1fr}.coordinate-fields,.annotation-fields p{grid-column:1/-1}}
 </style>

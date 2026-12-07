@@ -11,7 +11,7 @@
     </div>
     <ImageAnnotationReview v-if="annotationKey" ref="annotationReviewRef" :key="taskId+'|'+annotationKey" :task-id="taskId" :source-key="annotationKey"
       :file-name="current.name" :original-url="evidencePreviewUrl(current.original)" :allow-edit="editAnnotations"
-      @rendition="onRendition" @editable="annotationEditable = $event"/>
+      @rendition="onRendition" @editable="annotationEditable = $event" @corrections-updated="emit('corrections-updated', $event)"/>
     <div v-if="reviewed" class="annotation-controls"><button type="button" @click="showModel=!showModel">{{showModel?'查看人工标注':'对照模型标注'}}</button></div>
     <ReviewModelTrialBar
       v-if="trialSourceKey"
@@ -62,6 +62,7 @@ import {imageMaintenance} from '../utils/modelMaintenance'
 import ImageListNavigation from './ImageListNavigation.vue'
 import { evidenceComparisonPairs, evidencePreviewUrl } from '../utils/evidencePresentation'
 const props = defineProps({ compactCompare:Boolean, editAnnotations:Boolean, maintenance:Object, defects:Array, taskId: String, initialAnnotationUrl: { type: String, default: '' }, originals: { type: Array, default: () => [] }, annotations: { type: Array, default: () => [] } })
+const emit = defineEmits(['corrections-updated'])
 const headingId = 'evidence-comparison-' + getCurrentInstance().uid
 const selection = ref(''), failed = ref(new Set()), loaded = ref(new Set()), zoomOpen = ref(false), zoomError = ref(false)
 const pager = ref(null), zoomPager = ref(null), zoomSide = ref('original')

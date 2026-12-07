@@ -64,6 +64,7 @@ public class DetectionTaskTraceResponse {
     private String reviewRemark;
     private String reviewer;
     private String reviewedAt;
+    private com.ruanzhu.doorhandle.module.detection.service.ReviewAnnotations.CorrectionSummary reviewCorrections;
     private String dispositionStatus;
     private String dispositionAction;
     private String dispositionRemark;

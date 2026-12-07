@@ -11,6 +11,7 @@
         <p v-if="detail.assignmentRemark" class="task-trace-assignment-note"><strong>分派说明</strong>{{ detail.assignmentRemark }}</p>
         <dl class="task-trace-image-counts"><div><dt>记录图片总数</dt><dd>{{ count(detail.totalImages) }}</dd></div><div><dt>检测成功图片</dt><dd>{{ count(detail.successfulImages) }}</dd></div><div><dt>检测失败图片</dt><dd :data-error="detail.failedImages > 0">{{ count(detail.failedImages) }}</dd></div></dl>
         <ModelMaintenanceSummary v-if="['COMPLETED','PARTIAL_FAILED'].includes(detail.status) || detail.statistics?.classCounts" :summary="detail.modelMaintenance" />
+        <ReviewCorrectionSummary v-if="detail.reviewCorrections?.editedImageCount || detail.reviewStatus === 'REVIEWED'" :summary="detail.reviewCorrections" :show-empty="detail.reviewStatus === 'REVIEWED'" />
         <NoDetectionSummary :result="detail" />
       </section>
       <section :ref="node => targets.images = node" tabindex="-1" aria-label="图片对照"><EvidenceComparison :task-id="detail.taskId" :maintenance="detail.modelMaintenance" :defects="detail.defectEvidence" :originals="detail.originalImages || []" :annotations="detail.previewImages || []">
@@ -32,6 +33,7 @@ import { computed, ref } from 'vue'
 import AppIcon from './AppIcon.vue'
 import CollectionEmptyState from './CollectionEmptyState.vue'
 import ModelMaintenanceSummary from './ModelMaintenanceSummary.vue'
+import ReviewCorrectionSummary from './ReviewCorrectionSummary.vue'
 import EvidenceComparison from './EvidenceComparison.vue'
 import TaskTraceDetails from './TaskTraceDetails.vue'
 import TaskStageReports from './TaskStageReports.vue'

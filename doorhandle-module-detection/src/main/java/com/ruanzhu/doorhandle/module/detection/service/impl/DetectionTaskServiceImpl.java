@@ -117,6 +117,9 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
     private com.ruanzhu.doorhandle.module.detection.service.ReviewImageArchive reviewArchive;
     @org.springframework.beans.factory.annotation.Autowired
     public void setReviewArchive(com.ruanzhu.doorhandle.module.detection.service.ReviewImageArchive archive){reviewArchive=archive;}
+    private com.ruanzhu.doorhandle.module.detection.service.ReviewAnnotations reviewAnnotations;
+    @org.springframework.beans.factory.annotation.Autowired(required=false)
+    public void setReviewAnnotations(com.ruanzhu.doorhandle.module.detection.service.ReviewAnnotations value){reviewAnnotations=value;}
     private void dispatch(DetectionTask task){
         dispatch(task,null,null,false);
     }
@@ -1114,6 +1117,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
                 .reviewRemark(task.getReviewRemark())
                 .reviewer(task.getReviewer())
                 .reviewedAt(formatDateTime(task.getReviewedAt()))
+                .reviewCorrections(reviewAnnotations == null ? null : reviewAnnotations.summarizeCorrections(task))
                 .dispositionStatus(task.getDispositionStatus())
                 .dispositionAction(task.getDispositionAction())
                 .dispositionRemark(task.getDispositionRemark())

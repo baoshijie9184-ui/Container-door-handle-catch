@@ -1,6 +1,8 @@
 package com.ruanzhu.doorhandle.module.detection.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ruanzhu.doorhandle.common.BusinessException;
@@ -32,9 +34,38 @@ import java.util.*;
 public class ReviewAnnotations {
     public record Target(String label, List<Double> box) {}
     public record Save(String sourceKey, String basis, Long revision, List<Target> targets) {}
-    public record Edition(long revision, long userId, String employee, String savedAt, int width, int height, List<Target> targets) {}
+    public record LabelTransition(String fromLabel, String toLabel, int count) {}
+    public record LabelCount(String label, int count) {}
+    public record CorrectionSummary(
+            int editedImageCount,
+            int totalCorrectionCount,
+            int labelChangedCount,
+            int addedCount,
+            int removedCount,
+            int boxAdjustedCount,
+            List<LabelTransition> transitions,
+            List<LabelCount> added,
+            List<LabelCount> removed
+    ) {
+        public static CorrectionSummary empty() {
+            return new CorrectionSummary(0, 0, 0, 0, 0, 0, List.of(), List.of(), List.of());
+        }
+    }
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record Edition(long revision, long userId, String employee, String savedAt, int width, int height,
+                          List<Target> targets, List<Target> baselineTargets) {
+        public Edition(long revision, long userId, String employee, String savedAt, int width, int height, List<Target> targets) {
+            this(revision, userId, employee, savedAt, width, height, targets, null);
+        }
+    }
     public record Model(String basis, int width, int height, List<Target> targets) {}
-    public record View(boolean editable, Edition edition, Model model) {}
+    public record View(boolean editable, Edition edition, Model model,
+                       CorrectionSummary imageCorrections, CorrectionSummary taskCorrections) {
+        public View(boolean editable, Edition edition, Model model) {
+            this(editable, edition, model, null, null);
+        }
+    }
     private static final Set<String> LABELS = Set.of("Normal","Bent","Deformed","Rusty","Missing","Compromised");
     private final DetectionTaskMapper tasks;
     private final DetectionTaskAccessPolicy access;
@@ -51,7 +82,92 @@ public class ReviewAnnotations {
     public View get(String id, String sourceKey, boolean withModel) {
         var task = task(id, sourceKey, false);
         var actor = users.authenticated();
-        return new View(editable(task, actor), edition(task, sourceKey), withModel ? model(task, sourceKey) : null);
+        var saved = edition(task, sourceKey);
+        var loadedModel = withModel ? model(task, sourceKey) : null;
+        CorrectionSummary imageDiff = null;
+        if (saved != null) {
+            List<Target> baseline = saved.baselineTargets();
+            if (baseline == null && loadedModel != null) {
+                baseline = loadedModel.targets();
+            } else if (baseline == null) {
+                baseline = safeBaselineFromReport(task, sourceKey, null);
+            }
+            if (baseline != null) {
+                imageDiff = diffSingleImage(baseline, saved.targets());
+            }
+        }
+        return new View(editable(task, actor), saved, loadedModel, imageDiff, null);
+    }
+
+    public CorrectionSummary correctionsForTask(String id) {
+        var task = tasks.selectOne(new LambdaQueryWrapper<DetectionTask>().eq(DetectionTask::getTaskId, id));
+        if (task == null) throw new BusinessException(404, "任务不存在或无访问权限");
+        access.assertCanAccess(task, SecurityContextHolder.getContext().getAuthentication());
+        return summarizeCorrections(task);
+    }
+
+    public CorrectionSummary summarizeCorrections(DetectionTask task) {
+        if (task == null || task.getReviewAnnotationsJson() == null || task.getReviewAnnotationsJson().isBlank()) {
+            return CorrectionSummary.empty();
+        }
+        JsonNode root;
+        try {
+            root = json.readTree(task.getReviewAnnotationsJson());
+        } catch (IOException ignored) {
+            return CorrectionSummary.empty();
+        }
+        if (root == null || !root.isObject()) return CorrectionSummary.empty();
+        List<String> sourceKeys = readOriginalKeys(task.getOriginalImageKeysJson());
+        if (sourceKeys.isEmpty()) return CorrectionSummary.empty();
+
+        int editedImages = 0;
+        int labelChanged = 0;
+        int added = 0;
+        int removed = 0;
+        int boxAdjusted = 0;
+        Map<String, Integer> transitionCounts = new LinkedHashMap<>();
+        Map<String, Integer> addedCounts = new LinkedHashMap<>();
+        Map<String, Integer> removedCounts = new LinkedHashMap<>();
+        JsonNode cachedReport = null;
+        boolean triedReport = false;
+
+        for (String sourceKey : sourceKeys) {
+            String entryKey = digest(run(task) + "\n" + sourceKey);
+            JsonNode node = root.get(entryKey);
+            if (node == null || !node.isObject()) continue;
+            Edition saved;
+            try {
+                saved = json.treeToValue(node, Edition.class);
+            } catch (IOException ignored) {
+                continue;
+            }
+            if (saved == null) continue;
+            List<Target> baseline = saved.baselineTargets();
+            if (baseline == null) {
+                if (!triedReport) {
+                    triedReport = true;
+                    try { cachedReport = loadReport(task); } catch (Exception ignored) { cachedReport = null; }
+                }
+                baseline = extractReportTargets(cachedReport, sourceKey);
+            }
+            editedImages++;
+            if (baseline == null) continue;
+            ImageDiff diff = computeImageDiff(baseline, saved.targets());
+            labelChanged += diff.labelChanged;
+            added += diff.added;
+            removed += diff.removed;
+            boxAdjusted += diff.boxAdjusted;
+            diff.transitions.forEach((k, v) -> transitionCounts.merge(k, v, Integer::sum));
+            diff.addedByLabel.forEach((k, v) -> addedCounts.merge(k, v, Integer::sum));
+            diff.removedByLabel.forEach((k, v) -> removedCounts.merge(k, v, Integer::sum));
+        }
+
+        if (editedImages == 0) return CorrectionSummary.empty();
+        int total = labelChanged + added + removed + boxAdjusted;
+        return new CorrectionSummary(
+                editedImages, total, labelChanged, added, removed, boxAdjusted,
+                toTransitionList(transitionCounts), toLabelCountList(addedCounts), toLabelCountList(removedCounts)
+        );
     }
 
     public SingleImagePreviewService.Preview previewWithModel(
@@ -85,14 +201,18 @@ public class ReviewAnnotations {
             long revision = previous == null ? 0 : previous.revision();
             if (input.revision() != revision) {
                 if (previous != null && revision-1 == input.revision() && previous.userId() == currentActor.userId()
-                        && previous.targets().equals(input.targets())) return new View(true,previous,model);
+                        && previous.targets().equals(input.targets())) {
+                    return new View(true, previous, model, diffSingleImage(model.targets(), previous.targets()), summarizeCorrections(locked));
+                }
                 throw conflict();
             }
             var saved = new Edition(revision+1, currentActor.userId(), currentActor.username(), Instant.now().toString(),
-                    model.width(), model.height(), List.copyOf(input.targets()));
+                    model.width(), model.height(), List.copyOf(input.targets()), List.copyOf(model.targets()));
             jdbc.update("UPDATE detection_task SET review_annotations_json=JSON_SET(COALESCE(review_annotations_json,JSON_OBJECT()),?,CAST(? AS JSON)) WHERE id=?",
                     path(locked,input.sourceKey()), json.valueToTree(saved).toString(), locked.getId());
-            return new View(true, saved, model);
+            String updatedJson = jdbc.queryForObject("SELECT review_annotations_json FROM detection_task WHERE id=?", String.class, locked.getId());
+            locked.setReviewAnnotationsJson(updatedJson);
+            return new View(true, saved, model, diffSingleImage(model.targets(), saved.targets()), summarizeCorrections(locked));
         });
     }
 
@@ -297,6 +417,181 @@ public class ReviewAnnotations {
             if (!ImageIO.write(image,"jpg",out)) throw new IOException("JPEG encoder unavailable");
             return new Exported(out.toByteArray(),saved==null?0:saved.revision(),targets);
         } catch (IOException error) { throw new BusinessException(409,"复检原图读取或生成失败，请核对图片后重试"); }
+    }
+
+    private List<String> readOriginalKeys(String keysJson) {
+        if (keysJson == null || keysJson.isBlank()) return List.of();
+        try {
+            var node = json.readTree(keysJson);
+            if (!node.isArray()) return List.of();
+            var list = new ArrayList<String>();
+            for (var item : node) if (item.isTextual() && !item.textValue().isBlank()) list.add(item.textValue());
+            return list;
+        } catch (IOException ignored) {
+            return List.of();
+        }
+    }
+
+    private List<Target> safeBaselineFromReport(DetectionTask task, String sourceKey, JsonNode preloadedReport) {
+        try {
+            JsonNode report = preloadedReport != null ? preloadedReport : loadReport(task);
+            return extractReportTargets(report, sourceKey);
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    private List<Target> extractReportTargets(JsonNode report, String sourceKey) {
+        if (report == null || sourceKey == null) return null;
+        JsonNode row = null;
+        for (var item : report.path("results")) {
+            if (sourceKey.equals(item.path("sourceKey").textValue())) {
+                if (row != null) return null;
+                row = item;
+            }
+        }
+        if (row == null || !row.path("detections").isArray()) return null;
+        var targets = new ArrayList<Target>();
+        for (var d : row.path("detections")) {
+            String label = d.path("label").asText();
+            var box = new ArrayList<Double>();
+            for (var n : d.path("box")) {
+                if (n.isNumber()) box.add(n.doubleValue());
+            }
+            if (LABELS.contains(label) && box.size() == 4) {
+                targets.add(new Target(label, List.copyOf(box)));
+            }
+        }
+        return targets;
+    }
+
+    private static final class ImageDiff {
+        int labelChanged;
+        int added;
+        int removed;
+        int boxAdjusted;
+        final Map<String, Integer> transitions = new LinkedHashMap<>();
+        final Map<String, Integer> addedByLabel = new LinkedHashMap<>();
+        final Map<String, Integer> removedByLabel = new LinkedHashMap<>();
+    }
+
+    static CorrectionSummary diffSingleImage(List<Target> before, List<Target> after) {
+        ImageDiff diff = computeImageDiff(before, after);
+        int total = diff.labelChanged + diff.added + diff.removed + diff.boxAdjusted;
+        return new CorrectionSummary(
+                1, total, diff.labelChanged, diff.added, diff.removed, diff.boxAdjusted,
+                toTransitionList(diff.transitions), toLabelCountList(diff.addedByLabel), toLabelCountList(diff.removedByLabel)
+        );
+    }
+
+    private static ImageDiff computeImageDiff(List<Target> beforeList, List<Target> afterList) {
+        var before = beforeList == null ? List.<Target>of() : beforeList;
+        var after = afterList == null ? List.<Target>of() : afterList;
+        var diff = new ImageDiff();
+        boolean[] matchedBefore = new boolean[before.size()];
+        boolean[] matchedAfter = new boolean[after.size()];
+
+        record Pair(int bi, int ai, double score, boolean sameLabel) {}
+        var candidates = new ArrayList<Pair>();
+        for (int i = 0; i < before.size(); i++) {
+            for (int j = 0; j < after.size(); j++) {
+                double score = iou(before.get(i).box(), after.get(j).box());
+                if (score >= 0.30) {
+                    boolean same = Objects.equals(before.get(i).label(), after.get(j).label());
+                    candidates.add(new Pair(i, j, score, same));
+                }
+            }
+        }
+        candidates.sort((p1, p2) -> {
+            int cmp = Double.compare(p2.score(), p1.score());
+            if (cmp != 0) return cmp;
+            cmp = Boolean.compare(p2.sameLabel(), p1.sameLabel());
+            if (cmp != 0) return cmp;
+            cmp = Integer.compare(p1.bi(), p2.bi());
+            return cmp != 0 ? cmp : Integer.compare(p1.ai(), p2.ai());
+        });
+
+        for (var pair : candidates) {
+            if (matchedBefore[pair.bi()] || matchedAfter[pair.ai()]) continue;
+            matchedBefore[pair.bi()] = true;
+            matchedAfter[pair.ai()] = true;
+            recordMatchedPair(before.get(pair.bi()), after.get(pair.ai()), diff);
+        }
+
+        // If box count is unchanged, match remaining same-index boxes (e.g. a box dragged far from its original position).
+        if (before.size() == after.size()) {
+            for (int i = 0; i < before.size(); i++) {
+                if (!matchedBefore[i] && !matchedAfter[i]) {
+                    matchedBefore[i] = true;
+                    matchedAfter[i] = true;
+                    recordMatchedPair(before.get(i), after.get(i), diff);
+                }
+            }
+        }
+
+        for (int i = 0; i < before.size(); i++) {
+            if (!matchedBefore[i]) {
+                diff.removed++;
+                diff.removedByLabel.merge(before.get(i).label(), 1, Integer::sum);
+            }
+        }
+        for (int j = 0; j < after.size(); j++) {
+            if (!matchedAfter[j]) {
+                diff.added++;
+                diff.addedByLabel.merge(after.get(j).label(), 1, Integer::sum);
+            }
+        }
+        return diff;
+    }
+
+    private static void recordMatchedPair(Target before, Target after, ImageDiff diff) {
+        if (!Objects.equals(before.label(), after.label())) {
+            diff.labelChanged++;
+            diff.transitions.merge(before.label() + "\u0000" + after.label(), 1, Integer::sum);
+        } else if (maxBoxDelta(before.box(), after.box()) >= 1.0) {
+            diff.boxAdjusted++;
+        }
+    }
+
+    private static double iou(List<Double> a, List<Double> b) {
+        if (a == null || b == null || a.size() != 4 || b.size() != 4) return 0.0;
+        double interLeft = Math.max(a.get(0), b.get(0));
+        double interTop = Math.max(a.get(1), b.get(1));
+        double interRight = Math.min(a.get(2), b.get(2));
+        double interBottom = Math.min(a.get(3), b.get(3));
+        double interArea = Math.max(0.0, interRight - interLeft) * Math.max(0.0, interBottom - interTop);
+        if (interArea <= 0.0) return 0.0;
+        double areaA = Math.max(0.0, a.get(2) - a.get(0)) * Math.max(0.0, a.get(3) - a.get(1));
+        double areaB = Math.max(0.0, b.get(2) - b.get(0)) * Math.max(0.0, b.get(3) - b.get(1));
+        double union = areaA + areaB - interArea;
+        return union > 0.0 ? interArea / union : 0.0;
+    }
+
+    private static double maxBoxDelta(List<Double> a, List<Double> b) {
+        if (a == null || b == null || a.size() != 4 || b.size() != 4) return 0.0;
+        double max = 0.0;
+        for (int i = 0; i < 4; i++) max = Math.max(max, Math.abs(a.get(i) - b.get(i)));
+        return max;
+    }
+
+    private static List<LabelTransition> toTransitionList(Map<String, Integer> map) {
+        return map.entrySet().stream()
+                .map(e -> {
+                    String[] parts = e.getKey().split("\u0000", 2);
+                    return new LabelTransition(parts[0], parts.length > 1 ? parts[1] : "", e.getValue());
+                })
+                .sorted(Comparator.comparingInt(LabelTransition::count).reversed()
+                        .thenComparing(LabelTransition::fromLabel)
+                        .thenComparing(LabelTransition::toLabel))
+                .toList();
+    }
+
+    private static List<LabelCount> toLabelCountList(Map<String, Integer> map) {
+        return map.entrySet().stream()
+                .map(e -> new LabelCount(e.getKey(), e.getValue()))
+                .sorted(Comparator.comparingInt(LabelCount::count).reversed()
+                        .thenComparing(LabelCount::label))
+                .toList();
     }
 
     private InputStream open(DetectionTask task, String key) throws IOException {

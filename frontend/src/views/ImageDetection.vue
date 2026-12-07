@@ -169,7 +169,8 @@
       <QualityTaskContext :compact="!!boardRequest" :task="reviewTask" operation="review" />
       <div class="quality-review-layout" :class="{ 'has-evidence': reviewImages && (reviewImages.originals.length || reviewImages.annotations.length) }">
       <div v-if="reviewImages" :class="{'board-review-evidence':boardRequest}"><ModelMaintenanceSummary :summary="reviewImages.maintenance" />
-      <EvidenceComparison edit-annotations :compact-compare="!!boardRequest" :task-id="reviewTask?.taskId" :maintenance="reviewImages.maintenance" :defects="reviewImages.defects" :originals="reviewImages.originals" :annotations="reviewImages.annotations" /></div>
+      <ReviewCorrectionSummary v-if="reviewImages.corrections?.editedImageCount" :summary="reviewImages.corrections" compact />
+      <EvidenceComparison edit-annotations :compact-compare="!!boardRequest" :task-id="reviewTask?.taskId" :maintenance="reviewImages.maintenance" :defects="reviewImages.defects" :originals="reviewImages.originals" :annotations="reviewImages.annotations" @corrections-updated="onReviewCorrectionsUpdated" /></div>
       <div v-else class="quality-feedback-note" role="status"><AppIcon name="Picture" :size="16" />{{ reviewImageError || '正在读取本次任务的原图与标注图…' }}
         <el-button v-if="reviewImageError" link type="primary" @click="reviewImageAttempt++">重新读取图片</el-button>
       </div>
@@ -351,6 +352,7 @@ import { resourceHistoryLink } from '../utils/changeHistory'
 import {captureAccountRequest} from '@/api/request'
 import { accountSession } from '../utils/accountContext'
 import ModelMaintenanceSummary from '@/components/ModelMaintenanceSummary.vue'
+import ReviewCorrectionSummary from '@/components/ReviewCorrectionSummary.vue'
 import QualityAssigneePicker from '@/components/QualityAssigneePicker.vue'
 import QualityTaskContext from '@/components/QualityTaskContext.vue'
 import EvidenceComparison from '@/components/EvidenceComparison.vue'
@@ -667,6 +669,11 @@ function traceData(response,taskId) {
 }
 
 const reviewImages=ref(null), reviewImageError=ref(''), reviewImageAttempt=ref(0)
+function onReviewCorrectionsUpdated(summary) {
+  if (reviewImages.value) {
+    reviewImages.value = { ...reviewImages.value, corrections: summary }
+  }
+}
 watch([()=>reviewDialogVisible.value ? reviewTask.value?.taskId : null, ()=>userStore.accountContext, reviewImageAttempt],
   async ([taskId],previous,onCleanup) => {
     reviewImages.value=null
@@ -683,7 +690,7 @@ watch([()=>reviewDialogVisible.value ? reviewTask.value?.taskId : null, ()=>user
       const originals=detail.originalImages?.length ? detail.originalImages : annotations
         .filter(image=>image && typeof image.originalUrl==='string' && image.originalUrl)
         .map(image=>({imageName:image.imageName,objectKey:image.originalKey,previewUrl:image.originalUrl}))
-      reviewImages.value={originals,annotations,maintenance:detail.modelMaintenance,defects:detail.defectEvidence}
+      reviewImages.value={originals,annotations,maintenance:detail.modelMaintenance,defects:detail.defectEvidence,corrections:detail.reviewCorrections || null}
     }catch{
       if(!controller.signal.aborted && accountSession.current(owner))reviewImageError.value='未能读取本次任务的图片。'
     }

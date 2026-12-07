@@ -76,4 +76,73 @@ class ReviewAnnotationsTest {
         verify(access).assertCanAccess(eq(task), any());
         assertThrows(BusinessException.class, () -> service.previewWithModel("det_task_001", "detection/source/other.jpg", 107, null, null));
     }
+
+    @Test void diffSingleImageTracksLabelTransitionsRemovalsAdditionsAndBoxMoves() {
+        var before = List.of(
+                new ReviewAnnotations.Target("Bent", List.of(10., 10., 60., 60.)),
+                new ReviewAnnotations.Target("Rusty", List.of(100., 10., 150., 60.)),
+                new ReviewAnnotations.Target("Normal", List.of(200., 10., 250., 60.))
+        );
+        var after = List.of(
+                new ReviewAnnotations.Target("Deformed", List.of(12., 10., 62., 60.)), // Bent -> Deformed
+                new ReviewAnnotations.Target("Normal", List.of(205., 10., 255., 60.)), // box moved >= 1px
+                new ReviewAnnotations.Target("Missing", List.of(300., 10., 350., 60.)) // added
+        );
+
+        var summary = ReviewAnnotations.diffSingleImage(before, after);
+        assertEquals(1, summary.editedImageCount());
+        assertEquals(1, summary.labelChangedCount());
+        assertEquals(1, summary.removedCount());
+        assertEquals(1, summary.addedCount());
+        assertEquals(1, summary.boxAdjustedCount());
+        assertEquals(4, summary.totalCorrectionCount());
+        assertEquals(List.of(new ReviewAnnotations.LabelTransition("Bent", "Deformed", 1)), summary.transitions());
+        assertEquals(List.of(new ReviewAnnotations.LabelCount("Rusty", 1)), summary.removed());
+        assertEquals(List.of(new ReviewAnnotations.LabelCount("Missing", 1)), summary.added());
+    }
+
+    @Test void summarizeCorrectionsAggregatesAcrossEditedImagesInTask() throws Exception {
+        var mapper = new ObjectMapper();
+        var service = new ReviewAnnotations(
+                mock(DetectionTaskMapper.class), mock(DetectionTaskAccessPolicy.class), mock(BusinessUserDirectory.class),
+                mock(JdbcTemplate.class), mock(TransactionTemplate.class), mapper,
+                mock(OssPreviewStorage.class), mock(IndependentVerification.class),
+                mock(SingleImagePreviewService.class), mock(DetectionModelCalls.class)
+        );
+        var task = new DetectionTask();
+        task.setTaskId("det_task_corr");
+        task.setDispatchId("disp-1");
+        task.setLastFinishedEventId("evt-1");
+        task.setResultJsonOssKey("result/report.json");
+        task.setOriginalImageKeysJson("[\"src/a.jpg\",\"src/b.jpg\",\"src/c.jpg\"]");
+
+        String runPrefix = "det_task_corr\ndisp-1\nevt-1\nresult/report.json\n";
+        var sha = java.security.MessageDigest.getInstance("SHA-256");
+        String keyA = java.util.HexFormat.of().formatHex(sha.digest((runPrefix + "src/a.jpg").getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        sha.reset();
+        String keyB = java.util.HexFormat.of().formatHex(sha.digest((runPrefix + "src/b.jpg").getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+
+        var edA = new ReviewAnnotations.Edition(1, 2L, "emp1", "2026-12-07T14:00:00Z", 100, 100,
+                List.of(new ReviewAnnotations.Target("Deformed", List.of(10., 10., 50., 50.))),
+                List.of(new ReviewAnnotations.Target("Bent", List.of(10., 10., 50., 50.))));
+        var edB = new ReviewAnnotations.Edition(1, 2L, "emp1", "2026-12-07T14:01:00Z", 100, 100,
+                List.of(new ReviewAnnotations.Target("Deformed", List.of(10., 10., 50., 50.))),
+                List.of(new ReviewAnnotations.Target("Bent", List.of(10., 10., 50., 50.)),
+                        new ReviewAnnotations.Target("Rusty", List.of(60., 60., 90., 90.))));
+
+        var root = new java.util.LinkedHashMap<String, Object>();
+        root.put(keyA, edA);
+        root.put(keyB, edB);
+        root.put("archive", java.util.Map.of("prefix", "JY/"));
+        task.setReviewAnnotationsJson(mapper.writeValueAsString(root));
+
+        var summary = service.summarizeCorrections(task);
+        assertEquals(2, summary.editedImageCount());
+        assertEquals(2, summary.labelChangedCount());
+        assertEquals(1, summary.removedCount());
+        assertEquals(0, summary.addedCount());
+        assertEquals(3, summary.totalCorrectionCount());
+        assertEquals(List.of(new ReviewAnnotations.LabelTransition("Bent", "Deformed", 2)), summary.transitions());
+        assertEquals(List.of(new ReviewAnnotations.LabelCount("Rusty", 1)), summary.removed());
+    }
 }

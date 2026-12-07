@@ -30,6 +30,11 @@ public class ReviewAnnotationController {
         return Result.success(annotations.save(id,input));
     }
 
+    @GetMapping("/corrections")
+    public Result<ReviewAnnotations.CorrectionSummary> corrections(@PathVariable String id) {
+        return Result.success(annotations.correctionsForTask(id));
+    }
+
     @PostMapping("/model-preview")
     @PreAuthorize("hasAnyRole('SUPERVISOR','INSPECTOR','ADMIN')")
     public ResponseEntity<Result<SingleImagePreviewService.Preview>> previewWithModel(
