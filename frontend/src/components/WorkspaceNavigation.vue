@@ -29,7 +29,8 @@ watch(() => [props.active, props.collapsed, activeGroup.value, mountedGroups.has
 </script>
 <style scoped>
 .nav-menu { width: 100%; border: 0; background: transparent; }
-.nav-menu :deep(.el-menu-item),.nav-menu :deep(.el-sub-menu__title) { position:relative; height:50px; line-height:50px; border-radius:8px; margin:2px 0; font-size:17.5px; font-weight:500; color:var(--nav-label, var(--app-text-secondary)); white-space:nowrap; transition:background var(--app-transition-fast),color var(--app-transition-fast); }
+.nav-menu :deep(.el-menu-item),.nav-menu :deep(.el-sub-menu__title) { position:relative; height:50px; line-height:50px; border-radius:8px; margin:2px 0; font-size:17.5px; font-weight:500; color:var(--nav-label, var(--app-text-secondary)); white-space:nowrap; overflow:hidden; transition:background var(--app-transition-fast),color var(--app-transition-fast); }
+.nav-menu :deep(.el-menu-item > span),.nav-menu :deep(.el-sub-menu__title > span) { min-width:0; overflow:hidden; text-overflow:ellipsis; }
 .nav-menu :deep(.el-menu-item .el-icon),.nav-menu :deep(.el-sub-menu__title .el-icon) { font-size:20px; color:var(--nav-muted, var(--app-text-muted)); }
 .nav-menu :deep(.el-menu-item:hover),.nav-menu :deep(.el-sub-menu__title:hover) { background:var(--nav-hover, var(--app-surface-hover)); color:var(--nav-accent, var(--app-text)); }
 .nav-menu :deep(.el-menu-item.is-active) { background:var(--nav-selected, var(--app-primary-soft)); color:var(--nav-accent, var(--app-primary)); font-weight:650; }

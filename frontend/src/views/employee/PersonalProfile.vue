@@ -22,7 +22,7 @@
         <el-table-column label="修改内容" min-width="180"><template #default="{row}">{{ changedLabels(row).join('、') }}</template></el-table-column>
         <el-table-column label="状态" min-width="140"><template #default="{row}"><el-tag :type="profileStatusType[row.status]">{{ profileStatus[row.status] || row.status }}</el-tag></template></el-table-column>
         <el-table-column label="提交时间" min-width="180"><template #default="{row}">{{ time(row.createdAt) }}</template></el-table-column>
-        <el-table-column label="操作" min-width="130"><template #default="{row}"><el-button size="small" :type="supervisor && row.status==='PENDING' ? 'primary' : 'default'" :disabled="saving" @click="openDetail(row)">{{ supervisor && row.status==='PENDING' ? '审核' : '查看详情' }}</el-button></template></el-table-column>
+        <el-table-column label="操作" width="140"><template #default="{row}"><el-button size="small" :type="supervisor && row.status==='PENDING' ? 'primary' : 'default'" :disabled="saving" @click="openDetail(row)">{{ supervisor && row.status==='PENDING' ? '审核' : '查看详情' }}</el-button></template></el-table-column>
       </el-table>
       <div v-if="total!==null" class="page-footer"><el-pagination :current-page="page" :page-size="20" :total="total" :disabled="loading || saving" layout="total, prev, pager, next" @current-change="load" /></div>
     </section>

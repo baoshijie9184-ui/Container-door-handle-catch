@@ -50,7 +50,7 @@ button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
 button:disabled { cursor: not-allowed; }
 button:not(:disabled), a { transition: background-color var(--app-transition-fast), color var(--app-transition-fast), border-color var(--app-transition-fast), box-shadow var(--app-transition-fast), transform var(--app-transition-fast); }
 button:not(:disabled):active { transform: scale(.985); }
-#app .layout-content > :is(.page-shell, .home-page, .operations-page, .identity-page, .model-upload-container, .operation-page) { width: 100%; max-width: var(--app-content-width); margin-inline: auto; min-width: 0; }
+#app .layout-content > :is(.page-shell, .home-page, .task-board, .field-dispatch-page, .operations-page, .identity-page, .model-upload-container, .operation-page) { width: 100%; max-width: var(--app-content-width); margin-inline: auto; min-width: 0; }
 #app .page-shell { gap: 18px; }
 #app .layout-content :is(.toolbar-panel, .table-panel, .form-panel, .detail-panel) { background: var(--app-surface); border: 1px solid var(--app-border); border-radius: var(--app-radius-md); box-shadow: none; }
 #app .layout-content .toolbar-panel { padding: 16px 20px; background:var(--app-surface); }
@@ -60,7 +60,8 @@ button:not(:disabled):active { transform: scale(.985); }
 #app .layout-content .el-card:hover { box-shadow: none; }
 #app .layout-content .el-card__header { padding: 14px 20px; border-bottom-color: var(--app-border); font-size: 20.5px; font-weight: 650; }
 #app .layout-content .el-card__body { padding: 18px 20px; }
-#app .layout-content .el-table { --el-table-border-color: var(--app-border); --el-table-header-bg-color: var(--app-surface-muted); --el-table-header-text-color: var(--app-text-secondary); --el-table-text-color: var(--app-text); --el-table-row-hover-bg-color: var(--app-primary-light); font-size: 17.5px; border-radius: 0; }
+#app .layout-content .el-table { width: 100%; --el-table-border-color: var(--app-border); --el-table-header-bg-color: var(--app-surface-muted); --el-table-header-text-color: var(--app-text-secondary); --el-table-text-color: var(--app-text); --el-table-row-hover-bg-color: var(--app-primary-light); font-size: 17.5px; border-radius: 0; }
+#app .layout-content .el-table :is(.el-table__header, .el-table__body) { min-width: 100%; }
 #app .layout-content .el-table th.el-table__cell { padding-block: 11px; font-size: 17px; font-weight: 600; letter-spacing: 0; }
 #app .layout-content .el-table td.el-table__cell { padding-block: 10px; font-size: 17.5px; }
 #app .layout-content .el-table .cell { line-height: 1.5; overflow-wrap: anywhere; }

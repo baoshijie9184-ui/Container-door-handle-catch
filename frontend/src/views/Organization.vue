@@ -51,7 +51,7 @@
           <el-table-column v-if="userStore.capabilities?.changeHistory" label="关联最近修改" min-width="205"><template #default="{row}"><ResourceMutationSummary :latest="bindingChanges[String(row.userId)]" :revision="row.bindingVersion" resource-type="ACCOUNT_BINDING" :resource-id="row.userId" domain="ORGANIZATION" /></template></el-table-column>
           <el-table-column label="部门" min-width="140"><template #default="{ row }">{{ departmentLabel(row) }}</template></el-table-column>
           <el-table-column label="员工状态" min-width="110"><template #default="{ row }"><StatusBadge v-if="row.employeeStatus" domain="employee" :code="row.employeeStatus" :label="statusLabel(row.employeeStatus)" /><span v-else class="muted">{{ row.employeeId==null?'未关联':'状态未记录' }}</span></template></el-table-column>
-          <el-table-column label="操作" min-width="220"><template #default="{ row }">
+          <el-table-column label="操作" width="220"><template #default="{ row }">
             <el-button size="small" type="primary" :disabled="loading||saving||!!error||!!accountError" @click="openBinding(row)"><AppIcon name="Connection" :size="15" />{{ row.employeeId==null?'关联员工':'调整关联' }}</el-button>
             <AccountAccessEditor v-if="canEditLoginAccess" :account="row" @updated="refresh" />
             <el-button size="small" :disabled="saving" @click="openAudit(row)"><AppIcon name="Document" :size="15" />变更记录</el-button>

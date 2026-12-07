@@ -74,7 +74,7 @@
           <AppIcon name="Warning" :size="17" /><span>{{ error }}</span>
           <el-button link type="primary" :disabled="loading" @click="load()">重新读取</el-button>
         </div>
-        <div class="board-results" v-loading="loading" :aria-busy="loading">
+        <div ref="boardResultsEl" class="board-results" v-loading="loading" :aria-busy="loading">
         <div v-if="!rows.length" class="board-empty">
           <template v-if="!loading && !error">
             <AppIcon name="FolderOpened" :size="26" aria-hidden="true" />
@@ -84,8 +84,8 @@
             <router-link v-else-if="taskList==='detection' && keyword" :to="{path:'/inspection/tasks/verification',query:{keyword}}">在复检派单中查找</router-link>
           </template>
         </div>
-        <el-table v-else class="board-table" :data="rows" row-key="taskId">
-          <el-table-column label="图片文件夹" min-width="165"><template #default="{row}">
+        <el-table v-else ref="boardTable" class="board-table" :data="rows" row-key="taskId" style="width: 100%">
+          <el-table-column label="图片文件夹" min-width="260"><template #default="{row}">
             <strong class="folder-name" :title="recordFolderLabel(row)">{{ recordFolderLabel(row) }}</strong>
             <div class="folder-metadata">
               <span v-if="uploadsOnly">{{ row.totalImages ?? '—' }} 张图片</span>
@@ -108,13 +108,13 @@
               <small class="batch-rejection">退回原因 {{ row.uploadApprovalReason }}</small>
             </el-tooltip>
           </template></el-table-column>
-          <el-table-column v-if="!uploadsOnly" :label="inboxKind==='detection' || taskList==='detection' ? '图片文件夹推理' : '模型检测'" min-width="148"><template #default="{row}">
+          <el-table-column v-if="!uploadsOnly" :label="inboxKind==='detection' || taskList==='detection' ? '图片文件夹推理' : '模型检测'" min-width="220"><template #default="{row}">
             <TaskBoardStage :row="row" />
           </template></el-table-column>
-          <el-table-column v-if="!uploadsOnly && taskList!=='detection' && inboxKind!=='detection'" label="复检" min-width="145"><template #default="{row}">
+          <el-table-column v-if="!uploadsOnly && taskList!=='detection' && inboxKind!=='detection'" label="复检" min-width="180"><template #default="{row}">
             <TaskBoardStage :row="row" verification />
           </template></el-table-column>
-          <el-table-column label="操作" min-width="225"><template #default="{row}">
+          <el-table-column label="操作" :width="uploadsOnly ? 300 : 260"><template #default="{row}">
             <TaskBoardActions v-bind="rowActions(row)" @start="start" @assign="openAssign" @dispatch="openNew" @recheck="startRecheck" @approval="openUploadApproval" />
           </template></el-table-column>
         </el-table>
@@ -440,9 +440,28 @@ watch(listPath,()=>{
   query.value=assignedTaskId.value || keyword.value;uploaderInput.value=uploadScope.value==='team' && typeof route.query.uploader==='string' ? route.query.uploader : ''
   dialog.value=false;approvalDialog.value=false;rows.value=[];total.value=0;error.value='';load()
 },{immediate:true})
-onMounted(()=>{timer=setInterval(()=>{if(!document.hidden&&!dialog.value&&!approvalDialog.value&&!activeAction.value&&!busy.value&&!approvalBusy.value&&!loading.value)load(true)},6000)})
+const boardResultsEl = ref(null), boardTable = ref(null)
+let boardResizeObserver = null, boardLayoutFrame = 0
+function syncBoardTableLayout() {
+  if (boardLayoutFrame) cancelAnimationFrame(boardLayoutFrame)
+  boardLayoutFrame = requestAnimationFrame(() => {
+    boardLayoutFrame = 0
+    boardTable.value?.doLayout?.()
+  })
+}
+onMounted(()=>{
+  timer=setInterval(()=>{if(!document.hidden&&!dialog.value&&!approvalDialog.value&&!activeAction.value&&!busy.value&&!approvalBusy.value&&!loading.value)load(true)},6000)
+  if (typeof ResizeObserver !== 'undefined' && boardResultsEl.value) {
+    boardResizeObserver = new ResizeObserver(syncBoardTableLayout)
+    boardResizeObserver.observe(boardResultsEl.value)
+  }
+})
 watch(()=>user.accountContext,()=>{callSelection.value=null;read++;rows.value=[];total.value=0;dialog.value=false;approvalDialog.value=false;approval.value=null})
-onBeforeUnmount(()=>{clearInterval(timer);read++})
+onBeforeUnmount(()=>{
+  clearInterval(timer);read++
+  if (boardLayoutFrame) { cancelAnimationFrame(boardLayoutFrame); boardLayoutFrame = 0 }
+  boardResizeObserver?.disconnect(); boardResizeObserver = null
+})
 </script>
 <style scoped>
 .employee-board-options { display:flex; align-items:flex-start; gap:6px 22px; flex-wrap:wrap; padding:0 17px; }

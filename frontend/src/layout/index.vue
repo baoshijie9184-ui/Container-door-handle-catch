@@ -1,5 +1,9 @@
 <template>
-  <div class="layout-shell" :class="{ 'sidebar-collapsed': collapsed, 'is-agent-section': isAgentSection, 'is-agent-workspace': isAgentChatRoute, 'is-trace-workspace': route.path === '/agent/trace' }">
+  <div
+    class="layout-shell"
+    :class="{ 'sidebar-collapsed': collapsed, 'is-resizing-sidebar': isResizingSidebar, 'is-agent-section': isAgentSection, 'is-agent-workspace': isAgentChatRoute, 'is-trace-workspace': route.path === '/agent/trace' }"
+    :style="layoutShellStyle"
+  >
     <button class="skip-link" type="button" @click="skipToMainContent">跳到主要内容</button>
     <nav v-if="isAgentSection" class="agent-app-rail" aria-label="Agent 导航">
       <div class="agent-rail-head">
@@ -62,13 +66,32 @@
       <ChatAssistantLauncher v-if="!isMobile" :compact="collapsed" @open="handleOpenAssistant" />
     </aside>
 
+    <div
+      v-if="canResizeSidebar"
+      class="sidebar-resize-handle"
+      :class="{ 'is-dragging': isResizingSidebar }"
+      role="separator"
+      aria-orientation="vertical"
+      aria-label="拖拽调整导航栏宽度"
+      :aria-valuenow="activeSidebarWidth"
+      :aria-valuemin="activeSidebarBounds.min"
+      :aria-valuemax="activeSidebarBounds.max"
+      tabindex="0"
+      title="拖拽调整导航栏宽度，双击恢复默认"
+      @pointerdown="startSidebarResize"
+      @dblclick="resetSidebarWidth"
+      @keydown="handleSidebarResizeKeydown"
+    >
+      <span class="sidebar-resize-grip" aria-hidden="true" />
+    </div>
+
     <el-drawer v-model="mobileNavVisible" title="工作空间导航" direction="ltr" size="min(310px, 88vw)" class="mobile-system-navigation">
       <div class="mobile-nav-scope"><AppIcon name="User" />{{ accountPresentation.role }} · {{ accountPresentation.scope }}</div>
       <button type="button" class="sidebar-finder drawer-assistant" @click="mobileNavVisible=false;handleOpenAssistant()"><AppIcon name="ChatDotRound" />打开侧边助手</button>
       <WorkspaceNavigation id="mobile-system-menu" :groups="sidebarNavGroups" :home-group="isSupervisor ? 'approval' : 'inspection'" :active="activeMenu" :collapsed="false" @navigate="mobileNavVisible = false" />
     </el-drawer>
 
-    <div class="layout-main">
+    <div ref="layoutMainEl" class="layout-main">
       <header v-if="!isAgentChatRoute" class="layout-header">
         <div class="header-left">
           <button v-if="!isAgentSection"
@@ -132,6 +155,22 @@ import ChatAssistantDrawer from '@/components/chat/ChatAssistantDrawer.vue'
 import ChatAssistantLauncher from '@/components/chat/ChatAssistantLauncher.vue'
 import WorkspaceFinder from '@/components/WorkspaceFinder.vue'
 import { productionDispatch } from '@/utils/workspaceActions.js'
+import {
+  AGENT_RAIL_DEFAULT_WIDTH,
+  AGENT_RAIL_MAX_WIDTH,
+  AGENT_RAIL_MIN_WIDTH,
+  AGENT_RAIL_STORAGE_KEY,
+  SIDEBAR_COLLAPSED_WIDTH,
+  SIDEBAR_DEFAULT_WIDTH,
+  SIDEBAR_MIN_WIDTH,
+  SIDEBAR_STORAGE_KEY,
+  clampAgentRailWidth,
+  clampSidebarWidth,
+  maxSidebarWidth,
+  readStoredSidebarWidth,
+  resolveSidebarDrag,
+  saveStoredSidebarWidth
+} from '@/utils/sidebarWidth.js'
 import WorkspaceNavigation from '@/components/WorkspaceNavigation.vue'
 import AppAccountMenu from '@/components/AppAccountMenu.vue'
 import AppBreadcrumbs from '@/components/AppBreadcrumbs.vue'
@@ -155,11 +194,35 @@ const route = useRoute()
 const hasCapability = name => !name || userStore.capabilities?.[name] === true
 
 const navigationSize = () => window.innerWidth <= 640 ? 'MOBILE' : window.innerWidth <= 1024 ? 'COMPACT' : 'DESKTOP'
+const viewportWidth = ref(window.innerWidth)
 const navigationRange = ref(navigationSize())
 const collapsed = ref(navigationRange.value === 'COMPACT')
 const isMobile = computed(() => navigationRange.value === 'MOBILE')
 const mobileNavVisible = ref(false)
+const sidebarWidth = ref(readStoredSidebarWidth(window.localStorage, SIDEBAR_STORAGE_KEY, SIDEBAR_DEFAULT_WIDTH))
+const agentRailWidth = ref(readStoredSidebarWidth(window.localStorage, AGENT_RAIL_STORAGE_KEY, AGENT_RAIL_DEFAULT_WIDTH))
+const isResizingSidebar = ref(false)
+const layoutMainEl = ref(null)
+let activeResizePointerId = null
+let mainResizeObserver = null
+let layoutReflowFrame = 0
+let lastObservedMainWidth = 0
+
+function scheduleViewportReflow() {
+  if (layoutReflowFrame) cancelAnimationFrame(layoutReflowFrame)
+  layoutReflowFrame = requestAnimationFrame(() => {
+    layoutReflowFrame = 0
+    window.dispatchEvent(new Event('resize'))
+  })
+}
+
+function handleFullscreenChange() {
+  updateNavigationWidth()
+  scheduleViewportReflow()
+}
+
 const updateNavigationWidth = () => {
+  viewportWidth.value = window.innerWidth
   const next = navigationSize()
   if (next === navigationRange.value) return
   navigationRange.value = next
@@ -178,6 +241,116 @@ watch(() => route.path, () => {
 const showBackTop = ref(false)
 const isAgentChatRoute = computed(() => route.path === '/agent/chat')
 const isAgentSection = computed(() => route.path.startsWith('/agent/') && (route.path !== '/agent/model-quotas' || route.query.hub === 'agent'))
+const effectiveSidebarWidth = computed(() => clampSidebarWidth(sidebarWidth.value, viewportWidth.value))
+const effectiveAgentRailWidth = computed(() => clampAgentRailWidth(agentRailWidth.value, viewportWidth.value))
+const canResizeSidebar = computed(() => isAgentSection.value ? viewportWidth.value >= 1050 : !isMobile.value)
+const activeSidebarWidth = computed(() => isAgentSection.value
+  ? effectiveAgentRailWidth.value
+  : (collapsed.value ? SIDEBAR_COLLAPSED_WIDTH : effectiveSidebarWidth.value))
+const activeSidebarBounds = computed(() => isAgentSection.value
+  ? {
+      min: AGENT_RAIL_MIN_WIDTH,
+      max: maxSidebarWidth(viewportWidth.value, { minWidth: AGENT_RAIL_MIN_WIDTH, maxLimit: AGENT_RAIL_MAX_WIDTH, minMainWidth: 640 })
+    }
+  : {
+      min: SIDEBAR_MIN_WIDTH,
+      max: maxSidebarWidth(viewportWidth.value)
+    })
+const layoutShellStyle = computed(() => ({
+  '--sidebar-width': `${collapsed.value ? SIDEBAR_COLLAPSED_WIDTH : effectiveSidebarWidth.value}px`,
+  '--agent-rail-width': `${effectiveAgentRailWidth.value}px`,
+  '--resize-handle-left': `${activeSidebarWidth.value}px`
+}))
+
+function onSidebarPointerMove(event) {
+  if (!isResizingSidebar.value) return
+  if (activeResizePointerId !== null && event.pointerId !== activeResizePointerId) return
+  if (isAgentSection.value) {
+    agentRailWidth.value = clampAgentRailWidth(event.clientX, viewportWidth.value)
+    return
+  }
+  const next = resolveSidebarDrag(event.clientX, viewportWidth.value)
+  collapsed.value = next.collapsed
+  if (!next.collapsed) {
+    sidebarWidth.value = next.width
+  }
+}
+
+function stopSidebarResize() {
+  if (!isResizingSidebar.value) return
+  isResizingSidebar.value = false
+  activeResizePointerId = null
+  document.body.style.cursor = ''
+  document.body.style.userSelect = ''
+  window.removeEventListener('pointermove', onSidebarPointerMove)
+  window.removeEventListener('pointerup', stopSidebarResize)
+  window.removeEventListener('pointercancel', stopSidebarResize)
+  if (isAgentSection.value) {
+    saveStoredSidebarWidth(window.localStorage, AGENT_RAIL_STORAGE_KEY, effectiveAgentRailWidth.value)
+  } else if (!collapsed.value) {
+    saveStoredSidebarWidth(window.localStorage, SIDEBAR_STORAGE_KEY, effectiveSidebarWidth.value)
+  }
+}
+
+function startSidebarResize(event) {
+  if (!canResizeSidebar.value) return
+  if (event.pointerType === 'mouse' && event.button !== 0) return
+  event.preventDefault()
+  event.currentTarget?.focus?.({ preventScroll: true })
+  isResizingSidebar.value = true
+  activeResizePointerId = event.pointerId ?? null
+  document.body.style.cursor = 'col-resize'
+  document.body.style.userSelect = 'none'
+  window.addEventListener('pointermove', onSidebarPointerMove)
+  window.addEventListener('pointerup', stopSidebarResize)
+  window.addEventListener('pointercancel', stopSidebarResize)
+}
+
+function resetSidebarWidth() {
+  if (!canResizeSidebar.value) return
+  if (isAgentSection.value) {
+    agentRailWidth.value = AGENT_RAIL_DEFAULT_WIDTH
+    saveStoredSidebarWidth(window.localStorage, AGENT_RAIL_STORAGE_KEY, AGENT_RAIL_DEFAULT_WIDTH)
+    return
+  }
+  collapsed.value = false
+  sidebarWidth.value = SIDEBAR_DEFAULT_WIDTH
+  saveStoredSidebarWidth(window.localStorage, SIDEBAR_STORAGE_KEY, SIDEBAR_DEFAULT_WIDTH)
+}
+
+function handleSidebarResizeKeydown(event) {
+  if (!canResizeSidebar.value || event.altKey || event.ctrlKey || event.metaKey) return
+  if (event.key === 'Enter' || event.key === '0') {
+    event.preventDefault()
+    resetSidebarWidth()
+    return
+  }
+  if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
+  event.preventDefault()
+  const step = event.shiftKey ? 48 : 16
+  if (isAgentSection.value) {
+    const { min, max } = activeSidebarBounds.value
+    const next = event.key === 'Home' ? min : event.key === 'End' ? max : clampAgentRailWidth(effectiveAgentRailWidth.value + (event.key === 'ArrowRight' ? step : -step), viewportWidth.value)
+    agentRailWidth.value = next
+    saveStoredSidebarWidth(window.localStorage, AGENT_RAIL_STORAGE_KEY, next)
+    return
+  }
+  const { min, max } = activeSidebarBounds.value
+  if (collapsed.value && event.key === 'ArrowRight') {
+    collapsed.value = false
+    sidebarWidth.value = min
+  } else if (event.key === 'Home') {
+    collapsed.value = false
+    sidebarWidth.value = min
+  } else if (event.key === 'End') {
+    collapsed.value = false
+    sidebarWidth.value = max
+  } else {
+    collapsed.value = false
+    sidebarWidth.value = clampSidebarWidth(effectiveSidebarWidth.value + (event.key === 'ArrowRight' ? step : -step), viewportWidth.value)
+  }
+  saveStoredSidebarWidth(window.localStorage, SIDEBAR_STORAGE_KEY, sidebarWidth.value)
+}
 
 const isSupervisor = computed(() => ['SUPERVISOR', 'ADMIN'].includes(userStore.role))
 
@@ -428,20 +601,49 @@ function skipToMainContent() {
 
 onMounted(() => {
   window.addEventListener('resize', updateNavigationWidth)
+  document.addEventListener('fullscreenchange', handleFullscreenChange)
+  document.addEventListener('webkitfullscreenchange', handleFullscreenChange)
+  if (typeof ResizeObserver !== 'undefined' && layoutMainEl.value) {
+    lastObservedMainWidth = Math.round(layoutMainEl.value.getBoundingClientRect().width)
+    mainResizeObserver = new ResizeObserver(entries => {
+      const nextWidth = Math.round(entries[0]?.contentRect?.width || 0)
+      if (!nextWidth || nextWidth === lastObservedMainWidth) return
+      lastObservedMainWidth = nextWidth
+      scheduleViewportReflow()
+    })
+    mainResizeObserver.observe(layoutMainEl.value)
+  }
   const main = document.querySelector('.layout-content')
   if (main) main.addEventListener('scroll', handleScroll, { passive: true })
 })
 
 onBeforeUnmount(() => {
+  stopSidebarResize()
+  if (layoutReflowFrame) {
+    cancelAnimationFrame(layoutReflowFrame)
+    layoutReflowFrame = 0
+  }
+  mainResizeObserver?.disconnect()
+  mainResizeObserver = null
   window.removeEventListener('resize', updateNavigationWidth)
+  document.removeEventListener('fullscreenchange', handleFullscreenChange)
+  document.removeEventListener('webkitfullscreenchange', handleFullscreenChange)
   const main = document.querySelector('.layout-content')
   if (main) main.removeEventListener('scroll', handleScroll)
 })
 </script>
 
 <style scoped>
-.layout-shell { display:grid; grid-template-columns:276px minmax(0,1fr); height:100vh; height:100dvh; overflow:hidden; background:var(--app-bg); transition:grid-template-columns var(--app-transition-base); }
+.layout-shell { position:relative; display:grid; grid-template-columns:var(--sidebar-width, 276px) minmax(0,1fr); width:100%; max-width:100vw; height:100vh; height:100dvh; overflow:hidden; background:var(--app-bg); transition:grid-template-columns var(--app-transition-base); }
 .layout-shell.sidebar-collapsed { grid-template-columns:68px minmax(0,1fr); }
+.layout-shell.is-resizing-sidebar { transition:none; user-select:none; }
+.sidebar-resize-handle { position:absolute; top:0; bottom:0; left:calc(var(--resize-handle-left, 276px) - 5px); width:10px; z-index:25; display:flex; align-items:center; justify-content:center; cursor:col-resize; touch-action:none; outline:none; }
+.sidebar-resize-handle::before { content:''; position:absolute; top:0; bottom:0; left:50%; width:2px; transform:translateX(-50%); background:transparent; transition:background-color .16s ease; }
+.sidebar-resize-grip { width:4px; height:36px; border-radius:999px; background:transparent; transition:background-color .16s ease,transform .16s ease; }
+.sidebar-resize-handle:hover::before,.sidebar-resize-handle.is-dragging::before,.sidebar-resize-handle:focus-visible::before { background:var(--app-primary); }
+.sidebar-resize-handle:hover .sidebar-resize-grip,.sidebar-resize-handle.is-dragging .sidebar-resize-grip,.sidebar-resize-handle:focus-visible .sidebar-resize-grip { background:var(--app-primary); }
+.sidebar-resize-handle.is-dragging .sidebar-resize-grip { transform:scaleY(1.18); }
+.sidebar-resize-handle:focus-visible { outline:2px solid var(--app-primary); outline-offset:-2px; border-radius:4px; }
 .layout-sidebar { display:flex; flex-direction:column; height:100%; min-height:0; padding:16px 12px 14px; overflow-y:auto; overflow-x:hidden; --nav-label:var(--app-text-secondary); --nav-muted:var(--app-text-muted); --nav-hover:var(--app-surface-muted);
   --nav-selected:var(--app-primary-soft); --nav-accent:var(--app-primary);
   background:white; border:0; border-right:1px solid var(--app-border); border-radius:0; box-shadow:none; }
@@ -490,8 +692,9 @@ onBeforeUnmount(() => {
 }
 @media(prefers-reduced-motion:reduce) { .layout-shell,.brand-mark { transition:none; } .brand-mark:hover { transform:none; } .layout-content { scroll-behavior:auto; } }
 .sidebar-finder,.mobile-find,.rail-find {font:inherit;cursor:pointer;color:var(--app-text-secondary);border:1px solid var(--app-border);background:var(--app-surface-muted);border-radius:8px}
-.sidebar-finder {display:flex;align-items:center;gap:10px;padding:10px 12px;margin:0 2px 14px;font-size:17px;text-align:left}
-.sidebar-finder kbd {margin-left:auto;padding:2px 7px;border:1px solid var(--app-border);border-radius:4px;font:14.5px/1.45 system-ui;background:white}
+.sidebar-finder {display:flex;align-items:center;gap:10px;padding:10px 12px;margin:0 2px 14px;font-size:17px;text-align:left;min-width:0;overflow:hidden}
+.sidebar-finder > span {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sidebar-finder kbd {flex-shrink:0;margin-left:auto;padding:2px 7px;border:1px solid var(--app-border);border-radius:4px;font:14.5px/1.45 system-ui;background:white}
 .mobile-find,.rail-find {display:grid;place-items:center;min-width:34px;min-height:36px}
 .rail-find {flex-shrink:0;padding:6px;gap:3px}
 .rail-find span,.rail-item-name {display:none}
@@ -505,7 +708,7 @@ onBeforeUnmount(() => {
 .agent-rail-foot-link {display:grid;place-items:center;min-height:34px;border-radius:8px;color:#52525b;text-decoration:none;font-size:13px;font-weight:500;transition:background-color .14s ease,color .14s ease}
 .agent-rail-foot-link:hover,.agent-rail-foot-link.selected {background:#e8eaef;color:#18181b}
 @media(min-width:1050px) {
-  #app .layout-shell.is-agent-section {grid-template-columns:210px minmax(0,1fr)}
+  #app .layout-shell.is-agent-section {grid-template-columns:var(--agent-rail-width, 210px) minmax(0,1fr)}
   .agent-app-rail {align-items:stretch;gap:6px;padding:14px 10px 12px}
   .agent-rail-head {justify-content:flex-start;padding:2px 6px 6px}
   .agent-app-rail .agent-rail-brand {margin-bottom:0;width:30px;height:30px;border-radius:8px;font-size:16px}
