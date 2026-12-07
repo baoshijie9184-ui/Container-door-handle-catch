@@ -198,11 +198,19 @@ const navGroups = [
     items: [
       { path: '/inspection/tasks', label: '我的任务', desc: '受派检测和复检', inspectorOnly: true },
       { path: '/upload', label: '上传图片', desc: '批量上传原图', detectionEmployeeOnly: true },
-      { path: '/inspection/uploads/all', label: '全部上传记录', desc: '按员工工号查找上传记录', supervisorOnly: true },
-      { path: '/inspection/uploads/mine', label: '我的上传记录', desc: '查看本人上传的图片文件夹', inspectorOnly: true },
       { path: '/inspection/tasks/detection', label: '检测任务管理', desc: '检测派单与模型进度', supervisorOnly: true },
-      { path: '/inspection/workbench', label: '图片检测', desc: '单图检测与图片文件夹检测入口' },
-      { path: '/inspection/history', label: '检测记录', desc: '历史结果与明细' }
+      { path: '/inspection/workbench', label: '图片检测', desc: '单图检测与图片文件夹检测入口' }
+    ]
+  },
+  {
+    key: 'records',
+    label: '记录中心',
+    icon: Tickets,
+    items: [
+      { path: '/inspection/uploads/all', label: '上传记录', desc: '按员工工号查找全部上传记录', supervisorOnly: true },
+      { path: '/inspection/uploads/mine', label: '上传记录', desc: '查看本人上传的图片文件夹', inspectorOnly: true },
+      { path: '/inspection/history', label: '检测记录', desc: '历史检测结果与明细' },
+      { path: '/device-records', label: '设备使用记录', desc: '设备调用与维护记录' }
     ]
   },
   {
@@ -271,7 +279,6 @@ const navGroups = [
     items: [
       { path: '/models', label: '检测模型管理', employeeLabel: '检测模型目录', desc: '图像检测模型及其版本' },
       { path: '/devices', label: '设备管理', employeeLabel: '设备目录', desc: '图像采集设备' },
-      { path: '/device-records', label: '设备使用记录', desc: '设备调用与维护记录' },
       { path: '/employees', label: '人员管理', employeeLabel: '人员目录', desc: '采集、检测、维修人员' },
       { path: '/personal-profile', label: '个人信息', desc: '查看本人资料并申请修改', inspectorOnly: true },
       { path: '/organization', label: '账号与组织', desc: '个人身份与账号关联' }

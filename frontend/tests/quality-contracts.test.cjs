@@ -2,15 +2,16 @@ const assert = require('node:assert/strict')
 const test = require('node:test')
 const { readFrontendFile, readProjectFile } = require('./helpers/project-source.cjs')
 
-test('检测记录是按工单和批次查结果的页面，主管和员工仍可从检测业务进入', () => {
+test('检测记录是按工单和批次查结果的页面，主管和员工均可从记录中心进入', () => {
   const layout = readFrontendFile('src', 'layout', 'index.vue')
   const detection = readFrontendFile('src', 'views', 'ImageDetection.vue')
   const routes = readFrontendFile('src', 'router', 'index.js')
-  const group = layout.slice(layout.indexOf("key: 'inspection'"), layout.indexOf("key: 'fieldDispatch'"))
+  const group = layout.slice(layout.indexOf("key: 'records'"), layout.indexOf("key: 'fieldDispatch'"))
   assert.doesNotMatch(layout, /质检追溯|工单追溯|批次追溯/)
   assert.match(group, /path: '\/inspection\/history', label: '检测记录',[^}]*}/)
   assert.doesNotMatch(group.match(/\{ path: '\/inspection\/history'[^}]+}/)[0], /supervisorOnly|inspectorOnly/)
   assert.match(group, /path: '\/inspection\/uploads\/all'[^}]+supervisorOnly: true/)
+  assert.match(group, /path: '\/device-records', label: '设备使用记录'/)
   assert.doesNotMatch(detection, /work-order-trace|batch-trace|useTraceReports/)
   assert.match(detection, /onHistorySearch/)
   for (const tab of ['work-order-trace','batch-trace']) {
