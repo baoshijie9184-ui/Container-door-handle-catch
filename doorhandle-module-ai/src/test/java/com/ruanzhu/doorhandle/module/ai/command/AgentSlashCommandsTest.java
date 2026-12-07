@@ -24,14 +24,28 @@ class AgentSlashCommandsTest {
         assertThat(commands.prepare(actor,"/unavailable 执行脚本",run).reply()).contains("技能不可用");
         verify(run).event(eq("COMMAND_REJECTED"),argThat(p->Integer.valueOf(404).equals(p.get("status"))));
     }
-    @Test void explicitSelectionReturnsQuestionSeparatelyAndDoesNotJournalContent(){
+    @Test void explicitSelectionReturnsQuestionSeparatelyAndJournalsRedactedBoundedPreview(){
         when(run.id()).thenReturn("run-1");var metadata=new SkillDtos.AvailableSkill("skill-00000000-0000-0000-0000-000000000000","task-guide",1,"任务查询",List.of("get_task_detail"));
-        var skill=new SkillDtos.LoadedSkill(metadata,"INSPECTOR","PRIVATE_GUIDANCE","a".repeat(64));
+        var instructions="SKILL_GUIDE token=SECRET_SKILL_TOKEN alice@example.com "+"x".repeat(2200)+" TAIL_SHOULD_BE_TRUNCATED";
+        var skill=new SkillDtos.LoadedSkill(metadata,"INSPECTOR",instructions,"a".repeat(64));
         when(evolution.commandSkill(eq(actor),eq("task-guide"),eq(true),eq("run-1"),anyString())).thenReturn(skill);
         var plan=commands.prepare(actor,"/skill task-guide 查询任务进度",run);
         assertThat(plan.reply()).isNull();assertThat(plan.skill()).isEqualTo(skill);assertThat(plan.question()).isEqualTo("查询任务进度");
-        verify(run).event(eq("SKILL_COMMAND_LOADED"),argThat(p->p.get("skillId").equals(metadata.skillId())&&!p.toString().contains("PRIVATE_GUIDANCE")&&!p.toString().contains("查询任务进度")));
-        assertThat(commands.prepare(actor,"/task-guide",run).reply()).contains("PRIVATE_GUIDANCE","已加载");
+        verify(run).event(eq("SKILL_COMMAND_LOADED"),argThat(p->{
+            Object rawPreview=p.get("skillPreview");
+            if(!(rawPreview instanceof String preview))return false;
+            return metadata.skillId().equals(p.get("skillId"))
+                    && ("Skill:"+metadata.skillId()).equals(p.get("sourceLabel"))
+                    && preview.length()<=2000
+                    && com.ruanzhu.doorhandle.module.ai.journal.ToolSummaryRedactor.isSafePreview(preview)
+                    && preview.contains("SKILL_GUIDE")
+                    && preview.contains("[已脱敏]")
+                    && !preview.contains("SECRET_SKILL_TOKEN")
+                    && !preview.contains("alice@example.com")
+                    && !preview.contains("TAIL_SHOULD_BE_TRUNCATED")
+                    && !p.toString().contains("查询任务进度");
+        }));
+        assertThat(commands.prepare(actor,"/task-guide",run).reply()).contains("SKILL_GUIDE","已加载");
     }
     @Test void enabledLinkInstallOnlyReturnsConfirmationNavigationAndDoesNotDownloadOrLoad(){
         when(evolution.linksEnabled()).thenReturn(true);

@@ -324,7 +324,7 @@ class SkillEvolutionTest {
         service.archive(alice,id,new SkillDtos.Command(v.revision(),"停止使用"));assertThat(service.availableSkills(alice)).isEmpty();
         assertThatThrownBy(()->service.commandSkill(alice,id,false,null,null)).hasMessageContaining("不可用");
     }
-    @Test void slashInvocationLoadsChosenSkillBeforeNativeModelAndRecordsOnlyMetadata()throws Exception {
+    @Test void slashInvocationLoadsChosenSkillBeforeNativeModelAndJournalsRedactedPreview()throws Exception {
         var v=create();jdbc.update("INSERT INTO agent_run(run_id,user_id,main_agent,status,lease_expires_at) VALUES('slash-live',1,'employee-main','RUNNING',?)",LocalDateTime.now(java.time.ZoneOffset.UTC).plusMinutes(2));
         var audit=mock(AgentJournal.Run.class);when(audit.id()).thenReturn("slash-live");when(journal.begin(any(),anyString(),anyString(),anyString(),anyString(),anyString())).thenReturn(audit);
         var model=mock(Model.class);when(model.getModelName()).thenReturn("scripted-slash");
@@ -337,7 +337,15 @@ class SkillEvolutionTest {
         assertThat(captured.get().stream().map(Msg::getTextContent).collect(java.util.stream.Collectors.joining("\n"))).contains("<selected_skill>","先确认用户提供的任务编号","查询当前任务进度");
         assertThat(service.get(alice,v.skillId()).useCount()).isEqualTo(1);
         assertThat(service.get(alice,v.skillId()).audit()).anySatisfy(row->assertThat(row).containsEntry("action_name","COMMAND_LOAD").containsEntry("run_id","slash-live"));
-        verify(audit).event(eq("SKILL_COMMAND_LOADED"),argThat(p->!p.toString().contains("先确认")&&!p.toString().contains("查询当前任务进度")));verify(audit).finish("COMPLETED");
+        verify(audit).event(eq("SKILL_COMMAND_LOADED"),argThat(p->{
+            Object rawPreview=p.get("skillPreview");
+            if(!(rawPreview instanceof String preview))return false;
+            return v.skillId().equals(p.get("skillId"))
+                    && ("Skill:"+v.skillId()).equals(p.get("sourceLabel"))
+                    && preview.length()<=2000
+                    && com.ruanzhu.doorhandle.module.ai.journal.ToolSummaryRedactor.isSafePreview(preview)
+                    && !p.toString().contains("查询当前任务进度");
+        }));verify(audit).finish("COMPLETED");
     }
     private String serviceJson(Object value){try{return json.writeValueAsString(value);}catch(Exception e){throw new IllegalStateException(e);}}
 }

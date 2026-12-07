@@ -62,9 +62,9 @@ class AgentJournalIntegrationTest {
         var roles=List.of(new SimpleGrantedAuthority("ROLE_INSPECTOR"));
         return new UsernamePasswordAuthenticationToken(new TenantPrincipal(1L,"alice","",roles),null,roles);
     }
-    @Test void nativeCompactionUsesTheSameOwnedJournalWithoutPersistingSummaryOrHistory() throws Exception {
+    @Test void nativeCompactionUsesTheSameOwnedJournalWithRedactedBoundedPreviewAndWithoutHistory() throws Exception {
         var config=settings.getContextCompaction();config.setEnabled(true);config.setTriggerMessages(4);config.setKeepMessages(2);config.setTriggerTokens(1000000);
-        when(model.stream(anyList(),isNull(),any())).thenReturn(Flux.just(ChatResponse.builder().content(List.of(TextBlock.builder().text("{\"intent\":\"PRIVATE_SUMMARY\",\"facts\":[],\"constraints\":[],\"pending\":[]}").build())).usage(ChatUsage.builder().inputTokens(80).outputTokens(20).build()).build()));
+        when(model.stream(anyList(),isNull(),any())).thenReturn(Flux.just(ChatResponse.builder().content(List.of(TextBlock.builder().text("{\"intent\":\"COMPACTED_INTENT token=SECRET_COMPACTION_TOKEN\",\"facts\":[],\"constraints\":[],\"pending\":[]}").build())).usage(ChatUsage.builder().inputTokens(80).outputTokens(20).build()).build()));
         var history=new ArrayList<AgentConversationApi.Message>();
         for(int i=0;i<3;i++){history.add(new AgentConversationApi.Message("user","PRIVATE_HISTORY "+"x".repeat(500)));history.add(new AgentConversationApi.Message("assistant","OLD_REPLY "+"x".repeat(500)));}
         history.add(new AgentConversationApi.Message("user","CURRENT_PRIVATE_QUESTION"));
@@ -77,10 +77,18 @@ class AgentJournalIntegrationTest {
         assertThat(run.result().get(15,TimeUnit.SECONDS)).isEqualTo("PRIVATE_REPLY");
         var events=journal.events(actor,run.runId(),0,100);
         assertThat(events).extracting(AgentJournal.EventView::type).contains("CONTEXT_STARTED","CONTEXT_COMPLETED");
-        assertThat(events).anySatisfy(event->{assertThat(event.type()).isEqualTo("CONTEXT_COMPLETED");assertThat(event.payload()).containsEntry("beforeMessages",7).containsEntry("afterMessages",3);});
+        assertThat(events).anySatisfy(event->{
+            assertThat(event.type()).isEqualTo("CONTEXT_COMPLETED");
+            assertThat(event.payload()).containsEntry("beforeMessages",7).containsEntry("afterMessages",3).containsEntry("sourceLabel","会话上下文摘要");
+            assertThat(event.payload().get("summaryPreview")).isInstanceOfSatisfying(String.class,preview->{
+                assertThat(preview.length()).isLessThanOrEqualTo(2000);
+                assertThat(ToolSummaryRedactor.isSafePreview(preview)).isTrue();
+                assertThat(preview).contains("COMPACTED_INTENT","[已脱敏]").doesNotContain("SECRET_COMPACTION_TOKEN");
+            });
+        });
         assertThat(events).anySatisfy(event->{assertThat(event.type()).isEqualTo("MODEL_COMPLETED");assertThat(event.payload()).containsEntry("purpose","CONTEXT_COMPACTION").containsEntry("inputTokens",80);});
         assertThat(events).anySatisfy(event->{assertThat(event.type()).isEqualTo("MODEL_ATTEMPT_COMPLETED");assertThat(event.payload()).containsEntry("purpose","CONTEXT_COMPACTION").containsEntry("provider","deepseek");});
-        assertThat(events.toString()).doesNotContain("PRIVATE_SUMMARY","PRIVATE_HISTORY","CURRENT_PRIVATE_QUESTION","PRIVATE_REPLY");
+        assertThat(events.toString()).doesNotContain("SECRET_COMPACTION_TOKEN","PRIVATE_HISTORY","OLD_REPLY","CURRENT_PRIVATE_QUESTION","PRIVATE_REPLY");
         assertThatThrownBy(()->journal.events(new AgentActor(2,"boss",AgentActor.Role.SUPERVISOR),run.runId(),0,100)).hasMessageContaining("404");
         try(var paths=Files.walk(workspace)){assertThat(paths.filter(Files::isRegularFile).toList()).isEmpty();}
     }
