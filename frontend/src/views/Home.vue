@@ -52,25 +52,25 @@
             <div><h2 id="quality-overview-title">员工申请审批</h2></div>
           </div>
           <div class="application-row-actions">
-            <router-link :to="{path:'/inspection/uploads/dispatch',query:{review:'1'}}">原图使用审批</router-link>
+            <router-link :to="{path:'/inspection/uploads/dispatch',query:{review:'1'}}">查看审批申请</router-link>
             <router-link to="/inspection/applications">申请审批记录</router-link>
             <el-button text type="primary" :loading="applicationsLoading" @click="loadApplications">刷新申请</el-button>
           </div>
         </header>
         <p v-if="applicationsNotice" class="application-notice" role="status">{{ applicationsNotice }}</p>
         <el-alert v-if="applicationsError" :title="applicationsError" type="warning" :closable="false"/>
-        <p v-else-if="!pendingApplications" role="status">正在读取员工检测申请…</p>
+        <p v-else-if="!pendingApplications" role="status">正在读取员工审批申请…</p>
         <div v-else-if="!pendingApplications.length && !pendingUploadTotal" class="queue-empty">
-          <AppIcon name="CircleCheck" :size="22" /><strong>当前没有待处理的员工检测申请</strong>
+          <AppIcon name="CircleCheck" :size="22" /><strong>当前没有待处理的审批申请</strong>
         </div>
-        <ul v-else class="application-list" aria-label="待处理的员工检测申请">
+        <ul v-else class="application-list" aria-label="待处理的员工审批申请">
           <li v-for="row in pendingUploads" :key="row.taskId" data-status="PENDING">
             <div>
               <strong>{{ row.creatorName || row.creator }}（{{ row.creator }}）</strong>
               <small>待审批 · {{ row.totalImages }} 张图片</small>
               <small>{{ row.folder }}</small>
             </div>
-            <router-link :to="{path:'/inspection/uploads/dispatch',query:{review:'1',keyword:row.taskId}}">审批原图使用</router-link>
+            <router-link :to="{path:'/inspection/uploads/dispatch',query:{review:'1',keyword:row.taskId}}">处理审批申请</router-link>
           </li>
           <li v-for="row in pendingApplications" :key="row.workUnitId" :data-status="row.status">
             <div>
