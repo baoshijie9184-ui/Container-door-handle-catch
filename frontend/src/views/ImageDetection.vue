@@ -114,7 +114,7 @@
 
       <el-tab-pane lazy name="history" label="检测记录">
         <el-card class="detection-card history-page-card" shadow="never">
-          <template #header><div class="card-title-row"><span><AppIcon name="Filter" :size="18" />筛选记录</span><el-tag type="info" effect="plain">{{ historyLoading ? '正在读取任务与结果' : historyError ? '本次读取未完成' : historyTotal!==null ? `共 ${historyTotal} 条` : historyLoaded ? '总数未提供' : '数量尚未读取' }}</el-tag><el-button size="small" :loading="historyLoading" @click="refreshHistory"><AppIcon name="Refresh" :size="15" />刷新已读范围</el-button></div></template>
+          <template #header><div class="card-title-row"><span><AppIcon name="Filter" :size="18" />筛选记录</span><el-tag type="info" effect="plain">{{ historyLoading ? '读取中…' : historyError ? '读取未完成' : historyTotal!==null ? `共 ${historyTotal} 条` : historyLoaded ? '总数未提供' : '未读取' }}</el-tag><el-button size="small" :loading="historyLoading" @click="refreshHistory"><AppIcon name="Refresh" :size="15" />刷新</el-button></div></template>
           <div class="history-stage-tabs" role="tablist" aria-label="按检测阶段筛选">
             <button
               v-for="tab in RECORD_STAGE_TABS"
@@ -336,7 +336,7 @@
           </EvidenceComparison>
         </template>
       </template>
-      <TaskTracePanel v-else ref="tracePanel" :detail="traceDetail" :loading="traceLoading" :error="traceError" @refresh="refreshTrace" />
+      <TaskTracePanel v-else ref="tracePanel" :detail="traceDetail" :loading="traceLoading" :error="traceError" :cached="!!(traceDetail?.taskId && Array.isArray(taskStore.taskList) && taskStore.taskList.some(cached=>cached.taskId===traceDetail.taskId))" :cache-busy="historyCacheBusy" @refresh="refreshTrace" @remove-cache="clearHistoryTaskCache" />
       <template #footer><div class="task-trace-footer"><span role="status">{{ traceLoading ? traceDetail ? '正在重新读取，保留上次资料' : '正在读取任务资料' : traceError ? traceDetail ? '读取未成功，仍为上次资料' : '任务详情尚未读取成功' : traceDetail ? '本次已读任务资料' : '尚未读取' }}</span><div><el-button v-if="traceDetail && !browsingImages" text @click="tracePanel?.showOverview()">回到概览</el-button><el-button :loading="traceLoading" :disabled="!traceRequestedId || reportDownloading" @click="refreshTrace"><AppIcon name="Refresh" :size="15" />重新读取</el-button><el-button @click="traceDialogVisible = false">关闭</el-button><el-button v-if="traceDetail?.taskId && !browsingImages" type="primary" :loading="reportDownloading" :disabled="traceLoading" @click="downloadTaskQualityReport(traceDetail.taskId)"><AppIcon name="Download" :size="15" />导出任务摘要</el-button></div></div></template>
     </el-dialog>
   </div>

@@ -20,7 +20,7 @@
       <section :ref="node => targets.reports = node" tabindex="-1" aria-label="初检与复检报告"><TaskStageReports :detail="detail" /></section>
       <ResourceChangeHistory resource-type="DETECTION_TASK" :resource-id="detail.taskId" domain="DETECTION" compact />
       <section :ref="node => targets.timeline = node" tabindex="-1" aria-label="已记录流程节点"><TaskTraceTimeline :key="detail.taskId" :events="detail.timeline" /></section>
-      <details class="task-trace-disclosure"><summary><AppIcon name="Document" :size="16" /><span>存储与结果记录</span><AppIcon name="ArrowDown" :size="14" class="task-trace-chevron" /></summary><dl class="task-trace-storage"><div><dt>工作流编号</dt><dd><code>{{ detail.workflowUuid || '未记录' }}</code></dd></div><div><dt>原图存储前缀</dt><dd><code>{{ detail.sourceOssPrefix || '未记录' }}</code></dd></div><div><dt>结果存储前缀</dt><dd><code>{{ detail.resultOssPrefix || '未记录' }}</code></dd></div><div><dt>结果 JSON</dt><dd><a v-if="resultLink" :href="resultLink" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">{{ detail.resultJsonKey || '打开原结果记录' }}<AppIcon name="TopRight" :size="13" /></a><code v-else>{{ detail.resultJsonKey || '未记录' }}</code></dd></div></dl></details>
+      <details class="task-trace-disclosure"><summary><AppIcon name="Document" :size="16" /><span>存储与结果记录</span><AppIcon name="ArrowDown" :size="14" class="task-trace-chevron" /></summary><dl class="task-trace-storage"><div><dt>工作流编号</dt><dd><code>{{ detail.workflowUuid || '未记录' }}</code></dd></div><div><dt>原图存储前缀</dt><dd><code>{{ detail.sourceOssPrefix || '未记录' }}</code></dd></div><div><dt>结果存储前缀</dt><dd><code>{{ detail.resultOssPrefix || '未记录' }}</code></dd></div><div><dt>结果 JSON</dt><dd><a v-if="resultLink" :href="resultLink" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">{{ detail.resultJsonKey || '打开原结果记录' }}<AppIcon name="TopRight" :size="13" /></a><code v-else>{{ detail.resultJsonKey || '未记录' }}</code></dd></div></dl><div v-if="cached" class="task-trace-cache-row"><span>这里只清除本机任务缓存，后端记录继续保留。</span><el-button type="danger" plain size="small" :disabled="cacheBusy" @click="$emit('remove-cache', detail.taskId)"><AppIcon name="Delete" :size="14" />清除本机任务缓存</el-button></div></details>
       <details class="task-trace-disclosure"><summary><AppIcon name="Files" :size="16" /><span>原图与标注资料清单</span><small>{{ fileRows.length.toLocaleString('zh-CN') }} 条</small><AppIcon name="ArrowDown" :size="14" class="task-trace-chevron" /></summary><p class="task-trace-files-note">原图与标注的对应关系见「图片对照」。</p><div class="task-trace-files"><el-table :scrollbar-tabindex="0" role="region" aria-label="本次返回的原图与标注文件记录" :data="fileRows" size="small" max-height="320" empty-text="本次没有返回可展示文件记录"><el-table-column prop="type" label="类型" width="90"/><el-table-column label="文件名" min-width="180"><template #default="{ row }">{{ row.imageName || '名称未记录' }}</template></el-table-column><el-table-column label="存储对象标识" min-width="260"><template #default="{ row }"><code>{{ row.objectKey || '未记录' }}</code></template></el-table-column><el-table-column label="原预览" width="110"><template #default="{ row }"><a v-if="previewUrl(row)" :href="previewUrl(row)" :aria-label="'打开原预览：' + (row.imageName || '名称未记录')" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">打开<AppIcon name="TopRight" :size="13" /></a><span v-else>不可用</span></template></el-table-column></el-table></div></details>
     </template>
   </div>
@@ -41,8 +41,8 @@ import { knownCount } from '@/utils/countPresentation'
 import { beijingDateTime } from '@/utils/beijingTime'
 import { buildTraceEvidenceRows } from '@/utils/qualityRecords'
 import { evidencePreviewUrl } from '@/utils/evidencePresentation'
-const props = defineProps({ detail: Object, loading: Boolean, error: String })
-defineEmits(['refresh'])
+const props = defineProps({ detail: Object, loading: Boolean, error: String, cached: Boolean, cacheBusy: Boolean })
+defineEmits(['refresh', 'remove-cache'])
 const root = ref(null), navigation = ref(null), targets = {}
 const sections = [{ key: 'overview', label: '任务概览', icon: 'Tickets' }, { key: 'images', label: '图片对照', icon: 'Picture' }, { key: 'records', label: '任务记录', icon: 'DocumentChecked' }, { key: 'reports', label: '检测报告', icon: 'Document' }, { key: 'timeline', label: '流程节点', icon: 'Clock' }]
 const count = value => knownCount(value)?.toLocaleString('zh-CN') ?? '—'
@@ -92,6 +92,7 @@ defineExpose({ showOverview: () => go('overview', false), resetScroll: () => roo
 .task-trace-storage > div { display: grid; grid-template-columns: 100px minmax(0, 1fr); gap: 12px; }
 .task-trace-storage dt { font-size: 12px; line-height: 1.8; color: var(--app-text-secondary, #475569); }
 .task-trace-storage dd { margin: 0; min-width: 0; font-size: 12px; line-height: 1.85; }
+.task-trace-cache-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--app-border, #e2e8f0); font-size: 12px; color: var(--app-text-secondary, #475569); }
 .task-trace-panel code { font-size: 12px; line-height: 1.8; white-space: normal; overflow-wrap: anywhere; }
 .task-trace-panel a { display: inline-flex; align-items: baseline; gap: 5px; color: var(--app-primary, #2563eb); text-underline-offset: 3px; overflow-wrap: anywhere; }
 .task-trace-panel a:hover { text-decoration: underline; }
