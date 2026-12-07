@@ -168,7 +168,7 @@ export function useQualityTaskActions({
         await applyTaskProgressUpdate(reviewTask.value.taskId, data, '复检已完成')
         await refreshQualityQueue()
         reviewDialogVisible.value = false
-        ElMessage.success('复检已提交')
+        ElMessage.success('复检已提交，请在任务详情中上传复检报告')
       } else {
         actionFailure('review',response.data?.message || '复检未返回成功回执')
       }

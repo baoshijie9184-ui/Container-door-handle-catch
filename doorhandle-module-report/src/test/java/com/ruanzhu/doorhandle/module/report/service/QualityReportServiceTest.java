@@ -176,6 +176,10 @@ class QualityReportServiceTest {
         var pending=service.submit(alice,draft.reportId(),new Command(draft.version(),key()));
         assertThatThrownBy(()->service.preview(boss,pending.reportId(),new DecisionPreview(pending.version(),"APPROVE","意见"))).hasMessageContaining("复检");
         assertThat(service.preview(boss,pending.reportId(),new DecisionPreview(pending.version(),"REJECT","请先复核")).decision()).isEqualTo("REJECT");
+        var initialDraft=service.create(alice,new Create("task-1","【初检报告】task-1 初次检测报告","模型初检已完成，全部图片处理成功，申请主管审批初检报告。",key()));
+        var initialSubmitted=service.submit(alice,initialDraft.reportId(),new Command(initialDraft.version(),key()));
+        var initialApproved=service.decide(boss,initialSubmitted.reportId(),approvedRequest(initialSubmitted,boss));
+        assertThat(initialApproved.status()).isEqualTo("APPROVED");
     }
     @Test void tokenIsBoundToActorDecisionReasonVersionAndExpiry(){
         var row=submitted();var request=approvedRequest(row,boss);

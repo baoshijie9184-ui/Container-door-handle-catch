@@ -14,6 +14,7 @@ const normalizeHistoryRecord = (record, taskStore) => ({
 
 export function useDetectionHistory(taskStore, pollingStore) {
   const historySearchKeyword=ref(''), historyFilterCollector=ref(''), historyFilterDevice=ref(''), historyFilterRegion=ref('')
+  const historyReviewStage=ref('')
   const historyCompletedResults=ref(false)
   const historyPage=ref(1), historyPageSize=ref(10), historyTotal=ref(null), historyRecords=ref([])
   const historyLoading=ref(false), historyError=ref(''), historyLoaded=ref(false)
@@ -27,6 +28,7 @@ export function useDetectionHistory(taskStore, pollingStore) {
     if(historyFilterCollector.value.trim())filters.collector=historyFilterCollector.value.trim()
     if(historyFilterDevice.value.trim())filters.deviceName=historyFilterDevice.value.trim()
     if(historyFilterRegion.value.trim())filters.region=historyFilterRegion.value.trim()
+    if(historyReviewStage.value)filters.reviewStage=historyReviewStage.value
     return filters
   }
   const hasHistoryFilters=computed(()=>Object.keys(buildHistoryFilters()).length>0)
@@ -88,7 +90,8 @@ export function useDetectionHistory(taskStore, pollingStore) {
     }finally{if(!disposed&&generation===loadGeneration)historyLoading.value=false}
   }
   const onHistorySearch=()=>fetchHistoryWithFilters(1,historyPageSize.value)
-  const onHistoryReset=()=>{historySearchKeyword.value='';historyFilterCollector.value='';historyFilterDevice.value='';historyFilterRegion.value='';return onHistorySearch()}
+  const onHistoryStageChange=stage=>{historyReviewStage.value=stage||'';return onHistorySearch()}
+  const onHistoryReset=()=>{historySearchKeyword.value='';historyFilterCollector.value='';historyFilterDevice.value='';historyFilterRegion.value='';historyReviewStage.value='';return onHistorySearch()}
   function readHistoryFromRoute(keyword, completedResults, initial = false) {
     const routeKeyword = typeof keyword === 'string' ? keyword.trim() : ''
     if (!initial && !routeKeyword && !linkedKeyword && historyCompletedResults.value === completedResults) return
@@ -116,5 +119,5 @@ export function useDetectionHistory(taskStore, pollingStore) {
     const query=requestedQuery.value
     return query?fetchHistoryWithFilters(query.page,query.size,query.filters):fetchHistoryWithFilters()
   }
-  return {historySearchKeyword,historyFilterCollector,historyFilterDevice,historyFilterRegion,historyCompletedResults,historyPage,historyPageSize,historyTotal,historyRecords,historyLoading,historyError,historyLoaded,hasHistoryFilters,historyFiltersDirty,historyAppliedFilters,buildHistoryFilters,fetchHistoryWithFilters,onHistorySearch,onHistoryReset,readHistoryFromRoute,onHistoryPageChange,onHistorySizeChange,refreshHistory,retryHistoryRead,forgetTasks}
+  return {historySearchKeyword,historyFilterCollector,historyFilterDevice,historyFilterRegion,historyReviewStage,historyCompletedResults,historyPage,historyPageSize,historyTotal,historyRecords,historyLoading,historyError,historyLoaded,hasHistoryFilters,historyFiltersDirty,historyAppliedFilters,buildHistoryFilters,fetchHistoryWithFilters,onHistorySearch,onHistoryStageChange,onHistoryReset,readHistoryFromRoute,onHistoryPageChange,onHistorySizeChange,refreshHistory,retryHistoryRead,forgetTasks}
 }

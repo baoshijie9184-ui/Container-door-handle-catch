@@ -17,6 +17,7 @@
         <template v-if="detail.uploadNumber" #empty-action><router-link :to="uploadBatchLocation(detail.uploadNumber)">查看上传记录 {{ detail.uploadNumber }}</router-link></template>
       </EvidenceComparison></section>
       <section :ref="node => targets.records = node" tabindex="-1" aria-label="任务及人工处理资料"><TaskTraceDetails :detail="detail" /></section>
+      <section :ref="node => targets.reports = node" tabindex="-1" aria-label="初检与复检报告"><TaskStageReports :detail="detail" /></section>
       <ResourceChangeHistory resource-type="DETECTION_TASK" :resource-id="detail.taskId" domain="DETECTION" compact />
       <section :ref="node => targets.timeline = node" tabindex="-1" aria-label="已记录流程节点"><TaskTraceTimeline :key="detail.taskId" :events="detail.timeline" /></section>
       <details class="task-trace-disclosure"><summary><AppIcon name="Document" :size="16" /><span>存储与结果记录</span><AppIcon name="ArrowDown" :size="14" class="task-trace-chevron" /></summary><dl class="task-trace-storage"><div><dt>工作流编号</dt><dd><code>{{ detail.workflowUuid || '未记录' }}</code></dd></div><div><dt>原图存储前缀</dt><dd><code>{{ detail.sourceOssPrefix || '未记录' }}</code></dd></div><div><dt>结果存储前缀</dt><dd><code>{{ detail.resultOssPrefix || '未记录' }}</code></dd></div><div><dt>结果 JSON</dt><dd><a v-if="resultLink" :href="resultLink" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">{{ detail.resultJsonKey || '打开原结果记录' }}<AppIcon name="TopRight" :size="13" /></a><code v-else>{{ detail.resultJsonKey || '未记录' }}</code></dd></div></dl></details>
@@ -33,6 +34,7 @@ import CollectionEmptyState from './CollectionEmptyState.vue'
 import ModelMaintenanceSummary from './ModelMaintenanceSummary.vue'
 import EvidenceComparison from './EvidenceComparison.vue'
 import TaskTraceDetails from './TaskTraceDetails.vue'
+import TaskStageReports from './TaskStageReports.vue'
 import TaskTraceTimeline from './TaskTraceTimeline.vue'
 import { uploadBatchLocation } from '@/utils/workspaceActions'
 import { knownCount } from '@/utils/countPresentation'
@@ -42,7 +44,7 @@ import { evidencePreviewUrl } from '@/utils/evidencePresentation'
 const props = defineProps({ detail: Object, loading: Boolean, error: String })
 defineEmits(['refresh'])
 const root = ref(null), navigation = ref(null), targets = {}
-const sections = [{ key: 'overview', label: '任务概览', icon: 'Tickets' }, { key: 'images', label: '图片对照', icon: 'Picture' }, { key: 'records', label: '任务记录', icon: 'DocumentChecked' }, { key: 'timeline', label: '流程节点', icon: 'Clock' }]
+const sections = [{ key: 'overview', label: '任务概览', icon: 'Tickets' }, { key: 'images', label: '图片对照', icon: 'Picture' }, { key: 'records', label: '任务记录', icon: 'DocumentChecked' }, { key: 'reports', label: '检测报告', icon: 'Document' }, { key: 'timeline', label: '流程节点', icon: 'Clock' }]
 const count = value => knownCount(value)?.toLocaleString('zh-CN') ?? '—'
 const time = value => value ? beijingDateTime(value) || '时间格式未知' : '未记录'
 const fileRows = computed(() => buildTraceEvidenceRows(props.detail))

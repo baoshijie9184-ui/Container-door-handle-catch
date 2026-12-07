@@ -63,9 +63,15 @@ public interface DetectionTaskService {
         return listTasks(page, size, keyword, status, collector, deviceName, region, businessOnly, false);
     }
 
+    default Map<String, Object> listTasks(int page, int size, String keyword, String status,
+                                          String collector, String deviceName, String region, boolean businessOnly,
+                                          boolean completedResults) {
+        return listTasks(page, size, keyword, status, collector, deviceName, region, businessOnly, completedResults, null);
+    }
+
     Map<String, Object> listTasks(int page, int size, String keyword, String status,
                                   String collector, String deviceName, String region, boolean businessOnly,
-                                  boolean completedResults);
+                                  boolean completedResults, String reviewStage);
 
     Map<String, Object> listQualityQueue(String queue, int page, int size);
 

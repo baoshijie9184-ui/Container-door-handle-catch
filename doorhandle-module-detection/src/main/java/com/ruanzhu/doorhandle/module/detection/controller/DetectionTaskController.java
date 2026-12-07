@@ -179,10 +179,11 @@ public class DetectionTaskController {
             @RequestParam(required = false) String deviceName,
             @RequestParam(required = false) String region,
             @RequestParam(defaultValue = "false") boolean businessOnly,
-            @RequestParam(defaultValue = "false") boolean completedResults
+            @RequestParam(defaultValue = "false") boolean completedResults,
+            @RequestParam(required = false) String reviewStage
     ) {
         return Result.success(detectionTaskService.listTasks(page, size, keyword, status, collector, deviceName, region,
-                businessOnly, completedResults));
+                businessOnly, completedResults, reviewStage));
     }
 
     @GetMapping("/by-collector")

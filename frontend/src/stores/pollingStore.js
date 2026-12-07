@@ -237,6 +237,7 @@ export const usePollingStore = defineStore('polling', () => {
       if (filters.collector) params.collector = filters.collector
       if (filters.deviceName) params.deviceName = filters.deviceName
       if (filters.region) params.region = filters.region
+      if (filters.reviewStage) params.reviewStage = filters.reviewStage
       if (filters.completedResults === true) params.completedResults = true
       const response = await request.get('/api/detection/tasks', { params })
       if(openedRead!==readEpoch)return {records:[],total:null,ok:false,message:'任务授权范围已变化，请重新读取'}

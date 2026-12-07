@@ -379,11 +379,18 @@ public class QualityReportService {
         }
         return copy;
     }
+    private static boolean isInitialDetectionReportTitle(String title) {
+        if (title == null) return false;
+        String trimmed = title.trim();
+        return trimmed.startsWith("【初检报告】") || trimmed.startsWith("[初检报告]") || trimmed.startsWith("初次检测报告");
+    }
     private void approveGate(Row row,DetectionTask task){
         sameSource(row,task);
-        if(!"COMPLETED".equals(task.getStatus())||number(task.getTotalImages())<=0||number(task.getFailedImages())!=0
-                ||number(task.getSuccessfulImages())!=number(task.getTotalImages())||number(task.getProcessedImages())!=number(task.getTotalImages())
-                ||!"REVIEWED".equals(task.getReviewStatus())||Set.of("RECHECK","NEEDS_RECHECK").contains(Objects.toString(task.getReviewConclusion(),""))
+        boolean initialComplete="COMPLETED".equals(task.getStatus())&&number(task.getTotalImages())>0&&number(task.getFailedImages())==0
+                &&number(task.getSuccessfulImages())==number(task.getTotalImages())&&number(task.getProcessedImages())==number(task.getTotalImages());
+        if(!initialComplete)fail(409,"报告依据尚有未完成的检测、复检或重新检测事项");
+        if(isInitialDetectionReportTitle(row.title()))return;
+        if(!"REVIEWED".equals(task.getReviewStatus())||Set.of("RECHECK","NEEDS_RECHECK").contains(Objects.toString(task.getReviewConclusion(),""))
                 ||Boolean.TRUE.equals(task.getRecheckRequired())||"REWORK_REQUIRED".equals(task.getFlowStatus()))fail(409,"报告依据尚有未完成的检测、复检或重新检测事项");
     }
     /** An imported report is exportable only while every frozen field matches the independently verified archive. */

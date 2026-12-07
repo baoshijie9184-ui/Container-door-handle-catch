@@ -117,6 +117,15 @@
         </el-form-item>
         <p id="report-editor-source-note" class="report-editor-help"><template v-if="editingId">此草稿关联的任务编号固定。</template><template v-else>可从<router-link :to="{path:'/inspection/history',query:form.taskId.trim()?{keyword:form.taskId.trim()}:{}}">检测记录</router-link>查找已完成任务。</template></p></section>
         <section class="report-editor-section" aria-labelledby="report-editor-content-heading"><h3 id="report-editor-content-heading"><AppIcon name="Edit" :size="18" />标题与意见</h3>
+        <div class="report-stage-quick-bar">
+          <span>报告阶段前缀：</span>
+          <el-button size="small" plain :disabled="busy" @click="applyStagePrefix('【初检报告】')">初检报告</el-button>
+          <el-button size="small" plain :disabled="busy" @click="applyStagePrefix('【复检报告】')">复检报告</el-button>
+          <label class="report-file-import-label">
+            <AppIcon name="Upload" :size="14" />导入本地报告（.md / .txt）
+            <input type="file" accept=".md,.txt,.markdown,text/plain,text/markdown" :disabled="busy" @change="importNarrativeFile" />
+          </label>
+        </div>
         <el-form-item label="报告标题" required>
           <el-input id="quality-report-title" v-model="form.title" aria-label="报告标题"
             :aria-invalid="editorFieldError?.field === 'title' || undefined"
@@ -354,6 +363,26 @@ async function loadCandidateTasks() {
   } finally {
     candidateTasksLoading.value = false
   }
+}
+function applyStagePrefix(prefix) {
+  const cleaned = form.title.replace(/^(?:【(?:初检|复检)报告】|\[(?:初检|复检)报告\])\s*/, '').trim()
+  form.title = `${prefix}${cleaned || (form.taskId ? form.taskId : '')}`.slice(0, 120)
+  clearEditorFieldError('title')
+}
+async function importNarrativeFile(event) {
+  const file = event?.target?.files?.[0]
+  if (!file) return
+  if (file.size > 512 * 1024) {
+    editorError.value = '本地报告文件不能超过 512 KB（仅支持 .md / .txt 文本文件）'
+    event.target.value = ''
+    return
+  }
+  try {
+    const text = (await file.text()).trim()
+    if (!text) editorError.value = '所选报告文件内容为空'
+    else { form.narrative = text.slice(0, 10000); editorError.value = ''; clearEditorFieldError('narrative') }
+  } catch { editorError.value = '无法读取所选报告文件' }
+  finally { event.target.value = '' }
 }
 function openCreate() { reportConflict.value=false; keys.clear(); editingId.value = ''; editingVersion.value = null; form.taskId = String(route.query.taskId || relatedTaskId.value); form.title = ''; form.narrative = ''; editorError.value = ''; editorFieldError.value = null; editorVisible.value = true; void loadCandidateTasks() }
 function openEdit() { reportConflict.value=false; keys.clear(); editingId.value = detail.value.reportId; editingVersion.value = detail.value.version; Object.assign(form, { taskId: detail.value.taskId, title: detail.value.title, narrative: detail.value.narrative }); editorError.value = ''; editorFieldError.value = null; editorVisible.value = true }
@@ -595,6 +624,9 @@ onBeforeUnmount(()=>{detailGeneration++;loadGeneration++;events.value=[];eventsE
 .approval-preview { border:0; border-top:2px solid var(--app-border-focus); padding:16px 0; border-radius:0; background:white; }
 .approval-preview > h3 { margin:0 0 12px; font-size:19.5px; }
 .approval-preview > p { color:var(--app-text-secondary); font-size:16.5px; line-height:1.8; overflow-wrap:anywhere; }
+.report-stage-quick-bar { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-bottom:10px; font-size:13px; color:var(--app-text-secondary); }
+.report-file-import-label { display:inline-flex; align-items:center; gap:5px; padding:4px 10px; border:1px dashed var(--app-primary); border-radius:6px; color:var(--app-primary); background:var(--app-primary-soft); font-size:12.5px; font-weight:550; cursor:pointer; }
+.report-file-import-label input { display:none; }
 .el-button { transition: transform 160ms ease; }.el-button:active { transform: scale(.98); }
 @media (prefers-reduced-motion: reduce) { .el-button,.report-list-identity > button { transition: none; }.el-button:active { transform: none; } }
 </style>

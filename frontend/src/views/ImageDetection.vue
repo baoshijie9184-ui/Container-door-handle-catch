@@ -115,6 +115,18 @@
       <el-tab-pane lazy name="history" label="检测记录">
         <el-card class="detection-card history-page-card" shadow="never">
           <template #header><div class="card-title-row"><span><AppIcon name="Filter" :size="18" />筛选记录</span><el-tag type="info" effect="plain">{{ historyLoading ? '正在读取任务与结果' : historyError ? '本次读取未完成' : historyTotal!==null ? `共 ${historyTotal} 条` : historyLoaded ? '总数未提供' : '数量尚未读取' }}</el-tag><el-button size="small" :loading="historyLoading" @click="refreshHistory"><AppIcon name="Refresh" :size="15" />刷新已读范围</el-button></div></template>
+          <div class="history-stage-tabs" role="tablist" aria-label="按检测阶段筛选">
+            <button
+              v-for="tab in RECORD_STAGE_TABS"
+              :key="tab.value || 'ALL'"
+              type="button"
+              role="tab"
+              :aria-selected="historyReviewStage === tab.value"
+              :class="{ active: historyReviewStage === tab.value }"
+              :disabled="historyLoading"
+              @click="onHistoryStageChange(tab.value)"
+            >{{ tab.label }}</button>
+          </div>
           <p v-if="historyCompletedResults" class="history-scope-note">
             <span>仅显示已完成的正式检测</span>
             <router-link :to="{ path: '/inspection/history', query: { ...route.query, completedResults: undefined } }">切换到全部记录</router-link>
@@ -348,6 +360,7 @@ import { beijingDateTime as formatBusinessTime } from '../utils/beijingTime'
 import { detectionPresentation } from '../utils/pagePresentation'
 import FolderMetadataLink from '@/components/FolderMetadataLink.vue'
 import { folderInferenceLocation, uploadBatchLocation } from '../utils/workspaceActions'
+import { RECORD_STAGE_TABS } from '../utils/detectionRecordStages'
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -402,6 +415,7 @@ const {
   historyFilterCollector,
   historyFilterDevice,
   historyFilterRegion,
+  historyReviewStage,
   historyCompletedResults,
   historyPage,
   historyPageSize,
@@ -415,6 +429,7 @@ const {
   hasHistoryFilters,
   fetchHistoryWithFilters,
   onHistorySearch,
+  onHistoryStageChange,
   onHistoryReset,
   readHistoryFromRoute,
   onHistoryPageChange,
@@ -423,7 +438,8 @@ const {
   retryHistoryRead,
   forgetTasks:forgetHistoryTasks
 } = useDetectionHistory(taskStore, pollingStore)
-const historyAppliedDescription = computed(() => Object.entries(historyAppliedFilters.value).map(([key,value]) => `${({keyword:'关键词',collector:'采集人员',deviceName:'设备名称',region:'采集城市'})[key] || key}：${value}`).join(' · ') || '全部条件')
+const stageLabelMap = Object.fromEntries(RECORD_STAGE_TABS.filter(t => t.value).map(t => [t.value, t.label]))
+const historyAppliedDescription = computed(() => Object.entries(historyAppliedFilters.value).map(([key,value]) => `${({keyword:'关键词',collector:'采集人员',deviceName:'设备名称',region:'采集城市',reviewStage:'记录阶段'})[key] || key}：${key === 'reviewStage' ? (stageLabelMap[value] || value) : value}`).join(' · ') || '全部条件')
 const historyMoreFiltersOpen = ref(false)
 const historyAdvancedKeys = ['collector', 'deviceName', 'region']
 const historyAdvancedCount = computed(() => historyAdvancedKeys.filter(key => historyAppliedFilters.value[key]).length)
@@ -1150,6 +1166,11 @@ async function validateCollaborationAccess(){
 .upload-route:hover { border-color:var(--app-border-focus); background:var(--app-primary-light); }
 .detection-entry-btn.is-active { background:var(--app-primary); border-color:var(--app-primary); color:#ffffff; }
 .detection-entry-btn.is-active:hover { background:var(--app-primary-active, #1d4ed8); border-color:var(--app-primary-active, #1d4ed8); color:#ffffff; }
+.history-stage-tabs { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 14px; }
+.history-stage-tabs button { padding:6px 14px; border:1px solid var(--app-border); border-radius:999px; background:var(--app-surface-muted); color:var(--app-text-secondary); font:inherit; font-size:13px; font-weight:550; cursor:pointer; transition:all 150ms ease; }
+.history-stage-tabs button:hover:not(:disabled) { border-color:var(--app-border-focus); color:var(--app-primary); }
+.history-stage-tabs button.active { background:var(--app-primary); border-color:var(--app-primary); color:#ffffff; }
+.history-stage-tabs button:disabled { opacity:.6; cursor:not-allowed; }
 .history-scope-note { display:flex; align-items:center; flex-wrap:wrap; gap:4px 12px; margin:0 0 12px; color:var(--app-text-secondary); font-size:14px; line-height:1.6; }
 .history-scope-note a { color:var(--app-primary); }
 .history-visually-hidden { position:absolute; width:1px; height:1px; margin:-1px; padding:0; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0; }

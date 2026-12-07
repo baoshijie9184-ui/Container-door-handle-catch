@@ -1131,7 +1131,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
     @Override
     public java.util.Map<String, Object> listTasks(int page, int size, String keyword, String status,
                                                     String collector, String deviceName, String region, boolean businessOnly,
-                                                    boolean completedResults) {
+                                                    boolean completedResults, String reviewStage) {
         var taskPage = new com.baomidou.mybatisplus.extension.plugins.pagination.Page<DetectionTask>(page, size);
         // Count the same scoped rows directly. Rewriting MySQL JSON and lineage predicates can time out in JSqlParser.
         taskPage.setOptimizeCountSql(!StringUtils.hasText(keyword));
@@ -1184,6 +1184,20 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         // 状态过滤
         if (org.springframework.util.StringUtils.hasText(status)) {
             wrapper.eq(DetectionTask::getStatus, status.toUpperCase());
+        }
+
+        // 初检 / 复检阶段过滤
+        if (org.springframework.util.StringUtils.hasText(reviewStage)) {
+            String stageKey = reviewStage.trim().toUpperCase();
+            switch (stageKey) {
+                case "INITIAL_DONE" -> wrapper.in(DetectionTask::getStatus, "COMPLETED", "PARTIAL_FAILED")
+                        .and(w -> w.isNull(DetectionTask::getReviewStatus).or().eq(DetectionTask::getReviewStatus, "PENDING"))
+                        .and(w -> w.isNull(DetectionTask::getFlowStatus).or().ne(DetectionTask::getFlowStatus, "REVIEWING"));
+                case "REVIEWING" -> wrapper.eq(DetectionTask::getFlowStatus, "REVIEWING")
+                        .and(w -> w.isNull(DetectionTask::getReviewStatus).or().ne(DetectionTask::getReviewStatus, "REVIEWED"));
+                case "REVIEWED" -> wrapper.eq(DetectionTask::getReviewStatus, "REVIEWED");
+                default -> throw new BusinessException(400, "不支持的记录阶段筛选: " + reviewStage);
+            }
         }
 
         // 采集人过滤
