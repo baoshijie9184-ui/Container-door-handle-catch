@@ -2,12 +2,12 @@
   <nav class="inspection-flow" aria-label="检测业务流程">
     <h2 v-if="overview">{{ user.role==='SUPERVISOR' ? '检测业务流程' : '我的工作入口' }}</h2>
     <div class="flow-steps">
-      <router-link v-for="item in steps" :key="item.key" :to="actionLocation(item)" custom v-slot="{href,navigate}">
+      <router-link v-for="(item, idx) in steps" :key="item.key" :to="actionLocation(item)" custom v-slot="{href,navigate}">
         <a :href="href" :aria-current="current===item.key ? 'step' : undefined" @click="navigate">
           <span class="step-icon"><AppIcon :name="item.icon" :size="19" /></span>
           <strong>{{ item.label }}</strong>
           <span v-if="overview && user.role!=='SUPERVISOR' && ['detection','verification'].includes(item.key)" class="step-count" :class="{pending:counts[item.key]>0}">{{ counts[item.key] ?? '—' }}</span>
-          <AppIcon v-if="user.role==='SUPERVISOR' && item.key!=='verification'" name="ArrowRight" :size="14" class="step-arrow" />
+          <AppIcon v-if="user.role==='SUPERVISOR' && idx < steps.length - 1" name="ArrowRight" :size="14" class="step-arrow" />
         </a>
       </router-link>
     </div>

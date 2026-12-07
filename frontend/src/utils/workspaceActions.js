@@ -65,12 +65,12 @@ export function inspectionActions(supervisor) {
   const records = supervisor
     ? { key:'records', ...productionDispatch.detection }
     : { key:'records', label:'上传记录', icon:'FolderOpened', path:'/inspection/uploads/mine' }
-  const detection = { key:'detection', label:supervisor ? '跟进检测' : '待我检测', icon:'Tickets',
+  const detection = { key:'detection', label:supervisor ? '查看记录' : '待我检测', icon:'Tickets',
     ...folderInferenceLocation(supervisor) }
   const verification = supervisor
     ? { key:'verification', ...productionDispatch.verification }
     : { key:'verification', label:'待我复检', icon:'CircleCheck', path:'/inspection/tasks', query:{inbox:'1',kind:'verification'} }
-  return supervisor ? [upload,records,detection,verification] : [detection,verification,upload,records]
+  return supervisor ? [upload,records,verification,detection] : [detection,verification,upload,records]
 }
 export function homeActions(supervisor) {
   return (supervisor ? ['approve','budgets','browse'] : ['upload','browse','reports']).map(key => actions[key])
