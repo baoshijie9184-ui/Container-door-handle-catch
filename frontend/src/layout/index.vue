@@ -90,7 +90,6 @@
           </div>
         </div>
 
-        <RealtimeStatus />
         <div class="header-actions">
           <BeijingClock v-if="!isMobile" />
           <span class="workspace-scope"><AppIcon name="User" :size="14" />{{ accountPresentation.scope }}</span>
@@ -122,7 +121,6 @@
 
 <script setup>
 import BeijingClock from '@/components/BeijingClock.vue'
-import RealtimeStatus from '../components/RealtimeStatus.vue'
 import {SYSTEM_NAME,SYSTEM_SHORT_NAME} from '@/utils/systemBrand'
 import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useUserStore } from '@/stores/user'
@@ -450,9 +448,8 @@ onBeforeUnmount(() => {
 .sidebar-collapsed .brand-block { justify-content:center; padding:0; }
 .sidebar-collapsed .layout-sidebar { padding-inline:7px; }
 .layout-main { display:flex; flex-direction:column; position:relative; min-width:0; min-height:0; overflow:hidden; }
-.layout-header { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,auto) auto; align-items:center; flex:0 0 auto; min-height:64px; padding:8px var(--app-page-gutter); gap:14px; background:var(--app-surface); border-bottom:1px solid var(--app-border); }
+.layout-header { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; flex:0 0 auto; min-height:64px; padding:8px var(--app-page-gutter); gap:14px; background:var(--app-surface); border-bottom:1px solid var(--app-border); }
 .header-left,.header-actions { display:flex; align-items:center; gap:12px; min-width:0; }
-.layout-header > .collaboration-status { max-width:28em; }
 .header-actions { flex:0 0 auto; }
 .collapse-btn { display:grid; place-items:center; flex:0 0 34px; width:34px; height:34px; border:0; border-radius:6px; padding:0; color:var(--app-text-muted); background:transparent; cursor:pointer; }
 .collapse-btn:hover { background:var(--app-surface-hover); color:var(--app-text); }
@@ -470,7 +467,6 @@ onBeforeUnmount(() => {
 @media(max-width:1100px) { .workspace-scope { display:none; } .header-actions { gap:8px; } }
 @media (min-width:641px) and (max-width:960px) {
   .layout-header { grid-template-columns:minmax(0,1fr) auto; gap:3px 12px; }
-  .layout-header > .collaboration-status { grid-column:1/-1; grid-row:2; max-width:none; }
   .layout-header > .header-actions { grid-column:2; grid-row:1; }
 }
 @media (max-width: 640px) {
@@ -479,7 +475,6 @@ onBeforeUnmount(() => {
   .layout-header { grid-template-columns:minmax(0,1fr) auto; min-height:54px; padding:9px 14px; gap:6px 8px; }
   .header-left { grid-column:1; grid-row:1; gap:8px; }
   .header-actions { grid-column:2; grid-row:1; gap:4px; }
-  .layout-header > .collaboration-status { grid-column:1/-1; grid-row:2; max-width:none; }
   .assistant-entry-link { padding:6px; width:30px; height:30px; justify-content:center; }
   .assistant-entry-link > span { display:none; }
   .layout-content { padding:22px 16px 78px; }

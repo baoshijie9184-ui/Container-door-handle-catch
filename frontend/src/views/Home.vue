@@ -1,5 +1,17 @@
 <template>
   <div class="home-page">
+    <div role="status" class="dashboard-refresh-note">
+      <AppIcon name="Clock" :size="14" />
+      <span v-if="refreshing || pageLoading">正在刷新…</span>
+      <span v-else-if="lastUpdated">最近更新 {{ lastUpdated }}</span>
+      <span v-else>等待更新</span>
+      <el-button text size="small" :loading="refreshing || pageLoading" @click="refreshAll">
+        <el-icon><Refresh /></el-icon>
+        刷新
+      </el-button>
+      <el-alert v-if="failedSections.length" type="warning" :closable="false"
+        :title="`未更新：${failedSections.join('、')}。显示上次数据或“—”。`" />
+    </div>
     <header class="dashboard-hero">
       <div>
         <h1>{{ isSupervisor ? '企业质量工作台' : employeeTitle }}</h1>
@@ -32,18 +44,6 @@
     </section>
     <template v-if="pageLoading"><div class="skeleton dashboard-loading-strip" role="status" aria-label="正在读取工作台数据"></div></template>
     <template v-else>
-    <div role="status" class="dashboard-refresh-note">
-      <AppIcon name="Clock" :size="14" />
-      <span v-if="refreshing">正在刷新…</span>
-      <span v-else-if="lastUpdated">最近更新 {{ lastUpdated }}</span>
-      <span v-else>等待更新</span>
-      <el-button text size="small" :loading="refreshing" @click="refreshAll">
-        <el-icon><Refresh /></el-icon>
-        刷新
-      </el-button>
-      <el-alert v-if="failedSections.length" type="warning" :closable="false"
-        :title="`未更新：${failedSections.join('、')}。显示上次数据或“—”。`" />
-    </div>
     <div v-if="isSupervisor" class="dashboard-overview" :class="{ 'with-history': historicalSummary, 'single-panel': !historicalSummary }">
       <section v-if="isSupervisor" ref="taskPanel" class="quality-overview" tabindex="-1" aria-labelledby="quality-overview-title" :aria-busy="applicationsLoading">
         <header>
