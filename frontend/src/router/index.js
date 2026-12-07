@@ -152,6 +152,12 @@ const routes = [
         meta: { title: '个人信息', requiresAuth: true, inspectorOnly: true, icon: 'User' }
       },
       {
+        path: 'approvals/todos',
+        name: 'approvalTodos',
+        component: () => import('../views/ApprovalTodos.vue'),
+        meta: { title: '审批待办', requiresAuth: true, supervisorOnly: true, icon: 'DocumentChecked' }
+      },
+      {
         path: 'profile-approvals',
         name: 'profileApprovals',
         component: () => import('../views/employee/PersonalProfile.vue'),

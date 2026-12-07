@@ -218,6 +218,7 @@ const navGroups = [
     label: '审批中心',
     icon: Checked,
     items: [
+      { path: '/approvals/todos', label: '审批待办', desc: '汇总查看待审批的检测报告与模型额度申请', supervisorOnly: true },
       { path: '/inspection/applications', label: '检测申请审批', desc: '审批与查看员工提交的检测申请', supervisorOnly: true },
       { path: '/quality/reports', label: '检测报告审批', desc: '审批员工提交的检测报告', supervisorOnly: true },
       { path: '/agent/model-quotas', label: '用量统计', desc: '按供应商与模型查看用量、预算与额度审批', supervisorOnly: true },

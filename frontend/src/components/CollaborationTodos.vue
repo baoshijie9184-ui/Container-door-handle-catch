@@ -1,7 +1,7 @@
 <template>
   <section class="collaboration-todos app-panel" aria-labelledby="collaboration-todos-title">
     <header>
-      <h2 id="collaboration-todos-title">{{ supervisor ? '协同审批待办' : '等待主管审批' }}</h2>
+      <h2 id="collaboration-todos-title">{{ supervisor ? '审批待办' : '等待主管审批' }}</h2>
       <el-button text type="primary" :loading="loading" @click="refresh">刷新待办</el-button>
     </header>
     <div v-if="!supervisor" class="employee-submissions">

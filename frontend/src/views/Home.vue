@@ -44,7 +44,7 @@
       <el-alert v-if="failedSections.length" type="warning" :closable="false"
         :title="`未更新：${failedSections.join('、')}。显示上次数据或“—”。`" />
     </div>
-    <div v-if="isSupervisor" class="dashboard-overview" :class="{ 'with-history': historicalSummary }">
+    <div v-if="isSupervisor" class="dashboard-overview" :class="{ 'with-history': historicalSummary, 'single-panel': !historicalSummary }">
       <section v-if="isSupervisor" ref="taskPanel" class="quality-overview" tabindex="-1" aria-labelledby="quality-overview-title" :aria-busy="applicationsLoading">
         <header>
           <div class="quality-heading">
@@ -92,7 +92,6 @@
           @close="rejection=null" @completed="recordRejection" @refresh="loadApplications()" />
       </section>
       <HistoricalDetectionOverview v-if="historicalSummary && isSupervisor" :summary="historicalSummary" />
-      <CollaborationTodos />
     </div>
 
     <div v-if="!isSupervisor" class="employee-progress">
@@ -1171,8 +1170,6 @@ button.focus-action { border:0;cursor:pointer;text-align:left;font:inherit }
 .dashboard-overview { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; gap:16px; }
 .dashboard-overview.single-panel { grid-template-columns:minmax(0,1fr); }
 .dashboard-overview > * { min-width:0; }
-.dashboard-overview > .collaboration-todos { margin:0; }
-.dashboard-overview.with-history > .collaboration-todos { grid-column:1/-1; }
 .dashboard-overview .quality-overview,.dashboard-overview .history-overview { align-self:stretch; }
 @container dashboard (max-width:780px) { .dashboard-overview { grid-template-columns:minmax(0,1fr); } }
 @container dashboard (max-width:560px) {

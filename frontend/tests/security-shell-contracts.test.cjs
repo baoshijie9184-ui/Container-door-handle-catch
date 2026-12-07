@@ -142,4 +142,19 @@ test('tests\\hash-route-anchor-contract.test.cjs', () => {
       assert.doesNotMatch(source, /['"]\/?manual['"]|UserManual\.vue|使用手册/)
     }
   })
+
+  test('approval todos live under 审批中心 as 审批待办 and are not shown on supervisor home', () => {
+    const todos = readFrontendFile('src', 'components', 'CollaborationTodos.vue')
+    const home = readFrontendFile('src', 'views', 'Home.vue')
+    const router = readFrontendFile('src', 'router', 'index.js')
+    const layout = readFrontendFile('src', 'layout', 'index.vue')
+    const presentation = readFrontendFile('src', 'utils', 'pagePresentation.js')
+    assert.match(todos, /'审批待办'/)
+    assert.doesNotMatch(todos, /协同审批待办/)
+    const supervisorOverview = home.slice(home.indexOf('class="dashboard-overview"'), home.indexOf('class="employee-progress"'))
+    assert.doesNotMatch(supervisorOverview, /<CollaborationTodos\b/)
+    assert.match(router, /path:\s*'approvals\/todos'/)
+    assert.match(layout, /path:\s*'\/approvals\/todos',\s*label:\s*'审批待办'/)
+    assert.match(presentation, /\['\/approvals\/todos',\s*'审批待办',\s*'DocumentChecked',\s*'审批中心'\]/)
+  })
 }
