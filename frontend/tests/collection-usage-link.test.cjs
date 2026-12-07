@@ -21,4 +21,5 @@ test('FieldDispatchBoard clarifies supervisor device return and keeps form conci
   assert.match(dispatch, /locationLabel:\s*'采集地点'/)
   assert.match(dispatch, /IN_USE:\s*'使用中'/)
   assert.match(dispatch, /IDLE:\s*'空闲'/)
+  assert.doesNotMatch(dispatch, /在线 ·|离线 ·/)
 })

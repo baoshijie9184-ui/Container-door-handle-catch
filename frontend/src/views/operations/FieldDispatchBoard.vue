@@ -630,7 +630,7 @@ function formatDeviceLabel(item) {
   return item.deviceCode || ''
 }
 
-const UNAVAILABLE_COLLECTION_STATUSES = new Set(['IN_USE', 'MAINTENANCE', 'OFFLINE', '使用中', '维修中', '维护中', '离线'])
+const UNAVAILABLE_COLLECTION_STATUSES = new Set(['IN_USE', 'MAINTENANCE', 'FAULT', '使用中', '维修中', '维护中', '故障'])
 
 function isDeviceDisabled(item) {
   if (!isCollection.value) return false
@@ -639,15 +639,13 @@ function isDeviceDisabled(item) {
 }
 
 function formatDeviceStatus(item) {
-  const online = String(item?.onlineStatus || '').toUpperCase()
-  const status = String(item?.status || '')
-  if (online === 'ONLINE') return status ? `在线 · ${translateDeviceStatus(status)}` : '在线'
-  if (online === 'OFFLINE') return status ? `离线 · ${translateDeviceStatus(status)}` : '离线'
+  const status = String(item?.status || '').trim()
   return translateDeviceStatus(status) || '状态未知'
 }
 
 function translateDeviceStatus(status) {
-  const upper = String(status || '').toUpperCase()
+  const raw = String(status || '').trim()
+  const upper = raw.toUpperCase()
   const map = {
     IN_USE: '使用中',
     IDLE: '空闲',
@@ -655,21 +653,23 @@ function translateDeviceStatus(status) {
     STANDBY: '空闲',
     NORMAL: '空闲',
     RUNNING: '使用中',
-    ACTIVE: '正常',
+    ACTIVE: '空闲',
     MAINTENANCE: '维修中',
-    OFFLINE: '离线',
-    FAULT: '故障'
+    FAULT: '故障',
+    '未使用': '空闲',
+    '空闲': '空闲',
+    '使用中': '使用中',
+    '维修中': '维修中',
+    '维护中': '维修中'
   }
-  return map[upper] || status || ''
+  return map[upper] || map[raw] || raw || ''
 }
 
 function deviceStatusClass(item) {
-  const online = String(item?.onlineStatus || '').toUpperCase()
   const rawStatus = String(item?.status || '').trim()
   const status = rawStatus.toUpperCase()
   if (status === 'IN_USE' || rawStatus === '使用中' || status === 'MAINTENANCE' || status === 'FAULT' || rawStatus === '维修中' || rawStatus === '维护中') return 'is-warning'
-  if (status === 'OFFLINE' || rawStatus === '离线' || online === 'OFFLINE') return 'is-offline'
-  if (online === 'ONLINE') return 'is-online'
+  if (['IDLE', 'UNUSED', 'STANDBY', 'NORMAL', 'ACTIVE'].includes(status) || ['未使用', '空闲'].includes(rawStatus)) return 'is-online'
   return 'is-neutral'
 }
 
