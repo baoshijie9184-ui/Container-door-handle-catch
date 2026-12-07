@@ -383,7 +383,7 @@ async function save(){
     }else if(taskId)data(await api.post(url+'/'+taskId+'/assign',{version:target.value.assignmentVersion,recipient:recipient.value}))
     else taskId=data(await api.post(url,{requestId:requestId.value,prefix:sourceUpload.value.prefix,recipient:recipient.value},{timeout:60000}))
     const assignedName=application.value?.applicantUserId || recipient.value.username
-    dialog.value=false;ElMessage.success('检测任务已派发给 '+assignedName)
+    dialog.value=false;ElMessage.success('检测任务已派单给 '+assignedName)
     const destination={path:'/inspection/tasks/detection',query:{keyword:taskId}}
     if(router.resolve(destination).fullPath===route.fullPath)await load()
     else await router.push(destination)

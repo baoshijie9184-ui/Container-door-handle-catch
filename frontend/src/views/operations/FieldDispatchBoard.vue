@@ -546,7 +546,7 @@ const summary = reactive({
 
 const statusOptions = computed(() => [
   { value: '', label: '全部', count: summary.total },
-  { value: 'ASSIGNED', label: '已派发', count: summary.assigned },
+  { value: 'ASSIGNED', label: '已派单', count: summary.assigned },
   { value: 'IN_PROGRESS', label: '执行中', count: summary.inProgress },
   { value: 'COMPLETED', label: '已完成', count: summary.completed },
   { value: 'CANCELLED', label: '已取消', count: summary.cancelled }
@@ -683,7 +683,7 @@ function priorityTagType(priority) {
 
 function statusLabel(status) {
   return ({
-    ASSIGNED: '已派发',
+    ASSIGNED: '已派单',
     IN_PROGRESS: '执行中',
     COMPLETED: '已完成',
     CANCELLED: '已取消'

@@ -3,7 +3,7 @@ const entry = (label, tone = 'info', icon = 'Document') => ({ label, tone, icon 
 const domains = {
   mcpAudit: {
     PENDING: entry('待处理', 'warning', 'Clock'), STARTED: entry('已开始', 'info', 'Connection'),
-    DISPATCHED: entry('已派发', 'info', 'Connection'), RUNNING: entry('执行中', 'info', 'Connection'),
+    DISPATCHED: entry('已派单', 'info', 'Connection'), RUNNING: entry('执行中', 'info', 'Connection'),
     SUCCEEDED: entry('此项操作已完成', 'success', 'CircleCheck'), COMPLETED: entry('调用已结束', 'info', 'DocumentChecked'),
     FAILED: entry('操作失败', 'danger', 'Warning'), ERROR: entry('调用异常', 'danger', 'Warning'),
     CANCELLED: entry('已取消', 'info', 'Close'), EXPIRED: entry('租约已过期', 'warning', 'Clock'),
@@ -231,7 +231,7 @@ const domains = {
     COMPLETED: entry('已完成', 'success', 'CircleCheck'), NO_CHANGE: entry('未变更'),
     REFUSED: entry('已拒绝', 'warning', 'Lock'), REJECTED: entry('已拒绝', 'warning', 'Lock'),
     FAILED: entry('失败', 'danger', 'Warning'), UNKNOWN: entry('待核对', 'warning', 'Search'),
-    PENDING: entry('待处理', 'warning', 'Clock'), DISPATCHED: entry('已派发', 'info', 'Connection'),
+    PENDING: entry('待处理', 'warning', 'Clock'), DISPATCHED: entry('已派单', 'info', 'Connection'),
     PASSED: entry('已通过', 'success', 'CircleCheck'), SAVED: entry('已保存', 'info', 'DocumentChecked')
   },
   confirmation: {
