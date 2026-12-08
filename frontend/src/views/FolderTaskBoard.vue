@@ -23,8 +23,8 @@
       <router-link to="/home">返回工作台</router-link>
     </div>
     <DetectionCallFields v-if="supervisor && hasCallOptions" v-model="callSelection" fallback="沿用工单模型" :disabled="busy" />
-    <section class="board-panel" :aria-label="uploadsOnly ? '上传记录' : '任务列表'">
-      <div v-if="uploadsOnly" class="upload-navigation">
+    <section class="board-panel" :aria-label="historyLedger ? '检测记录' : uploadsOnly ? '上传记录' : '任务列表'">
+      <div v-if="uploadsOnly && !historyLedger" class="upload-navigation">
         <nav class="upload-scopes" aria-label="上传记录范围">
           <router-link v-if="supervisor" to="/inspection/uploads/dispatch" custom v-slot="{ href, navigate }">
             <a :href="href" :aria-current="awaitingDispatch && !reviewingUploads ? 'page' : undefined" @click="navigate">可派单上传</a>
@@ -47,7 +47,7 @@
               <a :href="href" :aria-current="inbox === scope.inbox && inboxKind === scope.kind ? 'page' : undefined" @click="navigate">{{ scope.label }}</a>
             </router-link>
           </nav>
-          <div v-else-if="(!uploadsOnly || supervisor || uploadScope==='mine') && !awaitingDispatch && inboxKind!=='verification'" class="phases" role="group" aria-label="按任务阶段筛选">
+          <div v-else-if="(!uploadsOnly || supervisor || uploadScope==='mine' || historyLedger) && !awaitingDispatch && inboxKind!=='verification'" class="phases" role="group" aria-label="按任务阶段筛选">
             <button v-for="(label,key) in listPhases" :key="key" type="button" :aria-pressed="phase===key" @click="filter(key)">{{ label }}</button>
           </div>
           <form class="task-search" role="search" aria-label="筛选任务" @submit.prevent="search">
@@ -207,7 +207,7 @@ import QualityAssigneePicker from '@/components/QualityAssigneePicker.vue'
 import TaskBoardActions from '@/components/TaskBoardActions.vue'
 import TaskBoardStage from '@/components/TaskBoardStage.vue'
 import {availabilityLabel, initialDetectorLabel, uploadApprovalActions} from '@/utils/uploadAvailability'
-import {DETECTION_LIFECYCLE_PHASES} from '@/utils/detectionRecordStages'
+import {DETECTION_LIFECYCLE_PHASES, normalizeRecordStage} from '@/utils/detectionRecordStages'
 import {boardDialog,employeeInbox,listLocation} from '@/utils/taskBoardNavigation'
 import {needsDetectionBatch} from '@/utils/workUnitApplications'
 import {beijingDateTime} from '@/utils/beijingTime'
@@ -221,6 +221,7 @@ const employeeScopes = [
 const user=useUserStore(),supervisor=computed(()=>user.role==='SUPERVISOR'),api=captureAccountRequest()
 const router=useRouter(),route=useRoute()
 const uploadScope=computed(()=>route.meta.uploadScope)
+const historyLedger=computed(()=>Boolean(route.meta.historyLedger))
 const awaitingDispatch=computed(()=>Boolean(route.meta.awaitingDispatch))
 const applicationId=computed(()=>supervisor.value && awaitingDispatch.value && typeof route.query.application==='string' ? route.query.application : '')
 const reviewingUploads=computed(()=>supervisor.value && awaitingDispatch.value && !applicationId.value && route.query.review==='1')
@@ -238,7 +239,12 @@ const inboxPhases={'':'全部待办',READY:'待初次检测',VERIFYING:'复检�
 const verificationPhases={'':'全部',WAITING_CHECK:'初次检测完成',VERIFYING:'复检中',CHECKED:'复检完成'}
 const pendingDetectionPhases={'':'全部待初次检测',READY:'待初次检测'}
 const listPhases=computed(()=>inboxKind.value==='verification' ? {} : inboxKind.value==='detection' ? pendingDetectionPhases : verificationList.value ? verificationPhases : inbox.value ? inboxPhases : phases)
-const phase=computed(()=>Object.hasOwn(listPhases.value,route.query.phase) ? route.query.phase : '')
+const rawPhase=computed(()=>{
+  if(typeof route.query.phase==='string' && route.query.phase)return route.query.phase
+  if(historyLedger.value && typeof route.query.reviewStage==='string')return normalizeRecordStage(route.query.reviewStage)
+  return ''
+})
+const phase=computed(()=>Object.hasOwn(listPhases.value,rawPhase.value) ? rawPhase.value : '')
 const keyword=computed(()=>typeof route.query.keyword==='string' ? route.query.keyword : '')
 const assignedTaskId=computed(()=>!uploadsOnly.value && typeof route.query.assignedTaskId==='string' ? route.query.assignedTaskId : '')
 const { defaultPageSize } = useDefaultPageSize()
@@ -246,13 +252,14 @@ const boardPageSizes = [...DEFAULT_PAGE_SIZES]
 const page=computed(()=>normalizePage(route.query.page, 1))
 const pageSize=computed(()=>route.query.size ? normalizePageSize(route.query.size, boardPageSizes, defaultPageSize.value) : defaultPageSize.value)
 const query=ref(''),uploaderInput=ref(''),total=ref(0),totalLoaded=ref(false),rows=ref([]),loading=ref(false),error=ref('')
-const boardIcon=computed(()=>uploadsOnly.value ? 'FolderOpened' : verificationList.value || inboxKind.value==='verification' ? 'CircleCheck' : 'Tickets')
+const boardIcon=computed(()=>historyLedger.value ? 'DocumentCopy' : uploadsOnly.value ? 'FolderOpened' : verificationList.value || inboxKind.value==='verification' ? 'CircleCheck' : 'Tickets')
 const emptyMessage=computed(()=>{
   if(reviewingUploads.value)return '没有符合条件的待审批上传记录。'
   if(awaitingDispatch.value)return '没有符合条件的可派单上传记录。'
   if(inbox.value && !keyword.value && !phase.value) {
     return { detection:'当前没有待你处理的图片文件夹推理任务。', verification:'当前没有分派给你的复检任务。' }[inboxKind.value] || '当前没有待你处理的任务。'
   }
+  if(historyLedger.value)return '没有符合条件的检测记录。'
   if(uploadsOnly.value && uploadScope.value==='mine' && !keyword.value && !phase.value)return '你还没有上传记录。'
   return uploadsOnly.value ? '没有符合条件的上传记录。' : '当前筛选下没有任务。'
 })
@@ -304,7 +311,7 @@ function changeFilters(values){
   return router.push({path:route.path,query:{...route.query,...scope,...values}})
 }
 function employeeScopeLink(pending, kind) { return {path:'/inspection/tasks',query:{inbox:pending ? '1' : '0',kind}} }
-function filter(key){changeFilters({phase:key || undefined,page:undefined})}
+function filter(key){changeFilters({phase:key || undefined,reviewStage:undefined,page:undefined})}
 function searchColleague(){
   const uploader=uploaderInput.value.trim()
   if(!uploader)return

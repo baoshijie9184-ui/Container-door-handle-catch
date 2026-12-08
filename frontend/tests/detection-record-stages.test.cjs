@@ -98,6 +98,7 @@ test('任务详情集成双阶段报告上传与查阅组件，检测记录与�
   const detectionPage = readFrontendFile('src', 'views', 'ImageDetection.vue')
   const folderBoard = readFrontendFile('src', 'views', 'FolderTaskBoard.vue')
   const homePage = readFrontendFile('src', 'views', 'Home.vue')
+  const routerSource = readFrontendFile('src', 'router', 'index.js')
 
   assert.ok(tracePanel.includes('<TaskStageReports'))
   assert.ok(tracePanel.includes("label: '检测报告'"))
@@ -111,5 +112,7 @@ test('任务详情集成双阶段报告上传与查阅组件，检测记录与�
   assert.ok(detectionPage.includes('RECORD_STAGE_TABS'))
   assert.ok(detectionPage.includes('onHistoryStageChange'))
   assert.ok(folderBoard.includes('DETECTION_LIFECYCLE_PHASES'))
+  assert.ok(folderBoard.includes('historyLedger'))
   assert.ok(homePage.includes("path: '/inspection/history', query: { reviewStage: 'DONE' }"))
+  assert.match(routerSource, /path:\s*'inspection\/history'[\s\S]*?FolderTaskBoard\.vue[\s\S]*?uploadScope:\s*'team',\s*historyLedger:\s*true/)
 })

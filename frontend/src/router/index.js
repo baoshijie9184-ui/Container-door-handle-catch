@@ -96,8 +96,8 @@ const routes = [
       {
         path: 'inspection/history',
         name: 'inspectionHistory',
-        component: () => import('../views/ImageDetection.vue'),
-        meta: { title: '检测记录', requiresAuth: true, detectionTab: 'history' }
+        component: () => import('../views/FolderTaskBoard.vue'),
+        meta: { title: '检测记录', requiresAuth: true, uploadScope: 'team', historyLedger: true }
       },
       {
         path: 'quality/queue',
@@ -342,6 +342,11 @@ router.beforeEach(async (to, from, next) => {
   const history = to.meta.detectionTab && legacyTraceHistory(tab, to.query)
   if (history) {
     next({ ...history, replace: true })
+    return
+  }
+  if (to.path === '/detection' && tab === 'history') {
+    const { tab: _ignored, ...query } = to.query
+    next({ path: '/inspection/history', query, hash: to.hash, replace: true })
     return
   }
   if (to.name === 'legacyQualityQueue' || (to.path === '/detection' && tab === 'quality')) {
