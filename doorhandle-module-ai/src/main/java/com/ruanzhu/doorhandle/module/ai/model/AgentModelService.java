@@ -91,6 +91,14 @@ public class AgentModelService implements AutoCloseable {
         runtime.setFallbackModels(snapshot.document().fallbackModels());
         runtime.setAdditionalFallbackModels(List.of());
         runtime.setFallbackEnabled(snapshot.document().fallbackEnabled() && !snapshot.document().fallbackModels().isEmpty());
+        var thinkingByModel = new java.util.LinkedHashMap<String, ModelThinkingPolicy>();
+        for (var opt : snapshot.document().models()) {
+            if (opt.thinking() != null) {
+                var norm = opt.thinking().normalized();
+                if (norm != null) thinkingByModel.put(opt.id(), norm);
+            }
+        }
+        runtime.setModelThinking(thinkingByModel);
         var client=new AgentModelService(runtime,settings,providerSlots);
         client.budget=budget;
         if(circuitRedis==null)throw new RedisModelCircuit.Unavailable();
@@ -224,21 +232,24 @@ public class AgentModelService implements AutoCloseable {
         }
         String baseUrl = effectiveBaseUrl(entry.provider(), base);
         var execution = execution();
-        var options = GenerateOptions.builder().maxTokens(connections.getMaxOutputTokens())
-                .executionConfig(execution).build();
-        if (entry.provider().equals("openai")) {
+        ModelThinkingPolicy thinking = thinkingPolicy(id);
+        String format = resolveUpstreamFormat(entry.provider(), config, base);
+        if ("OPENAI_RESPONSES".equals(format)) {
             Map<String, String> headers = connections.getActorAuthorization() == null
                     || connections.getActorAuthorization().isBlank() ? Map.of()
                     : Map.of("x-openai-actor-authorization", connections.getActorAuthorization());
-            return OpenAIResponsesIoBridge.create(config.getApiKey(),baseUrl,entry.model(),proxy(),headers,
-                    GenerateOptions.builder()
-                            .maxTokens(connections.getMaxOutputTokens()).executionConfig(execution)
-                            .additionalBodyParam("store", connections.isStore()).build());
+            var optBuilder = GenerateOptions.builder()
+                    .maxTokens(connections.getMaxOutputTokens()).executionConfig(execution)
+                    .additionalBodyParam("store", connections.isStore());
+            if (thinking != null) thinking.applyToOpenAiResponsesOptions(optBuilder);
+            return OpenAIResponsesIoBridge.create(config.getApiKey(), baseUrl, entry.model(), proxy(), headers, optBuilder.build());
         }
-        if (entry.provider().equals("gemini")) {
+        if ("GEMINI_NATIVE".equals(format)) {
+            var options = GenerateOptions.builder().maxTokens(connections.getMaxOutputTokens())
+                    .executionConfig(execution).build();
             var builder = GeminiChatModel.builder().apiKey(config.getApiKey()).vertexAI(false)
                     .modelName(entry.model()).baseUrl(baseUrl).streamEnabled(true).defaultOptions(options)
-                    .formatter(new GeminiHistoryFormatter(entry.model()))
+                    .formatter(new GeminiHistoryFormatter(entry.model(), thinking))
                     .httpOptions(HttpOptions.builder().apiVersion("v1beta")
                             .timeout(Math.toIntExact(connections.getTimeout().toMillis()))
                             .retryOptions(HttpRetryOptions.builder().attempts(1)).build());
@@ -247,30 +258,81 @@ public class AgentModelService implements AutoCloseable {
             ownedResources.add(client::close);
             return client;
         }
-        if (entry.provider().equals("dashscope") && base.getPath().contains("compatible-mode")) {
-            // Qwen 混合思考模型在非思考模式下兼容强制工具选择及非流式摘要调用。
-            if (entry.model().startsWith("qwen3.")) options = GenerateOptions.builder()
-                    .maxTokens(connections.getMaxOutputTokens()).executionConfig(execution)
-                    .additionalBodyParam("enable_thinking", false).build();
-            return OpenAIChatModel.builder().apiKey(config.getApiKey()).baseUrl(baseUrl)
-                    .modelName(entry.model()).stream(true).proxy(proxy()).generateOptions(options).build();
+        if ("OPENAI_CHAT_COMPLETIONS".equals(format) || "DASHSCOPE_COMPATIBLE".equals(format)) {
+            var optBuilder = GenerateOptions.builder()
+                    .maxTokens(connections.getMaxOutputTokens()).executionConfig(execution);
+            if (thinking != null && !thinking.isAuto()) {
+                thinking.applyToOpenAiChatOptions(optBuilder, entry.provider(), entry.model());
+            } else if ("DASHSCOPE_COMPATIBLE".equals(format) && entry.model().startsWith("qwen3.")) {
+                // Qwen 混合思考模型在非思考模式下兼容强制工具选择及非流式摘要调用。
+                optBuilder.additionalBodyParam("enable_thinking", false);
+            }
+            if ("X_API_KEY".equalsIgnoreCase(config.getAuthField())) {
+                optBuilder.additionalHeader("x-api-key", config.getApiKey());
+            }
+            var chatBuilder = OpenAIChatModel.builder().apiKey(config.getApiKey())
+                    .modelName(entry.model()).stream(true).proxy(proxy()).generateOptions(optBuilder.build());
+            if (Boolean.TRUE.equals(config.getFullUrl())) {
+                URI full = URI.create(baseUrl);
+                String origin = full.getScheme() + "://" + full.getHost() + (full.getPort() > 0 ? ":" + full.getPort() : "");
+                String path = full.getRawPath();
+                chatBuilder.baseUrl(origin);
+                if (path != null && !path.isBlank()) chatBuilder.endpointPath(path);
+            } else {
+                chatBuilder.baseUrl(baseUrl);
+            }
+            return chatBuilder.build();
         }
+        var options = GenerateOptions.builder().maxTokens(connections.getMaxOutputTokens())
+                .executionConfig(execution).build();
+        boolean enableThinking = thinking != null && thinking.resolveDeepSeekThinking(false);
         var context = ModelCreationContext.builder().apiKey(config.getApiKey())
-                .baseUrl(baseUrl).stream(true).enableThinking(false)
+                .baseUrl(baseUrl).stream(true).enableThinking(enableThinking)
                 .cachePolicy(CachePolicy.DISABLED).component(GenerateOptions.class, options);
         if (proxy() != null) context.component(ProxyConfig.class, proxy());
         return ModelRegistry.resolve(id, context.build());
     }
 
+    private ModelThinkingPolicy thinkingPolicy(String modelId) {
+        var map = connections.getModelThinking();
+        if (map == null || map.isEmpty()) return null;
+        return map.get(modelId);
+    }
+
+    static String resolveUpstreamFormat(String provider, AgentModelProperties.Connection config, URI base) {
+        String configured = config.getUpstreamFormat();
+        if (configured != null && !configured.isBlank()) {
+            return configured.trim().toUpperCase(java.util.Locale.ROOT);
+        }
+        if ("openai".equals(provider)) return "OPENAI_RESPONSES";
+        if ("gemini".equals(provider)) return "GEMINI_NATIVE";
+        if ("dashscope".equals(provider)) {
+            return base != null && base.getPath() != null && base.getPath().contains("compatible-mode")
+                    ? "DASHSCOPE_COMPATIBLE" : "DASHSCOPE_NATIVE";
+        }
+        if ("deepseek".equals(provider)) return "DEEPSEEK_NATIVE";
+        return "OPENAI_CHAT_COMPLETIONS";
+    }
+
+    private static final Map<String, String> DEFAULT_GATEWAY_HOSTS = Map.of(
+            "dashscope", "dashscope.aliyuncs.com",
+            "deepseek", "api.deepseek.com",
+            "openai", "api.openai.com",
+            "gemini", "generativelanguage.googleapis.com"
+    );
+
     private boolean gatewayEnabled() { return connections.getGatewayBaseUrl() != null && !connections.getGatewayBaseUrl().isBlank(); }
     String effectiveBaseUrl(String provider, URI original) {
         if (!gatewayEnabled()) return original.toString();
+        String expectedHost = DEFAULT_GATEWAY_HOSTS.get(provider);
+        if (expectedHost == null || original.getHost() == null || !expectedHost.equalsIgnoreCase(original.getHost())) {
+            return original.toString();
+        }
         URI gateway = URI.create(connections.getGatewayBaseUrl());
         if (!("http".equals(gateway.getScheme()) || "https".equals(gateway.getScheme())) || gateway.getHost() == null
                 || gateway.getUserInfo() != null || gateway.getQuery() != null || gateway.getFragment() != null
                 || !(gateway.getPath().isEmpty() || gateway.getPath().equals("/")))
             throw new IllegalArgumentException("AI 网关地址格式不正确");
-        if (!AgentModelProperties.PROVIDERS.contains(provider)) throw new IllegalArgumentException("未知模型供应商");
         return gateway.toString().replaceAll("/$", "") + "/llm/" + provider + original.getRawPath();
     }
     private AgentModelProperties.Connection connection(String provider) {
@@ -279,10 +341,14 @@ public class AgentModelService implements AutoCloseable {
             case "deepseek" -> connections.getDeepseek();
             case "openai" -> connections.getOpenai();
             case "gemini" -> connections.getGemini();
-            default -> throw new IllegalArgumentException("未知模型供应商");
+            default -> {
+                var custom = connections.getCustomProviders() == null ? null : connections.getCustomProviders().get(provider);
+                if (custom == null) throw new IllegalArgumentException("未知模型供应商");
+                yield custom;
+            }
         };
     }
-    private static boolean hasKey(AgentModelProperties.Connection c) { return c.getApiKey() != null && !c.getApiKey().isBlank(); }
+    private static boolean hasKey(AgentModelProperties.Connection c) { return c != null && c.getApiKey() != null && !c.getApiKey().isBlank(); }
     @Override public synchronized void close() {
         if (closed) return;
         closed=true;
@@ -294,12 +360,34 @@ public class AgentModelService implements AutoCloseable {
         if(configurations!=null){var active=configurations.active();var enabled=configurations.enabledIds(active.version());return versionClient(active.version()).entries().stream().map(info->new ModelInfo(info.id(),info.provider(),info.model(),info.protocol(),info.configured()&&enabled.contains(info.id()),info.id().equals(active.defaultModel()),info.healthState(),info.lastFailure(),info.retryAfterSeconds())).toList();}
         var result = new ArrayList<ModelInfo>();
         register(result, "dashscope", "dashscope:", connections.getDashscope(),
-                connections.getDashscope().getBaseUrl().contains("compatible-mode") ? "CHAT_COMPLETIONS" : "DASHSCOPE");
-        register(result, "deepseek", "deepseek:", connections.getDeepseek(), "CHAT_COMPLETIONS");
-        register(result, "openai", "openai-official:", connections.getOpenai(), "RESPONSES");
+                protocolFor("dashscope", connections.getDashscope()));
+        register(result, "deepseek", "deepseek:", connections.getDeepseek(),
+                protocolFor("deepseek", connections.getDeepseek()));
+        register(result, "openai", "openai-official:", connections.getOpenai(),
+                protocolFor("openai", connections.getOpenai()));
         if (hasKey(connections.getGemini()))
-            register(result, "gemini", "gemini:", connections.getGemini(), "GENERATE_CONTENT");
+            register(result, "gemini", "gemini:", connections.getGemini(),
+                    protocolFor("gemini", connections.getGemini()));
+        if (connections.getCustomProviders() != null) {
+            for (var item : connections.getCustomProviders().entrySet()) {
+                String providerKey = item.getKey();
+                var conn = item.getValue();
+                if (conn == null || conn.getModel() == null || conn.getModel().isBlank()) continue;
+                register(result, providerKey, providerKey + ":", conn, protocolFor(providerKey, conn));
+            }
+        }
         return List.copyOf(result);
+    }
+    private static String protocolFor(String provider, AgentModelProperties.Connection c) {
+        URI base = null;
+        try { if (c != null && c.getBaseUrl() != null && !c.getBaseUrl().isBlank()) base = URI.create(c.getBaseUrl()); }
+        catch (Exception ignored) { }
+        return switch (resolveUpstreamFormat(provider, c == null ? new AgentModelProperties.Connection() : c, base)) {
+            case "OPENAI_RESPONSES" -> "RESPONSES";
+            case "GEMINI_NATIVE" -> "GENERATE_CONTENT";
+            case "DASHSCOPE_NATIVE" -> "DASHSCOPE";
+            default -> "CHAT_COMPLETIONS";
+        };
     }
     private void register(List<ModelInfo> result, String provider, String prefix,
                           AgentModelProperties.Connection c, String protocol) {

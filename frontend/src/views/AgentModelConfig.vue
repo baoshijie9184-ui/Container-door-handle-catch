@@ -20,7 +20,19 @@
           <span class="cc-tag">V{{ activeRevision }}</span>
         </div>
 
-        <div class="cc-hub-section-label">API Key（接口密钥）供应商</div>
+        <div class="cc-hub-section-head">
+          <div class="cc-hub-section-label">API Key（接口密钥）供应商</div>
+          <button
+            type="button"
+            class="cc-rail-add-btn"
+            :disabled="busy"
+            title="添加新供应商（CC-Switch 预设或自定义）"
+            @click="openAddProviderDialog"
+          >
+            <AppIcon name="Plus" :size="13" />
+            <span>添加</span>
+          </button>
+        </div>
         <nav class="cc-hub-nav" aria-label="供应商列表">
           <button
             type="button"
@@ -69,7 +81,7 @@
           >
             <AppIcon name="Key" :size="16" />
             <span>API Key（接口密钥）</span>
-            <span class="cc-hub-nav-meta">{{ configuredCredentialCount }}/4</span>
+            <span class="cc-hub-nav-meta">{{ configuredCredentialCount }}/{{ allProviderItems.length }}</span>
           </button>
           <button
             type="button"
@@ -214,15 +226,52 @@
 
           <!-- VIEW 1: Provider Models & Inline Provider API-Key -->
           <template v-if="isProviderView">
-            <!-- Single Provider API-Key Card -->
-            <section v-if="currentProviderKey !== 'all'" class="cc-settings-group" aria-label="供应商 API Key（接口密钥）">
+            <!-- Single Provider Profile & API-Key Card -->
+            <section v-if="currentProviderKey !== 'all'" class="cc-settings-group" aria-label="供应商配置与 API Key">
               <h3 class="cc-settings-group-title">
-                <span>{{ currentProviderMeta.label }} · API Key（接口密钥）连接凭证</span>
-                <span class="cc-tag" :class="active.credentials[currentProviderKey] ? 'teal' : ''">
-                  {{ active.credentials[currentProviderKey] ? '已配置' : '未配置或已撤销' }}
+                <span>{{ currentProviderMeta.label }} · 供应商连接与凭证</span>
+                <span class="cc-tag" :class="hasProviderCredential(currentProviderKey) ? 'teal' : ''">
+                  {{ hasProviderCredential(currentProviderKey) ? '已配置' : '未配置或已撤销' }}
                 </span>
+                <span v-if="currentProviderProfile?.upstreamFormat" class="cc-tag">
+                  {{ currentProviderProfile.upstreamFormat }}
+                </span>
+                <div class="cc-title-actions">
+                  <button
+                    type="button"
+                    class="cc-btn cc-btn-primary"
+                    :disabled="busy"
+                    @click="openEditProviderDialog(currentProviderKey)"
+                  >
+                    <AppIcon name="Setting" :size="14" />
+                    <span>配置供应商与模型</span>
+                  </button>
+                  <button
+                    v-if="!isBuiltInProvider(currentProviderKey)"
+                    type="button"
+                    class="cc-btn cc-btn-danger-ghost"
+                    :disabled="busy"
+                    @click="removeCustomProvider(currentProviderKey)"
+                  >
+                    <AppIcon name="Delete" :size="14" />
+                    <span>移除供应商</span>
+                  </button>
+                </div>
               </h3>
               <div class="cc-settings-card">
+                <div v-if="currentProviderProfile?.endpointUrl || currentProviderProfile?.notes" class="cc-settings-row">
+                  <div class="cc-settings-row-copy">
+                    <strong>{{ currentProviderProfile.endpointUrl || '使用默认上游地址' }}</strong>
+                    <small>{{ currentProviderProfile.notes || '点击右上角「配置供应商与模型」可修改请求地址、协议、一键拉取模型与思考参数。' }}</small>
+                  </div>
+                  <a
+                    v-if="currentProviderProfile.websiteUrl"
+                    :href="currentProviderProfile.websiteUrl"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="cc-btn"
+                  >官网 ↗</a>
+                </div>
                 <div class="cc-settings-row">
                   <div class="cc-settings-row-copy">
                     <strong>替换 API Key（接口密钥）</strong>
@@ -278,22 +327,40 @@
                   </button>
                 </div>
               </div>
-              <span class="cc-muted">新任务使用发布后版本，正在执行的任务保留原版本</span>
+              <button
+                v-if="currentProviderKey === 'all'"
+                type="button"
+                class="cc-btn"
+                :disabled="busy"
+                @click="openAddProviderDialog"
+              >
+                <AppIcon name="Plus" :size="14" />
+                <span>添加供应商（CC-Switch 预设）</span>
+              </button>
+              <span v-else class="cc-muted">新任务使用发布后版本，正在执行的任务保留原版本</span>
             </div>
 
             <!-- Inline Add Model Bar (edit mode) -->
             <div v-if="editor" class="cc-add-model-bar">
               <el-select v-model="newProvider" aria-label="接入类型" :disabled="busy" class="cc-add-provider-select">
-                <el-option v-for="(label, id) in providers" :key="id" :value="id" :label="label" />
+                <el-option v-for="item in allProviderItems" :key="item.key" :value="item.key" :label="item.label" />
               </el-select>
               <el-input
                 v-model="newModel"
-                placeholder="输入供应商模型名（例如 qwen3.5-plus、deepseek-chat）"
+                placeholder="输入供应商模型名（例如 gemini-4-neon、qwen3.5-plus、kimi-k2）"
                 aria-label="新模型名称"
                 :disabled="busy"
                 maxlength="128"
                 @keydown.enter.prevent="addModel"
               />
+              <el-select v-model="newThinkingMode" aria-label="思考程度" :disabled="busy" class="cc-add-thinking-select">
+                <el-option
+                  v-for="opt in quickThinkingOptions"
+                  :key="opt.value"
+                  :value="opt.value"
+                  :label="`思考：${opt.label}`"
+                />
+              </el-select>
               <button type="button" class="cc-btn cc-btn-primary" :disabled="busy || !newModel.trim()" @click="addModel">
                 <AppIcon name="Plus" :size="15" />
                 <span>添加模型</span>
@@ -317,13 +384,16 @@
                     class="cc-provider-badge lg"
                     :style="badgeStyle(model.id)"
                     aria-hidden="true"
-                  >{{ providerMeta(model.id).code }}</span>
+                  >{{ resolveProviderMeta(model.id).code }}</span>
                   <div class="cc-provider-card-copy">
                     <div class="cc-provider-card-title">
-                      <span>{{ stripProviderPrefix(model.id) }}</span>
+                      <span>{{ model.displayName || stripProviderPrefix(model.id) }}</span>
                       <span v-if="currentDoc.defaultModel === model.id" class="cc-tag orange">默认模型</span>
                       <span v-if="currentDoc.memoryModel === model.id" class="cc-tag teal">记忆提炼</span>
                       <span v-if="fallbackPosition(model.id) >= 0" class="cc-tag blue">备用 #{{ fallbackPosition(model.id) + 1 }}</span>
+                      <span v-if="formatThinkingBadge(model.thinking)" class="cc-tag cc-tag-thinking">
+                        {{ formatThinkingBadge(model.thinking) }}
+                      </span>
                       <span v-if="liveModelMeta(model.id)?.sharedFreeTier" class="cc-tag">共享免费</span>
                       <span
                         v-if="liveCircuitBadge(model.id)"
@@ -345,6 +415,21 @@
 
                 <div class="cc-provider-card-actions">
                   <template v-if="editor">
+                    <el-select
+                      :model-value="modelThinkingMode(model)"
+                      size="small"
+                      class="cc-card-thinking-select"
+                      :disabled="busy"
+                      :aria-label="`${model.id} 思考程度`"
+                      @change="val => onCardThinkingChange(model, val)"
+                    >
+                      <el-option
+                        v-for="opt in THINKING_MODE_OPTIONS"
+                        :key="opt.value"
+                        :value="opt.value"
+                        :label="opt.label"
+                      />
+                    </el-select>
                     <button
                       v-if="model.enabled && currentDoc.defaultModel !== model.id"
                       type="button"
@@ -380,7 +465,14 @@
                     <span class="cc-tag" :class="model.enabled ? 'teal' : ''">
                       {{ model.enabled ? '已启用' : '已停用' }}
                     </span>
-                    <button type="button" class="cc-icon-btn" title="进入草稿编辑" aria-label="进入草稿编辑" :disabled="busy" @click="editActive">
+                    <button
+                      type="button"
+                      class="cc-icon-btn"
+                      title="配置供应商与思考参数"
+                      aria-label="配置供应商与思考参数"
+                      :disabled="busy"
+                      @click="openEditProviderDialog(providerKeyFromModelId(model.id))"
+                    >
                       <AppIcon name="Edit" :size="15" />
                     </button>
                   </template>
@@ -396,46 +488,52 @@
           <!-- VIEW 2: API Key Credentials Center -->
           <template v-else-if="activeView === 'credentials'">
             <section class="cc-settings-group" aria-labelledby="config-credentials-heading">
-              <h3 id="config-credentials-heading" class="cc-settings-group-title">供应商 API Key（接口密钥）凭证</h3>
+              <h3 id="config-credentials-heading" class="cc-settings-group-title">
+                <span>供应商 API Key（接口密钥）凭证</span>
+                <button type="button" class="cc-btn cc-btn-primary" :disabled="busy" @click="openAddProviderDialog">
+                  <AppIcon name="Plus" :size="14" />
+                  <span>添加供应商</span>
+                </button>
+              </h3>
               <p class="cc-muted">仅写入替换值。留空保留现有凭证，服务器不回传明文密钥，浏览器也不缓存任何凭证。</p>
               <div class="cc-settings-card">
-                <div v-for="(label, id) in providers" :key="id" class="cc-settings-row">
+                <div v-for="item in allProviderItems" :key="item.key" class="cc-settings-row">
                   <div class="cc-settings-row-copy cc-cred-copy">
                     <span
                       class="cc-provider-badge"
-                      :style="{ color: providerMeta(id).color, background: providerMeta(id).bg, borderColor: providerMeta(id).border }"
-                    >{{ providerMeta(id).code }}</span>
+                      :style="{ color: item.color, background: item.bg, borderColor: item.border }"
+                    >{{ item.code }}</span>
                     <div>
                       <strong>
-                        {{ label }}
-                        <span class="cc-tag" :class="active.credentials[id] ? 'teal' : ''">
-                          {{ active.credentials[id] ? '已配置' : '未配置或已撤销' }}
+                        {{ item.label }}
+                        <span class="cc-tag" :class="hasProviderCredential(item.key) ? 'teal' : ''">
+                          {{ hasProviderCredential(item.key) ? '已配置' : '未配置或已撤销' }}
                         </span>
                       </strong>
-                      <small>{{ providerMeta(id).protocolHint }}</small>
+                      <small>{{ item.endpointUrl || item.protocolHint }}</small>
                     </div>
                   </div>
                   <div class="cc-settings-row-control cc-key-controls">
                     <el-input
                       v-if="editor"
-                      v-model="keys[id]"
+                      v-model="keys[item.key]"
                       type="password"
                       show-password
                       autocomplete="new-password"
                       :disabled="busy"
-                      :aria-label="`${label} 新 API Key（接口密钥）`"
+                      :aria-label="`${item.label} 新 API Key（接口密钥）`"
                       placeholder="留空保留现有凭证"
                       class="cc-key-input"
                     />
-                    <button v-else type="button" class="cc-btn" :disabled="busy" @click="editActive">
-                      <AppIcon name="Edit" :size="14" />
-                      <span>编辑替换</span>
+                    <button v-else type="button" class="cc-btn" :disabled="busy" @click="openEditProviderDialog(item.key)">
+                      <AppIcon name="Setting" :size="14" />
+                      <span>配置与替换</span>
                     </button>
                     <button
                       type="button"
                       class="cc-btn cc-btn-danger-ghost"
-                      :disabled="busy || !active.credentials[id]"
-                      @click="revoke(id)"
+                      :disabled="busy || !active.credentials[item.key]"
+                      @click="revoke(item.key)"
                     >
                       <AppIcon name="Delete" :size="14" />
                       <span>撤销现有密钥</span>
@@ -642,6 +740,17 @@
       empty-description="请核对当前账号授权及服务状态，读取成功后再操作供应商与模型配置。"
       @retry="refresh"
     />
+
+    <ProviderEditorDialog
+      v-model="providerDialogOpen"
+      :provider-key="providerDialogKey"
+      :existing-profile="dialogExistingProfile"
+      :existing-models="dialogExistingModels"
+      :has-credential="providerDialogKey ? hasProviderCredential(providerDialogKey) : false"
+      :existing-provider-keys="allProviderKeys"
+      :request-client="request"
+      @save="onProviderDialogSave"
+    />
   </section>
 </template>
 
@@ -653,18 +762,25 @@ import { captureAccountRequest } from '@/api/request'
 import { readModelConfiguration } from '@/utils/modelConfigResponse'
 import {
   providerMeta,
+  providerKeyFromModelId,
   protocolLabel,
   stripProviderPrefix,
   summarizeProviders,
   filterModelsByProviderAndQuery,
   fallbackIndexOf
 } from '@/utils/ccSwitchProviders'
+import {
+  THINKING_MODE_OPTIONS,
+  formatThinkingBadge,
+  normalizeThinkingPolicy
+} from '@/utils/providerPresets'
 import { agentModelCircuit } from '@/utils/agentCatalogPresentation'
 import AppIcon from '@/components/AppIcon.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import CollectionEmptyState from '@/components/CollectionEmptyState.vue'
 import ModelConfigDiff from '@/components/chat/ModelConfigDiff.vue'
 import ModelConfigValue from '@/components/chat/ModelConfigValue.vue'
+import ProviderEditorDialog from '@/components/chat/ProviderEditorDialog.vue'
 import ResourceChangeHistory from '@/components/ResourceChangeHistory.vue'
 import { useResourceChanges } from '@/composables/useResourceChanges'
 import { useUserStore } from '@/stores/user'
@@ -673,21 +789,29 @@ import '@/assets/cc-switch-hub.css'
 const request = captureAccountRequest()
 const user = useUserStore()
 
+const BUILTIN_PROVIDERS = ['dashscope', 'deepseek', 'openai', 'gemini']
 const providers = {
   dashscope: '阿里云百炼（DashScope）',
   deepseek: 'DeepSeek（深度求索直连）',
   openai: 'OpenAI（灵算响应接口）',
   gemini: 'Google Gemini（谷歌双子座）'
 }
+const quickThinkingOptions = THINKING_MODE_OPTIONS.filter(opt => opt.value !== 'CUSTOM')
+
+function isBuiltInProvider(key) {
+  return BUILTIN_PROVIDERS.includes(key)
+}
+function resolveProviderMeta(keyOrId) {
+  return providerMeta(keyOrId, currentDoc.value?.providers || [])
+}
 function modelProviderLabel(id) {
-  const prefix = typeof id === 'string' ? id.split(':', 1)[0] : ''
-  return prefix === 'openai-official' ? providers.openai : providers[prefix] || '接入类型未识别'
+  return resolveProviderMeta(id).label || '接入类型未识别'
 }
 function shortModelName(id) {
   return stripProviderPrefix(id || '') || '未选择'
 }
 function badgeStyle(id) {
-  const meta = providerMeta(id)
+  const meta = resolveProviderMeta(id)
   return { color: meta.color, background: meta.bg, borderColor: meta.border }
 }
 
@@ -710,8 +834,13 @@ const error = ref('')
 const notice = ref('')
 const newProvider = ref('dashscope')
 const newModel = ref('')
+const newThinkingMode = ref('AUTO')
 const fallbackToAdd = ref('')
 const editorBaseline = ref('')
+
+// CC-Switch Provider Editor Dialog state
+const providerDialogOpen = ref(false)
+const providerDialogKey = ref('')
 
 // CC Switch navigation state
 const activeView = ref('provider:all')
@@ -720,7 +849,7 @@ const statusFilter = ref('all')
 
 const active = computed(() => versions.value.find(v => v.revision === activeRevision.value))
 const selected = computed(() => versions.value.find(v => v.revision === selectedRevision.value))
-const currentDoc = computed(() => editor.value || selected.value?.document || active.value?.document || { models: [], fallbackModels: [] })
+const currentDoc = computed(() => editor.value || selected.value?.document || active.value?.document || { models: [], fallbackModels: [], providers: [] })
 const activeModelList = computed(() => currentDoc.value.models || [])
 const enabled = computed(() => editor.value?.models.filter(m => m.enabled) || [])
 
@@ -734,26 +863,52 @@ function liveCircuitBadge(id) {
   return agentModelCircuit(item)
 }
 
+function hasProviderCredential(key) {
+  return Boolean(keys.value?.[key] || active.value?.credentials?.[key])
+}
+
 const providerSummaries = computed(() => {
   const merged = activeModelList.value.map(m => ({
     ...m,
     healthState: liveModelMeta(m.id)?.healthState
   }))
+  const mergedCredentials = { ...(active.value?.credentials || {}) }
+  for (const [k, v] of Object.entries(keys.value || {})) {
+    if (v) mergedCredentials[k] = true
+  }
   return summarizeProviders({
     models: merged,
-    credentials: active.value?.credentials || {},
+    credentials: mergedCredentials,
     fallbackModels: currentDoc.value.fallbackModels || [],
-    defaultModel: currentDoc.value.defaultModel || ''
+    defaultModel: currentDoc.value.defaultModel || '',
+    providers: currentDoc.value.providers || []
   })
 })
 
+const allProviderItems = computed(() => providerSummaries.value)
+const allProviderKeys = computed(() => allProviderItems.value.map(item => item.key))
+
 const configuredCredentialCount = computed(() =>
-  Object.keys(providers).filter(id => active.value?.credentials?.[id]).length
+  allProviderItems.value.filter(item => hasProviderCredential(item.key)).length
 )
 
 const isProviderView = computed(() => activeView.value.startsWith('provider:'))
 const currentProviderKey = computed(() => (isProviderView.value ? activeView.value.slice('provider:'.length) : 'all'))
-const currentProviderMeta = computed(() => (currentProviderKey.value !== 'all' ? providerMeta(currentProviderKey.value) : null))
+const currentProviderMeta = computed(() => (currentProviderKey.value !== 'all' ? resolveProviderMeta(currentProviderKey.value) : null))
+const currentProviderProfile = computed(() =>
+  (currentDoc.value.providers || []).find(p => p.key === currentProviderKey.value) || null
+)
+
+const dialogExistingProfile = computed(() =>
+  providerDialogKey.value
+    ? (currentDoc.value.providers || []).find(p => p.key === providerDialogKey.value) || null
+    : null
+)
+const dialogExistingModels = computed(() =>
+  providerDialogKey.value
+    ? activeModelList.value.filter(m => providerKeyFromModelId(m.id) === providerDialogKey.value)
+    : []
+)
 
 const sectionMeta = computed(() => {
   if (currentProviderMeta.value) return { title: currentProviderMeta.value.label, icon: 'Cpu' }
@@ -764,20 +919,121 @@ const sectionMeta = computed(() => {
 })
 
 const scopedProviderModels = computed(() =>
-  filterModelsByProviderAndQuery(activeModelList.value, { provider: currentProviderKey.value })
+  filterModelsByProviderAndQuery(activeModelList.value, {
+    provider: currentProviderKey.value,
+    providers: currentDoc.value.providers || []
+  })
 )
 
 const filteredModels = computed(() =>
   filterModelsByProviderAndQuery(activeModelList.value, {
     provider: currentProviderKey.value,
     query: modelQuery.value,
-    mode: statusFilter.value
+    mode: statusFilter.value,
+    providers: currentDoc.value.providers || []
   })
 )
 
 function selectProviderTab(key) {
   activeView.value = 'provider:' + key
-  if (providers[key]) newProvider.value = key
+  if (allProviderKeys.value.includes(key)) newProvider.value = key
+}
+
+function modelThinkingMode(model) {
+  return normalizeThinkingPolicy(model?.thinking)?.mode || 'AUTO'
+}
+
+function onCardThinkingChange(model, mode) {
+  if (!editor.value) return
+  if (mode === 'CUSTOM') {
+    openEditProviderDialog(providerKeyFromModelId(model.id))
+    return
+  }
+  const providerKey = providerKeyFromModelId(model.id)
+  if (mode === 'AUTO') {
+    delete model.thinking
+    return
+  }
+  const profile = (editor.value.providers || []).find(p => p.key === providerKey)
+  const isGemini = providerKey === 'gemini' || profile?.upstreamFormat === 'GEMINI_NATIVE'
+  model.thinking = normalizeThinkingPolicy({
+    mode,
+    includeThoughts: isGemini ? mode !== 'OFF' : undefined
+  })
+}
+
+function openAddProviderDialog() {
+  if (busy.value) return
+  providerDialogKey.value = ''
+  providerDialogOpen.value = true
+}
+
+function openEditProviderDialog(key) {
+  if (busy.value || !key) return
+  providerDialogKey.value = key
+  providerDialogOpen.value = true
+}
+
+function onProviderDialogSave({ providerKey, profile, apiKey, models }) {
+  if (!editor.value) {
+    loadActiveEditor()
+  }
+  if (!editor.value) return
+  if (!Array.isArray(editor.value.providers)) editor.value.providers = []
+  const pIdx = editor.value.providers.findIndex(item => item.key === providerKey)
+  if (pIdx >= 0) editor.value.providers.splice(pIdx, 1, profile)
+  else editor.value.providers.push(profile)
+
+  if (apiKey) {
+    keys.value[providerKey] = apiKey
+  } else if (!(providerKey in keys.value)) {
+    keys.value[providerKey] = ''
+  }
+
+  // Replace this provider's models while preserving order of all other providers
+  const otherModels = editor.value.models.filter(m => providerKeyFromModelId(m.id) !== providerKey)
+  editor.value.models = [...otherModels, ...models]
+  const validEnabledIds = new Set(editor.value.models.filter(m => m.enabled).map(m => m.id))
+  editor.value.fallbackModels = editor.value.fallbackModels.filter(id => validEnabledIds.has(id))
+  if (!validEnabledIds.has(editor.value.defaultModel) && editor.value.models.some(m => m.enabled)) {
+    editor.value.defaultModel = editor.value.models.find(m => m.enabled).id
+  }
+
+  activeView.value = 'provider:' + providerKey
+  newProvider.value = providerKey
+  notice.value = `已将「${profile.name}」的供应商与模型思考配置写入草稿，请点击右上角「保存为新草稿」并校验发布`
+  error.value = ''
+}
+
+async function removeCustomProvider(providerKey) {
+  if (busy.value || isBuiltInProvider(providerKey)) return
+  try {
+    await ElMessageBox.confirm(
+      `确认从草稿中移除自定义供应商「${resolveProviderMeta(providerKey).label}」及其全部模型？`,
+      '移除自定义供应商',
+      { type: 'warning', confirmButtonText: '确认移除', cancelButtonText: '取消' }
+    )
+  } catch {
+    return
+  }
+  if (!editor.value) loadActiveEditor()
+  if (!editor.value) return
+  const remaining = editor.value.models.filter(m => providerKeyFromModelId(m.id) !== providerKey)
+  if (!remaining.length) {
+    error.value = '不能移除最后一个可用模型，请先保留其他供应商模型'
+    return
+  }
+  editor.value.models = remaining
+  editor.value.providers = (editor.value.providers || []).filter(p => p.key !== providerKey)
+  delete keys.value[providerKey]
+  const remainingIds = new Set(remaining.map(m => m.id))
+  editor.value.fallbackModels = editor.value.fallbackModels.filter(id => remainingIds.has(id))
+  if (!remainingIds.has(editor.value.defaultModel)) {
+    const firstEnabled = remaining.find(m => m.enabled) || remaining[0]
+    editor.value.defaultModel = firstEnabled.id
+  }
+  activeView.value = 'provider:all'
+  notice.value = '已从草稿移除该供应商，请保存新草稿并校验发布'
 }
 
 function fallbackPosition(modelId) {
@@ -905,8 +1161,9 @@ function loadActiveEditor() {
   editor.value = JSON.parse(JSON.stringify(active.value.document))
   editorBaseline.value = JSON.stringify(editor.value)
   newModel.value = ''
+  newThinkingMode.value = 'AUTO'
   fallbackToAdd.value = ''
-  if (currentProviderKey.value !== 'all' && providers[currentProviderKey.value]) {
+  if (currentProviderKey.value !== 'all' && allProviderKeys.value.includes(currentProviderKey.value)) {
     newProvider.value = currentProviderKey.value
   }
   clearKeys()
@@ -962,8 +1219,18 @@ function addModel() {
     error.value = '此模型已登记'
     return
   }
-  editor.value.models.push({ id, enabled: true })
+  const entry = { id, enabled: true }
+  if (newThinkingMode.value && newThinkingMode.value !== 'AUTO') {
+    const profile = (editor.value.providers || []).find(p => p.key === newProvider.value)
+    const isGemini = newProvider.value === 'gemini' || profile?.upstreamFormat === 'GEMINI_NATIVE'
+    entry.thinking = normalizeThinkingPolicy({
+      mode: newThinkingMode.value,
+      includeThoughts: isGemini ? newThinkingMode.value !== 'OFF' : undefined
+    })
+  }
+  editor.value.models.push(entry)
   newModel.value = ''
+  newThinkingMode.value = 'AUTO'
   error.value = ''
 }
 
@@ -1073,7 +1340,7 @@ async function revoke(provider) {
   if (busy.value) return
   try {
     await ElMessageBox.confirm(
-      `撤销${providers[provider]}当前 Key？引用此凭证的历史任务也将无法继续调用，请先核对影响。`,
+      `撤销${resolveProviderMeta(provider).label}当前 Key？引用此凭证的历史任务也将无法继续调用，请先核对影响。`,
       '撤销连接凭证',
       { type: 'warning', confirmButtonText: '撤销现有 Key', cancelButtonText: '保留凭证' }
     )
@@ -1148,17 +1415,58 @@ onBeforeUnmount(() => {
   flex-wrap: wrap;
   gap: 10px;
 }
+.cc-hub-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding-right: 4px;
+}
+.cc-rail-add-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  border: 1px solid var(--cc-border-strong);
+  background: #ffffff;
+  color: var(--cc-ink-secondary);
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: border-color 140ms ease, color 140ms ease;
+}
+.cc-rail-add-btn:hover:not(:disabled) {
+  border-color: var(--cc-orange);
+  color: var(--cc-orange);
+}
+.cc-title-actions {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
 .cc-add-model-bar {
   display: grid;
-  grid-template-columns: 170px minmax(0, 1fr) auto;
+  grid-template-columns: 165px minmax(0, 1fr) 155px auto;
   gap: 8px;
   padding: 12px;
   border: 1px dashed var(--cc-border-strong);
   border-radius: var(--cc-radius-md);
   background: var(--cc-subtle-bg);
 }
-.cc-add-provider-select {
+.cc-add-provider-select,
+.cc-add-thinking-select {
   width: 100%;
+}
+.cc-card-thinking-select {
+  width: 132px;
+}
+.cc-tag-thinking {
+  background: #f5f3ff;
+  color: #6d28d9;
+  border-color: #ddd6fe;
 }
 .cc-provider-card-sub code {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;

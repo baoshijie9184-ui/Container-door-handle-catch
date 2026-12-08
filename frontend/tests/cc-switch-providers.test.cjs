@@ -95,3 +95,85 @@ test('CC Switch API-Key scope excludes direct/local-routing proxy modes and keep
   assert.ok(!msgListSrc.includes('welcome-prompts'), 'ChatMessageList must not render welcome-prompts')
   assert.ok(!controlCss.includes('.conversation-control-host{display:contents}'), 'conversation-control-host must not break composer centering with display:contents')
 })
+
+test('CC Switch custom provider presets, per-model thinking config, validation and diffing work end-to-end', async () => {
+  const presetsUrl = pathToFileURL(path.resolve(__dirname, '..', 'src', 'utils', 'providerPresets.js')).href
+  const responseUrl = pathToFileURL(path.resolve(__dirname, '..', 'src', 'utils', 'modelConfigResponse.js')).href
+  const presUrl = pathToFileURL(path.resolve(__dirname, '..', 'src', 'utils', 'modelConfigPresentation.js')).href
+
+  const { summarizeProviders, filterModelsByProviderAndQuery, providerKeyFromModelId } = await import(helperUrl)
+  const { CC_PROVIDER_PRESETS, normalizeThinkingPolicy, formatThinkingBadge, customThinkingPlaceholder } = await import(presetsUrl)
+  const { readModelConfiguration } = await import(responseUrl)
+  const { modelConfigChanges } = await import(presUrl)
+
+  assert.ok(CC_PROVIDER_PRESETS.some(p => p.presetId === 'kimi'))
+  assert.ok(CC_PROVIDER_PRESETS.some(p => p.presetId === 'gemini'))
+  assert.equal(providerKeyFromModelId('kimi:kimi-k2'), 'kimi')
+  assert.equal(normalizeThinkingPolicy({ mode: 'AUTO' }), null)
+  assert.deepEqual(normalizeThinkingPolicy({ mode: 'low', includeThoughts: true }), { mode: 'LOW', includeThoughts: true })
+  assert.equal(formatThinkingBadge({ mode: 'LOW', includeThoughts: true }), '思考: 低')
+  assert.equal(formatThinkingBadge({ mode: 'CUSTOM', paramName: 'enable_thinking', paramValue: 'false' }), '思考: enable_thinking=false')
+  assert.ok(customThinkingPlaceholder('GEMINI_NATIVE').name.includes('thinkingLevel'))
+
+  const customProviders = [
+    { key: 'kimi', name: 'Kimi', notes: '公司专用', endpointUrl: 'https://api.moonshot.cn/v1', upstreamFormat: 'OPENAI_CHAT_COMPLETIONS', authField: 'BEARER' }
+  ]
+  const models = [
+    { id: 'gemini:gemini-4-neon', enabled: true, displayName: 'Gemini 4 Neon', thinking: { mode: 'LOW', includeThoughts: true } },
+    { id: 'kimi:kimi-k2', enabled: true, displayName: 'Kimi K2', thinking: { mode: 'CUSTOM', paramName: 'enable_thinking', paramValue: 'false' } }
+  ]
+  const summaries = summarizeProviders({
+    models,
+    credentials: { dashscope: true, deepseek: false, openai: true, gemini: true, kimi: true },
+    providers: customProviders
+  })
+  const kimiSummary = summaries.find(s => s.key === 'kimi')
+  assert.ok(kimiSummary)
+  assert.equal(kimiSummary.enabled, 1)
+  assert.equal(kimiSummary.configured, true)
+  assert.equal(filterModelsByProviderAndQuery(models, { provider: 'all', query: 'Kimi K2', providers: customProviders }).length, 1)
+
+  const payload = {
+    activeRevision: 5,
+    versions: [{
+      revision: 5,
+      status: 'PUBLISHED',
+      credentials: { dashscope: true, deepseek: false, openai: true, gemini: true, kimi: true },
+      document: {
+        providers: customProviders,
+        models,
+        defaultModel: 'gemini:gemini-4-neon',
+        fallbackModels: ['kimi:kimi-k2'],
+        fallbackEnabled: true,
+        timeoutMs: 60000,
+        firstTokenTimeoutMs: 15000,
+        maxOutputTokens: 4096,
+        memoryModel: 'gemini:gemini-4-neon'
+      }
+    }]
+  }
+  assert.equal(readModelConfiguration(payload).activeRevision, 5)
+
+  const beforeDoc = {
+    providers: [],
+    models: [{ id: 'gemini:gemini-4-neon', enabled: true }],
+    defaultModel: 'gemini:gemini-4-neon',
+    fallbackModels: [],
+    fallbackEnabled: false,
+    timeoutMs: 60000,
+    firstTokenTimeoutMs: 15000,
+    maxOutputTokens: 2048,
+    memoryModel: 'gemini:gemini-4-neon'
+  }
+  const diffFields = modelConfigChanges(beforeDoc, payload.versions[0].document).map(c => c.field)
+  assert.ok(diffFields.includes('providers'))
+  assert.ok(diffFields.includes('models'))
+
+  const dialogSrc = readFrontendFile('src', 'components', 'chat', 'ProviderEditorDialog.vue')
+  const configSrc = readFrontendFile('src', 'views', 'AgentModelConfig.vue')
+  assert.doesNotMatch(dialogSrc, /localStorage|sessionStorage/)
+  assert.ok(dialogSrc.includes('/api/agent/model-config/provider-test'))
+  assert.ok(dialogSrc.includes('/api/agent/model-config/provider-models'))
+  assert.ok(dialogSrc.includes('思考程度'))
+  assert.ok(configSrc.includes('ProviderEditorDialog'))
+})

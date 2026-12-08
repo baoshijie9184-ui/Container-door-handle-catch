@@ -71,6 +71,7 @@ export function normalizeProviderKey(raw) {
   if (lower === 'dashscope' || lower.includes('百炼') || lower.includes('bailian')) return 'dashscope'
   if (lower === 'deepseek') return 'deepseek'
   if (lower === 'gemini' || lower.includes('google')) return 'gemini'
+  if (/^[a-z][a-z0-9_-]{1,31}$/.test(lower)) return lower
   return 'other'
 }
 
@@ -87,9 +88,53 @@ export function stripProviderPrefix(modelId) {
   return idx > 0 ? modelId.slice(idx + 1) : modelId
 }
 
-export function providerMeta(keyOrModelId) {
+const CUSTOM_PALETTES = [
+  { color: '#2563eb', bg: '#eff6ff', border: '#bfdbfe' },
+  { color: '#7c3aed', bg: '#f5f3ff', border: '#ddd6fe' },
+  { color: '#0891b2', bg: '#ecfeff', border: '#a5f3fc' },
+  { color: '#ea580c', bg: '#fff7ed', border: '#fed7aa' },
+  { color: '#059669', bg: '#ecfdf5', border: '#a7f3d0' }
+]
+
+function customProviderPalette(key) {
+  let hash = 0
+  for (let i = 0; i < key.length; i += 1) hash = (hash * 31 + key.charCodeAt(i)) >>> 0
+  return CUSTOM_PALETTES[hash % CUSTOM_PALETTES.length]
+}
+
+export function providerMeta(keyOrModelId, customProfiles = []) {
   const key = CC_PROVIDERS[keyOrModelId] ? keyOrModelId : providerKeyFromModelId(keyOrModelId)
-  if (CC_PROVIDERS[key]) return CC_PROVIDERS[key]
+  const profile = Array.isArray(customProfiles)
+    ? customProfiles.find(item => item && item.key === key)
+    : null
+  if (CC_PROVIDERS[key]) {
+    if (!profile) return CC_PROVIDERS[key]
+    return {
+      ...CC_PROVIDERS[key],
+      label: profile.name || CC_PROVIDERS[key].label,
+      shortLabel: profile.name ? profile.name.slice(0, 12) : CC_PROVIDERS[key].shortLabel,
+      notes: profile.notes || '',
+      endpointUrl: profile.endpointUrl || '',
+      upstreamFormat: profile.upstreamFormat || ''
+    }
+  }
+  if (profile || (key && key !== 'other')) {
+    const label = profile?.name || key
+    const palette = customProviderPalette(key)
+    return {
+      key,
+      label,
+      shortLabel: label.slice(0, 12),
+      code: label.slice(0, 2).toUpperCase(),
+      unit: 'TOKEN',
+      protocolHint: profile?.upstreamFormat || 'OpenAI 兼容协议',
+      notes: profile?.notes || '',
+      endpointUrl: profile?.endpointUrl || '',
+      upstreamFormat: profile?.upstreamFormat || 'OPENAI_CHAT_COMPLETIONS',
+      custom: true,
+      ...palette
+    }
+  }
   return {
     key: 'other',
     label: '其他接入',
@@ -103,16 +148,30 @@ export function providerMeta(keyOrModelId) {
   }
 }
 
-export function summarizeProviders({ models = [], credentials = {}, fallbackModels = [], defaultModel = '' } = {}) {
+export function summarizeProviders({ models = [], credentials = {}, fallbackModels = [], defaultModel = '', providers = [] } = {}) {
   const list = Array.isArray(models) ? models : []
   const fallbacks = Array.isArray(fallbackModels) ? fallbackModels : []
+  const profiles = Array.isArray(providers) ? providers : []
   const byKey = new Map()
   for (const key of CC_PROVIDER_ORDER) {
     byKey.set(key, {
-      ...CC_PROVIDERS[key],
+      ...providerMeta(key, profiles),
       total: 0,
       enabled: 0,
       configured: credentials?.[key] === true,
+      hasDefault: false,
+      fallbackCount: 0,
+      openCircuits: 0,
+      models: []
+    })
+  }
+  for (const profile of profiles) {
+    if (!profile?.key || byKey.has(profile.key)) continue
+    byKey.set(profile.key, {
+      ...providerMeta(profile.key, profiles),
+      total: 0,
+      enabled: 0,
+      configured: credentials?.[profile.key] === true,
       hasDefault: false,
       fallbackCount: 0,
       openCircuits: 0,
@@ -125,10 +184,10 @@ export function summarizeProviders({ models = [], credentials = {}, fallbackMode
     const key = providerKeyFromModelId(id)
     if (!byKey.has(key)) {
       byKey.set(key, {
-        ...providerMeta(key),
+        ...providerMeta(key, profiles),
         total: 0,
         enabled: 0,
-        configured: false,
+        configured: credentials?.[key] === true,
         hasDefault: false,
         fallbackCount: 0,
         openCircuits: 0,
@@ -150,7 +209,7 @@ export function summarizeProviders({ models = [], credentials = {}, fallbackMode
   return [...byKey.values()]
 }
 
-export function filterModelsByProviderAndQuery(models = [], { provider = 'all', query = '', mode = 'all', fallbackModels = [] } = {}) {
+export function filterModelsByProviderAndQuery(models = [], { provider = 'all', query = '', mode = 'all', fallbackModels = [], providers = [] } = {}) {
   const list = Array.isArray(models) ? models : []
   const needle = typeof query === 'string' ? query.trim().toLowerCase() : ''
   const fallbacks = Array.isArray(fallbackModels) ? fallbackModels : []
@@ -162,9 +221,10 @@ export function filterModelsByProviderAndQuery(models = [], { provider = 'all', 
     if (mode === 'routing' && !fallbacks.includes(id)) return false
     if (mode === 'enabled' && typeof item === 'object' && item.enabled === false) return false
     if (!needle) return true
-    const meta = providerMeta(key)
+    const meta = providerMeta(key, providers)
     const haystack = [
       id,
+      typeof item === 'object' ? item.displayName : '',
       typeof item === 'object' ? item.model : '',
       typeof item === 'object' ? item.provider : '',
       meta.label,

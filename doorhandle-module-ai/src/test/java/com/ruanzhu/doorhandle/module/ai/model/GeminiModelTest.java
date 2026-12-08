@@ -227,4 +227,64 @@ class GeminiModelTest {
             gateway.stop(0);
         }
     }
+
+    @Test void supervisorThinkingPoliciesApplyPerModelAndCustomOpenAiProviderWorks() throws Exception {
+        // 1. Gemini explicit supervisor overrides (HIGH, XHIGH, CUSTOM, OFF)
+        var xhigh = GeminiHistoryFormatter.resolveThinkingConfig("gemini-4-neon",
+                new ModelThinkingPolicy("XHIGH", true, null, null)).orElseThrow();
+        assertThat(xhigh.thinkingLevel().map(Object::toString)).contains("XHIGH");
+        assertThat(xhigh.includeThoughts()).contains(true);
+
+        var customGemini = GeminiHistoryFormatter.resolveThinkingConfig("gemini-4-neon",
+                new ModelThinkingPolicy("CUSTOM", false, "thinkingLevel", "MEDIUM")).orElseThrow();
+        assertThat(customGemini.thinkingLevel().map(Object::toString)).contains("MEDIUM");
+        assertThat(customGemini.includeThoughts()).contains(false);
+
+        var offGemini25 = GeminiHistoryFormatter.resolveThinkingConfig("gemini-2.5-flash",
+                new ModelThinkingPolicy("OFF", null, null, null)).orElseThrow();
+        assertThat(offGemini25.thinkingBudget()).contains(0);
+
+        // 2. Custom OpenAI-compatible provider (like Kimi) with custom thinking parameter + x-api-key + fullUrl
+        ObjectMapper json = new ObjectMapper();
+        var capturedBodies = new CopyOnWriteArrayList<JsonNode>();
+        var capturedHeaders = new CopyOnWriteArrayList<String>();
+        var capturedPaths = new CopyOnWriteArrayList<String>();
+        var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/", exchange -> {
+            capturedPaths.add(exchange.getRequestURI().getPath());
+            capturedHeaders.add(String.valueOf(exchange.getRequestHeaders().getFirst("x-api-key")));
+            capturedBodies.add(json.readTree(exchange.getRequestBody()));
+            byte[] sse = ("data: {\"id\":\"cmpl-1\",\"choices\":[{\"delta\":{\"content\":\"你好\"},\"finish_reason\":\"stop\"}]}\n\n"
+                    + "data: [DONE]\n\n").getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().set("Content-Type", "text/event-stream");
+            exchange.sendResponseHeaders(200, sse.length);
+            exchange.getResponseBody().write(sse);
+            exchange.close();
+        });
+        server.start();
+        try {
+            var props = new AgentModelProperties();
+            var kimi = new AgentModelProperties.Connection("http://127.0.0.1:" + server.getAddress().getPort() + "/custom/chat/completions", "kimi-k2");
+            kimi.setApiKey("fixture-kimi-secret");
+            kimi.setUpstreamFormat("OPENAI_CHAT_COMPLETIONS");
+            kimi.setAuthField("X_API_KEY");
+            kimi.setFullUrl(true);
+            props.setCustomProviders(Map.of("kimi", kimi));
+            props.setModelThinking(Map.of("kimi:kimi-k2", new ModelThinkingPolicy("CUSTOM", null, "thinking.type", "disabled")));
+            var agent = new AgentScopeProperties();
+            agent.setModel("kimi:kimi-k2");
+            try (var models = new AgentModelService(props, agent)) {
+                var chunks = models.resolve("kimi:kimi-k2")
+                        .stream(List.of(new UserMessage("hi")), List.of(), GenerateOptions.builder().stream(true).build())
+                        .collectList().block(Duration.ofSeconds(10));
+                assertThat(chunks).isNotEmpty();
+                assertThat(capturedPaths).containsExactly("/custom/chat/completions");
+                assertThat(capturedHeaders).containsExactly("fixture-kimi-secret");
+                assertThat(capturedBodies.get(0).path("thinking").path("type").asText()).isEqualTo("disabled");
+                assertThat(json.writeValueAsString(models.catalog())).doesNotContain("fixture-kimi-secret");
+            }
+        } finally {
+            server.stop(0);
+        }
+    }
 }

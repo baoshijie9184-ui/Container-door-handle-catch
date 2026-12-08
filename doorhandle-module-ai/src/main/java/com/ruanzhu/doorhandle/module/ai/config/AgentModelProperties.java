@@ -5,12 +5,16 @@ import jakarta.validation.constraints.Min;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.validation.annotation.Validated;
 import java.time.Duration;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import com.ruanzhu.doorhandle.module.ai.model.ModelThinkingPolicy;
 
 /** Server-owned model credentials. Never serialize this configuration to clients. */
 @Validated
 @ConfigurationProperties(prefix = "agentscope.models")
 public class AgentModelProperties {
+    public static final int MAX_PROVIDERS = 16;
     @Min(1) @Max(1024)
     private int maxConcurrentCalls=32;
     public int getMaxConcurrentCalls(){return maxConcurrentCalls;}
@@ -36,6 +40,17 @@ public class AgentModelProperties {
     private Connection dashscope = new Connection("https://dashscope.aliyuncs.com/compatible-mode/v1", "qwen-plus");
     private Connection deepseek = new Connection("https://api.deepseek.com", "deepseek-flash");
     private Connection openai = new Connection("https://api.openai.com/v1", "gpt-4o-mini");
+    private Map<String, Connection> customProviders = new LinkedHashMap<>();
+    private Map<String, ModelThinkingPolicy> modelThinking = new LinkedHashMap<>();
+
+    public static boolean isValidProviderKey(String key) {
+        if (key == null || key.isBlank()) return false;
+        if (PROVIDERS.contains(key)) return true;
+        return key.matches("[a-z][a-z0-9_-]{1,31}")
+                && !"openai-official".equals(key)
+                && !"all".equals(key)
+                && !"other".equals(key);
+    }
 
     public Duration getTimeout() { return timeout; }
     public void setTimeout(Duration value) { timeout = value; }
@@ -77,12 +92,23 @@ public class AgentModelProperties {
     public void setDeepseek(Connection value) { deepseek = value; }
     public Connection getOpenai() { return openai; }
     public void setOpenai(Connection value) { openai = value; }
+    public Map<String, Connection> getCustomProviders() { return customProviders; }
+    public void setCustomProviders(Map<String, Connection> value) { customProviders = value == null ? new LinkedHashMap<>() : new LinkedHashMap<>(value); }
+    public Map<String, ModelThinkingPolicy> getModelThinking() { return modelThinking; }
+    public void setModelThinking(Map<String, ModelThinkingPolicy> value) { modelThinking = value == null ? new LinkedHashMap<>() : new LinkedHashMap<>(value); }
 
     public static class Connection {
         private String apiKey = "";
         private String baseUrl;
         private String model;
         private List<String> additionalModels = List.of();
+        private String name;
+        private String notes;
+        private String websiteUrl;
+        private String upstreamFormat;
+        private String authField;
+        private Boolean fullUrl;
+        private String presetId;
         public Connection() {}
         public Connection(String baseUrl, String model) { this.baseUrl = baseUrl; this.model = model; }
         public String getApiKey() { return apiKey; }
@@ -93,5 +119,19 @@ public class AgentModelProperties {
         public void setModel(String value) { model = value; }
         public List<String> getAdditionalModels() { return additionalModels; }
         public void setAdditionalModels(List<String> value) { additionalModels = value; }
+        public String getName() { return name; }
+        public void setName(String value) { name = value; }
+        public String getNotes() { return notes; }
+        public void setNotes(String value) { notes = value; }
+        public String getWebsiteUrl() { return websiteUrl; }
+        public void setWebsiteUrl(String value) { websiteUrl = value; }
+        public String getUpstreamFormat() { return upstreamFormat; }
+        public void setUpstreamFormat(String value) { upstreamFormat = value; }
+        public String getAuthField() { return authField; }
+        public void setAuthField(String value) { authField = value; }
+        public Boolean getFullUrl() { return fullUrl; }
+        public void setFullUrl(Boolean value) { fullUrl = value; }
+        public String getPresetId() { return presetId; }
+        public void setPresetId(String value) { presetId = value; }
     }
 }

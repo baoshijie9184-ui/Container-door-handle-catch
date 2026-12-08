@@ -280,7 +280,7 @@ final class ModelConfigurationStore {
     }
 
     private static void credential(String provider, String fingerprint) {
-        if (provider == null || !AgentModelProperties.PROVIDERS.contains(provider)
+        if (provider == null || !AgentModelProperties.isValidProviderKey(provider)
                 || fingerprint == null || !fingerprint.matches("[a-f0-9]{64}"))
             throw new IllegalArgumentException("Invalid credential revocation identity");
     }

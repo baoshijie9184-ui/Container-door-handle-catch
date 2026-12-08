@@ -1,5 +1,6 @@
 package com.ruanzhu.doorhandle.module.ai.model;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ruanzhu.doorhandle.contracts.agent.*;
 import com.ruanzhu.doorhandle.contracts.security.BusinessUserDirectory;
@@ -14,6 +15,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.http.HttpStatus;
 import jakarta.annotation.PostConstruct;
+import java.net.URI;
 import java.util.*;
 import java.nio.file.Path;
 import java.nio.charset.StandardCharsets;
@@ -22,9 +24,43 @@ import java.security.MessageDigest;
 /** Immutable, encrypted server snapshots. None of Runtime's properties is an HTTP response type. */
 @Service @ConditionalOnProperty(prefix="agentscope.model-config",name="enabled",havingValue="true")
 public class ModelConfigurationService implements ModelConfigurationApi {
-    public record Option(String id,boolean enabled){}
-    public record Document(List<Option> models,String defaultModel,List<String> fallbackModels,boolean fallbackEnabled,
-                           long timeoutMs,long firstTokenTimeoutMs,int maxOutputTokens,String memoryModel){}
+    public static final Set<String> UPSTREAM_FORMATS = Set.of(
+            "OPENAI_CHAT_COMPLETIONS", "OPENAI_RESPONSES", "GEMINI_NATIVE", "DASHSCOPE_COMPATIBLE");
+    public static final Set<String> AUTH_FIELDS = Set.of("BEARER", "X_GOOG_API_KEY", "X_API_KEY");
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record ProviderProfile(
+            String key,
+            String name,
+            String notes,
+            String websiteUrl,
+            String endpointUrl,
+            String upstreamFormat,
+            String authField,
+            Boolean fullUrl,
+            String presetId) {}
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record Option(String id, boolean enabled, String displayName, ModelThinkingPolicy thinking) {
+        public Option(String id, boolean enabled) { this(id, enabled, null, null); }
+    }
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record Document(
+            List<Option> models,
+            String defaultModel,
+            List<String> fallbackModels,
+            boolean fallbackEnabled,
+            long timeoutMs,
+            long firstTokenTimeoutMs,
+            int maxOutputTokens,
+            String memoryModel,
+            List<ProviderProfile> providers) {
+        public Document(List<Option> models, String defaultModel, List<String> fallbackModels, boolean fallbackEnabled,
+                        long timeoutMs, long firstTokenTimeoutMs, int maxOutputTokens, String memoryModel) {
+            this(models, defaultModel, fallbackModels, fallbackEnabled, timeoutMs, firstTokenTimeoutMs, maxOutputTokens, memoryModel, null);
+        }
+    }
     public record Draft(long baseRevision,String requestId,Document document,Map<String,String> apiKeys){@Override public String toString(){return "ModelConfigDraft[credentials redacted]";}}
     public record View(long revision,long baseRevision,String status,Document document,Map<String,Boolean> credentials,String memoryState,List<ProbeResult> jsonProbes,String changeVersion){
         public View(long revision,long baseRevision,String status,Document document,Map<String,Boolean> credentials,String memoryState,List<ProbeResult> jsonProbes){this(revision,baseRevision,status,document,credentials,memoryState,jsonProbes,null);}
@@ -84,50 +120,167 @@ public class ModelConfigurationService implements ModelConfigurationApi {
     private String sha(String value){try{return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8)));}catch(Exception error){throw new IllegalStateException("配置摘要失败");}}
     private String commandDigest(Object value){try{return sha(json.writer().with(com.fasterxml.jackson.databind.SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS).writeValueAsString(value));}catch(Exception invalid){throw new IllegalStateException("模型命令摘要编码失败");}}
     private AgentModelProperties copy(AgentModelProperties value){return json.convertValue(value,AgentModelProperties.class);}
-    private AgentModelProperties.Connection connection(AgentModelProperties p,String provider){return switch(provider){case "dashscope"->p.getDashscope();case "deepseek"->p.getDeepseek();case "openai"->p.getOpenai();case "gemini"->p.getGemini();default->throw fail(400,"未知接入类型");};}
-    private String provider(String id){if(id==null)throw fail(400,"模型编号缺失");if(id.startsWith("openai-official:"))return "openai";for(String provider:AgentModelProperties.PROVIDERS)if(!provider.equals("openai")&&id.startsWith(provider+":"))return provider;throw fail(400,"未知模型接入");}
-    private String name(String id){provider(id);String name=id.substring(id.indexOf(':')+1);if(!name.matches("[A-Za-z0-9][A-Za-z0-9._/\\-]{0,127}"))throw fail(400,"模型名称无效");return name;}
+    private AgentModelProperties.Connection connection(AgentModelProperties p,String provider){return switch(provider){case "dashscope"->p.getDashscope();case "deepseek"->p.getDeepseek();case "openai"->p.getOpenai();case "gemini"->p.getGemini();default->{var custom=p.getCustomProviders()==null?null:p.getCustomProviders().get(provider);if(custom==null)throw fail(400,"未知接入类型");yield custom;}};}
+    private Set<String> knownProviders(Document d){var set=new LinkedHashSet<String>(AgentModelProperties.PROVIDERS);if(d!=null&&d.providers()!=null)for(var profile:d.providers())if(profile!=null&&profile.key()!=null)set.add(profile.key());return set;}
+    private Set<String> knownProviders(AgentModelProperties p){var set=new LinkedHashSet<String>(AgentModelProperties.PROVIDERS);if(p!=null&&p.getCustomProviders()!=null)set.addAll(p.getCustomProviders().keySet());return set;}
+    private String provider(String id){return provider(id,null);}
+    private String provider(String id,Set<String> allowed){if(id==null)throw fail(400,"模型编号缺失");if(id.startsWith("openai-official:"))return "openai";int idx=id.indexOf(':');if(idx<=0)throw fail(400,"未知模型接入");String prefix=id.substring(0,idx);if(allowed!=null){if(allowed.contains(prefix)&&!"openai".equals(prefix))return prefix;throw fail(400,"未知模型接入");}if(AgentModelProperties.isValidProviderKey(prefix)&&!"openai".equals(prefix))return prefix;throw fail(400,"未知模型接入");}
+    private String name(String id){return name(id,null);}
+    private String name(String id,Set<String> allowed){provider(id,allowed);String name=id.substring(id.indexOf(':')+1);if(!name.matches("[A-Za-z0-9][A-Za-z0-9._/\\-]{0,127}"))throw fail(400,"模型名称无效");return name;}
     private boolean revoked(String provider,String key){return key!=null&&!key.isBlank()&&store.revoked(provider,sha(key));}
-    private boolean usable(AgentModelProperties p,String provider){var key=connection(p,provider).getApiKey();return key!=null&&!key.isBlank()&&!revoked(provider,key);}
+    private boolean usable(AgentModelProperties p,String provider){if(!AgentModelProperties.PROVIDERS.contains(provider)&&(p.getCustomProviders()==null||!p.getCustomProviders().containsKey(provider)))return false;var key=connection(p,provider).getApiKey();return key!=null&&!key.isBlank()&&!revoked(provider,key);}
     private void validate(Runtime snapshot) {
         validate(snapshot.document(), snapshot.properties(), snapshot.document().memoryModel());
     }
 
+    private void validateHttpUrl(String raw, String message) {
+        if (raw == null || raw.isBlank() || raw.length() > 512) throw fail(400, message);
+        try {
+            URI uri = URI.create(raw.trim());
+            if (!("https".equals(uri.getScheme()) || "http".equals(uri.getScheme()))
+                    || uri.getHost() == null || uri.getHost().isBlank()
+                    || uri.getUserInfo() != null || uri.getFragment() != null) {
+                throw fail(400, message);
+            }
+        } catch (IllegalArgumentException invalid) {
+            throw fail(400, message);
+        }
+    }
+
     private void validate(Document d, AgentModelProperties p, String inheritedMemoryModel) {
-        if(d==null||d.models()==null||d.models().isEmpty()||d.models().size()>16*AgentModelProperties.PROVIDERS.size()||d.fallbackModels()==null||d.fallbackModels().size()>16*AgentModelProperties.PROVIDERS.size()||d.timeoutMs()<1000||d.timeoutMs()>3600000||d.firstTokenTimeoutMs()<1000||d.firstTokenTimeoutMs()>d.timeoutMs()||d.maxOutputTokens()<16||d.maxOutputTokens()>65536)throw fail(400,"模型策略参数无效");
+        if(d==null||d.models()==null||d.models().isEmpty()||d.models().size()>16*AgentModelProperties.MAX_PROVIDERS||d.fallbackModels()==null||d.fallbackModels().size()>16*AgentModelProperties.MAX_PROVIDERS||d.timeoutMs()<1000||d.timeoutMs()>3600000||d.firstTokenTimeoutMs()<1000||d.firstTokenTimeoutMs()>d.timeoutMs()||d.maxOutputTokens()<16||d.maxOutputTokens()>65536)throw fail(400,"模型策略参数无效");
+        var providerKeys=new LinkedHashSet<String>(AgentModelProperties.PROVIDERS);
+        if(d.providers()!=null){
+            var seenProfiles=new HashSet<String>();
+            if(d.providers().size()>AgentModelProperties.MAX_PROVIDERS)throw fail(400,"最多登记 16 个供应商");
+            for(var profile:d.providers()){
+                if(profile==null||!AgentModelProperties.isValidProviderKey(profile.key())||!seenProfiles.add(profile.key()))throw fail(400,"供应商标识重复或无效");
+                if(profile.name()==null||profile.name().isBlank()||profile.name().length()>64||profile.name().chars().anyMatch(Character::isISOControl))throw fail(400,"供应商名称无效");
+                if(profile.notes()!=null&&(profile.notes().length()>200||profile.notes().chars().anyMatch(Character::isISOControl)))throw fail(400,"供应商备注格式无效");
+                if(profile.websiteUrl()!=null&&!profile.websiteUrl().isBlank())validateHttpUrl(profile.websiteUrl(),"供应商官网链接格式无效");
+                boolean isBuiltIn=AgentModelProperties.PROVIDERS.contains(profile.key());
+                if(!isBuiltIn||(profile.endpointUrl()!=null&&!profile.endpointUrl().isBlank())){
+                    validateHttpUrl(profile.endpointUrl(),"供应商请求地址格式无效");
+                }
+                if(profile.upstreamFormat()!=null&&!profile.upstreamFormat().isBlank()&&!UPSTREAM_FORMATS.contains(profile.upstreamFormat().trim().toUpperCase(Locale.ROOT)))throw fail(400,"不支持的上游协议格式");
+                if(profile.authField()!=null&&!profile.authField().isBlank()&&!AUTH_FIELDS.contains(profile.authField().trim().toUpperCase(Locale.ROOT)))throw fail(400,"不支持的认证字段方式");
+                if(profile.presetId()!=null&&profile.presetId().length()>64)throw fail(400,"供应商预设标识无效");
+                providerKeys.add(profile.key());
+            }
+            if(providerKeys.size()>AgentModelProperties.MAX_PROVIDERS)throw fail(400,"供应商总数不能超过 16 个");
+        }
         if (deployed.isFreeTierFallbackOnly() && !d.fallbackModels().stream().allMatch(GeminiFreeTier::shared))
             throw fail(400, "备用模型仅允许使用共享免费层型号");
         var seen=new HashSet<String>();var enabled=new HashSet<String>();var counts=new HashMap<String,Integer>();
-        for(var option:d.models()){if(option==null||!seen.add(option.id()))throw fail(400,"模型重复或无效");String provider=provider(option.id());name(option.id());if(counts.merge(provider,1,Integer::sum)>16)throw fail(400,"每个接入最多 16 个模型");if(option.enabled()){if(!usable(p,provider))throw fail(400,"启用模型需要有效连接凭证");enabled.add(option.id());}}
+        for(var option:d.models()){
+            if(option==null||!seen.add(option.id()))throw fail(400,"模型重复或无效");
+            String provider=provider(option.id(),providerKeys);
+            name(option.id(),providerKeys);
+            if(option.displayName()!=null&&(option.displayName().length()>128||option.displayName().chars().anyMatch(Character::isISOControl)))throw fail(400,"模型显示名称格式无效");
+            if(option.thinking()!=null){
+                try{option.thinking().validate();}catch(IllegalArgumentException invalid){throw fail(400,invalid.getMessage());}
+            }
+            if(counts.merge(provider,1,Integer::sum)>16)throw fail(400,"每个接入最多 16 个模型");
+            if(option.enabled()){if(!usable(p,provider))throw fail(400,"启用模型需要有效连接凭证");enabled.add(option.id());}
+        }
         if(!enabled.contains(d.defaultModel())||!(d.fallbackEnabled()?enabled:seen).containsAll(d.fallbackModels())||new HashSet<>(d.fallbackModels()).size()!=d.fallbackModels().size())throw fail(400,"默认与备用模型必须已登记，启用备用时须配置有效凭证且不重复");
-        String memoryProvider = provider(d.memoryModel());
-        name(d.memoryModel());
+        String memoryProvider = provider(d.memoryModel(), providerKeys);
+        name(d.memoryModel(), providerKeys);
         // A deployed Mem0 connection can have its own model outside the chat catalogue.
         boolean retainedMemoryOnly = d.memoryModel().equals(inheritedMemoryModel) && !seen.contains(d.memoryModel());
         if (!Set.of("deepseek", "dashscope", "gemini").contains(memoryProvider)
                 || !(enabled.contains(d.memoryModel()) || retainedMemoryOnly) || !usable(p, memoryProvider))
             throw fail(400, "提炼模型须使用已启用的百炼、DeepSeek 或 Gemini 接入");
     }
-    private AgentModelProperties properties(Document d,AgentModelProperties original){var p=copy(original);p.setTimeout(java.time.Duration.ofMillis(d.timeoutMs()));p.setFirstTokenTimeout(java.time.Duration.ofMillis(d.firstTokenTimeoutMs()));p.setMaxOutputTokens(d.maxOutputTokens());p.setFallbackEnabled(d.fallbackEnabled());p.setFallbackModels(d.fallbackModels());p.setAdditionalFallbackModels(List.of());
-        for(String provider:AgentModelProperties.PROVIDERS){var names=d.models().stream().filter(option->provider(option.id()).equals(provider)).map(option->name(option.id())).toList();if(!names.isEmpty()){connection(p,provider).setModel(names.get(0));connection(p,provider).setAdditionalModels(names.subList(1,names.size()));}}
+    private AgentModelProperties properties(Document d,AgentModelProperties original){
+        var p=copy(original);
+        p.setTimeout(java.time.Duration.ofMillis(d.timeoutMs()));
+        p.setFirstTokenTimeout(java.time.Duration.ofMillis(d.firstTokenTimeoutMs()));
+        p.setMaxOutputTokens(d.maxOutputTokens());
+        p.setFallbackEnabled(d.fallbackEnabled());
+        p.setFallbackModels(d.fallbackModels());
+        p.setAdditionalFallbackModels(List.of());
+        var existingCustom = original.getCustomProviders() == null ? Map.<String, AgentModelProperties.Connection>of() : original.getCustomProviders();
+        var nextCustom = new LinkedHashMap<String, AgentModelProperties.Connection>();
+        if (d.providers() != null) {
+            for (var profile : d.providers()) {
+                if (profile == null || !AgentModelProperties.isValidProviderKey(profile.key())) continue;
+                if (AgentModelProperties.PROVIDERS.contains(profile.key())) {
+                    applyProfileToConnection(connection(p, profile.key()), profile);
+                } else {
+                    var prev = existingCustom.get(profile.key());
+                    var conn = new AgentModelProperties.Connection();
+                    if (prev != null) {
+                        conn.setApiKey(prev.getApiKey());
+                        conn.setBaseUrl(prev.getBaseUrl());
+                        conn.setModel(prev.getModel());
+                        conn.setAdditionalModels(prev.getAdditionalModels());
+                    }
+                    applyProfileToConnection(conn, profile);
+                    nextCustom.put(profile.key(), conn);
+                }
+            }
+        }
+        p.setCustomProviders(nextCustom);
+        var providerKeys = knownProviders(d);
+        for(String provider:providerKeys){
+            var names=d.models().stream().filter(option->provider(option.id(),providerKeys).equals(provider)).map(option->name(option.id(),providerKeys)).toList();
+            if(!names.isEmpty()){
+                var conn=connection(p,provider);
+                conn.setModel(names.get(0));
+                conn.setAdditionalModels(names.subList(1,names.size()));
+            }
+        }
+        var thinkingMap = new LinkedHashMap<String, ModelThinkingPolicy>();
+        for (var option : d.models()) {
+            if (option != null && option.thinking() != null) {
+                var norm = option.thinking().normalized();
+                if (norm != null) thinkingMap.put(option.id(), norm);
+            }
+        }
+        p.setModelThinking(thinkingMap);
         return p;
     }
-    private void insert(long revision,long base,String status,Document doc,AgentModelProperties properties,Long creator,String request,String digest){String sealed=cipher.seal("model-config",revision,write(Map.of("properties",properties,"document",doc)));var memoryConnection=connection(properties,provider(doc.memoryModel()));String memoryEnvelope=cipher.seal("mem0-llm",revision,write(Map.of("provider",provider(doc.memoryModel()),"model",name(doc.memoryModel()),"api_key",memoryConnection.getApiKey(),"base_url",memoryConnection.getBaseUrl())));jdbc.update("INSERT INTO llm_configuration(revision,base_revision,status,document_json,sealed_snapshot,memory_envelope,creator_user_id,request_id,request_sha256,created_at) VALUES(?,?,?,?,?,?,?,?,?,UTC_TIMESTAMP(6))",revision,base,status,write(doc),sealed,memoryEnvelope,creator,request,digest);}
+    private static void applyProfileToConnection(AgentModelProperties.Connection conn, ProviderProfile profile) {
+        if (profile.name() != null && !profile.name().isBlank()) conn.setName(profile.name().trim());
+        conn.setNotes(profile.notes() == null || profile.notes().isBlank() ? null : profile.notes().trim());
+        conn.setWebsiteUrl(profile.websiteUrl() == null || profile.websiteUrl().isBlank() ? null : profile.websiteUrl().trim());
+        if (profile.endpointUrl() != null && !profile.endpointUrl().isBlank()) conn.setBaseUrl(profile.endpointUrl().trim());
+        if (profile.upstreamFormat() != null && !profile.upstreamFormat().isBlank()) conn.setUpstreamFormat(profile.upstreamFormat().trim().toUpperCase(Locale.ROOT));
+        if (profile.authField() != null && !profile.authField().isBlank()) conn.setAuthField(profile.authField().trim().toUpperCase(Locale.ROOT));
+        conn.setFullUrl(profile.fullUrl());
+        conn.setPresetId(profile.presetId() == null || profile.presetId().isBlank() ? null : profile.presetId().trim());
+    }
+    private void insert(long revision,long base,String status,Document doc,AgentModelProperties properties,Long creator,String request,String digest){String sealed=cipher.seal("model-config",revision,write(Map.of("properties",properties,"document",doc)));var memoryConnection=connection(properties,provider(doc.memoryModel(),knownProviders(doc)));String memoryEnvelope=cipher.seal("mem0-llm",revision,write(Map.of("provider",provider(doc.memoryModel(),knownProviders(doc)),"model",name(doc.memoryModel(),knownProviders(doc)),"api_key",memoryConnection.getApiKey(),"base_url",memoryConnection.getBaseUrl())));jdbc.update("INSERT INTO llm_configuration(revision,base_revision,status,document_json,sealed_snapshot,memory_envelope,creator_user_id,request_id,request_sha256,created_at) VALUES(?,?,?,?,?,?,?,?,?,UTC_TIMESTAMP(6))",revision,base,status,write(doc),sealed,memoryEnvelope,creator,request,digest);}
     private Map<String,Object> row(long revision){var rows=jdbc.queryForList("SELECT * FROM llm_configuration WHERE revision=?",revision);if(rows.isEmpty())throw fail(404,"模型配置不存在");return rows.get(0);}
     public Runtime runtime(long revision){var row=row(revision);try{var node=json.readTree(cipher.open("model-config",revision,(String)row.get("sealed_snapshot")));return new Runtime(revision,json.treeToValue(node.get("document"),Document.class),json.treeToValue(node.get("properties"),AgentModelProperties.class));}catch(ResponseStatusException error){throw error;}catch(Exception error){throw new IllegalStateException("模型配置不能安全加载");}}
-    public void assertUsable(long revision,String id){var r=runtime(revision);var status=row(revision).get("status");if(!Set.of("PUBLISHED","RETIRED").contains(status)||r.document().models().stream().noneMatch(option->option.enabled()&&option.id().equals(id))||!usable(r.properties(),provider(id)))throw fail(409,"任务引用的模型版本或凭证已不可用，请重新选择模型");}
-    public Set<String> enabledIds(long revision){var r=runtime(revision);var providers=new HashSet<String>();for(String provider:AgentModelProperties.PROVIDERS)if(usable(r.properties(),provider))providers.add(provider);return r.document().models().stream().filter(option->option.enabled()&&providers.contains(provider(option.id()))).map(Option::id).collect(java.util.stream.Collectors.toSet());}
+    public void assertUsable(long revision,String id){var r=runtime(revision);var status=row(revision).get("status");var providers=knownProviders(r.document());if(!Set.of("PUBLISHED","RETIRED").contains(status)||r.document().models().stream().noneMatch(option->option.enabled()&&option.id().equals(id))||!usable(r.properties(),provider(id,providers)))throw fail(409,"任务引用的模型版本或凭证已不可用，请重新选择模型");}
+    public Set<String> enabledIds(long revision){var r=runtime(revision);var allowed=knownProviders(r.document());var usableProviders=new HashSet<String>();for(String provider:allowed)if(usable(r.properties(),provider))usableProviders.add(provider);return r.document().models().stream().filter(option->option.enabled()&&usableProviders.contains(provider(option.id(),allowed))).map(Option::id).collect(java.util.stream.Collectors.toSet());}
     @Override public Active active(){long revision=store.activeRevision();var r=runtime(revision);return new Active(revision,r.document().defaultModel(),r.document().memoryModel());}
     @Override public void assertTaskConfiguration(long revision,String modelId){if(revision<1)throw fail(409,"原任务没有固定模型配置，请选择当前可用配置后再恢复");assertUsable(revision,modelId);}
     public View get(AgentActor actor,long revision){supervisor(actor);return view(revision);}
     public List<String> allowedFallbackModels() { return deployed.isFreeTierFallbackOnly() ? GeminiFreeTier.MODELS : null; }
-    private View view(long revision){var row=row(revision);var r=runtime(revision);var credentials=new LinkedHashMap<String,Boolean>();for(String provider:AgentModelProperties.PROVIDERS)credentials.put(provider,usable(r.properties(),provider));var probes=store.probes(revision);return new View(revision,number(row,"base_revision"),(String)row.get("status"),r.document(),credentials,(String)row.get("memory_state"),probes,Long.toString(store.changeVersion()));}
+    private View view(long revision){var row=row(revision);var r=runtime(revision);var credentials=new LinkedHashMap<String,Boolean>();for(String provider:knownProviders(r.document()))credentials.put(provider,usable(r.properties(),provider));var probes=store.probes(revision);return new View(revision,number(row,"base_revision"),(String)row.get("status"),r.document(),credentials,(String)row.get("memory_state"),probes,Long.toString(store.changeVersion()));}
     public List<View> list(AgentActor actor){supervisor(actor);var result=new ArrayList<>(jdbc.queryForList("SELECT revision FROM llm_configuration ORDER BY revision DESC LIMIT 30").stream().map(row->view(number(row,"revision"))).toList());long active=active().version();if(result.stream().noneMatch(view->view.revision()==active))result.add(view(active));return List.copyOf(result);}
     public View draft(AgentActor actor, Draft input) {
         return draft(actor, input, null);
     }
 
-    private View draft(AgentActor actor, Draft input, String restoredMemoryModel) {supervisor(actor);if(input==null||input.document()==null)throw fail(400,"模型配置缺失");request(input.requestId());return tx.execute(status->{var current=lockedSupervisor(actor);var control=lock();var keys=input.apiKeys()==null?Map.<String,String>of():input.apiKeys();for(var entry:keys.entrySet())if(!AgentModelProperties.PROVIDERS.contains(entry.getKey())||entry.getValue()==null||entry.getValue().isBlank()||entry.getValue().length()>4096||entry.getValue().chars().anyMatch(Character::isISOControl))throw fail(400,"连接凭证格式无效");
+    /** Server-side only credential lookup for supervisor connectivity/model-list probes. Never expose returned key. */
+    AgentModelProperties.Connection activeConnectionForProbe(AgentActor actor, String providerKey) {
+        supervisor(actor);
+        if (providerKey == null || !AgentModelProperties.isValidProviderKey(providerKey)) return null;
+        var activeRuntime = runtime(store.activeRevision());
+        if (!knownProviders(activeRuntime.properties()).contains(providerKey)) return null;
+        if (!usable(activeRuntime.properties(), providerKey)) return null;
+        return connection(activeRuntime.properties(), providerKey);
+    }
+
+    String deployedGatewayBaseUrl() {
+        return deployed.getGatewayBaseUrl();
+    }
+
+    private View draft(AgentActor actor, Draft input, String restoredMemoryModel) {supervisor(actor);if(input==null||input.document()==null)throw fail(400,"模型配置缺失");request(input.requestId());return tx.execute(status->{var current=lockedSupervisor(actor);var control=lock();var keys=input.apiKeys()==null?Map.<String,String>of():input.apiKeys();var allowedProviders=knownProviders(input.document());for(var entry:keys.entrySet())if(!allowedProviders.contains(entry.getKey())||entry.getValue()==null||entry.getValue().isBlank()||entry.getValue().length()>4096||entry.getValue().chars().anyMatch(Character::isISOControl))throw fail(400,"连接凭证格式无效");
         String digest=commandDigest(Map.of("base",input.baseRevision(),"document",input.document(),"keyDigests",keys.entrySet().stream().collect(java.util.stream.Collectors.toMap(Map.Entry::getKey,e->sha(e.getValue())))));
         String target=Long.toString(input.baseRevision());
         if(protectedCommands()){var replay=store.replay(current.userId(),input.requestId(),"DRAFT",target,digest,View.class);if(replay.found())return replay.response();}
@@ -135,7 +288,7 @@ public class ModelConfigurationService implements ModelConfigurationApi {
         if(number(control,"active_revision")!=input.baseRevision())throw fail(409,"生效版本已变化，请刷新");var base=runtime(input.baseRevision());var p=properties(input.document(),base.properties());keys.forEach((provider,key)->connection(p,provider).setApiKey(key));validate(input.document(), p, restoredMemoryModel == null ? base.document().memoryModel() : restoredMemoryModel);
         long beforeCounter=store.changeVersion(),revision=next(control);insert(revision,input.baseRevision(),"DRAFT",input.document(),p,current.userId(),input.requestId(),digest);
         var before=new LinkedHashMap<String,Object>();var after=historyFacts(revision);
-        for(String provider:keys.keySet())if(!Objects.equals(connection(base.properties(),provider).getApiKey(),connection(p,provider).getApiKey())){before.put(provider+"Credential",false);after.put(provider+"Credential",true);}
+        for(String provider:keys.keySet()){var prevKey=knownProviders(base.properties()).contains(provider)?connection(base.properties(),provider).getApiKey():null;if(!Objects.equals(prevKey,connection(p,provider).getApiKey())){before.put(provider+"Credential",false);after.put(provider+"Credential",true);}}
         var changeReceipt=configHistory(current,revision,"DRAFT",input.requestId(),"SAVED",null,beforeCounter,before,after);
         var response=view(revision);if(protectedCommands())store.complete(current.userId(),input.requestId(),"DRAFT",target,digest,revision,response,changeReceipt);return response;
     });}
@@ -249,7 +402,8 @@ public class ModelConfigurationService implements ModelConfigurationApi {
     });reconcileMemory();}
     private LinkedHashMap<String,Object> historyFacts(long revision){
         var stored=row(revision);var document=runtime(revision).document();var fields=new LinkedHashMap<String,Object>();
-        fields.put("status",stored.get("status"));fields.put("modelCatalog",bounded(document.models().stream().map(model->model.id()+"="+model.enabled()).toList()));
+        fields.put("status",stored.get("status"));fields.put("modelCatalog",bounded(document.models().stream().map(model->model.id()+"="+model.enabled()+(model.thinking()!=null&&model.thinking().normalized()!=null?":"+model.thinking().normalized().summaryLabel():"")).toList()));
+        if(document.providers()!=null&&!document.providers().isEmpty())fields.put("providers",bounded(document.providers().stream().map(pr->pr.key()+":"+pr.name()).toList()));
         fields.put("defaultModel",document.defaultModel());fields.put("fallbackModels",bounded(document.fallbackModels()));fields.put("fallbackEnabled",document.fallbackEnabled());
         fields.put("timeoutMs",document.timeoutMs());fields.put("firstTokenTimeoutMs",document.firstTokenTimeoutMs());fields.put("maxOutputTokens",document.maxOutputTokens());
         fields.put("memoryModel",document.memoryModel());fields.put("activeRevision",Long.toString(store.activeRevision()));return fields;
@@ -259,8 +413,10 @@ public class ModelConfigurationService implements ModelConfigurationApi {
                                Map<String,Object> before,Map<String,Object> after){
         if(!collaboration()){audit.append(new OperationsAuditApi.Event(actor,"ENTERPRISE","MODEL_CONFIG",action,Long.toString(revision),request,result,revision));return null;}
         if(before.equals(after))return null;long version=store.changeVersion();if(version<=counter)version=store.advanceChangeVersion();
-        return collaborationHistory.record(actor,"MODEL_CONFIG","LLM_CONFIGURATION",Long.toString(revision),action,request,result,beforeVersion,version,before,after,
-                Set.of("dashscopeCredential","deepseekCredential","openaiCredential","geminiCredential"));
+        var redacted=new HashSet<>(Set.of("dashscopeCredential","deepseekCredential","openaiCredential","geminiCredential"));
+        for(var k:before.keySet())if(k.endsWith("Credential"))redacted.add(k);
+        for(var k:after.keySet())if(k.endsWith("Credential"))redacted.add(k);
+        return collaborationHistory.record(actor,"MODEL_CONFIG","LLM_CONFIGURATION",Long.toString(revision),action,request,result,beforeVersion,version,before,after,redacted);
     }
     public static ResponseStatusException fail(int code,String message){return new ResponseStatusException(HttpStatus.valueOf(code),message);}
 }

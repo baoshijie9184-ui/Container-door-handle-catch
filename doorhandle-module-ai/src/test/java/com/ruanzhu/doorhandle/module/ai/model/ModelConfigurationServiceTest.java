@@ -285,4 +285,47 @@ class ModelConfigurationServiceTest {
         assertThat(restored.status()).isEqualTo("DRAFT");assertThat(service.active().version()).isEqualTo(candidate.revision());
         assertThat(service.runtime(restored.revision()).properties().getDashscope().getApiKey()).isEqualTo("fixture-new-key");
     }
+
+    @Test void supervisorCanAddCustomCcSwitchProviderWithPerModelThinkingAndNeverLeaksSecrets() throws Exception {
+        var base = doc();
+        var options = new ArrayList<>(base.models());
+        options.add(new ModelConfigurationService.Option(
+                "kimi:kimi-k2", true, "Kimi K2",
+                new ModelThinkingPolicy("CUSTOM", null, "enable_thinking", "false")));
+        var providers = List.of(new ModelConfigurationService.ProviderProfile(
+                "kimi", "Kimi", "公司专用账号", "https://platform.kimi.com",
+                "https://api.moonshot.cn/v1", "OPENAI_CHAT_COMPLETIONS", "BEARER", false, "kimi"));
+        var nextDoc = new ModelConfigurationService.Document(
+                options, "kimi:kimi-k2", base.fallbackModels(), base.fallbackEnabled(),
+                base.timeoutMs(), base.firstTokenTimeoutMs(), base.maxOutputTokens(), base.memoryModel(), providers);
+        var saved = service.draft(boss, new ModelConfigurationService.Draft(
+                service.active().version(), "add-kimi-provider", nextDoc, Map.of("kimi", "fixture-kimi-secret")));
+        assertThat(saved.credentials()).containsEntry("kimi", true);
+        assertThat(json.writeValueAsString(service.list(boss))).doesNotContain("fixture-kimi-secret", "apiKey", "baseUrl");
+
+        publish(saved.revision(), "publish-kimi");
+        var live = service.runtime(saved.revision());
+        assertThat(live.properties().getCustomProviders()).containsKey("kimi");
+        assertThat(live.properties().getCustomProviders().get("kimi").getApiKey()).isEqualTo("fixture-kimi-secret");
+        assertThat(live.properties().getCustomProviders().get("kimi").getBaseUrl()).isEqualTo("https://api.moonshot.cn/v1");
+        assertThat(live.properties().getModelThinking().get("kimi:kimi-k2")).isEqualTo(
+                new ModelThinkingPolicy("CUSTOM", null, "enable_thinking", "false"));
+
+        // Invalid custom thinking param root (e.g. overwriting api_key) is rejected
+        var badOptions = new ArrayList<>(base.models());
+        badOptions.add(new ModelConfigurationService.Option(
+                "kimi:kimi-bad", true, null,
+                new ModelThinkingPolicy("CUSTOM", null, "api_key", "hijack")));
+        var badDoc = new ModelConfigurationService.Document(
+                badOptions, base.defaultModel(), base.fallbackModels(), base.fallbackEnabled(),
+                base.timeoutMs(), base.firstTokenTimeoutMs(), base.maxOutputTokens(), base.memoryModel(), providers);
+        assertThatThrownBy(() -> service.draft(boss, new ModelConfigurationService.Draft(
+                service.active().version(), "bad-thinking-param", badDoc, Map.of())))
+                .hasMessageContaining("核心协议字段");
+
+        // Custom provider credential can be revoked cleanly
+        service.revoke(boss, "kimi", saved.revision(), "revoke-kimi");
+        assertThatThrownBy(() -> service.assertUsable(saved.revision(), "kimi:kimi-k2"))
+                .hasMessageContaining("不可用");
+    }
 }

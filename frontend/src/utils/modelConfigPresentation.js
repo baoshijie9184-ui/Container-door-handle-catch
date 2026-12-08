@@ -1,13 +1,28 @@
 // Display allowlist only. Credentials and extra model metadata are never projected.
+import { formatThinkingBadge, normalizeThinkingPolicy } from './providerPresets'
+
 export const modelConfigFields = {
+  providers:'自定义供应商配置',
   models:'模型列表', defaultModel:'默认模型', memoryModel:'记忆提炼模型',
   fallbackModels:'备用模型顺序', timeoutMs:'总超时（毫秒）',
   firstTokenTimeoutMs:'首响应超时（毫秒）', maxOutputTokens:'最大输出 Token', fallbackEnabled:'备用切换'
 }
 export function modelConfigValue(field, value) {
+  if (field === 'providers') {
+    if (!Array.isArray(value) || !value.length) return []
+    return value.map(row => ({
+      key: typeof row?.key === 'string' ? row.key : '',
+      name: typeof row?.name === 'string' ? row.name : '',
+      endpointUrl: typeof row?.endpointUrl === 'string' ? row.endpointUrl : '',
+      upstreamFormat: typeof row?.upstreamFormat === 'string' ? row.upstreamFormat : ''
+    }))
+  }
   if (field === 'models') return Array.isArray(value) ? value.map(row => ({
     id: typeof row?.id === 'string' ? row.id : null,
-    enabled: typeof row?.enabled === 'boolean' ? row.enabled : null
+    enabled: typeof row?.enabled === 'boolean' ? row.enabled : null,
+    displayName: typeof row?.displayName === 'string' && row.displayName.trim() ? row.displayName.trim() : null,
+    thinking: normalizeThinkingPolicy(row?.thinking),
+    thinkingLabel: formatThinkingBadge(row?.thinking) || null
   })) : null
   if (field === 'fallbackModels') return Array.isArray(value) ? value.map(id => typeof id === 'string' ? id : null) : null
   if (field === 'fallbackEnabled') return typeof value === 'boolean' ? value : null
