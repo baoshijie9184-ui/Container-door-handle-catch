@@ -64,9 +64,8 @@ const routes = [
         meta: { title: '任务总表', requiresAuth: true }
       },
       {
-        path: 'inspection/tasks/detection', name: 'supervisorDetectionTasks',
-        component: () => import('../views/FolderTaskBoard.vue'),
-        meta: { title: '检测任务管理', requiresAuth: true, supervisorOnly: true, taskList: 'detection' }
+        path: 'inspection/tasks/detection',
+        redirect: to => ({ path: '/inspection/tasks', query: to.query, hash: to.hash })
       },
       {
         path: 'inspection/tasks/verification', name: 'supervisorVerificationTasks',

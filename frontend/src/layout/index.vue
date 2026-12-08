@@ -371,7 +371,6 @@ const navGroups = [
     items: [
       { path: '/inspection/tasks', label: '我的任务', desc: '受派检测和复检', inspectorOnly: true },
       { path: '/upload', label: '上传图片', desc: '批量上传原图', detectionEmployeeOnly: true },
-      { path: '/inspection/tasks/detection', label: '检测任务管理', desc: '检测派单与模型进度', supervisorOnly: true },
       { path: '/inspection/workbench', label: '图片检测', desc: '单图检测与图片文件夹检测入口' }
     ]
   },

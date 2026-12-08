@@ -81,7 +81,6 @@
             <p>{{ emptyMessage }}</p>
             <router-link v-if="awaitingDispatch || (uploadsOnly && uploadScope==='mine' && !keyword && !phase)" to="/inspection/uploads/all">查看全部上传</router-link>
             <router-link v-else-if="inbox && !keyword && !phase" :to="employeeScopeLink(false)">查看全部任务</router-link>
-            <router-link v-else-if="taskList==='detection' && keyword" :to="{path:'/inspection/tasks/verification',query:{keyword}}">在复检派单中查找</router-link>
           </template>
         </div>
         <el-table v-else ref="boardTable" class="board-table" :data="rows" row-key="taskId" style="width: 100%">
@@ -108,10 +107,10 @@
               <small class="batch-rejection">退回原因 {{ row.uploadApprovalReason }}</small>
             </el-tooltip>
           </template></el-table-column>
-          <el-table-column v-if="!uploadsOnly" :label="inboxKind==='detection' || taskList==='detection' ? '图片文件夹推理' : '检测任务状态'" min-width="220"><template #default="{row}">
+          <el-table-column v-if="!uploadsOnly" :label="inboxKind==='detection' ? '图片文件夹推理' : '检测任务状态'" min-width="220"><template #default="{row}">
             <TaskBoardStage :row="row" />
           </template></el-table-column>
-          <el-table-column v-if="!uploadsOnly && taskList!=='detection' && inboxKind!=='detection'" label="复检" min-width="220"><template #default="{row}">
+          <el-table-column v-if="!uploadsOnly && inboxKind!=='detection'" label="复检" min-width="220"><template #default="{row}">
             <TaskBoardStage :row="row" verification />
           </template></el-table-column>
           <el-table-column label="操作" :width="uploadsOnly ? 300 : 260"><template #default="{row}">
@@ -137,8 +136,8 @@
                 <div v-if="row.uploadApprovalStatus === 'REJECTED' && row.uploadApprovalReason"><dt>退回原因</dt><dd>{{ row.uploadApprovalReason }}</dd></div>
               </template>
               <template v-else>
-                <div><dt>{{ inboxKind==='detection' || taskList==='detection' ? '图片文件夹推理' : '检测任务状态' }}</dt><dd><TaskBoardStage :row="row" /></dd></div>
-                <div v-if="taskList!=='detection' && inboxKind!=='detection'"><dt>复检</dt><dd><TaskBoardStage :row="row" verification /></dd></div>
+                <div><dt>{{ inboxKind==='detection' ? '图片文件夹推理' : '检测任务状态' }}</dt><dd><TaskBoardStage :row="row" /></dd></div>
+                <div v-if="inboxKind!=='detection'"><dt>复检</dt><dd><TaskBoardStage :row="row" verification /></dd></div>
               </template>
             </dl>
             <TaskBoardActions v-bind="rowActions(row)" class="board-card-actions" @start="start" @assign="openAssign" @dispatch="openNew" @recheck="startRecheck" @approval="openUploadApproval" />
@@ -235,11 +234,10 @@ const inboxKind=computed(()=>inbox.value && ['detection','verification'].include
 const inboxTitle=computed(()=>({detection:'待我检测',verification:'待我复检'})[inboxKind.value])
 const directory=computed(()=>typeof route.query.directory==='string' ? route.query.directory : '')
 const phases = DETECTION_LIFECYCLE_PHASES
-const detectionPhases={'':'全部',READY:'待初次检测',DETECTING:'初次检测中',MODEL_DONE:'初次检测完成'}
 const inboxPhases={'':'全部待办',READY:'待初次检测',VERIFYING:'复检中'}
 const verificationPhases={'':'全部',WAITING_CHECK:'初次检测完成',VERIFYING:'复检中',CHECKED:'复检完成'}
 const pendingDetectionPhases={'':'全部待初次检测',READY:'待初次检测'}
-const listPhases=computed(()=>inboxKind.value==='verification' ? {} : inboxKind.value==='detection' ? pendingDetectionPhases : verificationList.value ? verificationPhases : taskList.value==='detection' ? detectionPhases : inbox.value ? inboxPhases : phases)
+const listPhases=computed(()=>inboxKind.value==='verification' ? {} : inboxKind.value==='detection' ? pendingDetectionPhases : verificationList.value ? verificationPhases : inbox.value ? inboxPhases : phases)
 const phase=computed(()=>Object.hasOwn(listPhases.value,route.query.phase) ? route.query.phase : '')
 const keyword=computed(()=>typeof route.query.keyword==='string' ? route.query.keyword : '')
 const assignedTaskId=computed(()=>!uploadsOnly.value && typeof route.query.assignedTaskId==='string' ? route.query.assignedTaskId : '')
@@ -414,7 +412,7 @@ async function save(){
     const assignedName=application.value?.applicantUserId || recipient.value.username
     dialog.value=false;ElMessage.success('检测任务已派单给 '+assignedName)
     const searchKeyword = target.value?.detectionNumber || target.value?.taskNumber || sourceUpload.value?.uploadNumber || taskId
-    const destination={path:'/inspection/tasks/detection',query:{keyword:searchKeyword}}
+    const destination={path:'/inspection/tasks',query:{keyword:searchKeyword}}
     if(router.resolve(destination).fullPath===route.fullPath)await load()
     else await router.push(destination)
   }catch(e){saveError.value=message(e)}finally{busy.value=false}

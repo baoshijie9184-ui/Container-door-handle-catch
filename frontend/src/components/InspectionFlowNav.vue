@@ -25,6 +25,7 @@ const current=computed(()=>{
   if (route.meta.uploadScope) return route.meta.awaitingDispatch || user.role!=='SUPERVISOR' ? 'records' : null
   if (route.path==='/upload') return 'upload'
   if (route.meta.taskList) return route.meta.taskList
+  if (route.path==='/inspection/history') return 'detection'
   if (route.path==='/inspection/tasks' && route.query.inbox==='1') return route.query.kind
   return null
 })

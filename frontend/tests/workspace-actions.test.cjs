@@ -1,5 +1,5 @@
 const test=require('node:test'), assert=require('node:assert/strict')
-const {importFrontendModule}=require('./helpers/project-source.cjs')
+const {importFrontendModule, readFrontendFile}=require('./helpers/project-source.cjs')
 const actions=importFrontendModule('src','utils','workspaceActions.js')
 
 test('旧工单和批次链接将原编号带入检测记录，不执行旧链接里的业务操作', async () => {
@@ -33,12 +33,15 @@ test('常用操作按角色和实际菜单过滤，支持用户常用的动作�
 })
 
 test('主管按上传、派单、复检派单、查看记录导航，员工优先进入本人分阶段的待办',async()=>{
-  const {inspectionActions,actionLocation}=await actions
+  const {inspectionActions,actionLocation,folderInferenceLocation}=await actions
   const supervisor=inspectionActions(true),employee=inspectionActions(false)
-  assert.deepEqual(supervisor.map(a=>a.path),['/upload','/inspection/uploads/dispatch','/inspection/tasks/verification','/inspection/tasks/detection'])
+  assert.deepEqual(supervisor.map(a=>a.path),['/upload','/inspection/uploads/dispatch','/inspection/tasks/verification','/inspection/history'])
   assert.deepEqual(supervisor.map(a=>a.label),['上传图片','检测派单','复检派单','查看记录'])
+  assert.deepEqual(folderInferenceLocation(true),{path:'/inspection/tasks'})
   assert.deepEqual(employee.slice(0,2).map(actionLocation),['detection','verification'].map(kind=>({path:'/inspection/tasks',query:{inbox:'1',kind}})))
   assert.deepEqual(employee.slice(2).map(a=>a.path),['/upload','/inspection/uploads/mine'])
+  const layoutSource = readFrontendFile('src', 'layout', 'index.vue')
+  assert.doesNotMatch(layoutSource, /检测任务管理|\/inspection\/tasks\/detection/)
 })
 
 test('主管产线派单按采集、检测、人工复检和维修排列，搜索保留待复检筛选', async () => {
