@@ -195,53 +195,6 @@ export const CC_PROVIDER_PRESETS = [
     ]
   },
   {
-    presetId: 'volcengine',
-    key: 'volcengine',
-    group: 'domestic',
-    name: '火山方舟（豆包）',
-    shortLabel: '火山豆包',
-    code: '豆包',
-    domain: 'console.volcengine.com/ark',
-    websiteUrl: 'https://console.volcengine.com/ark',
-    apiKeyUrl: 'https://console.volcengine.com/ark/region:ark+cn-beijing/apiKey',
-    color: '#0284c7',
-    bg: '#f0f9ff',
-    border: '#bae6fd',
-    upstreamFormat: 'OPENAI_CHAT_COMPLETIONS',
-    authField: 'BEARER',
-    fullUrl: false,
-    regions: [
-      { id: 'cn', label: '标准接口', endpointUrl: 'https://ark.cn-beijing.volces.com/api/v3' },
-      { id: 'coding', label: 'Coding Plan', endpointUrl: 'https://ark.cn-beijing.volces.com/api/coding/v3' }
-    ],
-    endpointUrl: 'https://ark.cn-beijing.volces.com/api/v3',
-    defaultModels: [
-      { model: 'doubao-seed-1-6-251015', displayName: '豆包 Seed 1.6', thinking: { mode: 'AUTO' } }
-    ]
-  },
-  {
-    presetId: 'siliconflow',
-    key: 'siliconflow',
-    group: 'domestic',
-    name: '硅基流动（SiliconFlow）',
-    shortLabel: '硅基流动',
-    code: '硅基',
-    domain: 'cloud.siliconflow.cn',
-    websiteUrl: 'https://cloud.siliconflow.cn',
-    apiKeyUrl: 'https://cloud.siliconflow.cn/account/ak',
-    color: '#0891b2',
-    bg: '#ecfeff',
-    border: '#a5f3fc',
-    upstreamFormat: 'OPENAI_CHAT_COMPLETIONS',
-    authField: 'BEARER',
-    fullUrl: false,
-    endpointUrl: 'https://api.siliconflow.cn/v1',
-    defaultModels: [
-      { model: 'deepseek-ai/DeepSeek-V3', displayName: 'DeepSeek-V3', thinking: { mode: 'AUTO' } },
-      { model: 'Qwen/Qwen3-32B', displayName: 'Qwen3-32B', thinking: { mode: 'OFF' } }
-    ]
-  },
-  {
     presetId: 'gemini',
     key: 'gemini',
     group: 'global',

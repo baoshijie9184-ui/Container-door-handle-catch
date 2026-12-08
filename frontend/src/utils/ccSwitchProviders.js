@@ -101,8 +101,6 @@ const KNOWN_EXTRA_PROVIDERS = {
   mimo: { label: '小米 MiMo', shortLabel: '小米 MiMo', code: 'Mi', color: '#ea580c', bg: '#fff7ed', border: '#fed7aa' },
   minimax: { label: 'MiniMax（稀宇科技）', shortLabel: 'MiniMax', code: 'MM', color: '#db2777', bg: '#fdf2f8', border: '#fbcfe8' },
   zhipu: { label: '智谱 GLM（BigModel）', shortLabel: '智谱 GLM', code: '智谱', color: '#7c3aed', bg: '#f5f3ff', border: '#ddd6fe' },
-  volcengine: { label: '火山方舟（豆包）', shortLabel: '火山豆包', code: '豆包', color: '#0284c7', bg: '#f0f9ff', border: '#bae6fd' },
-  siliconflow: { label: '硅基流动（SiliconFlow）', shortLabel: '硅基流动', code: '硅基', color: '#0891b2', bg: '#ecfeff', border: '#a5f3fc' },
   openrouter: { label: 'OpenRouter（聚合网关）', shortLabel: 'OpenRouter', code: 'OR', color: '#ea580c', bg: '#fff7ed', border: '#fed7aa' }
 }
 

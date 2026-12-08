@@ -128,7 +128,7 @@
           v-model="form.key"
           :disabled="isEdit"
           maxlength="24"
-          placeholder="例如：kimi、zhipu、siliconflow、my-relay"
+          placeholder="例如：kimi、mimo、minimax、zhipu、my-relay"
         />
       </div>
 
