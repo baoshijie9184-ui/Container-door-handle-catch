@@ -1,6 +1,6 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { importFrontendModule, readFrontendFile } = require('./helpers/project-source.cjs')
+const { importFrontendModule, readFrontendFile, readProjectFile } = require('./helpers/project-source.cjs')
 
 test('sidebar width clamping and drag collapse/expand stay within viewport-safe bounds', async () => {
   const {
@@ -106,4 +106,58 @@ test('model config left rail supports width resize dragging and provider drag-to
   assert.doesNotMatch(configVue, /localStorage|sessionStorage/)
   assert.match(ccCss, /--cc-hub-sidebar-width/)
   assert.match(ccCss, /\.cc-hub-resize-handle/)
+})
+
+test('all navigation rails across business, agent hub, plugins, trace, chat and standalone agent-ui support dragging', async () => {
+  const {
+    AGENT_RAIL_COLLAPSED_WIDTH,
+    AGENT_RAIL_MIN_WIDTH,
+    CHAT_SIDEBAR_COLLAPSED_WIDTH,
+    CHAT_SIDEBAR_MIN_WIDTH,
+    PLUGINS_SIDEBAR_DEFAULT_WIDTH,
+    PLUGINS_SIDEBAR_MIN_WIDTH,
+    TRACE_HISTORY_DEFAULT_WIDTH,
+    TRACE_HISTORY_MIN_WIDTH,
+    resolveAgentRailDrag,
+    clampPluginsSidebarWidth,
+    clampTraceHistoryWidth,
+    resolveChatSidebarDrag,
+    readStoredBoolean,
+    saveStoredBoolean
+  } = await importFrontendModule('src', 'utils', 'sidebarWidth.js')
+
+  assert.deepEqual(resolveAgentRailDrag(80, 900), { collapsed: true, width: AGENT_RAIL_COLLAPSED_WIDTH })
+  assert.deepEqual(resolveAgentRailDrag(150, 900), { collapsed: false, width: AGENT_RAIL_MIN_WIDTH })
+  assert.deepEqual(resolveAgentRailDrag(240, 900), { collapsed: false, width: 240 })
+
+  assert.equal(clampPluginsSidebarWidth(NaN, 1200), PLUGINS_SIDEBAR_DEFAULT_WIDTH)
+  assert.equal(clampPluginsSidebarWidth(100, 1200), PLUGINS_SIDEBAR_MIN_WIDTH)
+  assert.equal(clampTraceHistoryWidth(NaN, 1200), TRACE_HISTORY_DEFAULT_WIDTH)
+  assert.equal(clampTraceHistoryWidth(100, 1200), TRACE_HISTORY_MIN_WIDTH)
+
+  assert.deepEqual(resolveChatSidebarDrag(80, 900), { collapsed: true, width: CHAT_SIDEBAR_COLLAPSED_WIDTH })
+  assert.deepEqual(resolveChatSidebarDrag(150, 900), { collapsed: false, width: CHAT_SIDEBAR_MIN_WIDTH })
+  assert.deepEqual(resolveChatSidebarDrag(300, 900), { collapsed: false, width: 300 })
+
+  const bag = new Map()
+  const storage = { getItem: k => (bag.has(k) ? bag.get(k) : null), setItem: (k, v) => bag.set(k, v) }
+  saveStoredBoolean(storage, 'doorhandle.agentRail.collapsed', true)
+  assert.equal(readStoredBoolean(storage, 'doorhandle.agentRail.collapsed', false), true)
+  saveStoredBoolean(storage, 'doorhandle.agentRail.collapsed', false)
+  assert.equal(readStoredBoolean(storage, 'doorhandle.agentRail.collapsed', true), false)
+
+  const layout = readFrontendFile('src', 'layout', 'index.vue')
+  const agentSectionCss = readFrontendFile('src', 'assets', 'agent-section.css')
+  const plugins = readFrontendFile('src', 'views', 'AgentPlugins.vue')
+  const trace = readFrontendFile('src', 'views', 'AgentTrace.vue')
+  const chatSidebar = readFrontendFile('src', 'components', 'chat', 'ChatSidebar.vue')
+  const standaloneMain = readProjectFile('frontend-agent', 'src', 'main.jsx')
+
+  assert.match(layout, /agent-rail-expanded/)
+  assert.match(layout, /resolveAgentRailDrag/)
+  assert.match(agentSectionCss, /--agent-rail-active-width/)
+  assert.match(plugins, /class="plugins-resize-handle"/)
+  assert.match(trace, /class="trace-resize-handle"/)
+  assert.match(chatSidebar, /class="chat-sidebar-resize-handle"/)
+  assert.match(standaloneMain, /agent-left-resize-handle/)
 })

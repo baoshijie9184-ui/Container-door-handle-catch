@@ -1,6 +1,13 @@
 <template>
   <button v-if="compact && !collapsed" class="session-backdrop" type="button" aria-label="关闭会话列表" @click="closeCompactSidebar"></button>
-  <aside ref="sidebarRef" class="chat-sidebar" aria-label="助手会话侧栏" :class="{ collapsed: collapsed, compact: compact }" @keydown.esc="handleSidebarEscape">
+  <aside
+    ref="sidebarRef"
+    class="chat-sidebar"
+    aria-label="助手会话侧栏"
+    :class="{ collapsed: collapsed, compact: compact, 'is-resizing': isResizingSidebar }"
+    :style="chatSidebarStyle"
+    @keydown.esc="handleSidebarEscape"
+  >
     <!-- 折叠按钮 -->
     <button ref="sidebarToggleRef" type="button" class="sidebar-toggle" @click="collapsed = !collapsed" :title="collapsed ? '展开会话列表' : '收起会话列表'" :aria-label="collapsed ? '展开会话列表' : '收起会话列表'" :aria-expanded="!collapsed">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
@@ -8,6 +15,24 @@
         <polyline v-else points="15 18 9 12 15 6" />
       </svg>
     </button>
+
+    <div
+      class="chat-sidebar-resize-handle"
+      :class="{ 'is-dragging': isResizingSidebar }"
+      role="separator"
+      aria-orientation="vertical"
+      aria-label="拖拽调整会话侧栏宽度"
+      :aria-valuenow="collapsed ? CHAT_SIDEBAR_COLLAPSED_WIDTH : effectiveChatSidebarWidth"
+      :aria-valuemin="CHAT_SIDEBAR_MIN_WIDTH"
+      :aria-valuemax="chatSidebarMax"
+      tabindex="0"
+      title="拖拽调整会话侧栏宽度，双击恢复默认"
+      @pointerdown="startChatSidebarResize"
+      @dblclick="resetChatSidebarWidth"
+      @keydown="handleChatSidebarKeydown"
+    >
+      <span class="chat-sidebar-resize-grip" aria-hidden="true" />
+    </div>
 
     <template v-if="!collapsed">
       <header class="sidebar-caption">
@@ -435,6 +460,18 @@ import { useChatAssistantStore } from '@/stores/chatAssistant'
 import { Position } from '@element-plus/icons-vue'
 import {businessTimestamp} from '@/utils/beijingTime'
 import {SESSION_TITLE_MAX_LENGTH, sessionHistoryGroups, sessionMetadata, sessionPreview, sessionTimestampLabel} from '@/utils/sessionPresentation'
+import {
+  CHAT_SIDEBAR_COLLAPSED_WIDTH,
+  CHAT_SIDEBAR_DEFAULT_WIDTH,
+  CHAT_SIDEBAR_MAX_WIDTH,
+  CHAT_SIDEBAR_MIN_WIDTH,
+  CHAT_SIDEBAR_STORAGE_KEY,
+  clampChatSidebarWidth,
+  maxSidebarWidth,
+  readStoredSidebarWidth,
+  resolveChatSidebarDrag,
+  saveStoredSidebarWidth
+} from '@/utils/sidebarWidth.js'
 
 const props = defineProps({
   compact: {
@@ -446,10 +483,114 @@ const props = defineProps({
 const store = useChatAssistantStore()
 const collapsed = ref(props.compact)
 const sidebarRef=ref(null),sidebarToggleRef=ref(null),searchInputRef=ref(null)
+const chatSidebarWidth = ref(readStoredSidebarWidth(window.localStorage, CHAT_SIDEBAR_STORAGE_KEY, CHAT_SIDEBAR_DEFAULT_WIDTH))
+const parentContainerWidth = ref(960)
+const isResizingSidebar = ref(false)
+let activeChatPointerId = null
+let chatParentObserver = null
+
+const effectiveChatSidebarWidth = computed(() => clampChatSidebarWidth(chatSidebarWidth.value, parentContainerWidth.value))
+const chatSidebarMax = computed(() =>
+  maxSidebarWidth(parentContainerWidth.value, {
+    minWidth: CHAT_SIDEBAR_MIN_WIDTH,
+    maxLimit: CHAT_SIDEBAR_MAX_WIDTH,
+    minMainWidth: 260
+  })
+)
+const chatSidebarStyle = computed(() => ({
+  '--chat-sidebar-width': `${effectiveChatSidebarWidth.value}px`
+}))
+
+function syncChatParentWidth() {
+  const rect = sidebarRef.value?.parentElement?.getBoundingClientRect?.()
+  if (rect && rect.width > 0) parentContainerWidth.value = Math.round(rect.width)
+}
+
+function onChatSidebarPointerMove(event) {
+  if (!isResizingSidebar.value) return
+  if (activeChatPointerId !== null && event.pointerId !== activeChatPointerId) return
+  const left = sidebarRef.value?.getBoundingClientRect?.().left || 0
+  const next = resolveChatSidebarDrag(event.clientX - left, parentContainerWidth.value)
+  collapsed.value = next.collapsed
+  if (!next.collapsed) chatSidebarWidth.value = next.width
+}
+
+function stopChatSidebarResize() {
+  if (!isResizingSidebar.value) return
+  isResizingSidebar.value = false
+  activeChatPointerId = null
+  document.body.style.cursor = ''
+  document.body.style.userSelect = ''
+  window.removeEventListener('pointermove', onChatSidebarPointerMove)
+  window.removeEventListener('pointerup', stopChatSidebarResize)
+  window.removeEventListener('pointercancel', stopChatSidebarResize)
+  if (!collapsed.value) {
+    saveStoredSidebarWidth(window.localStorage, CHAT_SIDEBAR_STORAGE_KEY, effectiveChatSidebarWidth.value)
+  }
+}
+
+function startChatSidebarResize(event) {
+  if (event.pointerType === 'mouse' && event.button !== 0) return
+  syncChatParentWidth()
+  event.preventDefault()
+  event.currentTarget?.focus?.({ preventScroll: true })
+  isResizingSidebar.value = true
+  activeChatPointerId = event.pointerId ?? null
+  document.body.style.cursor = 'col-resize'
+  document.body.style.userSelect = 'none'
+  window.addEventListener('pointermove', onChatSidebarPointerMove)
+  window.addEventListener('pointerup', stopChatSidebarResize)
+  window.addEventListener('pointercancel', stopChatSidebarResize)
+}
+
+function resetChatSidebarWidth() {
+  collapsed.value = false
+  chatSidebarWidth.value = CHAT_SIDEBAR_DEFAULT_WIDTH
+  saveStoredSidebarWidth(window.localStorage, CHAT_SIDEBAR_STORAGE_KEY, CHAT_SIDEBAR_DEFAULT_WIDTH)
+}
+
+function handleChatSidebarKeydown(event) {
+  if (event.altKey || event.ctrlKey || event.metaKey) return
+  if (event.key === 'Enter' || event.key === '0') {
+    event.preventDefault()
+    resetChatSidebarWidth()
+    return
+  }
+  if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
+  event.preventDefault()
+  const step = event.shiftKey ? 48 : 16
+  if (collapsed.value && event.key === 'ArrowRight') {
+    collapsed.value = false
+    chatSidebarWidth.value = CHAT_SIDEBAR_MIN_WIDTH
+  } else if (event.key === 'Home') {
+    collapsed.value = false
+    chatSidebarWidth.value = CHAT_SIDEBAR_MIN_WIDTH
+  } else if (event.key === 'End') {
+    collapsed.value = false
+    chatSidebarWidth.value = chatSidebarMax.value
+  } else {
+    collapsed.value = false
+    chatSidebarWidth.value = clampChatSidebarWidth(effectiveChatSidebarWidth.value + (event.key === 'ArrowRight' ? step : -step), parentContainerWidth.value)
+  }
+  saveStoredSidebarWidth(window.localStorage, CHAT_SIDEBAR_STORAGE_KEY, chatSidebarWidth.value)
+}
+
 const historyNow = ref(Date.now())
 let historyClock
-onMounted(() => { historyClock = window.setInterval(() => { historyNow.value = Date.now() }, 60000) })
-onUnmounted(() => { window.clearInterval(historyClock) })
+onMounted(() => {
+  historyClock = window.setInterval(() => { historyNow.value = Date.now() }, 60000)
+  syncChatParentWidth()
+  if (typeof ResizeObserver !== 'undefined' && sidebarRef.value?.parentElement) {
+    chatParentObserver = new ResizeObserver(() => syncChatParentWidth())
+    chatParentObserver.observe(sidebarRef.value.parentElement)
+  }
+})
+onUnmounted(() => {
+  window.clearInterval(historyClock)
+  stopChatSidebarResize()
+  chatParentObserver?.disconnect()
+  chatParentObserver = null
+})
 
 watch(() => props.compact, (compact) => {
   collapsed.value = compact
@@ -800,7 +941,7 @@ const handleDeleteProject = async (projectId) => {
 
 <style scoped>
 .chat-sidebar {
-  width: 260px;
+  width: var(--chat-sidebar-width, 260px);
   flex-shrink: 0;
   background: #f8f9fc;
   border-right: 1px solid rgba(15, 23, 42, 0.06);
@@ -811,12 +952,65 @@ const handleDeleteProject = async (projectId) => {
   position: relative;
 }
 
+.chat-sidebar.is-resizing {
+  transition: none;
+  user-select: none;
+}
+
 .chat-sidebar.collapsed {
   width: 40px;
 }
 
-.chat-sidebar.compact:not(.collapsed) { position: absolute; inset: 0 auto 0 0; z-index: 32; width: min(260px, calc(100% - 40px)); box-shadow: 10px 0 30px #19315518; }
+.chat-sidebar.compact:not(.collapsed) { position: absolute; inset: 0 auto 0 0; z-index: 32; width: min(var(--chat-sidebar-width, 260px), calc(100% - 40px)); box-shadow: 10px 0 30px #19315518; }
 .session-backdrop { position: absolute; inset: 0; z-index: 31; background: #19315530; border: 0; cursor: pointer; }
+
+.chat-sidebar-resize-handle {
+  position: absolute;
+  top: 50px;
+  bottom: 0;
+  right: -5px;
+  width: 10px;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: col-resize;
+  touch-action: none;
+  outline: none;
+}
+
+.chat-sidebar-resize-handle::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 2px;
+  transform: translateX(-50%);
+  background: transparent;
+  transition: background-color 0.16s ease;
+}
+
+.chat-sidebar-resize-grip {
+  width: 4px;
+  height: 36px;
+  border-radius: 999px;
+  background: transparent;
+  transition: background-color 0.16s ease, transform 0.16s ease;
+}
+
+.chat-sidebar-resize-handle:hover::before,
+.chat-sidebar-resize-handle.is-dragging::before,
+.chat-sidebar-resize-handle:focus-visible::before,
+.chat-sidebar-resize-handle:hover .chat-sidebar-resize-grip,
+.chat-sidebar-resize-handle.is-dragging .chat-sidebar-resize-grip,
+.chat-sidebar-resize-handle:focus-visible .chat-sidebar-resize-grip {
+  background: var(--app-primary, #2563eb);
+}
+
+.chat-sidebar-resize-handle.is-dragging .chat-sidebar-resize-grip {
+  transform: scaleY(1.18);
+}
 
 .sidebar-toggle {
   position: absolute;

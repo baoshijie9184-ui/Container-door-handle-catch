@@ -1,7 +1,7 @@
 <template>
   <div
     class="layout-shell"
-    :class="{ 'sidebar-collapsed': collapsed, 'is-resizing-sidebar': isResizingSidebar, 'is-agent-section': isAgentSection, 'is-agent-workspace': isAgentChatRoute, 'is-trace-workspace': route.path === '/agent/trace' }"
+    :class="{ 'sidebar-collapsed': collapsed, 'agent-rail-expanded': isAgentSection && !agentRailCollapsed, 'is-resizing-sidebar': isResizingSidebar, 'is-agent-section': isAgentSection, 'is-agent-workspace': isAgentChatRoute, 'is-trace-workspace': route.path === '/agent/trace' }"
     :style="layoutShellStyle"
   >
     <button class="skip-link" type="button" @click="skipToMainContent">跳到主要内容</button>
@@ -158,6 +158,8 @@ import ChatAssistantLauncher from '@/components/chat/ChatAssistantLauncher.vue'
 import WorkspaceFinder from '@/components/WorkspaceFinder.vue'
 import { productionDispatch } from '@/utils/workspaceActions.js'
 import {
+  AGENT_RAIL_COLLAPSED_STORAGE_KEY,
+  AGENT_RAIL_COLLAPSED_WIDTH,
   AGENT_RAIL_DEFAULT_WIDTH,
   AGENT_RAIL_MAX_WIDTH,
   AGENT_RAIL_MIN_WIDTH,
@@ -169,8 +171,11 @@ import {
   clampAgentRailWidth,
   clampSidebarWidth,
   maxSidebarWidth,
+  readStoredBoolean,
   readStoredSidebarWidth,
+  resolveAgentRailDrag,
   resolveSidebarDrag,
+  saveStoredBoolean,
   saveStoredSidebarWidth
 } from '@/utils/sidebarWidth.js'
 import WorkspaceNavigation from '@/components/WorkspaceNavigation.vue'
@@ -203,6 +208,7 @@ const isMobile = computed(() => navigationRange.value === 'MOBILE')
 const mobileNavVisible = ref(false)
 const sidebarWidth = ref(readStoredSidebarWidth(window.localStorage, SIDEBAR_STORAGE_KEY, SIDEBAR_DEFAULT_WIDTH))
 const agentRailWidth = ref(readStoredSidebarWidth(window.localStorage, AGENT_RAIL_STORAGE_KEY, AGENT_RAIL_DEFAULT_WIDTH))
+const agentRailCollapsed = ref(readStoredBoolean(window.localStorage, AGENT_RAIL_COLLAPSED_STORAGE_KEY, window.innerWidth < 1050))
 const isResizingSidebar = ref(false)
 const layoutMainEl = ref(null)
 let activeResizePointerId = null
@@ -245,14 +251,14 @@ const isAgentChatRoute = computed(() => route.path === '/agent/chat')
 const isAgentSection = computed(() => route.path.startsWith('/agent/') && (route.path !== '/agent/model-quotas' || route.query.hub === 'agent'))
 const effectiveSidebarWidth = computed(() => clampSidebarWidth(sidebarWidth.value, viewportWidth.value))
 const effectiveAgentRailWidth = computed(() => clampAgentRailWidth(agentRailWidth.value, viewportWidth.value))
-const canResizeSidebar = computed(() => isAgentSection.value ? viewportWidth.value >= 1050 : !isMobile.value)
+const canResizeSidebar = computed(() => isAgentSection.value ? viewportWidth.value >= 480 : !isMobile.value)
 const activeSidebarWidth = computed(() => isAgentSection.value
-  ? effectiveAgentRailWidth.value
+  ? (agentRailCollapsed.value ? AGENT_RAIL_COLLAPSED_WIDTH : effectiveAgentRailWidth.value)
   : (collapsed.value ? SIDEBAR_COLLAPSED_WIDTH : effectiveSidebarWidth.value))
 const activeSidebarBounds = computed(() => isAgentSection.value
   ? {
       min: AGENT_RAIL_MIN_WIDTH,
-      max: maxSidebarWidth(viewportWidth.value, { minWidth: AGENT_RAIL_MIN_WIDTH, maxLimit: AGENT_RAIL_MAX_WIDTH, minMainWidth: 640 })
+      max: maxSidebarWidth(viewportWidth.value, { minWidth: AGENT_RAIL_MIN_WIDTH, maxLimit: AGENT_RAIL_MAX_WIDTH, minMainWidth: 360 })
     }
   : {
       min: SIDEBAR_MIN_WIDTH,
@@ -261,6 +267,7 @@ const activeSidebarBounds = computed(() => isAgentSection.value
 const layoutShellStyle = computed(() => ({
   '--sidebar-width': `${collapsed.value ? SIDEBAR_COLLAPSED_WIDTH : effectiveSidebarWidth.value}px`,
   '--agent-rail-width': `${effectiveAgentRailWidth.value}px`,
+  '--agent-rail-active-width': `${agentRailCollapsed.value ? AGENT_RAIL_COLLAPSED_WIDTH : effectiveAgentRailWidth.value}px`,
   '--resize-handle-left': `${activeSidebarWidth.value}px`
 }))
 
@@ -268,7 +275,11 @@ function onSidebarPointerMove(event) {
   if (!isResizingSidebar.value) return
   if (activeResizePointerId !== null && event.pointerId !== activeResizePointerId) return
   if (isAgentSection.value) {
-    agentRailWidth.value = clampAgentRailWidth(event.clientX, viewportWidth.value)
+    const next = resolveAgentRailDrag(event.clientX, viewportWidth.value)
+    agentRailCollapsed.value = next.collapsed
+    if (!next.collapsed) {
+      agentRailWidth.value = next.width
+    }
     return
   }
   const next = resolveSidebarDrag(event.clientX, viewportWidth.value)
@@ -288,7 +299,10 @@ function stopSidebarResize() {
   window.removeEventListener('pointerup', stopSidebarResize)
   window.removeEventListener('pointercancel', stopSidebarResize)
   if (isAgentSection.value) {
-    saveStoredSidebarWidth(window.localStorage, AGENT_RAIL_STORAGE_KEY, effectiveAgentRailWidth.value)
+    saveStoredBoolean(window.localStorage, AGENT_RAIL_COLLAPSED_STORAGE_KEY, agentRailCollapsed.value)
+    if (!agentRailCollapsed.value) {
+      saveStoredSidebarWidth(window.localStorage, AGENT_RAIL_STORAGE_KEY, effectiveAgentRailWidth.value)
+    }
   } else if (!collapsed.value) {
     saveStoredSidebarWidth(window.localStorage, SIDEBAR_STORAGE_KEY, effectiveSidebarWidth.value)
   }
@@ -311,7 +325,9 @@ function startSidebarResize(event) {
 function resetSidebarWidth() {
   if (!canResizeSidebar.value) return
   if (isAgentSection.value) {
+    agentRailCollapsed.value = false
     agentRailWidth.value = AGENT_RAIL_DEFAULT_WIDTH
+    saveStoredBoolean(window.localStorage, AGENT_RAIL_COLLAPSED_STORAGE_KEY, false)
     saveStoredSidebarWidth(window.localStorage, AGENT_RAIL_STORAGE_KEY, AGENT_RAIL_DEFAULT_WIDTH)
     return
   }
@@ -332,9 +348,21 @@ function handleSidebarResizeKeydown(event) {
   const step = event.shiftKey ? 48 : 16
   if (isAgentSection.value) {
     const { min, max } = activeSidebarBounds.value
-    const next = event.key === 'Home' ? min : event.key === 'End' ? max : clampAgentRailWidth(effectiveAgentRailWidth.value + (event.key === 'ArrowRight' ? step : -step), viewportWidth.value)
-    agentRailWidth.value = next
-    saveStoredSidebarWidth(window.localStorage, AGENT_RAIL_STORAGE_KEY, next)
+    if (agentRailCollapsed.value && event.key === 'ArrowRight') {
+      agentRailCollapsed.value = false
+      agentRailWidth.value = min
+    } else if (event.key === 'Home') {
+      agentRailCollapsed.value = false
+      agentRailWidth.value = min
+    } else if (event.key === 'End') {
+      agentRailCollapsed.value = false
+      agentRailWidth.value = max
+    } else {
+      agentRailCollapsed.value = false
+      agentRailWidth.value = clampAgentRailWidth(effectiveAgentRailWidth.value + (event.key === 'ArrowRight' ? step : -step), viewportWidth.value)
+    }
+    saveStoredBoolean(window.localStorage, AGENT_RAIL_COLLAPSED_STORAGE_KEY, agentRailCollapsed.value)
+    saveStoredSidebarWidth(window.localStorage, AGENT_RAIL_STORAGE_KEY, agentRailWidth.value)
     return
   }
   const { min, max } = activeSidebarBounds.value
@@ -706,18 +734,15 @@ onBeforeUnmount(() => {
 .agent-rail-footer {display:flex;flex-direction:column;gap:4px;width:100%;padding-top:8px;border-top:1px solid #e5e7eb}
 .agent-rail-foot-link {display:grid;place-items:center;min-height:34px;border-radius:8px;color:#52525b;text-decoration:none;font-size:13px;font-weight:500;transition:background-color .14s ease,color .14s ease}
 .agent-rail-foot-link:hover,.agent-rail-foot-link.selected {background:#e8eaef;color:#18181b}
-@media(min-width:1050px) {
-  #app .layout-shell.is-agent-section {grid-template-columns:var(--agent-rail-width, 210px) minmax(0,1fr)}
-  .agent-app-rail {align-items:stretch;gap:6px;padding:14px 10px 12px}
-  .agent-rail-head {justify-content:flex-start;padding:2px 6px 6px}
-  .agent-app-rail .agent-rail-brand {margin-bottom:0;width:30px;height:30px;border-radius:8px;font-size:16px}
-  .agent-rail-title {display:inline;font-size:15px;font-weight:700;color:#18181b;letter-spacing:-.01em;white-space:nowrap}
-  .agent-app-rail :deep(.app-account-menu) {align-self:center;margin-top:2px}
-  .agent-rail-group-label {display:block;padding:6px 10px 2px;font-size:11.5px;font-weight:600;color:#71717a;letter-spacing:.02em}
-  .rail-find,.agent-rail-link {display:flex;align-items:center;justify-content:flex-start;gap:9px;padding:7px 10px;width:100%;min-height:36px;height:auto;border-radius:8px;box-sizing:border-box;font-size:14px}
-  .rail-find span,.rail-item-name {display:inline;font-size:13.5px;font-weight:500;white-space:nowrap}
-  .agent-rail-links {gap:2px}
-  .agent-rail-foot-link {display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:6px 10px;width:100%}
-  .agent-rail-foot-link span {display:inline}
-}
+.agent-rail-expanded .agent-app-rail {align-items:stretch;gap:6px;padding:14px 10px 12px}
+.agent-rail-expanded .agent-rail-head {justify-content:flex-start;padding:2px 6px 6px}
+.agent-rail-expanded .agent-app-rail .agent-rail-brand {margin-bottom:0;width:30px;height:30px;border-radius:8px;font-size:16px}
+.agent-rail-expanded .agent-rail-title {display:inline;font-size:15px;font-weight:700;color:#18181b;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.agent-rail-expanded .agent-app-rail :deep(.app-account-menu) {align-self:center;margin-top:2px}
+.agent-rail-expanded .agent-rail-group-label {display:block;padding:6px 10px 2px;font-size:11.5px;font-weight:600;color:#71717a;letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.agent-rail-expanded .rail-find,.agent-rail-expanded .agent-rail-link {display:flex;align-items:center;justify-content:flex-start;gap:9px;padding:7px 10px;width:100%;min-height:36px;height:auto;border-radius:8px;box-sizing:border-box;font-size:14px}
+.agent-rail-expanded .rail-find span,.agent-rail-expanded .rail-item-name {display:inline;font-size:13.5px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.agent-rail-expanded .agent-rail-links {gap:2px}
+.agent-rail-expanded .agent-rail-foot-link {display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:6px 10px;width:100%}
+.agent-rail-expanded .agent-rail-foot-link span {display:inline;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 </style>

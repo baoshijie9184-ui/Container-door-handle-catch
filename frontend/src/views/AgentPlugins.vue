@@ -1,5 +1,11 @@
 <template>
-  <section class="plugins-shell app-panel" aria-label="插件与能力">
+  <section
+    ref="pluginsShellEl"
+    class="plugins-shell app-panel"
+    :class="{ 'is-resizing-sidebar': pluginsSidebarResize.isResizing.value }"
+    :style="{ '--plugins-sidebar-width': `${pluginsSidebarResize.effectiveWidth.value}px` }"
+    aria-label="插件与能力"
+  >
     <aside class="plugins-sidebar" aria-label="能力分类">
       <div class="plugins-sidebar-title">插件与能力</div>
       <nav class="plugins-nav">
@@ -16,6 +22,24 @@
         </button>
       </nav>
     </aside>
+
+    <div
+      class="plugins-resize-handle"
+      :class="{ 'is-dragging': pluginsSidebarResize.isResizing.value }"
+      role="separator"
+      aria-orientation="vertical"
+      aria-label="拖拽调整插件导航栏宽度"
+      :aria-valuenow="pluginsSidebarResize.effectiveWidth.value"
+      :aria-valuemin="pluginsSidebarResize.bounds.value.min"
+      :aria-valuemax="pluginsSidebarResize.bounds.value.max"
+      tabindex="0"
+      title="拖拽调整左侧栏宽度，双击恢复默认"
+      @pointerdown="pluginsSidebarResize.startResize"
+      @dblclick="pluginsSidebarResize.resetWidth"
+      @keydown="pluginsSidebarResize.handleKeydown"
+    >
+      <span class="plugins-resize-grip" aria-hidden="true" />
+    </div>
 
     <div class="plugins-content">
       <header class="plugins-header">
@@ -263,8 +287,23 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { captureAccountRequest } from '@/api/request'
 import { useUserStore } from '@/stores/user'
+import { useResizablePanel } from '@/composables/useResizablePanel'
+import {
+  PLUGINS_SIDEBAR_DEFAULT_WIDTH,
+  PLUGINS_SIDEBAR_MAX_WIDTH,
+  PLUGINS_SIDEBAR_MIN_WIDTH,
+  PLUGINS_SIDEBAR_STORAGE_KEY
+} from '@/utils/sidebarWidth.js'
 
 const request = captureAccountRequest()
+const pluginsSidebarResize = useResizablePanel({
+  storageKey: PLUGINS_SIDEBAR_STORAGE_KEY,
+  defaultWidth: PLUGINS_SIDEBAR_DEFAULT_WIDTH,
+  minWidth: PLUGINS_SIDEBAR_MIN_WIDTH,
+  maxLimit: PLUGINS_SIDEBAR_MAX_WIDTH,
+  minMainWidth: 360
+})
+const pluginsShellEl = pluginsSidebarResize.containerEl
 
 const userStore = useUserStore()
 const isSupervisor = computed(() => userStore.role === 'SUPERVISOR')
@@ -480,13 +519,66 @@ onMounted(loadAll)
 
 <style scoped>
 .plugins-shell {
+  position: relative;
   display: grid;
-  grid-template-columns: 210px minmax(0, 1fr);
+  grid-template-columns: var(--plugins-sidebar-width, 210px) minmax(0, 1fr);
   min-height: calc(100vh - 110px);
   background: #fff;
   border-radius: 14px;
   border: 1px solid #e5e7eb;
   overflow: hidden;
+}
+
+.plugins-shell.is-resizing-sidebar {
+  user-select: none;
+}
+
+.plugins-resize-handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--plugins-sidebar-width, 210px) - 5px);
+  width: 10px;
+  z-index: 15;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: col-resize;
+  touch-action: none;
+  outline: none;
+}
+
+.plugins-resize-handle::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 2px;
+  transform: translateX(-50%);
+  background: transparent;
+  transition: background-color 150ms ease;
+}
+
+.plugins-resize-grip {
+  width: 4px;
+  height: 36px;
+  border-radius: 999px;
+  background: transparent;
+  transition: background-color 150ms ease, transform 150ms ease;
+}
+
+.plugins-resize-handle:hover::before,
+.plugins-resize-handle.is-dragging::before,
+.plugins-resize-handle:focus-visible::before,
+.plugins-resize-handle:hover .plugins-resize-grip,
+.plugins-resize-handle.is-dragging .plugins-resize-grip,
+.plugins-resize-handle:focus-visible .plugins-resize-grip {
+  background: var(--app-primary, #2563eb);
+}
+
+.plugins-resize-handle.is-dragging .plugins-resize-grip {
+  transform: scaleY(1.18);
 }
 
 .plugins-sidebar {
@@ -809,9 +901,12 @@ onMounted(loadAll)
   font-size: 13.5px;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 720px) {
   .plugins-shell {
     grid-template-columns: 1fr;
+  }
+  .plugins-resize-handle {
+    display: none;
   }
   .plugins-sidebar {
     border-right: 0;

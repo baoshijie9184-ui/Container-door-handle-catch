@@ -1,7 +1,11 @@
 export const SIDEBAR_STORAGE_KEY = 'doorhandle.sidebar.width'
 export const AGENT_RAIL_STORAGE_KEY = 'doorhandle.agentRail.width'
+export const AGENT_RAIL_COLLAPSED_STORAGE_KEY = 'doorhandle.agentRail.collapsed'
 export const MODEL_CONFIG_RAIL_STORAGE_KEY = 'doorhandle.modelConfigRail.width'
 export const MODEL_CONFIG_PROVIDER_ORDER_KEY = 'doorhandle.modelConfig.providerOrder'
+export const PLUGINS_SIDEBAR_STORAGE_KEY = 'doorhandle.pluginsSidebar.width'
+export const TRACE_HISTORY_STORAGE_KEY = 'doorhandle.traceHistory.width'
+export const CHAT_SIDEBAR_STORAGE_KEY = 'doorhandle.chatSidebar.width'
 
 export const SIDEBAR_DEFAULT_WIDTH = 276
 export const SIDEBAR_COLLAPSED_WIDTH = 68
@@ -10,12 +14,28 @@ export const SIDEBAR_MAX_WIDTH = 440
 export const SIDEBAR_COLLAPSE_THRESHOLD = 132
 
 export const AGENT_RAIL_DEFAULT_WIDTH = 210
+export const AGENT_RAIL_COLLAPSED_WIDTH = 60
 export const AGENT_RAIL_MIN_WIDTH = 176
 export const AGENT_RAIL_MAX_WIDTH = 340
+export const AGENT_RAIL_COLLAPSE_THRESHOLD = 124
 
 export const MODEL_CONFIG_RAIL_DEFAULT_WIDTH = 276
 export const MODEL_CONFIG_RAIL_MIN_WIDTH = 204
 export const MODEL_CONFIG_RAIL_MAX_WIDTH = 440
+
+export const PLUGINS_SIDEBAR_DEFAULT_WIDTH = 210
+export const PLUGINS_SIDEBAR_MIN_WIDTH = 168
+export const PLUGINS_SIDEBAR_MAX_WIDTH = 360
+
+export const TRACE_HISTORY_DEFAULT_WIDTH = 236
+export const TRACE_HISTORY_MIN_WIDTH = 180
+export const TRACE_HISTORY_MAX_WIDTH = 420
+
+export const CHAT_SIDEBAR_DEFAULT_WIDTH = 260
+export const CHAT_SIDEBAR_COLLAPSED_WIDTH = 40
+export const CHAT_SIDEBAR_MIN_WIDTH = 200
+export const CHAT_SIDEBAR_MAX_WIDTH = 420
+export const CHAT_SIDEBAR_COLLAPSE_THRESHOLD = 128
 
 export function maxSidebarWidth(viewportWidth, {
   minWidth = SIDEBAR_MIN_WIDTH,
@@ -63,8 +83,21 @@ export function clampAgentRailWidth(width, viewportWidth) {
     defaultWidth: AGENT_RAIL_DEFAULT_WIDTH,
     minWidth: AGENT_RAIL_MIN_WIDTH,
     maxLimit: AGENT_RAIL_MAX_WIDTH,
-    minMainWidth: 640
+    minMainWidth: 360
   })
+}
+
+export function resolveAgentRailDrag(clientX, viewportWidth) {
+  if (typeof clientX !== 'number' || !Number.isFinite(clientX)) {
+    return { collapsed: false, width: clampAgentRailWidth(AGENT_RAIL_DEFAULT_WIDTH, viewportWidth) }
+  }
+  if (clientX < AGENT_RAIL_COLLAPSE_THRESHOLD) {
+    return { collapsed: true, width: AGENT_RAIL_COLLAPSED_WIDTH }
+  }
+  return {
+    collapsed: false,
+    width: clampAgentRailWidth(clientX, viewportWidth)
+  }
 }
 
 export function clampModelConfigRailWidth(width, shellWidth) {
@@ -74,6 +107,65 @@ export function clampModelConfigRailWidth(width, shellWidth) {
     maxLimit: MODEL_CONFIG_RAIL_MAX_WIDTH,
     minMainWidth: 420
   })
+}
+
+export function clampPluginsSidebarWidth(width, shellWidth) {
+  return clampSidebarWidth(width, shellWidth, {
+    defaultWidth: PLUGINS_SIDEBAR_DEFAULT_WIDTH,
+    minWidth: PLUGINS_SIDEBAR_MIN_WIDTH,
+    maxLimit: PLUGINS_SIDEBAR_MAX_WIDTH,
+    minMainWidth: 360
+  })
+}
+
+export function clampTraceHistoryWidth(width, shellWidth) {
+  return clampSidebarWidth(width, shellWidth, {
+    defaultWidth: TRACE_HISTORY_DEFAULT_WIDTH,
+    minWidth: TRACE_HISTORY_MIN_WIDTH,
+    maxLimit: TRACE_HISTORY_MAX_WIDTH,
+    minMainWidth: 360
+  })
+}
+
+export function clampChatSidebarWidth(width, containerWidth) {
+  return clampSidebarWidth(width, containerWidth, {
+    defaultWidth: CHAT_SIDEBAR_DEFAULT_WIDTH,
+    minWidth: CHAT_SIDEBAR_MIN_WIDTH,
+    maxLimit: CHAT_SIDEBAR_MAX_WIDTH,
+    minMainWidth: 260
+  })
+}
+
+export function resolveChatSidebarDrag(offsetX, containerWidth) {
+  if (typeof offsetX !== 'number' || !Number.isFinite(offsetX)) {
+    return { collapsed: false, width: clampChatSidebarWidth(CHAT_SIDEBAR_DEFAULT_WIDTH, containerWidth) }
+  }
+  if (offsetX < CHAT_SIDEBAR_COLLAPSE_THRESHOLD) {
+    return { collapsed: true, width: CHAT_SIDEBAR_COLLAPSED_WIDTH }
+  }
+  return {
+    collapsed: false,
+    width: clampChatSidebarWidth(offsetX, containerWidth)
+  }
+}
+
+export function readStoredBoolean(storage, key, fallback) {
+  try {
+    const raw = storage?.getItem?.(key)
+    if (raw === '1' || raw === 'true') return true
+    if (raw === '0' || raw === 'false') return false
+    return fallback
+  } catch {
+    return fallback
+  }
+}
+
+export function saveStoredBoolean(storage, key, value) {
+  try {
+    storage?.setItem?.(key, value ? '1' : '0')
+  } catch {
+    // ignore storage quota/privacy failures
+  }
 }
 
 export function reorderKeyList(keys, sourceKey, targetKey, position = 'before') {

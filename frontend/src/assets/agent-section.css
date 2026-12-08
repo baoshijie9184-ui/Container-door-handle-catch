@@ -1,5 +1,5 @@
 /* Agent pages share an application shell; business pages retain their layout. */
-#app .layout-shell.is-agent-section { grid-template-columns:60px minmax(0,1fr); background: #f5f7fc; }
+#app .layout-shell.is-agent-section { grid-template-columns:var(--agent-rail-active-width, 60px) minmax(0,1fr); background: #f5f7fc; }
 .agent-app-rail { display: flex; align-items: center; flex-direction: column; gap:14px; min-height:0; padding:18px 8px 14px; background: #fff; border-right: 1px solid #e6ebf4; }
 .agent-rail-brand { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 14px; color: #fff; background: linear-gradient(140deg, #1849be, #4387ff); box-shadow: 0 5px 14px #2563eb24; font-size: 21px; margin-bottom: 16px; }
 .agent-rail-links { display: flex; flex-direction: column; gap: 10px; flex: 1; min-height: 0; overflow-y: auto; }

@@ -88,6 +88,13 @@ function App() {
   const [panelTab,setPanelTab]=useState('agents');
   const [activeSideChatId,setActiveSideChatId]=useState('');
   const [viewportWidth,setViewportWidth]=useState(()=>window.innerWidth);
+  const LEFT_DEFAULT_WIDTH=296,LEFT_MIN_WIDTH=200,LEFT_MAX_WIDTH=440,LEFT_COLLAPSE_THRESHOLD=128;
+  const clampLeftWidth=(val,vw)=>{const max=Math.max(LEFT_MIN_WIDTH,Math.min(LEFT_MAX_WIDTH,Math.floor((vw||1280)-380)));return Math.round(Math.min(max,Math.max(LEFT_MIN_WIDTH,Number.isFinite(val)?val:LEFT_DEFAULT_WIDTH)));};
+  const [leftWidth,setLeftWidth]=useState(()=>{
+    try{const saved=parseInt(localStorage.getItem('agent_session_sidebar_width')||'',10);return Number.isFinite(saved)?clampLeftWidth(saved,window.innerWidth):LEFT_DEFAULT_WIDTH;}catch{return LEFT_DEFAULT_WIDTH;}
+  });
+  const [resizingLeft,setResizingLeft]=useState(false);
+  const leftResizeRef=useRef(false);
   const [infoWidth,setInfoWidth]=useState(()=>{
     try{const saved=parseInt(localStorage.getItem('agent_side_panel_width')||'',10);return Number.isFinite(saved)?clampSidePanelWidth(saved,window.innerWidth,window.innerWidth>900):SIDE_PANEL_DEFAULT_WIDTH;}catch{return SIDE_PANEL_DEFAULT_WIDTH;}
   });
@@ -97,11 +104,69 @@ function App() {
     const onResize=()=>{
       const vw=window.innerWidth;
       setViewportWidth(vw);
+      setLeftWidth(w=>clampLeftWidth(w,vw));
       setInfoWidth(w=>clampSidePanelWidth(w,vw,sidebarOpen));
     };
     window.addEventListener('resize',onResize);
     return()=>window.removeEventListener('resize',onResize);
   },[sidebarOpen]);
+  const saveLeftWidth=val=>{try{localStorage.setItem('agent_session_sidebar_width',String(val));}catch{}};
+  const clampedLeftWidth=clampLeftWidth(leftWidth,viewportWidth);
+  const activeLeftWidth=sidebarOpen?clampedLeftWidth:56;
+  function startLeftResize(event){
+    if(viewportWidth<=900)return;
+    event.preventDefault();
+    event.currentTarget?.focus({preventScroll:true});
+    leftResizeRef.current=true;
+    setResizingLeft(true);
+    document.body.style.cursor='col-resize';
+    document.body.style.userSelect='none';
+    let latest=clampedLeftWidth;
+    let openState=sidebarOpen;
+    const onMove=e=>{
+      if(!leftResizeRef.current)return;
+      const x=e.touches?e.touches[0].clientX:e.clientX;
+      if(x<LEFT_COLLAPSE_THRESHOLD){openState=false;setSidebarOpen(false);return;}
+      openState=true;setSidebarOpen(true);
+      latest=clampLeftWidth(x,window.innerWidth);
+      setLeftWidth(latest);
+    };
+    const onUp=()=>{
+      leftResizeRef.current=false;
+      setResizingLeft(false);
+      document.body.style.cursor='';
+      document.body.style.userSelect='';
+      window.removeEventListener('mousemove',onMove);
+      window.removeEventListener('mouseup',onUp);
+      window.removeEventListener('touchmove',onMove);
+      window.removeEventListener('touchend',onUp);
+      window.removeEventListener('touchcancel',onUp);
+      if(openState)saveLeftWidth(latest);
+    };
+    window.addEventListener('mousemove',onMove);
+    window.addEventListener('mouseup',onUp);
+    window.addEventListener('touchmove',onMove,{passive:false});
+    window.addEventListener('touchend',onUp);
+    window.addEventListener('touchcancel',onUp);
+  }
+  function resetLeftWidth(){
+    if(viewportWidth<=900)return;
+    setSidebarOpen(true);
+    setLeftWidth(LEFT_DEFAULT_WIDTH);
+    saveLeftWidth(LEFT_DEFAULT_WIDTH);
+  }
+  function handleLeftResizeKeyDown(event){
+    if(viewportWidth<=900||event.altKey||event.ctrlKey||event.metaKey)return;
+    if(event.key==='Enter'||event.key==='0'){event.preventDefault();resetLeftWidth();return;}
+    if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;
+    event.preventDefault();
+    const step=event.shiftKey?48:16;
+    const max=clampLeftWidth(LEFT_MAX_WIDTH,viewportWidth);
+    const next=event.key==='Home'?LEFT_MIN_WIDTH:event.key==='End'?max:clampLeftWidth(clampedLeftWidth+(event.key==='ArrowRight'?step:-step),viewportWidth);
+    setSidebarOpen(true);
+    setLeftWidth(next);
+    saveLeftWidth(next);
+  }
   const saveInfoWidth=val=>{try{localStorage.setItem('agent_side_panel_width',String(val));}catch{}};
   const clampedInfoWidth=clampSidePanelWidth(infoWidth,viewportWidth,sidebarOpen);
   const maxInfoWidth=maxSidePanelWidth(viewportWidth,sidebarOpen);
@@ -470,7 +535,7 @@ function App() {
     setInfoOpen(true);
   }
   return <ConfigProvider prefixCls="ant" iconfont="" theme={{ cssVar:{key:'doorhandle-workbench'}, token: { colorPrimary: '#2563eb', colorSuccess: '#375c85', colorWarning: '#b45309', colorError: '#dc2626', colorText: '#181b23', colorTextSecondary: '#525b6a', colorBorder: '#e6e8ec', borderRadius: 8, fontSize: 15, fontFamily: '"Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif', motion: !reducedMotion, motionDurationMid: '0.2s' } }}>
-    <Layout className={`agent-shell ${sidebarOpen ? 'with-sessions' : ''} ${infoOpen ? 'with-info' : ''} ${resizingInfo ? 'is-resizing' : ''}`} style={{ '--agent-info-width': `${clampedInfoWidth}px` }}>
+    <Layout className={`agent-shell ${sidebarOpen ? 'with-sessions' : ''} ${infoOpen ? 'with-info' : ''} ${resizingInfo || resizingLeft ? 'is-resizing' : ''}`} style={{ '--agent-info-width': `${clampedInfoWidth}px`, '--agent-left-width': `${clampedLeftWidth}px`, '--agent-left-handle-pos': `${activeLeftWidth}px` }}>
       <nav id="agent-sessions" className="session-sidebar" aria-label="对话历史" hidden={!sidebarOpen}>
         <a className="agent-brand" href={BUSINESS} title={SYSTEM_NAME} aria-label={SYSTEM_NAME}><span className="brand-symbol"><ScanLine size={20} aria-hidden="true" /></span><span>{SYSTEM_SHORT_NAME}</span></a>
         <Button className="new-session" aria-label="新建对话" type="primary" icon={<PlusOutlined aria-hidden="true" />} onClick={newSession} disabled={loading||sessionLoading}>新建对话</Button>
@@ -483,6 +548,7 @@ function App() {
         <div aria-hidden="true"/>
         <a href={BUSINESS} aria-label="返回业务系统" title="返回业务系统"><ArrowLeft size={18} aria-hidden="true"/></a>
       </nav>}
+      {viewportWidth > 900 && <div className={`agent-left-resize-handle ${resizingLeft ? 'is-dragging' : ''}`} role="separator" aria-orientation="vertical" aria-label="拖拽调整左侧导航栏宽度" aria-valuenow={activeLeftWidth} aria-valuemin={LEFT_MIN_WIDTH} aria-valuemax={clampLeftWidth(LEFT_MAX_WIDTH, viewportWidth)} tabIndex={0} title="拖拽调整左侧导航栏宽度，双击恢复默认" onMouseDown={startLeftResize} onTouchStart={startLeftResize} onDoubleClick={resetLeftWidth} onKeyDown={handleLeftResizeKeyDown}><span className="agent-left-resize-grip" aria-hidden="true" /></div>}
       {sidebarOpen && <button className="sidebar-scrim" aria-label="收起会话列表" onClick={closeSessionSidebar} />}
       <main className="agent-main">
         <header className="agent-header">
