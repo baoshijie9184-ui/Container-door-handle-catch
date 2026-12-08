@@ -39,8 +39,13 @@
         <el-table-column label="资源" min-width="195">
           <template #default="{ row }"><div class="audit-cell"><strong>{{ row.resource_id || '资源未记录' }}</strong><small>版本 {{ row.resource_version ?? '未知' }} · {{ auditScopeLabel(row.scope) }}</small></div></template>
         </el-table-column>
-        <el-table-column label="账号 ID" width="100">
-          <template #default="{ row }">{{ row.actor_user_id ?? '未记录' }}</template>
+        <el-table-column label="操作人" min-width="155">
+          <template #default="{ row }">
+            <div class="audit-cell">
+              <strong>{{ auditActorLabel(row) }}</strong>
+              <small v-if="auditActorSublabel(row)">{{ auditActorSublabel(row) }}</small>
+            </div>
+          </template>
         </el-table-column>
         <el-table-column label="记录结果" min-width="140">
           <template #default="{ row }"><StatusBadge domain="audit" :code="row.result" /></template>
@@ -77,8 +82,11 @@
             <template #empty>
               <CollectionEmptyState :loading="deliveryLoading || (!deliveryLoaded && !deliveryError)" :error="deliveryError" empty-title="当前范围暂无文件交付记录" empty-description="" @retry="retryDelivery" />
             </template>
-            <el-table-column label="业务资源" min-width="220">
+            <el-table-column label="业务资源" min-width="210">
               <template #default="{ row }"><div class="audit-cell"><strong>{{ auditDomainLabel(row.domain) }}</strong><small>{{ row.resource_id || '资源未记录' }}</small></div></template>
+            </el-table-column>
+            <el-table-column label="操作人" min-width="150">
+              <template #default="{ row }"><div class="audit-cell"><strong>{{ auditActorLabel(row) }}</strong><small v-if="auditActorSublabel(row)">{{ auditActorSublabel(row) }}</small></div></template>
             </el-table-column>
             <el-table-column label="交付状态" min-width="180">
               <template #default="{ row }"><StatusBadge domain="delivery" :code="row.state" /></template>
@@ -132,7 +140,7 @@ import { clampPage, normalizePage } from '@/utils/pagination'
 import { knownCount } from '@/utils/countPresentation'
 import AppPagination from '@/components/AppPagination.vue'
 import CollectionEmptyState from '@/components/CollectionEmptyState.vue'
-import { auditDomainOptions, auditDomainLabel, auditScopeLabel, auditActionLabel, auditTime, deliveryBytes } from '@/utils/auditPresentation'
+import { auditDomainOptions, auditDomainLabel, auditScopeLabel, auditActionLabel, auditTime, deliveryBytes, auditActorLabel, auditActorSublabel } from '@/utils/auditPresentation'
 import AuditRecordDetails from '@/components/AuditRecordDetails.vue'
 
 const userStore = useUserStore()

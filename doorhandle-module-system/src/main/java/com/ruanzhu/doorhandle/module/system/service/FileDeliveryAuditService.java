@@ -30,6 +30,8 @@ public class FileDeliveryAuditService {
             .enable(com.fasterxml.jackson.databind.DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES);
     private final JdbcWorkflowStore workflows;
     private final OperationsAuditPersistence records;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private AuditActorResolver auditActors;
     public FileDeliveryAuditService(JdbcTemplate jdbc,PlatformTransactionManager manager,BusinessUserDirectory users,ObjectProvider<OperationsAuditApi> audit) {
         this.jdbc=jdbc;tx=new TransactionTemplate(manager);tx.setTimeout(5);this.users=users;this.audit=audit;
         workflows=new JdbcWorkflowStore(jdbc,json,FileDeliveryProtocol.protocols());records=new OperationsAuditPersistence(jdbc);
@@ -109,8 +111,10 @@ public class FileDeliveryAuditService {
         var user=users.current(actor.userId(),actor.username());
         if(before<1 || size<1 || size>100)throw new IllegalArgumentException("交付分页无效");
         String where=user.supervisor()?"(file_delivery_scope='ENTERPRISE' OR owner_user_id=?)":"owner_user_id=?";
-        return jdbc.query("SELECT id,workflow_id,owner_user_id,resource_id,status,revision,payload_json,created_at,updated_at FROM workflow_instance "
+        var rows=jdbc.query("SELECT id,workflow_id,owner_user_id,resource_id,status,revision,payload_json,created_at,updated_at FROM workflow_instance "
                 + "WHERE kind='FILE_DELIVERY' AND id<? AND "+where+" ORDER BY id DESC LIMIT ?",(rs,index)->mapDeliveryRow(rs),before,user.userId(),size);
+        if(auditActors!=null && !rows.isEmpty())auditActors.enrichAuditRows(rows);
+        return rows;
     }
     public Map<String,Object> listPage(AgentActor actor,int page,int size) {
         var user=users.current(actor.userId(),actor.username());
@@ -125,6 +129,7 @@ public class FileDeliveryAuditService {
         } else {
             rows=jdbc.query("SELECT id,workflow_id,owner_user_id,resource_id,status,revision,payload_json,created_at,updated_at FROM workflow_instance "
                     + "WHERE kind='FILE_DELIVERY' AND "+where+" ORDER BY id DESC LIMIT ? OFFSET ?",(rs,index)->mapDeliveryRow(rs),user.userId(),size,offset);
+            if(auditActors!=null && !rows.isEmpty())auditActors.enrichAuditRows(rows);
         }
         Map<String,Object> result=new LinkedHashMap<>();
         result.put("records",rows);result.put("total",total);result.put("page",page);result.put("size",size);

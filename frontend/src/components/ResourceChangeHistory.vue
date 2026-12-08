@@ -11,7 +11,7 @@
       <label>业务域<el-select v-model="filters.domain" clearable placeholder="全部业务域"><el-option v-for="item in auditDomainOptions" :key="item.value" :label="item.label" :value="item.value" /></el-select></label>
       <label>资源类型<el-input v-model="filters.resourceType" maxlength="64" placeholder="例如 DETECTION_TASK" clearable /></label>
       <label>资源编号<el-input v-model="filters.resourceId" maxlength="128" placeholder="与资源类型同时填写" clearable /></label>
-      <label v-if="supervisor">操作账号 ID<el-input v-model="filters.actorUserId" maxlength="20" clearable /></label>
+      <label v-if="supervisor">操作人 / 账号<el-input v-model="filters.actor" maxlength="64" placeholder="姓名、工号或登录账号" clearable /></label>
       <label v-if="supervisor">操作时角色<el-select v-model="filters.actorRole" clearable><el-option label="主管" value="SUPERVISOR" /><el-option label="检测人员" value="INSPECTOR" /></el-select></label>
       <label>操作<el-input v-model="filters.action" maxlength="48" clearable placeholder="例如 UPDATE" /></label>
       <label>开始时间<input v-model="filters.from" type="datetime-local" /></label>
@@ -99,7 +99,7 @@ import CollectionEmptyState from './CollectionEmptyState.vue'
 const props = defineProps({ resourceType: String, resourceId: [String, Number], domain: String, compact: Boolean })
 const route = useRoute(), user = useUserStore(), supervisor = computed(() => user.role === 'SUPERVISOR')
 const historyEnabled = computed(() => user.isAuthenticated && user.capabilities?.changeHistory === true)
-const empty = () => ({ domain: props.domain || '', resourceType: props.resourceType || '', resourceId: String(props.resourceId || ''), actorUserId: '', actorRole: '', action: '', from: '', to: '' })
+const empty = () => ({ domain: props.domain || '', resourceType: props.resourceType || '', resourceId: String(props.resourceId || ''), actor: '', actorRole: '', action: '', from: '', to: '' })
 const filters = reactive(empty()), applied = ref({}), rows = ref([]), nextCursor = ref(null), loaded = ref(false), loading = ref(false), error = ref('')
 const detail = ref(null), detailOpen = ref(false), detailLoading = ref(false), detailError = ref('')
 
@@ -123,9 +123,9 @@ const listRead = scope.channel(), detailRead = scope.channel()
 const { changed } = useResourceChanges({ resourceType: computed(() => props.resourceType), resourceId: computed(() => props.resourceId), isEditing: () => rows.value.length > 0, refresh: () => load(false), revalidate: validateDetailAccess })
 
 function query() {
-  const values = { ...filters }
+  const values = { ...filters, actor: typeof filters.actor === 'string' ? filters.actor.trim() : '' }
   if (!!values.resourceType !== !!values.resourceId) throw new Error('资源类型和编号需要同时填写')
-  if (values.actorUserId && !/^[1-9]\d{0,18}$/.test(values.actorUserId)) throw new Error('操作账号 ID 须为正整数')
+  if (values.actor.length > 64) throw new Error('操作人关键词不超过 64 个字符')
   if (values.from && values.to && values.from > values.to) throw new Error('开始时间不能晚于结束时间')
   return Object.fromEntries(Object.entries({
     ...values, from: undefined, to: undefined,

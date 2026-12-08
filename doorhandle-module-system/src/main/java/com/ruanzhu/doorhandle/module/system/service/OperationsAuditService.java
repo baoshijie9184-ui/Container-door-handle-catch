@@ -20,6 +20,8 @@ public class OperationsAuditService implements OperationsAuditApi, SystemChangeA
     private org.springframework.context.ApplicationEventPublisher publisher;
     private com.ruanzhu.doorhandle.module.system.mapper.AccountEmployeeBindingMapper bindings;
     private com.ruanzhu.doorhandle.contracts.organization.EmployeeDirectoryApi employees;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private AuditActorResolver auditActors;
     @org.springframework.beans.factory.annotation.Value("${collaboration.change-history.enabled:false}") private boolean changeHistoryEnabled;
     @org.springframework.beans.factory.annotation.Value("${collaboration.mutations.enabled:false}") private boolean mutationsEnabled;
     public OperationsAuditService(JdbcTemplate jdbc,BusinessUserDirectory users) {
@@ -101,7 +103,20 @@ public class OperationsAuditService implements OperationsAuditApi, SystemChangeA
         row.put("id",rs.getLong("id"));row.put("actor_user_id",rs.getObject("actor_user_id"));row.put("scope",payload.scope());
         row.put("domain",payload.domain());row.put("action",rs.getString("action"));row.put("resource_id",rs.getString("resource_id"));
         row.put("request_id",rs.getString("request_id"));row.put("result",payload.result());row.put("resource_version",payload.resourceVersion());
+        if(payload.detail()!=null) {
+            if(payload.detail().actorUsername()!=null && !payload.detail().actorUsername().isBlank())row.put("actor_username",payload.detail().actorUsername());
+            if(payload.detail().actorDisplayName()!=null && !payload.detail().actorDisplayName().isBlank())row.put("actor_display_name",payload.detail().actorDisplayName());
+        }
         row.put("created_at",OperationsAuditPersistence.displayTime(rs.getObject("occurred_at",LocalDateTime.class)));return row;
+    }
+    private void enrichAuditRows(List<Map<String,Object>> rows) {
+        if(auditActors!=null && rows!=null && !rows.isEmpty())auditActors.enrichAuditRows(rows);
+    }
+    private Map<Long,AuditActorResolver.ActorSummary> resolveActorMap(List<Map<String,Object>> rows) {
+        if(auditActors==null || rows==null || rows.isEmpty())return Map.of();
+        Set<Long> ids=new LinkedHashSet<>();
+        for(var row:rows) {Long uid=AuditActorResolver.asLong(row.get("actor_user_id"));if(uid!=null && uid>0)ids.add(uid);}
+        return auditActors.resolve(ids);
     }
     public List<Map<String,Object>> list(AgentActor actor,long before,int size,String domain) {
         var fresh=current(actor);
@@ -112,7 +127,9 @@ public class OperationsAuditService implements OperationsAuditApi, SystemChangeA
         sql+=fresh.supervisor()?" AND (operation_scope='ENTERPRISE' OR actor_user_id=?)":" AND actor_user_id=?";args.add(fresh.userId());
         if(domain!=null && !domain.isBlank()) {sql+=" AND operation_domain=?";args.add(OperationsAuditPersistence.token(domain,48));}
         args.add(size);
-        return jdbc.query(sql+" ORDER BY id DESC LIMIT ?",(rs,index)->mapAuditRow(rs),args.toArray());
+        var rows=jdbc.query(sql+" ORDER BY id DESC LIMIT ?",(rs,index)->mapAuditRow(rs),args.toArray());
+        enrichAuditRows(rows);
+        return rows;
     }
     public Map<String,Object> listPage(AgentActor actor,int page,int size,String domain) {
         var fresh=current(actor);
@@ -132,13 +149,19 @@ public class OperationsAuditService implements OperationsAuditApi, SystemChangeA
             var rowArgs=new ArrayList<Object>(whereArgs);rowArgs.add(size);rowArgs.add(offset);
             rows=jdbc.query("SELECT id,actor_user_id,operation_scope,operation_domain,action,resource_id,request_id,operation_result,payload_version,payload_json,occurred_at "
                     +where+" ORDER BY id DESC LIMIT ? OFFSET ?",(rs,index)->mapAuditRow(rs),rowArgs.toArray());
+            enrichAuditRows(rows);
         }
         Map<String,Object> result=new LinkedHashMap<>();
         result.put("records",rows);result.put("total",total);result.put("page",page);result.put("size",size);
         return result;
     }
-    public record Filter(String domain,String resourceType,String resourceId,String actorUserId,String actorRole,
-                         String action,java.time.Instant occurredFrom,java.time.Instant occurredTo) { }
+    public record Filter(String domain,String resourceType,String resourceId,String actorUserId,String actorKeyword,String actorRole,
+                         String action,java.time.Instant occurredFrom,java.time.Instant occurredTo) {
+        public Filter(String domain,String resourceType,String resourceId,String actorUserId,String actorRole,
+                      String action,java.time.Instant occurredFrom,java.time.Instant occurredTo) {
+            this(domain,resourceType,resourceId,actorUserId,null,actorRole,action,occurredFrom,occurredTo);
+        }
+    }
     public List<ChangeHistory.Latest> latest(AgentActor requested,List<ChangeHistory.ResourceKey> resources){
         if(!changeHistoryEnabled)throw new com.ruanzhu.doorhandle.common.BusinessException(404,"修改记录尚未启用");
         var actor=current(requested);
@@ -157,11 +180,13 @@ public class OperationsAuditService implements OperationsAuditApi, SystemChangeA
         String sql="SELECT * FROM (SELECT e.*,ROW_NUMBER() OVER (PARTITION BY operation_domain,operation_resource_type,resource_id ORDER BY id DESC) AS latest_rank "
                 +"FROM audit_event e WHERE kind='OPERATIONS' AND payload_version IN (2,3) AND (operation_scope='ENTERPRISE' OR actor_user_id=?) AND ("
                 +String.join(" OR ",terms)+")) ranked WHERE latest_rank=1";
+        var rawRows=jdbc.queryForList(sql,args.toArray());
+        var actorMap=resolveActorMap(rawRows);
         var found=new HashMap<ChangeHistory.ResourceKey,ChangeHistory.Item>();
-        for(var row:jdbc.queryForList(sql,args.toArray())){
+        for(var row:rawRows){
             var payload=decode(row);
             if(!allowed(actor,row,payload))continue;
-            found.put(new ChangeHistory.ResourceKey(payload.domain(),payload.detail().resourceType(),String.valueOf(row.get("resource_id"))),item(row,payload,true));
+            found.put(new ChangeHistory.ResourceKey(payload.domain(),payload.detail().resourceType(),String.valueOf(row.get("resource_id"))),item(row,payload,true,actorMap));
         }
         return permitted.stream().map(key->new ChangeHistory.Latest(key,found.get(key))).toList();
     }
@@ -178,14 +203,29 @@ public class OperationsAuditService implements OperationsAuditApi, SystemChangeA
         if(filter.domain()!=null){sql+=" AND operation_domain=?";args.add(OperationsAuditPersistence.token(filter.domain(),48));}
         if(filter.resourceType()!=null){sql+=" AND payload_version IN (2,3) AND operation_resource_type=? AND resource_id=?";args.add(OperationsAuditPersistence.token(filter.resourceType(),64));args.add(OperationsAuditPersistence.token(filter.resourceId(),160));}
         if(filter.actorUserId()!=null){if(!filter.actorUserId().matches("[1-9][0-9]{0,18}"))throw new IllegalArgumentException("账号无效");sql+=" AND actor_user_id=?";args.add(Long.parseLong(filter.actorUserId()));}
+        if(filter.actorKeyword()!=null && !filter.actorKeyword().isBlank()){
+            String kw=filter.actorKeyword().trim();
+            if(kw.length()>64)throw new IllegalArgumentException("操作人关键词过长");
+            Set<Long> matchedIds=auditActors!=null?auditActors.searchUserIds(kw):(kw.matches("[1-9][0-9]{0,18}")?Set.of(Long.parseLong(kw)):Set.of());
+            StringBuilder clause=new StringBuilder(" AND (");
+            if(!matchedIds.isEmpty()) {
+                clause.append("actor_user_id IN (").append(String.join(",",Collections.nCopies(matchedIds.size(),"?"))).append(") OR ");
+                args.addAll(matchedIds);
+            }
+            clause.append("(payload_version=2 AND (LOCATE(LOWER(?), LOWER(COALESCE(JSON_UNQUOTE(JSON_EXTRACT(payload_json,'$.actorUsername')),'')))>0 ")
+                  .append("OR LOCATE(LOWER(?), LOWER(COALESCE(JSON_UNQUOTE(JSON_EXTRACT(payload_json,'$.actorDisplayName')),'')))>0)))");
+            args.add(kw);args.add(kw);
+            sql+=clause;
+        }
         if(filter.actorRole()!=null){if(!Set.of("SUPERVISOR","INSPECTOR").contains(filter.actorRole()))throw new IllegalArgumentException("角色无效");sql+=" AND payload_version=2 AND JSON_UNQUOTE(JSON_EXTRACT(payload_json,'$.actorRole'))=?";args.add(filter.actorRole());}
         if(filter.action()!=null){sql+=" AND action=?";args.add(OperationsAuditPersistence.token(filter.action(),64));}
         if(filter.occurredFrom()!=null){sql+=" AND occurred_at>=?";args.add(LocalDateTime.ofInstant(filter.occurredFrom(),java.time.ZoneOffset.UTC));}
         if(filter.occurredTo()!=null){sql+=" AND occurred_at<?";args.add(LocalDateTime.ofInstant(filter.occurredTo(),java.time.ZoneOffset.UTC));}
         args.add(Math.min(1000,size*10));var rows=jdbc.queryForList(sql+" ORDER BY id DESC LIMIT ?",args.toArray());
+        var actorMap=resolveActorMap(rows);
         var items=new ArrayList<ChangeHistory.Item>();String cursor=null;
         for(var row:rows){cursor=String.valueOf(row.get("id"));var payload=decode(row);boolean allowed=allowed(actor,row,payload);
-            if(allowed||owns(actor,row)||legacySummary(actor,payload))items.add(item(row,payload,allowed));
+            if(allowed||owns(actor,row)||legacySummary(actor,payload))items.add(item(row,payload,allowed,actorMap));
             if(items.size()==size)break;}
         return new ChangeHistory.Page(items,rows.isEmpty()?null:cursor);
     }
@@ -197,7 +237,8 @@ public class OperationsAuditService implements OperationsAuditApi, SystemChangeA
         var row=rows.get(0);var payload=decode(row);boolean allowed=allowed(actor,row,payload);
         boolean ownLegacy=payload.detail()==null&&owns(actor,row);
         if(!allowed&&!ownLegacy&&!legacySummary(actor,payload))throw new SecurityException("当前无权读取资源历史");
-        var item=item(row,payload,allowed);return new ChangeHistory.Detail(item.id(),item.eventId(),item.actor(),item.domain(),item.resourceType(),
+        var actorMap=resolveActorMap(rows);
+        var item=item(row,payload,allowed,actorMap);return new ChangeHistory.Detail(item.id(),item.eventId(),item.actor(),item.domain(),item.resourceType(),
                 item.resourceId(),item.action(),item.result(),item.beforeVersion(),item.afterVersion(),item.requestId(),item.occurredAt(),item.scope(),
                 item.diffAvailable(),payload.detail()==null?List.of():payload.detail().changes(),item.source());
     }
@@ -213,10 +254,16 @@ public class OperationsAuditService implements OperationsAuditApi, SystemChangeA
     }
     private OperationsAuditPersistence.Decoded decode(Map<String,Object> row){return records.decode(((Number)row.get("payload_version")).intValue(),String.valueOf(row.get("payload_json")));}
     private static boolean owns(AgentActor actor,Map<String,Object> row){return row.get("actor_user_id") instanceof Number id&&id.longValue()==actor.userId();}
-    private ChangeHistory.Item item(Map<String,Object> row,OperationsAuditPersistence.Decoded payload,boolean allowed) {
+    private ChangeHistory.Item item(Map<String,Object> row,OperationsAuditPersistence.Decoded payload,boolean allowed,Map<Long,AuditActorResolver.ActorSummary> actorMap) {
         var detail=payload.detail();allowed=allowed&&detail!=null;
+        Long actorId=AuditActorResolver.asLong(row.get("actor_user_id"));
+        var resolved=actorId==null?null:actorMap.get(actorId);
+        String actorUsername=detail!=null && detail.actorUsername()!=null && !detail.actorUsername().isBlank()
+                ? detail.actorUsername() : (resolved!=null ? resolved.username() : null);
+        String actorDisplayName=detail!=null && detail.actorDisplayName()!=null && !detail.actorDisplayName().isBlank()
+                ? detail.actorDisplayName() : (resolved!=null ? resolved.displayName() : null);
         var identity=row.get("actor_user_id")==null?null:new ChangeHistory.Actor(String.valueOf(row.get("actor_user_id")),
-                detail==null?null:detail.actorUsername(),detail==null?null:detail.actorDisplayName(),detail==null?null:detail.actorRole());
+                actorUsername,actorDisplayName,detail==null?null:detail.actorRole());
         Object time=row.get("occurred_at");java.time.Instant instant=time instanceof LocalDateTime date?date.toInstant(java.time.ZoneOffset.UTC):((java.sql.Timestamp)time).toInstant();
         return new ChangeHistory.Item(String.valueOf(row.get("id")),String.valueOf(row.get("event_id")),identity,payload.domain(),
                 allowed?detail.resourceType():null,allowed?String.valueOf(row.get("resource_id")):null,String.valueOf(row.get("action")),payload.result(),

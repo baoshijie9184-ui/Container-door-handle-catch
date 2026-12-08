@@ -24,11 +24,11 @@ public class OperationsAuditController {
     @GetMapping("/changes") public ResponseEntity<?> changes(@AuthenticationPrincipal TenantPrincipal principal,
             @RequestParam(defaultValue="9223372036854775807") long before,@RequestParam(defaultValue="50") int size,
             @RequestParam(required=false) String domain,@RequestParam(required=false) String resourceType,@RequestParam(required=false) String resourceId,
-            @RequestParam(required=false) String actorUserId,@RequestParam(required=false) String actorRole,@RequestParam(required=false) String action,
+            @RequestParam(required=false) String actorUserId,@RequestParam(required=false) String actor,@RequestParam(required=false) String actorRole,@RequestParam(required=false) String action,
             @RequestParam(required=false) java.time.Instant occurredFrom,@RequestParam(required=false) java.time.Instant occurredTo) {
         if(principal==null)throw new SecurityException();return ResponseEntity.ok().header("Cache-Control","no-store").body(service.changes(
                 new AgentActor(principal.userId(),principal.username(),AgentActor.Role.INSPECTOR),before,size,
-                new OperationsAuditService.Filter(domain,resourceType,resourceId,actorUserId,actorRole,action,occurredFrom,occurredTo)));
+                new OperationsAuditService.Filter(domain,resourceType,resourceId,actorUserId,actor,actorRole,action,occurredFrom,occurredTo)));
     }
     @GetMapping("/changes/{id}") public ResponseEntity<?> change(@AuthenticationPrincipal TenantPrincipal principal,@PathVariable String id) {
         if(principal==null)throw new SecurityException();return ResponseEntity.ok().header("Cache-Control","no-store").body(service.change(

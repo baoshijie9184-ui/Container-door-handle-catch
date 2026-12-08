@@ -51,6 +51,30 @@ export const auditActionLabel = value => actions[value] || value || '动作未�
 export const auditScopeLabel = value => ({ENTERPRISE:'企业业务',PRIVATE:'本人私有'})[value] || '范围未记录'
 export const auditTime = value => value ? beijingDateTime(value) || '时间格式未知' : '未记录'
 export const auditValue = value => value == null || value === '' ? '未记录' : value
+const cleanText = value => typeof value === 'string' ? value.trim() : ''
+export function auditActorLabel(row) {
+  const displayName = cleanText(row?.actor_display_name)
+  const username = cleanText(row?.actor_username)
+  const employeeNumber = cleanText(row?.actor_employee_number)
+  if (displayName) return displayName
+  if (username) return username
+  if (employeeNumber) return employeeNumber
+  return row?.actor_user_id == null || row?.actor_user_id === '' ? '系统执行' : '历史账号'
+}
+export function auditActorSublabel(row) {
+  const primary = auditActorLabel(row)
+  const employeeNumber = cleanText(row?.actor_employee_number)
+  const username = cleanText(row?.actor_username)
+  const parts = []
+  if (employeeNumber && employeeNumber !== primary) parts.push(employeeNumber)
+  if (username && username !== primary && username !== employeeNumber) parts.push(username)
+  return parts.join(' · ')
+}
+export function auditActorFullLabel(row) {
+  const primary = auditActorLabel(row)
+  const sub = auditActorSublabel(row)
+  return sub ? `${primary}（${sub}）` : primary
+}
 export function deliveryBytes(row) {
   if(row.state==='REDIRECT_AUTHORIZED')return '未观测'
   if(['HEAD_AUTHORIZED','HEAD_COMPLETED'].includes(row.state))return 'HEAD 无正文'

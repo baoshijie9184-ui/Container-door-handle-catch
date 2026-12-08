@@ -81,4 +81,19 @@ class OperationsAuditControllerTest {
         assertThatThrownBy(() -> controller.deliveries(principal, 0, Long.MAX_VALUE, 5))
                 .isInstanceOf(IllegalArgumentException.class);
     }
+
+    @Test
+    void changesForwardsHumanReadableActorKeywordFilter() {
+        OperationsAuditService service = mock(OperationsAuditService.class);
+        OperationsAuditController controller = new OperationsAuditController(service);
+        var expected = new com.ruanzhu.doorhandle.contracts.collaboration.ChangeHistory.Page(List.of(), null);
+        when(service.changes(any(AgentActor.class), eq(Long.MAX_VALUE), eq(50), any(OperationsAuditService.Filter.class)))
+                .thenReturn(expected);
+
+        var response = controller.changes(principal, Long.MAX_VALUE, 50, "DEVICE", null, null, null, "张主管", null, null, null, null);
+
+        assertThat(response.getStatusCode().value()).isEqualTo(200);
+        verify(service).changes(any(AgentActor.class), eq(Long.MAX_VALUE), eq(50),
+                eq(new OperationsAuditService.Filter("DEVICE", null, null, null, "张主管", null, null, null, null)));
+    }
 }
