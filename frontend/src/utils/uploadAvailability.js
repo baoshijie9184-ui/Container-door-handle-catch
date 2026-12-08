@@ -14,9 +14,92 @@ function hasCompletedInitialDetection(row) {
   const reviewStatus = row.effectiveReviewStatus || row.reviewStatus
   return listPhase === 'CHECKED'
     || reviewStatus === 'REVIEWED'
+    || reviewStatus === 'SKIPPED'
     || listPhase === 'VERIFYING'
-    || ['WAITING_CHECK', 'MODEL_DONE', 'FOLLOW_UP'].includes(listPhase)
+    || ['WAITING_CHECK', 'MODEL_DONE'].includes(listPhase)
+    || (listPhase === 'FOLLOW_UP' && modelStatus !== 'FAILED')
     || ['COMPLETED', 'PARTIAL_FAILED'].includes(modelStatus)
+}
+
+function hasReadableUploadState(row) {
+  if (!row) return false
+  const listPhase = row.effectiveListPhase || row.listPhase
+  const modelStatus = row.effectiveModelStatus || row.modelStatus
+  const reviewStatus = row.effectiveReviewStatus || row.reviewStatus
+  return Boolean(listPhase || modelStatus || reviewStatus || row.availabilityReason || row.usable != null || row.dispatched === true)
+}
+
+export function initialDetectionStatus(row) {
+  if (!hasReadableUploadState(row)) {
+    return { label: '—', person: '', available: false, done: false, muted: true }
+  }
+  const listPhase = row.effectiveListPhase || row.listPhase
+  const modelStatus = row.effectiveModelStatus || row.modelStatus
+  const dispatched = row.dispatched === true || row.availabilityReason === 'DISPATCHED'
+  const detector = formatPersonParts(row.detectorName, row.detectorEmployeeNumber)
+
+  if (hasCompletedInitialDetection(row)) {
+    return { label: '初次检测完成', person: detector, available: false, done: true, muted: false }
+  }
+  if (listPhase === 'DETECTING'
+    || ['DETECTING', 'RUNNING', 'QUEUED'].includes(modelStatus)
+    || (dispatched && (!modelStatus || ['READY', 'UPLOADED', 'PENDING'].includes(modelStatus)))) {
+    return { label: '初次检测中', person: detector, available: false, done: false, muted: false }
+  }
+  if (listPhase === 'FAILED' || modelStatus === 'FAILED') {
+    return { label: '检测失败', person: detector, available: false, done: false, muted: false }
+  }
+  if (listPhase === 'CANCELLED' || modelStatus === 'CANCELLED') {
+    return { label: '已取消', person: '', available: false, done: false, muted: true }
+  }
+  if (row.usable === true) {
+    return { label: '待初次检测', person: '', available: true, done: false, muted: false }
+  }
+  if (row.availabilityReason === 'UPLOAD_INCOMPLETE' || modelStatus === 'UPLOADING') {
+    return { label: '上传未完成', person: '', available: false, done: false, muted: true }
+  }
+  if (row.availabilityReason === 'DRAFT') {
+    return { label: '待提交申请', person: '', available: false, done: false, muted: false }
+  }
+  if (row.availabilityReason === 'PENDING') {
+    return { label: '待主管审批', person: '', available: false, done: false, muted: false }
+  }
+  if (row.availabilityReason === 'REJECTED') {
+    return { label: '已退回', person: '', available: false, done: false, muted: false }
+  }
+  if (row.availabilityReason === 'INELIGIBLE' && ['UPLOADED', 'READY', 'PENDING'].includes(modelStatus)) {
+    return { label: '原图清单不完整', person: '', available: false, done: false, muted: true }
+  }
+  if (['UPLOADED', 'READY', 'PENDING'].includes(modelStatus)) {
+    return { label: '待初次检测', person: '', available: false, done: false, muted: false }
+  }
+  return { label: '—', person: '', available: false, done: false, muted: true }
+}
+
+export function verificationStatus(row) {
+  if (!hasReadableUploadState(row)) {
+    return { label: '—', person: '', done: false, muted: true }
+  }
+  const listPhase = row.effectiveListPhase || row.listPhase
+  const reviewStatus = row.effectiveReviewStatus || row.reviewStatus
+  const verifier = formatPersonParts(row.verifierName, row.verifierEmployeeNumber)
+
+  if (listPhase === 'CHECKED' || reviewStatus === 'REVIEWED') {
+    return { label: '复检完成', person: verifier, done: true, muted: false }
+  }
+  if (reviewStatus === 'SKIPPED') {
+    return { label: '已跳过复检', person: verifier, done: true, muted: false }
+  }
+  if (listPhase === 'VERIFYING') {
+    return { label: '复检中', person: verifier, done: false, muted: false }
+  }
+  if (listPhase === 'FOLLOW_UP') {
+    return { label: '待跟进', person: verifier, done: false, muted: false }
+  }
+  if (hasCompletedInitialDetection(row)) {
+    return { label: '待复检', person: '', done: false, muted: false }
+  }
+  return { label: '未开始复检', person: '', done: false, muted: true }
 }
 
 export function initialDetectorLabel(row) {
