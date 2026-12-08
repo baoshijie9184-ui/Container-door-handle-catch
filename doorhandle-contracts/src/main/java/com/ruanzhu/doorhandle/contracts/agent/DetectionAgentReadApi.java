@@ -8,8 +8,27 @@ import java.util.Map;
 public interface DetectionAgentReadApi {
     record TaskView(String taskId, String status, String flowStatus, String deviceName,
                     Integer totalImages, Integer processedImages, Integer defectCount,
-                    String reviewStatus, String reviewConclusion, LocalDateTime createdAt,String taskNumber,String uploadNumber,String detectionNumber,String verificationNumber,
-                    boolean historicalSelfReview) {
+                    String reviewStatus, String reviewConclusion, LocalDateTime createdAt,
+                    String taskNumber, String uploadNumber, String detectionNumber, String verificationNumber,
+                    boolean historicalSelfReview,
+                    String collectionNumber, String detectorAssignee, String reviewAssignee) {
+        public TaskView(String taskId, String status, String flowStatus, String deviceName,
+                        Integer totalImages, Integer processedImages, Integer defectCount,
+                        String reviewStatus, String reviewConclusion, LocalDateTime createdAt,
+                        String taskNumber, String uploadNumber, String detectionNumber, String verificationNumber,
+                        boolean historicalSelfReview) {
+            this(taskId, status, flowStatus, deviceName, totalImages, processedImages, defectCount,
+                    reviewStatus, reviewConclusion, createdAt, taskNumber, uploadNumber, detectionNumber, verificationNumber,
+                    historicalSelfReview, collectionForUploadOrNull(uploadNumber), null, null);
+        }
+        public static String collectionForUploadOrNull(String uploadNumber) {
+            if (uploadNumber == null || uploadNumber.isBlank()) return null;
+            try {
+                return TaskNumbers.collectionForUpload(uploadNumber);
+            } catch (IllegalArgumentException ignored) {
+                return null;
+            }
+        }
         public TaskView(String taskId,String status,String flowStatus,String deviceName,Integer totalImages,Integer processedImages,Integer defectCount,String reviewStatus,String reviewConclusion,LocalDateTime createdAt,String taskNumber,String uploadNumber,String detectionNumber,String verificationNumber) {
             this(taskId,status,flowStatus,deviceName,totalImages,processedImages,defectCount,reviewStatus,reviewConclusion,createdAt,taskNumber,uploadNumber,detectionNumber,verificationNumber,false);
         }

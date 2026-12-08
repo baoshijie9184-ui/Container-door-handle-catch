@@ -28,11 +28,11 @@ class DetectionAgentReadApiImplTest {
         api.tasks(employee, 1, 20, false);
         var captor = ArgumentCaptor.forClass(QueryWrapper.class);
         verify(mapper).selectList(captor.capture());
-        assertThat(captor.getValue().getSqlSegment()).contains("(created_by", " OR assignee");
+        assertThat(captor.getValue().getSqlSegment()).contains("(created_by", " OR assignee", "NOT EXISTS", "detection_work_unit");
         assertThat(captor.getValue().getParamNameValuePairs()).containsValue("alice");
         assertThat(captor.getValue().getSqlSelect().split(",")).containsExactlyInAnyOrder(
                 "id", "task_id", "upload_number", "detection_number", "verification_number", "status", "flow_status", "device_name", "total_images", "processed_images",
-                "defect_count", "review_status", "review_conclusion", "created_at");
+                "defect_count", "review_status", "review_conclusion", "assignee", "created_at");
         assertThatThrownBy(() -> api.task(employee, "foreign-task")).isInstanceOf(SecurityException.class);
         verify(mapper).selectOne(captor.capture());
         assertThat(captor.getValue().getSqlSegment()).contains("created_by", "assignee", "task_id");
@@ -59,7 +59,30 @@ class DetectionAgentReadApiImplTest {
         assertThat(view.toString()).doesNotContain("private/key", "private-session", "private-review-note", "private-evidence");
         assertThat(Arrays.stream(view.getClass().getRecordComponents()).map(RecordComponent::getName).toList())
                 .containsExactlyInAnyOrder("taskId", "status", "flowStatus", "deviceName", "totalImages",
-                        "processedImages", "defectCount", "reviewStatus", "reviewConclusion", "createdAt", "taskNumber", "uploadNumber", "detectionNumber", "verificationNumber", "historicalSelfReview");
+                        "processedImages", "defectCount", "reviewStatus", "reviewConclusion", "createdAt", "taskNumber", "uploadNumber", "detectionNumber", "verificationNumber", "historicalSelfReview",
+                        "collectionNumber", "detectorAssignee", "reviewAssignee");
+    }
+
+    @Test void taskIncludesCollectionNumberAndInitialDetectorAssignee() {
+        var jdbc = mock(JdbcTemplate.class);
+        var readApi = new DetectionAgentReadApiImpl(mapper);
+        ReflectionTestUtils.setField(readApi, "jdbc", jdbc);
+        DetectionTask task = new DetectionTask();
+        task.setTaskId("det_folder_25aaef8089e041e3ad9e6294e7781f3d");
+        task.setUploadNumber("SC-346");
+        task.setDetectionNumber("JC-346");
+        task.setAssignee("SUP-001");
+        when(mapper.selectOne(any())).thenReturn(task);
+        when(jdbc.queryForList(anyString(), eq("det_folder_25aaef8089e041e3ad9e6294e7781f3d")))
+                .thenReturn(List.of(java.util.Map.of(
+                        "work_unit_id", "det_folder_25aaef8089e041e3ad9e6294e7781f3d",
+                        "account", "DET-001",
+                        "employee_name", "张三"
+                )));
+        var view = readApi.task(employee, "det_folder_25aaef8089e041e3ad9e6294e7781f3d");
+        assertThat(view.collectionNumber()).isEqualTo("CJ-346");
+        assertThat(view.detectorAssignee()).isEqualTo("DET-001（张三）");
+        assertThat(view.reviewAssignee()).isEqualTo("SUP-001");
     }
 
     @Test void staleSupervisorReadsInCurrentScopeIncludingLiveFolderAssignment() {

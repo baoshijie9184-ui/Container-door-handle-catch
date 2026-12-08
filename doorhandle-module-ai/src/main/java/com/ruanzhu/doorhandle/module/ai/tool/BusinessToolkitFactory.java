@@ -180,7 +180,7 @@ public class BusinessToolkitFactory {
         public String getName() { return name; }
         public String getDescription() {
             return switch (name) {
-                case "get_task_detail" -> "按 taskId 或 SC-001、JC-001、FJ-001 短号一次查询授权任务的处理状态、进度、缺陷总数、当前复检状态、复检结论及任务记录中的设备名称。同一任务当前复检情况无需再查询复检历史列表；不含六分类分布或实时设备状态";
+                case "get_task_detail" -> "按 taskId 或 SC-001、JC-001、FJ-001 短号一次查询授权任务的处理状态、进度、缺陷总数、当前复检状态、复检结论、业务链路编号（collectionNumber/uploadNumber/detectionNumber/verificationNumber）、初检派单归属（detectorAssignee）、复检归属（reviewAssignee）及任务记录中的设备名称。同一任务当前复检情况无需再查询复检历史列表；不含六分类分布或实时设备状态";
                 case "get_my_work_metrics", "get_department_work_metrics" -> "按任务创建时间统计最近 days 天的任务数、图片数和缺陷数量；缺陷数量不能当作缺陷图片数计算不良率";
                 case "get_my_quality_records", "get_quality_records" -> "分页查询已登记复检状态的记录，包含历史记录，不等同于待办队列";
                 case "find_employees_by_name" -> "按完整姓名查询人员登记资料，返回员工编号、部门、岗位、在岗状态及入职日期。两种账号都可查询。每页 10 条；total=0 表示未查到同名记录，多人同名时按员工编号分别列出。SUPERVISOR=主管、DETECTION=检测、COLLECTION=采集、MAINTENANCE=维修；ACTIVE=在岗、VACATION=休假、RESIGNED=离职。";
@@ -191,7 +191,7 @@ public class BusinessToolkitFactory {
                 case "list_models" -> "主管分页查询模型名称、版本、状态及是否默认，不返回模型文件路径";
                 case "get_model_operations" -> "主管按检测模型主键 modelId 查询当前登记的 Precision/Recall/mAP/F1、平均推理耗时、评估数据集、校验/MLOps 状态、发布策略、配置灰度比例、A/B 分组、回滚来源和登记使用次数。只读，不运行评估或发布/回滚，不属于 LLM 供应商管理。指标是登记值而非在线实测，策略是配置而非分流已生效的证据。null 表示未记录或异常字段已隐藏，零是有效值；存在 invalidFields 时提示核对。没有评估协议、数据集版本和在线分流证据时不能推断模型优劣或线上流量。";
                 case "get_system_health" -> "主管查询单体应用已接入的存活、就绪、磁盘、数据库、Redis 固定 Actuator 探针摘要。无参数，只读，不执行修复、SSH、Shell 或容器操作。checkedAt/expiresAt 是服务端检查时间及缓存有效期，最多复用 30 秒；status 只汇总 components，不能称全部服务健康。notMonitored 明确列出无实际探针的组件，配置启用不能当作可用。UNKNOWN、超时、繁忙、未注册或读取失败均不能解释为健康，也不能仅凭本结果推断故障根因。";
-                default -> "分页查询当前身份可见的检测任务";
+                default -> "分页查询当前身份可见的检测任务（已自动去重已派单的上传批次记录），返回业务链路编号、初检归属 detectorAssignee 与复检归属 reviewAssignee";
             };
         }
         public boolean isReadOnly() { return true; }
