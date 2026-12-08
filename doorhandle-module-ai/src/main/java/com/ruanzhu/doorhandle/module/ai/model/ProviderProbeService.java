@@ -39,7 +39,12 @@ public class ProviderProbeService {
             String apiKey,
             String upstreamFormat,
             String authField,
-            Boolean fullUrl) {
+            Boolean fullUrl,
+            Long revision) {
+        public ProviderProbeRequest(String providerKey, String endpointUrl, String apiKey,
+                                    String upstreamFormat, String authField, Boolean fullUrl) {
+            this(providerKey, endpointUrl, apiKey, upstreamFormat, authField, fullUrl, null);
+        }
         @Override public String toString() { return "ProviderProbeRequest[credentials redacted]"; }
     }
 
@@ -68,7 +73,7 @@ public class ProviderProbeService {
     public ProviderModelsResult fetchModels(AgentActor actor, ProviderProbeRequest req) {
         if (req == null) throw ModelConfigurationService.fail(400, "缺少供应商检测参数");
         String providerKey = req.providerKey() == null ? "" : req.providerKey().trim().toLowerCase(Locale.ROOT);
-        AgentModelProperties.Connection saved = configurations.activeConnectionForProbe(actor, providerKey);
+        AgentModelProperties.Connection saved = configurations.connectionForProbe(actor, providerKey, req.revision());
 
         String endpoint = req.endpointUrl() != null && !req.endpointUrl().isBlank()
                 ? req.endpointUrl().trim()
@@ -76,10 +81,11 @@ public class ProviderProbeService {
         if (endpoint == null || endpoint.isBlank()) {
             throw ModelConfigurationService.fail(400, "请先填写供应商请求地址");
         }
-        String apiKey = req.apiKey() != null && !req.apiKey().isBlank()
-                ? req.apiKey().trim()
-                : (saved != null ? saved.getApiKey() : null);
-        if (apiKey == null || apiKey.isBlank()) {
+        String providedKey = ModelConfigurationService.sanitizeApiKey(req.apiKey());
+        String apiKey = !providedKey.isBlank()
+                ? providedKey
+                : (saved != null ? ModelConfigurationService.sanitizeApiKey(saved.getApiKey()) : "");
+        if (apiKey.isBlank()) {
             throw ModelConfigurationService.fail(400, "请先填写 API Key 或使用已保存凭证");
         }
         if (apiKey.length() > 4096 || apiKey.chars().anyMatch(Character::isISOControl)) {
@@ -117,7 +123,7 @@ public class ProviderProbeService {
                 return new ProviderModelsResult(true, code, latencyMs, models, msg);
             }
             String reason = switch (code) {
-                case 401, 403 -> "鉴权失败（HTTP " + code + "），请检查 API Key 与认证字段";
+                case 401, 403 -> "鉴权失败（HTTP " + code + "）：上游拒绝了该 API Key。请确认 Key 来源与当前请求地址匹配（例如百炼 Key 需填在「阿里云百炼」下）、Key 未过期且认证字段正确";
                 case 404 -> "模型列表端点不存在（HTTP 404），请检查请求地址或上游格式";
                 case 429 -> "请求触发限流（HTTP 429），接口地址可达但当前额度受限";
                 default -> "上游返回 HTTP " + code + "，请核对地址与协议";

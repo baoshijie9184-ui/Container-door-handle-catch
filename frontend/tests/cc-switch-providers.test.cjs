@@ -106,10 +106,10 @@ test('CC Switch custom provider presets, per-model thinking config, validation a
   const { readModelConfiguration } = await import(responseUrl)
   const { modelConfigChanges } = await import(presUrl)
 
-  for (const id of ['deepseek', 'dashscope', 'kimi', 'mimo', 'minimax', 'zhipu', 'gemini', 'openai']) {
+  for (const id of ['deepseek', 'dashscope', 'kimi', 'mimo', 'minimax', 'zhipu', 'gemini']) {
     assert.ok(CC_PROVIDER_PRESETS.some(p => p.presetId === id), `missing preset ${id}`)
   }
-  assert.ok(!CC_PROVIDER_PRESETS.some(p => ['volcengine', 'siliconflow'].includes(p.presetId)))
+  assert.ok(!CC_PROVIDER_PRESETS.some(p => ['volcengine', 'siliconflow', 'openrouter', 'openai'].includes(p.presetId)))
   const { providerMeta } = await import(helperUrl)
   assert.equal(providerMeta('mimo:mimo-v2.6-flash').shortLabel, '小米 MiMo')
   assert.equal(providerMeta('minimax:MiniMax-M4').shortLabel, 'MiniMax')
@@ -176,11 +176,19 @@ test('CC Switch custom provider presets, per-model thinking config, validation a
 
   const dialogSrc = readFrontendFile('src', 'components', 'chat', 'ProviderEditorDialog.vue')
   const configSrc = readFrontendFile('src', 'views', 'AgentModelConfig.vue')
+  const presetsSrc = readFrontendFile('src', 'utils', 'providerPresets.js')
+  const helperSrc = readFrontendFile('src', 'utils', 'ccSwitchProviders.js')
   assert.doesNotMatch(dialogSrc, /localStorage|sessionStorage/)
   assert.ok(dialogSrc.includes('/api/agent/model-config/provider-test'))
   assert.ok(dialogSrc.includes('/api/agent/model-config/provider-models'))
   assert.ok(dialogSrc.includes('思考程度'))
   assert.ok(configSrc.includes('ProviderEditorDialog'))
+  assert.ok(configSrc.includes('保存并发布'))
+  assert.ok(configSrc.includes('校验并发布'))
+  for (const [label, src] of [['AgentModelConfig.vue', configSrc], ['ProviderEditorDialog.vue', dialogSrc], ['providerPresets.js', presetsSrc], ['ccSwitchProviders.js', helperSrc]]) {
+    assert.ok(!src.includes('灵算'), `${label} must not include 灵算`)
+    assert.doesNotMatch(src, /openrouter/i, `${label} must not include OpenRouter`)
+  }
 
   // Never expose third-party reference brand name "CC-Switch" in user-facing templates
   for (const rel of [

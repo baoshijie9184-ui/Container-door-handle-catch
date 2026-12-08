@@ -272,19 +272,48 @@ public class ModelConfigurationService implements ModelConfigurationApi {
 
     /** Server-side only credential lookup for supervisor connectivity/model-list probes. Never expose returned key. */
     AgentModelProperties.Connection activeConnectionForProbe(AgentActor actor, String providerKey) {
+        return connectionForProbe(actor, providerKey, null);
+    }
+
+    AgentModelProperties.Connection connectionForProbe(AgentActor actor, String providerKey, Long revision) {
         supervisor(actor);
         if (providerKey == null || !AgentModelProperties.isValidProviderKey(providerKey)) return null;
+        if (revision != null && revision > 0) {
+            try {
+                var selectedRuntime = runtime(revision);
+                if (knownProviders(selectedRuntime.properties()).contains(providerKey)
+                        && usable(selectedRuntime.properties(), providerKey)) {
+                    return connection(selectedRuntime.properties(), providerKey);
+                }
+            } catch (RuntimeException ignored) {
+                // Fall back to active revision when requested revision does not exist.
+            }
+        }
         var activeRuntime = runtime(store.activeRevision());
         if (!knownProviders(activeRuntime.properties()).contains(providerKey)) return null;
         if (!usable(activeRuntime.properties(), providerKey)) return null;
         return connection(activeRuntime.properties(), providerKey);
     }
 
+    static String sanitizeApiKey(String raw) {
+        if (raw == null) return "";
+        String cleaned = raw.trim();
+        if (cleaned.length() >= 2
+                && ((cleaned.startsWith("\"") && cleaned.endsWith("\""))
+                || (cleaned.startsWith("'") && cleaned.endsWith("'")))) {
+            cleaned = cleaned.substring(1, cleaned.length() - 1).trim();
+        }
+        if (cleaned.regionMatches(true, 0, "Bearer ", 0, 7)) {
+            cleaned = cleaned.substring(7).trim();
+        }
+        return cleaned;
+    }
+
     String deployedGatewayBaseUrl() {
         return deployed.getGatewayBaseUrl();
     }
 
-    private View draft(AgentActor actor, Draft input, String restoredMemoryModel) {supervisor(actor);if(input==null||input.document()==null)throw fail(400,"模型配置缺失");request(input.requestId());return tx.execute(status->{var current=lockedSupervisor(actor);var control=lock();var keys=input.apiKeys()==null?Map.<String,String>of():input.apiKeys();var allowedProviders=knownProviders(input.document());for(var entry:keys.entrySet())if(!allowedProviders.contains(entry.getKey())||entry.getValue()==null||entry.getValue().isBlank()||entry.getValue().length()>4096||entry.getValue().chars().anyMatch(Character::isISOControl))throw fail(400,"连接凭证格式无效");
+    private View draft(AgentActor actor, Draft input, String restoredMemoryModel) {supervisor(actor);if(input==null||input.document()==null)throw fail(400,"模型配置缺失");request(input.requestId());return tx.execute(status->{var current=lockedSupervisor(actor);var control=lock();var rawKeys=input.apiKeys()==null?Map.<String,String>of():input.apiKeys();var keys=new LinkedHashMap<String,String>();var allowedProviders=knownProviders(input.document());for(var entry:rawKeys.entrySet()){String sanitized=sanitizeApiKey(entry.getValue());if(!allowedProviders.contains(entry.getKey())||sanitized.isBlank()||sanitized.length()>4096||sanitized.chars().anyMatch(Character::isISOControl))throw fail(400,"连接凭证格式无效");keys.put(entry.getKey(),sanitized);}
         String digest=commandDigest(Map.of("base",input.baseRevision(),"document",input.document(),"keyDigests",keys.entrySet().stream().collect(java.util.stream.Collectors.toMap(Map.Entry::getKey,e->sha(e.getValue())))));
         String target=Long.toString(input.baseRevision());
         if(protectedCommands()){var replay=store.replay(current.userId(),input.requestId(),"DRAFT",target,digest,View.class);if(replay.found())return replay.response();}

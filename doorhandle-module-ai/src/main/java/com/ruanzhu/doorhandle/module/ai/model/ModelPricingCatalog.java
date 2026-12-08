@@ -93,7 +93,7 @@ public final class ModelPricingCatalog {
             new Rule("glm-4-flash", new UnitPrice(0.02, 0.02, 0.005)),
             new Rule("glm-4", new UnitPrice(0.40, 1.60, 0.10)),
 
-            // Anthropic Claude family (via OpenRouter / custom gateways)
+            // Anthropic Claude family (via custom gateways)
             new Rule("claude-opus-4", new UnitPrice(15.00, 75.00, 1.50)),
             new Rule("claude-sonnet-4", new UnitPrice(3.00, 15.00, 0.30)),
             new Rule("claude-3-7-sonnet", new UnitPrice(3.00, 15.00, 0.30)),

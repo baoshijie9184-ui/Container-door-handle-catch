@@ -219,50 +219,6 @@ export const CC_PROVIDER_PRESETS = [
     ]
   },
   {
-    presetId: 'openai',
-    key: 'openai',
-    group: 'global',
-    name: 'OpenAI（灵算响应接口）',
-    shortLabel: 'OpenAI',
-    code: '灵算',
-    domain: 'platform.openai.com',
-    websiteUrl: 'https://platform.openai.com',
-    apiKeyUrl: 'https://platform.openai.com/api-keys',
-    color: '#059669',
-    bg: '#ecfdf5',
-    border: '#a7f3d0',
-    upstreamFormat: 'OPENAI_RESPONSES',
-    authField: 'BEARER',
-    fullUrl: false,
-    endpointUrl: 'https://api.openai.com/v1',
-    defaultModels: [
-      { model: 'gpt-4o-mini', displayName: 'GPT-4o mini', thinking: { mode: 'AUTO' } },
-      { model: 'gpt-6.2-sol', displayName: 'GPT-6.2 Sol', thinking: { mode: 'LOW' } }
-    ]
-  },
-  {
-    presetId: 'openrouter',
-    key: 'openrouter',
-    group: 'global',
-    name: 'OpenRouter（聚合网关）',
-    shortLabel: 'OpenRouter',
-    code: 'OR',
-    domain: 'openrouter.ai',
-    websiteUrl: 'https://openrouter.ai',
-    apiKeyUrl: 'https://openrouter.ai/keys',
-    color: '#ea580c',
-    bg: '#fff7ed',
-    border: '#fed7aa',
-    upstreamFormat: 'OPENAI_CHAT_COMPLETIONS',
-    authField: 'BEARER',
-    fullUrl: false,
-    endpointUrl: 'https://openrouter.ai/api/v1',
-    defaultModels: [
-      { model: 'google/gemini-2.5-pro', displayName: 'Gemini 2.5 Pro', thinking: { mode: 'LOW' } },
-      { model: 'anthropic/claude-sonnet-4', displayName: 'Claude Sonnet 4', thinking: { mode: 'LOW' } }
-    ]
-  },
-  {
     presetId: 'custom',
     key: 'custom-provider',
     group: 'custom',

@@ -166,7 +166,7 @@
           :placeholder="hasExistingCredential ? '已配置凭证，留空则保留现有 API Key' : '请输入供应商 API Key，服务器加密保存且不回传明文'"
         />
         <small class="cc-field-sub">
-          {{ hasExistingCredential ? '留空保留现有加密凭证；填写新值将在保存草稿并发布后替换生效。' : '凭证仅保存在服务端加密配置中，浏览器不会持久化缓存。' }}
+          {{ hasExistingCredential ? '留空保留现有加密凭证；填写新值将在保存并发布后替换生效。' : '凭证仅保存在服务端加密配置中，浏览器不会持久化缓存。' }}
         </small>
       </div>
 
@@ -393,10 +393,13 @@
 
     <template #footer>
       <div class="cc-dlg-footer">
-        <button type="button" class="cc-btn" @click="emit('update:modelValue', false)">取消</button>
-        <button type="button" class="cc-btn cc-btn-primary" @click="submit">
-          {{ isEdit ? '应用到草稿' : '添加' }}
-        </button>
+        <span class="cc-dlg-footer-tip">点击后写入编辑区，再点页面顶部「保存并发布」即可立即生效</span>
+        <div class="cc-dlg-footer-actions">
+          <button type="button" class="cc-btn" @click="emit('update:modelValue', false)">取消</button>
+          <button type="button" class="cc-btn cc-btn-primary" @click="submit">
+            {{ isEdit ? '应用到编辑区' : '添加并写入编辑区' }}
+          </button>
+        </div>
       </div>
     </template>
   </el-dialog>
@@ -431,8 +434,23 @@ const props = defineProps({
   existingModels: { type: Array, default: () => [] },
   hasCredential: { type: Boolean, default: false },
   existingProviderKeys: { type: Array, default: () => [] },
+  revision: { type: Number, default: null },
   requestClient: { type: Object, required: true }
 })
+
+function cleanApiKey(raw) {
+  let value = typeof raw === 'string' ? raw.trim() : ''
+  if (
+    value.length >= 2 &&
+    ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'")))
+  ) {
+    value = value.slice(1, -1).trim()
+  }
+  if (/^bearer\s+/i.test(value)) {
+    value = value.replace(/^bearer\s+/i, '').trim()
+  }
+  return value
+}
 
 const emit = defineEmits(['update:modelValue', 'save'])
 
@@ -455,7 +473,7 @@ const makeRow = (src = {}) => {
 const form = reactive({
   presetId: 'kimi',
   key: 'kimi',
-  name: 'Kimi（月之暗面）',
+  name: 'Kimi',
   notes: '',
   websiteUrl: 'https://platform.kimi.com',
   apiKey: '',
@@ -591,10 +609,11 @@ async function runSpeedTest() {
       {
         providerKey: form.key.trim(),
         endpointUrl: form.endpointUrl.trim(),
-        apiKey: form.apiKey.trim() || null,
+        apiKey: cleanApiKey(form.apiKey) || null,
         upstreamFormat: form.upstreamFormat,
         authField: form.authField,
-        fullUrl: form.fullUrl
+        fullUrl: form.fullUrl,
+        revision: props.revision || null
       },
       { headers: { 'X-Model-Action': 'update' }, timeout: 20000 }
     )
@@ -621,10 +640,11 @@ async function fetchRemoteModels() {
       {
         providerKey: form.key.trim(),
         endpointUrl: form.endpointUrl.trim(),
-        apiKey: form.apiKey.trim() || null,
+        apiKey: cleanApiKey(form.apiKey) || null,
         upstreamFormat: form.upstreamFormat,
         authField: form.authField,
-        fullUrl: form.fullUrl
+        fullUrl: form.fullUrl,
+        revision: props.revision || null
       },
       { headers: { 'X-Model-Action': 'update' }, timeout: 20000 }
     )
@@ -737,7 +757,8 @@ function submit() {
     formError.value = '请填写合法的请求地址（以 https:// 开头）'
     return
   }
-  if (!hasExistingCredential.value && !form.apiKey.trim()) {
+  const cleanedKey = cleanApiKey(form.apiKey)
+  if (!hasExistingCredential.value && !cleanedKey) {
     formError.value = '新供应商请填写 API Key'
     return
   }
@@ -813,7 +834,7 @@ function submit() {
     isEdit: isEdit.value,
     providerKey: key,
     profile,
-    apiKey: form.apiKey.trim(),
+    apiKey: cleanedKey,
     models: parsedModels
   })
   emit('update:modelValue', false)
@@ -1240,8 +1261,20 @@ function submit() {
 }
 .cc-dlg-footer {
   display: flex;
-  justify-content: flex-end;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
   gap: 10px;
+}
+.cc-dlg-footer-tip {
+  font-size: 12px;
+  color: var(--cc-ink-muted, #71717a);
+}
+.cc-dlg-footer-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
 }
 @media (max-width: 720px) {
   .cc-field-grid {

@@ -328,4 +328,21 @@ class ModelConfigurationServiceTest {
         assertThatThrownBy(() -> service.assertUsable(saved.revision(), "kimi:kimi-k2"))
                 .hasMessageContaining("不可用");
     }
+
+    @Test void sanitizeApiKeyAndDraftRevisionProbeLookupWorkCleanly() {
+        assertThat(ModelConfigurationService.sanitizeApiKey("  Bearer sk-demo-123  ")).isEqualTo("sk-demo-123");
+        assertThat(ModelConfigurationService.sanitizeApiKey("'bearer sk-demo-456'")).isEqualTo("sk-demo-456");
+        assertThat(ModelConfigurationService.sanitizeApiKey("\"sk-demo-789\"")).isEqualTo("sk-demo-789");
+        assertThat(ModelConfigurationService.sanitizeApiKey(null)).isEmpty();
+
+        // Active V1 has no DeepSeek credential; saving a DRAFT with a Bearer-prefixed key sanitizes it
+        // and allows supervisor probe lookup against the draft revision before publishing.
+        assertThat(service.connectionForProbe(boss, "deepseek", null)).isNull();
+        var draftWithDs = draft("deepseek-draft-probe", Map.of("deepseek", "  Bearer sk-ds-fixture-key  "));
+        assertThat(draftWithDs.status()).isEqualTo("DRAFT");
+        assertThat(service.connectionForProbe(boss, "deepseek", null)).isNull();
+        var probeConn = service.connectionForProbe(boss, "deepseek", draftWithDs.revision());
+        assertThat(probeConn).isNotNull();
+        assertThat(probeConn.getApiKey()).isEqualTo("sk-ds-fixture-key");
+    }
 }

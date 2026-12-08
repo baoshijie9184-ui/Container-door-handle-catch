@@ -1,6 +1,6 @@
 // Pure provider metadata, grouping, and filtering helpers shared by Vue & React CC-Switch-style surfaces.
 
-export const CC_PROVIDER_ORDER = ['dashscope', 'deepseek', 'openai', 'gemini']
+export const CC_PROVIDER_ORDER = ['dashscope', 'deepseek', 'gemini']
 
 export const CC_PROVIDERS = {
   dashscope: {
@@ -27,9 +27,9 @@ export const CC_PROVIDERS = {
   },
   openai: {
     key: 'openai',
-    label: 'OpenAI（灵算响应接口）',
-    shortLabel: 'OpenAI（灵算）',
-    code: '灵算',
+    label: 'OpenAI（响应接口）',
+    shortLabel: 'OpenAI',
+    code: 'OA',
     unit: 'USD',
     protocolHint: 'OpenAI Responses（响应接口协议）',
     color: '#059669',
@@ -100,8 +100,7 @@ const KNOWN_EXTRA_PROVIDERS = {
   kimi: { label: 'Kimi', shortLabel: 'Kimi', code: 'K', color: '#2563eb', bg: '#eff6ff', border: '#bfdbfe' },
   mimo: { label: '小米 MiMo', shortLabel: '小米 MiMo', code: 'Mi', color: '#ea580c', bg: '#fff7ed', border: '#fed7aa' },
   minimax: { label: 'MiniMax（稀宇科技）', shortLabel: 'MiniMax', code: 'MM', color: '#db2777', bg: '#fdf2f8', border: '#fbcfe8' },
-  zhipu: { label: '智谱 GLM（BigModel）', shortLabel: '智谱 GLM', code: '智谱', color: '#7c3aed', bg: '#f5f3ff', border: '#ddd6fe' },
-  openrouter: { label: 'OpenRouter（聚合网关）', shortLabel: 'OpenRouter', code: 'OR', color: '#ea580c', bg: '#fff7ed', border: '#fed7aa' }
+  zhipu: { label: '智谱 GLM（BigModel）', shortLabel: '智谱 GLM', code: '智谱', color: '#7c3aed', bg: '#f5f3ff', border: '#ddd6fe' }
 }
 
 function customProviderPalette(key) {

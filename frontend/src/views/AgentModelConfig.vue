@@ -211,20 +211,38 @@
               <AppIcon name="Edit" :size="15" />
               <span>编辑生效版本</span>
             </button>
-            <button
-              v-else
-              type="button"
-              class="cc-btn cc-btn-primary"
-              :disabled="busy"
-              @click="saveDraft"
-            >
-              <AppIcon name="DocumentChecked" :size="15" />
-              <span>保存为新草稿</span>
-            </button>
+            <template v-else>
+              <button
+                type="button"
+                class="cc-btn"
+                :disabled="busy"
+                @click="saveDraft"
+              >
+                <span>仅保存草稿</span>
+              </button>
+              <button
+                type="button"
+                class="cc-btn cc-btn-primary"
+                :disabled="busy"
+                @click="saveAndPublish"
+              >
+                <AppIcon name="DocumentChecked" :size="15" />
+                <span>保存并发布</span>
+              </button>
+            </template>
           </div>
         </header>
 
         <div class="cc-hub-body">
+          <!-- Clear 3-step quick guide -->
+          <div class="cc-guide-strip" aria-label="配置步骤说明">
+            <span class="cc-guide-step"><strong>① 选供应商填 Key</strong> 点左侧供应商或「+ 添加」→ 填 API Key 并测速</span>
+            <span class="cc-guide-sep" aria-hidden="true">→</span>
+            <span class="cc-guide-step"><strong>② 启停模型</strong> 在弹窗或卡片开启模型并设思考程度</span>
+            <span class="cc-guide-sep" aria-hidden="true">→</span>
+            <span class="cc-guide-step"><strong>③ 保存并发布</strong> 点右上角「保存并发布」立即对对话生效</span>
+          </div>
+
           <!-- Version Lifecycle Action Strip (for selected DRAFT / VALIDATED / historical version when not editing) -->
           <div v-if="selected && !editor && (selected.status !== 'PUBLISHED' || selected.revision !== activeRevision)" class="cc-banner">
             <div class="cc-banner-copy">
@@ -233,11 +251,13 @@
               <span class="cc-muted">
                 {{ Number.isSafeInteger(selected.baseRevision) && selected.baseRevision >= 0 ? `基于 V${selected.baseRevision}` : '来源版本未记录' }}
                 · 变更版本 {{ selected.changeVersion ?? '未记录' }}
+                <template v-if="selected.status === 'DRAFT'"> · 草稿尚未发布，当前线上仍使用 V{{ activeRevision }}</template>
               </span>
             </div>
             <div class="cc-banner-actions">
-              <button v-if="selected.status === 'DRAFT'" type="button" class="cc-btn" :disabled="busy" @click="probe">检查提炼 JSON（结构化格式）兼容性</button>
-              <button v-if="selected.status === 'DRAFT'" type="button" class="cc-btn" :disabled="busy" @click="validate">校验草稿</button>
+              <button v-if="selected.status === 'DRAFT'" type="button" class="cc-btn cc-btn-primary" :disabled="busy" @click="validateAndPublish">校验并发布 V{{ selected.revision }}</button>
+              <button v-if="selected.status === 'DRAFT'" type="button" class="cc-btn" :disabled="busy" @click="validate">仅校验</button>
+              <button v-if="selected.status === 'DRAFT'" type="button" class="cc-btn" :disabled="busy" @click="probe">检查提炼 JSON 兼容性</button>
               <button v-if="selected.status === 'VALIDATED'" type="button" class="cc-btn cc-btn-primary" :disabled="busy" @click="publish">发布此版本</button>
               <button v-if="selected.revision !== activeRevision" type="button" class="cc-btn" :disabled="busy" @click="restore">以此版本创建恢复草稿</button>
             </div>
@@ -255,7 +275,7 @@
 
           <!-- Draft Notices -->
           <div v-if="editor && draftDirty" class="cc-banner warn" role="status">
-            <span>有尚未保存到服务器的修改，保存为新草稿后仍需校验并发布才会对新任务生效。</span>
+            <span>有尚未生效的修改，点击右上角「保存并发布」即可立即生效（也可选择「仅保存草稿」暂存）。</span>
             <button type="button" class="cc-btn" :disabled="busy" @click="cancelEdit">放弃修改</button>
           </div>
           <div v-if="editor && baseRevision !== activeRevision" class="cc-banner warn" role="status">
@@ -755,14 +775,15 @@
           <footer v-if="editor" class="cc-draft-footer">
             <div class="cc-draft-footer-left">
               <AppIcon name="DocumentChecked" :size="16" />
-              <span>保存为新草稿后，当前生效版本 V{{ activeRevision }} 不会立即改变，仍需校验并确认发布。</span>
+              <span>点击「保存并发布」将自动完成草稿保存、校验并立即生效（当前生效 V{{ activeRevision }}）。</span>
             </div>
             <div class="cc-draft-footer-actions">
               <button type="button" class="cc-btn" :disabled="busy" @click="activeView = 'versions'">核对改动对比（Diff）</button>
               <button type="button" class="cc-btn" :disabled="busy" @click="cancelEdit">取消编辑</button>
-              <button type="button" class="cc-btn cc-btn-primary" :disabled="busy" @click="saveDraft">
+              <button type="button" class="cc-btn" :disabled="busy" @click="saveDraft">仅保存草稿</button>
+              <button type="button" class="cc-btn cc-btn-primary" :disabled="busy" @click="saveAndPublish">
                 <AppIcon name="DocumentChecked" :size="15" />
-                <span>保存为新草稿</span>
+                <span>保存并发布</span>
               </button>
             </div>
           </footer>
@@ -786,6 +807,7 @@
       :existing-models="dialogExistingModels"
       :has-credential="providerDialogKey ? hasProviderCredential(providerDialogKey) : false"
       :existing-provider-keys="allProviderKeys"
+      :revision="editor ? baseRevision : selectedRevision"
       :request-client="request"
       @save="onProviderDialogSave"
     />
@@ -841,12 +863,6 @@ const request = captureAccountRequest()
 const user = useUserStore()
 
 const BUILTIN_PROVIDERS = ['dashscope', 'deepseek', 'openai', 'gemini']
-const providers = {
-  dashscope: '阿里云百炼（DashScope）',
-  deepseek: 'DeepSeek（深度求索直连）',
-  openai: 'OpenAI（灵算响应接口）',
-  gemini: 'Google Gemini（谷歌双子座）'
-}
 const quickThinkingOptions = THINKING_MODE_OPTIONS.filter(opt => opt.value !== 'CUSTOM')
 
 function isBuiltInProvider(key) {
@@ -1072,7 +1088,8 @@ function liveCircuitBadge(id) {
 }
 
 function hasProviderCredential(key) {
-  return Boolean(keys.value?.[key] || active.value?.credentials?.[key])
+  const viewCreds = editor.value ? active.value?.credentials : (selected.value?.credentials || active.value?.credentials)
+  return Boolean(keys.value?.[key] || viewCreds?.[key])
 }
 
 const providerSummaries = computed(() => {
@@ -1080,7 +1097,10 @@ const providerSummaries = computed(() => {
     ...m,
     healthState: liveModelMeta(m.id)?.healthState
   }))
-  const mergedCredentials = { ...(active.value?.credentials || {}) }
+  const baseCredentials = editor.value
+    ? (active.value?.credentials || {})
+    : (selected.value?.credentials || active.value?.credentials || {})
+  const mergedCredentials = { ...baseCredentials }
   for (const [k, v] of Object.entries(keys.value || {})) {
     if (v) mergedCredentials[k] = true
   }
@@ -1184,6 +1204,9 @@ function openEditProviderDialog(key) {
 }
 
 function onProviderDialogSave({ providerKey, profile, apiKey, models }) {
+  const viewedDraftRevision = !editor.value && selected.value?.revision !== activeRevision.value
+    ? selected.value?.revision
+    : null
   if (!editor.value) {
     loadActiveEditor()
   }
@@ -1210,7 +1233,11 @@ function onProviderDialogSave({ providerKey, profile, apiKey, models }) {
 
   activeView.value = 'provider:' + providerKey
   newProvider.value = providerKey
-  notice.value = `已将「${profile.name}」的供应商与模型思考配置写入草稿，请点击右上角「保存为新草稿」并校验发布`
+  if (!apiKey && viewedDraftRevision && !active.value?.credentials?.[providerKey]) {
+    notice.value = `已将「${profile.name}」写入编辑区（基于生效版本 V${activeRevision.value}）。若需保留新 API Key，请在弹窗重新填写，或切换回 V${viewedDraftRevision} 直接点「校验并发布」`
+  } else {
+    notice.value = `已将「${profile.name}」写入编辑区，点击右上角「保存并发布」即可立即生效`
+  }
   error.value = ''
 }
 
@@ -1479,9 +1506,27 @@ async function run(action, success) {
   }
 }
 
+function cleanApiKeyInput(raw) {
+  let value = typeof raw === 'string' ? raw.trim() : ''
+  if (
+    value.length >= 2 &&
+    ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'")))
+  ) {
+    value = value.slice(1, -1).trim()
+  }
+  if (/^bearer\s+/i.test(value)) {
+    value = value.replace(/^bearer\s+/i, '').trim()
+  }
+  return value
+}
+
 async function saveDraft() {
   if (busy.value || !editor.value) return
-  const apiKeys = Object.fromEntries(Object.entries(keys.value).filter(([, value]) => value))
+  const apiKeys = Object.fromEntries(
+    Object.entries(keys.value)
+      .map(([k, v]) => [k, cleanApiKeyInput(v)])
+      .filter(([, value]) => value)
+  )
   await run(async () => {
     const saved = await command('/drafts', { baseRevision: baseRevision.value, document: editor.value, apiKeys })
     selectedRevision.value = saved.revision
@@ -1489,8 +1534,62 @@ async function saveDraft() {
     editorBaseline.value = ''
     newModel.value = ''
     fallbackToAdd.value = ''
-  }, '草稿已保存，校验并确认发布后生效')
+  }, '草稿已保存，点击上方「校验并发布」即可生效')
   clearKeys()
+}
+
+async function saveAndPublish() {
+  if (busy.value || !editor.value) return
+  const apiKeys = Object.fromEntries(
+    Object.entries(keys.value)
+      .map(([k, v]) => [k, cleanApiKeyInput(v)])
+      .filter(([, value]) => value)
+  )
+  busy.value = true
+  error.value = ''
+  notice.value = ''
+  let savedRevision = null
+  try {
+    const saved = await command('/drafts', { baseRevision: baseRevision.value, document: editor.value, apiKeys })
+    savedRevision = saved.revision
+    selectedRevision.value = savedRevision
+    editor.value = null
+    editorBaseline.value = ''
+    newModel.value = ''
+    fallbackToAdd.value = ''
+    clearKeys()
+    await command(`/${savedRevision}/validate`, {})
+    await command(`/${savedRevision}/publish`, {})
+    await Promise.all([readVersions(), readLiveCatalog()])
+    notice.value = `配置 V${savedRevision} 已保存并发布生效，新对话可直接使用`
+  } catch (e) {
+    await Promise.all([readVersions(), readLiveCatalog()]).catch(() => {})
+    const detail = e.response?.data?.message || '操作结果尚未核对，请先核对服务器版本状态；不会自动重试'
+    error.value = savedRevision
+      ? `草稿 V${savedRevision} 已保存，但校验或发布未完成：${detail}`
+      : detail
+  } finally {
+    busy.value = false
+  }
+}
+
+async function validateAndPublish() {
+  const revision = selected.value?.revision
+  if (busy.value || !revision || !sameSelection(revision)) return
+  busy.value = true
+  error.value = ''
+  notice.value = ''
+  try {
+    await command(`/${revision}/validate`, {})
+    await command(`/${revision}/publish`, {})
+    await Promise.all([readVersions(), readLiveCatalog()])
+    notice.value = `配置 V${revision} 已校验并发布生效，新对话可直接使用`
+  } catch (e) {
+    await Promise.all([readVersions(), readLiveCatalog()]).catch(() => {})
+    error.value = e.response?.data?.message || '校验或发布未完成，请先核对服务器版本状态；不会自动重试'
+  } finally {
+    busy.value = false
+  }
 }
 
 function sameSelection(revision) {
@@ -1588,6 +1687,27 @@ onBeforeUnmount(() => {
 }
 .cc-top-alert {
   margin-bottom: 14px;
+}
+.cc-guide-strip {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  padding: 9px 14px;
+  border: 1px solid var(--cc-border);
+  border-radius: var(--cc-radius-md);
+  background: var(--cc-subtle-bg);
+  font-size: 12.5px;
+  color: var(--cc-ink-secondary);
+}
+.cc-guide-step strong {
+  color: var(--cc-ink);
+  font-weight: 600;
+  margin-right: 4px;
+}
+.cc-guide-sep {
+  color: var(--cc-ink-muted);
+  user-select: none;
 }
 .cc-nav-ellipsis {
   min-width: 0;

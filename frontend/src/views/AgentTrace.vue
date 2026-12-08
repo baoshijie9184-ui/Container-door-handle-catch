@@ -112,7 +112,7 @@
           </section>
 
           <section v-else-if="activeTab === 'models'" aria-label="模型路由">
-            <h4>实际模型调用</h4><p class="trace-note">按模型请求编号展示已记录的候选调用、备用选择和熔断跳过。候选序号不等于供应商 HTTP 重试次数；SDK 内部重试尚未单独采集。</p><p class="trace-note">供应商标识对应系统接入配置，openai 也可指灵算等自定义 Responses 上游。模型名为适配器请求的名称，供应商内部转发未采集。</p>
+            <h4>实际模型调用</h4><p class="trace-note">按模型请求编号展示已记录的候选调用、备用选择和熔断跳过。候选序号不等于供应商 HTTP 重试次数；SDK 内部重试尚未单独采集。</p><p class="trace-note">供应商标识对应系统接入配置，openai 也可指自定义 Responses 上游。模型名为适配器请求的名称，供应商内部转发未采集。</p>
             <CollectionEmptyState v-if="!modelRequests.length" :loading="state.eventsLoading||state.detailLoading" :error="state.eventsError||state.detailError" empty-title="暂无调用级模型记录" empty-description="不从当前默认配置推断历史使用的模型；旧摘要可能未采集请求编号。" @retry="refresh" />
             <TraceModelRequests v-else :key="state.selectedRun?.runId || 'legacy'" :requests="modelRequests" :loading="state.eventsLoading || state.detailLoading" @inspect="inspect" />
           </section>
