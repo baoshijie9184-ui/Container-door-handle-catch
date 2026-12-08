@@ -46,35 +46,61 @@ public class AgentUserDirectoryImpl implements AgentUserDirectory {
         try{inspector(username);return true;}catch(IllegalArgumentException|SecurityException unavailable){return false;}
     }
     @Override public Inspector inspector(String username){
-        if(username==null||username.isBlank()||username.length()>64)throw new IllegalArgumentException("责任人账号无效");
-        var matches=users.selectList(new com.baomidou.mybatisplus.core.conditions.query.QueryWrapper<com.ruanzhu.doorhandle.module.system.entity.User>().eq("username",username))
-                .stream().filter(user->username.equals(user.getUsername())).toList();
-        if(matches.size()!=1)throw new IllegalArgumentException("责任人必须是精确唯一的现有员工账号");
-        return describe(matches.get(0));
+        return resolveAccount(username, false);
+    }
+    @Override public Inspector detectionOperator(String username){
+        return resolveAccount(username, true);
     }
     @Override
     @org.springframework.transaction.annotation.Transactional(propagation=org.springframework.transaction.annotation.Propagation.MANDATORY,noRollbackFor={IllegalArgumentException.class,SecurityException.class})
     public Inspector lockInspector(Inspector expected){
+        return lockAccount(expected, false);
+    }
+    @Override
+    @org.springframework.transaction.annotation.Transactional(propagation=org.springframework.transaction.annotation.Propagation.MANDATORY,noRollbackFor={IllegalArgumentException.class,SecurityException.class})
+    public Inspector lockDetectionOperator(Inspector expected){
+        return lockAccount(expected, true);
+    }
+    private Inspector resolveAccount(String username, boolean allowSupervisor) {
+        if(username==null||username.isBlank()||username.length()>64)throw new IllegalArgumentException("责任人账号无效");
+        var matches=users.selectList(new com.baomidou.mybatisplus.core.conditions.query.QueryWrapper<com.ruanzhu.doorhandle.module.system.entity.User>().eq("username",username))
+                .stream().filter(user->username.equals(user.getUsername())).toList();
+        if(matches.size()!=1)throw new IllegalArgumentException(allowSupervisor ? "检测人员必须是精确唯一的现有账号" : "责任人必须是精确唯一的现有员工账号");
+        return describe(matches.get(0), allowSupervisor);
+    }
+    private Inspector lockAccount(Inspector expected, boolean allowSupervisor) {
         if(expected==null||expected.userId()<1||expected.revision()==null)throw new IllegalArgumentException("缺少已确认的责任人身份");
         var user=users.selectOne(new com.baomidou.mybatisplus.core.conditions.query.QueryWrapper<com.ruanzhu.doorhandle.module.system.entity.User>().eq("id",expected.userId()).last(sessions!=null&&sessions.isEnabled()?"FOR UPDATE":"FOR SHARE"));
-        if(user==null||!expected.equals(describe(user)))throw new IllegalArgumentException("责任人账号或快照已变化，请重新确认");
+        if(user==null||!expected.equals(describe(user, allowSupervisor)))throw new IllegalArgumentException("责任人账号或快照已变化，请重新确认");
         return expected;
     }
-    private Inspector describe(com.ruanzhu.doorhandle.module.system.entity.User user){
+    private Inspector describe(com.ruanzhu.doorhandle.module.system.entity.User user, boolean allowSupervisor){
         boolean lock = org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive();
         if(sessions!=null&&sessions.isEnabled()){
-            if(!"INSPECTOR".equals(currentRole(user,lock)))throw new IllegalArgumentException("责任人不具备检测岗位资格");
+            String role = currentRole(user,lock);
+            boolean permitted = "INSPECTOR".equals(role) || (allowSupervisor && "SUPERVISOR".equals(role));
+            if(!permitted)throw new IllegalArgumentException(allowSupervisor ? "所选账号不具备检测执行资格" : "责任人不具备检测岗位资格");
             // A legacy account may be an inspector only through its explicit eligibility mapping.
             var account=BusinessAccountSnapshot.describe(user);
             return new Inspector(account.userId(),account.username(),account.revision());
         }
-        var snapshot = InspectorAccountSnapshot.describe(user);
+        boolean supervisorRole = "SUPERVISOR".equalsIgnoreCase(user.getRole()) || "ADMIN".equalsIgnoreCase(user.getRole());
+        Inspector snapshot;
+        if (allowSupervisor && supervisorRole) {
+            var account = BusinessAccountSnapshot.describe(user);
+            snapshot = new Inspector(account.userId(), account.username(), account.revision());
+        } else {
+            snapshot = InspectorAccountSnapshot.describe(user);
+        }
         if (bindings != null && employees != null) {
             if (!Boolean.TRUE.equals(user.getEnabled())) {
                 throw new IllegalArgumentException("责任人账号未启用或已停用");
             }
             var binding = lock ? bindings.selectLockedById(user.getId()) : bindings.selectById(user.getId());
             if (binding == null || binding.getEmployeeId() == null) {
+                if (allowSupervisor && supervisorRole) {
+                    return snapshot;
+                }
                 throw new IllegalArgumentException("责任人账号未绑定在岗检测员工");
             }
             EmployeeDirectoryApi.EmployeeIdentity employee;
@@ -90,7 +116,12 @@ public class AgentUserDirectoryImpl implements AgentUserDirectory {
                         .filter(e -> Objects.equals(e.id(), binding.getEmployeeId()))
                         .findFirst().orElse(null);
             }
-            if (employee == null || !"ACTIVE".equals(employee.status()) || !"DETECTION".equals(employee.employeeType())) {
+            if (allowSupervisor && supervisorRole) {
+                if (employee == null || !"ACTIVE".equals(employee.status())
+                        || !java.util.Set.of("SUPERVISOR", "DETECTION").contains(employee.employeeType())) {
+                    throw new IllegalArgumentException("主管账号绑定人员须为在岗主管或检测员工");
+                }
+            } else if (employee == null || !"ACTIVE".equals(employee.status()) || !"DETECTION".equals(employee.employeeType())) {
                 throw new IllegalArgumentException("责任人必须是在岗检测员工（DETECTION/ACTIVE）");
             }
         }

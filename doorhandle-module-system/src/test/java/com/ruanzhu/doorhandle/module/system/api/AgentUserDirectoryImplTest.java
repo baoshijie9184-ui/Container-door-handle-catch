@@ -18,7 +18,10 @@ class AgentUserDirectoryImplTest {
     @Test void assignmentTargetsMustBeActualInspectorAccounts() {
         var users=mock(UserMapper.class);var directory=new AgentUserDirectoryImpl(users);
         assertThat(directory.inspectorExists("missing")).isFalse();var user=new User();user.setId(2L);user.setUsername("account");user.setRole("SUPERVISOR");when(users.selectList(any(com.baomidou.mybatisplus.core.conditions.Wrapper.class))).thenReturn(java.util.List.of(user));
-        assertThat(directory.inspectorExists("account")).isFalse();user.setRole("INSPECTOR");assertThat(directory.inspectorExists("account")).isTrue();
+        assertThat(directory.inspectorExists("account")).isFalse();
+        assertThat(directory.detectionOperator("account").username()).isEqualTo("account");
+        user.setRole("INSPECTOR");assertThat(directory.inspectorExists("account")).isTrue();
+        assertThat(directory.detectionOperator("account").username()).isEqualTo("account");
     }
     @Test void collaborationCandidateSelectionRejectsAnInspectorWhosePersonnelEligibilityWasRevoked(){
         var mapper=mock(UserMapper.class);var directory=new AgentUserDirectoryImpl(mapper);

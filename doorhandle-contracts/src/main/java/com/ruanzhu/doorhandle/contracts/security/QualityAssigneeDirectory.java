@@ -9,5 +9,6 @@ public interface QualityAssigneeDirectory {
         public Option(String username,Long userId,String revision){this(username,userId,revision,null,null,null);}
     }
     List<Option> search(String keyword);
+    default List<Option> search(String keyword, boolean includeSupervisors) { return search(keyword); }
     boolean exists(String username);
 }

@@ -13,8 +13,19 @@
         </el-button>
         <el-button v-else-if="!awaitingDispatch && !approvalActions.includes('approve') && isAwaitingInitialDetection(row)" size="small" type="primary" plain :disabled="busy"
           @click="router.push({ path: '/inspection/uploads/dispatch' })">分配初次检测任务</el-button>
-        <el-button v-if="!awaitingDispatch && row.formalVerificationTaskId" size="small" @click="router.push(assignedTrace(row.formalVerificationTaskId))">查看已派任务</el-button>
-        <el-button v-else-if="row.taskType !== 'SINGLE' && (['WAITING_CHECK','VERIFYING','FOLLOW_UP'].includes(row.listPhase) || ['COMPLETED','PARTIAL_FAILED'].includes(row.modelStatus) || Number(row.processedImages) > 0)"
+        <template v-if="!awaitingDispatch && isDetectingRow">
+          <el-button v-if="canSupervisorSelfStart" size="small" type="primary" plain :disabled="busy"
+            @click="router.push({ path: '/inspection/tasks', query: { assignedTaskId: row.myDetectionTaskId } })">开始检测</el-button>
+          <el-button v-if="canReassignDetector" size="small" :disabled="busy"
+            @click="emit('assign', detectorReassignTarget)">改派人员</el-button>
+          <el-tooltip v-else-if="dispatchedTaskId" content="模型推理已启动，当前不可改派">
+            <el-button size="small" disabled>改派人员</el-button>
+          </el-tooltip>
+        </template>
+        <el-button v-else-if="!awaitingDispatch && isVerifyingRow && reviewTargetTaskId" size="small" :disabled="busy"
+          @click="emit('reassign-review', { taskId: reviewTargetTaskId })">改派人员</el-button>
+        <el-button v-else-if="!awaitingDispatch && row.formalVerificationTaskId" size="small" @click="router.push(assignedTrace(row.formalVerificationTaskId))">查看已派任务</el-button>
+        <el-button v-else-if="!awaitingDispatch && row.taskType !== 'SINGLE' && (['WAITING_CHECK','FOLLOW_UP'].includes(row.listPhase) || ['COMPLETED','PARTIAL_FAILED'].includes(row.modelStatus) || Number(row.processedImages) > 0)"
           size="small" @click="router.push({ path: '/inspection/tasks/verification', query: { keyword: row.verificationNumber || row.detectionNumber || row.uploadNumber || row.taskId } })">查看复检任务</el-button>
         <small v-if="dispatchReason" class="action-note">{{ dispatchReason }}</small>
       </template>
@@ -82,8 +93,29 @@ const props = defineProps({
   busy: Boolean
 })
 const router = useRouter()
-const emit = defineEmits(['start', 'assign', 'dispatch', 'recheck', 'approval'])
+const emit = defineEmits(['start', 'assign', 'dispatch', 'recheck', 'approval', 'reassign-review'])
 const canOperateQuality = computed(() => props.supervisor || ownsQualityWork(props.row, props.username))
+const effectivePhase = computed(() => props.row.phase || '')
+const effectiveListPhase = computed(() => props.row.effectiveListPhase || props.row.listPhase || '')
+const isDetectingRow = computed(() => effectivePhase.value === 'DETECTING' || effectiveListPhase.value === 'DETECTING')
+const isVerifyingRow = computed(() => effectivePhase.value === 'VERIFYING' || effectiveListPhase.value === 'VERIFYING')
+const dispatchedTaskId = computed(() => props.row.dispatchedTaskId || props.row.formalVerificationTaskId || '')
+const canReassignDetector = computed(() => Boolean(dispatchedTaskId.value)
+  && props.row.childWorkUnitStatus === 'ASSIGNED'
+  && Number.isInteger(Number(props.row.childAssignmentVersion)))
+const detectorReassignTarget = computed(() => ({
+  taskId: dispatchedTaskId.value,
+  assignmentVersion: Number(props.row.childAssignmentVersion),
+  uploadNumber: props.row.uploadNumber,
+  detectionNumber: props.row.detectionNumber,
+  taskNumber: props.row.taskNumber,
+  folder: props.row.folder,
+  detectorName: props.row.detectorName,
+  detectorEmployeeNumber: props.row.detectorEmployeeNumber
+}))
+const reviewTargetTaskId = computed(() => dispatchedTaskId.value || props.row.taskId || '')
+const canSupervisorSelfStart = computed(() => Boolean(props.row.myDetectionTaskId)
+  && ['READY', 'FAILED'].includes(props.row.myDetectionStatus))
 </script>
 
 <style scoped>

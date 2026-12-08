@@ -115,6 +115,9 @@ class FolderTaskBoardTest {
 
         var childRun = new HashMap<String, Object>();
         childRun.put("prefix", "detection/SC-343/");
+        childRun.put("childTaskId", "det_folder_343");
+        childRun.put("childAssignmentVersion", 2);
+        childRun.put("childWorkUnitStatus", "ASSIGNED");
         childRun.put("listPhase", "CHECKED");
         childRun.put("modelStatus", "COMPLETED");
         childRun.put("reviewStatus", "REVIEWED");
@@ -143,6 +146,9 @@ class FolderTaskBoardTest {
         var items = board.uploads("team", null, null, null, false, null, 1, 20).items();
         assertEquals(2, items.size());
         assertEquals(true, items.get(0).get("dispatched"));
+        assertEquals("det_folder_343", items.get(0).get("dispatchedTaskId"));
+        assertEquals(2, items.get(0).get("childAssignmentVersion"));
+        assertEquals("ASSIGNED", items.get(0).get("childWorkUnitStatus"));
         assertEquals("CHECKED", items.get(0).get("effectiveListPhase"));
         assertEquals("DONE", items.get(0).get("phase"));
         assertEquals("张三", items.get(0).get("detectorName"));

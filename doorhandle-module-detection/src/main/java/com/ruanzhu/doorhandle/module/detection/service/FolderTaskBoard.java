@@ -287,7 +287,7 @@ public class FolderTaskBoard {
         var result=readPage(columns," FROM detection_task t",where,args,page,size);
         populateUploaderLabels(result.items());
         addUploadChains(result.items());
-        populateUploadLifecycleStages(result.items());
+        populateUploadLifecycleStages(result.items(), actor);
         result.items().forEach(row -> {
             normalizeVerificationNumber(row);
             row.put("taskNumber", row.get("uploadNumber"));
@@ -332,7 +332,7 @@ public class FolderTaskBoard {
         }
     }
 
-    private void populateUploadLifecycleStages(List<Map<String,Object>> rows) {
+    private void populateUploadLifecycleStages(List<Map<String,Object>> rows, BusinessUserDirectory.Identity actor) {
         if (rows.isEmpty()) return;
         var prefixes = rows.stream()
                 .filter(FolderTaskBoard::permittedRow)
@@ -347,6 +347,9 @@ public class FolderTaskBoard {
             var args = new MapSqlParameterSource(scope.parameters()).addValue("prefixes", prefixes);
             String sql = """
                     SELECT t.source_oss_prefix AS prefix,
+                           t.task_id AS childTaskId,
+                           w.version AS childAssignmentVersion,
+                           w.status AS childWorkUnitStatus,
                            %s AS listPhase,
                            t.status AS modelStatus,
                            t.review_status AS reviewStatus,
@@ -408,6 +411,16 @@ public class FolderTaskBoard {
             Object effModelStatus = dispatched ? child.get("modelStatus") : row.get("modelStatus");
             Object effReviewStatus = dispatched ? child.get("reviewStatus") : row.get("reviewStatus");
             row.put("dispatched", dispatched);
+            if (dispatched) {
+                row.put("dispatchedTaskId", child.get("childTaskId"));
+                row.put("childAssignmentVersion", child.get("childAssignmentVersion"));
+                row.put("childWorkUnitStatus", child.get("childWorkUnitStatus"));
+                if (actor != null && actor.supervisor()
+                        && Objects.equals(Long.toString(actor.userId()), Objects.toString(child.get("wuAssigneeId"), null))) {
+                    row.put("myDetectionTaskId", child.get("childTaskId"));
+                    row.put("myDetectionStatus", child.get("modelStatus"));
+                }
+            }
             row.put("effectiveListPhase", effListPhase);
             row.put("effectiveModelStatus", effModelStatus);
             row.put("effectiveReviewStatus", effReviewStatus);
@@ -785,8 +798,8 @@ public class FolderTaskBoard {
         throw bad("无法核对批次的完整原图清单或图片数量超过单任务上限");
     }
     private AgentUserDirectory.Inspector recipient(Recipient value) {
-        if(value==null || value.username()==null || value.revision()==null) throw bad("请选择检测员工");
-        return employees.lockInspector(new AgentUserDirectory.Inspector(value.userId(),value.username(),value.revision()));
+        if(value==null || value.username()==null || value.revision()==null) throw bad("请选择检测人员");
+        return employees.lockDetectionOperator(new AgentUserDirectory.Inspector(value.userId(),value.username(),value.revision()));
     }
     @Transactional
     public String create(Create request) {
@@ -890,7 +903,7 @@ public class FolderTaskBoard {
         var actor=users.authenticated();
         var jdbc=db.getJdbcTemplate();
         var rows=jdbc.queryForList("SELECT * FROM detection_work_unit WHERE work_unit_id=? AND strategy='OSS_FOLDER' AND assignee_user_id=? FOR UPDATE",id,Long.toString(actor.userId()));
-        if(rows.isEmpty())throw new BusinessException(403,"仅受派检测员工可启动模型");
+        if(rows.isEmpty())throw new BusinessException(403,"仅受派检测人员可启动模型");
         var unit=rows.get(0);
         if(((Number)unit.get("version")).intValue()!=version)throw new BusinessException(409,"任务已更新，请刷新");
         detection.dispatchAssignedFolder(id,callConfigId,modelId,threshold);

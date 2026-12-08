@@ -114,7 +114,7 @@
             <TaskBoardStage :row="row" verification />
           </template></el-table-column>
           <el-table-column label="操作" :width="uploadsOnly ? 300 : 260"><template #default="{row}">
-            <TaskBoardActions v-bind="rowActions(row)" @start="start" @assign="openAssign" @dispatch="openNew" @recheck="startRecheck" @approval="openUploadApproval" />
+            <TaskBoardActions v-bind="rowActions(row)" @start="start" @assign="openAssign" @dispatch="openNew" @recheck="startRecheck" @approval="openUploadApproval" @reassign-review="openReviewAssign" />
           </template></el-table-column>
         </el-table>
         <ul v-if="rows.length" class="board-cards" aria-label="任务与上传记录">
@@ -140,7 +140,7 @@
                 <div v-if="inboxKind!=='detection'"><dt>复检</dt><dd><TaskBoardStage :row="row" verification /></dd></div>
               </template>
             </dl>
-            <TaskBoardActions v-bind="rowActions(row)" class="board-card-actions" @start="start" @assign="openAssign" @dispatch="openNew" @recheck="startRecheck" @approval="openUploadApproval" />
+            <TaskBoardActions v-bind="rowActions(row)" class="board-card-actions" @start="start" @assign="openAssign" @dispatch="openNew" @recheck="startRecheck" @approval="openUploadApproval" @reassign-review="openReviewAssign" />
           </li>
         </ul>
         </div>
@@ -156,20 +156,26 @@
           @size-change="changeSize"
         />
     </section>
-    <TaskDialogs v-if="activeAction" :key="activeAction.action + ':' + activeAction.taskId" :board-request="activeAction" @dismiss="closeAction" />
-    <el-dialog v-model="dialog" :title="applicationId ? '确认申请派单' : target ? '改派检测员工' : '分配初次检测任务'" width="min(620px, 95vw)" destroy-on-close :close-on-click-modal="false" :show-close="!busy" :close-on-press-escape="!busy">
+    <TaskDialogs v-if="dialogRequest" :key="dialogRequest.action + ':' + dialogRequest.taskId" :board-request="dialogRequest" @dismiss="closeAction" />
+    <el-dialog v-model="dialog" :title="applicationId ? '确认申请派单' : target ? '改派检测人员' : '分配初次检测任务'" width="min(620px, 95vw)" destroy-on-close :close-on-click-modal="false" :show-close="!busy" :close-on-press-escape="!busy">
       <el-form label-position="top" @submit.prevent>
         <el-form-item v-if="sourceUpload" label="原图文件夹">
           <strong>{{ recordFolderLabel(sourceUpload, 'SC') }}</strong><FolderMetadataLink :task-id="sourceUpload.taskId" :number="sourceUpload.uploadNumber" />
         </el-form-item>
-        <el-form-item label="检测员工（工号 / 姓名）">
+        <el-form-item v-else-if="target" label="当前任务">
+          <strong>{{ recordFolderLabel(target) }}</strong>
+          <small v-if="target.detectorName || target.detectorEmployeeNumber" class="batch-detector">
+            当前检测人员：{{ [target.detectorName, target.detectorEmployeeNumber].filter(Boolean).join(' · ') }}
+          </small>
+        </el-form-item>
+        <el-form-item label="检测人员（工号 / 姓名）">
           <strong v-if="applicationId">{{ application?.applicantUserId }}</strong>
-          <QualityAssigneePicker v-else v-model="recipient.username" v-model:user-id="recipient.userId" v-model:revision="recipient.revision" account-label="检测员工（工号 / 姓名）" :disabled="busy"/>
-          <p v-if="!applicationId" class="dispatch-duty-note">仅可派发给在岗检测员工，支持输入工号或姓名查找</p>
+          <QualityAssigneePicker v-else v-model="recipient.username" v-model:user-id="recipient.userId" v-model:revision="recipient.revision" include-supervisors account-label="检测人员（工号 / 姓名）" :disabled="busy"/>
+          <p v-if="!applicationId" class="dispatch-duty-note">可派发给在岗检测员工或主管本人，支持输入工号或姓名查找</p>
         </el-form-item>
         <el-alert v-if="saveError" type="error" :title="saveError" :closable="false"/>
       </el-form>
-      <template #footer><el-button :disabled="busy" @click="dialog=false">取消</el-button><el-button type="primary" :loading="busy" :disabled="!canSubmit" @click="save">确认分配</el-button></template>
+      <template #footer><el-button :disabled="busy" @click="dialog=false">取消</el-button><el-button type="primary" :loading="busy" :disabled="!canSubmit" @click="save">{{ target ? '确认改派' : '确认分配' }}</el-button></template>
     </el-dialog>
     <el-dialog v-model="approvalDialog" :title="approvalTitle" width="min(460px, 95vw)" destroy-on-close
       :close-on-click-modal="false" :show-close="!approvalBusy" :close-on-press-escape="!approvalBusy">
@@ -360,11 +366,22 @@ function rowActions(row) {
   }
 }
 const activeAction=computed(()=>boardDialog(route.query,supervisor.value,uploadsOnly.value))
+const inlineAction=ref(null)
+const dialogRequest=computed(()=>activeAction.value || inlineAction.value)
 const listPath=computed(()=>router.resolve(listLocation(route)).fullPath)
 function actionLink(taskId,action){
   return {path:route.path,query:{...route.query,taskId,boardAction:action},hash:route.hash}
 }
+function openReviewAssign({ taskId }){
+  if (!supervisor.value || !taskId) return
+  inlineAction.value = { action: 'assign', taskId }
+}
 function closeAction(){
+  if (inlineAction.value) {
+    inlineAction.value = null
+    load(true)
+    return
+  }
   if(!activeAction.value)return
   if(router.options.history.state.back===listPath.value)router.back()
   else router.replace(listLocation(route))
@@ -417,11 +434,22 @@ async function save(){
     }else if(taskId)data(await api.post(url+'/'+taskId+'/assign',{version:target.value.assignmentVersion,recipient:recipient.value}))
     else taskId=data(await api.post(url,{requestId:requestId.value,prefix:sourceUpload.value.prefix,recipient:recipient.value},{timeout:60000}))
     const assignedName=application.value?.applicantUserId || recipient.value.username
-    dialog.value=false;ElMessage.success('检测任务已派单给 '+assignedName)
-    const searchKeyword = target.value?.detectionNumber || target.value?.taskNumber || sourceUpload.value?.uploadNumber || taskId
-    const destination={path:'/inspection/tasks',query:{keyword:searchKeyword}}
-    if(router.resolve(destination).fullPath===route.fullPath)await load()
-    else await router.push(destination)
+    const isReassign = Boolean(target.value)
+    const assignedToSelf = !applicationId.value && (
+      String(recipient.value.userId) === String(user.identity?.userId)
+      || recipient.value.username === user.username
+    )
+    dialog.value=false;ElMessage.success((isReassign ? '检测人员已改派给 ' : '检测任务已派单给 ')+assignedName)
+    if (!isReassign && assignedToSelf && taskId) {
+      await router.push({ path: '/inspection/tasks', query: { assignedTaskId: taskId } })
+    } else if (uploadsOnly.value && !awaitingDispatch.value) {
+      await load()
+    } else {
+      const searchKeyword = target.value?.detectionNumber || target.value?.taskNumber || sourceUpload.value?.uploadNumber || taskId
+      const destination={path:'/inspection/tasks',query:{keyword:searchKeyword}}
+      if(router.resolve(destination).fullPath===route.fullPath)await load()
+      else await router.push(destination)
+    }
   }catch(e){saveError.value=message(e)}finally{busy.value=false}
 }
 async function start(row){
@@ -475,7 +503,7 @@ watch(listPath,()=>{
   if(route.name!=='folderTaskBoard' && !uploadsOnly.value && !taskList.value)return
   const filterKey=JSON.stringify([route.path,phase.value,keyword.value,directory.value,assignedTaskId.value,uploadScope.value,awaitingDispatch.value,reviewingUploads.value,inbox.value,inboxKind.value,route.query.uploader||''])
   query.value=assignedTaskId.value || keyword.value;uploaderInput.value=uploadScope.value==='team' && typeof route.query.uploader==='string' ? route.query.uploader : ''
-  dialog.value=false;approvalDialog.value=false;error.value=''
+  dialog.value=false;approvalDialog.value=false;inlineAction.value=null;error.value=''
   if(filterKey!==lastFilterKey){rows.value=[];total.value=0;totalLoaded.value=false;lastFilterKey=filterKey}
   load()
 },{immediate:true})
@@ -489,13 +517,13 @@ function syncBoardTableLayout() {
   })
 }
 onMounted(()=>{
-  timer=setInterval(()=>{if(!document.hidden&&!dialog.value&&!approvalDialog.value&&!activeAction.value&&!busy.value&&!approvalBusy.value&&!loading.value)load(true)},6000)
+  timer=setInterval(()=>{if(!document.hidden&&!dialog.value&&!approvalDialog.value&&!dialogRequest.value&&!busy.value&&!approvalBusy.value&&!loading.value)load(true)},6000)
   if (typeof ResizeObserver !== 'undefined' && boardResultsEl.value) {
     boardResizeObserver = new ResizeObserver(syncBoardTableLayout)
     boardResizeObserver.observe(boardResultsEl.value)
   }
 })
-watch(()=>user.accountContext,()=>{callSelection.value=null;read++;lastFilterKey='';rows.value=[];total.value=0;totalLoaded.value=false;dialog.value=false;approvalDialog.value=false;approval.value=null})
+watch(()=>user.accountContext,()=>{callSelection.value=null;read++;lastFilterKey='';rows.value=[];total.value=0;totalLoaded.value=false;dialog.value=false;approvalDialog.value=false;approval.value=null;inlineAction.value=null})
 onBeforeUnmount(()=>{
   clearInterval(timer);read++
   if (boardLayoutFrame) { cancelAnimationFrame(boardLayoutFrame); boardLayoutFrame = 0 }

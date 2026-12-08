@@ -8,7 +8,7 @@
       clearable
       :remote-method="queueSearch"
       :loading="loading"
-      :placeholder="modelValue ? '原责任人 ' + modelValue + '，请重新选择在岗检测员工' : '搜索工号或姓名（仅限在岗检测员工）'"
+      :placeholder="placeholderText"
       :aria-label="accountLabel"
       @change="choose"
       @visible-change="opened"
@@ -28,7 +28,7 @@
               class="assignee-option-account"
             >{{ option.username }}</span>
           </span>
-          <span class="assignee-option-dept">{{ option.department || '检测员工' }}</span>
+          <span class="assignee-option-dept">{{ option.department || (includeSupervisors ? '检测人员' : '检测员工') }}</span>
         </div>
       </el-option>
     </el-select>
@@ -50,6 +50,7 @@ const props = defineProps({
   userId: [String, Number],
   revision: String,
   disabled: Boolean,
+  includeSupervisors: Boolean,
   accountLabel: { type: String, default: '复检人账号' }
 })
 const emit = defineEmits(['update:modelValue', 'update:userId', 'update:revision'])
@@ -60,6 +61,17 @@ const loading = ref(false)
 const error = ref('')
 let generation = 0
 let searchDelay
+
+const placeholderText = computed(() => {
+  if (props.includeSupervisors) {
+    return props.modelValue
+      ? '原检测人员 ' + props.modelValue + '，请重新选择在岗检测员工或主管'
+      : '搜索工号或姓名（支持在岗检测员工或主管）'
+  }
+  return props.modelValue
+    ? '原责任人 ' + props.modelValue + '，请重新选择在岗检测员工'
+    : '搜索工号或姓名（仅限在岗检测员工）'
+})
 
 function formatOptionLabel(option) {
   const code = option?.employeeNumber || option?.username || ''
@@ -72,8 +84,11 @@ const selectedProofText = computed(() => {
     : options.value.find(row => String(row.userId) === String(props.userId))
   const code = current?.employeeNumber || props.modelValue || ''
   const name = current?.employeeName ? ' · ' + current.employeeName : ''
-  const identity = code ? `${code}${name}` : '已选检测员工'
-  return `${identity} · 在岗检测员工`
+  const identity = code ? `${code}${name}` : (props.includeSupervisors ? '已选检测人员' : '已选检测员工')
+  const roleLabel = props.includeSupervisors
+    ? (current?.department === '主管' ? '主管' : '在岗检测人员')
+    : '在岗检测员工'
+  return `${identity} · ${roleLabel}`
 })
 
 function queueSearch(keyword) {
@@ -91,7 +106,11 @@ async function search(keyword = '') {
   error.value = ''
   try {
     const response = await request.get('/api/detection/quality-assignees', {
-      params: { keyword: String(keyword).slice(0, 50), taskId: props.taskId || undefined },
+      params: {
+        keyword: String(keyword).slice(0, 50),
+        taskId: props.taskId || undefined,
+        includeSupervisors: props.includeSupervisors ? 'true' : undefined
+      },
       headers: { 'Cache-Control': 'no-cache' }
     })
     if (id !== generation) return
@@ -136,7 +155,7 @@ function choose(id) {
   emit('update:revision', account?.revision ?? null)
 }
 
-watch(() => props.taskId, () => {
+watch(() => [props.taskId, props.includeSupervisors], () => {
   clearTimeout(searchDelay)
   generation++
   loading.value = false

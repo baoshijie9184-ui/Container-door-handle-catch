@@ -27,14 +27,20 @@ public class DetectionRuntimeController {
         return org.springframework.http.ResponseEntity.ok().cacheControl(org.springframework.http.CacheControl.noStore())
                 .body(Result.success(execution.current()));
     }
+    public org.springframework.http.ResponseEntity<Result<List<AssigneeOption>>> assignees(String keyword, String taskId) {
+        return assignees(keyword, taskId, false);
+    }
     @GetMapping("/quality-assignees")
     @PreAuthorize("hasAnyRole('SUPERVISOR','ADMIN')")
     public org.springframework.http.ResponseEntity<Result<List<AssigneeOption>>> assignees(@RequestParam(defaultValue="") @Size(max=50) String keyword,
-            @RequestParam(required=false) @Size(min=1,max=128) String taskId) {
+            @RequestParam(required=false) @Size(min=1,max=128) String taskId,
+            @RequestParam(defaultValue="false") boolean includeSupervisors) {
         Long detector = taskId == null ? null : verification.detector(taskId);
         if (taskId != null && detector == null)
             throw new com.ruanzhu.doorhandle.common.BusinessException(409, com.ruanzhu.doorhandle.module.detection.service.IndependentVerification.UNKNOWN_OPERATOR);
-        var options=assignees.search(keyword).stream()
+        boolean allowSupervisors = includeSupervisors && taskId == null;
+        var found = allowSupervisors ? assignees.search(keyword, true) : assignees.search(keyword);
+        var options=found.stream()
                 .filter(option -> detector == null || !detector.equals(option.userId())).map(option->new AssigneeOption(
                 option.username(),
                 option.userId()==null?null:option.userId().toString(),

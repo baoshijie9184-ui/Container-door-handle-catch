@@ -36,10 +36,15 @@ public class QualityAssigneeDirectoryImpl implements QualityAssigneeDirectory {
     public QualityAssigneeDirectoryImpl(UserMapper users) { this.users = users; }
 
     public List<Option> search(String keyword) {
+        return search(keyword, false);
+    }
+
+    @Override
+    public List<Option> search(String keyword, boolean includeSupervisors) {
         if (!actors.authenticated().supervisor()) throw new org.springframework.security.access.AccessDeniedException("无权查询责任人账号");
         String value = keyword == null ? "" : keyword.trim();
         if (value.length() > 50) throw new IllegalArgumentException("账号搜索内容过长");
-        var names = users.findQualityAssignees(value);
+        var names = includeSupervisors ? users.findDetectionOperators(value) : users.findQualityAssignees(value);
         if (names.isEmpty()) return List.of();
         var records = users.selectList(new com.baomidou.mybatisplus.core.conditions.query.QueryWrapper<com.ruanzhu.doorhandle.module.system.entity.User>()
                 .select("id", "username", "role", "created_at", "updated_at").in("username", names));
@@ -61,18 +66,27 @@ public class QualityAssigneeDirectoryImpl implements QualityAssigneeDirectory {
         for (String name : names) {
             var matches = grouped.get(name);
             if (matches == null || matches.size() != 1) continue;
+            var userRow = matches.get(0);
+            boolean supervisorAccount = "SUPERVISOR".equalsIgnoreCase(userRow.getRole()) || "ADMIN".equalsIgnoreCase(userRow.getRole());
             try {
-                var account = accounts.inspector(name);
+                var account = includeSupervisors ? accounts.detectionOperator(name) : accounts.inspector(name);
                 var profile = employeeByUserId.get(account.userId());
                 if (bindings != null && employees != null) {
-                    if (profile == null || !"ACTIVE".equals(profile.status()) || !"DETECTION".equals(profile.employeeType())) {
+                    if (includeSupervisors && supervisorAccount) {
+                        if (profile != null && (!"ACTIVE".equals(profile.status())
+                                || !java.util.Set.of("SUPERVISOR", "DETECTION").contains(profile.employeeType()))) {
+                            continue;
+                        }
+                    } else if (profile == null || !"ACTIVE".equals(profile.status()) || !"DETECTION".equals(profile.employeeType())) {
                         continue;
                     }
                 }
                 String empNo = profile != null && profile.employeeNumber() != null && !profile.employeeNumber().isBlank()
                         ? profile.employeeNumber() : account.username();
-                String empName = profile != null ? profile.name() : null;
-                String dept = profile != null ? profile.departmentName() : null;
+                String empName = profile != null && profile.name() != null && !profile.name().isBlank()
+                        ? profile.name() : (supervisorAccount ? "主管" : null);
+                String dept = profile != null && profile.departmentName() != null && !profile.departmentName().isBlank()
+                        ? profile.departmentName() : (supervisorAccount ? "主管" : null);
                 result.add(new Option(account.username(), account.userId(), account.revision(), empNo, empName, dept));
             } catch (IllegalArgumentException | SecurityException changed) {
                 /* Current account/personnel qualification may have changed after the search. */
