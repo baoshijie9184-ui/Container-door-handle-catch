@@ -77,15 +77,19 @@ public class FolderTaskBoard {
     private static String phaseFromListPhaseSql(String listPhaseExpr, boolean dispatchedChild) {
         return DetectionTaskLifecyclePhases.phaseFromListPhaseSql(listPhaseExpr, dispatchedChild);
     }
+    private static final String NO_DETECTION_IMAGES_SQL =
+            "CASE WHEN JSON_VALID(t.statistics_json)"
+            + " AND JSON_TYPE(JSON_EXTRACT(t.statistics_json,'$.noDetectionImages')) IN ('INTEGER','DOUBLE','DECIMAL')"
+            + " THEN CAST(JSON_EXTRACT(t.statistics_json,'$.noDetectionImages') AS UNSIGNED) END";
+
     private static final String COLUMNS = """
         t.task_id AS taskId,COALESCE(t.detection_number,t.upload_number) AS taskNumber,t.upload_number AS uploadNumber,t.detection_number AS detectionNumber,t.verification_number AS verificationNumber,t.task_type AS taskType,t.image_folder_name AS folder,t.source_oss_prefix AS prefix,
         CAST(t.version AS CHAR) AS mutationVersion,
         t.model_version AS model,t.status AS modelStatus,t.flow_status AS flow,t.review_status AS reviewStatus,
         CASE WHEN t.flow_status='RECHECK_REQUIRED' THEN t.original_image_keys_json END AS recheckOriginalKeys,
         t.total_images AS totalImages,t.processed_images AS processedImages,t.failed_images AS failedImages,
-        CASE WHEN JSON_VALID(t.statistics_json)
-                  AND JSON_TYPE(JSON_EXTRACT(t.statistics_json,'$.noDetectionImages')) IN ('INTEGER','DOUBLE','DECIMAL')
-             THEN CAST(JSON_EXTRACT(t.statistics_json,'$.noDetectionImages') AS UNSIGNED) END AS noDetectionImages,
+        """ + NO_DETECTION_IMAGES_SQL + """
+         AS noDetectionImages,
         t.assignee AS qualityAssignee,t.reviewer AS qualityOperator,t.reviewed_at AS reviewedAt,
         CASE WHEN t.status IN ('UPLOADING','UPLOADED') THEN NULL
              ELSE COALESCE(NULLIF(w.assigned_user_name,''), t.created_by) END AS detector,w.version AS assignmentVersion,
@@ -269,6 +273,7 @@ public class FolderTaskBoard {
             +permitted+LIST_PHASE+" END AS listPhase, "+permitted+"t.status END AS modelStatus, "
             +permitted+"t.review_status END AS reviewStatus, "
             +permitted+"t.processed_images END AS processedImages, "+permitted+"t.failed_images END AS failedImages, "
+            +permitted+NO_DETECTION_IMAGES_SQL+" END AS noDetectionImages, "
             +permitted+"COALESCE(("+DetectionUploadApproval.USABLE+"),FALSE) END AS usable, "
             +permitted+"("+DetectionUploadApproval.REASON+") END AS availabilityReason, "
             +permitted+"t.upload_approval_version END AS uploadApprovalVersion, "
@@ -353,6 +358,10 @@ public class FolderTaskBoard {
                            %s AS listPhase,
                            t.status AS modelStatus,
                            t.review_status AS reviewStatus,
+                           t.total_images AS totalImages,
+                           t.processed_images AS processedImages,
+                           t.failed_images AS failedImages,
+                           %s AS noDetectionImages,
                            w.assignee_user_id AS wuAssigneeId,
                            w.assigned_user_name AS wuAssigneeName,
                            t.assignee_user_id AS assigneeId,
@@ -367,7 +376,7 @@ public class FolderTaskBoard {
                        AND BINARY t.source_oss_prefix IN (:prefixes)
                        AND (%s)
                      ORDER BY t.id DESC
-                    """.formatted(LIST_PHASE, scope.predicate());
+                    """.formatted(LIST_PHASE, NO_DETECTION_IMAGES_SQL, scope.predicate());
             for (var child : db.queryForList(sql, args)) {
                 if (child.get("prefix") instanceof String prefix) {
                     latestChildByPrefix.putIfAbsent(prefix, child);
@@ -424,6 +433,10 @@ public class FolderTaskBoard {
             row.put("effectiveListPhase", effListPhase);
             row.put("effectiveModelStatus", effModelStatus);
             row.put("effectiveReviewStatus", effReviewStatus);
+            row.put("effectiveTotalImages", dispatched && child.get("totalImages") != null ? child.get("totalImages") : row.get("totalImages"));
+            row.put("effectiveProcessedImages", dispatched ? child.get("processedImages") : row.get("processedImages"));
+            row.put("effectiveFailedImages", dispatched ? child.get("failedImages") : row.get("failedImages"));
+            row.put("noDetectionImages", dispatched ? child.get("noDetectionImages") : row.get("noDetectionImages"));
             row.put("phase", effectiveBoardPhase(dispatched, effListPhase, row.get("usable")));
 
             EmployeeLabel detector = null;

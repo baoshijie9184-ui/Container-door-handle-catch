@@ -92,16 +92,18 @@
           <el-table-column v-if="uploadsOnly" label="登记时间" min-width="145"><template #default="{row}">
             {{ row.registeredAt || '—' }}
           </template></el-table-column>
-          <el-table-column v-if="uploadsOnly" label="初次检测状态" min-width="150"><template #default="{row}">
+          <el-table-column v-if="uploadsOnly" label="初次检测状态" min-width="185"><template #default="{row}">
             <strong :class="{ 'batch-available': initialDetectionStatus(row).available, 'stage-muted': initialDetectionStatus(row).muted }">{{ initialDetectionStatus(row).label }}</strong>
             <small v-if="initialDetectionStatus(row).person" class="batch-detector">{{ initialDetectionStatus(row).person }}</small>
+            <small v-if="initialDetectionStatus(row).progress" class="batch-progress" :title="initialDetectionStatus(row).progress">{{ initialDetectionStatus(row).progress }}</small>
             <el-tooltip v-if="row.uploadApprovalStatus === 'REJECTED' && row.uploadApprovalReason" :content="row.uploadApprovalReason">
               <small class="batch-rejection">退回原因 {{ row.uploadApprovalReason }}</small>
             </el-tooltip>
           </template></el-table-column>
-          <el-table-column v-if="uploadsOnly" label="复检状态" min-width="145"><template #default="{row}">
+          <el-table-column v-if="uploadsOnly" label="复检状态" min-width="185"><template #default="{row}">
             <strong :class="{ 'batch-available': verificationStatus(row).done, 'stage-muted': verificationStatus(row).muted }">{{ verificationStatus(row).label }}</strong>
             <small v-if="verificationStatus(row).person" class="batch-detector">{{ verificationStatus(row).person }}</small>
+            <small v-if="verificationStatus(row).progress" class="batch-progress" :title="verificationStatus(row).progress">{{ verificationStatus(row).progress }}</small>
           </template></el-table-column>
           <el-table-column v-if="!uploadsOnly" :label="inboxKind==='detection' ? '图片文件夹推理' : '检测任务状态'" min-width="220"><template #default="{row}">
             <TaskBoardStage :row="row" />
@@ -128,8 +130,8 @@
               <template v-if="uploadsOnly">
                 <div><dt>上传人</dt><dd>{{ [row.creator, row.creatorName].filter(Boolean).join(' · ') || '未关联' }}</dd></div>
                 <div><dt>登记时间</dt><dd>{{ row.registeredAt || '—' }}</dd></div>
-                <div><dt>初次检测状态</dt><dd :class="{ 'batch-available': initialDetectionStatus(row).available, 'stage-muted': initialDetectionStatus(row).muted }">{{ initialDetectionStatus(row).label }}<small v-if="initialDetectionStatus(row).person" class="batch-detector">{{ initialDetectionStatus(row).person }}</small></dd></div>
-                <div><dt>复检状态</dt><dd :class="{ 'batch-available': verificationStatus(row).done, 'stage-muted': verificationStatus(row).muted }">{{ verificationStatus(row).label }}<small v-if="verificationStatus(row).person" class="batch-detector">{{ verificationStatus(row).person }}</small></dd></div>
+                <div><dt>初次检测状态</dt><dd :class="{ 'batch-available': initialDetectionStatus(row).available, 'stage-muted': initialDetectionStatus(row).muted }">{{ initialDetectionStatus(row).label }}<small v-if="initialDetectionStatus(row).person" class="batch-detector">{{ initialDetectionStatus(row).person }}</small><small v-if="initialDetectionStatus(row).progress" class="batch-progress">{{ initialDetectionStatus(row).progress }}</small></dd></div>
+                <div><dt>复检状态</dt><dd :class="{ 'batch-available': verificationStatus(row).done, 'stage-muted': verificationStatus(row).muted }">{{ verificationStatus(row).label }}<small v-if="verificationStatus(row).person" class="batch-detector">{{ verificationStatus(row).person }}</small><small v-if="verificationStatus(row).progress" class="batch-progress">{{ verificationStatus(row).progress }}</small></dd></div>
                 <div v-if="row.uploadApprovalStatus === 'REJECTED' && row.uploadApprovalReason"><dt>退回原因</dt><dd>{{ row.uploadApprovalReason }}</dd></div>
               </template>
               <template v-else>
@@ -511,6 +513,8 @@ onBeforeUnmount(()=>{
 .batch-available { color:var(--el-color-success-dark-2,#23815b); }
 .stage-muted { font-weight:500; color:var(--app-text-secondary); }
 .batch-detector { display:block; margin-top:2px; font-size:13px; font-weight:400; color:var(--app-text-secondary); }
+.batch-progress { display:block; margin-top:2px; font-size:13px; font-weight:400; color:var(--app-text-secondary); font-variant-numeric:tabular-nums; }
+.board-table small.batch-progress { white-space:normal; overflow:visible; text-overflow:clip; }
 .batch-rejection { display:block; max-width:230px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--app-text-secondary); }
 .approval-actions { display:flex; justify-content:flex-end; gap:8px; margin-top:24px; }
 .approval-summary { font-weight:600; line-height:1.6; }

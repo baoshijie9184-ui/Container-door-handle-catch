@@ -386,4 +386,80 @@ class FolderTaskBoardTest {
         assertTrue(rowsSql.getValue().contains("AS noDetectionImages"));
         assertTrue(rowsSql.getValue().contains("$.detectorUserId"));
     }
+
+    @Test void uploadsExposeEffectiveProcessedAndMissedImageCountsFromDispatchedChildOrUploadRow() {
+        var db = mock(NamedParameterJdbcTemplate.class);
+        var users = mock(BusinessUserDirectory.class);
+        var access = mock(DetectionTaskAccessPolicy.class);
+        var staff = mock(EmployeeAccountNumbers.class);
+        var personnel = mock(EmployeeNumberDirectory.class);
+        when(access.currentSqlScope("t.")).thenReturn(new DetectionTaskAccessPolicy.SqlScope("1=1", Map.of()));
+        when(access.currentTaskReadSqlScope("t.")).thenReturn(new DetectionTaskAccessPolicy.SqlScope("1=1", Map.of()));
+        when(users.authenticated()).thenReturn(new BusinessUserDirectory.Identity(1L, "SUP-001", true));
+        when(db.queryForObject(anyString(), any(SqlParameterSource.class), eq(Long.class))).thenReturn(2L);
+
+        var dispatchedUpload = new HashMap<String, Object>();
+        dispatchedUpload.put("taskId", "upload_343");
+        dispatchedUpload.put("uploadNumber", "SC-343");
+        dispatchedUpload.put("prefix", "detection/SC-343/");
+        dispatchedUpload.put("canReadTask", 1);
+        dispatchedUpload.put("totalImages", 744);
+        dispatchedUpload.put("processedImages", 0);
+        dispatchedUpload.put("failedImages", 0);
+        dispatchedUpload.put("noDetectionImages", null);
+        dispatchedUpload.put("modelStatus", "UPLOADED");
+        dispatchedUpload.put("listPhase", "READY");
+        dispatchedUpload.put("usable", 0);
+
+        var directUpload = new HashMap<String, Object>();
+        directUpload.put("taskId", "upload_100");
+        directUpload.put("uploadNumber", "SC-100");
+        directUpload.put("prefix", "detection/SC-100/");
+        directUpload.put("canReadTask", 1);
+        directUpload.put("totalImages", 200);
+        directUpload.put("processedImages", 200);
+        directUpload.put("failedImages", 0);
+        directUpload.put("noDetectionImages", 5L);
+        directUpload.put("modelStatus", "COMPLETED");
+        directUpload.put("listPhase", "CHECKED");
+        directUpload.put("reviewStatus", "REVIEWED");
+        directUpload.put("usable", 0);
+
+        var child = new HashMap<String, Object>();
+        child.put("prefix", "detection/SC-343/");
+        child.put("childTaskId", "det_folder_343");
+        child.put("listPhase", "WAITING_CHECK");
+        child.put("modelStatus", "COMPLETED");
+        child.put("reviewStatus", "PENDING");
+        child.put("totalImages", 744);
+        child.put("processedImages", 744);
+        child.put("failedImages", 0);
+        child.put("noDetectionImages", 12L);
+
+        when(db.queryForList(anyString(), any(SqlParameterSource.class)))
+                .thenReturn(List.of(dispatchedUpload, directUpload))
+                .thenReturn(List.of())
+                .thenReturn(List.of(child));
+        when(staff.resolve(anySet(), anySet())).thenReturn(List.of());
+        when(personnel.findByNumbers(any())).thenReturn(List.of());
+
+        var board = new FolderTaskBoard(db, mock(OssPreviewStorage.class), mock(DetectionTaskServiceImpl.class),
+                access, users, staff, personnel, mock(AgentUserDirectory.class), mock(OssStorageService.class),
+                mock(DetectionUploadMetadataStore.class), mock(DetectionWorkUnitAudit.class),
+                mock(DetectionUploadApproval.class), new ObjectMapper());
+
+        var items = board.uploads("team", null, null, null, false, null, 1, 5).items();
+        assertEquals(2, items.size());
+        assertEquals(744, items.get(0).get("effectiveProcessedImages"));
+        assertEquals(744, items.get(0).get("effectiveTotalImages"));
+        assertEquals(12L, items.get(0).get("noDetectionImages"));
+        assertEquals(200, items.get(1).get("effectiveProcessedImages"));
+        assertEquals(200, items.get(1).get("effectiveTotalImages"));
+        assertEquals(5L, items.get(1).get("noDetectionImages"));
+
+        var sqlCaptor = ArgumentCaptor.forClass(String.class);
+        verify(db, times(3)).queryForList(sqlCaptor.capture(), any(SqlParameterSource.class));
+        assertTrue(sqlCaptor.getAllValues().get(0).contains("AS noDetectionImages"));
+        assertTrue(sqlCaptor.getAllValues().get(2).contains("AS noDetectionImages"));
+    }
 }
