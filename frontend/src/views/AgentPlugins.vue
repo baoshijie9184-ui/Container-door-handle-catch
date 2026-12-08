@@ -223,7 +223,7 @@
         <section class="plugin-group">
           <div class="plugin-group-header">
             <span class="plugin-group-title">当前可用对话模型</span>
-            <router-link to="/agent/model-quotas" class="plugin-manage-link">{{ isSupervisor ? '前往 LLM（大语言模型）额度审批 →' : '查看个人额度 →' }}</router-link>
+            <router-link to="/agent/model-quotas" class="plugin-manage-link">{{ isSupervisor ? '查看用量统计 →' : '查看我的用量 →' }}</router-link>
           </div>
           <p class="plugin-group-desc">当前账号在智能对话中可选择的模型列表</p>
           <div class="plugin-grid">
@@ -311,7 +311,7 @@ const isSupervisor = computed(() => userStore.role === 'SUPERVISOR')
 const tabs = [
   { key: 'plugins', label: '内置插件', icon: 'Operation', title: '内置插件', subtitle: '查看内置部署的插件列表' },
   { key: 'extensions', label: '技能与 MCP（工具协议）', icon: 'Connection', title: '技能与 MCP（工具协议）', subtitle: '查看当前账号已加载的斜杠技能与 MCP（模型上下文协议）扩展' },
-  { key: 'models', label: '模型', icon: 'Cpu', title: '模型', subtitle: '查看当前账号可用对话模型与额度入口' },
+  { key: 'models', label: '模型', icon: 'Cpu', title: '模型', subtitle: '查看当前账号可用对话模型与用量统计' },
   { key: 'presets', label: 'Agent（智能体）预设', icon: 'ChatDotRound', title: 'Agent（智能体）预设', subtitle: '查看当前角色的主助手与专业子智能体组合' }
 ]
 

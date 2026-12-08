@@ -156,5 +156,6 @@ test('CC-Switch cost, cache hit rate, TTFT, decode speed aggregation and logs fo
     assert.ok(insightsVue.includes(label), `ModelQuotaInsights.vue missing ${label}`)
   }
   assert.ok(!insightsVue.includes('快照'), 'ModelQuotaInsights.vue must not use 快照')
+  assert.doesNotMatch(insightsVue, /额度分配|额度追加申请|个人限额/)
   assert.doesNotMatch(insightsVue, /localStorage|sessionStorage/)
 })

@@ -2,7 +2,7 @@
   <section class="collaboration-todos app-panel" aria-labelledby="collaboration-todos-title">
     <header v-if="showTitle || showRefresh" class="todos-card-header">
       <h2 v-if="showTitle" id="collaboration-todos-title">{{ supervisor ? '审批待办' : '等待主管审批' }}</h2>
-      <span v-else id="collaboration-todos-title" class="todos-summary-label">汇总待审上传批次、检测报告、模型额度与个人资料待办</span>
+      <span v-else id="collaboration-todos-title" class="todos-summary-label">汇总待审上传批次、检测报告与个人资料待办</span>
       <el-button v-if="showRefresh" size="small" plain :loading="loading" @click="refresh"><AppIcon name="Refresh" :size="14" />刷新待办</el-button>
     </header>
     <div v-if="!supervisor" class="employee-submissions">
@@ -48,17 +48,14 @@ const request = captureAccountRequest()
 const emptyGroup = () => ({ items: [], total: null, error: '' })
 const tasks = ref(emptyGroup())
 const reports = ref(emptyGroup())
-const quota = ref(emptyGroup())
 const profiles = ref(emptyGroup())
 const scope = useAccountOperationScope(() => {
   tasks.value = emptyGroup()
   reports.value = emptyGroup()
-  quota.value = emptyGroup()
   profiles.value = emptyGroup()
 })
 const read = scope.channel()
 const reportQuery = computed(() => ({ status: 'SUBMITTED', ...(supervisor.value ? { awaitingMyApproval: '1' } : {}) }))
-const quotaQuery = computed(() => ({ scope: supervisor.value ? 'team' : 'mine', status: 'PENDING' }))
 const profileQuery = computed(() => ({ scope: supervisor.value ? 'team' : 'mine', status: 'PENDING' }))
 
 function readPreview(response, field) {
@@ -75,7 +72,6 @@ async function refresh() {
   loading.value = true
   const isSup = supervisor.value
   const reportFilter = reportQuery.value
-  const quotaFilter = quotaQuery.value
   const profileFilter = profileQuery.value
   const requests = [
     request.get('/api/detection/reports', {
@@ -90,17 +86,6 @@ async function refresh() {
         }))
       }
     }).catch(() => { if (read.current(token)) reports.value = { ...reports.value, error: '报告待办暂不可读取，请到报告页核对。' } }),
-    request.get('/api/agent/model-quotas/applications', {
-      params: { ...quotaFilter, includeTotal: true, limit: 5 }, signal: token.signal
-    }).then(response => {
-      const { items, total } = readPreview(response, 'items')
-      if (read.current(token)) quota.value = {
-        total, error: '', items: items.map(row => ({
-          id: row.id, title: row.modelId, description: '申请追加 ' + (knownCount(row.requestedTokens)?.toLocaleString('zh-CN') ?? '—') + ' token',
-          to: { path: '/agent/model-quotas', query: { ...quotaFilter, applicationId: row.id } }
-        }))
-      }
-    }).catch(() => { if (read.current(token)) quota.value = { ...quota.value, error: '额度待办暂不可读取，请到额度页核对。' } }),
     request.get('/api/profile-change-requests', {
       params: { ...profileFilter, page: 1, size: 5 }, signal: token.signal
     }).then(response => {
@@ -140,7 +125,7 @@ async function refresh() {
 }
 
 useResourceChanges({
-  domains: ['QUALITY_REPORT', 'LLM_QUOTA_APPLICATION', 'MODEL_BUDGET', 'DETECTION_TASK', 'EMPLOYEE_PROFILE'],
+  domains: ['QUALITY_REPORT', 'DETECTION_TASK', 'EMPLOYEE_PROFILE'],
   refresh
 })
 onMounted(refresh)
@@ -152,9 +137,6 @@ const groups = computed(() => {
       key: 'report', icon: 'DocumentChecked', label: '已提交的报告', ...reports.value,
       to: { path: '/quality/reports', query: reportQuery.value }, link: '查看我的检测报告', allLabel: '查看全部待审批报告'
     }, {
-      key: 'quota', icon: 'Cpu', label: '模型额度申请', ...quota.value,
-      to: { path: '/agent/model-quotas', query: quotaQuery.value }, link: '查看我的模型额度', allLabel: '查看全部待审批申请'
-    }, {
       key: 'profile', icon: 'User', label: '个人资料修改申请', ...profiles.value,
       to: '/personal-profile', link: '查看个人信息', allLabel: '查看全部修改记录'
     }]
@@ -165,9 +147,6 @@ const groups = computed(() => {
   }, {
     key: 'report', icon: 'DocumentChecked', label: '待审报告', ...reports.value,
     to: { path: '/quality/reports', query: reportQuery.value }, link: '查看待审批报告', allLabel: '查看全部待审批报告'
-  }, {
-    key: 'quota', icon: 'Cpu', label: '待审额度申请', ...quota.value,
-    to: { path: '/agent/model-quotas', query: quotaQuery.value }, link: '前往模型额度审批', allLabel: '查看全部待审批额度申请'
   }, {
     key: 'profile', icon: 'User', label: '待审个人资料', ...profiles.value,
     to: '/profile-approvals', link: '前往个人资料审批', allLabel: '查看全部个人资料审批'

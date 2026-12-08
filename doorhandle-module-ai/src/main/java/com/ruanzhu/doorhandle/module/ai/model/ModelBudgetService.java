@@ -41,8 +41,12 @@ public class ModelBudgetService {
     private final TransactionTemplate completion;
     private AiCollaborationHistory collaborationHistory;
     private ProviderBudgetService providerBudgets;
+    // Defaults true for direct unit-test construction; Spring runtime disables quota enforcement when quota-management=false.
+    private boolean quotaManagementEnabled = true;
     @org.springframework.beans.factory.annotation.Autowired(required=false)
     public void setProviderBudgets(ProviderBudgetService service) { this.providerBudgets=service; }
+    @org.springframework.beans.factory.annotation.Value("${app.model-budget.quota-management:false}")
+    public void setQuotaManagementEnabled(boolean enabled) { this.quotaManagementEnabled = enabled; }
     @org.springframework.beans.factory.annotation.Value("${collaboration.change-history.enabled:false}") private boolean requireHistory;
     @org.springframework.beans.factory.annotation.Value("${collaboration.mutations.enabled:false}") private boolean requireCommands;
     @org.springframework.beans.factory.annotation.Autowired(required=false) public void collaborationHistory(AiCollaborationHistory history){this.collaborationHistory=history;}
@@ -223,11 +227,11 @@ public class ModelBudgetService {
                     "LLM_MODEL",modelId,null,null,context.runId(),"RESERVED",null,1,payload));
             attempt=workflows.findLocked(WorkflowKind.LLM_PROVIDER_ATTEMPT,attempt.workflowId()).orElseThrow();
             if(!"RESERVED".equals(attempt.status()))throw new ModelAttemptTrace.RecordingException();
-            var reservation=accounts.reserve(root.id(),attempt.id(),actor.userId(),modelId,reservedTokens,!actor.supervisor());
+            var reservation=accounts.reserve(root.id(),attempt.id(),actor.userId(),modelId,reservedTokens,!actor.supervisor(),quotaManagementEnabled);
             if(!reservation.created())throw new ModelAttemptTrace.RecordingException();
-            if(providerBudgets!=null) providerBudgets.hold(root.id(),attempt.id(),actor,modelId,reservedTokens);
+            if(quotaManagementEnabled && providerBudgets!=null) providerBudgets.hold(root.id(),attempt.id(),actor,modelId,reservedTokens);
             // MODEL locking serializes a supervisor's new observation with this admission.
-            if(!GeminiFreeTier.shared(modelId)) {
+            if(quotaManagementEnabled && !GeminiFreeTier.shared(modelId)) {
                 var latest=observationRows(modelId,1,true);
                 if(!latest.isEmpty()&&number(latest.get(0).get("remaining_tokens"))==0)
                     throw new Exhausted("该模型最近核对的免费额度已耗尽，请先核对供应商额度");

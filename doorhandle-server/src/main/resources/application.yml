@@ -167,6 +167,7 @@ app:
     storage-generation: ${SEMANTIC_STORAGE_GENERATION:qdrant-bge-m3-v1}
   model-budget:
     enabled: ${APP_MODEL_BUDGET_ENABLED:false}
+    quota-management: ${APP_MODEL_QUOTA_MANAGEMENT_ENABLED:false}
     provider-limits: ${APP_PROVIDER_LIMITS_ENABLED:false}
   security:
     cookie-secure: ${APP_COOKIE_SECURE:false}

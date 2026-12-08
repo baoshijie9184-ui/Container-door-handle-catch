@@ -111,10 +111,6 @@
             <AppIcon name="DataAnalysis" :size="14" />
             <span>用量统计</span>
           </router-link>
-          <router-link to="/agent/model-budgets" class="cc-hub-footer-btn">
-            <AppIcon name="Tickets" :size="14" />
-            <span>企业额度</span>
-          </router-link>
         </div>
       </aside>
 

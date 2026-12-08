@@ -9,7 +9,7 @@ import java.util.*;
 
 @RestController
 @RequestMapping("/api/agent/model-budgets")
-@ConditionalOnProperty(prefix="app.model-budget",name="enabled",havingValue="true")
+@ConditionalOnProperty(prefix="app.model-budget",name={"enabled","quota-management"},havingValue="true")
 public class ModelBudgetController {
     private final ModelBudgetService service;
     public ModelBudgetController(ModelBudgetService service){this.service=service;}

@@ -1,21 +1,13 @@
 <template>
-  <section class="cc-insights-wrap" aria-label="模型用量与额度分配">
+  <section class="cc-insights-wrap" aria-label="模型用量统计">
     <!-- Top card: KPI summary strip + collapsible daily bar chart -->
     <div class="cc-panel cc-stats-panel">
       <div class="cc-panel-topbar">
-        <div class="view-switch" role="group" aria-label="统计视图">
-          <button
-            v-for="option in views"
-            :key="option.id"
-            type="button"
-            :aria-pressed="view === option.id"
-            @click="view = option.id"
-          >
-            {{ option.label }}
-          </button>
+        <div class="view-switch" role="presentation">
+          <span class="view-switch-title">调用用量</span>
         </div>
 
-        <div v-if="view === 'usage'" class="cc-topbar-controls">
+        <div class="cc-topbar-controls">
           <div class="cc-pill-switch" role="group" aria-label="计价币种">
             <button type="button" :aria-pressed="currency === 'USD'" @click="currency = 'USD'">$ USD</button>
             <button type="button" :aria-pressed="currency === 'CNY'" @click="currency = 'CNY'">¥ CNY</button>
@@ -35,11 +27,11 @@
       </div>
 
       <div v-if="!report" class="insights-message" role="status">
-        {{ error || '正在读取模型统计…' }}
+        {{ error || '正在读取用量统计…' }}
         <el-button v-if="error" link type="primary" @click="load">重新读取</el-button>
       </div>
 
-      <template v-else-if="view === 'usage'">
+      <template v-else>
         <div class="cc-metric-tabs" role="tablist" aria-label="核心用量指标">
           <button
             type="button"
@@ -155,48 +147,10 @@
           </p>
         </div>
       </template>
-
-      <!-- Quota allocation view (preserved) -->
-      <template v-else>
-        <div class="allocation-wrap">
-          <div class="insights-grid allocation-grid">
-            <div class="trend-section">
-              <header class="metric-title"><h2>{{ team ? '团队成员限额' : '我的模型限额' }}</h2><small>token</small></header>
-              <EChartBox v-if="limitedAllocations.length" :option="allocationChartOption" :height="Math.min(280, Math.max(150, limitedAllocations.length * 42 + 44)) + 'px'" aria-label="成员与模型限额占用分布图" />
-              <ul v-if="filteredAllocations.length" class="allocation-list">
-                <li v-for="a in filteredAllocations" :key="JSON.stringify([a.account, a.modelId])">
-                  <div class="rank-label"><span>{{ team ? a.account + ' · ' : '' }}{{ displayName(a.modelId) }}</span><strong>{{ a.limit === null ? '未设上限' : numberText(a.limit) }}</strong></div>
-                  <div v-if="a.limit > 0" class="track" aria-hidden="true"><i :style="{ width: pct(a.spent, a.limit) }"></i><i class="reserve-key" :style="{ width: pct(a.reserved, a.limit) }"></i></div>
-                  <small>已用 {{ numberText(a.spent) }} · 预留 {{ numberText(a.reserved) }}<template v-if="a.limit !== null"> · 账面可用 {{ numberText(a.limit - a.spent - a.reserved) }}</template></small>
-                </li>
-              </ul>
-              <p v-else class="allocation-empty"><AppIcon name="Tickets" :size="22" /><span><strong>{{ provider !== 'all' ? '当前厂家尚未登记个人限额' : '尚未登记个人限额' }}</strong><small>模型调用仍按现有权限和企业额度执行。</small></span></p>
-              <div v-if="pending.count" class="pending-total">
-                <div><span>待审批追加量</span><strong>{{ numberText(pending.tokens) }} <small>token</small></strong></div>
-                <button type="button" @click="$emit('pending')">查看 {{ numberText(pending.count) }} 笔待审批申请 <AppIcon name="ArrowRight" :size="14" /></button>
-              </div>
-            </div>
-            <div class="rank-section">
-              <header class="metric-title"><h2>{{ team ? '团队额度追加申请' : '我的额度追加申请' }}</h2><small>累计 token</small></header>
-              <EChartBox v-if="filteredRequests.length" :option="requestsChartOption" :height="Math.min(280, Math.max(150, filteredRequests.length * 44 + 44)) + 'px'" aria-label="额度追加申请对比图" />
-              <div v-if="filteredRequests.length" class="request-models" :style="requestScale">
-                <div v-for="row in filteredRequests" :key="row.modelId">
-                  <h3 :title="row.modelId">{{ displayName(row.modelId) }}</h3>
-                  <div v-for="kind in requestKinds" :key="kind.key" class="request-row">
-                    <span>{{ kind.label }}</span><div class="track" aria-hidden="true"><i :class="kind.key" :style="{ width: pct(row[kind.key + 'Tokens'], requestMax) }"></i></div>
-                    <strong>{{ numberText(row[kind.key + 'Tokens']) }}</strong><small>{{ row[kind.key + 'Count'] }} 笔</small>
-                  </div>
-                </div>
-              </div>
-              <p v-else class="empty-copy">暂无已批准或待审批的追加申请。</p>
-            </div>
-          </div>
-        </div>
-      </template>
     </div>
 
     <!-- Bottom card: Request Logs / Providers / Models tabbed table -->
-    <div v-if="view === 'usage' && report" class="cc-panel cc-logs-panel">
+    <div v-if="report" class="cc-panel cc-logs-panel">
       <div class="cc-logs-toolbar">
         <div class="cc-subtabs" role="tablist" aria-label="明细数据标签页">
           <button
@@ -484,23 +438,16 @@ import {
   readModelInsights,
   readUsageLogs
 } from '../utils/modelQuotaInsights'
-import { providerKeyFromModelId, providerMeta } from '../utils/ccSwitchProviders'
+import { providerMeta } from '../utils/ccSwitchProviders'
 import EChartBox from './EChartBox.vue'
-import AppIcon from './AppIcon.vue'
 
-const emit = defineEmits(['pending', 'reset-provider'])
+const emit = defineEmits(['reset-provider'])
 const props = defineProps({
   scope: { type: String, required: true },
   provider: { type: String, default: 'all' }
 })
 
 const team = computed(() => props.scope === 'team')
-const views = computed(() => [
-  { id: 'usage', label: '调用用量' },
-  { id: 'allocation', label: team.value ? '额度分配' : '我的额度' }
-])
-
-const view = ref('usage')
 const days = ref(30)
 const currency = ref('USD')
 const chartMetric = ref('tokens')
@@ -559,7 +506,6 @@ function clear() {
 
 const accountScope = useAccountOperationScope(() => {
   clear()
-  view.value = 'usage'
   selectedModelId.value = ''
   localProvider.value = ''
   logPage.value = 1
@@ -906,69 +852,14 @@ const dailyBarOption = computed(() => {
   }
 })
 
-// Allocation tab helpers (preserved from existing quota workflow)
-const matchesProvider = modelId => props.provider === 'all' || providerKeyFromModelId(modelId) === props.provider
-const filteredAllocations = computed(() => (report.value?.allocations || []).filter(a => matchesProvider(a.modelId)))
-const filteredRequests = computed(() => (report.value?.requests || []).filter(r => matchesProvider(r.modelId)))
-const pct = (value, max) => (max > 0 ? Math.min(100, (100 * value) / max) : 0) + '%'
-const requestMax = computed(() => filteredRequests.value.reduce((max, r) => Math.max(max, r.pendingTokens, r.approvedTokens), 0))
-const pending = computed(() =>
-  filteredRequests.value.reduce(
-    (sum, r) => ({ count: sum.count + r.pendingCount, tokens: sum.tokens + r.pendingTokens }),
-    { count: 0, tokens: 0 }
-  )
-)
-const requestScale = computed(() => {
-  const maxCount = filteredRequests.value.reduce((max, r) => Math.max(max, r.pendingCount, r.approvedCount), 0)
-  return { '--amount-width': numberText(requestMax.value).length + 'ch', '--count-width': 'calc(' + String(maxCount).length + 'ch + 1.5em)' }
-})
-const requestKinds = [
-  { key: 'approved', label: '已批准' },
-  { key: 'pending', label: '待审批' }
-]
 const modelNames = computed(() => {
   if (!report.value) return new Map()
-  const ids = new Set([...report.value.ranking, ...report.value.requests, ...report.value.allocations].map(r => r.modelId))
+  const ids = new Set((report.value.ranking || []).map(r => r.modelId))
   const names = new Map()
   for (const id of ids) names.set(modelName(id), (names.get(modelName(id)) || 0) + 1)
   return names
 })
 const displayName = id => (modelNames.value.get(modelName(id)) > 1 ? id : modelName(id))
-
-const limitedAllocations = computed(() => filteredAllocations.value.filter(a => a.limit !== null && a.limit > 0).slice(0, 8))
-const allocationChartOption = computed(() => {
-  const rows = limitedAllocations.value
-  if (!rows.length) return {}
-  const labels = rows.map(a => (team.value ? `${a.account} · ` : '') + displayName(a.modelId))
-  return {
-    tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, backgroundColor: '#ffffff', borderColor: '#e2e8f0', textStyle: { color: '#0f172a', fontSize: 12 } },
-    legend: { top: 0, right: 0, itemWidth: 10, itemHeight: 10, textStyle: { color: '#64748b', fontSize: 12 } },
-    grid: { top: 30, left: 10, right: 16, bottom: 8, containLabel: true },
-    xAxis: { type: 'value', axisLabel: { color: '#64748b', fontSize: 11, formatter: axisCompact }, splitLine: { lineStyle: { color: '#f1f5f9', type: 'dashed' } } },
-    yAxis: { type: 'category', inverse: true, data: labels, axisTick: { show: false }, axisLine: { lineStyle: { color: '#cbd5e1' } }, axisLabel: { color: '#334155', fontSize: 11, width: 130, overflow: 'truncate' } },
-    series: [
-      { name: '已用', type: 'bar', stack: 'q', barMaxWidth: 16, itemStyle: { color: '#2563eb' }, data: rows.map(a => a.spent) },
-      { name: '预留', type: 'bar', stack: 'q', barMaxWidth: 16, itemStyle: { color: '#f59e0b' }, data: rows.map(a => a.reserved) },
-      { name: '剩余可用', type: 'bar', stack: 'q', barMaxWidth: 16, itemStyle: { color: '#e2e8f0', borderRadius: [0, 3, 3, 0] }, data: rows.map(a => Math.max(0, a.limit - a.spent - a.reserved)) }
-    ]
-  }
-})
-
-const requestsChartOption = computed(() => {
-  const rows = filteredRequests.value
-  if (!rows.length) return {}
-  return {
-    tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, backgroundColor: '#ffffff', borderColor: '#e2e8f0', textStyle: { color: '#0f172a', fontSize: 12 } },
-    legend: { top: 0, right: 0, itemWidth: 10, itemHeight: 10, textStyle: { color: '#64748b', fontSize: 12 } },
-    grid: { top: 30, left: 10, right: 16, bottom: 8, containLabel: true },
-    xAxis: { type: 'value', axisLabel: { color: '#64748b', fontSize: 11, formatter: axisCompact }, splitLine: { lineStyle: { color: '#f1f5f9', type: 'dashed' } } },
-    yAxis: { type: 'category', inverse: true, data: rows.map(r => displayName(r.modelId)), axisTick: { show: false }, axisLine: { lineStyle: { color: '#cbd5e1' } }, axisLabel: { color: '#334155', fontSize: 11, width: 120, overflow: 'truncate' } },
-    series: [
-      { name: '已批准', type: 'bar', barMaxWidth: 14, itemStyle: { color: '#2563eb', borderRadius: [0, 3, 3, 0] }, data: rows.map(r => r.approvedTokens) },
-      { name: '待审批', type: 'bar', barMaxWidth: 14, itemStyle: { color: '#f59e0b', borderRadius: [0, 3, 3, 0] }, data: rows.map(r => r.pendingTokens) }
-    ]
-  }
-})
 </script>
 
 <style scoped>
@@ -1012,9 +903,15 @@ const requestsChartOption = computed(() => {
 
 .view-switch {
   display: flex;
-  align-items: stretch;
+  align-items: center;
   gap: 20px;
   align-self: stretch;
+}
+
+.view-switch-title {
+  font-size: 13.5px;
+  font-weight: 650;
+  color: #18181b;
 }
 
 .view-switch button {

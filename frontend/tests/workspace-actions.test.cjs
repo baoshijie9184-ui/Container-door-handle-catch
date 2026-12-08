@@ -20,11 +20,13 @@ test('常用操作按角色和实际菜单过滤，支持用户常用的动作�
     {path:'/inspection/history',label:'检测记录'},
     {path:'/employees',label:'人员管理'},
     {path:'/quality/reports',label:'报告与审批'},
-    {path:'/agent/model-quotas',label:'模型与额度'}
+    {path:'/agent/model-quotas',label:'用量统计'}
   ]}]
   assert.equal(findWorkspaceActions(groups,'INSPECTOR','看图')[0].path,'/inspection/history')
   assert.equal(findWorkspaceActions(groups,'SUPERVISOR','查人')[0].path,'/employees')
   assert.deepEqual(findWorkspaceActions(groups,'INSPECTOR','分配员工额度'),[])
+  assert.deepEqual(findWorkspaceActions(groups,'SUPERVISOR','分配员工额度'),[])
+  assert.equal(findWorkspaceActions(groups,'SUPERVISOR','用量统计')[0].path,'/agent/model-quotas')
   assert.deepEqual(findWorkspaceActions(groups,'INSPECTOR','新增人员'),[])
   assert.equal(findWorkspaceActions(groups,'SUPERVISOR','审批检测报告')[0].query.status,'SUBMITTED')
   assert.equal(findWorkspaceActions(groups,'SUPERVISOR','审批质检报告')[0].label,'审批检测报告')

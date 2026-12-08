@@ -151,9 +151,10 @@ test('tests\\hash-route-anchor-contract.test.cjs', () => {
     const presentation = readFrontendFile('src', 'utils', 'pagePresentation.js')
     assert.match(todos, /'审批待办'/)
     assert.doesNotMatch(todos, /协同审批待办/)
-    for (const section of ['待审上传批次', '待审报告', '待审额度申请', '待审个人资料']) {
+    for (const section of ['待审上传批次', '待审报告', '待审个人资料']) {
       assert.ok(todos.includes(section), `CollaborationTodos missing ${section}`)
     }
+    assert.doesNotMatch(todos, /待审额度申请|模型额度申请|\/api\/agent\/model-quotas\/applications/)
     assert.doesNotMatch(todos, /待审任务申请|supervisor\/work-units\/pending/)
     const supervisorOverview = home.slice(home.indexOf('class="dashboard-overview"'), home.indexOf('class="employee-progress"'))
     assert.doesNotMatch(supervisorOverview, /<CollaborationTodos\b/)
@@ -161,10 +162,11 @@ test('tests\\hash-route-anchor-contract.test.cjs', () => {
     assert.match(router, /path:\s*'approvals\/todos'/)
     assert.match(router, /path:\s*'inspection\/applications',\s*redirect:\s*'\/approvals\/todos'/)
     assert.match(router, /path:\s*'inspection\/my-applications',\s*redirect:\s*'\/inspection\/tasks'/)
-    assert.doesNotMatch(router, /DetectionApplicationHistory\.vue|MyDetectionApplications\.vue|任务申请审批|我的任务申请/)
+    assert.match(router, /path:\s*'agent\/model-budgets',\s*redirect:\s*'\/agent\/model-quotas'/)
+    assert.doesNotMatch(router, /DetectionApplicationHistory\.vue|MyDetectionApplications\.vue|AgentModelBudgets\.vue|任务申请审批|我的任务申请|企业模型额度/)
     assert.match(layout, /path:\s*'\/approvals\/todos',\s*label:\s*'审批待办'/)
-    assert.doesNotMatch(layout, /任务申请审批|我的任务申请|\/inspection\/applications|\/inspection\/my-applications/)
-    assert.match(layout, /path:\s*'\/agent\/model-quotas',\s*label:\s*'模型额度审批'/)
+    assert.doesNotMatch(layout, /任务申请审批|我的任务申请|\/inspection\/applications|\/inspection\/my-applications|模型额度审批|我的模型额度|企业额度/)
+    assert.match(layout, /path:\s*'\/agent\/model-quotas',\s*label:\s*'用量统计'/)
     assert.match(layout, /label:\s*'资源与模型'/)
     assert.doesNotMatch(layout, /label:\s*'模型中心'/)
     assert.doesNotMatch(layout, /'提示词'/)

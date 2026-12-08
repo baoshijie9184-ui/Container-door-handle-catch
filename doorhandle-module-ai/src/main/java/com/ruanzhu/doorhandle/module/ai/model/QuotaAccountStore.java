@@ -29,10 +29,14 @@ final class QuotaAccountStore {
 
     /** A replay returns the original account set; a newly granted personal quota is never charged retroactively. */
     Reservation reserve(long root, long attempt, long owner, String model, long ceiling) {
-        return reserve(root, attempt, owner, model, ceiling, true);
+        return reserve(root, attempt, owner, model, ceiling, true, true);
     }
 
     Reservation reserve(long root, long attempt, long owner, String model, long ceiling, boolean usePersonalQuota) {
+        return reserve(root, attempt, owner, model, ceiling, usePersonalQuota, true);
+    }
+
+    Reservation reserve(long root, long attempt, long owner, String model, long ceiling, boolean usePersonalQuota, boolean enforceLimits) {
         if (ceiling <= 0) throw new IllegalArgumentException("A provider attempt needs a positive token ceiling");
         String state = lockOperation(root, attempt, owner, model);
         var previous = reservations(root, attempt, owner, model);
@@ -44,18 +48,18 @@ final class QuotaAccountStore {
         Account enterprise = lockModel(model);
         var accounts = new ArrayList<Account>(); accounts.add(enterprise);
         boolean shared = GeminiFreeTier.shared(model);
-        if (usePersonalQuota && !shared) accounts.addAll(jdbc.query("""
+        if (enforceLimits && usePersonalQuota && !shared) accounts.addAll(jdbc.query("""
                 SELECT * FROM llm_quota WHERE scope_type='USER' AND owner_user_id=?
                     AND model_id=? AND period_key='TOTAL' FOR UPDATE
                 """, this::account, owner, enterprise.model()));
         LocalDateTime now = jdbc.queryForObject("SELECT UTC_TIMESTAMP(6)", LocalDateTime.class);
         // Validate both accounts before changing either; all deltas and ledger entries commit together.
         for (var account : accounts) {
-            if (!shared && account.expiresAt() != null && !account.expiresAt().isAfter(now))
+            if (enforceLimits && !shared && account.expiresAt() != null && !account.expiresAt().isAfter(now))
                 throw new ModelBudgetService.Exhausted("该模型的额度已到期");
-            if (!shared && account.limit() != null && account.unreconciledLegacyAttempts() > 0)
+            if (enforceLimits && !shared && account.limit() != null && account.unreconciledLegacyAttempts() > 0)
                 throw new ModelBudgetService.Exhausted("该模型仍有未核实的历史用量，请先完成有审计证据的核对");
-            if (!shared && account.remaining() != null && account.remaining() < ceiling)
+            if (enforceLimits && !shared && account.remaining() != null && account.remaining() < ceiling)
                 throw new ModelBudgetService.Exhausted("该模型的可用额度不足以预留本次调用");
             Math.addExact(Math.addExact(account.reserved(), account.spent()), ceiling);
         }

@@ -34,7 +34,7 @@
         <span class="tool-icon"><AppIcon :name="tool.icon" :size="18" /></span><span>{{ tool.label }}</span><AppIcon name="ArrowRight" :size="14" />
       </router-link>
       <router-link class="personal-usage" to="/agent/model-quotas">
-        <span class="usage-heading"><span>我的模型用量与额度</span><AppIcon name="ArrowRight" :size="14" /></span>
+        <span class="usage-heading"><span>我的模型用量</span><AppIcon name="ArrowRight" :size="14" /></span>
         <template v-if="usage.report">
           <span class="usage-period">近 7 天 · {{ usage.report.calls.toLocaleString('zh-CN') }} 次已结算调用</span>
           <span class="usage-volume"><strong>{{ usage.report.tokens.toLocaleString('zh-CN') }} <small>token</small></strong>

@@ -77,12 +77,12 @@ test('CC Switch API-Key scope excludes direct/local-routing proxy modes and keep
   assert.doesNotMatch(configSrc, /localStorage|sessionStorage/)
   assert.ok(quotaSrc.includes('cc-usage-header'))
   assert.ok(quotaSrc.includes(':provider="providerFilter"'))
-  assert.ok(quotaSrc.includes('showUnconfigured = ref(supervisor.value)'), 'supervisor 已登记模型 should show registered unconfigured providers such as DeepSeek by default')
-  assert.doesNotMatch(quotaSrc, /ProviderBudgetPanel|provider-budgets/)
+  assert.doesNotMatch(quotaSrc, /ProviderBudgetPanel|provider-budgets|model-budgets|申请额度|申请追加额度|额度审批|个人额度/)
+  assert.doesNotMatch(layoutSrc, /\/agent\/model-budgets|企业额度|模型额度审批|我的模型额度/)
   assert.ok(overviewSrc.includes('onSelectModel'))
 
   // Remaining Agent Hub pages adopt the unified CC Switch topbar / tabs
-  for (const file of ['AgentMcp.vue', 'AgentSkills.vue', 'AgentMemory.vue', 'AgentModelBudgets.vue', 'AgentActions.vue', 'AgentMarkets.vue']) {
+  for (const file of ['AgentMcp.vue', 'AgentSkills.vue', 'AgentMemory.vue', 'AgentActions.vue', 'AgentMarkets.vue']) {
     const src = readFrontendFile('src', 'views', file)
     assert.ok(src.includes('cc-page-header'), `${file} should use unified cc-page-header`)
   }

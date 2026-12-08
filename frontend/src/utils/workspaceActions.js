@@ -20,12 +20,12 @@ const keywords = {
   '/quality/reports': '编写报告 检测报告 查看报告',
   '/employees': '查人 查员工 员工名册 查工号 人员目录',
   '/personal-profile': '个人信息 我的资料 修改姓名 修改联系方式 修改申请',
-  '/approvals/todos': '审批待办 待审报告 待审额度 协同审批',
+  '/approvals/todos': '审批待办 待审报告 协同审批',
   '/profile-approvals': '个人资料审核 资料审批 员工信息修改申请',
   '/devices': '找设备 设备台账 设备目录 查设备',
   '/models': '检测模型 模型版本',
   '/agent/chat': '问助手 聊天 AI 对话',
-  '/agent/model-quotas': '我的额度 查额度 使用量 余额 token 大模型',
+  '/agent/model-quotas': '用量统计 我的用量 使用量 token 成本 请求日志 大模型',
   '/agent/model-config': '配置连接 密钥 API'
 }
 
@@ -34,8 +34,8 @@ const actions = {
   upload: { label:'批量上传图片', icon:'Upload', path:'/upload' },
   detect: { label:'单图检测', icon:'Search', path:'/inspection/workbench' },
   reports: { label:'查看检测报告', icon:'DocumentChecked', path:'/quality/reports' },
-  quotas: { label:'查看我的额度', icon:'DataAnalysis', path:'/agent/model-quotas' },
-  budgets: { label:'分配员工额度', keywords:'分配额度 员工限额 设置预算 分配限额', icon:'DataAnalysis', path:'/agent/model-quotas' },
+  quotas: { label:'查看用量统计', icon:'DataAnalysis', path:'/agent/model-quotas' },
+  budgets: { label:'模型用量统计', keywords:'用量统计 调用消耗 请求日志 token', icon:'DataAnalysis', path:'/agent/model-quotas' },
   approve: { label:'审批检测报告', keywords:'审批报告 审核报告 待审批', icon:'DocumentChecked', path:'/quality/reports', query:{status:'SUBMITTED',awaitingMyApproval:'1'} }
 }
 export function folderInferenceLocation(supervisor) {

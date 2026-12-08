@@ -1,5 +1,5 @@
 const dayMs = 86_400_000
-const failure = () => { throw new Error('额度统计未完整读取，请重新读取') }
+const failure = () => { throw new Error('用量统计未完整读取，请重新读取') }
 const whole = value => Number.isSafeInteger(value) && value >= 0
 const named = value => typeof value === 'string' && value.trim().length > 0
 const plus = (a, b) => whole(a + b) ? a + b : failure()

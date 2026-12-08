@@ -65,6 +65,10 @@ public record ModelQuotaAnalytics(String scope, LocalDate startDate, LocalDate e
     public record LogPage(List<LogEntry> items, long total, int page, int size) {}
 
     static ModelQuotaAnalytics read(JdbcTemplate jdbc, Long owner, int days, LocalDate today) {
+        return read(jdbc, owner, days, today, true);
+    }
+
+    static ModelQuotaAnalytics read(JdbcTemplate jdbc, Long owner, int days, LocalDate today, boolean includeQuotaMeta) {
         LocalDate start = today.minusDays(days - 1L);
         var usageArgs = new ArrayList<Object>();
         for (LocalDate date : List.of(start, today.plusDays(1)))
@@ -130,6 +134,9 @@ public record ModelQuotaAnalytics(String scope, LocalDate startDate, LocalDate e
                             costUsd);
                 },
                 usageArgs.toArray());
+        if (!includeQuotaMeta) {
+            return new ModelQuotaAnalytics(owner == null ? "team" : "mine", start, today, usage, List.of(), List.of());
+        }
         Object[] accountArgs = owner == null ? new Object[0] : new Object[]{owner};
         var allocations = jdbc.query("""
                 SELECT COALESCE(u.username, CONCAT('账号 ', q.owner_user_id)) AS account, q.model_id,

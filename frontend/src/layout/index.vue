@@ -426,9 +426,8 @@ const navGroups = [
     label: '审批中心',
     icon: Checked,
     items: [
-      { path: '/approvals/todos', label: '审批待办', desc: '汇总查看上传批次、检测报告、模型额度与个人资料待办', supervisorOnly: true },
+      { path: '/approvals/todos', label: '审批待办', desc: '汇总查看上传批次、检测报告与个人资料待办', supervisorOnly: true },
       { path: '/quality/reports', label: '检测报告审批', desc: '审批员工提交的检测报告', supervisorOnly: true },
-      { path: '/agent/model-quotas', label: '模型额度审批', desc: '查看用量、预算并审批员工模型额度申请', supervisorOnly: true },
       { path: '/profile-approvals', label: '个人资料审批', desc: '审批员工个人信息修改申请', supervisorOnly: true }
     ]
   },
@@ -437,8 +436,7 @@ const navGroups = [
     label: '我的申请',
     icon: DocumentAdd,
     items: [
-      { path: '/quality/reports', label: '我的检测报告', desc: '编写个人草稿并提交主管审批', inspectorOnly: true },
-      { path: '/agent/model-quotas', label: '我的模型额度', desc: '查看本人调用用量、个人限额并申请追加', inspectorOnly: true }
+      { path: '/quality/reports', label: '我的检测报告', desc: '编写个人草稿并提交主管审批', inspectorOnly: true }
     ]
   },
   {
@@ -447,6 +445,7 @@ const navGroups = [
     icon: ChatDotRound,
     items: [
       { path: '/agent/chat', label: '对话', icon: 'ChatDotRound', desc: '与智能助手对话' },
+      { path: '/agent/model-quotas', label: '用量统计', employeeLabel: '我的用量', icon: 'DataAnalysis', advanced: true, desc: '按供应商与模型查看调用消耗与请求日志' },
       { path: '/agent/memory', label: '个人记忆', icon: 'User', advanced: true, desc: '本人记忆与保存设置' },
       { path: '/agent/plugins', label: '内置插件', icon: 'Operation', advanced: true, desc: '查看内置会话插件、工具与 Agent 预设' }
     ]
@@ -464,12 +463,11 @@ const navGroups = [
   },
   {
     key: 'agentModels',
-    label: '模型与额度配置',
+    label: '模型配置',
     icon: Tickets,
     advanced: true,
     items: [
-      { path: '/agent/model-budgets', label: '企业额度', icon: 'Tickets', advanced: true, desc: '企业用量与供应商核对', supervisorOnly: true },
-      { path: '/agent/model-config', label: '模型配置', icon: 'Setting', advanced: true, desc: '版本策略与连接凭证', supervisorOnly: true }
+      { path: '/agent/model-config', label: '模型配置', icon: 'Setting', advanced: true, desc: '供应商密钥、模型目录与备用策略', supervisorOnly: true }
     ]
   },
   {
@@ -532,8 +530,7 @@ const agentNavigation = computed(() => {
   ].filter(Boolean)
   const extra = [
     pick('/agent/trace', '执行记录', 'Tickets', true),
-    pick('/agent/actions', '操作确认', 'Finished', true),
-    pick('/agent/model-budgets', '企业额度', 'Cpu')
+    pick('/agent/actions', '操作确认', 'Finished', true)
   ].filter(Boolean)
   return { providers, core, extra }
 })
