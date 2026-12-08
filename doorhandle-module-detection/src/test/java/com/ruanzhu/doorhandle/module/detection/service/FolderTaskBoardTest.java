@@ -314,5 +314,6 @@ class FolderTaskBoardTest {
         assertTrue(sql.contains("t.task_type='OSS_FOLDER' AND t.status IN ('READY','PENDING','UPLOADING') THEN 'DETECTING'"));
         assertTrue(sql.contains("t.upload_approval_status='APPROVED'"));
         assertTrue(rowsSql.getValue().contains("AS noDetectionImages"));
+        assertTrue(rowsSql.getValue().contains("$.detectorUserId"));
     }
 }

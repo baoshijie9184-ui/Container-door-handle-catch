@@ -103,8 +103,14 @@ public class FolderTaskBoard {
                   AND JSON_TYPE(JSON_EXTRACT(t.statistics_json,'$.noDetectionImages')) IN ('INTEGER','DOUBLE','DECIMAL')
              THEN CAST(JSON_EXTRACT(t.statistics_json,'$.noDetectionImages') AS UNSIGNED) END AS noDetectionImages,
         t.assignee AS qualityAssignee,t.reviewer AS qualityOperator,t.reviewed_at AS reviewedAt,
-        w.assigned_user_name AS detector,w.version AS assignmentVersion,
-        w.assignee_user_id AS detectorNameId,
+        CASE WHEN t.status IN ('UPLOADING','UPLOADED') THEN NULL
+             ELSE COALESCE(NULLIF(w.assigned_user_name,''), t.created_by) END AS detector,w.version AS assignmentVersion,
+        CASE WHEN t.status IN ('UPLOADING','UPLOADED') THEN NULL
+             ELSE COALESCE(
+                 NULLIF(w.assignee_user_id,''),
+                 NULLIF(JSON_UNQUOTE(JSON_EXTRACT(jc.payload_json,'$.detectorUserId')),'null'),
+                 CAST(t.created_user_id AS CHAR)
+             ) END AS detectorNameId,
         CASE WHEN t.reviewer_user_id IS NOT NULL OR NULLIF(t.reviewer,'') IS NOT NULL
              THEN t.reviewer_user_id ELSE t.assignee_user_id END AS verifierNameId,
         CASE WHEN w.submitted_at IS NOT NULL AND t.status IN ('COMPLETED','PARTIAL_FAILED') THEN w.assigned_user_name END AS detectionOperator,
@@ -282,7 +288,9 @@ public class FolderTaskBoard {
             +permitted+"t.assignee_user_id END AS rawAssigneeId, "
             +permitted+"t.assignee END AS rawAssignee, "
             +permitted+"t.reviewer_user_id END AS rawReviewerId, "
-            +permitted+"t.reviewer END AS rawReviewer";
+            +permitted+"t.reviewer END AS rawReviewer, "
+            +permitted+"(SELECT NULLIF(JSON_UNQUOTE(JSON_EXTRACT(jc.payload_json,'$.detectorUserId')),'null')"
+            +" FROM runtime_state jc WHERE jc.namespace='BATCH_STAGE' AND jc.owner_id=t.id AND jc.scope_key=t.detection_number LIMIT 1) END AS rawDetectorId";
         if (actor.supervisor()) {
             columns += ", "+permitted+"("+FORMAL_VERIFICATION_TASK+" ORDER BY f.id DESC LIMIT 1) END AS formalVerificationTaskId";
         }
@@ -380,6 +388,7 @@ public class FolderTaskBoard {
             Object rawAssignee = row.get("rawAssignee");
             Object rawReviewerId = row.get("rawReviewerId");
             Object rawReviewer = row.get("rawReviewer");
+            Object rawDetectorId = row.get("rawDetectorId");
             if (!permittedRow(row)) continue;
             var child = row.get("prefix") instanceof String prefix ? latestChildByPrefix.get(prefix) : null;
             if (child != null) {
@@ -388,6 +397,7 @@ public class FolderTaskBoard {
                 collectBoth(child.get("reviewerId"), child.get("reviewer"), ids, accounts);
                 collectBoth(child.get("createdId"), child.get("createdBy"), ids, accounts);
             } else {
+                collectBoth(rawDetectorId, null, ids, accounts);
                 collectBoth(rawAssigneeId, rawAssignee, ids, accounts);
                 collectBoth(rawReviewerId, rawReviewer, ids, accounts);
             }
@@ -400,6 +410,7 @@ public class FolderTaskBoard {
             Object rawAssignee = row.remove("rawAssignee");
             Object rawReviewerId = row.remove("rawReviewerId");
             Object rawReviewer = row.remove("rawReviewer");
+            Object rawDetectorId = row.remove("rawDetectorId");
             if (!permittedRow(row)) continue;
             var child = row.get("prefix") instanceof String prefix ? latestChildByPrefix.get(prefix) : null;
             boolean dispatched = child != null;
@@ -426,12 +437,13 @@ public class FolderTaskBoard {
                         && rawReviewerId == null
                         && (!(rawReviewer instanceof String r) || r.isBlank());
                 if (verifyingWithoutReviewer) {
-                    if (row.get("creator") instanceof String num && !num.isBlank()) {
+                    detector = firstLabel(labels, rawDetectorId, null);
+                    if (detector == null && row.get("creator") instanceof String num && !num.isBlank()) {
                         detector = new EmployeeLabel(num, row.get("creatorName") instanceof String n ? n : null);
                     }
                     verifier = firstLabel(labels, rawAssigneeId, rawAssignee);
                 } else {
-                    detector = firstLabel(labels, rawAssigneeId, rawAssignee);
+                    detector = firstLabel(labels, rawDetectorId, null, rawAssigneeId, rawAssignee);
                     if (detector == null && row.get("creator") instanceof String num && !num.isBlank()) {
                         detector = new EmployeeLabel(num, row.get("creatorName") instanceof String n ? n : null);
                     }
