@@ -197,7 +197,18 @@ const base = '/api/agent/model-quotas', headers = { 'X-Budget-Action': 'update' 
 const models = ref([]), modelsLoading = ref(false), modelsError = ref(''), showUnconfigured = ref(supervisor.value), showUnconfiguredTouched = ref(false)
 watch(supervisor, value => { if (!showUnconfiguredTouched.value) showUnconfigured.value = value })
 const activeSection = ref('all'), providerFilter = ref('all')
-const ccProviders = CC_PROVIDER_ORDER.map(key => CC_PROVIDERS[key])
+const ccProviders = computed(() => {
+  const seen = new Set(CC_PROVIDER_ORDER)
+  const list = CC_PROVIDER_ORDER.map(key => CC_PROVIDERS[key])
+  for (const row of models.value) {
+    const key = providerKeyFromModelId(row.modelId)
+    if (key && key !== 'other' && !seen.has(key)) {
+      seen.add(key)
+      list.push(providerMeta(key))
+    }
+  }
+  return list
+})
 function modelBadgeStyle(id) {
   const m = providerMeta(id)
   return { color: m.color, background: m.bg, borderColor: m.border }

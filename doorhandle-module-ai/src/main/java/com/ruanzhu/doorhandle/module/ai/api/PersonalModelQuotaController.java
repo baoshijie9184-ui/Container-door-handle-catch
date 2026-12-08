@@ -23,6 +23,16 @@ public class PersonalModelQuotaController {
             @RequestParam(defaultValue="7") int days) {
         return Result.success(service.analytics(scope, days));
     }
+    @GetMapping("/logs")
+    public Result<ModelQuotaAnalytics.LogPage> logs(@RequestParam(defaultValue="mine") String scope,
+            @RequestParam(defaultValue="30") int days,
+            @RequestParam(defaultValue="all") String provider,
+            @RequestParam(required=false) String modelId,
+            @RequestParam(defaultValue="ALL") String status,
+            @RequestParam(defaultValue="1") int page,
+            @RequestParam(defaultValue="20") int size) {
+        return Result.success(service.logs(scope, days, provider, modelId, status, page, size));
+    }
     @GetMapping("/applications")
     public Result<PersonalModelQuotaService.Page> applications(@RequestParam(defaultValue="mine")String scope,
             @RequestParam(required=false)String status,@RequestParam(defaultValue="9223372036854775807")long before,
