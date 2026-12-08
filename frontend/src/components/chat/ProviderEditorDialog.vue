@@ -93,7 +93,7 @@
         </div>
       </div>
 
-      <el-alert v-if="formError" :title="formError" type="error" :closable="false" class="cc-dlg-alert" />
+      <el-alert v-if="formError || saveError" :title="formError || saveError" type="error" :closable="false" class="cc-dlg-alert" />
 
       <!-- Row 1: Name + Notes (matching CC-Switch layout) -->
       <div class="cc-field-grid">
@@ -166,7 +166,7 @@
           :placeholder="hasExistingCredential ? '已配置凭证，留空则保留现有 API Key' : '请输入供应商 API Key，服务器加密保存且不回传明文'"
         />
         <small class="cc-field-sub">
-          {{ hasExistingCredential ? '留空保留现有加密凭证；填写新值将在保存并发布后替换生效。' : '凭证仅保存在服务端加密配置中，浏览器不会持久化缓存。' }}
+          {{ hasExistingCredential ? '留空保留现有加密凭证；填写新值将在保存后立即替换生效。' : '凭证仅保存在服务端加密配置中，浏览器不会持久化缓存。' }}
         </small>
       </div>
 
@@ -393,11 +393,11 @@
 
     <template #footer>
       <div class="cc-dlg-footer">
-        <span class="cc-dlg-footer-tip">点击后写入编辑区，再点页面顶部「保存并发布」即可立即生效</span>
+        <span class="cc-dlg-footer-tip">点击保存后立即生效，无需额外步骤</span>
         <div class="cc-dlg-footer-actions">
-          <button type="button" class="cc-btn" @click="emit('update:modelValue', false)">取消</button>
-          <button type="button" class="cc-btn cc-btn-primary" @click="submit">
-            {{ isEdit ? '应用到编辑区' : '添加并写入编辑区' }}
+          <button type="button" class="cc-btn" :disabled="saving" @click="emit('update:modelValue', false)">取消</button>
+          <button type="button" class="cc-btn cc-btn-primary" :disabled="saving" @click="submit">
+            {{ saving ? '保存中…' : (isEdit ? '保存配置' : '添加并保存') }}
           </button>
         </div>
       </div>
@@ -434,7 +434,8 @@ const props = defineProps({
   existingModels: { type: Array, default: () => [] },
   hasCredential: { type: Boolean, default: false },
   existingProviderKeys: { type: Array, default: () => [] },
-  revision: { type: Number, default: null },
+  saving: { type: Boolean, default: false },
+  saveError: { type: String, default: '' },
   requestClient: { type: Object, required: true }
 })
 
@@ -612,8 +613,7 @@ async function runSpeedTest() {
         apiKey: cleanApiKey(form.apiKey) || null,
         upstreamFormat: form.upstreamFormat,
         authField: form.authField,
-        fullUrl: form.fullUrl,
-        revision: props.revision || null
+        fullUrl: form.fullUrl
       },
       { headers: { 'X-Model-Action': 'update' }, timeout: 20000 }
     )
@@ -643,8 +643,7 @@ async function fetchRemoteModels() {
         apiKey: cleanApiKey(form.apiKey) || null,
         upstreamFormat: form.upstreamFormat,
         authField: form.authField,
-        fullUrl: form.fullUrl,
-        revision: props.revision || null
+        fullUrl: form.fullUrl
       },
       { headers: { 'X-Model-Action': 'update' }, timeout: 20000 }
     )
@@ -837,7 +836,6 @@ function submit() {
     apiKey: cleanedKey,
     models: parsedModels
   })
-  emit('update:modelValue', false)
 }
 </script>
 

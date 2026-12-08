@@ -183,11 +183,20 @@ test('CC Switch custom provider presets, per-model thinking config, validation a
   assert.ok(dialogSrc.includes('/api/agent/model-config/provider-models'))
   assert.ok(dialogSrc.includes('思考程度'))
   assert.ok(configSrc.includes('ProviderEditorDialog'))
-  assert.ok(configSrc.includes('保存并发布'))
-  assert.ok(configSrc.includes('校验并发布'))
+  assert.ok(configSrc.includes('保存配置'))
+  assert.ok(configSrc.includes('保存密钥'))
+  const overviewSrc = readProjectFile('frontend-agent', 'src', 'AgentModelOverview.jsx')
+  assert.ok(!overviewSrc.includes('版本 {version'), 'AgentModelOverview must not display version pill')
   for (const [label, src] of [['AgentModelConfig.vue', configSrc], ['ProviderEditorDialog.vue', dialogSrc], ['providerPresets.js', presetsSrc], ['ccSwitchProviders.js', helperSrc]]) {
     assert.ok(!src.includes('灵算'), `${label} must not include 灵算`)
     assert.doesNotMatch(src, /openrouter/i, `${label} must not include OpenRouter`)
+  }
+  for (const [label, src] of [['AgentModelConfig.vue', configSrc], ['ProviderEditorDialog.vue', dialogSrc]]) {
+    const tplMatch = src.match(/<template>[\s\S]*<\/template>/)
+    const tpl = (tplMatch ? tplMatch[0] : src).replace(/<!--[\s\S]*?-->/g, '')
+    for (const forbidden of ['版本', '草稿', '校验', '发布']) {
+      assert.ok(!tpl.includes(forbidden), `${label} template must not expose ${forbidden}`)
+    }
   }
 
   // Never expose third-party reference brand name "CC-Switch" in user-facing templates

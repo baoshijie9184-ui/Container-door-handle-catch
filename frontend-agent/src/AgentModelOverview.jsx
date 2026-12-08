@@ -19,7 +19,6 @@ import StatusBadge from './StatusBadge';
 import {
   agentConfigText,
   agentConfigFlag,
-  agentConfigNumber,
   agentConfigDuration,
   agentFallbackOrder,
   agentModelCircuit,
@@ -64,7 +63,6 @@ export default function AgentModelOverview({
   const models = Array.isArray(modelCatalog?.models) ? modelCatalog.models : [];
   const agents = Array.isArray(catalog?.agents) ? catalog.agents : [];
   const order = agentFallbackOrder(modelCatalog?.fallbackModels);
-  const version = agentConfigNumber(modelCatalog?.configVersion);
 
   const providerTabs = useMemo(
     () =>
@@ -178,7 +176,6 @@ export default function AgentModelOverview({
                   )}
                 </div>
                 <div className="cc-drawer-meta-pills">
-                  <span className="cc-drawer-pill">版本 {version === null ? '未记录' : `V${version}`}</span>
                   <span className="cc-drawer-pill">
                     自动备用 {agentConfigFlag(modelCatalog.fallbackEnabled)}
                     {modelCatalog.fallbackEnabled && modelCatalog.freeTierFallbackOnly ? ' · 免费层' : ''}

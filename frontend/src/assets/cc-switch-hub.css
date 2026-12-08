@@ -712,7 +712,8 @@
   color: var(--cc-ink);
   display: flex;
   align-items: center;
-  gap: 6px;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .cc-settings-card {
