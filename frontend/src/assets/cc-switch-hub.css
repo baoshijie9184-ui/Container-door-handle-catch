@@ -29,8 +29,9 @@
 
 /* ---------- Split Hub Container (Left Rail + Right Workspace) ---------- */
 .cc-hub-shell {
+  position: relative;
   display: grid;
-  grid-template-columns: 276px minmax(0, 1fr);
+  grid-template-columns: var(--cc-hub-sidebar-width, 276px) minmax(0, 1fr);
   min-height: calc(100vh - 116px);
   background: var(--cc-canvas-bg);
   border: 1px solid var(--cc-border);
@@ -39,6 +40,67 @@
   color: var(--cc-ink);
   font-size: 14px;
   line-height: 1.55;
+}
+
+.cc-hub-shell.is-resizing-rail {
+  user-select: none;
+}
+
+.cc-hub-resize-handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--cc-hub-sidebar-width, 276px) - 5px);
+  width: 10px;
+  z-index: 15;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: col-resize;
+  touch-action: none;
+  outline: none;
+}
+
+.cc-hub-resize-handle::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 2px;
+  transform: translateX(-50%);
+  background: transparent;
+  transition: background-color 150ms ease;
+}
+
+.cc-hub-resize-grip {
+  width: 4px;
+  height: 36px;
+  border-radius: 999px;
+  background: transparent;
+  transition: background-color 150ms ease, transform 150ms ease;
+}
+
+.cc-hub-resize-handle:hover::before,
+.cc-hub-resize-handle.is-dragging::before,
+.cc-hub-resize-handle:focus-visible::before {
+  background: var(--cc-orange);
+}
+
+.cc-hub-resize-handle:hover .cc-hub-resize-grip,
+.cc-hub-resize-handle.is-dragging .cc-hub-resize-grip,
+.cc-hub-resize-handle:focus-visible .cc-hub-resize-grip {
+  background: var(--cc-orange);
+}
+
+.cc-hub-resize-handle.is-dragging .cc-hub-resize-grip {
+  transform: scaleY(1.18);
+}
+
+.cc-hub-resize-handle:focus-visible {
+  outline: 2px solid var(--cc-orange);
+  outline-offset: -2px;
+  border-radius: 4px;
 }
 
 .cc-hub-sidebar {
@@ -135,6 +197,65 @@
 .cc-hub-nav-item:focus-visible {
   outline: 2px solid var(--cc-orange);
   outline-offset: 1px;
+}
+
+.cc-hub-nav-item.is-draggable {
+  position: relative;
+  cursor: grab;
+}
+
+.cc-hub-nav-item.is-draggable:active {
+  cursor: grabbing;
+}
+
+.cc-hub-nav-item.is-dragging {
+  opacity: 0.45;
+  background: var(--cc-hover-bg);
+}
+
+.cc-hub-nav-item.drop-before::before,
+.cc-hub-nav-item.drop-after::after {
+  content: '';
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--cc-orange);
+  pointer-events: none;
+}
+
+.cc-hub-nav-item.drop-before::before {
+  top: -2px;
+}
+
+.cc-hub-nav-item.drop-after::after {
+  bottom: -2px;
+}
+
+.cc-drag-grip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 10px;
+  margin-left: -4px;
+  color: var(--cc-ink-muted);
+  opacity: 0;
+  font-size: 12px;
+  line-height: 1;
+  letter-spacing: -1px;
+  flex-shrink: 0;
+  transition: opacity 140ms ease, color 140ms ease;
+}
+
+.cc-hub-nav-item.is-draggable:hover .cc-drag-grip,
+.cc-hub-nav-item.is-draggable:focus-visible .cc-drag-grip,
+.cc-hub-nav-item.is-dragging .cc-drag-grip {
+  opacity: 0.75;
+}
+
+.cc-hub-nav-item.is-draggable:hover .cc-drag-grip {
+  color: var(--cc-ink-secondary);
 }
 
 .cc-hub-nav-meta {
@@ -786,6 +907,9 @@
   .cc-hub-shell {
     grid-template-columns: minmax(0, 1fr);
     min-height: auto;
+  }
+  .cc-hub-resize-handle {
+    display: none;
   }
   .cc-hub-sidebar {
     border-right: 0;

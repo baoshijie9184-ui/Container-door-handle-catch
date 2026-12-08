@@ -1,5 +1,7 @@
 export const SIDEBAR_STORAGE_KEY = 'doorhandle.sidebar.width'
 export const AGENT_RAIL_STORAGE_KEY = 'doorhandle.agentRail.width'
+export const MODEL_CONFIG_RAIL_STORAGE_KEY = 'doorhandle.modelConfigRail.width'
+export const MODEL_CONFIG_PROVIDER_ORDER_KEY = 'doorhandle.modelConfig.providerOrder'
 
 export const SIDEBAR_DEFAULT_WIDTH = 276
 export const SIDEBAR_COLLAPSED_WIDTH = 68
@@ -10,6 +12,10 @@ export const SIDEBAR_COLLAPSE_THRESHOLD = 132
 export const AGENT_RAIL_DEFAULT_WIDTH = 210
 export const AGENT_RAIL_MIN_WIDTH = 176
 export const AGENT_RAIL_MAX_WIDTH = 340
+
+export const MODEL_CONFIG_RAIL_DEFAULT_WIDTH = 276
+export const MODEL_CONFIG_RAIL_MIN_WIDTH = 204
+export const MODEL_CONFIG_RAIL_MAX_WIDTH = 440
 
 export function maxSidebarWidth(viewportWidth, {
   minWidth = SIDEBAR_MIN_WIDTH,
@@ -61,6 +67,46 @@ export function clampAgentRailWidth(width, viewportWidth) {
   })
 }
 
+export function clampModelConfigRailWidth(width, shellWidth) {
+  return clampSidebarWidth(width, shellWidth, {
+    defaultWidth: MODEL_CONFIG_RAIL_DEFAULT_WIDTH,
+    minWidth: MODEL_CONFIG_RAIL_MIN_WIDTH,
+    maxLimit: MODEL_CONFIG_RAIL_MAX_WIDTH,
+    minMainWidth: 420
+  })
+}
+
+export function reorderKeyList(keys, sourceKey, targetKey, position = 'before') {
+  if (!Array.isArray(keys) || !sourceKey || !targetKey || sourceKey === targetKey) {
+    return Array.isArray(keys) ? [...keys] : []
+  }
+  const unique = []
+  for (const key of keys) {
+    if (typeof key === 'string' && key && !unique.includes(key)) unique.push(key)
+  }
+  const fromIdx = unique.indexOf(sourceKey)
+  const toIdx = unique.indexOf(targetKey)
+  if (fromIdx < 0 || toIdx < 0) return unique
+  const next = unique.filter(k => k !== sourceKey)
+  const targetIdx = next.indexOf(targetKey)
+  const insertIdx = position === 'after' ? targetIdx + 1 : targetIdx
+  next.splice(insertIdx, 0, sourceKey)
+  return next
+}
+
+export function applyKeyOrder(items, order, keyOf = item => item?.key) {
+  if (!Array.isArray(items)) return []
+  if (!Array.isArray(order) || !order.length) return [...items]
+  const rank = new Map(order.map((key, idx) => [key, idx]))
+  return [...items].sort((a, b) => {
+    const ka = keyOf(a)
+    const kb = keyOf(b)
+    const ra = rank.has(ka) ? rank.get(ka) : Number.MAX_SAFE_INTEGER
+    const rb = rank.has(kb) ? rank.get(kb) : Number.MAX_SAFE_INTEGER
+    return ra - rb
+  })
+}
+
 export function readStoredSidebarWidth(storage, key, fallback) {
   try {
     const raw = storage?.getItem?.(key)
@@ -78,4 +124,51 @@ export function saveStoredSidebarWidth(storage, key, width) {
   } catch {
     // ignore storage quota/privacy failures
   }
+}
+
+function browserPreferenceStore() {
+  try {
+    return typeof window !== 'undefined' ? window.localStorage : null
+  } catch {
+    return null
+  }
+}
+
+export function readModelConfigRailWidth() {
+  return readStoredSidebarWidth(
+    browserPreferenceStore(),
+    MODEL_CONFIG_RAIL_STORAGE_KEY,
+    MODEL_CONFIG_RAIL_DEFAULT_WIDTH
+  )
+}
+
+export function saveModelConfigRailWidth(width) {
+  saveStoredSidebarWidth(browserPreferenceStore(), MODEL_CONFIG_RAIL_STORAGE_KEY, width)
+}
+
+export function readStoredKeyOrder(storage, key) {
+  try {
+    const raw = storage?.getItem?.(key)
+    if (!raw) return []
+    const parsed = JSON.parse(raw)
+    return Array.isArray(parsed) ? parsed.filter(item => typeof item === 'string' && item.trim()) : []
+  } catch {
+    return []
+  }
+}
+
+export function saveStoredKeyOrder(storage, key, order) {
+  try {
+    if (Array.isArray(order)) storage?.setItem?.(key, JSON.stringify(order))
+  } catch {
+    // ignore storage quota/privacy failures
+  }
+}
+
+export function readModelConfigProviderOrder() {
+  return readStoredKeyOrder(browserPreferenceStore(), MODEL_CONFIG_PROVIDER_ORDER_KEY)
+}
+
+export function saveModelConfigProviderOrder(order) {
+  saveStoredKeyOrder(browserPreferenceStore(), MODEL_CONFIG_PROVIDER_ORDER_KEY, order)
 }

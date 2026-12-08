@@ -57,3 +57,53 @@ test('layout sidebar supports drag resizing and fullscreen viewport reflow acros
   assert.match(board, /doLayout/)
   assert.match(board, /label="操作"\s+:width="uploadsOnly \? 300 : 260"/)
 })
+
+test('model config left rail supports width resize dragging and provider drag-to-reorder', async () => {
+  const {
+    MODEL_CONFIG_RAIL_DEFAULT_WIDTH,
+    MODEL_CONFIG_RAIL_MIN_WIDTH,
+    MODEL_CONFIG_RAIL_MAX_WIDTH,
+    clampModelConfigRailWidth,
+    reorderKeyList,
+    applyKeyOrder,
+    readStoredKeyOrder,
+    saveStoredKeyOrder
+  } = await importFrontendModule('src', 'utils', 'sidebarWidth.js')
+
+  assert.equal(clampModelConfigRailWidth(NaN, 1200), MODEL_CONFIG_RAIL_DEFAULT_WIDTH)
+  assert.equal(clampModelConfigRailWidth(120, 1200), MODEL_CONFIG_RAIL_MIN_WIDTH)
+  assert.equal(clampModelConfigRailWidth(600, 1200), MODEL_CONFIG_RAIL_MAX_WIDTH)
+  assert.equal(clampModelConfigRailWidth(400, 760), 340)
+
+  assert.deepEqual(
+    reorderKeyList(['dashscope', 'deepseek', 'openai', 'gemini'], 'gemini', 'dashscope', 'before'),
+    ['gemini', 'dashscope', 'deepseek', 'openai']
+  )
+  assert.deepEqual(
+    reorderKeyList(['dashscope', 'deepseek', 'openai', 'gemini'], 'dashscope', 'openai', 'after'),
+    ['deepseek', 'openai', 'dashscope', 'gemini']
+  )
+  assert.deepEqual(
+    applyKeyOrder([{ key: 'dashscope' }, { key: 'gemini' }, { key: 'kimi' }], ['gemini', 'dashscope']).map(x => x.key),
+    ['gemini', 'dashscope', 'kimi']
+  )
+
+  const bag = new Map()
+  const storage = {
+    getItem: key => (bag.has(key) ? bag.get(key) : null),
+    setItem: (key, value) => bag.set(key, value)
+  }
+  saveStoredKeyOrder(storage, 'doorhandle.modelConfig.providerOrder', ['gemini', 'dashscope'])
+  assert.deepEqual(readStoredKeyOrder(storage, 'doorhandle.modelConfig.providerOrder'), ['gemini', 'dashscope'])
+
+  const configVue = readFrontendFile('src', 'views', 'AgentModelConfig.vue')
+  const ccCss = readFrontendFile('src', 'assets', 'cc-switch-hub.css')
+  assert.match(configVue, /class="cc-hub-resize-handle"/)
+  assert.match(configVue, /@pointerdown="startRailResize"/)
+  assert.match(configVue, /@dblclick="resetRailWidth"/)
+  assert.match(configVue, /draggable="true"/)
+  assert.match(configVue, /@drop="onProviderDrop\(\$event, item\.key\)"/)
+  assert.doesNotMatch(configVue, /localStorage|sessionStorage/)
+  assert.match(ccCss, /--cc-hub-sidebar-width/)
+  assert.match(ccCss, /\.cc-hub-resize-handle/)
+})

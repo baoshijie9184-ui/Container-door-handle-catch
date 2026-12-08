@@ -9,7 +9,13 @@
       <button type="button" class="cc-icon-btn" aria-label="关闭提示" @click="notice = ''"><AppIcon name="Close" :size="14" /></button>
     </div>
 
-    <div v-if="available && active" class="cc-hub-shell">
+    <div
+      v-if="available && active"
+      ref="hubShellEl"
+      class="cc-hub-shell"
+      :class="{ 'is-resizing-rail': isResizingRail }"
+      :style="hubShellStyle"
+    >
       <!-- Left CC Switch Rail: API-Key Providers + Config Sections -->
       <aside class="cc-hub-sidebar" aria-label="供应商与配置导航">
         <div class="cc-hub-brand">
@@ -49,10 +55,24 @@
             v-for="item in providerSummaries"
             :key="item.key"
             type="button"
-            class="cc-hub-nav-item"
-            :class="{ active: activeView === 'provider:' + item.key }"
+            draggable="true"
+            class="cc-hub-nav-item is-draggable"
+            :class="{
+              active: activeView === 'provider:' + item.key,
+              'is-dragging': draggingProviderKey === item.key,
+              'drop-before': dropTargetKey === item.key && dropPosition === 'before',
+              'drop-after': dropTargetKey === item.key && dropPosition === 'after'
+            }"
+            title="点击切换供应商，拖拽或 Alt+↑/↓ 调整顺序"
             @click="selectProviderTab(item.key)"
+            @dragstart="onProviderDragStart($event, item.key)"
+            @dragover="onProviderDragOver($event, item.key)"
+            @dragleave="onProviderDragLeave(item.key)"
+            @drop="onProviderDrop($event, item.key)"
+            @dragend="onProviderDragEnd"
+            @keydown="onProviderItemKeydown($event, item.key)"
           >
+            <span class="cc-drag-grip" aria-hidden="true">⋮⋮</span>
             <span
               class="cc-provider-badge"
               :style="{ color: item.color, background: item.bg, borderColor: item.border }"
@@ -116,6 +136,24 @@
           </router-link>
         </div>
       </aside>
+
+      <div
+        class="cc-hub-resize-handle"
+        :class="{ 'is-dragging': isResizingRail }"
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="拖拽调整供应商栏宽度"
+        :aria-valuenow="effectiveRailWidth"
+        :aria-valuemin="railBounds.min"
+        :aria-valuemax="railBounds.max"
+        tabindex="0"
+        title="拖拽调整左侧栏宽度，双击恢复默认"
+        @pointerdown="startRailResize"
+        @dblclick="resetRailWidth"
+        @keydown="handleRailResizeKeydown"
+      >
+        <span class="cc-hub-resize-grip" aria-hidden="true" />
+      </div>
 
       <!-- Right Main Workspace -->
       <section class="cc-hub-main">
@@ -755,11 +793,24 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref, onBeforeUnmount } from 'vue'
+import { computed, onMounted, ref, watch, onBeforeUnmount } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
 import { captureAccountRequest } from '@/api/request'
 import { readModelConfiguration } from '@/utils/modelConfigResponse'
+import {
+  MODEL_CONFIG_RAIL_DEFAULT_WIDTH,
+  MODEL_CONFIG_RAIL_MAX_WIDTH,
+  MODEL_CONFIG_RAIL_MIN_WIDTH,
+  applyKeyOrder,
+  clampModelConfigRailWidth,
+  maxSidebarWidth,
+  readModelConfigProviderOrder,
+  readModelConfigRailWidth,
+  reorderKeyList,
+  saveModelConfigProviderOrder,
+  saveModelConfigRailWidth
+} from '@/utils/sidebarWidth.js'
 import {
   providerMeta,
   providerKeyFromModelId,
@@ -847,6 +898,163 @@ const activeView = ref('provider:all')
 const modelQuery = ref('')
 const statusFilter = ref('all')
 
+// Left rail width resize & provider drag-to-reorder state
+const hubShellEl = ref(null)
+const hubShellWidth = ref(1100)
+const railWidth = ref(readModelConfigRailWidth())
+const isResizingRail = ref(false)
+let activeRailPointerId = null
+let hubShellObserver = null
+
+const providerOrder = ref(readModelConfigProviderOrder())
+const draggingProviderKey = ref('')
+const dropTargetKey = ref('')
+const dropPosition = ref('before')
+
+const effectiveRailWidth = computed(() => clampModelConfigRailWidth(railWidth.value, hubShellWidth.value))
+const railBounds = computed(() => ({
+  min: MODEL_CONFIG_RAIL_MIN_WIDTH,
+  max: maxSidebarWidth(hubShellWidth.value, {
+    minWidth: MODEL_CONFIG_RAIL_MIN_WIDTH,
+    maxLimit: MODEL_CONFIG_RAIL_MAX_WIDTH,
+    minMainWidth: 420
+  })
+}))
+const hubShellStyle = computed(() => ({
+  '--cc-hub-sidebar-width': `${effectiveRailWidth.value}px`
+}))
+
+function syncShellWidth() {
+  const rect = hubShellEl.value?.getBoundingClientRect?.()
+  if (rect && rect.width > 0) hubShellWidth.value = Math.round(rect.width)
+}
+
+watch(hubShellEl, (el) => {
+  hubShellObserver?.disconnect()
+  hubShellObserver = null
+  if (!el) return
+  syncShellWidth()
+  if (typeof ResizeObserver !== 'undefined') {
+    hubShellObserver = new ResizeObserver(() => syncShellWidth())
+    hubShellObserver.observe(el)
+  }
+})
+
+function onRailPointerMove(event) {
+  if (!isResizingRail.value) return
+  if (activeRailPointerId !== null && event.pointerId !== activeRailPointerId) return
+  const left = hubShellEl.value?.getBoundingClientRect?.().left || 0
+  railWidth.value = clampModelConfigRailWidth(event.clientX - left, hubShellWidth.value)
+}
+
+function stopRailResize() {
+  if (!isResizingRail.value) return
+  isResizingRail.value = false
+  activeRailPointerId = null
+  document.body.style.cursor = ''
+  document.body.style.userSelect = ''
+  window.removeEventListener('pointermove', onRailPointerMove)
+  window.removeEventListener('pointerup', stopRailResize)
+  window.removeEventListener('pointercancel', stopRailResize)
+  saveModelConfigRailWidth(effectiveRailWidth.value)
+}
+
+function startRailResize(event) {
+  if (event.pointerType === 'mouse' && event.button !== 0) return
+  syncShellWidth()
+  event.preventDefault()
+  event.currentTarget?.focus?.({ preventScroll: true })
+  isResizingRail.value = true
+  activeRailPointerId = event.pointerId ?? null
+  document.body.style.cursor = 'col-resize'
+  document.body.style.userSelect = 'none'
+  window.addEventListener('pointermove', onRailPointerMove)
+  window.addEventListener('pointerup', stopRailResize)
+  window.addEventListener('pointercancel', stopRailResize)
+}
+
+function resetRailWidth() {
+  railWidth.value = MODEL_CONFIG_RAIL_DEFAULT_WIDTH
+  saveModelConfigRailWidth(MODEL_CONFIG_RAIL_DEFAULT_WIDTH)
+}
+
+function handleRailResizeKeydown(event) {
+  if (event.altKey || event.ctrlKey || event.metaKey) return
+  if (event.key === 'Enter' || event.key === '0') {
+    event.preventDefault()
+    resetRailWidth()
+    return
+  }
+  if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
+  event.preventDefault()
+  const step = event.shiftKey ? 48 : 16
+  const { min, max } = railBounds.value
+  const next =
+    event.key === 'Home'
+      ? min
+      : event.key === 'End'
+        ? max
+        : clampModelConfigRailWidth(effectiveRailWidth.value + (event.key === 'ArrowRight' ? step : -step), hubShellWidth.value)
+  railWidth.value = next
+  saveModelConfigRailWidth(next)
+}
+
+function commitProviderOrder(nextKeys) {
+  providerOrder.value = nextKeys
+  saveModelConfigProviderOrder(nextKeys)
+}
+
+function onProviderDragStart(event, key) {
+  draggingProviderKey.value = key
+  dropTargetKey.value = ''
+  if (event.dataTransfer) {
+    event.dataTransfer.effectAllowed = 'move'
+    event.dataTransfer.setData('text/plain', key)
+  }
+}
+
+function onProviderDragOver(event, key) {
+  if (!draggingProviderKey.value || draggingProviderKey.value === key) return
+  event.preventDefault()
+  if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
+  const rect = event.currentTarget?.getBoundingClientRect?.()
+  const midpoint = rect ? rect.top + rect.height / 2 : event.clientY
+  dropTargetKey.value = key
+  dropPosition.value = event.clientY >= midpoint ? 'after' : 'before'
+}
+
+function onProviderDragLeave(key) {
+  if (dropTargetKey.value === key) dropTargetKey.value = ''
+}
+
+function onProviderDrop(event, targetKey) {
+  event.preventDefault()
+  const sourceKey = draggingProviderKey.value || event.dataTransfer?.getData('text/plain') || ''
+  const position = dropPosition.value
+  onProviderDragEnd()
+  if (!sourceKey || sourceKey === targetKey) return
+  const currentKeys = providerSummaries.value.map(item => item.key)
+  commitProviderOrder(reorderKeyList(currentKeys, sourceKey, targetKey, position))
+}
+
+function onProviderDragEnd() {
+  draggingProviderKey.value = ''
+  dropTargetKey.value = ''
+  dropPosition.value = 'before'
+}
+
+function onProviderItemKeydown(event, key) {
+  if (!event.altKey || !['ArrowUp', 'ArrowDown'].includes(event.key)) return
+  event.preventDefault()
+  const currentKeys = providerSummaries.value.map(item => item.key)
+  const idx = currentKeys.indexOf(key)
+  if (idx < 0) return
+  const targetIdx = event.key === 'ArrowUp' ? idx - 1 : idx + 1
+  if (targetIdx < 0 || targetIdx >= currentKeys.length) return
+  const position = event.key === 'ArrowUp' ? 'before' : 'after'
+  commitProviderOrder(reorderKeyList(currentKeys, key, currentKeys[targetIdx], position))
+}
+
 const active = computed(() => versions.value.find(v => v.revision === activeRevision.value))
 const selected = computed(() => versions.value.find(v => v.revision === selectedRevision.value))
 const currentDoc = computed(() => editor.value || selected.value?.document || active.value?.document || { models: [], fallbackModels: [], providers: [] })
@@ -876,13 +1084,14 @@ const providerSummaries = computed(() => {
   for (const [k, v] of Object.entries(keys.value || {})) {
     if (v) mergedCredentials[k] = true
   }
-  return summarizeProviders({
+  const rawSummaries = summarizeProviders({
     models: merged,
     credentials: mergedCredentials,
     fallbackModels: currentDoc.value.fallbackModels || [],
     defaultModel: currentDoc.value.defaultModel || '',
     providers: currentDoc.value.providers || []
   })
+  return applyKeyOrder(rawSummaries, providerOrder.value)
 })
 
 const allProviderItems = computed(() => providerSummaries.value)
@@ -1362,6 +1571,10 @@ onBeforeRouteLeave(async () => {
 
 onMounted(refresh)
 onBeforeUnmount(() => {
+  stopRailResize()
+  hubShellObserver?.disconnect()
+  hubShellObserver = null
+  onProviderDragEnd()
   clearKeys()
   pending.clear()
 })
