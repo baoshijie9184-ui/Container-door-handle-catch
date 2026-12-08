@@ -58,3 +58,13 @@ test('初次检测中和复检中不显示图片处理进度', async () => {
   assert.equal(showImageProgress({ totalImages: 20, modelStatus: 'COMPLETED', listPhase: 'CHECKED', phase: 'DONE', flow: 'CLOSED' }), true)
   assert.equal(showImageProgress({ totalImages: null, modelStatus: 'COMPLETED', listPhase: 'CHECKED' }), false)
 })
+
+test('检测完成后提取漏检张数且未记录时不虚构 0', async () => {
+  const { missedImageCount } = await importFrontendModule('src','utils','taskBoardStages.js')
+  assert.equal(missedImageCount({ modelStatus: 'COMPLETED', noDetectionImages: 175 }), 175)
+  assert.equal(missedImageCount({ modelStatus: 'COMPLETED', noDetectionImages: 3 }), 3)
+  assert.equal(missedImageCount({ modelStatus: 'COMPLETED', noDetectionImages: 0 }), 0)
+  assert.equal(missedImageCount({ modelStatus: 'COMPLETED', noDetectionImages: null }), null)
+  assert.equal(missedImageCount({ modelStatus: 'COMPLETED', noDetectionImages: '' }), null)
+  assert.equal(missedImageCount({ modelStatus: 'DETECTING', noDetectionImages: 3 }), null)
+})

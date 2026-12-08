@@ -5,8 +5,9 @@
       {{ status }}<span v-if="employee" class="stage-person">（{{ name }}{{ name && number ? ' · ' : '' }}<span v-if="number" class="stage-employee-number">{{ number }}）</span><template v-else>）</template></span>
     </StatusBadge>
     <template v-if="!verification && !compact && showImageProgress(row)">
-      <small>
-        已处理 {{ row.processedImages ?? '—' }} / {{ row.totalImages }} 张<span v-if="row.failedImages"> · {{ row.failedImages }} 张失败</span>
+      <small v-if="isAwaitingUpload">共 {{ row.totalImages }} 张</small>
+      <small v-else>
+        已处理 {{ row.processedImages ?? '—' }} / {{ row.totalImages }} 张<span v-if="missedImages !== null"> · 漏检 {{ missedImages }} 张</span><span v-if="Number(row.failedImages) > 0"> · {{ row.failedImages }} 张失败</span>
       </small>
     </template>
   </div>
@@ -15,7 +16,7 @@
 <script setup>
 import { computed } from 'vue'
 import StatusBadge from '@/components/StatusBadge.vue'
-import { humanStep, modelStep, showImageProgress } from '@/utils/taskBoardStages'
+import { humanStep, missedImageCount, modelStep, showImageProgress } from '@/utils/taskBoardStages'
 
 const props = defineProps({
   row: { type: Object, required: true },
@@ -32,6 +33,8 @@ const name = computed(() => (props.verification ? props.row.verifierName : props
 const number = computed(() => (props.verification ? props.row.verifierEmployeeNumber : props.row.detectorEmployeeNumber)?.trim())
 const employee = computed(() => [name.value, number.value].filter(Boolean).join(' · '))
 const stageLabel = computed(() => employee.value ? `${status.value}（${employee.value}）` : status.value)
+const isAwaitingUpload = computed(() => ['BATCH', 'BATCH_DIRECT'].includes(props.row.taskType) && ['UPLOADED', 'UPLOADING', 'READY', 'PENDING'].includes(props.row.modelStatus))
+const missedImages = computed(() => missedImageCount(props.row))
 </script>
 
 <style scoped>

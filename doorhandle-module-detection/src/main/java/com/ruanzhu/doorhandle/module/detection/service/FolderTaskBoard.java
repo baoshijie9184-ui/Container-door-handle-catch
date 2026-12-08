@@ -99,6 +99,9 @@ public class FolderTaskBoard {
         t.model_version AS model,t.status AS modelStatus,t.flow_status AS flow,t.review_status AS reviewStatus,
         CASE WHEN t.flow_status='RECHECK_REQUIRED' THEN t.original_image_keys_json END AS recheckOriginalKeys,
         t.total_images AS totalImages,t.processed_images AS processedImages,t.failed_images AS failedImages,
+        CASE WHEN JSON_VALID(t.statistics_json)
+                  AND JSON_TYPE(JSON_EXTRACT(t.statistics_json,'$.noDetectionImages')) IN ('INTEGER','DOUBLE','DECIMAL')
+             THEN CAST(JSON_EXTRACT(t.statistics_json,'$.noDetectionImages') AS UNSIGNED) END AS noDetectionImages,
         t.assignee AS qualityAssignee,t.reviewer AS qualityOperator,t.reviewed_at AS reviewedAt,
         w.assigned_user_name AS detector,w.version AS assignmentVersion,
         w.assignee_user_id AS detectorNameId,

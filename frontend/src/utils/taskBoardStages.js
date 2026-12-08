@@ -42,3 +42,10 @@ export function showImageProgress(row) {
     || row.flow === 'REVIEWING'
   return !inInitialDetection && !inVerification
 }
+
+export function missedImageCount(row) {
+  if (!row || !QUALITY_READY_STATUSES.includes(row.modelStatus)) return null
+  if (row.noDetectionImages == null || row.noDetectionImages === '') return null
+  const value = Number(row.noDetectionImages)
+  return Number.isInteger(value) && value >= 0 ? value : null
+}

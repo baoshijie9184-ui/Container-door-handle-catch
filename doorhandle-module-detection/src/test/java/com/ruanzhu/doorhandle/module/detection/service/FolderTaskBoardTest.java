@@ -307,9 +307,12 @@ class FolderTaskBoardTest {
         assertEquals(true, items.get(0).get("usable"));
 
         var countSql = ArgumentCaptor.forClass(String.class);
+        var rowsSql = ArgumentCaptor.forClass(String.class);
         verify(db).queryForObject(countSql.capture(), any(SqlParameterSource.class), eq(Long.class));
+        verify(db).queryForList(rowsSql.capture(), any(SqlParameterSource.class));
         String sql = countSql.getValue();
         assertTrue(sql.contains("t.task_type='OSS_FOLDER' AND t.status IN ('READY','PENDING','UPLOADING') THEN 'DETECTING'"));
         assertTrue(sql.contains("t.upload_approval_status='APPROVED'"));
+        assertTrue(rowsSql.getValue().contains("AS noDetectionImages"));
     }
 }
