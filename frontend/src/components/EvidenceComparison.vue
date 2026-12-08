@@ -6,10 +6,15 @@
         <p v-if="pairs.length">支持按文件名检索，或在翻页区使用左右方向键逐张浏览。</p>
       </div>
       <el-select-v2 v-if="pairs.length" :model-value="current?.key" :options="options" filterable
-                    aria-label="选择对照图片" placeholder="查找图片文件名" @change="selection = $event" />
+                    popper-class="evidence-file-select-popper" :title="current?.label"
+                    aria-label="选择对照图片" placeholder="查找图片文件名" @change="selection = $event">
+        <template #default="{ item }">
+          <span class="evidence-option-label" :title="item.label">{{ item.label }}</span>
+        </template>
+      </el-select-v2>
     </header>
     <div v-if="current" class="comparison-toolbar">
-      <p class="comparison-selection">
+      <p class="comparison-selection" :title="current.label">
         <strong>{{ current.label }}</strong>
         <span v-if="!originalsOnly && unpairedCount">{{ unpairedCount }} 张仅有原图或标注图</span>
       </p>
@@ -45,7 +50,7 @@
         </figcaption>
         <button v-if="side.url && !side.failed" type="button" class="comparison-image-button" :aria-label="'放大'+side.label+'：'+(current.name || '名称未记录')" @click="openZoom(side)"><img :key="side.url" :src="side.url" :alt="side.label+' '+(current.name || '名称未记录')" loading="lazy" decoding="async" @load="markLoaded(side.key,$event.currentTarget.getAttribute('src'))" @error="markFailed(side.key, $event.currentTarget.getAttribute('src'))"/><span :role="side.loaded ? undefined : 'status'"><AppIcon :name="side.loaded ? 'Search' : 'Connection'" :size="14" />{{ side.loaded ? '放大核对' : '正在读取图片' }}</span></button>
         <div v-else class="comparison-image-empty" :data-state="side.file ? 'unavailable' : 'missing'"><AppIcon :name="side.file ? 'Warning' : 'Picture'" :size="25" /><strong><OssPreviewFailure v-if="side.failed" :src="side.url" :fallback="side.emptyTitle" /><template v-else>{{ side.emptyTitle }}</template></strong><p v-if="!side.failed || !side.url">{{ side.emptyDescription }}</p><el-button v-if="side.url" size="small" :aria-label="'重新读取'+side.label" @click="retryImage(side)"><AppIcon name="Refresh" :size="14" />重新读取图片</el-button></div>
-        <p class="comparison-filename">{{ side.file?.imageName || '名称未记录' }}</p>
+        <p class="comparison-filename" :title="side.file?.imageName || undefined">{{ side.file?.imageName || '名称未记录' }}</p>
       </figure>
     </div>
     <el-dialog v-model="zoomOpen" :title="zoomTitle" width="min(1100px, 96vw)" append-to-body class="evidence-zoom-dialog" @opened="zoomPager?.focus()">
@@ -179,9 +184,9 @@ defineExpose({ focusNavigation: () => pager.value?.focus() })
 .evidence-comparison h3 { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 650; color: var(--app-text, #0f172a); margin: 0; }
 .evidence-comparison h3 .el-icon { color: var(--app-primary, #2563eb); }
 .evidence-comparison header p { margin: 4px 0 0; color: var(--app-text-secondary, #475569); font-size: 12px; line-height: 1.65; }
-.evidence-comparison header :is(.el-select,.el-select-v2) { width: min(300px, 100%); }
+.evidence-comparison header :is(.el-select,.el-select-v2) { width: min(480px, 100%); }
 .comparison-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; margin-bottom: 14px; padding: 10px 14px; border-radius: 10px; background: #f8fafd; border: 1px solid var(--surface-line, #e4e9f0); }
-.comparison-selection { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0; color: var(--app-text, #0f172a); font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+.comparison-selection { flex: 1 1 260px; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0; color: var(--app-text, #0f172a); font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; word-break: break-all; }
 .comparison-selection > strong { font-weight: 600; }
 .comparison-selection > span { color: var(--app-text-secondary, #64748b); font-size: 12px; }
 .comparison-images { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
@@ -203,7 +208,7 @@ defineExpose({ focusNavigation: () => pager.value?.focus() })
 .comparison-image-empty p { max-width: 32ch; margin: 0; line-height: 1.75; }
 .comparison-image-empty > .el-icon { color: var(--app-primary, #2563eb); }
 .comparison-image-empty[data-state=unavailable] > .el-icon { color: var(--app-warning); }
-.comparison-filename { margin: 0; padding: 9px 14px; border-top: 1px solid var(--surface-line, #e4e9f0); background: #ffffff; color: var(--app-text-secondary, #475569); font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
+.comparison-filename { margin: 0; padding: 9px 14px; border-top: 1px solid var(--surface-line, #e4e9f0); background: #ffffff; color: var(--app-text-secondary, #475569); font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; word-break: break-all; }
 .comparison-note { display: flex; align-items: flex-start; gap: 7px; padding: 10px 12px; color: var(--app-warning); background: var(--app-warning-soft); border-radius: 8px; line-height: 1.8; font-size: 12px; }
 .comparison-empty { align-items:center; flex-wrap:wrap; }
 .comparison-empty :deep(a) { color:var(--app-primary-active); text-decoration:underline; }
@@ -234,6 +239,8 @@ defineExpose({ focusNavigation: () => pager.value?.focus() })
 </style>
 
 <style>
+.evidence-file-select-popper { min-width: min(480px, 92vw); }
+.evidence-file-select-popper .evidence-option-label { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .evidence-zoom-dialog.el-dialog { display:flex; flex-direction:column; margin-top:5vh; margin-bottom:5vh; max-height:90vh; max-height:90dvh; }
 .evidence-zoom-dialog :is(.el-dialog__header,.el-dialog__footer) { flex-shrink:0; }
 .evidence-zoom-dialog .el-dialog__title { display:block; padding-right:28px; font-size:16px; line-height:1.75; overflow-wrap:anywhere; }

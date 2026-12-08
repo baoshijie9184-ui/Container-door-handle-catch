@@ -118,7 +118,7 @@
           <div class="task-trace-files">
             <el-table :scrollbar-tabindex="0" role="region" aria-label="本次返回的原图与标注文件记录" :data="fileRows" size="small" max-height="320" empty-text="本次没有返回可展示文件记录">
               <el-table-column prop="type" label="类型" width="90" />
-              <el-table-column label="文件名" min-width="180"><template #default="{ row }">{{ row.imageName || '名称未记录' }}</template></el-table-column>
+              <el-table-column label="文件名" min-width="280"><template #default="{ row }">{{ row.imageName || '名称未记录' }}</template></el-table-column>
               <el-table-column label="存储对象标识" min-width="260"><template #default="{ row }"><code>{{ row.objectKey || '未记录' }}</code></template></el-table-column>
               <el-table-column label="原预览" width="100">
                 <template #default="{ row }">
