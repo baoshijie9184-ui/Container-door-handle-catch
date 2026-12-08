@@ -81,6 +81,44 @@ class ResourceAgentReadApiImplTest {
         verifyNoInteractions(employees);
     }
 
+    @Test void employeeDirectoryFiltersByRoleAndStatusWithOnlySafeSummaryColumns() throws Exception {
+        var collector = new Employee();
+        collector.setName("王采集");
+        collector.setEmployeeNumber("COL-001");
+        collector.setDepartment("采集一组");
+        collector.setEmployeeType("COLLECTION");
+        collector.setStatus("ACTIVE");
+        collector.setHireDate("2025-03-01");
+        collector.setContact("excluded-phone");
+        collector.setGender("excluded-gender");
+        collector.setRemark("excluded-remark");
+        when(employees.page(org.mockito.ArgumentMatchers.<Page<Employee>>any(), any())).thenAnswer(call -> {
+            Page<Employee> page = call.getArgument(0);
+            QueryWrapper<Employee> query = call.getArgument(1);
+            assertThat(query.getSqlSelect().split(",")).containsExactlyInAnyOrder(
+                    "name", "employee_number", "department", "employee_type", "status", "hire_date");
+            assertThat(query.getSqlSegment()).contains("employee_type =", "status =", "ORDER BY id ASC");
+            assertThat(query.getParamNameValuePairs().values()).contains("COLLECTION", "ACTIVE");
+            return page.setTotal(1).setRecords(List.of(collector));
+        });
+        for (var actor : List.of(boss, new AgentActor(2, "staff", AgentActor.Role.INSPECTOR))) {
+            var result = api.employees(actor, new com.ruanzhu.doorhandle.contracts.agent.ResourceAgentReadApi.EmployeeQuery("COLLECTION", "ACTIVE", 1, 50));
+            assertThat(result.total()).isEqualTo(1);
+            assertThat(result.records()).extracting("employeeNumber", "name", "employeeType", "status")
+                    .containsExactly(tuple("COL-001", "王采集", "COLLECTION", "ACTIVE"));
+            String encoded = new ObjectMapper().writeValueAsString(result);
+            assertThat(encoded).doesNotContain("excluded-phone", "excluded-gender", "excluded-remark");
+        }
+        assertThatThrownBy(() -> new com.ruanzhu.doorhandle.contracts.agent.ResourceAgentReadApi.EmployeeQuery("INVALID", "ACTIVE", 1, 50))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new com.ruanzhu.doorhandle.contracts.agent.ResourceAgentReadApi.EmployeeQuery("COLLECTION", "UNKNOWN", 1, 50))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new com.ruanzhu.doorhandle.contracts.agent.ResourceAgentReadApi.EmployeeQuery("COLLECTION", "ACTIVE", 0, 50))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new com.ruanzhu.doorhandle.contracts.agent.ResourceAgentReadApi.EmployeeQuery("COLLECTION", "ACTIVE", 1, 101))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
     @Test void detailRetainsExactPrimaryKeyAndOnlyReturnsOperationalSummary() throws Exception {
         var device=new Device();device.setId(Long.MAX_VALUE);device.setDeviceCode("CODE-DIFFERENT");
         device.setStatus("IDLE");device.setOnlineStatus("OFFLINE");device.setSerialNumber("private-serial");
@@ -114,6 +152,8 @@ class ResourceAgentReadApiImplTest {
         var staff = new AgentActor(2, "staff", AgentActor.Role.INSPECTOR);
         when(accounts.current(2, "staff")).thenThrow(new SecurityException("disabled"));
         assertThatThrownBy(() -> api.employeesByName(staff, "张三", 1)).isInstanceOf(SecurityException.class);
+        assertThatThrownBy(() -> api.employees(staff, new com.ruanzhu.doorhandle.contracts.agent.ResourceAgentReadApi.EmployeeQuery("COLLECTION", "ALL", 1, 50)))
+                .isInstanceOf(SecurityException.class);
         assertThatThrownBy(() -> api.employeeCounts(staff)).isInstanceOf(SecurityException.class);
         verifyNoInteractions(mapper, alerts, employees);
     }

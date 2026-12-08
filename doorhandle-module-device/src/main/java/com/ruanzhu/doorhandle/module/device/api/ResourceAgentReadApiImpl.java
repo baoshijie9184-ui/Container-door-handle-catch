@@ -50,12 +50,32 @@ public class ResourceAgentReadApiImpl implements ResourceAgentReadApi {
         }
         if (page < 1 || page > 10000) throw new IllegalArgumentException("页码超出范围");
         final int pageSize = 10;
-        var matches = employees.page(new Page<Employee>(page, pageSize), new QueryWrapper<Employee>()
-                .select("name", "employee_number", "department", "employee_type", "status", "hire_date")
+        var matches = employees.page(new Page<Employee>(page, pageSize), employeeSummaryColumns()
                 .eq("name", query).orderByAsc("id"));
-        var rows = matches.getRecords().stream().map(row -> new EmployeeSummary(row.getName(),
-                row.getEmployeeNumber(), row.getDepartment(), row.getEmployeeType(), row.getStatus(), row.getHireDate())).toList();
+        var rows = matches.getRecords().stream().map(this::employeeSummary).toList();
         return new EmployeeMatches(rows, matches.getTotal(), page, pageSize);
+    }
+
+    @Override
+    public EmployeeMatches employees(AgentActor actor, EmployeeQuery query) {
+        requireCurrentAccount(actor);
+        Objects.requireNonNull(query, "缺少查询参数");
+        var wrapper = employeeSummaryColumns();
+        if (!query.employeeType().equals("ALL")) wrapper.eq("employee_type", query.employeeType());
+        if (!query.status().equals("ALL")) wrapper.eq("status", query.status());
+        var matches = employees.page(new Page<Employee>(query.page(), query.size()), wrapper.orderByAsc("id"));
+        var rows = matches.getRecords().stream().map(this::employeeSummary).toList();
+        return new EmployeeMatches(rows, matches.getTotal(), query.page(), query.size());
+    }
+
+    private QueryWrapper<Employee> employeeSummaryColumns() {
+        return new QueryWrapper<Employee>()
+                .select("name", "employee_number", "department", "employee_type", "status", "hire_date");
+    }
+
+    private EmployeeSummary employeeSummary(Employee row) {
+        return new EmployeeSummary(row.getName(), row.getEmployeeNumber(), row.getDepartment(),
+                row.getEmployeeType(), row.getStatus(), row.getHireDate());
     }
 
     private static long count(Map<String, Object> stats, String key) {

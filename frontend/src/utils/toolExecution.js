@@ -43,7 +43,7 @@ export function executionSummary(routes, tools, phase, options) {
   if (routes.some(row => row.recovered)) return '备用模型已响应'
   return '查看模型与工具记录'
 }
-const labels={read_workspace_file:'读取文件',read_context_file:'读取上下文文件',list_workspace_files:'查看会话文件',create_artifact:'生成文件',get_task_detail:'读取任务',get_my_detection_tasks:'查询检测任务',search_detection_tasks:'检索任务',get_quality_records:'读取复检记录',get_department_work_metrics:'读取工作统计',get_my_work_metrics:'读取工作统计',update_task_list:'更新任务清单',submit_plan:'提交计划',ask_user_question:'请求用户补充',start_background_task:'启动专业任务',get_background_task:'读取专业任务',fetch:'读取网页'};
+const labels={read_workspace_file:'读取文件',read_context_file:'读取上下文文件',list_workspace_files:'查看会话文件',create_artifact:'生成文件',get_task_detail:'读取任务',get_my_detection_tasks:'查询检测任务',search_detection_tasks:'检索任务',get_quality_records:'读取复检记录',get_department_work_metrics:'读取工作统计',get_my_work_metrics:'读取工作统计',get_employee_counts:'查询人员统计',list_employees:'查询人员名单',find_employees_by_name:'按姓名查询人员',update_task_list:'更新任务清单',submit_plan:'提交计划',ask_user_question:'请求用户补充',start_background_task:'启动专业任务',get_background_task:'读取专业任务',fetch:'读取网页'};
 export const toolTitle=name=>labels[name]||(/^delegate_/.test(name)?'调用专业助手':/report/.test(name)?'处理报告':/knowledge|search/.test(name)?'检索资料':'调用工具');
 export const toolStatus=status=>({calling:'正在调用','awaiting-result':'等待返回',returned:'已返回',failed:'运行失败',cancelled:'已取消',unconfirmed:'未收到返回'})[status]||'状态待核对';
 export const toolTime=value=>typeof value==='number'&&Number.isFinite(value)&&value>=0?(value>=1000?(value/1000).toLocaleString('zh-CN',{maximumFractionDigits:2})+' 秒':Math.round(value)+' ms'):'';
@@ -182,7 +182,7 @@ const stepKinds=[
   [name=>name==='ask_user_question',{kind:'ask',label:'请求补充',icon:'ChatDotRound',done:'已请求补充信息'}],
   [name=>/^(start_background_task|get_background_task|delegate_)/.test(name),{kind:'delegate',label:'委派助手',icon:'Connection',done:'已委派专业助手'}],
   [name=>/report/.test(name),{kind:'report',label:'处理报告',icon:'DocumentChecked',done:'已处理报告'}],
-  [name=>/^(get_|search_)|knowledge|search/.test(name),{kind:'query',label:'查询',icon:'Search',done:'已查询业务数据'}]
+  [name=>/^(get_|search_|list_employees|find_employees_by_name)|knowledge|search/.test(name),{kind:'query',label:'查询',icon:'Search',done:'已查询业务数据'}]
 ]
 const fallbackKind={kind:'tool',label:'运行工具',icon:'Operation',done:'执行了工具'}
 export const toolKind=name=>stepKinds.find(([match])=>match(String(name||'')))?.[1]||fallbackKind

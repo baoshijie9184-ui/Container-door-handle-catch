@@ -184,7 +184,8 @@ public class BusinessToolkitFactory {
                 case "get_my_work_metrics", "get_department_work_metrics" -> "按任务创建时间统计最近 days 天的任务数、图片数和缺陷数量；缺陷数量不能当作缺陷图片数计算不良率";
                 case "get_my_quality_records", "get_quality_records" -> "分页查询已登记复检状态的记录，包含历史记录，不等同于待办队列";
                 case "find_employees_by_name" -> "按完整姓名查询人员登记资料，返回员工编号、部门、岗位、在岗状态及入职日期。两种账号都可查询。每页 10 条；total=0 表示未查到同名记录，多人同名时按员工编号分别列出。SUPERVISOR=主管、DETECTION=检测、COLLECTION=采集、MAINTENANCE=维修；ACTIVE=在岗、VACATION=休假、RESIGNED=离职。";
-                case "get_employee_counts" -> "读取人员管理页当前登记人数。total 为全部登记员工（含离职），active 为在岗，vacation 为休假，resigned 为离职。问有多少员工时回答登记总数并列出三种状态。此工具只返回总体人数。查某个人时用 find_employees_by_name。";
+                case "list_employees" -> "按岗位与在岗状态分页查询人员名单，返回员工编号、姓名、部门、岗位、在岗状态及入职日期（不含联系方式等隐私字段）。两种账号都可查询。employeeType 可选 ALL/SUPERVISOR/DETECTION/COLLECTION/MAINTENANCE（采集=COLLECTION、检测=DETECTION、维修=MAINTENANCE、主管=SUPERVISOR），status 可选 ALL/ACTIVE/VACATION/RESIGNED（在岗=ACTIVE、休假=VACATION、离职=RESIGNED），默认均为 ALL，每页默认 50 条（最大 100）。问“当前采集/检测/维修人员有哪些”时优先传对应 employeeType 查询。";
+                case "get_employee_counts" -> "读取人员管理页当前登记人数。total 为全部登记员工（含离职），active 为在岗，vacation 为休假，resigned 为离职。问有多少员工时回答登记总数并列出三种状态。此工具只返回总体人数。查某个人时用 find_employees_by_name，查某岗位人员名单用 list_employees。";
                 case "list_devices" -> "主管分页查询设备在线及 PLC、相机、采集状态";
                 case "list_device_alerts" -> "主管按状态、级别、设备主键查询数据库最新入库的采集告警摘要，默认 OPEN 未处理、级别 ALL。按主键降序游标分页；有更多时用 nextCursor 作为下一次 beforeId，保持其他筛选一致。只读，不确认或关闭告警；不返回自由文本说明、运行快照、文件路径或人员备注。结果是 queriedAt 时的记录，不代表设备当前仍故障或已修复，不能从一页记录推断总数。";
                 case "get_device_alert" -> "主管按告警数据库主键 alertId 查询当前状态摘要，编号 alertCode 不能代替主键。不确认或关闭告警，未处理/已确认/已解决仅表示告警记录状态，不是设备实时健康证明。";
@@ -204,6 +205,12 @@ public class BusinessToolkitFactory {
                 properties = Map.of("name", Map.of("type", "string", "minLength", 1, "maxLength", 50, "description", "人员完整姓名"),
                         "page", integerSchema(1, 10000, 1));
                 required = List.of("name");
+            } else if (name.equals("list_employees")) {
+                properties = Map.of(
+                        "employeeType", Map.of("type", "string", "enum", List.of("ALL", "SUPERVISOR", "DETECTION", "COLLECTION", "MAINTENANCE"), "default", "ALL", "description", "岗位筛选：ALL 全部、COLLECTION 采集、DETECTION 检测、MAINTENANCE 维修、SUPERVISOR 主管"),
+                        "status", Map.of("type", "string", "enum", List.of("ALL", "ACTIVE", "VACATION", "RESIGNED"), "default", "ALL", "description", "在岗状态筛选：ALL 全部、ACTIVE 在岗、VACATION 休假、RESIGNED 离职"),
+                        "page", integerSchema(1, 10000, 1),
+                        "size", integerSchema(1, 100, 50));
             } else if (name.equals("get_task_detail")) {
                 properties = Map.of("taskId", Map.of("type", "string", "pattern", "^[A-Za-z0-9_-]{1,128}$"));
                 required = List.of("taskId");
@@ -237,6 +244,11 @@ public class BusinessToolkitFactory {
                     case "get_task_detail" -> localizedTaskView(detection.task(actor, string(input, "taskId")));
                     case "get_my_work_metrics", "get_department_work_metrics" -> detection.metrics(actor, number(input, "days", 7));
                     case "get_employee_counts" -> resources.employeeCounts(actor);
+                    case "list_employees" -> localizedEmployeeMatches(resources.employees(actor, new ResourceAgentReadApi.EmployeeQuery(
+                            option(input, "employeeType", "ALL"),
+                            option(input, "status", "ALL"),
+                            page,
+                            number(input, "size", 50))));
                     case "find_employees_by_name" -> resources.employeesByName(actor, string(input, "name"), page);
                     case "list_devices" -> resources.devices(actor, page, size);
                     case "list_device_alerts" -> resources.alerts(actor, new ResourceAgentReadApi.AlertQuery(
@@ -366,6 +378,37 @@ public class BusinessToolkitFactory {
             case "FALSE_POSITIVE" -> "确认误报";
             case "RECHECK_REQUIRED" -> "需重新检测";
             default -> conclusion;
+        };
+    }
+    private static ResourceAgentReadApi.EmployeeMatches localizedEmployeeMatches(ResourceAgentReadApi.EmployeeMatches matches) {
+        if (matches == null) return null;
+        var rows = matches.records().stream().map(row -> new ResourceAgentReadApi.EmployeeSummary(
+                row.name(),
+                row.employeeNumber(),
+                row.department(),
+                localizeEmployeeType(row.employeeType()),
+                localizeEmployeeStatus(row.status()),
+                row.hireDate()
+        )).toList();
+        return new ResourceAgentReadApi.EmployeeMatches(rows, matches.total(), matches.page(), matches.pageSize());
+    }
+    private static String localizeEmployeeType(String employeeType) {
+        if (employeeType == null || employeeType.isBlank()) return employeeType;
+        return switch (employeeType.trim().toUpperCase(Locale.ROOT)) {
+            case "SUPERVISOR" -> "主管";
+            case "DETECTION" -> "检测";
+            case "COLLECTION" -> "采集";
+            case "MAINTENANCE" -> "维修";
+            default -> employeeType;
+        };
+    }
+    private static String localizeEmployeeStatus(String status) {
+        if (status == null || status.isBlank()) return status;
+        return switch (status.trim().toUpperCase(Locale.ROOT)) {
+            case "ACTIVE" -> "在岗";
+            case "VACATION" -> "休假";
+            case "RESIGNED" -> "离职";
+            default -> status;
         };
     }
     private static String string(Map<String, Object> input, String key) {

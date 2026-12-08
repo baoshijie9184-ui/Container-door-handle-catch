@@ -14,7 +14,19 @@ public interface ResourceAgentReadApi {
     record EmployeeMatches(List<EmployeeSummary> records, long total, int page, int pageSize) {
         public EmployeeMatches { records = List.copyOf(records); }
     }
+    record EmployeeQuery(String employeeType, String status, int page, int size) {
+        public EmployeeQuery {
+            employeeType = employeeType == null ? "ALL" : employeeType;
+            status = status == null ? "ALL" : status;
+            if (!Set.of("ALL", "SUPERVISOR", "DETECTION", "COLLECTION", "MAINTENANCE").contains(employeeType)
+                    || !Set.of("ALL", "ACTIVE", "VACATION", "RESIGNED").contains(status)
+                    || page < 1 || page > 10000 || size < 1 || size > 100) {
+                throw new IllegalArgumentException("人员筛选参数不合法");
+            }
+        }
+    }
     EmployeeMatches employeesByName(AgentActor actor, String name, int page);
+    EmployeeMatches employees(AgentActor actor, EmployeeQuery query);
 
     record DeviceView(String deviceId, String deviceCode, String status, String onlineStatus,
                       String plcStatus, String cameraStatus, String captureStatus) {}

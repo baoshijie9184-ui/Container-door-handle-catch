@@ -131,3 +131,10 @@ test('retains redacted argsSummary and resultSummary across durable events and p
   const steps=processSteps([],rows)
   assert.equal(steps[0].desc,'note.md')
 })
+test('maps employee directory listing tools to query labels',async()=>{
+  const {toolTitle,toolKind}=await import(modulePath)
+  assert.equal(toolTitle('list_employees'),'查询人员名单')
+  assert.equal(toolKind('list_employees').kind,'query')
+  assert.equal(toolTitle('find_employees_by_name'),'按姓名查询人员')
+  assert.equal(toolKind('find_employees_by_name').kind,'query')
+})

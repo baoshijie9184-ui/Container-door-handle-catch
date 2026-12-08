@@ -49,6 +49,35 @@ class BusinessToolkitFactoryTest {
         }
         verifyNoMoreInteractions(resources);
     }
+    @Test void employeeDirectoryListingSupportsRoleAndStatusFiltersAndLocalizesChineseLabels() {
+        for (var actor : List.of(supervisor, employee)) {
+            var owners = RoleAgentCatalog.specialists(actor).stream()
+                    .filter(def -> def.tools().contains("list_employees")).toList();
+            assertThat(owners).hasSize(1);
+            var tool = factory.create(actor, owners.get(0)).getTool("list_employees");
+            assertThat(tool.isReadOnly()).isTrue();
+            assertThat(tool.getParameters()).containsEntry("additionalProperties", false);
+            var query = new ResourceAgentReadApi.EmployeeQuery("COLLECTION", "ACTIVE", 1, 50);
+            when(resources.employees(actor, query)).thenReturn(new ResourceAgentReadApi.EmployeeMatches(
+                    List.of(new ResourceAgentReadApi.EmployeeSummary("王采集", "COL-001", "采集一组", "COLLECTION", "ACTIVE", "2025-03-01")),
+                    1, 1, 50));
+            var result = tool.callAsync(ToolCallParam.builder()
+                    .input(Map.of("employeeType", "COLLECTION", "status", "ACTIVE")).build()).block();
+            assertThat(result.getOutput().toString())
+                    .contains("list_employees", "王采集", "COL-001", "采集", "在岗")
+                    .doesNotContain("\"COLLECTION\"", "\"ACTIVE\"");
+            for (var invalid : List.<Map<String, Object>>of(
+                    Map.of("employeeType", "HACKER"),
+                    Map.of("status", "UNKNOWN"),
+                    Map.of("size", 101),
+                    Map.of("employeeType", "COLLECTION", "userId", 2))) {
+                var err = tool.callAsync(ToolCallParam.builder().input(invalid).build()).block();
+                assertThat(err.getState()).isEqualTo(io.agentscope.core.message.ToolResultState.ERROR);
+            }
+            verify(resources, times(1)).employees(actor, query);
+        }
+        verifyNoMoreInteractions(resources);
+    }
     @Test void allEightToolkitsHaveExactWhitelistsAndAreReadOnly() {
         for (var actor : List.of(employee, supervisor)) {
             for (var definition : RoleAgentCatalog.specialists(actor)) {
