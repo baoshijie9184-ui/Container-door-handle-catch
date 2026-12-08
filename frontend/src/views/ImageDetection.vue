@@ -322,13 +322,36 @@
       </template>
     </el-dialog>
 
-    <el-dialog v-model="traceDialogVisible" class="task-trace-dialog" :title="browsingImages ? '浏览任务图片' : '任务详情'" @opened="imageBrowser?.focusNavigation()" width="min(1100px, 96vw)" append-to-body>
+    <el-dialog v-model="traceDialogVisible" class="task-trace-dialog" :title="browsingImages ? (route.meta.uploadScope ? '上传记录详情' : '任务图片详情') : '任务详情'" @opened="imageBrowser?.focusNavigation()" width="min(1100px, 96vw)" append-to-body>
       <template v-if="browsingImages">
         <CollectionEmptyState v-if="!traceDetail" :loading="traceLoading" :error="traceError" empty-title="尚未读取图片清单" @retry="refreshTrace" />
         <template v-else-if="traceDialogVisible">
-          <p class="browser-task-id"><template v-if="route.meta.uploadScope && traceDetail.uploadNumber">上传记录 <strong>{{ traceDetail.uploadNumber }}</strong> · 关联任务 </template><template v-else>任务 </template><TaskNumber :task-id="traceDetail.taskId" :number="traceDetail.taskNumber" /></p>
-          <el-alert v-if="traceError" :title="traceError" type="warning" :closable="false" />
-          <EvidenceComparison ref="imageBrowser" :maintenance="traceDetail.modelMaintenance" :defects="traceDetail.defectEvidence" :task-id="traceDetail.taskId" :originals="traceDetail.originalImages || []"
+          <section class="upload-detail-summary" aria-label="上传记录概览">
+            <div class="upload-detail-head">
+              <div class="upload-detail-title">
+                <span class="upload-detail-icon"><AppIcon name="FolderOpened" :size="20" /></span>
+                <div>
+                  <h3>{{ traceDetail.imageFolderName || traceDetail.uploadNumber || traceDetail.taskNumber || '上传记录' }}</h3>
+                  <p class="upload-detail-sub">
+                    <template v-if="route.meta.uploadScope && traceDetail.uploadNumber">上传编号 <strong>{{ traceDetail.uploadNumber }}</strong><template v-if="traceDetail.taskNumber && traceDetail.taskNumber !== traceDetail.uploadNumber"> · 关联任务 <TaskNumber :task-id="traceDetail.taskId" :number="traceDetail.taskNumber" /></template></template>
+                    <template v-else>任务编号 <TaskNumber :task-id="traceDetail.taskId" :number="traceDetail.taskNumber" /></template>
+                  </p>
+                </div>
+              </div>
+              <div class="upload-detail-badges">
+                <StatusBadge v-if="traceDetail.flowStatus" domain="flow" :code="traceDetail.flowStatus" />
+                <StatusBadge v-if="traceDetail.status" domain="detection" :code="traceDetail.status" />
+              </div>
+            </div>
+            <dl class="upload-detail-meta">
+              <div><dt>图片数量</dt><dd>{{ traceDetail.totalImages != null ? Number(traceDetail.totalImages).toLocaleString('zh-CN') + ' 张' : '未记录' }}</dd></div>
+              <div><dt>采集日期</dt><dd>{{ traceDetail.captureDate || '未记录' }}</dd></div>
+              <div><dt>采集城市</dt><dd>{{ traceDetail.region || '待核对' }}</dd></div>
+              <div><dt>采集人 / 设备</dt><dd>{{ [traceDetail.collector, traceDetail.deviceName].filter(Boolean).join(' · ') || '未记录' }}</dd></div>
+            </dl>
+          </section>
+          <el-alert v-if="traceError" :title="traceError" type="warning" :closable="false" class="task-trace-alert" />
+          <EvidenceComparison ref="imageBrowser" :originals-only="browsingImages && !(traceDetail.previewImages?.length)" :maintenance="traceDetail.modelMaintenance" :defects="traceDetail.defectEvidence" :task-id="traceDetail.taskId" :originals="traceDetail.originalImages || []"
                               :annotations="traceDetail.previewImages || []" :initial-annotation-url="initialAnnotationUrl">
             <template v-if="traceDetail.uploadNumber" #empty-action>
               <FolderMetadataLink v-if="route.meta.uploadScope" :task-id="traceDetail.taskId" :number="traceDetail.uploadNumber" />
@@ -338,7 +361,7 @@
         </template>
       </template>
       <TaskTracePanel v-else ref="tracePanel" :detail="traceDetail" :loading="traceLoading" :error="traceError" :cached="!!(traceDetail?.taskId && Array.isArray(taskStore.taskList) && taskStore.taskList.some(cached=>cached.taskId===traceDetail.taskId))" :cache-busy="historyCacheBusy" @refresh="refreshTrace" @remove-cache="clearHistoryTaskCache" />
-      <template #footer><div class="task-trace-footer"><span role="status">{{ traceLoading ? traceDetail ? '正在重新读取，保留上次资料' : '正在读取任务资料' : traceError ? traceDetail ? '读取未成功，仍为上次资料' : '任务详情尚未读取成功' : traceDetail ? '本次已读任务资料' : '尚未读取' }}</span><div><el-button v-if="traceDetail && !browsingImages" text @click="tracePanel?.showOverview()">回到概览</el-button><el-button :loading="traceLoading" :disabled="!traceRequestedId || reportDownloading" @click="refreshTrace"><AppIcon name="Refresh" :size="15" />重新读取</el-button><el-button @click="traceDialogVisible = false">关闭</el-button><el-button v-if="traceDetail?.taskId && !browsingImages" type="primary" :loading="reportDownloading" :disabled="traceLoading" @click="downloadTaskQualityReport(traceDetail.taskId)"><AppIcon name="Download" :size="15" />导出任务摘要</el-button></div></div></template>
+      <template #footer><div class="task-trace-footer"><span role="status">{{ traceLoading ? traceDetail ? '正在刷新资料，当前保留上次记录…' : '正在读取详情资料…' : traceError ? traceDetail ? '刷新未完成，当前显示上次记录' : '详情尚未读取成功' : traceDetail ? '已加载最新详情资料' : '尚未读取' }}</span><div><el-button v-if="traceDetail && !browsingImages" text @click="tracePanel?.showOverview()">回到概览</el-button><el-button :loading="traceLoading" :disabled="!traceRequestedId || reportDownloading" @click="refreshTrace"><AppIcon name="Refresh" :size="15" />刷新</el-button><el-button @click="traceDialogVisible = false">关闭</el-button><el-button v-if="traceDetail?.taskId && !browsingImages" type="primary" :loading="reportDownloading" :disabled="traceLoading" @click="downloadTaskQualityReport(traceDetail.taskId)"><AppIcon name="Download" :size="15" />导出任务摘要</el-button></div></div></template>
     </el-dialog>
   </div>
 </template>

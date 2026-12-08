@@ -1,12 +1,18 @@
 <template>
   <section class="evidence-comparison" :class="{ 'compact-comparison': compactCompare }" :aria-labelledby="headingId">
     <header>
-      <div><h3 :id="headingId"><AppIcon name="Picture" :size="19" />图片对照</h3><p v-if="pairs.length">按文件名查找，或在翻页区使用左右方向键逐张查看。</p></div>
+      <div>
+        <h3 :id="headingId"><AppIcon name="Picture" :size="18" />{{ originalsOnly ? '原图浏览' : '图片对照' }}</h3>
+        <p v-if="pairs.length">支持按文件名检索，或在翻页区使用左右方向键逐张浏览。</p>
+      </div>
       <el-select-v2 v-if="pairs.length" :model-value="current?.key" :options="options" filterable
                     aria-label="选择对照图片" placeholder="查找图片文件名" @change="selection = $event" />
     </header>
     <div v-if="current" class="comparison-toolbar">
-      <p class="comparison-selection">{{ current.label }}<span v-if="unpairedCount">{{ unpairedCount }} 张仅有原图或标注图</span></p>
+      <p class="comparison-selection">
+        <strong>{{ current.label }}</strong>
+        <span v-if="!originalsOnly && unpairedCount">{{ unpairedCount }} 张仅有原图或标注图</span>
+      </p>
       <ImageListNavigation ref="pager" :index="currentIndex" :total="pairs.length" @select="selectIndex" />
     </div>
     <ImageAnnotationReview v-if="annotationKey" ref="annotationReviewRef" :key="taskId+'|'+annotationKey" :task-id="taskId" :source-key="annotationKey"
@@ -30,7 +36,7 @@
     <div v-if="!pairs.length" class="comparison-note comparison-empty">
       <AppIcon name="Files" :size="16" /><span>本次读取未返回可预览的原图或标注图。</span><slot name="empty-action" />
     </div>
-    <div v-else class="comparison-images" :class="{ 'has-trial': !!currentTrial }">
+    <div v-else class="comparison-images" :class="{ 'has-trial': !!currentTrial, 'single-side': activeSides.length === 1 }">
       <figure v-for="side in sideViews" :key="side.key" :class="{ 'trial-figure': side.key === 'trial' }">
         <figcaption>
           <strong>{{ side.label }}</strong>
@@ -61,7 +67,7 @@ import AppIcon from './AppIcon.vue'
 import {imageMaintenance} from '../utils/modelMaintenance'
 import ImageListNavigation from './ImageListNavigation.vue'
 import { evidenceComparisonPairs, evidencePreviewUrl } from '../utils/evidencePresentation'
-const props = defineProps({ compactCompare:Boolean, editAnnotations:Boolean, maintenance:Object, defects:Array, taskId: String, initialAnnotationUrl: { type: String, default: '' }, originals: { type: Array, default: () => [] }, annotations: { type: Array, default: () => [] } })
+const props = defineProps({ compactCompare: Boolean, originalsOnly: Boolean, editAnnotations: Boolean, maintenance: Object, defects: Array, taskId: String, initialAnnotationUrl: { type: String, default: '' }, originals: { type: Array, default: () => [] }, annotations: { type: Array, default: () => [] } })
 const emit = defineEmits(['corrections-updated'])
 const headingId = 'evidence-comparison-' + getCurrentInstance().uid
 const selection = ref(''), failed = ref(new Set()), loaded = ref(new Set()), zoomOpen = ref(false), zoomError = ref(false)
@@ -77,7 +83,10 @@ const current = computed(() => pairs.value[currentIndex.value])
 const annotationKey=computed(()=>props.taskId && !current.value?.ambiguous && current.value?.annotation && evidencePreviewUrl(current.value.original) && current.value.original?.objectKey)
 const trialSourceKey = computed(() => (props.editAnnotations && props.taskId && !current.value?.ambiguous && current.value?.original?.objectKey) || '')
 const currentTrial = computed(() => (trialSourceKey.value ? trialResults.value[trialSourceKey.value] || null : null))
-const activeSides = computed(() => currentTrial.value ? [...sides, { key: 'trial', label: formatTrialCaption(currentTrial.value) }] : sides)
+const activeSides = computed(() => {
+  const base = props.originalsOnly ? [sides[0]] : sides
+  return currentTrial.value ? [...base, { key: 'trial', label: formatTrialCaption(currentTrial.value) }] : base
+})
 const reviewed=ref(null), showModel=ref(false)
 watch([annotationKey,()=>props.taskId],()=>{reviewed.value=null;showModel.value=false;annotationEditable.value=false},{flush:'sync'})
 watch(()=>props.taskId,()=>{trialResults.value={}},{flush:'sync'})
@@ -165,31 +174,36 @@ defineExpose({ focusNavigation: () => pager.value?.focus() })
 
 <style scoped>
 .image-maintenance{display:flex;flex-wrap:wrap;gap:6px 14px;list-style:none;margin:8px 0 12px;padding:0;color:var(--app-text-secondary);font-size:13px}.image-maintenance strong{color:var(--app-text)}
-.evidence-comparison { min-width: 0; padding: 0 0 20px; margin-bottom: 20px; border: 0; border-bottom: 1px solid var(--app-border); border-radius: 0; background: white; }
-.evidence-comparison > header { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 14px; }
-.evidence-comparison h3 { display: flex; align-items: center; gap: 8px; font-size: 16px; color: var(--app-text); margin: 0; }
-.evidence-comparison h3 .el-icon { color: var(--app-primary); }
-.evidence-comparison header p { margin: 7px 0 0; color: var(--app-text-secondary); font-size: 12px; line-height: 1.8; }
-.evidence-comparison header :is(.el-select,.el-select-v2) { width: min(320px, 100%); }
-.comparison-toolbar { display:flex; align-items:center; justify-content:space-between; gap:8px 16px; flex-wrap:wrap; margin-bottom:14px; }
-.comparison-selection { display:grid; gap:5px; margin:0; color:var(--app-text); font-size:12px; line-height:1.8; overflow-wrap:anywhere; }
-.comparison-selection > span { color:var(--app-text-secondary); }
+.evidence-comparison { min-width: 0; padding: 18px 20px; margin-bottom: 18px; border: 1px solid var(--surface-line, #e4e9f0); border-radius: 12px; background: #ffffff; }
+.evidence-comparison > header { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px 16px; margin-bottom: 14px; }
+.evidence-comparison h3 { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 650; color: var(--app-text, #0f172a); margin: 0; }
+.evidence-comparison h3 .el-icon { color: var(--app-primary, #2563eb); }
+.evidence-comparison header p { margin: 4px 0 0; color: var(--app-text-secondary, #475569); font-size: 12px; line-height: 1.65; }
+.evidence-comparison header :is(.el-select,.el-select-v2) { width: min(300px, 100%); }
+.comparison-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; margin-bottom: 14px; padding: 10px 14px; border-radius: 10px; background: #f8fafd; border: 1px solid var(--surface-line, #e4e9f0); }
+.comparison-selection { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0; color: var(--app-text, #0f172a); font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+.comparison-selection > strong { font-weight: 600; }
+.comparison-selection > span { color: var(--app-text-secondary, #64748b); font-size: 12px; }
 .comparison-images { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.comparison-images.single-side { grid-template-columns: minmax(0, 1fr); }
 .comparison-images.has-trial { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.comparison-images figure { min-width: 0; margin: 0; overflow: hidden; border: 1px solid var(--app-border); border-radius: 9px; }
+.comparison-images figure { min-width: 0; margin: 0; overflow: hidden; border: 1px solid var(--surface-line, #e4e9f0); border-radius: 11px; background: #ffffff; transition: border-color 150ms ease, box-shadow 150ms ease; }
+.comparison-images figure:hover { border-color: #cbd5e1; box-shadow: 0 4px 14px -8px rgba(15, 23, 42, 0.14); }
 .comparison-images figure.trial-figure { border-color: #bfd4f6; }
 .comparison-images figure.trial-figure figcaption { background: #eff5ff; border-bottom-color: #d6e4fb; color: var(--app-primary-deep, #143967); }
-.comparison-images figcaption { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 10px 12px; background: #f8fafc; border-bottom: 1px solid var(--app-border); font-size: 12px; }
-.comparison-images figcaption a { display: inline-flex; align-items: center; gap: 4px; color: var(--app-primary); font-size: 12px; text-underline-offset:3px; }
-.comparison-image-button { display: block; position: relative; width: 100%; height: 260px; padding: 0; border: 0; background: #f4f6fa; cursor: zoom-in; overflow: hidden; }
+.comparison-images figcaption { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 10px 14px; background: #f8fafd; border-bottom: 1px solid var(--surface-line, #e4e9f0); font-size: 12.5px; color: var(--app-text, #0f172a); }
+.comparison-images figcaption a { display: inline-flex; align-items: center; gap: 4px; color: var(--app-primary, #2563eb); font-size: 12px; font-weight: 500; text-decoration: none; text-underline-offset: 3px; }
+.comparison-images figcaption a:hover { text-decoration: underline; }
+.comparison-image-button { display: block; position: relative; width: 100%; height: 290px; padding: 0; border: 0; background: #f1f5f9; cursor: zoom-in; overflow: hidden; }
+.comparison-images.single-side .comparison-image-button { height: 360px; }
 .comparison-image-button img { display: block; width: 100%; height: 100%; object-fit: contain; }
-.comparison-image-button > span { position: absolute; display: inline-flex; align-items: center; gap: 5px; bottom: 10px; right: 10px; padding: 5px 9px; border: 1px solid var(--app-border); border-radius: 6px; background: #ffffffef; color: var(--app-text-secondary); font-size: 11px; }
-.comparison-image-button:hover > span { color: var(--app-primary); background: white; }
-.comparison-image-empty { display: flex; min-height: 260px; flex-direction: column; align-items: center; justify-content: center; gap: 9px; padding: 20px; background: #f8fafc; color: var(--app-text-muted); font-size: 12px; text-align: center; }
-.comparison-image-empty p { max-width: 32ch; margin: 0; line-height: 1.8; }
-.comparison-image-empty > .el-icon { color:var(--app-primary); }
-.comparison-image-empty[data-state=unavailable] > .el-icon { color:var(--app-warning); }
-.comparison-filename { margin: 0; padding: 9px 12px; border-top: 1px solid var(--app-border); color: var(--app-text-secondary); font-size: 12px; line-height: 1.8; overflow-wrap: anywhere; }
+.comparison-image-button > span { position: absolute; display: inline-flex; align-items: center; gap: 5px; bottom: 10px; right: 10px; padding: 5px 10px; border: 1px solid rgba(203, 213, 225, 0.9); border-radius: 999px; background: rgba(255, 255, 255, 0.94); color: var(--app-text-secondary, #334155); font-size: 11.5px; font-weight: 550; box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08); }
+.comparison-image-button:hover > span { color: var(--app-primary, #2563eb); border-color: #93c5fd; background: #ffffff; }
+.comparison-image-empty { display: flex; min-height: 290px; flex-direction: column; align-items: center; justify-content: center; gap: 9px; padding: 20px; background: #f8fafc; color: var(--app-text-muted, #64748b); font-size: 12px; text-align: center; }
+.comparison-image-empty p { max-width: 32ch; margin: 0; line-height: 1.75; }
+.comparison-image-empty > .el-icon { color: var(--app-primary, #2563eb); }
+.comparison-image-empty[data-state=unavailable] > .el-icon { color: var(--app-warning); }
+.comparison-filename { margin: 0; padding: 9px 14px; border-top: 1px solid var(--surface-line, #e4e9f0); background: #ffffff; color: var(--app-text-secondary, #475569); font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
 .comparison-note { display: flex; align-items: flex-start; gap: 7px; padding: 10px 12px; color: var(--app-warning); background: var(--app-warning-soft); border-radius: 8px; line-height: 1.8; font-size: 12px; }
 .comparison-empty { align-items:center; flex-wrap:wrap; }
 .comparison-empty :deep(a) { color:var(--app-primary-active); text-decoration:underline; }

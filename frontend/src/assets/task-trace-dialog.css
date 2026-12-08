@@ -1,12 +1,231 @@
-/* Task trace is teleported to body; keep its scrolling and actions independent of page layout. */
-.task-trace-dialog.el-dialog { display: flex; flex-direction: column; max-height: 90vh; max-height: 90dvh; margin-block: 5vh; }
-.task-trace-dialog .el-dialog__header, .task-trace-dialog .el-dialog__footer { flex-shrink: 0; }
-.task-trace-dialog .el-dialog__title { display: block; padding-right: 28px; overflow-wrap: anywhere; font-size: 16px; line-height: 1.8; }
-.task-trace-dialog .el-dialog__body { min-height: 0; max-height: 65vh; max-height: 65dvh; padding-top: 0; overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
-.task-trace-dialog .browser-task-id { margin-top: 16px; }
-.task-trace-dialog .task-trace-footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 18px; width: 100%; }
-.task-trace-dialog .task-trace-footer > span { min-width: 0; color: var(--app-text-secondary, #475569); font-size: 12px; line-height: 1.8; overflow-wrap: anywhere; }
-.task-trace-dialog .task-trace-footer > div { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-left: auto; }
-.task-trace-dialog .task-trace-footer .el-button + .el-button { margin-left: 0; }
-.task-trace-dialog .task-trace-footer button:focus-visible { outline: 2px solid var(--app-primary, #2563eb); outline-offset: 3px; }
-@media (max-width: 580px) { .task-trace-dialog .task-trace-footer > span { flex-basis: 100%; text-align: left; } .task-trace-dialog .task-trace-footer > div { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); width:100%; min-width:0; margin-left:0; } .task-trace-dialog .task-trace-footer button { min-width:0; min-height:36px; padding-inline:10px; } }
+/* Task trace & upload detail dialog: independent scrollable layout with crisp enterprise chrome. */
+.task-trace-dialog.el-dialog {
+  display: flex;
+  flex-direction: column;
+  max-height: 90vh;
+  max-height: 90dvh;
+  margin-block: 5vh;
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 20px 48px -12px rgba(15, 23, 42, 0.18), 0 4px 16px -4px rgba(15, 23, 42, 0.08);
+}
+
+.task-trace-dialog .el-dialog__header {
+  flex-shrink: 0;
+  margin-right: 0;
+  padding: 18px 24px 15px;
+  border-bottom: 1px solid var(--surface-line, #e4e9f0);
+  background: #ffffff;
+}
+
+.task-trace-dialog .el-dialog__title {
+  display: block;
+  padding-right: 32px;
+  overflow-wrap: anywhere;
+  font-size: 16.5px;
+  font-weight: 650;
+  line-height: 1.5;
+  color: var(--app-text, #0f172a);
+  letter-spacing: -0.01em;
+}
+
+.task-trace-dialog .el-dialog__headerbtn {
+  top: 16px;
+  right: 18px;
+}
+
+.task-trace-dialog .el-dialog__body {
+  min-height: 0;
+  max-height: 70vh;
+  max-height: 70dvh;
+  padding: 0 24px 24px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
+  background: #ffffff;
+}
+
+.task-trace-dialog .el-dialog__body::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.task-trace-dialog .el-dialog__body::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 999px;
+}
+
+.task-trace-dialog .el-dialog__footer {
+  flex-shrink: 0;
+  padding: 14px 24px;
+  border-top: 1px solid var(--surface-line, #e4e9f0);
+  background: #f8fafd;
+}
+
+.task-trace-dialog .upload-detail-summary {
+  margin: 18px 0 18px;
+  padding: 16px 20px;
+  border: 1px solid var(--surface-line, #e4e9f0);
+  border-radius: 12px;
+  background: #f8fafd;
+}
+
+.task-trace-dialog .upload-detail-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+}
+
+.task-trace-dialog .upload-detail-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.task-trace-dialog .upload-detail-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 40px;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  border: 1px solid #dbeafe;
+  background: #eff6ff;
+  color: var(--app-primary, #2563eb);
+}
+
+.task-trace-dialog .upload-detail-title h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 1.45;
+  color: var(--app-text, #0f172a);
+  overflow-wrap: anywhere;
+}
+
+.task-trace-dialog .upload-detail-sub {
+  margin: 3px 0 0;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--app-text-secondary, #475569);
+}
+
+.task-trace-dialog .upload-detail-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.task-trace-dialog .upload-detail-meta {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px 20px;
+  margin: 14px 0 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--surface-line, #e4e9f0);
+}
+
+.task-trace-dialog .upload-detail-meta > div {
+  min-width: 0;
+}
+
+.task-trace-dialog .upload-detail-meta dt {
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--app-text-muted, #64748b);
+}
+
+.task-trace-dialog .upload-detail-meta dd {
+  margin: 3px 0 0;
+  font-size: 13.5px;
+  font-weight: 550;
+  line-height: 1.55;
+  color: var(--app-text, #0f172a);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.task-trace-dialog .browser-task-id {
+  margin-top: 16px;
+}
+
+.task-trace-dialog .task-trace-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  width: 100%;
+}
+
+.task-trace-dialog .task-trace-footer > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--app-text-secondary, #475569);
+  font-size: 12.5px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.task-trace-dialog .task-trace-footer > div {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.task-trace-dialog .task-trace-footer .el-button + .el-button {
+  margin-left: 0;
+}
+
+.task-trace-dialog .task-trace-footer button:focus-visible {
+  outline: 2px solid var(--app-primary, #2563eb);
+  outline-offset: 3px;
+}
+
+@media (max-width: 760px) {
+  .task-trace-dialog .upload-detail-meta {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 580px) {
+  .task-trace-dialog .el-dialog__header {
+    padding: 14px 16px 12px;
+  }
+  .task-trace-dialog .el-dialog__body {
+    padding: 0 16px 18px;
+  }
+  .task-trace-dialog .el-dialog__footer {
+    padding: 12px 16px;
+  }
+  .task-trace-dialog .upload-detail-summary {
+    padding: 14px;
+  }
+  .task-trace-dialog .task-trace-footer > span {
+    flex-basis: 100%;
+    text-align: left;
+  }
+  .task-trace-dialog .task-trace-footer > div {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+    min-width: 0;
+    margin-left: 0;
+  }
+  .task-trace-dialog .task-trace-footer button {
+    min-width: 0;
+    min-height: 36px;
+    padding-inline: 10px;
+  }
+}
