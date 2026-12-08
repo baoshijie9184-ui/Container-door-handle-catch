@@ -74,7 +74,7 @@
     <section v-if="activeSection === 'all' || activeSection === 'budgets'" aria-labelledby="llm-models-title" :aria-busy="modelsLoading">
       <div class="llm-section-heading">
         <div><h2 id="llm-models-title">{{ supervisor ? '已登记模型' : '模型与个人额度' }}</h2></div>
-        <el-switch v-model="showUnconfigured" active-text="显示未配置模型" />
+        <el-switch v-model="showUnconfigured" active-text="显示未配置模型" @change="showUnconfiguredTouched = true" />
       </div>
       <p v-if="!supervisor" class="operation-muted llm-quota-note">调用受企业额度、个人限额和有效期约束。</p>
       <p v-if="modelsLoading && models.length" class="operation-muted" role="status">正在刷新，下方为上次读取的额度</p>
@@ -85,7 +85,8 @@
             <span class="cc-provider-badge lg" :style="modelBadgeStyle(model.modelId)" aria-hidden="true">{{ providerMeta(model.modelId).code }}</span>
             <div><h3>{{ model.model || model.modelId }}</h3><p>{{ model.provider || providerMeta(model.modelId).label }} · {{ model.modelId }}</p></div>
           </div>
-          <el-tag v-if="!supervisor" :type="quotaStatus(model).tone">{{ quotaStatus(model).label }}</el-tag>
+          <el-tag v-if="supervisor" :type="model.configured === true ? 'success' : 'info'" size="small">{{ model.configured === true ? '已启用' : '未配置密钥' }}</el-tag>
+          <el-tag v-else :type="quotaStatus(model).tone">{{ quotaStatus(model).label }}</el-tag>
           <el-alert v-if="enterpriseQuotaBlock(model)" class="llm-enterprise-block" :title="enterpriseQuotaBlock(model)" type="warning" :closable="false" />
           <template v-if="!supervisor">
           <LlmQuotaBar v-if="model.hasPersonalQuota === true" label="个人额度进度" :limit="model.totalTokens" :spent="model.spentTokens" :reserved="model.reservedTokens" :available="model.availableTokens" unit="Tokens" />
@@ -193,7 +194,8 @@ import '../assets/cc-switch-hub.css'
 const user = useUserStore()
 const supervisor = computed(() => ['SUPERVISOR', 'ADMIN'].includes(user.role))
 const base = '/api/agent/model-quotas', headers = { 'X-Budget-Action': 'update' }
-const models = ref([]), modelsLoading = ref(false), modelsError = ref(''), showUnconfigured = ref(false)
+const models = ref([]), modelsLoading = ref(false), modelsError = ref(''), showUnconfigured = ref(supervisor.value), showUnconfiguredTouched = ref(false)
+watch(supervisor, value => { if (!showUnconfiguredTouched.value) showUnconfigured.value = value })
 const activeSection = ref('all'), providerFilter = ref('all')
 const ccProviders = CC_PROVIDER_ORDER.map(key => CC_PROVIDERS[key])
 function modelBadgeStyle(id) {
@@ -210,6 +212,7 @@ const dialogVisible = ref(false), dialogMode = ref('apply'), selectedApplication
 const draft = reactive({ modelId: '', requestedTokens: undefined, reason: '', decision: 'APPROVE' })
 const scope = useAccountOperationScope(() => {
   models.value = []; modelsLoading.value = false; modelsError.value = ''
+  showUnconfiguredTouched.value = false; showUnconfigured.value = supervisor.value
   Object.assign(lists, { mine: emptyList(), team: emptyList() })
   busy.value = false; notice.value = ''; dialogVisible.value = false; selectedApplication.value = null
   command.value = null; formError.value = ''; Object.assign(draft, { modelId: '', requestedTokens: undefined, reason: '', decision: 'APPROVE' })

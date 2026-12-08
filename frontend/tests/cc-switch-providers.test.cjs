@@ -77,6 +77,7 @@ test('CC Switch API-Key scope excludes direct/local-routing proxy modes and keep
   assert.doesNotMatch(configSrc, /localStorage|sessionStorage/)
   assert.ok(quotaSrc.includes('cc-usage-header'))
   assert.ok(quotaSrc.includes(':provider="providerFilter"'))
+  assert.ok(quotaSrc.includes('showUnconfigured = ref(supervisor.value)'), 'supervisor 已登记模型 should show registered unconfigured providers such as DeepSeek by default')
   assert.doesNotMatch(quotaSrc, /ProviderBudgetPanel|provider-budgets/)
   assert.ok(overviewSrc.includes('onSelectModel'))
 
