@@ -28,6 +28,7 @@ public class ModelConfigurationService implements ModelConfigurationApi {
     public static final Set<String> UPSTREAM_FORMATS = Set.of(
             "OPENAI_CHAT_COMPLETIONS", "OPENAI_RESPONSES", "GEMINI_NATIVE", "DASHSCOPE_COMPATIBLE");
     public static final Set<String> AUTH_FIELDS = Set.of("BEARER", "X_GOOG_API_KEY", "X_API_KEY");
+    public static final Set<String> RETRY_POLICIES = Set.of("DEFAULT", "TRANSIENT_RETRY", "NONE");
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     @JsonIgnoreProperties(ignoreUnknown = true)
@@ -40,7 +41,13 @@ public class ModelConfigurationService implements ModelConfigurationApi {
             String upstreamFormat,
             String authField,
             Boolean fullUrl,
-            String presetId) {}
+            String presetId,
+            String retryPolicy) {
+        public ProviderProfile(String key, String name, String notes, String websiteUrl, String endpointUrl,
+                               String upstreamFormat, String authField, Boolean fullUrl, String presetId) {
+            this(key, name, notes, websiteUrl, endpointUrl, upstreamFormat, authField, fullUrl, presetId, null);
+        }
+    }
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     @JsonIgnoreProperties(ignoreUnknown = true)
@@ -168,6 +175,7 @@ public class ModelConfigurationService implements ModelConfigurationApi {
                 }
                 if(profile.upstreamFormat()!=null&&!profile.upstreamFormat().isBlank()&&!UPSTREAM_FORMATS.contains(profile.upstreamFormat().trim().toUpperCase(Locale.ROOT)))throw fail(400,"不支持的上游协议格式");
                 if(profile.authField()!=null&&!profile.authField().isBlank()&&!AUTH_FIELDS.contains(profile.authField().trim().toUpperCase(Locale.ROOT)))throw fail(400,"不支持的认证字段方式");
+                if(profile.retryPolicy()!=null&&!profile.retryPolicy().isBlank()&&!RETRY_POLICIES.contains(profile.retryPolicy().trim().toUpperCase(Locale.ROOT)))throw fail(400,"不支持的重试策略");
                 if(profile.presetId()!=null&&profile.presetId().length()>64)throw fail(400,"供应商预设标识无效");
                 providerKeys.add(profile.key());
             }
@@ -254,6 +262,7 @@ public class ModelConfigurationService implements ModelConfigurationApi {
         if (profile.authField() != null && !profile.authField().isBlank()) conn.setAuthField(profile.authField().trim().toUpperCase(Locale.ROOT));
         conn.setFullUrl(profile.fullUrl());
         conn.setPresetId(profile.presetId() == null || profile.presetId().isBlank() ? null : profile.presetId().trim());
+        conn.setRetryPolicy(profile.retryPolicy() == null || profile.retryPolicy().isBlank() ? null : profile.retryPolicy().trim().toUpperCase(Locale.ROOT));
     }
     private void insert(long revision,long base,String status,Document doc,AgentModelProperties properties,Long creator,String request,String digest){String sealed=cipher.seal("model-config",revision,write(Map.of("properties",properties,"document",doc)));var memoryConnection=connection(properties,provider(doc.memoryModel(),knownProviders(doc)));String memoryEnvelope=cipher.seal("mem0-llm",revision,write(Map.of("provider",provider(doc.memoryModel(),knownProviders(doc)),"model",name(doc.memoryModel(),knownProviders(doc)),"api_key",memoryConnection.getApiKey(),"base_url",memoryConnection.getBaseUrl())));jdbc.update("INSERT INTO llm_configuration(revision,base_revision,status,document_json,sealed_snapshot,memory_envelope,creator_user_id,request_id,request_sha256,created_at) VALUES(?,?,?,?,?,?,?,?,?,UTC_TIMESTAMP(6))",revision,base,status,write(doc),sealed,memoryEnvelope,creator,request,digest);}
     private Map<String,Object> row(long revision){var rows=jdbc.queryForList("SELECT * FROM llm_configuration WHERE revision=?",revision);if(rows.isEmpty())throw fail(404,"模型配置不存在");return rows.get(0);}

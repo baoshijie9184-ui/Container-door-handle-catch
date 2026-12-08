@@ -294,7 +294,7 @@ class ModelConfigurationServiceTest {
                 new ModelThinkingPolicy("CUSTOM", null, "enable_thinking", "false")));
         var providers = List.of(new ModelConfigurationService.ProviderProfile(
                 "kimi", "Kimi", "公司专用账号", "https://platform.kimi.com",
-                "https://api.moonshot.cn/v1", "OPENAI_CHAT_COMPLETIONS", "BEARER", false, "kimi"));
+                "https://api.moonshot.cn/v1", "OPENAI_CHAT_COMPLETIONS", "BEARER", false, "kimi", "TRANSIENT_RETRY"));
         var nextDoc = new ModelConfigurationService.Document(
                 options, "kimi:kimi-k2", base.fallbackModels(), base.fallbackEnabled(),
                 base.timeoutMs(), base.firstTokenTimeoutMs(), base.maxOutputTokens(), base.memoryModel(), providers);
@@ -308,8 +308,20 @@ class ModelConfigurationServiceTest {
         assertThat(live.properties().getCustomProviders()).containsKey("kimi");
         assertThat(live.properties().getCustomProviders().get("kimi").getApiKey()).isEqualTo("fixture-kimi-secret");
         assertThat(live.properties().getCustomProviders().get("kimi").getBaseUrl()).isEqualTo("https://api.moonshot.cn/v1");
+        assertThat(live.properties().getCustomProviders().get("kimi").getRetryPolicy()).isEqualTo("TRANSIENT_RETRY");
         assertThat(live.properties().getModelThinking().get("kimi:kimi-k2")).isEqualTo(
                 new ModelThinkingPolicy("CUSTOM", null, "enable_thinking", "false"));
+
+        // Invalid retry policy is rejected cleanly
+        var badRetryProviders = List.of(new ModelConfigurationService.ProviderProfile(
+                "kimi", "Kimi", null, null,
+                "https://api.moonshot.cn/v1", "OPENAI_CHAT_COMPLETIONS", "BEARER", false, "kimi", "INFINITE_LOOP"));
+        var badRetryDoc = new ModelConfigurationService.Document(
+                options, "kimi:kimi-k2", base.fallbackModels(), base.fallbackEnabled(),
+                base.timeoutMs(), base.firstTokenTimeoutMs(), base.maxOutputTokens(), base.memoryModel(), badRetryProviders);
+        assertThatThrownBy(() -> service.draft(boss, new ModelConfigurationService.Draft(
+                service.active().version(), "bad-retry-policy", badRetryDoc, Map.of())))
+                .hasMessageContaining("重试策略");
 
         // Invalid custom thinking param root (e.g. overwriting api_key) is rejected
         var badOptions = new ArrayList<>(base.models());

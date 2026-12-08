@@ -21,8 +21,9 @@ import org.slf4j.LoggerFactory;
 /** 多级备用只重发尚未输出内容的模型请求，不重跑 Agent 或工具。 */
 final class ManagedAgentModel implements Model {
     private static final Logger log = LoggerFactory.getLogger(ManagedAgentModel.class);
-    record Candidate(String id, String provider, Model model, ModelCircuit circuit) {
-        Candidate(String id, Model model, ModelCircuit circuit) { this(id, "unknown", model, circuit); }
+    record Candidate(String id, String provider, Model model, ModelCircuit circuit, int transientRetries) {
+        Candidate(String id, Model model, ModelCircuit circuit) { this(id, "unknown", model, circuit, 0); }
+        Candidate(String id, String provider, Model model, ModelCircuit circuit) { this(id, provider, model, circuit, 0); }
     }
     private final List<Candidate> candidates;
     private final GenerateOptions policy;
@@ -78,6 +79,11 @@ final class ManagedAgentModel implements Model {
                 });
     }
     private Flux<ChatResponse> attempt(int index, List<Msg> messages, List<ToolSchema> tools, GenerateOptions options,
+                                      ModelAttemptTrace trace,ModelUsageTrace usageTrace,ModelBudgetContext identity,String requestId) {
+        return attempt(index, 0, messages, tools, options, trace, usageTrace, identity, requestId);
+    }
+
+    private Flux<ChatResponse> attempt(int index, int retryCount, List<Msg> messages, List<ToolSchema> tools, GenerateOptions options,
                                       ModelAttemptTrace trace,ModelUsageTrace usageTrace,ModelBudgetContext identity,String requestId) {
         if (index >= candidates.size()) return Flux.error(new IllegalStateException("暂无可用模型"));
         return Flux.defer(() -> {
@@ -162,6 +168,20 @@ final class ManagedAgentModel implements Model {
                         Integer status = ModelFailureClassifier.status(error);
                         if (status != null && status >= 100 && status <= 599) failed.put("httpStatus", status);
                         trace.event("MODEL_ATTEMPT_ERROR", failed);
+                        if (!emitted.get() && reason == ModelFailureClassifier.Failure.TRANSIENT
+                                && !(error instanceof ModelBudgetService.Exhausted)
+                                && retryCount < candidate.transientRetries()) {
+                            long backoffMs = Math.min(2000L, 350L * (1L << retryCount));
+                            log.warn("供应商临时错误重试：model={}, retry={}, backoffMs={}, status={}",
+                                    candidate.id(), retryCount + 1, backoffMs, status);
+                            var retryFields = fields(candidate, index);
+                            retryFields.put("retryAttempt", retryCount + 1);
+                            retryFields.put("backoffMs", backoffMs);
+                            retryFields.put("failureReason", ModelFailureClassifier.reason(error));
+                            trace.event("MODEL_ATTEMPT_RETRY", retryFields);
+                            return Mono.delay(Duration.ofMillis(backoffMs))
+                                    .thenMany(attempt(index, retryCount + 1, messages, tools, options, trace, usageTrace, identity, requestId));
+                        }
                         // A local account limit does not measure provider availability for other employees.
                         if (circuitEnabled && !(error instanceof ModelBudgetService.Exhausted) && reason != ModelFailureClassifier.Failure.OTHER)
                             candidate.circuit().failure(permit, reason);

@@ -13,6 +13,12 @@ export const AUTH_FIELD_OPTIONS = [
   { value: 'X_API_KEY', label: 'x-api-key（自定义网关常用）' }
 ]
 
+export const RETRY_POLICY_OPTIONS = [
+  { value: 'DEFAULT', label: '默认（仅临时错误）' },
+  { value: 'TRANSIENT_RETRY', label: '增强重试（同节点最多 2 次）' },
+  { value: 'NONE', label: '禁用重试（快速失败）' }
+]
+
 export const THINKING_MODE_OPTIONS = [
   { value: 'AUTO', label: '默认（按模型策略）' },
   { value: 'OFF', label: '关闭思考' },

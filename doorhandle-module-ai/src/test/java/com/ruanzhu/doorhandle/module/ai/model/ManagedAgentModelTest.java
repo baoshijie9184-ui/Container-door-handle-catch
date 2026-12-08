@@ -220,4 +220,31 @@ class ManagedAgentModelTest {
         route.stream(List.of(), List.of(), null).blockLast();
         assertThat(shared.health().state()).isEqualTo("CLOSED"); verifyNoInteractions(fallback);
     }
+
+    @Test void transientRetryPolicyRetriesSameCandidateBeforeFallingBackAndNeverRetriesAuthErrors() {
+        var primary = model(); var fallback = model();
+        var recovered = answer("recovered-on-retry");
+        when(primary.stream(anyList(), anyList(), any()))
+                .thenReturn(Flux.error(new HttpTransportException("temp-503", 503, "busy")))
+                .thenReturn(Flux.just(recovered));
+        var candidates = List.of(
+                new ManagedAgentModel.Candidate("primary", "gemini", primary, circuit(), 2),
+                new ManagedAgentModel.Candidate("backup", "deepseek", fallback, circuit(), 0));
+        var route = new ManagedAgentModel(candidates, null, new AgentModelProperties(), true);
+        assertThat(route.stream(List.of(), List.of(), null).collectList().block(Duration.ofSeconds(5)))
+                .containsExactly(recovered);
+        verify(primary, times(2)).stream(anyList(), anyList(), any());
+        verifyNoInteractions(fallback);
+
+        // Auth failure (401) must NOT retry same candidate; falls back immediately
+        clearInvocations(primary, fallback);
+        when(primary.stream(anyList(), anyList(), any()))
+                .thenReturn(Flux.error(new HttpTransportException("bad-key", 401, "unauthorized")));
+        var backupReply = answer("fallback-after-401");
+        when(fallback.stream(anyList(), anyList(), any())).thenReturn(Flux.just(backupReply));
+        assertThat(route.stream(List.of(), List.of(), null).collectList().block(Duration.ofSeconds(5)))
+                .containsExactly(backupReply);
+        verify(primary, times(1)).stream(anyList(), anyList(), any());
+        verify(fallback, times(1)).stream(anyList(), anyList(), any());
+    }
 }

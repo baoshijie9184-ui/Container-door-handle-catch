@@ -102,9 +102,12 @@ test('CC Switch custom provider presets, per-model thinking config, validation a
   const presUrl = pathToFileURL(path.resolve(__dirname, '..', 'src', 'utils', 'modelConfigPresentation.js')).href
 
   const { summarizeProviders, filterModelsByProviderAndQuery, providerKeyFromModelId } = await import(helperUrl)
-  const { CC_PROVIDER_PRESETS, normalizeThinkingPolicy, formatThinkingBadge, customThinkingPlaceholder } = await import(presetsUrl)
+  const { CC_PROVIDER_PRESETS, RETRY_POLICY_OPTIONS, normalizeThinkingPolicy, formatThinkingBadge, customThinkingPlaceholder } = await import(presetsUrl)
   const { readModelConfiguration } = await import(responseUrl)
   const { modelConfigChanges } = await import(presUrl)
+
+  assert.deepEqual(RETRY_POLICY_OPTIONS.map(o => o.value), ['DEFAULT', 'TRANSIENT_RETRY', 'NONE'])
+  assert.equal(RETRY_POLICY_OPTIONS[0].label, '默认（仅临时错误）')
 
   for (const id of ['deepseek', 'dashscope', 'kimi', 'mimo', 'minimax', 'zhipu', 'gemini']) {
     assert.ok(CC_PROVIDER_PRESETS.some(p => p.presetId === id), `missing preset ${id}`)
@@ -175,23 +178,48 @@ test('CC Switch custom provider presets, per-model thinking config, validation a
   assert.ok(diffFields.includes('models'))
 
   const dialogSrc = readFrontendFile('src', 'components', 'chat', 'ProviderEditorDialog.vue')
+  const panelSrc = readFrontendFile('src', 'components', 'chat', 'ProviderInlinePanel.vue')
+  const pickerSrc = readFrontendFile('src', 'components', 'chat', 'ModelPickerDialog.vue')
   const configSrc = readFrontendFile('src', 'views', 'AgentModelConfig.vue')
   const presetsSrc = readFrontendFile('src', 'utils', 'providerPresets.js')
   const helperSrc = readFrontendFile('src', 'utils', 'ccSwitchProviders.js')
   assert.doesNotMatch(dialogSrc, /localStorage|sessionStorage/)
+  assert.doesNotMatch(panelSrc, /localStorage|sessionStorage/)
+  assert.doesNotMatch(pickerSrc, /localStorage|sessionStorage/)
   assert.ok(dialogSrc.includes('/api/agent/model-config/provider-test'))
   assert.ok(dialogSrc.includes('/api/agent/model-config/provider-models'))
   assert.ok(dialogSrc.includes('思考程度'))
+  assert.ok(panelSrc.includes('使用已保存的 API key。'))
+  assert.ok(panelSrc.includes('自定义设置'))
+  assert.ok(panelSrc.includes('重试策略'))
+  assert.ok(panelSrc.includes('获取可用模型'))
+  assert.ok(panelSrc.includes('configRevision'), 'ProviderInlinePanel should track configRevision instead of re-hydrating on array identity')
+  assert.ok(dialogSrc.includes('重试策略'))
+  assert.ok(pickerSrc.includes('选择模型'))
+  assert.ok(pickerSrc.includes('取消全选'))
+  assert.ok(pickerSrc.includes('maxSelect'))
+  assert.ok(configSrc.includes('ProviderInlinePanel'))
+  assert.ok(configSrc.includes(':config-revision="activeRevision"'))
   assert.ok(configSrc.includes('ProviderEditorDialog'))
-  assert.ok(configSrc.includes('保存配置'))
-  assert.ok(configSrc.includes('保存密钥'))
   const overviewSrc = readProjectFile('frontend-agent', 'src', 'AgentModelOverview.jsx')
   assert.ok(!overviewSrc.includes('版本 {version'), 'AgentModelOverview must not display version pill')
-  for (const [label, src] of [['AgentModelConfig.vue', configSrc], ['ProviderEditorDialog.vue', dialogSrc], ['providerPresets.js', presetsSrc], ['ccSwitchProviders.js', helperSrc]]) {
+  for (const [label, src] of [
+    ['AgentModelConfig.vue', configSrc],
+    ['ProviderInlinePanel.vue', panelSrc],
+    ['ModelPickerDialog.vue', pickerSrc],
+    ['ProviderEditorDialog.vue', dialogSrc],
+    ['providerPresets.js', presetsSrc],
+    ['ccSwitchProviders.js', helperSrc]
+  ]) {
     assert.ok(!src.includes('灵算'), `${label} must not include 灵算`)
     assert.doesNotMatch(src, /openrouter/i, `${label} must not include OpenRouter`)
   }
-  for (const [label, src] of [['AgentModelConfig.vue', configSrc], ['ProviderEditorDialog.vue', dialogSrc]]) {
+  for (const [label, src] of [
+    ['AgentModelConfig.vue', configSrc],
+    ['ProviderInlinePanel.vue', panelSrc],
+    ['ModelPickerDialog.vue', pickerSrc],
+    ['ProviderEditorDialog.vue', dialogSrc]
+  ]) {
     const tplMatch = src.match(/<template>[\s\S]*<\/template>/)
     const tpl = (tplMatch ? tplMatch[0] : src).replace(/<!--[\s\S]*?-->/g, '')
     for (const forbidden of ['版本', '草稿', '校验', '发布']) {

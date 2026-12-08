@@ -14,7 +14,8 @@ export function modelConfigValue(field, value) {
       key: typeof row?.key === 'string' ? row.key : '',
       name: typeof row?.name === 'string' ? row.name : '',
       endpointUrl: typeof row?.endpointUrl === 'string' ? row.endpointUrl : '',
-      upstreamFormat: typeof row?.upstreamFormat === 'string' ? row.upstreamFormat : ''
+      upstreamFormat: typeof row?.upstreamFormat === 'string' ? row.upstreamFormat : '',
+      retryPolicy: typeof row?.retryPolicy === 'string' ? row.retryPolicy : ''
     }))
   }
   if (field === 'models') return Array.isArray(value) ? value.map(row => ({

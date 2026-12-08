@@ -162,10 +162,11 @@ public class AgentModelService implements AutoCloseable {
             var entry = entries().stream().filter(info -> info.id().equals(modelId)).findFirst()
                     .orElseThrow(() -> new IllegalArgumentException("未登记的模型 ID"));
             candidates.add(new ManagedAgentModel.Candidate(modelId, entry.provider(), models.computeIfAbsent(modelId, key->guarded(key,create(key))),
-                    health.computeIfAbsent(modelId, this::circuit)));
+                    health.computeIfAbsent(modelId, this::circuit), transientRetries(entry.provider())));
         }
+        var primaryConfig = connection(candidates.get(0).provider());
         return new ManagedAgentModel(candidates, GenerateOptions.builder()
-                .maxTokens(connections.getMaxOutputTokens()).executionConfig(execution()).build(), connections,
+                .maxTokens(connections.getMaxOutputTokens()).executionConfig(execution(primaryConfig)).build(), connections,
                 connections.isFallbackEnabled() || circuitRedis != null,providerSlots).budget(budget);
     }
     private ModelCircuit circuit(String id){return circuitRedis==null?new ModelCircuit(connections.getFailureThreshold(),connections.getCircuitCooldown(),connections.getQuotaCooldown()):new RedisModelCircuit(circuitRedis,circuitRevision,id,connections.getFailureThreshold(),connections.getCircuitCooldown(),connections.getQuotaCooldown(),connections.getTimeout());}
@@ -189,10 +190,22 @@ public class AgentModelService implements AutoCloseable {
                 .filter(id -> !freeOnly || GeminiFreeTier.shared(id)).distinct().toList();
     }
 
+    private int transientRetries(String provider) {
+        var config = connection(provider);
+        return config != null && "TRANSIENT_RETRY".equalsIgnoreCase(config.getRetryPolicy()) ? 2 : 0;
+    }
+
     private ExecutionConfig execution() {
+        return execution(null);
+    }
+
+    private ExecutionConfig execution(AgentModelProperties.Connection config) {
         // Every paid attempt must have its own durable quota admission; hidden SDK retries cannot share one receipt.
+        boolean disableRetry = config != null && "NONE".equalsIgnoreCase(config.getRetryPolicy());
+        int attempts = disableRetry || budget != null || connections.isFallbackEnabled()
+                ? 1 : connections.getMaxRetries() + 1;
         return ExecutionConfig.builder().timeout(connections.getTimeout())
-                .maxAttempts(budget!=null||connections.isFallbackEnabled() ? 1 : connections.getMaxRetries() + 1).build();
+                .maxAttempts(attempts).build();
     }
 
     private ProxyConfig proxy() {
@@ -231,7 +244,7 @@ public class AgentModelService implements AutoCloseable {
             throw new IllegalArgumentException("模型基础地址格式不正确");
         }
         String baseUrl = effectiveBaseUrl(entry.provider(), base);
-        var execution = execution();
+        var execution = execution(config);
         ModelThinkingPolicy thinking = thinkingPolicy(id);
         String format = resolveUpstreamFormat(entry.provider(), config, base);
         if ("OPENAI_RESPONSES".equals(format)) {

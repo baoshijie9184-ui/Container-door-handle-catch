@@ -109,6 +109,7 @@ public class AgentModelProperties {
         private String authField;
         private Boolean fullUrl;
         private String presetId;
+        private String retryPolicy;
         public Connection() {}
         public Connection(String baseUrl, String model) { this.baseUrl = baseUrl; this.model = model; }
         public String getApiKey() { return apiKey; }
@@ -133,5 +134,7 @@ public class AgentModelProperties {
         public void setFullUrl(Boolean value) { fullUrl = value; }
         public String getPresetId() { return presetId; }
         public void setPresetId(String value) { presetId = value; }
+        public String getRetryPolicy() { return retryPolicy; }
+        public void setRetryPolicy(String value) { retryPolicy = value; }
     }
 }

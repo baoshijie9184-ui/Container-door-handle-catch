@@ -1,7 +1,7 @@
 <template>
   <section class="model-config-page cc-surface" aria-labelledby="model-config-title">
     <el-alert v-if="error && available" :title="error" type="error" :closable="false" role="alert" class="cc-top-alert" />
-    <el-alert v-if="modelChanged" title="模型配置已被其他会话更新，当前未保存的修改已保留" type="warning" :closable="false" class="cc-top-alert">
+    <el-alert v-if="modelChanged" title="模型配置已被其他会话更新" type="warning" :closable="false" class="cc-top-alert">
       <el-button text @click="refreshModelLatest">刷新最新配置</el-button>
     </el-alert>
     <div v-if="notice" role="status" class="cc-banner success cc-top-alert">
@@ -16,7 +16,7 @@
       :class="{ 'is-resizing-rail': isResizingRail }"
       :style="hubShellStyle"
     >
-      <!-- Left Rail: API-Key Providers + Config Sections -->
+      <!-- Left Rail: Draggable Providers + Strategy -->
       <aside class="cc-hub-sidebar" aria-label="供应商与配置导航">
         <div class="cc-hub-brand">
           <div class="cc-hub-brand-title">
@@ -27,18 +27,19 @@
         </div>
 
         <div class="cc-hub-section-head">
-          <div class="cc-hub-section-label">API Key（接口密钥）供应商</div>
+          <div class="cc-hub-section-label">供应商</div>
           <button
             type="button"
             class="cc-rail-add-btn"
             :disabled="busy"
-            title="添加新供应商（内置预设或自定义）"
+            title="添加新供应商"
             @click="openAddProviderDialog"
           >
             <AppIcon name="Plus" :size="13" />
             <span>添加</span>
           </button>
         </div>
+
         <nav class="cc-hub-nav" aria-label="供应商列表">
           <button
             type="button"
@@ -63,7 +64,7 @@
               'drop-before': dropTargetKey === item.key && dropPosition === 'before',
               'drop-after': dropTargetKey === item.key && dropPosition === 'after'
             }"
-            title="点击切换供应商，拖拽或 Alt+↑/↓ 调整顺序"
+            title="点击配置供应商，拖拽或 Alt+↑/↓ 调整顺序"
             @click="selectProviderTab(item.key)"
             @dragstart="onProviderDragStart($event, item.key)"
             @dragover="onProviderDragOver($event, item.key)"
@@ -83,7 +84,7 @@
               <i
                 class="cc-status-dot"
                 :class="item.openCircuits ? 'warn' : item.configured ? 'ok' : ''"
-                :title="item.openCircuits ? '存在熔断等待中的模型' : item.configured ? 'API Key 已配置' : 'API Key 未配置'"
+                :title="item.openCircuits ? '存在熔断等待中的模型' : item.configured ? '已保存 API key' : '未配置 API key'"
               />
               {{ item.enabled }}
             </span>
@@ -91,18 +92,8 @@
         </nav>
 
         <div class="cc-hub-divider" aria-hidden="true" />
-        <div class="cc-hub-section-label">连接与策略</div>
-        <nav class="cc-hub-nav" aria-label="配置分区">
-          <button
-            type="button"
-            class="cc-hub-nav-item"
-            :class="{ active: activeView === 'credentials' }"
-            @click="activeView = 'credentials'"
-          >
-            <AppIcon name="Key" :size="16" />
-            <span>API Key（接口密钥）</span>
-            <span class="cc-hub-nav-meta">{{ configuredCredentialCount }}/{{ allProviderItems.length }}</span>
-          </button>
+        <div class="cc-hub-section-label">策略</div>
+        <nav class="cc-hub-nav" aria-label="策略分区">
           <button
             type="button"
             class="cc-hub-nav-item"
@@ -110,7 +101,7 @@
             @click="activeView = 'fallback'"
           >
             <AppIcon name="Connection" :size="16" />
-            <span>备用与超时</span>
+            <span>默认与备用策略</span>
             <span class="cc-hub-nav-meta">{{ editor.fallbackEnabled ? (editor.fallbackModels?.length || 0) : '关' }}</span>
           </button>
         </nav>
@@ -158,9 +149,9 @@
               <AppIcon v-else :name="sectionMeta.icon" :size="18" />
               <span>{{ sectionMeta.title }}</span>
             </h2>
-            <span class="cc-hub-pill" :class="{ accent: hasUnsavedChanges }">
-              <i class="cc-status-dot" :class="hasUnsavedChanges ? 'orange' : 'ok'" />
-              {{ hasUnsavedChanges ? '有未保存修改' : `默认模型 · ${shortModelName(editor.defaultModel)}` }}
+            <span class="cc-hub-pill">
+              <i class="cc-status-dot ok" />
+              默认模型 · {{ shortModelName(editor.defaultModel) }}
             </span>
             <span v-if="active?.memoryState" class="cc-hub-pill">
               记忆配置
@@ -171,374 +162,60 @@
           <div class="cc-hub-topbar-actions">
             <button type="button" class="cc-btn" :disabled="busy" @click="refresh">
               <AppIcon name="Refresh" :size="15" />
-              <span>刷新状态</span>
+              <span>刷新</span>
             </button>
-
-            <button
-              v-if="hasUnsavedChanges"
-              type="button"
-              class="cc-btn"
-              :disabled="busy"
-              @click="resetEditor"
-            >
-              <span>撤销修改</span>
-            </button>
-            <button
-              v-if="hasUnsavedChanges"
-              type="button"
-              class="cc-btn cc-btn-primary"
-              :disabled="busy"
-              @click="saveInlineChanges"
-            >
-              <AppIcon name="DocumentChecked" :size="15" />
-              <span>{{ busy ? '保存中…' : '保存配置' }}</span>
+            <button type="button" class="dsh-btn-ink-sm" :disabled="busy" @click="openAddProviderDialog">
+              <AppIcon name="Plus" :size="14" />
+              <span>添加供应商</span>
             </button>
           </div>
         </header>
 
         <div class="cc-hub-body">
-          <!-- Unsaved Inline Changes Banner -->
-          <div v-if="hasUnsavedChanges" class="cc-banner warn" role="status">
-            <span>有尚未保存的修改，点击「保存配置」立即对对话生效。</span>
-            <div class="cc-banner-actions">
-              <button type="button" class="cc-btn" :disabled="busy" @click="resetEditor">撤销修改</button>
-              <button type="button" class="cc-btn cc-btn-primary" :disabled="busy" @click="saveInlineChanges">
-                {{ busy ? '保存中…' : '保存配置' }}
-              </button>
-            </div>
-          </div>
-
-          <!-- VIEW 1: Provider Models & Inline Provider API-Key -->
+          <!-- VIEW 1: Providers Inline Cards (All or Single Provider) -->
           <template v-if="isProviderView">
-            <!-- Single Provider Profile & API-Key Card -->
-            <section v-if="currentProviderKey !== 'all'" class="cc-settings-group" aria-label="供应商配置与 API Key">
-              <h3 class="cc-settings-group-title">
-                <span>{{ currentProviderMeta.label }} · 连接与凭证</span>
-                <span class="cc-tag" :class="hasProviderCredential(currentProviderKey) ? 'teal' : ''">
-                  {{ hasProviderCredential(currentProviderKey) ? '已配置' : '未配置' }}
-                </span>
-                <span v-if="currentProviderProfile?.upstreamFormat" class="cc-tag">
-                  {{ currentProviderProfile.upstreamFormat }}
-                </span>
-                <div class="cc-title-actions">
-                  <button
-                    type="button"
-                    class="cc-btn cc-btn-primary"
-                    :disabled="busy"
-                    @click="openEditProviderDialog(currentProviderKey)"
-                  >
-                    <AppIcon name="Setting" :size="14" />
-                    <span>配置供应商与模型</span>
-                  </button>
-                  <button
-                    v-if="!isBuiltInProvider(currentProviderKey)"
-                    type="button"
-                    class="cc-btn cc-btn-danger-ghost"
-                    :disabled="busy"
-                    @click="removeCustomProvider(currentProviderKey)"
-                  >
-                    <AppIcon name="Delete" :size="14" />
-                    <span>移除供应商</span>
-                  </button>
-                </div>
-              </h3>
-              <div class="cc-settings-card">
-                <div v-if="currentProviderProfile?.endpointUrl || currentProviderProfile?.notes" class="cc-settings-row">
-                  <div class="cc-settings-row-copy">
-                    <strong>{{ currentProviderProfile.endpointUrl || '使用默认上游地址' }}</strong>
-                    <small>{{ currentProviderProfile.notes || '点击「配置供应商与模型」可修改请求地址、测速、拉取模型与思考参数。' }}</small>
-                  </div>
-                  <a
-                    v-if="currentProviderProfile.websiteUrl"
-                    :href="currentProviderProfile.websiteUrl"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="cc-btn"
-                  >官网 ↗</a>
-                </div>
-                <div class="cc-settings-row">
-                  <div class="cc-settings-row-copy">
-                    <strong>API Key（接口密钥）</strong>
-                    <small>每个供应商独立对应一个密钥；输入新值后点「保存密钥」立即生效，服务器加密保存且不回传明文。</small>
-                  </div>
-                  <div class="cc-settings-row-control cc-key-controls">
-                    <el-input
-                      v-model="keys[currentProviderKey]"
-                      type="password"
-                      show-password
-                      autocomplete="new-password"
-                      :disabled="busy"
-                      :aria-label="`${currentProviderMeta.label} 新 API Key（接口密钥）`"
-                      :placeholder="hasProviderCredential(currentProviderKey) ? '已配置，输入新值可替换' : '请输入 API Key'"
-                      class="cc-key-input"
-                      @keydown.enter.prevent="saveSingleProviderKey(currentProviderKey)"
-                    />
-                    <button
-                      type="button"
-                      class="cc-btn cc-btn-primary"
-                      :disabled="busy || !cleanApiKeyInput(keys[currentProviderKey])"
-                      @click="saveSingleProviderKey(currentProviderKey)"
-                    >
-                      <span>保存密钥</span>
-                    </button>
-                    <button
-                      type="button"
-                      class="cc-btn cc-btn-danger-ghost"
-                      :disabled="busy || !active?.credentials?.[currentProviderKey]"
-                      @click="revoke(currentProviderKey)"
-                    >
-                      <AppIcon name="Delete" :size="14" />
-                      <span>撤销密钥</span>
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </section>
-
-            <!-- Search + Status Filter + Add Provider -->
-            <div class="cc-toolbar-row">
-              <div class="cc-toolbar-left">
-                <label class="cc-search-box" aria-label="搜索模型">
-                  <AppIcon name="Search" :size="15" />
-                  <input v-model="modelQuery" type="text" placeholder="搜索模型名称或编号" />
-                  <button v-if="modelQuery" type="button" class="cc-icon-btn" aria-label="清除搜索" @click="modelQuery = ''">
-                    <AppIcon name="Close" :size="13" />
-                  </button>
-                </label>
-                <div class="cc-segmented" role="group" aria-label="模型启用筛选">
-                  <button type="button" :class="{ active: statusFilter === 'all' }" @click="statusFilter = 'all'">
-                    全部 {{ scopedProviderModels.length }}
-                  </button>
-                  <button type="button" :class="{ active: statusFilter === 'enabled' }" @click="statusFilter = 'enabled'">
-                    已启用 {{ scopedProviderModels.filter(m => m.enabled).length }}
-                  </button>
-                </div>
-              </div>
-              <button
-                type="button"
-                class="cc-btn"
-                :disabled="busy"
-                @click="openAddProviderDialog"
-              >
-                <AppIcon name="Plus" :size="14" />
-                <span>添加供应商</span>
-              </button>
+            <div v-if="currentProviderKey === 'all'" class="cc-toolbar-row">
+              <label class="cc-search-box" aria-label="搜索供应商或模型">
+                <AppIcon name="Search" :size="15" />
+                <input v-model="modelQuery" type="text" placeholder="搜索供应商或模型名称" />
+                <button v-if="modelQuery" type="button" class="cc-icon-btn" aria-label="清除搜索" @click="modelQuery = ''">
+                  <AppIcon name="Close" :size="13" />
+                </button>
+              </label>
+              <span class="cc-muted">点击卡片右上角「编辑」或直接点左侧供应商即可配置密钥与模型目录</span>
             </div>
 
-            <!-- Inline Add Model Bar (always ready) -->
-            <div class="cc-add-model-bar">
-              <el-select v-model="newProvider" aria-label="接入类型" :disabled="busy" class="cc-add-provider-select">
-                <el-option v-for="item in allProviderItems" :key="item.key" :value="item.key" :label="item.label" />
-              </el-select>
-              <el-input
-                v-model="newModel"
-                placeholder="快速添加模型名（例如 deepseek-chat、qwen3.5-plus、kimi-k2）"
-                aria-label="新模型名称"
-                :disabled="busy"
-                maxlength="128"
-                @keydown.enter.prevent="addModel"
+            <div v-if="visibleProviderItems.length" class="dsh-provider-stack">
+              <ProviderInlinePanel
+                v-for="item in visibleProviderItems"
+                :key="item.key"
+                :provider-key="item.key"
+                :meta="resolveProviderMeta(item.key)"
+                :profile="providerProfileOf(item.key)"
+                :models="modelsOfProvider(item.key)"
+                :has-credential="hasProviderCredential(item.key)"
+                :built-in="isBuiltInProvider(item.key)"
+                :default-model="editor.defaultModel"
+                :memory-model="editor.memoryModel"
+                :config-revision="activeRevision"
+                :expanded="isProviderExpanded(item.key)"
+                :saving="savingProviderKey === item.key"
+                :busy="busy"
+                :save-error="panelErrors[item.key] || ''"
+                :request-client="request"
+                @toggle="toggleProviderCard"
+                @save="onInlineProviderSave"
+                @cancel="onInlineProviderCancel"
+                @remove="removeCustomProvider"
+                @revoke="revoke"
               />
-              <el-select v-model="newThinkingMode" aria-label="思考程度" :disabled="busy" class="cc-add-thinking-select">
-                <el-option
-                  v-for="opt in quickThinkingOptions"
-                  :key="opt.value"
-                  :value="opt.value"
-                  :label="`思考：${opt.label}`"
-                />
-              </el-select>
-              <button type="button" class="cc-btn cc-btn-primary" :disabled="busy || !newModel.trim()" @click="addModel">
-                <AppIcon name="Plus" :size="15" />
-                <span>添加模型</span>
-              </button>
-            </div>
-
-            <!-- Model Cards (directly interactive) -->
-            <div v-if="filteredModels.length" class="cc-card-list" role="list" aria-label="模型列表">
-              <article
-                v-for="model in filteredModels"
-                :key="model.id"
-                class="cc-provider-card"
-                :class="{
-                  'is-default': editor.defaultModel === model.id,
-                  'is-disabled': !model.enabled
-                }"
-                role="listitem"
-              >
-                <div class="cc-provider-card-main">
-                  <span
-                    class="cc-provider-badge lg"
-                    :style="badgeStyle(model.id)"
-                    aria-hidden="true"
-                  >{{ resolveProviderMeta(model.id).code }}</span>
-                  <div class="cc-provider-card-copy">
-                    <div class="cc-provider-card-title">
-                      <span>{{ model.displayName || stripProviderPrefix(model.id) }}</span>
-                      <span v-if="editor.defaultModel === model.id" class="cc-tag orange">默认模型</span>
-                      <span v-if="editor.memoryModel === model.id" class="cc-tag teal">记忆提炼</span>
-                      <span v-if="fallbackPosition(model.id) >= 0" class="cc-tag blue">备用 #{{ fallbackPosition(model.id) + 1 }}</span>
-                      <span v-if="formatThinkingBadge(model.thinking)" class="cc-tag cc-tag-thinking">
-                        {{ formatThinkingBadge(model.thinking) }}
-                      </span>
-                      <span v-if="liveModelMeta(model.id)?.sharedFreeTier" class="cc-tag">共享免费</span>
-                      <span
-                        v-if="liveCircuitBadge(model.id)"
-                        class="cc-tag"
-                        :class="liveCircuitBadge(model.id).tone === 'warning' ? 'warn' : ''"
-                      >{{ liveCircuitBadge(model.id).label }}</span>
-                    </div>
-                    <div class="cc-provider-card-sub">
-                      <span>{{ modelProviderLabel(model.id) }}</span>
-                      <span>·</span>
-                      <code>{{ model.id }}</code>
-                      <template v-if="liveModelMeta(model.id)?.protocol">
-                        <span>·</span>
-                        <span>{{ protocolLabel(liveModelMeta(model.id).protocol) }}</span>
-                      </template>
-                    </div>
-                  </div>
-                </div>
-
-                <div class="cc-provider-card-actions">
-                  <el-select
-                    :model-value="modelThinkingMode(model)"
-                    size="small"
-                    class="cc-card-thinking-select"
-                    :disabled="busy"
-                    :aria-label="`${model.id} 思考程度`"
-                    @change="val => onCardThinkingChange(model, val)"
-                  >
-                    <el-option
-                      v-for="opt in THINKING_MODE_OPTIONS"
-                      :key="opt.value"
-                      :value="opt.value"
-                      :label="opt.label"
-                    />
-                  </el-select>
-                  <button
-                    v-if="model.enabled && editor.defaultModel !== model.id"
-                    type="button"
-                    class="cc-btn"
-                    :disabled="busy"
-                    @click="editor.defaultModel = model.id"
-                  >设为默认</button>
-                  <button
-                    v-if="model.enabled && canToggleFallback(model.id)"
-                    type="button"
-                    class="cc-btn"
-                    :disabled="busy"
-                    @click="toggleFallback(model.id)"
-                  >{{ fallbackPosition(model.id) >= 0 ? '移出备用' : '+ 备用' }}</button>
-                  <el-switch
-                    v-model="model.enabled"
-                    :disabled="busy"
-                    :aria-label="`启用 ${model.id}`"
-                    @change="onModelEnabledChange(model)"
-                  />
-                  <button
-                    type="button"
-                    class="cc-icon-btn"
-                    title="配置供应商与思考参数"
-                    aria-label="配置供应商与思考参数"
-                    :disabled="busy"
-                    @click="openEditProviderDialog(providerKeyFromModelId(model.id))"
-                  >
-                    <AppIcon name="Edit" :size="15" />
-                  </button>
-                  <button
-                    type="button"
-                    class="cc-icon-btn"
-                    :disabled="busy || editor.models.length === 1"
-                    :aria-label="`移除 ${model.id}`"
-                    title="移除模型"
-                    @click="removeModelById(model.id)"
-                  >
-                    <AppIcon name="Delete" :size="15" />
-                  </button>
-                </div>
-              </article>
             </div>
             <div v-else class="cc-empty-box">
-              <p>{{ modelQuery ? '没有匹配的模型，请调整关键词。' : '该供应商下暂无已登记模型。' }}</p>
-              <button
-                v-if="currentProviderKey !== 'all'"
-                type="button"
-                class="cc-btn cc-btn-primary"
-                :disabled="busy"
-                @click="openEditProviderDialog(currentProviderKey)"
-              >配置供应商并导入模型</button>
+              <p>没有匹配的供应商或模型，请调整关键词。</p>
             </div>
           </template>
 
-          <!-- VIEW 2: API Key Credentials Center -->
-          <template v-else-if="activeView === 'credentials'">
-            <section class="cc-settings-group" aria-labelledby="config-credentials-heading">
-              <h3 id="config-credentials-heading" class="cc-settings-group-title">
-                <span>供应商 API Key（接口密钥）</span>
-                <div class="cc-title-actions">
-                  <button type="button" class="cc-btn cc-btn-primary" :disabled="busy" @click="openAddProviderDialog">
-                    <AppIcon name="Plus" :size="14" />
-                    <span>添加供应商</span>
-                  </button>
-                </div>
-              </h3>
-              <p class="cc-muted">每个供应商对应一套独立的 API Key，输入后点「保存密钥」立即生效，服务器加密保存且不回传明文。</p>
-              <div class="cc-settings-card">
-                <div v-for="item in allProviderItems" :key="item.key" class="cc-settings-row">
-                  <div class="cc-settings-row-copy cc-cred-copy">
-                    <span
-                      class="cc-provider-badge"
-                      :style="{ color: item.color, background: item.bg, borderColor: item.border }"
-                    >{{ item.code }}</span>
-                    <div>
-                      <strong>
-                        {{ item.label }}
-                        <span class="cc-tag" :class="hasProviderCredential(item.key) ? 'teal' : ''">
-                          {{ hasProviderCredential(item.key) ? '已配置' : '未配置' }}
-                        </span>
-                      </strong>
-                      <small>{{ item.endpointUrl || item.protocolHint }}</small>
-                    </div>
-                  </div>
-                  <div class="cc-settings-row-control cc-key-controls">
-                    <el-input
-                      v-model="keys[item.key]"
-                      type="password"
-                      show-password
-                      autocomplete="new-password"
-                      :disabled="busy"
-                      :aria-label="`${item.label} 新 API Key（接口密钥）`"
-                      :placeholder="hasProviderCredential(item.key) ? '已配置，输入新值可替换' : '请输入 API Key'"
-                      class="cc-key-input"
-                      @keydown.enter.prevent="saveSingleProviderKey(item.key)"
-                    />
-                    <button
-                      type="button"
-                      class="cc-btn cc-btn-primary"
-                      :disabled="busy || !cleanApiKeyInput(keys[item.key])"
-                      @click="saveSingleProviderKey(item.key)"
-                    >
-                      <span>保存密钥</span>
-                    </button>
-                    <button type="button" class="cc-btn" :disabled="busy" @click="openEditProviderDialog(item.key)">
-                      <AppIcon name="Setting" :size="14" />
-                      <span>详情与测速</span>
-                    </button>
-                    <button
-                      type="button"
-                      class="cc-btn cc-btn-danger-ghost"
-                      :disabled="busy || !active?.credentials?.[item.key]"
-                      @click="revoke(item.key)"
-                    >
-                      <AppIcon name="Delete" :size="14" />
-                      <span>撤销</span>
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </section>
-          </template>
-
-          <!-- VIEW 3: Fallback & Timeout Policies -->
+          <!-- VIEW 2: Default Model, Memory, Timeout & Fallback Policies -->
           <template v-else-if="activeView === 'fallback'">
             <section class="cc-settings-group" aria-labelledby="config-routing-heading">
               <h3 id="config-routing-heading" class="cc-settings-group-title">默认模型与记忆提炼</h3>
@@ -650,22 +327,14 @@
                 </div>
               </div>
             </section>
-          </template>
 
-          <!-- Sticky Save Bar (only when inline edits are pending) -->
-          <footer v-if="hasUnsavedChanges" class="cc-draft-footer">
-            <div class="cc-draft-footer-left">
-              <AppIcon name="DocumentChecked" :size="16" />
-              <span>有未保存的模型或策略改动，点击「保存配置」立即生效。</span>
-            </div>
-            <div class="cc-draft-footer-actions">
-              <button type="button" class="cc-btn" :disabled="busy" @click="resetEditor">撤销修改</button>
-              <button type="button" class="cc-btn cc-btn-primary" :disabled="busy" @click="saveInlineChanges">
-                <AppIcon name="DocumentChecked" :size="15" />
-                <span>{{ busy ? '保存中…' : '保存配置' }}</span>
+            <footer class="dsh-policy-footer">
+              <button type="button" class="dsh-btn" :disabled="busy || !policyDirty" @click="resetPolicyEditor">取消</button>
+              <button type="button" class="dsh-btn dsh-btn-ink" :disabled="busy || !policyDirty" @click="savePolicyChanges">
+                {{ busy ? '保存中…' : '保存' }}
               </button>
-            </div>
-          </footer>
+            </footer>
+          </template>
         </div>
       </section>
     </div>
@@ -716,21 +385,13 @@ import {
 import {
   providerMeta,
   providerKeyFromModelId,
-  protocolLabel,
   stripProviderPrefix,
-  summarizeProviders,
-  filterModelsByProviderAndQuery,
-  fallbackIndexOf
+  summarizeProviders
 } from '@/utils/ccSwitchProviders'
-import {
-  THINKING_MODE_OPTIONS,
-  formatThinkingBadge,
-  normalizeThinkingPolicy
-} from '@/utils/providerPresets'
-import { agentModelCircuit } from '@/utils/agentCatalogPresentation'
 import AppIcon from '@/components/AppIcon.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import CollectionEmptyState from '@/components/CollectionEmptyState.vue'
+import ProviderInlinePanel from '@/components/chat/ProviderInlinePanel.vue'
 import ProviderEditorDialog from '@/components/chat/ProviderEditorDialog.vue'
 import { useResourceChanges } from '@/composables/useResourceChanges'
 import '@/assets/cc-switch-hub.css'
@@ -738,16 +399,13 @@ import '@/assets/cc-switch-hub.css'
 const request = captureAccountRequest()
 
 const BUILTIN_PROVIDERS = ['dashscope', 'deepseek', 'openai', 'gemini']
-const quickThinkingOptions = THINKING_MODE_OPTIONS.filter(opt => opt.value !== 'CUSTOM')
+const memoryStates = { ENVIRONMENT: '沿用部署配置', PENDING: '同步中', APPLIED: '已应用' }
 
 function isBuiltInProvider(key) {
   return BUILTIN_PROVIDERS.includes(key)
 }
 function resolveProviderMeta(keyOrId) {
   return providerMeta(keyOrId, editor.value?.providers || [])
-}
-function modelProviderLabel(id) {
-  return resolveProviderMeta(id).label || '接入类型未识别'
 }
 function shortModelName(id) {
   return stripProviderPrefix(id || '') || '未选择'
@@ -757,8 +415,6 @@ function badgeStyle(id) {
   return { color: meta.color, background: meta.bg, borderColor: meta.border }
 }
 
-const memoryStates = { ENVIRONMENT: '沿用部署配置', PENDING: '同步中', APPLIED: '已应用' }
-
 const active = ref(null)
 const activeRevision = ref(0)
 const editor = ref(null)
@@ -767,25 +423,25 @@ const available = ref(false)
 const allowedFallbackModels = ref(null)
 const liveCatalogModels = ref([])
 
-const keys = ref({ dashscope: '', deepseek: '', openai: '', gemini: '' })
 const busy = ref(false)
 const error = ref('')
 const notice = ref('')
-const newProvider = ref('dashscope')
-const newModel = ref('')
-const newThinkingMode = ref('AUTO')
 const fallbackToAdd = ref('')
 
-// Provider Editor Dialog state
+// Inline provider card states
+const expandedProviderKey = ref('')
+const savingProviderKey = ref('')
+const panelErrors = ref({})
+
+// Add provider dialog state
 const providerDialogOpen = ref(false)
 const providerDialogKey = ref('')
 const dialogSaving = ref(false)
 const dialogError = ref('')
 
-// Navigation & filter state
+// Navigation & search state
 const activeView = ref('provider:all')
 const modelQuery = ref('')
-const statusFilter = ref('all')
 
 // Left rail width resize & provider drag-to-reorder state
 const hubShellEl = ref(null)
@@ -946,33 +602,20 @@ function onProviderItemKeydown(event, key) {
 
 const activeModelList = computed(() => editor.value?.models || [])
 const enabled = computed(() => editor.value?.models.filter(m => m.enabled) || [])
-
 const liveModelMap = computed(() => new Map(liveCatalogModels.value.map(item => [item.id, item])))
-function liveModelMeta(id) {
-  return liveModelMap.value.get(id) || null
-}
-function liveCircuitBadge(id) {
-  const item = liveModelMeta(id)
-  if (!item || !item.healthState || item.healthState === 'CLOSED') return null
-  return agentModelCircuit(item)
-}
 
 function hasProviderCredential(key) {
-  return Boolean(cleanApiKeyInput(keys.value?.[key]) || active.value?.credentials?.[key])
+  return Boolean(active.value?.credentials?.[key])
 }
 
 const providerSummaries = computed(() => {
   const merged = activeModelList.value.map(m => ({
     ...m,
-    healthState: liveModelMeta(m.id)?.healthState
+    healthState: liveModelMap.value.get(m.id)?.healthState
   }))
-  const mergedCredentials = { ...(active.value?.credentials || {}) }
-  for (const [k, v] of Object.entries(keys.value || {})) {
-    if (cleanApiKeyInput(v)) mergedCredentials[k] = true
-  }
   const rawSummaries = summarizeProviders({
     models: merged,
-    credentials: mergedCredentials,
+    credentials: active.value?.credentials || {},
     fallbackModels: editor.value?.fallbackModels || [],
     defaultModel: editor.value?.defaultModel || '',
     providers: editor.value?.providers || []
@@ -982,7 +625,6 @@ const providerSummaries = computed(() => {
 
 const allProviderItems = computed(() => providerSummaries.value)
 const allProviderKeys = computed(() => allProviderItems.value.map(item => item.key))
-
 const configuredCredentialCount = computed(() =>
   allProviderItems.value.filter(item => hasProviderCredential(item.key)).length
 )
@@ -990,111 +632,88 @@ const configuredCredentialCount = computed(() =>
 const isProviderView = computed(() => activeView.value.startsWith('provider:'))
 const currentProviderKey = computed(() => (isProviderView.value ? activeView.value.slice('provider:'.length) : 'all'))
 const currentProviderMeta = computed(() => (currentProviderKey.value !== 'all' ? resolveProviderMeta(currentProviderKey.value) : null))
-const currentProviderProfile = computed(() =>
-  (editor.value?.providers || []).find(p => p.key === currentProviderKey.value) || null
-)
-
-const dialogExistingProfile = computed(() =>
-  providerDialogKey.value
-    ? (editor.value?.providers || []).find(p => p.key === providerDialogKey.value) || null
-    : null
-)
-const dialogExistingModels = computed(() =>
-  providerDialogKey.value
-    ? activeModelList.value.filter(m => providerKeyFromModelId(m.id) === providerDialogKey.value)
-    : []
-)
 
 const sectionMeta = computed(() => {
   if (currentProviderMeta.value) return { title: currentProviderMeta.value.label, icon: 'Cpu' }
-  if (activeView.value === 'credentials') return { title: 'API Key（接口密钥）', icon: 'Key' }
-  if (activeView.value === 'fallback') return { title: '备用与超时策略', icon: 'Connection' }
+  if (activeView.value === 'fallback') return { title: '默认与备用策略', icon: 'Connection' }
   return { title: '全部供应商', icon: 'Cpu' }
 })
 
-const scopedProviderModels = computed(() =>
-  filterModelsByProviderAndQuery(activeModelList.value, {
-    provider: currentProviderKey.value,
-    providers: editor.value?.providers || []
+const visibleProviderItems = computed(() => {
+  if (currentProviderKey.value !== 'all') {
+    return allProviderItems.value.filter(item => item.key === currentProviderKey.value)
+  }
+  const q = modelQuery.value.trim().toLowerCase()
+  if (!q) return allProviderItems.value
+  return allProviderItems.value.filter(item => {
+    const models = modelsOfProvider(item.key)
+    const haystack = [
+      item.key,
+      item.label,
+      item.shortLabel,
+      ...models.map(m => `${m.id} ${m.displayName || ''}`)
+    ].join(' ').toLowerCase()
+    return haystack.includes(q)
   })
-)
+})
 
-const filteredModels = computed(() =>
-  filterModelsByProviderAndQuery(activeModelList.value, {
-    provider: currentProviderKey.value,
-    query: modelQuery.value,
-    mode: statusFilter.value,
-    providers: editor.value?.providers || []
-  })
-)
+const EMPTY_MODEL_LIST = Object.freeze([])
+
+const profilesByProvider = computed(() => {
+  const map = new Map()
+  for (const p of editor.value?.providers || []) {
+    if (p?.key) map.set(p.key, p)
+  }
+  return map
+})
+
+const modelsByProvider = computed(() => {
+  const map = new Map()
+  for (const m of activeModelList.value) {
+    const key = providerKeyFromModelId(m.id)
+    if (!map.has(key)) map.set(key, [])
+    map.get(key).push(m)
+  }
+  return map
+})
+
+function providerProfileOf(key) {
+  return profilesByProvider.value.get(key) || null
+}
+
+function modelsOfProvider(key) {
+  return modelsByProvider.value.get(key) || EMPTY_MODEL_LIST
+}
+
+function isProviderExpanded(key) {
+  if (currentProviderKey.value !== 'all') return true
+  return expandedProviderKey.value === key
+}
+
+function toggleProviderCard(key) {
+  panelErrors.value = { ...panelErrors.value, [key]: '' }
+  if (currentProviderKey.value !== 'all') {
+    activeView.value = 'provider:all'
+    expandedProviderKey.value = ''
+    return
+  }
+  expandedProviderKey.value = expandedProviderKey.value === key ? '' : key
+}
 
 function selectProviderTab(key) {
   activeView.value = 'provider:' + key
-  if (allProviderKeys.value.includes(key)) newProvider.value = key
+  expandedProviderKey.value = key
+  panelErrors.value = { ...panelErrors.value, [key]: '' }
 }
 
-function modelThinkingMode(model) {
-  return normalizeThinkingPolicy(model?.thinking)?.mode || 'AUTO'
-}
-
-function onCardThinkingChange(model, mode) {
-  if (!editor.value) return
-  if (mode === 'CUSTOM') {
-    openEditProviderDialog(providerKeyFromModelId(model.id))
-    return
-  }
-  const providerKey = providerKeyFromModelId(model.id)
-  if (mode === 'AUTO') {
-    delete model.thinking
-    return
-  }
-  const profile = (editor.value.providers || []).find(p => p.key === providerKey)
-  const isGemini = providerKey === 'gemini' || profile?.upstreamFormat === 'GEMINI_NATIVE'
-  model.thinking = normalizeThinkingPolicy({
-    mode,
-    includeThoughts: isGemini ? mode !== 'OFF' : undefined
-  })
-}
+const dialogExistingProfile = computed(() => (providerDialogKey.value ? providerProfileOf(providerDialogKey.value) : null))
+const dialogExistingModels = computed(() => (providerDialogKey.value ? modelsOfProvider(providerDialogKey.value) : []))
 
 function openAddProviderDialog() {
   if (busy.value) return
   dialogError.value = ''
   providerDialogKey.value = ''
   providerDialogOpen.value = true
-}
-
-function openEditProviderDialog(key) {
-  if (busy.value || !key) return
-  dialogError.value = ''
-  providerDialogKey.value = key
-  providerDialogOpen.value = true
-}
-
-function cleanApiKeyInput(raw) {
-  let value = typeof raw === 'string' ? raw.trim() : ''
-  if (
-    value.length >= 2 &&
-    ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'")))
-  ) {
-    value = value.slice(1, -1).trim()
-  }
-  if (/^bearer\s+/i.test(value)) {
-    value = value.replace(/^bearer\s+/i, '').trim()
-  }
-  return value
-}
-
-function collectPendingKeys(extraKeys = {}) {
-  const merged = { ...keys.value, ...extraKeys }
-  return Object.fromEntries(
-    Object.entries(merged)
-      .map(([k, v]) => [k, cleanApiKeyInput(v)])
-      .filter(([, value]) => value)
-  )
-}
-
-function clearKeys() {
-  keys.value = { dashscope: '', deepseek: '', openai: '', gemini: '' }
 }
 
 function syncEditorFromActive() {
@@ -1105,27 +724,15 @@ function syncEditorFromActive() {
   }
   editor.value = JSON.parse(JSON.stringify(active.value.document))
   editorBaseline.value = JSON.stringify(editor.value)
-  newModel.value = ''
-  newThinkingMode.value = 'AUTO'
   fallbackToAdd.value = ''
-  clearKeys()
-  if (currentProviderKey.value !== 'all' && allProviderKeys.value.includes(currentProviderKey.value)) {
-    newProvider.value = currentProviderKey.value
-  }
 }
 
-const hasUnsavedChanges = computed(
-  () =>
-    !!editor.value &&
-    (JSON.stringify(editor.value) !== editorBaseline.value ||
-      Object.values(keys.value).some(v => Boolean(cleanApiKeyInput(v))) ||
-      !!newModel.value.trim())
-)
+const policyDirty = computed(() => !!editor.value && JSON.stringify(editor.value) !== editorBaseline.value)
 
 const { changed: modelChanged } = useResourceChanges({
   resourceType: 'LLM_CONFIGURATION',
   domains: ['MODEL_CONFIG'],
-  isEditing: () => busy.value || hasUnsavedChanges.value,
+  isEditing: () => busy.value || policyDirty.value,
   refresh
 })
 
@@ -1170,7 +777,6 @@ async function readActiveConfig() {
     syncEditorFromActive()
   } catch (err) {
     available.value = false
-    clearKeys()
     throw err
   }
 }
@@ -1189,10 +795,6 @@ async function refresh() {
   }
 }
 
-/**
- * Persist updated configuration directly to the live service without exposing
- * internal staging or revision steps to the user.
- */
 async function persistConfiguration(nextDoc, apiKeys, successMessage) {
   const saved = await command('/drafts', {
     baseRevision: activeRevision.value,
@@ -1207,7 +809,7 @@ async function persistConfiguration(nextDoc, apiKeys, successMessage) {
     if (valErr.response?.status === 409 && msg.includes('JSON')) {
       const probeRes = await command(`/${rev}/json-probe`, { modelId: nextDoc.memoryModel })
       if (probeRes?.status !== 'PASSED') {
-        throw new Error('记忆提炼模型的结构化格式检查未通过，请核对对应 API Key 或更换记忆提炼模型')
+        throw new Error('记忆提炼模型的结构化格式检查未通过，请核对对应 API 密钥或更换记忆提炼模型')
       }
       await command(`/${rev}/validate`, {})
     } else {
@@ -1220,6 +822,63 @@ async function persistConfiguration(nextDoc, apiKeys, successMessage) {
   notice.value = successMessage
 }
 
+function buildUpdatedDocForProvider(providerKey, profile, models, requestedDefaultModel = '') {
+  const nextDoc = JSON.parse(JSON.stringify(editor.value))
+  if (!Array.isArray(nextDoc.providers)) nextDoc.providers = []
+  const pIdx = nextDoc.providers.findIndex(item => item.key === providerKey)
+  if (pIdx >= 0) nextDoc.providers.splice(pIdx, 1, profile)
+  else nextDoc.providers.push(profile)
+
+  const otherModels = nextDoc.models.filter(m => providerKeyFromModelId(m.id) !== providerKey)
+  nextDoc.models = [...otherModels, ...models]
+  if (!nextDoc.models.length) {
+    throw new Error('请至少保留一个模型')
+  }
+  const validEnabledIds = new Set(nextDoc.models.filter(m => m.enabled).map(m => m.id))
+  if (!validEnabledIds.size) {
+    throw new Error('请至少保持一个模型处于启用状态')
+  }
+  nextDoc.fallbackModels = (nextDoc.fallbackModels || []).filter(id => validEnabledIds.has(id))
+  if (requestedDefaultModel && validEnabledIds.has(requestedDefaultModel)) {
+    nextDoc.defaultModel = requestedDefaultModel
+  } else if (!validEnabledIds.has(nextDoc.defaultModel)) {
+    nextDoc.defaultModel = nextDoc.models.find(m => m.enabled).id
+  }
+  return nextDoc
+}
+
+async function onInlineProviderSave({ providerKey, profile, apiKey, models, defaultModel }) {
+  if (busy.value || savingProviderKey.value || !editor.value) return
+  savingProviderKey.value = providerKey
+  busy.value = true
+  panelErrors.value = { ...panelErrors.value, [providerKey]: '' }
+  error.value = ''
+  notice.value = ''
+  try {
+    const nextDoc = buildUpdatedDocForProvider(providerKey, profile, models, defaultModel)
+    const apiKeys = apiKey ? { [providerKey]: apiKey } : {}
+    await persistConfiguration(nextDoc, apiKeys, `「${profile.name}」配置已保存并立即生效`)
+    if (currentProviderKey.value === 'all') {
+      expandedProviderKey.value = ''
+    }
+  } catch (e) {
+    panelErrors.value = {
+      ...panelErrors.value,
+      [providerKey]: e.response?.data?.message || e.message || '保存失败，请核对配置后重试'
+    }
+  } finally {
+    savingProviderKey.value = ''
+    busy.value = false
+  }
+}
+
+function onInlineProviderCancel(providerKey) {
+  panelErrors.value = { ...panelErrors.value, [providerKey]: '' }
+  if (currentProviderKey.value === 'all') {
+    expandedProviderKey.value = ''
+  }
+}
+
 async function onProviderDialogSave({ providerKey, profile, apiKey, models }) {
   if (busy.value || dialogSaving.value || !editor.value) return
   dialogSaving.value = true
@@ -1228,27 +887,12 @@ async function onProviderDialogSave({ providerKey, profile, apiKey, models }) {
   error.value = ''
   notice.value = ''
   try {
-    const nextDoc = JSON.parse(JSON.stringify(editor.value))
-    if (!Array.isArray(nextDoc.providers)) nextDoc.providers = []
-    const pIdx = nextDoc.providers.findIndex(item => item.key === providerKey)
-    if (pIdx >= 0) nextDoc.providers.splice(pIdx, 1, profile)
-    else nextDoc.providers.push(profile)
-
-    const otherModels = nextDoc.models.filter(m => providerKeyFromModelId(m.id) !== providerKey)
-    nextDoc.models = [...otherModels, ...models]
-    const validEnabledIds = new Set(nextDoc.models.filter(m => m.enabled).map(m => m.id))
-    nextDoc.fallbackModels = (nextDoc.fallbackModels || []).filter(id => validEnabledIds.has(id))
-    if (!validEnabledIds.has(nextDoc.defaultModel) && nextDoc.models.some(m => m.enabled)) {
-      nextDoc.defaultModel = nextDoc.models.find(m => m.enabled).id
-    }
-
-    const extra = apiKey ? { [providerKey]: apiKey } : {}
-    const apiKeys = collectPendingKeys(extra)
-
-    await persistConfiguration(nextDoc, apiKeys, `「${profile.name}」已保存并生效，新对话可直接使用`)
+    const nextDoc = buildUpdatedDocForProvider(providerKey, profile, models)
+    const apiKeys = apiKey ? { [providerKey]: apiKey } : {}
+    await persistConfiguration(nextDoc, apiKeys, `「${profile.name}」已添加并保存生效`)
     providerDialogOpen.value = false
     activeView.value = 'provider:' + providerKey
-    newProvider.value = providerKey
+    expandedProviderKey.value = providerKey
   } catch (e) {
     dialogError.value = e.response?.data?.message || e.message || '保存失败，请核对配置后重试'
   } finally {
@@ -1257,54 +901,14 @@ async function onProviderDialogSave({ providerKey, profile, apiKey, models }) {
   }
 }
 
-async function saveSingleProviderKey(providerKey) {
-  const cleaned = cleanApiKeyInput(keys.value?.[providerKey])
-  if (busy.value || !editor.value || !cleaned) return
-  busy.value = true
-  error.value = ''
-  notice.value = ''
-  try {
-    const nextDoc = JSON.parse(JSON.stringify(editor.value))
-    const apiKeys = collectPendingKeys({ [providerKey]: cleaned })
-    const label = resolveProviderMeta(providerKey).label
-    await persistConfiguration(nextDoc, apiKeys, `${label} 的 API Key 已保存并生效`)
-  } catch (e) {
-    error.value = e.response?.data?.message || e.message || '保存密钥失败，请重试'
-  } finally {
-    busy.value = false
-  }
-}
-
-async function saveInlineChanges() {
-  if (busy.value || !editor.value) return
-  busy.value = true
-  error.value = ''
-  notice.value = ''
-  try {
-    const nextDoc = JSON.parse(JSON.stringify(editor.value))
-    const apiKeys = collectPendingKeys()
-    await persistConfiguration(nextDoc, apiKeys, '模型配置已保存并生效，新对话可直接使用')
-  } catch (e) {
-    error.value = e.response?.data?.message || e.message || '保存配置失败，请核对后重试'
-  } finally {
-    busy.value = false
-  }
-}
-
-async function resetEditor() {
-  if (busy.value || !(await confirmDiscard())) return
-  syncEditorFromActive()
-  error.value = ''
-}
-
 async function removeCustomProvider(providerKey) {
   if (busy.value || isBuiltInProvider(providerKey) || !editor.value) return
   const label = resolveProviderMeta(providerKey).label
   try {
     await ElMessageBox.confirm(
-      `确认移除自定义供应商「${label}」及其全部模型？移除后将立即生效。`,
-      '移除供应商',
-      { type: 'warning', confirmButtonText: '确认移除', cancelButtonText: '取消' }
+      `确认删除供应商「${label}」及其全部模型？删除后将立即生效。`,
+      '删除供应商',
+      { type: 'warning', confirmButtonText: '确认删除', cancelButtonText: '取消' }
     )
   } catch {
     return
@@ -1312,7 +916,7 @@ async function removeCustomProvider(providerKey) {
   const nextDoc = JSON.parse(JSON.stringify(editor.value))
   const remaining = nextDoc.models.filter(m => providerKeyFromModelId(m.id) !== providerKey)
   if (!remaining.length) {
-    error.value = '不能移除最后一个可用模型，请先保留其他供应商模型'
+    error.value = '不能删除最后一个可用模型，请先保留其他供应商模型'
     return
   }
   nextDoc.models = remaining
@@ -1328,40 +932,40 @@ async function removeCustomProvider(providerKey) {
   error.value = ''
   notice.value = ''
   try {
-    const apiKeys = collectPendingKeys()
-    delete apiKeys[providerKey]
-    await persistConfiguration(nextDoc, apiKeys, `已移除供应商「${label}」`)
+    await persistConfiguration(nextDoc, {}, `已删除供应商「${label}」`)
     activeView.value = 'provider:all'
+    expandedProviderKey.value = ''
   } catch (e) {
-    error.value = e.response?.data?.message || e.message || '移除供应商失败，请重试'
+    error.value = e.response?.data?.message || e.message || '删除供应商失败，请重试'
   } finally {
     busy.value = false
   }
 }
 
-function fallbackPosition(modelId) {
-  return fallbackIndexOf(modelId, editor.value?.fallbackModels)
-}
-
-function canToggleFallback(modelId) {
-  if (fallbackPosition(modelId) >= 0) return true
-  if (!allowedFallbackModels.value) return true
-  return allowedFallbackModels.value.includes(modelId)
-}
-
-function toggleFallback(modelId) {
-  if (!editor.value) return
-  const idx = editor.value.fallbackModels.indexOf(modelId)
-  if (idx >= 0) editor.value.fallbackModels.splice(idx, 1)
-  else if (canToggleFallback(modelId)) editor.value.fallbackModels.push(modelId)
-}
-
-function onModelEnabledChange(model) {
-  if (!editor.value || model.enabled) return
-  editor.value.fallbackModels = editor.value.fallbackModels.filter(id => id !== model.id)
-  if (editor.value.defaultModel === model.id) {
-    const nextEnabled = editor.value.models.find(m => m.enabled)
-    if (nextEnabled) editor.value.defaultModel = nextEnabled.id
+async function revoke(provider) {
+  const revision = activeRevision.value
+  if (busy.value) return
+  try {
+    await ElMessageBox.confirm(
+      `撤销${resolveProviderMeta(provider).label}当前 API 密钥？撤销后该供应商模型将不可调用，可随时重新填入恢复。`,
+      '撤销 API 密钥',
+      { type: 'warning', confirmButtonText: '确认撤销', cancelButtonText: '取消' }
+    )
+  } catch {
+    return
+  }
+  busy.value = true
+  error.value = ''
+  notice.value = ''
+  try {
+    await command(`/credentials/${provider}/revoke`, { revision })
+    pending.clear()
+    await Promise.all([readActiveConfig(), readLiveCatalog()])
+    notice.value = `${resolveProviderMeta(provider).label} 的 API 密钥已撤销`
+  } catch (e) {
+    error.value = e.response?.data?.message || '撤销密钥失败，请刷新后重试'
+  } finally {
+    busy.value = false
   }
 }
 
@@ -1380,59 +984,6 @@ const availableFallbacks = computed(() =>
   )
 )
 
-async function confirmDiscard() {
-  if (!hasUnsavedChanges.value) return true
-  try {
-    await ElMessageBox.confirm(
-      '当前有尚未保存的模型配置或密钥修改，继续将放弃未保存的内容。',
-      '离开未保存的配置',
-      { type: 'warning', confirmButtonText: '放弃修改', cancelButtonText: '继续编辑' }
-    )
-    return true
-  } catch {
-    return false
-  }
-}
-
-function addModel() {
-  if (!editor.value) return
-  const name = newModel.value.trim()
-  if (!/^[A-Za-z0-9][A-Za-z0-9._/\-]{0,127}$/.test(name)) {
-    error.value = '模型名格式无效'
-    return
-  }
-  const id = (newProvider.value === 'openai' ? 'openai-official' : newProvider.value) + ':' + name
-  if (editor.value.models.some(m => m.id === id)) {
-    error.value = '此模型已登记'
-    return
-  }
-  const entry = { id, enabled: true }
-  if (newThinkingMode.value && newThinkingMode.value !== 'AUTO') {
-    const profile = (editor.value.providers || []).find(p => p.key === newProvider.value)
-    const isGemini = newProvider.value === 'gemini' || profile?.upstreamFormat === 'GEMINI_NATIVE'
-    entry.thinking = normalizeThinkingPolicy({
-      mode: newThinkingMode.value,
-      includeThoughts: isGemini ? newThinkingMode.value !== 'OFF' : undefined
-    })
-  }
-  editor.value.models.push(entry)
-  newModel.value = ''
-  newThinkingMode.value = 'AUTO'
-  error.value = ''
-}
-
-function removeModelById(id) {
-  if (!editor.value || editor.value.models.length <= 1) return
-  const index = editor.value.models.findIndex(m => m.id === id)
-  if (index < 0) return
-  editor.value.models.splice(index, 1)
-  editor.value.fallbackModels = editor.value.fallbackModels.filter(item => item !== id)
-  if (editor.value.defaultModel === id) {
-    const nextEnabled = editor.value.models.find(m => m.enabled) || editor.value.models[0]
-    if (nextEnabled) editor.value.defaultModel = nextEnabled.id
-  }
-}
-
 function addFallback(id) {
   if (availableFallbacks.value.some(model => model.id === id)) editor.value.fallbackModels.push(id)
   fallbackToAdd.value = ''
@@ -1443,28 +994,21 @@ function moveFallback(index, offset) {
   ;[list[index], list[index + offset]] = [list[index + offset], list[index]]
 }
 
-async function revoke(provider) {
-  const revision = activeRevision.value
-  if (busy.value) return
-  try {
-    await ElMessageBox.confirm(
-      `撤销${resolveProviderMeta(provider).label}当前 API Key？撤销后该供应商模型将不可调用，需重新填写密钥恢复。`,
-      '撤销 API Key',
-      { type: 'warning', confirmButtonText: '确认撤销', cancelButtonText: '保留密钥' }
-    )
-  } catch {
-    return
-  }
+function resetPolicyEditor() {
+  syncEditorFromActive()
+  error.value = ''
+}
+
+async function savePolicyChanges() {
+  if (busy.value || !editor.value || !policyDirty.value) return
   busy.value = true
   error.value = ''
   notice.value = ''
   try {
-    await command(`/credentials/${provider}/revoke`, { revision })
-    pending.clear()
-    await Promise.all([readActiveConfig(), readLiveCatalog()])
-    notice.value = `${resolveProviderMeta(provider).label} 的 API Key 已撤销`
+    const nextDoc = JSON.parse(JSON.stringify(editor.value))
+    await persistConfiguration(nextDoc, {}, '默认与备用策略已保存并生效')
   } catch (e) {
-    error.value = e.response?.data?.message || '撤销密钥失败，请刷新后重试'
+    error.value = e.response?.data?.message || e.message || '保存策略失败，请核对后重试'
   } finally {
     busy.value = false
   }
@@ -1475,7 +1019,17 @@ onBeforeRouteLeave(async () => {
     notice.value = '正在保存配置，请稍候片刻再离开本页'
     return false
   }
-  return await confirmDiscard()
+  if (!policyDirty.value) return true
+  try {
+    await ElMessageBox.confirm('当前策略修改尚未保存，离开将放弃修改。', '离开未保存的配置', {
+      type: 'warning',
+      confirmButtonText: '放弃修改',
+      cancelButtonText: '继续编辑'
+    })
+    return true
+  } catch {
+    return false
+  }
 })
 
 onMounted(refresh)
@@ -1484,7 +1038,6 @@ onBeforeUnmount(() => {
   hubShellObserver?.disconnect()
   hubShellObserver = null
   onProviderDragEnd()
-  clearKeys()
   pending.clear()
 })
 </script>
@@ -1504,12 +1057,6 @@ onBeforeUnmount(() => {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.cc-banner-actions {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-}
 .cc-muted {
   color: var(--cc-ink-muted);
   font-size: 12.5px;
@@ -1521,12 +1068,6 @@ onBeforeUnmount(() => {
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 10px 16px;
-}
-.cc-toolbar-left {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 10px;
 }
 .cc-hub-section-head {
   display: flex;
@@ -1547,60 +1088,38 @@ onBeforeUnmount(() => {
   padding: 2px 7px;
   border-radius: 6px;
   cursor: pointer;
-  transition: border-color 140ms ease, color 140ms ease;
 }
 .cc-rail-add-btn:hover:not(:disabled) {
-  border-color: var(--cc-orange);
-  color: var(--cc-orange);
+  border-color: #18181b;
+  color: #18181b;
 }
-.cc-title-actions {
-  margin-left: auto;
+.dsh-btn-ink-sm {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
+  justify-content: center;
+  gap: 5px;
+  min-height: 34px;
+  padding: 0 14px;
+  border: 1px solid #18181b;
+  border-radius: 8px;
+  background: #18181b;
+  color: #ffffff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
 }
-.cc-add-model-bar {
-  display: grid;
-  grid-template-columns: 165px minmax(0, 1fr) 155px auto;
-  gap: 8px;
-  padding: 12px;
-  border: 1px dashed var(--cc-border-strong);
-  border-radius: var(--cc-radius-md);
-  background: var(--cc-subtle-bg);
+.dsh-btn-ink-sm:hover:not(:disabled) {
+  background: #27272a;
 }
-.cc-add-provider-select,
-.cc-add-thinking-select {
-  width: 100%;
+.dsh-btn-ink-sm:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
-.cc-card-thinking-select {
-  width: 132px;
-}
-.cc-tag-thinking {
-  background: #f5f3ff;
-  color: #6d28d9;
-  border-color: #ddd6fe;
-}
-.cc-provider-card-sub code {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 12px;
-  color: var(--cc-ink-secondary);
-}
-.cc-cred-copy {
+.dsh-provider-stack {
   display: flex;
-  align-items: center;
+  flex-direction: column;
   gap: 12px;
-}
-.cc-cred-copy strong {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-.cc-key-controls {
-  flex-wrap: wrap;
-}
-.cc-key-input {
-  width: min(260px, 60vw);
 }
 .cc-select-wide {
   width: min(320px, 70vw);
@@ -1664,42 +1183,45 @@ onBeforeUnmount(() => {
   border: 1px dashed var(--cc-border);
   border-radius: var(--cc-radius-md);
   color: var(--cc-ink-muted);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
 }
 .cc-empty-box p {
   margin: 0;
 }
-.cc-draft-footer {
+.dsh-policy-footer {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 12px;
-  padding: 14px 18px;
-  border: 1px solid var(--cc-orange-border);
-  border-radius: var(--cc-radius-md);
-  background: var(--cc-orange-soft);
-  margin-top: 8px;
+  justify-content: flex-end;
+  gap: 10px;
+  padding-top: 4px;
 }
-.cc-draft-footer-left {
-  display: flex;
+.dsh-btn {
+  display: inline-flex;
   align-items: center;
-  gap: 8px;
-  color: #9a3412;
-  font-size: 13px;
+  justify-content: center;
+  min-height: 36px;
+  padding: 0 18px;
+  border: 1px solid #d4d4d8;
+  border-radius: 9px;
+  background: #ffffff;
+  color: #18181b;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
 }
-.cc-draft-footer-actions {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
+.dsh-btn:hover:not(:disabled) {
+  background: #f4f4f5;
 }
-@media (max-width: 680px) {
-  .cc-add-model-bar {
-    grid-template-columns: 1fr;
-  }
+.dsh-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.dsh-btn-ink {
+  background: #18181b;
+  border-color: #18181b;
+  color: #ffffff;
+}
+.dsh-btn-ink:hover:not(:disabled) {
+  background: #27272a;
 }
 </style>
