@@ -42,6 +42,7 @@ final class AgentTelemetryMiddleware extends OtelTracingMiddleware {
     private static String policy(String name){
         if(com.ruanzhu.doorhandle.module.ai.action.AgentActionService.RETRY_TOOL.equals(name))return com.ruanzhu.doorhandle.module.ai.action.AgentActionService.RETRY_POLICY;
         if(com.ruanzhu.doorhandle.module.ai.action.AgentActionService.CREATE_TOOL.equals(name))return com.ruanzhu.doorhandle.module.ai.action.AgentActionService.CREATE_POLICY;
+        if(com.ruanzhu.doorhandle.module.ai.action.AgentActionService.COLLECTION_DISPATCH_TOOL.equals(name))return com.ruanzhu.doorhandle.module.ai.action.AgentActionService.COLLECTION_DISPATCH_POLICY;
         if("propose_quality_assignment".equals(name))return com.ruanzhu.doorhandle.module.ai.action.AgentActionService.POLICY;
         if(com.ruanzhu.doorhandle.module.ai.report.ReportTools.NAMES.contains(name))return com.ruanzhu.doorhandle.module.ai.report.AgentReportGateway.POLICY;
         if(java.util.Set.of(com.ruanzhu.doorhandle.module.ai.evolution.SkillEvolutionService.PROPOSE,com.ruanzhu.doorhandle.module.ai.evolution.SkillEvolutionService.LOAD).contains(name))return com.ruanzhu.doorhandle.module.ai.evolution.SkillEvolutionService.POLICY;

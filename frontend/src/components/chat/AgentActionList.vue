@@ -24,9 +24,9 @@
       <h3 v-if="section.group==='history'" class="action-group-title">{{ section.title }}</h3>
       <p v-if="section.group==='history' && historyError" role="alert" class="action-error">{{ historyError }}</p>
     <article v-for="action in section.items" :key="action.actionId" class="action-card" :data-operation="action.operation" :data-status="action.status" :aria-busy="busy.has(action.actionId)">
-      <header><strong><AppIcon name="Lock" :size="16" />{{ action.operation === 'CREATE_DETECTION' ? '创建检测任务' : action.operation === 'RETRY_DETECTION' ? '重新检测任务' : '分派复检任务' }}</strong><StatusBadge domain="confirmation" :code="action.status" :label="['RETRY_DETECTION', 'CREATE_DETECTION'].includes(action.operation) && action.status === 'SUCCEEDED' ? '已提交检测' : labels[action.status]" /></header>
+      <header><strong><AppIcon name="Lock" :size="16" />{{ action.operation === 'CREATE_DETECTION' ? '创建检测任务' : action.operation === 'RETRY_DETECTION' ? '重新检测任务' : action.operation === 'DISPATCH_COLLECTION_TASK' ? '新建采集派单' : '分派复检任务' }}</strong><StatusBadge domain="confirmation" :code="action.status" :label="['RETRY_DETECTION', 'CREATE_DETECTION'].includes(action.operation) && action.status === 'SUCCEEDED' ? '已提交检测' : action.operation === 'DISPATCH_COLLECTION_TASK' && action.status === 'SUCCEEDED' ? '已派发采集单' : labels[action.status]" /></header>
       <p class="action-review-meta">业务操作确认 · 提议 V{{ action.version }}<span v-if="action.status === 'PENDING'"> · 有效至 {{ beijingDateTime(action.expiresAt ?? null) || '时间未记录' }}</span></p>
-      <p v-if="action.status === 'PENDING'" class="action-impact"><AppIcon name="Warning" :size="16" /><span>{{ action.creation ? '确认将复制本卡片的已授权图片并创建检测任务。' : action.operation === 'RETRY_DETECTION' ? '确认将提交新的检测，并重置当前检测结果以及复检和处置记录。' : '确认将修改下方任务的复检分派信息。' }}请核对本卡片参数，计划批准或普通回答不代替此处确认。</span></p>
+      <p v-if="action.status === 'PENDING'" class="action-impact"><AppIcon name="Warning" :size="16" /><span>{{ action.creation ? '确认将复制本卡片的已授权图片并创建检测任务。' : action.operation === 'RETRY_DETECTION' ? '确认将提交新的检测，并重置当前检测结果以及复检和处置记录。' : action.operation === 'DISPATCH_COLLECTION_TASK' ? '确认将给指定采集人员派发外勤采集单，并同步登记关联采集设备领用（设备状态将变更为使用中）。' : '确认将修改下方任务的复检分派信息。' }}请核对本卡片参数，计划批准或普通回答不代替此处确认。</span></p>
       <DetectionProposalImages v-if="action.retry" :task-id="action.retry.taskId" :count="action.retry.imageCount" :proposal-version="action.version" :refresh-key="generation" />
       <template v-if="action.creation">
         <ProposalImageGallery :images="action.creation.images" :scope-key="action.actionId + ':' + action.version" label="拟检测原图" />
@@ -40,6 +40,18 @@
         </dl>
         <p class="action-note">仅检测本卡片列出的会话上传或已关联业务原图 不自动复检、放行或审批报告</p>
       </template>
+      <dl v-else-if="action.operation === 'DISPATCH_COLLECTION_TASK' && action.collectionDispatch">
+        <dt>任务标题</dt><dd>{{ action.collectionDispatch.command.title }}</dd>
+        <dt>负责采集员</dt><dd>{{ action.collectionDispatch.command.employeeNumber }}<span v-if="action.collectionDispatch.command.employeeName"> · {{ action.collectionDispatch.command.employeeName }}</span><span v-if="action.collectionDispatch.command.department">（{{ action.collectionDispatch.command.department }}）</span></dd>
+        <dt>关联设备</dt><dd>{{ action.collectionDispatch.command.deviceCode }}<span v-if="action.collectionDispatch.command.modelName"> · {{ action.collectionDispatch.command.modelName }}</span></dd>
+        <dt>采集城市</dt><dd>{{ action.collectionDispatch.command.city || '未指定' }}</dd>
+        <dt>采集地点</dt><dd>{{ action.collectionDispatch.command.portLocation || '未指定' }}</dd>
+        <dt>目标张数</dt><dd>{{ action.collectionDispatch.command.targetCount }} 张</dd>
+        <dt>优先级</dt><dd>{{ priorityLabel(action.collectionDispatch.command.priority) }}</dd>
+        <dt>计划完成</dt><dd>{{ action.collectionDispatch.command.dueDate || '未指定' }}</dd>
+        <template v-if="action.collectionDispatch.command.remarks"><dt>补充备注</dt><dd>{{ action.collectionDispatch.command.remarks }}</dd></template>
+        <template v-if="action.collectionDispatchResult"><dt>采集派单号</dt><dd><strong>{{ action.collectionDispatchResult.dispatchId }}</strong></dd></template>
+      </dl>
       <dl v-else-if="action.operation === 'RETRY_DETECTION' && action.retry">
         <dt>检测任务</dt><dd><TaskNumber :resolve="false" :task-id="action.retry.taskId" :number="action.retry.taskNumber" /></dd>
         <dt>提议时状态</dt><dd class="action-status-pair"><StatusBadge domain="detection" :code="action.retry.status" /><StatusBadge v-if="action.retry.flowStatus" domain="flow" :code="action.retry.flowStatus" /></dd>
@@ -53,12 +65,13 @@
       <AgentAssignmentReview v-else-if="action.command && action.before" :key="action.actionId+':'+action.version" :action="action" />
       <p v-if="action.creation && action.status === 'EXECUTING'" class="action-note">已保存批准 正在准备检测文件 可刷新核对状态 不要重复提交</p>
       <p v-if="['RETRY_DETECTION', 'CREATE_DETECTION'].includes(action.operation) && action.status === 'SUCCEEDED'" class="action-note">已受理新的检测派发 不表示检测已完成 请到检测记录查看实际进度</p>
+      <p v-if="action.operation === 'DISPATCH_COLLECTION_TASK' && action.status === 'SUCCEEDED'" class="action-note">已生成外勤采集单并完成设备领用登记 可到「采集派单」页面查看进度或确认归还</p>
       <p v-if="action.reasonCode" class="action-note">{{ action.creation && action.reasonCode === 'EXECUTION_NEEDS_REVIEW' ? '图片传输或检测创建结果待核对 不会自动重传或重复提交' : reasons[action.reasonCode] || '操作未执行 请重新核对任务并生成提议' }}</p>
       <router-link v-if="agentCreationReviewSession(action)" class="action-review-link"
         :to="{path:'/agent/actions',query:{sessionId:agentCreationReviewSession(action)},hash:'#creation-review'}">打开原会话核对</router-link>
       <div v-if="action.status === 'PENDING'" class="action-buttons">
         <template v-if="action.status === 'PENDING'">
-          <el-button :type="action.operation === 'RETRY_DETECTION' ? 'danger' : 'primary'" :loading="busy.has(action.actionId)" :disabled="busy.has(action.actionId) || !verified || loading || !!loadingMore" @click="decide(action, 'APPROVE')">{{ action.creation ? '确认创建检测' : action.operation === 'RETRY_DETECTION' ? '确认重新检测' : '确认分配' }}</el-button>
+          <el-button :type="action.operation === 'RETRY_DETECTION' ? 'danger' : 'primary'" :loading="busy.has(action.actionId)" :disabled="busy.has(action.actionId) || !verified || loading || !!loadingMore" @click="decide(action, 'APPROVE')">{{ action.creation ? '确认创建检测' : action.operation === 'RETRY_DETECTION' ? '确认重新检测' : action.operation === 'DISPATCH_COLLECTION_TASK' ? '确认派发采集单' : '确认分配' }}</el-button>
           <el-button :disabled="busy.has(action.actionId) || !verified || loading || !!loadingMore" @click="decide(action, 'REJECT')">拒绝</el-button>
           <el-button :disabled="busy.has(action.actionId) || !verified || loading || !!loadingMore" @click="decide(action, 'CANCEL')">取消</el-button>
         </template>
@@ -104,6 +117,7 @@ const sections = computed(() => {
 })
 let generation = 0
 const labels = { PENDING: '待确认', APPROVED: '已批准', EXECUTING: '执行中', NEEDS_REVIEW: '待核对', SUCCEEDED: '已分配', REJECTED: '已拒绝', CANCELLED: '已取消', EXPIRED: '已过期', INVALIDATED: '已失效' }
+const priorityLabel = value => ({ NORMAL: '普通', HIGH: '高优先', URGENT: '紧急' })[value] || '普通'
 const reasons = { RESOURCE_CHANGED: '任务已变化 原提议失效 请重新生成', ROLE_REVOKED: '当前账号已无操作权限', PARAMETERS_SUPERSEDED: '已有新的操作参数 原提议失效', POLICY_CHANGED: '操作规则已更新 请重新生成', CONFIRMATION_EXPIRED: '确认已过期 未执行操作', ORIGIN_RUN_TERMINATED: '原运行已取消或中断 未执行操作', BUSINESS_PRECONDITION_CHANGED: '任务或责任人条件已变化 未执行操作', EXECUTION_NEEDS_REVIEW: '上次检测结果待核对 未提交新的检测 不会自动重试', USER_REJECT: '用户已拒绝 未执行操作', USER_CANCEL: '用户已取消 未执行操作' }
 reasons.USER_ABANDONED = '本人已终止创建 原文件及不确定传输证据保留'
 async function readPage(group, before = null) {

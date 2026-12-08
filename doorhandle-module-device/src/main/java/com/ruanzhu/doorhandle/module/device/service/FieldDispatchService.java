@@ -250,7 +250,15 @@ public class FieldDispatchService {
     @Transactional
     @CacheEvict(cacheNames = {"device", "dashboard"}, allEntries = true)
     public Map<String, Object> createTask(CreateRequest req) {
-        BusinessUserDirectory.Identity actor = requireSupervisor();
+        return createTaskForActor(requireSupervisor(), req);
+    }
+
+    @Transactional
+    @CacheEvict(cacheNames = {"device", "dashboard"}, allEntries = true)
+    public Map<String, Object> createTaskForActor(BusinessUserDirectory.Identity actor, CreateRequest req) {
+        if (actor == null || !actor.supervisor()) {
+            throw new org.springframework.security.access.AccessDeniedException("仅主管账号可执行采集与设备维修派发操作");
+        }
         if (req == null) {
             throw new BusinessException(400, "缺少派发任务参数");
         }

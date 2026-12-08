@@ -39,6 +39,7 @@ public class BusinessToolkitFactory {
     public boolean confirmationEnabled() {return actions!=null&&actions.enabled();}
     public boolean retryEnabled() {return actions!=null&&actions.retryEnabled();}
     public boolean creationEnabled(){return actions!=null&&actions.creationEnabled();}
+    public boolean collectionDispatchEnabled(){return actions!=null&&actions.collectionDispatchEnabled();}
     public Toolkit create(AgentActor actor, RoleAgentCatalog.Definition definition) {
         return create(actor,definition,null);
     }
@@ -50,10 +51,10 @@ public class BusinessToolkitFactory {
     }
     public Toolkit create(AgentActor actor,RoleAgentCatalog.Definition definition,String runId,
                           com.ruanzhu.doorhandle.module.ai.card.AgentCardCollector cards,AgentActionService.ApprovalContext approval) {
-        if (!RoleAgentCatalog.specialists(actor,confirmationEnabled(),reportsEnabled(),reportDraftsEnabled(),retryEnabled(),creationEnabled()).contains(definition)) throw new SecurityException("无权注册该专业 Agent");
+        if (!RoleAgentCatalog.specialists(actor,confirmationEnabled(),reportsEnabled(),reportDraftsEnabled(),retryEnabled(),creationEnabled(),collectionDispatchEnabled()).contains(definition)) throw new SecurityException("无权注册该专业 Agent");
         Toolkit toolkit = new Toolkit();
         for (String name : definition.tools()) {
-            AgentTool tool=com.ruanzhu.doorhandle.module.ai.report.ReportTools.NAMES.contains(name)?new com.ruanzhu.doorhandle.module.ai.report.ReportTools(name,actor,runId,reports,json):name.equals(AgentActionService.TOOL)?new ProposalTool(actor,runId):name.equals(AgentActionService.RETRY_TOOL)?new RetryProposalTool(actor,runId,approval):new ReadTool(actor,name);
+            AgentTool tool=com.ruanzhu.doorhandle.module.ai.report.ReportTools.NAMES.contains(name)?new com.ruanzhu.doorhandle.module.ai.report.ReportTools(name,actor,runId,reports,json):name.equals(AgentActionService.TOOL)?new ProposalTool(actor,runId):name.equals(AgentActionService.RETRY_TOOL)?new RetryProposalTool(actor,runId,approval):name.equals(AgentActionService.COLLECTION_DISPATCH_TOOL)?new CollectionDispatchProposalTool(actor,runId):new ReadTool(actor,name);
             if(name.equals(AgentActionService.CREATE_TOOL))tool=new CreationProposalTool(actor,runId,approval);
             toolkit.registerAgentTool(cards==null?tool:cards.observe(tool));
         }
@@ -173,6 +174,77 @@ public class BusinessToolkitFactory {
             }).subscribeOn(Schedulers.boundedElastic()).onErrorResume(error->Mono.just(ToolResultBlock.error(error instanceof DetectionAssignmentApi.IndependentReviewerRequired?error.getMessage():error instanceof SecurityException?"此操作仅允许主管提出":error instanceof IllegalArgumentException?"任务、复检员工账号或分配参数不符合条件":"分配提议保存失败，未执行分配")));
         }
     }
+    private class CollectionDispatchProposalTool implements AgentTool {
+        private final AgentActor actor;
+        private final String runId;
+        CollectionDispatchProposalTool(AgentActor actor, String runId) { this.actor = actor; this.runId = runId; }
+        public String getName() { return AgentActionService.COLLECTION_DISPATCH_TOOL; }
+        public String getDescription() {
+            return "主管提出外勤采集派单（给在岗采集人员派发采集任务并绑定一台空闲图像采集设备）。"
+                    + "必须先通过 find_employees_by_name 或 list_employees 核实在岗采集员工工号 employeeNumber，"
+                    + "再通过 list_devices 选取一台状态为正常/空闲（NORMAL/IDLE）的图像采集设备编号 deviceCode，并提供目标采集张数 targetCount（1~100000）。"
+                    + "可选传入任务标题 title（未传时按采集地点自动生成）、采集城市 city（标准中国城市名如“武汉市”）、采集地点 portLocation（如“武汉市区”）、"
+                    + "优先级 priority（NORMAL/HIGH/URGENT，默认 NORMAL）、计划完成日期 dueDate（YYYY-MM-DD）及备注 remarks。"
+                    + "只保存 PENDING 待确认提议，不立即创建派单或占用设备；须由主管在确认卡片点击批准后才生成 CJ 采集派单号。";
+        }
+        public boolean isReadOnly() { return false; }
+        public Map<String, Object> getParameters() {
+            var properties = new LinkedHashMap<String, Object>();
+            properties.put("employeeNumber", Map.of("type", "string", "pattern", "^[A-Za-z0-9_-]{1,50}$", "description", "在岗采集人员工号，如 COL-002"));
+            properties.put("deviceCode", Map.of("type", "string", "pattern", "^[A-Za-z0-9_-]{1,64}$", "description", "空闲可用的图像采集设备编号，如 CAM-001"));
+            properties.put("targetCount", Map.of("type", "integer", "minimum", 1, "maximum", 100000, "description", "目标采集张数（1 至 100000）"));
+            properties.put("title", Map.of("type", "string", "maxLength", 120, "description", "可选采集任务标题，如“武汉市区门把手采集任务”"));
+            properties.put("city", Map.of("type", "string", "maxLength", 32, "description", "可选采集城市（标准中国城市名，如“武汉市”“上海市”）"));
+            properties.put("portLocation", Map.of("type", "string", "maxLength", 80, "description", "可选具体采集地点，如“武汉市区”“前湾港区 A1 产线”"));
+            properties.put("priority", Map.of("type", "string", "enum", List.of("NORMAL", "HIGH", "URGENT"), "default", "NORMAL", "description", "优先级：NORMAL 普通、HIGH 高优先、URGENT 紧急"));
+            properties.put("dueDate", Map.of("type", "string", "pattern", "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", "description", "可选计划完成日期 YYYY-MM-DD"));
+            properties.put("remarks", Map.of("type", "string", "maxLength", 400, "description", "可选补充备注"));
+            return Map.of("type", "object", "additionalProperties", false,
+                    "required", List.of("employeeNumber", "deviceCode", "targetCount"),
+                    "properties", properties);
+        }
+        public Mono<ToolResultBlock> callAsync(ToolCallParam param) {
+            return Mono.fromCallable(() -> {
+                if (runId == null) throw new IllegalStateException("缺少受信运行上下文");
+                var input = param.getInput() == null ? Map.<String, Object>of() : param.getInput();
+                var allowed = Set.of("employeeNumber", "deviceCode", "targetCount", "title", "city", "portLocation", "priority", "dueDate", "remarks");
+                if (!allowed.containsAll(input.keySet())) throw new IllegalArgumentException("采集派单参数不在白名单中");
+                String employeeNumber = string(input, "employeeNumber");
+                String deviceCode = string(input, "deviceCode");
+                Object rawCount = input.get("targetCount");
+                if (!(rawCount instanceof Number n) || !Double.isFinite(n.doubleValue())
+                        || n.doubleValue() != n.intValue() || n.intValue() < 1 || n.intValue() > 100000) {
+                    throw new CollectionDispatchApi.BusinessRuleViolation("目标采集张数须为 1 至 100000 的整数");
+                }
+                int targetCount = n.intValue();
+                var command = new CollectionDispatchApi.Command(
+                        employeeNumber,
+                        deviceCode,
+                        optionalString(input, "title", null),
+                        optionalString(input, "city", null),
+                        optionalString(input, "portLocation", null),
+                        targetCount,
+                        optionalString(input, "priority", "NORMAL"),
+                        optionalString(input, "dueDate", null),
+                        optionalString(input, "remarks", null));
+                String callId = param.getToolUseBlock() == null ? null : param.getToolUseBlock().getId();
+                var saved = actions.proposeCollectionDispatch(actor, runId, callId, command);
+                String message = "PENDING".equals(saved.status())
+                        ? "采集派单提议已保存，尚未创建采集单或领用设备；请主管在操作确认卡片核对采集员、设备、地点与张数后点击确认"
+                        : "SUCCEEDED".equals(saved.status())
+                                ? "该采集派单提议此前已完成，返回已记录结果，未重复派单"
+                                : "该采集派单提议已终结，返回原状态，未创建新的采集单";
+                return ToolResultBlock.text(json.writeValueAsString(Map.of(
+                        "action", saved,
+                        "businessExecuted", "SUCCEEDED".equals(saved.status()),
+                        "message", message)));
+            }).subscribeOn(Schedulers.boundedElastic()).onErrorResume(error -> Mono.just(ToolResultBlock.error(
+                    error instanceof CollectionDispatchApi.BusinessRuleViolation ? error.getMessage()
+                            : error instanceof SecurityException ? "此操作仅允许主管提出"
+                            : error instanceof IllegalArgumentException ? "采集派单参数不符合条件，请核对工号、设备编号与采集张数"
+                            : "采集派单提议保存失败，未创建采集单")));
+        }
+    }
     private class ReadTool implements AgentTool {
         private final AgentActor actor;
         private final String name;
@@ -275,6 +347,11 @@ public class BusinessToolkitFactory {
     }
     private static String option(Map<String,Object> input, String key, String fallback) {
         if (!input.containsKey(key)) return fallback;
+        if (!(input.get(key) instanceof String value)) throw new IllegalArgumentException("参数必须为字符串");
+        return value;
+    }
+    private static String optionalString(Map<String,Object> input, String key, String fallback) {
+        if (!input.containsKey(key) || input.get(key) == null) return fallback;
         if (!(input.get(key) instanceof String value)) throw new IllegalArgumentException("参数必须为字符串");
         return value;
     }

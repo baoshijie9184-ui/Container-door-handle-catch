@@ -137,4 +137,6 @@ test('maps employee directory listing tools to query labels',async()=>{
   assert.equal(toolKind('list_employees').kind,'query')
   assert.equal(toolTitle('find_employees_by_name'),'按姓名查询人员')
   assert.equal(toolKind('find_employees_by_name').kind,'query')
+  assert.equal(toolTitle('propose_collection_dispatch'),'生成采集派单提议')
+  assert.equal(toolKind('propose_collection_dispatch').kind,'write')
 })

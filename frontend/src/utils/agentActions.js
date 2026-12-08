@@ -39,6 +39,19 @@ export function validAgentAction(value){
   const p=value.creation
   return !!p&&Array.isArray(p.images)&&p.images.length>0&&p.images.length<=200&&p.images.every(image=>typeof image.name==='string'&&!!agentImagePreview(image)&&/^[a-f0-9]{64}$/.test(image.sha256))&&Number.isInteger(p.model?.id)&&p.model.id>0&&!!p.capture&&typeof p.capture.captureDate==='string'&&/^[a-f0-9]{64}$/.test(p.resourceVersion)&&Number.isFinite(p.threshold)&&p.threshold>=0&&p.threshold<=1
  }
+ if(value.operation==='DISPATCH_COLLECTION_TASK'){
+  const p=value.collectionDispatch,c=p?.command,b=p?.before,r=value.collectionDispatchResult
+  return !!p&&!!c&&typeof c==='object'&&!!b&&typeof b==='object'
+    &&/^[a-f0-9]{64}$/.test(p.resourceVersion)
+    &&typeof c.employeeNumber==='string'&&c.employeeNumber.length>0
+    &&typeof c.deviceCode==='string'&&c.deviceCode.length>0
+    &&typeof c.title==='string'&&c.title.length>0
+    &&Number.isSafeInteger(c.targetCount)&&c.targetCount>=1&&c.targetCount<=100000
+    &&(c.city==null||typeof c.city==='string')&&(c.portLocation==null||typeof c.portLocation==='string')
+    &&(c.priority==null||['NORMAL','HIGH','URGENT'].includes(c.priority))
+    &&(c.dueDate==null||typeof c.dueDate==='string')&&(c.remarks==null||typeof c.remarks==='string')
+    &&(!r||(token(r.dispatchId)&&r.employeeNumber===c.employeeNumber&&r.deviceCode===c.deviceCode&&typeof r.status==='string'))
+ }
  if(value.operation!=='RETRY_DETECTION')return false
  const p=value.retry
  return !!p&&token(p.taskId)&&/^[a-f0-9]{64}$/.test(p.resourceVersion)&&typeof p.status==='string'&&(p.flowStatus==null||typeof p.flowStatus==='string')&&typeof p.impact==='string'&&Number.isSafeInteger(p.imageCount)&&p.imageCount>0&&(!value.execution||value.execution.operation==='RETRY'&&value.execution.taskId===p.taskId&&token(value.execution.dispatchId)&&value.execution.status==='QUEUED'&&(value.execution.taskNumber==null||token(value.execution.taskNumber)))

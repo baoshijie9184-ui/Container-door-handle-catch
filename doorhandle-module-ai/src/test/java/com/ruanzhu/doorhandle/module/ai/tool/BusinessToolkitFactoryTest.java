@@ -198,4 +198,53 @@ class BusinessToolkitFactoryTest {
         assertThat(listOut).contains("检测中", "待检测", "待复检")
                 .doesNotContain("READY", "PENDING_DETECTION", "PENDING");
     }
+
+    @Test void collectionDispatchProposalToolIsSupervisorOnlyValidatesInputsAndSurfacesBusinessRules() {
+        var actions = mock(com.ruanzhu.doorhandle.module.ai.action.AgentActionService.class);
+        when(actions.enabled()).thenReturn(true);
+        when(actions.collectionDispatchEnabled()).thenReturn(true);
+        var withActions = new BusinessToolkitFactory(detection, resources, models,
+                new ObjectMapper().findAndRegisterModules(), actions);
+
+        assertThat(RoleAgentCatalog.specialists(employee, true, false, false, false, false, true))
+                .allSatisfy(def -> assertThat(def.tools()).doesNotContain("propose_collection_dispatch"));
+        var resourceDef = RoleAgentCatalog.specialists(supervisor, true, false, false, false, false, true).stream()
+                .filter(d -> d.id().equals("resource-management")).findFirst().orElseThrow();
+        var tool = withActions.create(supervisor, resourceDef, "run-1").getTool("propose_collection_dispatch");
+        assertThat(tool).isNotNull();
+        assertThat(tool.isReadOnly()).isFalse();
+        assertThat(tool.getParameters()).containsEntry("additionalProperties", false);
+
+        var cmd = new CollectionDispatchApi.Command("COL-002", "CAM-001", "武汉市区采集", "武汉市", "武汉市区", 100, "NORMAL", null, null);
+        var preview = new CollectionDispatchApi.Preview(
+                new CollectionDispatchApi.Command("COL-002", "CAM-001", "武汉市区采集", "武汉市", "武汉市区", 100, "NORMAL", "", "", 21L, "陈二", "采集一组", 31L, "相机", null),
+                new CollectionDispatchApi.Snapshot(21L, "COL-002", "陈二", "COLLECTION", "ACTIVE", "采集一组", 31L, "CAM-001", "NORMAL", "ONLINE"),
+                "a".repeat(64));
+        var pending = new com.ruanzhu.doorhandle.module.ai.action.AgentActionService.View(
+                "act-col-1", "run-1", "session-1", "DISPATCH_COLLECTION_TASK", "PENDING", 1L,
+                null, null, null, null, null, null, null, null, null, null, null, null, preview, null);
+        when(actions.proposeCollectionDispatch(eq(supervisor), eq("run-1"), any(), eq(cmd))).thenReturn(pending);
+
+        var okInput = new java.util.LinkedHashMap<String, Object>();
+        okInput.put("employeeNumber", "COL-002");
+        okInput.put("deviceCode", "CAM-001");
+        okInput.put("targetCount", 100);
+        okInput.put("title", "武汉市区采集");
+        okInput.put("city", "武汉市");
+        okInput.put("portLocation", "武汉市区");
+        okInput.put("dueDate", null);
+        var ok = tool.callAsync(ToolCallParam.builder().input(okInput).build()).block();
+        assertThat(ok.getOutput().toString()).contains("DISPATCH_COLLECTION_TASK", "PENDING", "act-col-1");
+
+        when(actions.proposeCollectionDispatch(eq(supervisor), eq("run-1"), any(), argThat(c -> c != null && "CAM-999".equals(c.deviceCode()))))
+                .thenThrow(new CollectionDispatchApi.BusinessRuleViolation("所选图像采集设备 CAM-999 当前处于不可用状态（使用中）"));
+        var ruleErr = tool.callAsync(ToolCallParam.builder()
+                .input(Map.of("employeeNumber", "COL-002", "deviceCode", "CAM-999", "targetCount", 100)).build()).block();
+        assertThat(ruleErr.getState()).isEqualTo(io.agentscope.core.message.ToolResultState.ERROR);
+        assertThat(ruleErr.getOutput().toString()).contains("CAM-999", "使用中");
+
+        var spoofed = tool.callAsync(ToolCallParam.builder()
+                .input(Map.of("employeeNumber", "COL-002", "deviceCode", "CAM-001", "targetCount", 100, "userId", 99)).build()).block();
+        assertThat(spoofed.getState()).isEqualTo(io.agentscope.core.message.ToolResultState.ERROR);
+    }
 }

@@ -46,6 +46,6 @@ export const actionAuditEvent = code => label(actionAuditEvents, code)
 export const actionAuditRole = code => label(roles, code) || '角色未记录'
 export const actionAuditReason = code => label(reasons, code)
 export function actionAuditResult(code, operation) {
-  if (code === 'SUCCEEDED') return ['CREATE_DETECTION', 'RETRY_DETECTION'].includes(operation) ? '已提交检测' : operation === 'ASSIGN_QUALITY_TASK' ? '已分配' : '已完成'
+  if (code === 'SUCCEEDED') return ['CREATE_DETECTION', 'RETRY_DETECTION'].includes(operation) ? '已提交检测' : operation === 'DISPATCH_COLLECTION_TASK' ? '已派发采集单' : operation === 'ASSIGN_QUALITY_TASK' ? '已分配' : '已完成'
   return label(results, code)
 }

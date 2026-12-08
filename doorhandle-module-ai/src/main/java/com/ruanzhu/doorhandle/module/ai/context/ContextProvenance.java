@@ -36,7 +36,7 @@ final class ContextProvenance {
     List<Source> tool(String tool,Map<String,Object> input,ToolResultBlock output){
         if(output.getState()!=null&&Set.of("ERROR","FAILED").contains(output.getState().name()))return List.of();
         var result=new LinkedHashSet<Source>();inputs(result,tool,input);String text=text(output);lexical(result,text);
-        boolean proposal=Set.of("propose_quality_assignment","propose_detection_retry","propose_detection_creation").contains(tool);
+        boolean proposal=Set.of("propose_quality_assignment","propose_detection_retry","propose_detection_creation","propose_collection_dispatch").contains(tool);
         boolean child=tool.equals("start_background_task")||tool.equals("get_background_task")||tool.startsWith("delegate_");
         if(!BUSINESS.contains(tool)&&!proposal&&!child&&!Set.of("list_workspace_files","create_artifact").contains(tool))return List.copyOf(result);
         try{
@@ -45,10 +45,11 @@ final class ContextProvenance {
                 if(!"CHILD".equals(root.path("kind").asText())||!root.path("id").isTextual())throw new IllegalStateException("专业任务来源缺失");
                 add(result,"CHILD",root,"id");
             }else if(proposal){
-                var action=root.path("action");String expected=switch(tool){case "propose_quality_assignment"->"ASSIGN_QUALITY_TASK";case "propose_detection_retry"->"RETRY_DETECTION";default->"CREATE_DETECTION";};
+                var action=root.path("action");String expected=switch(tool){case "propose_quality_assignment"->"ASSIGN_QUALITY_TASK";case "propose_detection_retry"->"RETRY_DETECTION";case "propose_collection_dispatch"->"DISPATCH_COLLECTION_TASK";default->"CREATE_DETECTION";};
                 if(!action.isObject()||!expected.equals(action.path("operation").asText()))throw new IllegalStateException("提议来源与实际工具不一致");
                 if(expected.equals("ASSIGN_QUALITY_TASK"))add(result,"TASK",action.path("command"),"taskId");
                 else if(expected.equals("RETRY_DETECTION"))add(result,"TASK",action.path("retry"),"taskId");
+                else if(expected.equals("DISPATCH_COLLECTION_TASK"))add(result,"DEVICE",action.path("collectionDispatch").path("command"),"deviceId");
                 else{
                     var images=action.path("creation").path("images");if(!images.isArray()||images.isEmpty())throw new IllegalStateException("检测提议缺少图片来源");
                     for(var image:images){var origin=image.path("origin");

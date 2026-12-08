@@ -99,6 +99,42 @@ class RoleAgentFactoryTest {
         assertThat(factory.definitions(employee)).allSatisfy(def->assertThat(def.tools()).doesNotContain("propose_quality_assignment"));
         assertThatThrownBy(()->toolkit.create(employee,factory.definitions(supervisor).get(0),"run-1")).isInstanceOf(SecurityException.class);
     }
+
+    @Test void supervisorCollectionDispatchRunsThroughResourceManagementAndEmployeeCannotRegisterIt() {
+        var actions=mock(com.ruanzhu.doorhandle.module.ai.action.AgentActionService.class);
+        when(actions.enabled()).thenReturn(true);
+        when(actions.collectionDispatchEnabled()).thenReturn(true);
+        var command=new CollectionDispatchApi.Command("COL-002","CAM-001","武汉市区采集","武汉市","武汉市区",100,"NORMAL",null,null);
+        var preview=new CollectionDispatchApi.Preview(
+                new CollectionDispatchApi.Command("COL-002","CAM-001","武汉市区采集","武汉市","武汉市区",100,"NORMAL","","",21L,"陈二","采集一组",31L,"相机",null),
+                new CollectionDispatchApi.Snapshot(21L,"COL-002","陈二","COLLECTION","ACTIVE","采集一组",31L,"CAM-001","NORMAL","ONLINE"),
+                "b".repeat(64));
+        var pending=new com.ruanzhu.doorhandle.module.ai.action.AgentActionService.View(
+                "col-action-1","run-col-1","session-1","DISPATCH_COLLECTION_TASK","PENDING",1,
+                null,null,null,null,null,null,null,null,null,null,null,null,preview,null);
+        when(actions.proposeCollectionDispatch(eq(supervisor),eq("run-col-1"),eq("col-call-1"),eq(command))).thenReturn(pending);
+        var model=mock(Model.class);when(model.getModelName()).thenReturn("collection-dispatch-fixture");
+        var step=new java.util.concurrent.atomic.AtomicInteger();
+        when(model.stream(anyList(),anyList(),any())).thenAnswer(inv->{
+            io.agentscope.core.message.ContentBlock block=switch(step.getAndIncrement()) {
+                case 0->io.agentscope.core.message.ToolUseBlock.builder().id("delegate-res-1").name("delegate_resource_management").input(java.util.Map.of("question","给陈二派采集单，地点武汉市区，100张")).content("{\"question\":\"给陈二派采集单，地点武汉市区，100张\"}").build();
+                case 1->io.agentscope.core.message.ToolUseBlock.builder().id("col-call-1").name("propose_collection_dispatch").input(java.util.Map.of("employeeNumber","COL-002","deviceCode","CAM-001","title","武汉市区采集","city","武汉市","portLocation","武汉市区","targetCount",100)).content("{\"employeeNumber\":\"COL-002\",\"deviceCode\":\"CAM-001\",\"title\":\"武汉市区采集\",\"city\":\"武汉市\",\"portLocation\":\"武汉市区\",\"targetCount\":100}").build();
+                default->io.agentscope.core.message.TextBlock.builder().text("采集派单提议已保存，请主管在确认卡片核对后确认派单").build();
+            };
+            return reactor.core.publisher.Flux.just(io.agentscope.core.model.ChatResponse.builder().content(java.util.List.of(block)).build());
+        });
+        var settings=new AgentScopeProperties();settings.setWorkspace(workspace.toString());
+        var toolkit=new BusinessToolkitFactory(mock(DetectionAgentReadApi.class),mock(ResourceAgentReadApi.class),mock(ModelAgentReadApi.class),new ObjectMapper(),actions);
+        var factory=new RoleAgentFactory(settings,toolkit,id->model);
+        var run=mock(com.ruanzhu.doorhandle.module.ai.journal.AgentJournal.Run.class);when(run.id()).thenReturn("run-col-1");
+        try(var agent=(io.agentscope.harness.agent.HarnessAgent)factory.create(supervisor,null,new com.ruanzhu.doorhandle.module.ai.journal.AgentJournalMiddleware(run,supervisor,true))) {
+            assertThat(agent.getToolkit().getTool("delegate_resource_management").isReadOnly()).isFalse();
+            assertThat(agent.call("给陈二派采集单，地点武汉市区，100张").block(java.time.Duration.ofSeconds(10)).getTextContent()).contains("确认卡片");
+        }
+        verify(actions).proposeCollectionDispatch(supervisor,"run-col-1","col-call-1",command);
+        verify(run,never()).event(eq("AUTHORIZATION_DENIED"),any());
+        assertThat(factory.definitions(employee)).allSatisfy(def->assertThat(def.tools()).doesNotContain("propose_collection_dispatch"));
+    }
     @Test void retryProposalUsesActualSdkAndRoleSpecificSpecialistWithoutExecutingDetection() {
         for(var actor:java.util.List.of(employee,supervisor)) {
             var actions=mock(com.ruanzhu.doorhandle.module.ai.action.AgentActionService.class);

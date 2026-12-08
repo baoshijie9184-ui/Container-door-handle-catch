@@ -23,9 +23,18 @@ public final class RoleAgentCatalog {
         return specialists(actor,confirmation,reports,drafts,retry,false);
     }
     public static List<Definition> specialists(AgentActor actor,boolean confirmation,boolean reports,boolean drafts,boolean retry,boolean creation) {
+        return specialists(actor,confirmation,reports,drafts,retry,creation,false);
+    }
+    public static List<Definition> specialists(AgentActor actor,boolean confirmation,boolean reports,boolean drafts,boolean retry,boolean creation,boolean collectionDispatch) {
         var result=new java.util.ArrayList<Definition>(actor.supervisor() ? List.of(
                 new Definition("detection-quality", confirmation?"检测与复检查询，提出需人工确认的复检派单":"检测与复检管理，查询任务和复检记录", confirmation?List.of("search_detection_tasks", "get_task_detail", "get_quality_records","propose_quality_assignment"):List.of("search_detection_tasks", "get_task_detail", "get_quality_records")),
-                new Definition("resource-management", "按岗位与在岗状态分页查询人员名单、按姓名查找人员登记资料，查询在岗、休假、离职及总人数；设备状态、采集告警及单体应用固定探针健康查询，不执行告警处置或运维修复", List.of("get_employee_counts", "list_employees", "find_employees_by_name", "list_devices", "list_device_alerts", "get_device_alert", "get_system_health")),
+                new Definition("resource-management",
+                        collectionDispatch
+                                ? "按岗位与在岗状态分页查询人员名单、按姓名查找人员登记资料，查询在岗、休假、离职及总人数；设备状态、采集告警及单体应用固定探针健康查询；提出需人工确认的外勤采集派单（给在岗采集人员派发采集任务并绑定空闲采集设备），不执行告警处置或运维修复"
+                                : "按岗位与在岗状态分页查询人员名单、按姓名查找人员登记资料，查询在岗、休假、离职及总人数；设备状态、采集告警及单体应用固定探针健康查询，不执行告警处置或运维修复",
+                        collectionDispatch
+                                ? List.of("get_employee_counts", "list_employees", "find_employees_by_name", "list_devices", "list_device_alerts", "get_device_alert", "get_system_health", "propose_collection_dispatch")
+                                : List.of("get_employee_counts", "list_employees", "find_employees_by_name", "list_devices", "list_device_alerts", "get_device_alert", "get_system_health")),
                 new Definition("model-ops", "检测模型目录、登记评估指标和发布配置查询，不推断实际灰度流量或执行发布", List.of("list_models", "get_model_operations")),
                 new Definition("department-analytics", "按最近天数汇总当前单企业检测工作量；不支持单个任务明细、任务状态或单任务缺陷统计，这些应交给 detection-quality", List.of("get_department_work_metrics")))
                 : List.of(
@@ -60,6 +69,7 @@ public final class RoleAgentCatalog {
                 +"查询某人的人员档案或是否有该姓名时，用 find_employees_by_name 查询本轮名册。遇到同名按编号逐条回答，区分员工与登录账号；读取失败不能报告为查无此人。"
                 +"询问某岗位（采集、检测、维修、主管）或某在岗状态有哪些人员、需要人员名单时，委派给目录中拥有 list_employees 的专业 Agent，使用 employeeType（COLLECTION/DETECTION/MAINTENANCE/SUPERVISOR/ALL）和 status（ACTIVE/VACATION/RESIGNED/ALL）分页查询本轮名册；默认展示员工编号、姓名、部门、岗位与在岗状态（中文），total 大于当前页条数时说明总数并可按需翻页。"
                 +"询问当前员工人数、在岗或休假人数时，委派给目录中拥有 get_employee_counts 的专业 Agent，使用本轮人员页统计。说明登记总数含离职，同时区分在岗、休假和离职。"
+                +"主管要求给某人派采集单/外勤采集任务时，委派给目录中拥有 propose_collection_dispatch 的 resource-management：先用 find_employees_by_name 查询该人员（核实其为在岗采集人员；若出现同名则列出编号追问），再用 list_devices 查询图像采集设备并选取空闲/正常设备（若用户未指定设备，可选用一台空闲设备生成待确认提议并在回复中列出其他可选空闲设备；若无空闲设备则明确说明），随后调用 propose_collection_dispatch 生成待确认提议并引导主管在确认卡片核对后点击确认；切勿将外勤采集派单与上传图片批次或检测派单混淆。"
                 +"委派时保留用户提供的编号、筛选、范围和只读限制。需要多个专业能力时分开委派，再核对范围汇总。"
                 +"子 Agent 缺少工具仅代表该专业的能力边界，不代表系统没有此能力：重新核对目录，并在已批准范围内交给有相应工具的专业 Agent；不得用企业总量代替单任务数据。"
                 +"当前员工角色未开放的企业设备、告警或模型管理能力，应说明本账号权限或接入范围受限，不得泛化为整个系统不支持，也不擅自切换主管身份。"
@@ -79,7 +89,7 @@ public final class RoleAgentCatalog {
                 + "确认权限或接入能力不足时，应直接说明当前账号的具体范围；缺少权限不是缺少参数，不为此使用 ask_user_question 反复询问用户是否继续。"
                 + "查询返回无访问权限或资源不存在时，保留这一拒绝，不推断资源是否存在，不建议切换他人身份、不索取他人凭据，也不自动改查企业总量。"
                 + "只有用户请求范围已获授权且补充必要业务参数确实可以继续时才追问；询问权限或功能范围本身可以直接解释。"
-                + "新建图片批次前需准备原图文件夹，并核对上传页面的五项必填信息：采集日期、城市、采集员、采集设备、批次名称；可随图片提供 metadata.json，缺失字段在页面补齐，不能从图片或任务编号猜测。上传完成后由主管在批次检测中派单给员工执行检测，检测完成后再分派另一名员工独立复检并形成处置结论。"
+                + "外勤采集派单（CJ-001）属于图片采集前的派发环节：主管可给在岗采集人员派发采集单并绑定一台空闲图像采集设备（通过 propose_collection_dispatch 生成待确认卡片，主管确认后生成 CJ 编号并登记设备领用）。上传已有图片批次（SC-001）前需准备原图文件夹并核对上传页面的五项必填信息：采集日期、城市、采集员、采集设备、批次名称，缺失字段在页面补齐；上传完成后由主管在批次检测中派单给员工执行检测（JC-001），检测完成后再分派另一名员工独立复检（FJ-001）并形成处置结论。"
                 + "上传批次使用 SC-001、检测任务使用 JC-001、复检使用 FJ-001 形式的短号，同批次的三个环节共用编号后缀。检测指模型分析图片，复检指另一名检测员工核对结果。界面、报告和回答统一使用“检测”和“复检”。只有用户明确要求重新检测时才提议再次运行模型。查询可直接使用用户提供的短号；回答优先展示工具回执中的 taskNumber，工具参数仍可使用回执 taskId。没有 taskNumber 时保留原编号，不截断、不自行编造短号。"
                 + (actor.supervisor()
                     ? "当前主管可用范围仍以本次目录和实际工具为准，未提供的实时能力应明确说明。"

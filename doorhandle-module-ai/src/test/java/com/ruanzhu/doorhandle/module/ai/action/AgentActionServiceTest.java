@@ -353,4 +353,39 @@ class AgentActionServiceTest {
         assertThat(actions.audit(boss,granted.actionId())).extracting(AgentActionService.Audit::reasonCode)
                 .contains("FAST_MODE_EXACT_USER_INTENT");
     }
+
+    @Test void collectionDispatchProposalApprovesAtomicallyAndInvalidatesOnResourceChange(){
+        var dispatch=mock(CollectionDispatchApi.class);
+        var normalized=new CollectionDispatchApi.Command("COL-002","CAM-001","武汉市区门把手采集任务","武汉市","武汉市区",100,"NORMAL","","",21L,"陈二","采集一组",31L,"相机",null);
+        var snapshot=new CollectionDispatchApi.Snapshot(21L,"COL-002","陈二","COLLECTION","ACTIVE","采集一组",31L,"CAM-001","NORMAL","ONLINE");
+        when(dispatch.preview(any(),any())).thenAnswer(inv->new CollectionDispatchApi.Preview(normalized,snapshot,jdbc.queryForObject("SELECT resource_version FROM fixture_task",String.class)));
+        when(dispatch.apply(any(),any(),anyString())).thenAnswer(inv->{
+            jdbc.update("UPDATE fixture_task SET writes=writes+1");
+            return new CollectionDispatchApi.Applied("CJ-350",99L,"COL-002","陈二","CAM-001","武汉市","武汉市区",100,"NORMAL","","ASSIGNED");
+        });
+        actions.setCollectionDispatch(dispatch);
+
+        var raw=new CollectionDispatchApi.Command("COL-002","CAM-001","武汉市区门把手采集任务","武汉市","武汉市区",100,"NORMAL","","");
+        assertThatThrownBy(()->actions.proposeCollectionDispatch(employee,"run-1","col-denied",raw)).isInstanceOf(SecurityException.class);
+        var proposed=actions.proposeCollectionDispatch(boss,"run-1","col-1",raw);
+        assertThat(proposed.operation()).isEqualTo("DISPATCH_COLLECTION_TASK");
+        assertThat(proposed.status()).isEqualTo("PENDING");
+        assertThat(proposed.collectionDispatch().command().employeeName()).isEqualTo("陈二");
+        assertThat(writes()).isZero();
+
+        var approved=actions.decide(boss,proposed.actionId(),1,"APPROVE");
+        assertThat(approved.status()).isEqualTo("SUCCEEDED");
+        assertThat(approved.collectionDispatchResult().dispatchId()).isEqualTo("CJ-350");
+        assertThat(writes()).isEqualTo(1);
+        assertThat(actions.decide(boss,proposed.actionId(),1,"APPROVE")).isEqualTo(approved);
+        assertThat(writes()).isEqualTo(1);
+
+        fixture.seedRun("run-col-2",1,"session-2");
+        var second=actions.proposeCollectionDispatch(boss,"run-col-2","col-2",raw);
+        jdbc.update("UPDATE fixture_task SET resource_version='revision-2'");
+        var stale=actions.decide(boss,second.actionId(),1,"APPROVE");
+        assertThat(stale.status()).isEqualTo("INVALIDATED");
+        assertThat(stale.reasonCode()).isEqualTo("RESOURCE_CHANGED");
+        assertThat(writes()).isEqualTo(1);
+    }
 }

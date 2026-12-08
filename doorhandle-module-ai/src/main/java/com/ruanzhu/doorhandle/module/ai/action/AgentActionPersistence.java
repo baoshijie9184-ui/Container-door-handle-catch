@@ -195,7 +195,7 @@ final class AgentActionPersistence {
     }
 
     private void validate(ProposalV1 proposal) {
-        if(proposal==null||!Set.of("ASSIGN_QUALITY_TASK","RETRY_DETECTION","CREATE_DETECTION").contains(proposal.operation())
+        if(proposal==null||!Set.of("ASSIGN_QUALITY_TASK","RETRY_DETECTION","CREATE_DETECTION","DISPATCH_COLLECTION_TASK").contains(proposal.operation())
                 ||proposal.resourceVersion()==null||proposal.policyVersion()==null||length(proposal.policyVersion())>64
                 ||length(proposal.resourceVersion())>64||proposal.callId()!=null&&length(proposal.callId())>160)
             throw new IllegalArgumentException("Unsupported approval proposal payload");

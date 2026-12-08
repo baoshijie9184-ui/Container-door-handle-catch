@@ -422,7 +422,7 @@ public class AgentWorkbenchService implements AgentWorkbenchApi,AutoCloseable {
         for(var row:store.rows(actor.userId(),session,"TOOL","UNKNOWN")){if(!task.equals(row.data().get("logicalTaskId"))||Boolean.TRUE.equals(row.data().get("readOnly")))continue;
             String tool=(String)row.data().get("tool"),run=(String)row.data().get("runId"),call=(String)row.data().get("callId");if(call==null)continue;String result=null;
             if(Set.of("create_report_draft","edit_report_draft").contains(tool)&&reports!=null&&reports.getIfAvailable()!=null){var receipt=reports.getObject().receipt(actor,run,call,tool);if(receipt.isPresent())result="已核对原报告写入回执（不代表提交或审批）："+store.encode(receipt.get());}
-            if(Set.of("propose_quality_assignment","propose_detection_retry","propose_detection_creation").contains(tool)){var proposals=store.jdbc().queryForList("SELECT request_id AS action_id,status FROM workflow_instance WHERE kind='AGENT_ACTION' AND owner_user_id=? AND run_id=? AND agent_action_call_id=?",actor.userId(),run,call);if(!proposals.isEmpty())result="原业务操作提议已登记，当前状态 "+proposals.get(0).get("status")+"，操作编号 "+proposals.get(0).get("action_id")+"；是否执行业务以原确认页面为准，不自动批准。";}
+            if(Set.of("propose_quality_assignment","propose_detection_retry","propose_detection_creation","propose_collection_dispatch").contains(tool)){var proposals=store.jdbc().queryForList("SELECT request_id AS action_id,status FROM workflow_instance WHERE kind='AGENT_ACTION' AND owner_user_id=? AND run_id=? AND agent_action_call_id=?",actor.userId(),run,call);if(!proposals.isEmpty())result="原业务操作提议已登记，当前状态 "+proposals.get(0).get("status")+"，操作编号 "+proposals.get(0).get("action_id")+"；是否执行业务以原确认页面为准，不自动批准。";}
             if(result!=null){var data=new LinkedHashMap<>(row.data());data.put("resultState",AgentState.builder().userId(Long.toString(actor.userId())).sessionId("receipt").context(List.of(new ToolResultMessage(ToolResultBlock.text(result).withIdAndName(call,tool)))).build().toJson());store.update(row,"COMPLETED",data,"BUSINESS_RECEIPT_VERIFIED");}
         }
     }
@@ -557,7 +557,7 @@ public class AgentWorkbenchService implements AgentWorkbenchApi,AutoCloseable {
             "list_workspace_files","read_workspace_file","read_context_file");
     private static final Set<String> TOOL_APPROVAL_ORCHESTRATION=Set.of("submit_plan","ask_user_question","update_task_list",
             "start_background_task","propose_quality_assignment","propose_detection_retry","propose_detection_creation",
-            "propose_fetch_mcp_install","propose_linked_skill_install","propose_learned_skill");
+            "propose_collection_dispatch","propose_fetch_mcp_install","propose_linked_skill_install","propose_learned_skill");
     private static final java.util.regex.Pattern PRIVATE_LABEL=java.util.regex.Pattern.compile(
             "(?i)(密码|口令|密钥|凭证|password|token|secret|private[-_ ]?key|api[-_ ]?key|sk-[a-z0-9]|[a-z0-9_-]{32,})");
     private static final com.ruanzhu.doorhandle.framework.security.SensitiveDataSanitizer LABEL_SANITIZER=

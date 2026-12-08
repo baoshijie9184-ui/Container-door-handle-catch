@@ -27,6 +27,9 @@ public class AgentActionService {
     public static final String RETRY_POLICY="detection-retry-confirmation-v1";
     public static final String CREATE_TOOL="propose_detection_creation";
     public static final String CREATE_POLICY="detection-creation-confirmation-v2";
+    public static final String COLLECTION_DISPATCH_TOOL="propose_collection_dispatch";
+    public static final String COLLECTION_DISPATCH_POLICY="collection-dispatch-confirmation-v1";
+    public static final String COLLECTION_DISPATCH_OPERATION="DISPATCH_COLLECTION_TASK";
     private static final String FAST_AUTHORIZATION = "FAST_MODE_EXACT_USER_INTENT";
 
     /** Constructed by the trusted FAST run ingress from the original human message, never tool parameters. */
@@ -58,12 +61,22 @@ public class AgentActionService {
                        DetectionAssignmentApi.Applied result,String reasonCode,LocalDateTime createdAt,LocalDateTime expiresAt,
                        DetectionExecutionApi.RetryPreview retry,DetectionExecutionApi.Receipt execution,
                        DetectionCreationApi.Preview creation,DetectionCreationApi.Receipt creationResult,
-                       String clockStatus,Map<String,String> sourceWallTimes) {
+                       String clockStatus,Map<String,String> sourceWallTimes,
+                       @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL) CollectionDispatchApi.Preview collectionDispatch,
+                       @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL) CollectionDispatchApi.Applied collectionDispatchResult) {
+        public View(String actionId,String runId,String sessionId,String operation,String status,long version,
+                    DetectionAssignmentApi.Command command,DetectionAssignmentApi.Values before,
+                    DetectionAssignmentApi.Applied result,String reasonCode,LocalDateTime createdAt,LocalDateTime expiresAt,
+                    DetectionExecutionApi.RetryPreview retry,DetectionExecutionApi.Receipt execution,
+                    DetectionCreationApi.Preview creation,DetectionCreationApi.Receipt creationResult,
+                    String clockStatus,Map<String,String> sourceWallTimes){
+            this(actionId,runId,sessionId,operation,status,version,command,before,result,reasonCode,createdAt,expiresAt,retry,execution,creation,creationResult,clockStatus,sourceWallTimes,null,null);
+        }
         public View(String actionId,String runId,String sessionId,String operation,String status,long version,
                     DetectionAssignmentApi.Command command,DetectionAssignmentApi.Values before,DetectionAssignmentApi.Applied result,
                     String reasonCode,LocalDateTime createdAt,LocalDateTime expiresAt,DetectionExecutionApi.RetryPreview retry,DetectionExecutionApi.Receipt execution,
                     DetectionCreationApi.Preview creation,DetectionCreationApi.Receipt creationResult){
-            this(actionId,runId,sessionId,operation,status,version,command,before,result,reasonCode,createdAt,expiresAt,retry,execution,creation,creationResult,null,null);
+            this(actionId,runId,sessionId,operation,status,version,command,before,result,reasonCode,createdAt,expiresAt,retry,execution,creation,creationResult,null,null,null,null);
         }
         public View(String actionId,String runId,String sessionId,String operation,String status,long version,
                     DetectionAssignmentApi.Command command,DetectionAssignmentApi.Values before,DetectionAssignmentApi.Applied result,
@@ -76,7 +89,7 @@ public class AgentActionService {
             this(actionId,runId,sessionId,operation,status,version,command,before,result,reasonCode,createdAt,expiresAt,retry,execution,null,null);
         }
         public boolean hasReadableSnapshot() {
-            return command!=null||retry!=null||creation!=null;
+            return command!=null||retry!=null||creation!=null||collectionDispatch!=null;
         }
     }
     public record Audit(long id,String eventType,String actorRole,String result,String reasonCode,LocalDateTime occurredAt,String clockStatus,Map<String,String> sourceWallTimes) {
@@ -99,6 +112,10 @@ public class AgentActionService {
     @org.springframework.beans.factory.annotation.Autowired(required=false)
     public void setDetectionCreation(DetectionCreationApi creation){this.creation=creation;}
     public boolean creationEnabled(){return enabled()&&creation!=null;}
+    private CollectionDispatchApi collectionDispatch;
+    @org.springframework.beans.factory.annotation.Autowired(required=false)
+    public void setCollectionDispatch(CollectionDispatchApi collectionDispatch){this.collectionDispatch=collectionDispatch;}
+    public boolean collectionDispatchEnabled(){return enabled()&&collectionDispatch!=null;}
     public AgentActionService(JdbcTemplate jdbc,PlatformTransactionManager transactions,ObjectMapper json,
             AgentJournal journal,DetectionAssignmentApi assignments,AgentActionProperties properties) {
         this.jdbc=jdbc;this.tx=new TransactionTemplate(transactions);this.json=json;this.journal=journal;
@@ -132,6 +149,34 @@ public class AgentActionService {
             String id=UUID.randomUUID().toString(),session=run.get(0).get("session_id").toString();
             LocalDateTime now=now();
             persistence.create(id,actor.userId(),runId,session,callId,"ASSIGN_QUALITY_TASK",preview.command().taskId(),preview.resourceVersion(),digest,normalized,write(preview.before()),POLICY,now.plusMinutes(10));
+            var saved=load(actor,id,false);
+            audit(actor,saved,"CONFIRMATION_CREATED","PENDING",null);
+            return saved.view();
+        });
+    }
+    public View proposeCollectionDispatch(AgentActor actor,String runId,String callId,CollectionDispatchApi.Command command) {
+        requireEnabled();
+        if (!collectionDispatchEnabled()) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"采集派单功能尚未启用");
+        actor.requireSupervisor();
+        validateId(runId);
+        if (callId!=null && !callId.matches("[A-Za-z0-9_:.-]{1,160}")) throw bad("调用编号格式不正确");
+        return tx.execute(ignored->{
+            var run=jdbc.queryForList("SELECT session_id,status FROM agent_run WHERE legacy_clock_json IS NULL AND user_id=? AND run_id=? FOR UPDATE",actor.userId(),runId);
+            if (run.isEmpty()) throw missing();
+            if (!Set.of("RUNNING","COMPLETED").contains(run.get(0).get("status").toString())) throw conflict("该运行不再接受操作提议");
+            var preview=collectionDispatch.preview(actor,command);
+            String normalized=write(preview.command());
+            String digest=digest(write(List.of(COLLECTION_DISPATCH_OPERATION,preview.command())));
+            var duplicates=persistence.byArguments(actor.userId(),runId,digest).stream().map(this::stored).toList();
+            if (!duplicates.isEmpty()) return expire(actor,duplicates.get(0)).view();
+            String resourceId="COLLECTION_DEVICE:"+preview.command().deviceId();
+            var prior=persistence.pendingResource(actor.userId(),resourceId).stream().map(this::stored).toList();
+            for (var old:prior) close(actor,old,"INVALIDATED","PARAMETERS_SUPERSEDED","CONFIRMATION_INVALIDATED");
+            Integer count=persistence.count(actor.userId(),runId);
+            if (count!=null && count>=20) throw conflict("单次运行的操作提议已达上限");
+            String id=UUID.randomUUID().toString(),session=run.get(0).get("session_id").toString();
+            LocalDateTime now=now();
+            persistence.create(id,actor.userId(),runId,session,callId,COLLECTION_DISPATCH_OPERATION,resourceId,preview.resourceVersion(),digest,normalized,write(preview.before()),COLLECTION_DISPATCH_POLICY,now.plusMinutes(10));
             var saved=load(actor,id,false);
             audit(actor,saved,"CONFIRMATION_CREATED","PENDING",null);
             return saved.view();
@@ -250,6 +295,9 @@ public class AgentActionService {
         } else if (view.creation()!=null) {
             if(creation==null)throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"会话图片创建检测尚未启用");
             creation.assertReadable(actor,view.creation());
+        } else if (view.collectionDispatch()!=null) {
+            if(collectionDispatch==null)throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"采集派单功能尚未启用");
+            actor.requireSupervisor();
         } else {
             actor.requireSupervisor();
         }
@@ -285,6 +333,7 @@ public class AgentActionService {
             String reason = fast == null ? null : FAST_AUTHORIZATION;
             if("RETRY_DETECTION".equals(action.view().operation()))return approveRetry(actor,action,origin,reason);
             if("CREATE_DETECTION".equals(action.view().operation()))return approveCreation(actor,action,origin,reason);
+            if(COLLECTION_DISPATCH_OPERATION.equals(action.view().operation()))return approveCollectionDispatch(actor,action,origin);
             if (!actor.supervisor()) return close(actor,action,"INVALIDATED","ROLE_REVOKED","AUTHORIZATION_DENIED").view();
             if (!POLICY.equals(action.policy())) return close(actor,action,"INVALIDATED","POLICY_CHANGED","CONFIRMATION_INVALIDATED").view();
             if (!digest(write(action.view().command())).equals(action.digest())) throw new IllegalStateException("已存参数校验失败，未执行分配");
@@ -393,6 +442,31 @@ public class AgentActionService {
         audit(actor,action,"BUSINESS_CHANGED","SUCCEEDED",null);
         return close(actor,action,"SUCCEEDED",null,"TOOL_EXECUTION_COMPLETED").view();
     }
+    private View approveCollectionDispatch(AgentActor actor,Stored action,List<Map<String,Object>> origin) {
+        if(!collectionDispatchEnabled())throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"采集派单功能尚未启用");
+        if(!actor.supervisor())return close(actor,action,"INVALIDATED","ROLE_REVOKED","AUTHORIZATION_DENIED").view();
+        if(!COLLECTION_DISPATCH_POLICY.equals(action.policy()))return close(actor,action,"INVALIDATED","POLICY_CHANGED","CONFIRMATION_INVALIDATED").view();
+        var preview=action.view().collectionDispatch();
+        if(preview==null||!digest(write(List.of(COLLECTION_DISPATCH_OPERATION,preview.command()))).equals(action.digest()))
+            throw new IllegalStateException("已存采集派单参数校验失败，未执行派单");
+        if(origin.isEmpty()||!Set.of("RUNNING","COMPLETED").contains(origin.get(0).get("status").toString()))
+            return close(actor,action,"INVALIDATED","ORIGIN_RUN_TERMINATED","CONFIRMATION_INVALIDATED").view();
+        CollectionDispatchApi.Applied result;
+        try {
+            var current=collectionDispatch.preview(actor,preview.command());
+            if(!current.resourceVersion().equals(action.resourceVersion()))throw new CollectionDispatchApi.ResourceChanged();
+            audit(actor,action,"AUTHORIZATION_ALLOWED","APPROVED",null);
+            audit(actor,action,"CONFIRMATION_DECIDED","APPROVED",null);
+            audit(actor,action,"TOOL_EXECUTION_STARTED","EXECUTING",null);
+            result=collectionDispatch.apply(actor,preview.command(),action.resourceVersion());
+        }
+        catch(CollectionDispatchApi.ResourceChanged error){return close(actor,action,"INVALIDATED","RESOURCE_CHANGED","CONFIRMATION_INVALIDATED").view();}
+        catch(SecurityException error){return close(actor,action,"INVALIDATED","ROLE_REVOKED","AUTHORIZATION_DENIED").view();}
+        catch(IllegalArgumentException|com.ruanzhu.doorhandle.common.BusinessException error){return close(actor,action,"INVALIDATED","BUSINESS_PRECONDITION_CHANGED","CONFIRMATION_INVALIDATED").view();}
+        persistence.result(actor.userId(),action.view().actionId(),action.view().version(),write(result));
+        audit(actor,action,"BUSINESS_CHANGED","SUCCEEDED",null);
+        return close(actor,action,"SUCCEEDED",null,"TOOL_EXECUTION_COMPLETED").view();
+    }
     private Stored expire(AgentActor actor,Stored action) {
         if(action.clock()!=null)return action;
         if ("PENDING".equals(action.view().status()) && action.view().expiresAt()!=null && !action.view().expiresAt().minusHours(8).isAfter(now()))
@@ -406,7 +480,10 @@ public class AgentActionService {
         return load(actor,action.view().actionId(),false);
     }
     private void audit(AgentActor actor,Stored action,String event,String result,String reason) {
-        persistence.appendAudit(actor.userId(),action.view().actionId(),action.view().runId(),event,actor.role().name(),action.view().creation()!=null?action.view().actionId():action.view().retry()==null?action.view().command().taskId():action.view().retry().taskId(),action.digest(),action.policy(),result,reason);
+        String resource=action.view().creation()!=null?action.view().actionId()
+                :action.view().collectionDispatch()!=null?"COLLECTION_DEVICE:"+action.view().collectionDispatch().command().deviceId()
+                :action.view().retry()==null?action.view().command().taskId():action.view().retry().taskId();
+        persistence.appendAudit(actor.userId(),action.view().actionId(),action.view().runId(),event,actor.role().name(),resource,action.digest(),action.policy(),result,reason);
     }
     private Stored load(AgentActor actor,String id,boolean lock) {
         var row=persistence.find(actor.userId(),id,lock);
@@ -416,17 +493,22 @@ public class AgentActionService {
         var payload=row.proposal();String operation=payload.operation(),result=row.resultJson();
         boolean retry="RETRY_DETECTION".equals(operation);
         boolean create="CREATE_DETECTION".equals(operation);
-        if(!retry&&!create&&!"ASSIGN_QUALITY_TASK".equals(operation))throw new IllegalStateException("不支持的确认操作类型");
+        boolean collect=COLLECTION_DISPATCH_OPERATION.equals(operation);
+        if(!retry&&!create&&!collect&&!"ASSIGN_QUALITY_TASK".equals(operation))throw new IllegalStateException("不支持的确认操作类型");
         var creationPreview=create?read(payload.commandJson(),DetectionCreationApi.Preview.class):null;
         if(create&&(!creationPreview.equals(read(payload.beforeJson(),DetectionCreationApi.Preview.class))||!creationPreview.resourceVersion().equals(payload.resourceVersion())))throw new IllegalStateException("创建提议内容已变化");
         var preview=retry?read(payload.beforeJson(),DetectionExecutionApi.RetryPreview.class):null;
         if(retry&&!new DetectionExecutionApi.RetryApproval(preview.taskId(),preview.resourceVersion()).equals(read(payload.commandJson(),DetectionExecutionApi.RetryApproval.class)))
             throw new IllegalStateException("检测提议参数不一致");
+        var collectionPreview=collect?new CollectionDispatchApi.Preview(read(payload.commandJson(),CollectionDispatchApi.Command.class),
+                read(payload.beforeJson(),CollectionDispatchApi.Snapshot.class),payload.resourceVersion()):null;
         return new Stored(new View(row.actionId(),row.runId(),row.sessionId(),operation,row.status(),row.version(),
-                retry||create?null:read(payload.commandJson(),DetectionAssignmentApi.Command.class),retry||create?null:read(payload.beforeJson(),DetectionAssignmentApi.Values.class),
-                retry||create||result==null?null:read(result,DetectionAssignmentApi.Applied.class),row.reasonCode(),display(row.createdAt()),display(row.expiresAt()),
+                retry||create||collect?null:read(payload.commandJson(),DetectionAssignmentApi.Command.class),retry||create||collect?null:read(payload.beforeJson(),DetectionAssignmentApi.Values.class),
+                retry||create||collect||result==null?null:read(result,DetectionAssignmentApi.Applied.class),row.reasonCode(),display(row.createdAt()),display(row.expiresAt()),
                 preview,retry&&result!=null?read(result,DetectionExecutionApi.Receipt.class):null,creationPreview,create&&result!=null?read(result,DetectionCreationApi.Receipt.class):null,
-                row.legacyClockEvidence()==null?null:row.legacyClockEvidence().clockStatus(),row.legacyClockEvidence()==null?null:row.legacyClockEvidence().sourceWallTimes()),payload.resourceVersion(),row.digest(),payload.policyVersion(),row.userId(),row.legacyClockEvidence(),payload.callId());
+                row.legacyClockEvidence()==null?null:row.legacyClockEvidence().clockStatus(),row.legacyClockEvidence()==null?null:row.legacyClockEvidence().sourceWallTimes(),
+                collectionPreview,collect&&result!=null?read(result,CollectionDispatchApi.Applied.class):null),
+                payload.resourceVersion(),row.digest(),payload.policyVersion(),row.userId(),row.legacyClockEvidence(),payload.callId());
     }
     private LocalDateTime now(){return persistence.now();}
     private static LocalDateTime display(LocalDateTime utc){return utc==null?null:utc.plusHours(8);}

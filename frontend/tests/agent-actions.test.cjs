@@ -36,3 +36,19 @@ test('current creation review can open only the authorized confirmation session 
  assert.equal(agentCreationReviewSession({...action,status:'EXECUTING'}),'');
  assert.equal(agentCreationReviewSession({...action,operation:'RETRY_DETECTION'}),'');
 });
+test('collection dispatch confirmation cards validate required fields and bind dispatch receipt',async()=>{
+ const {validAgentAction:valid}=await mod;
+ const base=()=>({
+  actionId:'col-1',version:1,status:'PENDING',operation:'DISPATCH_COLLECTION_TASK',
+  collectionDispatch:{
+   command:{employeeNumber:'COL-002',employeeName:'陈二',deviceCode:'CAM-001',title:'武汉市区门把手采集任务',city:'武汉市',portLocation:'武汉市区',targetCount:100,priority:'NORMAL',dueDate:'',remarks:''},
+   before:{employeeNumber:'COL-002',deviceCode:'CAM-001',deviceStatus:'NORMAL'},
+   resourceVersion:'b'.repeat(64)
+  }
+ });
+ assert.equal(valid(base()),true);
+ assert.equal(valid({...base(),status:'SUCCEEDED',collectionDispatchResult:{dispatchId:'CJ-350',employeeNumber:'COL-002',deviceCode:'CAM-001',status:'ASSIGNED'}}),true);
+ assert.equal(valid({...base(),status:'SUCCEEDED',collectionDispatchResult:{dispatchId:'CJ-350',employeeNumber:'COL-999',deviceCode:'CAM-001',status:'ASSIGNED'}}),false);
+ assert.equal(valid({...base(),collectionDispatch:{...base().collectionDispatch,command:{...base().collectionDispatch.command,targetCount:0}}}),false);
+ assert.equal(valid({...base(),collectionDispatch:{...base().collectionDispatch,resourceVersion:'short'}}),false);
+});
