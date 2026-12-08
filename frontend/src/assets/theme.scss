@@ -6,8 +6,8 @@
 .quality-flow-hint {
   margin-inline-start: 10px;
   color: var(--app-text-secondary);
-  font-size: 16px;
-  line-height: 1.6;
+  font-size: 13px;
+  line-height: 1.55;
   overflow-wrap: anywhere;
 }
 
@@ -163,9 +163,9 @@ select {
   align-items: center;
   gap: 8px;
   color: var(--app-primary);
-  font-size: 15px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 
@@ -177,26 +177,26 @@ select {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 34px;
-  padding: 5px 12px;
+  min-height: 28px;
+  padding: 3px 10px;
   border-radius: var(--app-radius-full);
   background: var(--app-surface-blueprint);
   border: 1px solid rgba(37, 99, 235, 0.12);
   color: var(--app-steel);
-  font-size: 16px;
-  font-weight: 650;
+  font-size: 13px;
+  font-weight: 600;
 }
 
 .app-panel-title {
   margin: 0;
   font-size: var(--app-font-section);
-  font-weight: 700;
+  font-weight: 650;
   color: var(--app-text);
   letter-spacing: -0.01em;
 }
 
 .app-panel-subtitle {
-  margin: 4px 0 0;
+  margin: 3px 0 0;
   color: var(--app-text-secondary);
   font-size: var(--app-font-caption);
   line-height: 1.5;
@@ -240,22 +240,22 @@ select {
 }
 
 .page-hero-text {
-  margin: 8px 0 0;
+  margin: 6px 0 0;
   max-width: 640px;
   color: var(--app-text-secondary);
-  line-height: 1.7;
-  font-size: 17.5px;
+  line-height: 1.6;
+  font-size: 13.5px;
 }
 
 .page-hero-label {
   display: inline-flex;
   align-items: center;
-  padding: 5px 12px;
+  padding: 3px 10px;
   border-radius: var(--app-radius-full);
   background: var(--app-primary-soft);
   color: var(--app-primary);
-  font-size: 15px;
-  font-weight: 700;
+  font-size: 12px;
+  font-weight: 650;
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
@@ -271,8 +271,8 @@ select {
 .stats-bar-item {
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 18px 20px;
+  gap: 12px;
+  padding: 13px 18px;
   border-radius: var(--app-radius-md);
   background: var(--app-surface);
   border: 1px solid var(--app-border);
@@ -286,12 +286,12 @@ select {
 }
 
 .stats-bar-icon {
-  width: 48px;
-  height: 48px;
-  border-radius: 12px;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
   display: grid;
   place-items: center;
-  font-size: 22px;
+  font-size: 18px;
   flex-shrink: 0;
 
   &.primary {
@@ -317,16 +317,16 @@ select {
 }
 
 .stats-bar-value {
-  font-size: 32px;
-  font-weight: 800;
+  font-size: 22px;
+  font-weight: 700;
   color: var(--app-text);
-  line-height: 1.1;
-  letter-spacing: -0.01em;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
 }
 
 .stats-bar-label {
   margin-top: 2px;
-  font-size: 16px;
+  font-size: 12.5px;
   color: var(--app-text-secondary);
 }
 
@@ -473,23 +473,23 @@ select {
   --el-table-header-bg-color: #f7f9fc;
   --el-table-row-hover-bg-color: #f0f7ff;
   color: var(--app-text-secondary);
-  font-size: 18px;
-  border-radius: 14px;
+  font-size: 13.5px;
+  border-radius: 10px;
   overflow: hidden;
 }
 
 .el-table th.el-table__cell {
   color: var(--app-steel);
-  font-weight: 800;
-  font-size: 17px;
-  letter-spacing: 0.02em;
+  font-weight: 600;
+  font-size: 12.5px;
+  letter-spacing: 0.01em;
   text-transform: none;
   background: #f7f9fc;
-  border-bottom: 2px solid var(--app-border-strong);
+  border-bottom: 1px solid var(--app-border-strong);
 }
 
 .el-table td.el-table__cell {
-  font-size: 17.5px;
+  font-size: 13.5px;
   border-bottom: 1px solid var(--app-border);
 }
 
@@ -505,11 +505,12 @@ select {
 
 .el-menu-item,
 .el-sub-menu__title {
-  border-radius: 12px;
+  border-radius: 9px;
   color: var(--app-text-secondary);
-  margin: 3px 0;
-  height: 50px;
-  line-height: 50px;
+  margin: 2px 0;
+  height: 40px;
+  line-height: 40px;
+  font-size: 13.5px;
   transition: background-color var(--app-transition-fast), color var(--app-transition-fast);
 }
 
@@ -538,10 +539,10 @@ select {
 /* 标签 */
 .el-tag {
   border-radius: 6px;
-  font-weight: 600;
-  font-size: 15.5px;
+  font-weight: 550;
+  font-size: 12.5px;
   height: auto;
-  padding: 3px 10px;
+  padding: 2px 9px;
   white-space: nowrap;
 }
 
@@ -575,12 +576,12 @@ select {
 
 /* 空状态 */
 .el-empty {
-  padding: 48px 0;
+  padding: 36px 0;
 }
 
 .el-empty__description {
   color: var(--app-text-muted);
-  font-size: 16.5px;
+  font-size: 13.5px;
 }
 
 /* 对话框 */
@@ -731,7 +732,7 @@ select {
   }
 
   .page-hero-title {
-    font-size: 26px;
+    font-size: 19px;
   }
 
   .stats-bar {

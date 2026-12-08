@@ -2,16 +2,16 @@
   <div class="page-shell detail-page">
     <PageHero :title="employee.name || '人员详情'" icon="User">
       <template #actions>
-        <el-button :loading="loading" @click="refreshEmployee"><AppIcon name="Refresh" :size="16" />刷新资料</el-button>
-        <el-button v-if="isSupervisor" type="primary" :disabled="loading || !!loadError || !employee.id" @click="editEmployee"><AppIcon name="Edit" :size="16" />编辑人员</el-button>
-        <el-button @click="goBack"><AppIcon name="ArrowLeft" :size="16" />返回列表</el-button>
+        <el-button :loading="loading" @click="refreshEmployee"><AppIcon name="Refresh" :size="14" />刷新资料</el-button>
+        <el-button v-if="isSupervisor" type="primary" :disabled="loading || !!loadError || !employee.id" @click="editEmployee"><AppIcon name="Edit" :size="14" />编辑人员</el-button>
+        <el-button @click="goBack"><AppIcon name="ArrowLeft" :size="14" />返回列表</el-button>
       </template>
     </PageHero>
     <!-- 状态摘要 -->
     <section v-if="employee.id" class="stats-bar">
       <div class="stats-bar-item">
         <div class="stats-bar-icon" :class="statusIconClass">
-          <AppIcon :name="statusSummary.icon" :size="22" />
+          <AppIcon :name="statusSummary.icon" :size="18" />
         </div>
         <div>
           <div class="stats-bar-value">{{ getStatusName(employee.status) }}</div>
@@ -20,7 +20,7 @@
       </div>
       <div class="stats-bar-item">
         <div class="stats-bar-icon info">
-          <AppIcon name="User" :size="22" />
+          <AppIcon name="User" :size="18" />
         </div>
         <div>
           <div class="stats-bar-value">{{ getEmployeeTypeName(employee.employeeType) }}</div>
@@ -29,7 +29,7 @@
       </div>
       <div class="stats-bar-item">
         <div class="stats-bar-icon primary">
-          <AppIcon name="Monitor" :size="22" />
+          <AppIcon name="Monitor" :size="18" />
         </div>
         <div>
           <div class="stats-bar-value">{{ devicesKnown ? assignedDevices.length+' 台' : '—' }}</div>
@@ -38,7 +38,7 @@
       </div>
       <div class="stats-bar-item">
         <div class="stats-bar-icon info">
-          <AppIcon name="Document" :size="22" />
+          <AppIcon name="Document" :size="18" />
         </div>
         <div>
           <div class="stats-bar-value">{{ employee.employeeNumber || '—' }}</div>
@@ -58,7 +58,7 @@
       <el-alert v-if="loadError && employee.id" :title="loadError+'；以下保留先前读取的资料，请刷新核对。'" type="error" show-icon :closable="false" />
       <CollectionEmptyState v-if="!employee.id" :loading="loading" :error="loadError" empty-title="未找到人员资料" empty-description="请返回列表核对员工编号和当前账号的访问范围。" @retry="refreshEmployee" />
       <div v-else class="employee-profile">
-        <div class="profile-avatar" aria-hidden="true"><AppIcon name="User" :size="26" /></div>
+        <div class="profile-avatar" aria-hidden="true"><AppIcon name="User" :size="20" /></div>
         <div class="profile-grid">
           <div class="profile-item">
             <span class="profile-label">姓名</span>
@@ -288,7 +288,7 @@ useResourceChanges({resourceType:'EMPLOYEE',resourceId:employeeId,refresh:async(
 
 <style scoped>
 .detail-page {
-  gap: 18px;
+  gap: 14px;
 }
 
 .panel-header {
@@ -296,20 +296,20 @@ useResourceChanges({resourceType:'EMPLOYEE',resourceId:employeeId,refresh:async(
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: 10px;
 }
 
 .employee-profile {
   display: flex;
-  gap: 28px;
+  gap: 18px;
   align-items: flex-start;
   flex-wrap: wrap;
 }
 
 .profile-avatar {
-  width: 52px;
-  height: 52px;
-  border-radius: 12px;
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
   display: grid;
   place-items: center;
   color: var(--app-primary);
@@ -319,8 +319,8 @@ useResourceChanges({resourceType:'EMPLOYEE',resourceId:employeeId,refresh:async(
 
 .profile-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px 36px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
   flex: 1;
   min-width: 0;
 }
@@ -328,34 +328,51 @@ useResourceChanges({resourceType:'EMPLOYEE',resourceId:employeeId,refresh:async(
 .profile-item {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  align-items: flex-start;
+  gap: 5px;
+  min-width: 0;
+  padding: 11px 14px;
+  border-radius: 9px;
+  background: #f8fafc;
+  border: 1px solid #eef2f6;
 }
 
 .profile-label {
-  font-size: 12px;
-  color: var(--app-text-secondary);
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--app-text-muted);
+  line-height: 1.4;
 }
 
 .profile-value {
-  font-weight: 600;
+  font-weight: 550;
   color: var(--app-text);
-  font-size: 15px;
+  font-size: 14px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
 }
 
 .profile-remark {
   width: 100%;
-  padding-top: 16px;
+  padding-top: 14px;
   border-top: 1px solid var(--app-border);
 }
 
 .profile-remark p {
-  margin: 6px 0 0;
+  margin: 5px 0 0;
   color: var(--app-text-secondary);
-  font-size: 14px;
+  font-size: 13.5px;
   line-height: 1.6;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 960px) {
+  .profile-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
   .profile-grid {
     grid-template-columns: 1fr;
     width: 100%;
@@ -364,7 +381,5 @@ useResourceChanges({resourceType:'EMPLOYEE',resourceId:employeeId,refresh:async(
     flex-direction: column;
   }
 }
-
-.profile-value { overflow-wrap:anywhere; }
 
 </style>

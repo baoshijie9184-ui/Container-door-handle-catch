@@ -2,13 +2,13 @@
   <div class="page-shell detail-page">
     <PageHero :title="device?.deviceCode || '设备详情'" icon="Monitor">
       <template #actions>
-        <el-button :loading="loading" :disabled="deleteBusy" @click="refreshDevice"><AppIcon name="Refresh" :size="16" />刷新资料</el-button>
-        <el-button :disabled="loading || !device" @click="viewUsageRecords"><AppIcon name="Clock" :size="16" />使用记录</el-button>
-        <el-button v-if="isSupervisor" type="primary" :disabled="loading || !!loadError || deleteBusy || deleteReceipt?.state==='UNKNOWN' || !device" @click="editDevice"><AppIcon name="Edit" :size="16" />编辑设备</el-button>
+        <el-button :loading="loading" :disabled="deleteBusy" @click="refreshDevice"><AppIcon name="Refresh" :size="14" />刷新资料</el-button>
+        <el-button :disabled="loading || !device" @click="viewUsageRecords"><AppIcon name="Clock" :size="14" />使用记录</el-button>
+        <el-button v-if="isSupervisor" type="primary" :disabled="loading || !!loadError || deleteBusy || deleteReceipt?.state==='UNKNOWN' || !device" @click="editDevice"><AppIcon name="Edit" :size="14" />编辑设备</el-button>
         <el-popconfirm v-if="isSupervisor && device" :title="`确认删除设备 ${device.deviceCode || deviceId}？`" @confirm="deleteDevice" @cancel="deleteSnapshot=null">
-          <template #reference><el-button @click="deleteSnapshot=Object.freeze({...device})" type="danger" plain :loading="deleteBusy" :disabled="loading || !!loadError || deleteReceipt?.state==='UNKNOWN'"><AppIcon name="Delete" :size="16" />删除设备</el-button></template>
+          <template #reference><el-button @click="deleteSnapshot=Object.freeze({...device})" type="danger" plain :loading="deleteBusy" :disabled="loading || !!loadError || deleteReceipt?.state==='UNKNOWN'"><AppIcon name="Delete" :size="14" />删除设备</el-button></template>
         </el-popconfirm>
-        <el-button @click="goBack"><AppIcon name="ArrowLeft" :size="16" />返回列表</el-button>
+        <el-button @click="goBack"><AppIcon name="ArrowLeft" :size="14" />返回列表</el-button>
       </template>
     </PageHero>
     <el-alert v-if="deleteReceipt" :title="deleteReceipt.message" :type="deleteReceipt.state==='UNKNOWN' ? 'warning' : 'error'" show-icon :closable="false" />
@@ -17,7 +17,7 @@
     <section v-if="device" class="stats-bar">
       <div class="stats-bar-item">
         <div class="stats-bar-icon" :class="statusIconClass">
-          <AppIcon :name="statusSummary.icon" :size="22" />
+          <AppIcon :name="statusSummary.icon" :size="18" />
         </div>
         <div>
           <div class="stats-bar-value">{{ getStatusName(device.status) }}</div>
@@ -26,7 +26,7 @@
       </div>
       <div class="stats-bar-item">
         <div class="stats-bar-icon info">
-          <AppIcon name="Picture" :size="22" />
+          <AppIcon name="Picture" :size="18" />
         </div>
         <div>
           <div class="stats-bar-value">{{ getDeviceTypeName(device.deviceType) }}</div>
@@ -35,7 +35,7 @@
       </div>
       <div class="stats-bar-item">
         <div class="stats-bar-icon primary">
-          <AppIcon name="User" :size="22" />
+          <AppIcon name="User" :size="18" />
         </div>
         <div>
           <div class="stats-bar-value">{{ device.employee ? device.employee.name : '未分配' }}</div>
@@ -44,7 +44,7 @@
       </div>
       <div class="stats-bar-item">
         <div class="stats-bar-icon info">
-          <AppIcon name="Clock" :size="22" />
+          <AppIcon name="Clock" :size="18" />
         </div>
         <div>
           <div class="stats-bar-value">{{ device.lastMaintenanceDate ? formatDate(device.lastMaintenanceDate) : '暂无记录' }}</div>
@@ -65,7 +65,7 @@
       <el-alert v-if="loadError && device" :title="loadError+'；以下保留先前读取的资料，请刷新核对。'" type="error" show-icon :closable="false" />
       <CollectionEmptyState v-if="!device" :loading="loading" :error="loadError" empty-title="未找到设备资料" empty-description="请返回列表核对设备编号及当前账号的访问范围。" @retry="refreshDevice" />
       <dl v-else class="device-facts">
-        <div class="device-fact-wide"><dt>采集设备编号</dt><dd><code class="info-code">{{ device.deviceCode || '未记录' }}</code></dd></div>
+        <div><dt>采集设备编号</dt><dd><code class="info-code">{{ device.deviceCode || '未记录' }}</code></dd></div>
         <div><dt>设备类型</dt><dd><el-tag type="primary" effect="plain">{{ getDeviceTypeName(device.deviceType) || '未记录' }}</el-tag></dd></div>
         <div><dt>业务登记状态</dt><dd><StatusBadge domain="device" :code="device.status" :label="getStatusName(device.status)" /></dd></div>
         <div><dt>设备型号</dt><dd>{{ device.modelName || '未记录' }}</dd></div>
@@ -82,11 +82,11 @@
           <div>
             <h3 class="app-panel-title">当前使用员工</h3>
           </div>
-          <el-button v-if="isSupervisor" type="danger" plain size="small" :disabled="loading || !!loadError || deleteBusy || deleteReceipt?.state==='UNKNOWN' || !device.employee.id" @click="unassignDevice"><AppIcon name="Close" :size="15" />解除分配</el-button>
+          <el-button v-if="isSupervisor" type="danger" plain size="small" :disabled="loading || !!loadError || deleteBusy || deleteReceipt?.state==='UNKNOWN' || !device.employee.id" @click="unassignDevice"><AppIcon name="Close" :size="14" />解除分配</el-button>
         </div>
       </template>
       <div class="employee-card-inner">
-        <div class="emp-avatar" aria-hidden="true"><AppIcon name="User" :size="24" /></div>
+        <div class="emp-avatar" aria-hidden="true"><AppIcon name="User" :size="18" /></div>
         <div class="emp-info-grid">
           <div class="emp-info-item">
             <span class="emp-label">姓名</span>
@@ -106,7 +106,7 @@
           </div>
         </div>
         <el-button size="small" type="primary" :disabled="!resourceId(device.employee.id)" :title="resourceId(device.employee.id) ? '打开关联员工详情' : '人员编号未完整返回，请刷新资料核对'" @click="viewEmployee(device.employee.id)">
-          <AppIcon name="User" :size="15" />{{ resourceId(device.employee.id) ? '查看员工详情' : '人员编号待核对' }}
+          <AppIcon name="User" :size="14" />{{ resourceId(device.employee.id) ? '查看员工详情' : '人员编号待核对' }}
         </el-button>
       </div>
     </el-card>
@@ -119,7 +119,7 @@
             <h3 class="app-panel-title">采集记录</h3>
             <p class="app-panel-subtitle">最近 50 条</p>
           </div>
-          <el-button size="small" @click="fetchCollectionRecords" :loading="collectionLoading"><AppIcon name="Refresh" :size="16" />刷新</el-button>
+          <el-button size="small" @click="fetchCollectionRecords" :loading="collectionLoading"><AppIcon name="Refresh" :size="14" />刷新</el-button>
         </div>
       </template>
       <el-alert v-if="collectionError && collectionRecords.length" :title="collectionError+'；下方保留先前读取的记录。'" type="error" show-icon :closable="false" />
@@ -279,7 +279,7 @@ useResourceChanges({resourceType:'DEVICE',resourceId:deviceId,isEditing:()=>dele
 
 <style scoped>
 .detail-page {
-  gap: 18px;
+  gap: 14px;
 }
 
 .panel-header {
@@ -287,38 +287,65 @@ useResourceChanges({resourceType:'DEVICE',resourceId:deviceId,isEditing:()=>dele
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: 10px;
 }
 
 .info-code {
   display: inline-block;
   max-width: 100%;
   overflow-wrap: anywhere;
-  font-family: inherit;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 13px;
+  font-weight: 600;
   color: var(--app-primary);
   background: var(--app-primary-soft);
-  padding: 2px 10px;
+  padding: 2px 9px;
   border-radius: 6px;
 }
 
-.device-facts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:20px 32px; margin:0; }
-.device-facts > div { min-width:0; }
-.device-fact-wide { grid-column:1 / -1; }
-.device-facts dt { color:var(--app-text-secondary); font-size:12px; line-height:1.85; }
-.device-facts dd { margin:5px 0 0; color:var(--app-text); font-size:14px; line-height:1.85; overflow-wrap:anywhere; }
+.device-facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+
+.device-facts > div {
+  min-width: 0;
+  padding: 11px 14px;
+  border-radius: 9px;
+  background: #f8fafc;
+  border: 1px solid #eef2f6;
+}
+
+.device-facts dt {
+  color: var(--app-text-muted);
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.device-facts dd {
+  margin: 5px 0 0;
+  color: var(--app-text);
+  font-size: 14px;
+  font-weight: 550;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
 
 .employee-card-inner {
   display: flex;
   align-items: center;
-  gap: 20px;
+  gap: 16px;
   flex-wrap: wrap;
 }
 
 .emp-avatar {
-  width: 48px;
-  height: 48px;
-  border-radius: 12px;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
   display: grid;
   place-items: center;
   color: var(--app-primary);
@@ -328,8 +355,8 @@ useResourceChanges({resourceType:'DEVICE',resourceId:deviceId,isEditing:()=>dele
 
 .emp-info-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px 32px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px 24px;
   flex: 1;
   min-width: 0;
 }
@@ -337,21 +364,36 @@ useResourceChanges({resourceType:'DEVICE',resourceId:deviceId,isEditing:()=>dele
 .emp-info-item {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
+  min-width: 0;
 }
 
 .emp-label {
-  font-size: 12px;
-  color: var(--app-text-secondary);
+  font-size: 12.5px;
+  color: var(--app-text-muted);
 }
 
 .emp-value {
   font-weight: 600;
   color: var(--app-text);
   font-size: 14px;
+  overflow-wrap: anywhere;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 960px) {
+  .device-facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .emp-info-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .device-facts {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
   .emp-info-grid {
     grid-template-columns: 1fr;
     width: 100%;
@@ -361,9 +403,5 @@ useResourceChanges({resourceType:'DEVICE',resourceId:deviceId,isEditing:()=>dele
     align-items: flex-start;
   }
 }
-
-@media(max-width:600px) { .device-facts { grid-template-columns:1fr; gap:18px; } }
-
-.emp-value { overflow-wrap:anywhere; }
 
 </style>
