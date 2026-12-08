@@ -30,13 +30,13 @@ public class FolderTaskBoardController {
     public Result<FolderTaskBoard.PageRows> list(@RequestParam(required=false) String phase,@RequestParam(required=false) String keyword,
             @RequestParam(required=false) String directory, @RequestParam(defaultValue="false") boolean inbox, @RequestParam(defaultValue="false") boolean uploadsOnly,
             @RequestParam(required=false) String assignedTaskId, @RequestParam(required=false) String taskList, @RequestParam(required=false) String inboxKind,
-            @RequestParam(defaultValue="1") @Min(1) int page,@RequestParam(defaultValue="20") @Min(1) @Max(100) int size){
+            @RequestParam(defaultValue="1") @Min(1) int page,@RequestParam(defaultValue="10") @Min(1) @Max(100) int size){
         return Result.success(board.list(phase,keyword,directory,inbox,uploadsOnly,assignedTaskId,taskList,inboxKind,page,size));
     }
     @GetMapping("/uploads")
     public Result<FolderTaskBoard.PageRows> uploads(@RequestParam(required=false) String scope, @RequestParam(required=false) String uploader, @RequestParam(defaultValue="false") boolean awaitingDispatch,
             @RequestParam(required=false) String keyword, @RequestParam(required=false) String phase, @RequestParam(required=false) String approvalStatus,
-            @RequestParam(defaultValue="1") @Min(1) int page, @RequestParam(defaultValue="20") @Min(1) @Max(100) int size) {
+            @RequestParam(defaultValue="1") @Min(1) int page, @RequestParam(defaultValue="10") @Min(1) @Max(100) int size) {
         return Result.success(board.uploads(scope,uploader,keyword,phase,awaitingDispatch,approvalStatus,page,size));
     }
     @PostMapping("/uploads/{id}/submit")

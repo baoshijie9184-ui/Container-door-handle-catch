@@ -156,14 +156,13 @@
             </div>
           </div>
           <div v-if="historyTotal > 0" class="history-pagination">
-            <el-pagination
-              background
+            <AppPagination
               :current-page="historyPage"
               :page-size="historyPageSize"
               :total="historyTotal"
               :page-sizes="[10, 20, 50, 100]"
-              :disabled="historyLoading"
-              layout="total, sizes, prev, pager, next, jumper"
+              :loading="historyLoading"
+              flush
               @current-change="onHistoryPageChange"
               @size-change="onHistorySizeChange"
             />
@@ -472,6 +471,8 @@ import { useTaskStore, useUploadStore, usePollingStore, CATEGORY_LABELS, CATEGOR
 import { useSingleImageUploadPreview } from '../../composables/useSingleImageUploadPreview'
 import { businessBatchNos, businessWorkOrderNos } from '../../config/businessTracePresets'
 import BusinessSeedEmptyHint from '../../components/BusinessSeedEmptyHint.vue'
+import AppPagination from '../../components/AppPagination.vue'
+import { useDefaultPageSize } from '../../composables/useDefaultPageSize'
 
 const taskStore = useTaskStore()
 const uploadStore = useUploadStore()
@@ -733,11 +734,17 @@ const historyFilterDevice = ref('')
 const historyFilterRegion = ref('')
 
 // 服务端分页
+const { defaultPageSize } = useDefaultPageSize()
 const historyPage = ref(1)
-const historyPageSize = ref(10)
+const historyPageSize = ref(defaultPageSize.value)
 const historyTotal = ref(0)
 const historyRecords = ref([])
 const historyLoading = ref(false)
+watch(defaultPageSize, (next, prev) => {
+  if (historyPageSize.value !== prev || historyPageSize.value === next) return
+  historyPageSize.value = next
+  if (historyTotal.value > 0) onHistorySizeChange(next)
+})
 
 let collaborationHistoryQuery
 const fetchHistoryWithFilters = async (page, size, savedFilters) => {

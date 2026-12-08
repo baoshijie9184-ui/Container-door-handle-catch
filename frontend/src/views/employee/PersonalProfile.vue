@@ -71,10 +71,12 @@ import CollectionEmptyState from '../../components/CollectionEmptyState.vue'
 import AppPagination from '../../components/AppPagination.vue'
 import CollaborationRefreshNotice from '../../components/CollaborationRefreshNotice.vue'
 import { useResourceChanges } from '../../composables/useResourceChanges'
+import { useDefaultPageSize } from '../../composables/useDefaultPageSize'
 import { clampPage } from '../../utils/pagination'
+const { defaultPageSize } = useDefaultPageSize()
 const request=captureAccountRequest(),user=useUserStore(),supervisor=computed(()=>user.role==='SUPERVISOR')
 const actor=computed(()=>JSON.stringify([user.userId,user.username,user.role,user.accountContext]))
-const profile=ref(null),rows=ref([]),pending=ref(false),total=ref(null),page=ref(1),pageSize=ref(20),status=ref(supervisor.value?'PENDING':'')
+const profile=ref(null),rows=ref([]),pending=ref(false),total=ref(null),page=ref(1),pageSize=ref(defaultPageSize.value),status=ref(supervisor.value?'PENDING':'')
 const loading=ref(false),saving=ref(false),error=ref(''),notice=ref(''),actionError=ref(''),uncertain=ref(false)
 const formOpen=ref(false),detailOpen=ref(false),formRef=ref(null),selected=ref(null),reviewReason=ref('')
 const form=reactive({name:'',gender:'',contact:'',reason:''})
@@ -105,6 +107,7 @@ async function load(target=page.value,targetSize=pageSize.value){
   }catch(e){if(active&&stamp===generation&&scope===actor.value)error.value=message(e)}finally{if(active&&stamp===generation)loading.value=false}
 }
 function changePageSize(nextSize){return load(1,nextSize)}
+watch(defaultPageSize,(next,prev)=>{if(pageSize.value===prev && pageSize.value!==next)changePageSize(next)})
 function resetAction(){command=null;uncertain.value=false;actionError.value=''}
 function openForm(previous){if(pending.value||!profile.value)return;resetAction();Object.assign(form,profileChanges(previous?.changes||profile.value),{reason:''});detailOpen.value=false;formOpen.value=true}
 async function openDetail(row){

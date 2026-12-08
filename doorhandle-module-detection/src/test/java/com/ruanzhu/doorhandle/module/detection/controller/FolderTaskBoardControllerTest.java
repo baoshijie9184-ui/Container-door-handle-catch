@@ -54,4 +54,18 @@ class FolderTaskBoardControllerTest {
         http.perform(request).andExpect(status().isOk()).andExpect(jsonPath("$.code").value(200))
                 .andExpect(jsonPath("$.data.total").value(0)).andExpect(jsonPath("$.data.items").isArray());
     }
+
+    @org.junit.jupiter.api.Test
+    void boardAndUploadsDefaultToTenItemsPerPage() throws Exception {
+        var mockedBoard = mock(FolderTaskBoard.class);
+        when(mockedBoard.list(isNull(), isNull(), isNull(), eq(false), eq(false), isNull(), isNull(), isNull(), eq(1), eq(10)))
+                .thenReturn(new FolderTaskBoard.PageRows(0L, java.util.List.of()));
+        when(mockedBoard.uploads(isNull(), isNull(), isNull(), isNull(), eq(false), isNull(), eq(1), eq(10)))
+                .thenReturn(new FolderTaskBoard.PageRows(0L, java.util.List.of()));
+        var http = MockMvcBuilders.standaloneSetup(new FolderTaskBoardController(mockedBoard, approval)).build();
+        http.perform(get("/api/detection/board")).andExpect(status().isOk()).andExpect(jsonPath("$.code").value(200));
+        http.perform(get("/api/detection/board/uploads")).andExpect(status().isOk()).andExpect(jsonPath("$.code").value(200));
+        verify(mockedBoard).list(isNull(), isNull(), isNull(), eq(false), eq(false), isNull(), isNull(), isNull(), eq(1), eq(10));
+        verify(mockedBoard).uploads(isNull(), isNull(), isNull(), isNull(), eq(false), isNull(), eq(1), eq(10));
+    }
 }

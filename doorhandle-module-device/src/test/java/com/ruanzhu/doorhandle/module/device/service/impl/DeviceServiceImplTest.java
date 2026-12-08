@@ -313,9 +313,11 @@ class DeviceServiceImplTest {
             return page;
         }).when(deviceCaptureAlertMapper).selectPage(any(), any());
 
-        Map<String, Object> result = deviceService.listCaptureAlerts("OPEN", "CRITICAL", "CAM-01", 1, 20);
+        Map<String, Object> result = deviceService.listCaptureAlerts("OPEN", "CRITICAL", "CAM-01", null, null);
 
         assertEquals(1L, result.get("total"));
+        assertEquals(1L, result.get("page"));
+        assertEquals(10L, result.get("size"));
         @SuppressWarnings("unchecked")
         List<DeviceCaptureAlert> records = (List<DeviceCaptureAlert>) result.get("records");
         assertEquals("ALERT-001", records.get(0).getAlertId());

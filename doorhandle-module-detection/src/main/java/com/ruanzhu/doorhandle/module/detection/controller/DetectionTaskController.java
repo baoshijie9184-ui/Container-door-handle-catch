@@ -172,7 +172,7 @@ public class DetectionTaskController {
     @GetMapping
     public Result<java.util.Map<String, Object>> listTasks(
             @RequestParam(defaultValue = "1") @Min(value = 1, message = "页码不能小于 1") int page,
-            @RequestParam(defaultValue = "20") @Min(value = 1, message = "每页数量不能小于 1") @Max(value = 200, message = "每页数量不能超过 200") int size,
+            @RequestParam(defaultValue = "10") @Min(value = 1, message = "每页数量不能小于 1") @Max(value = 200, message = "每页数量不能超过 200") int size,
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) String status,
             @RequestParam(required = false) String collector,
@@ -190,7 +190,7 @@ public class DetectionTaskController {
     public Result<java.util.Map<String, Object>> listByCollector(
             @RequestParam @NotBlank(message = "采集员不能为空") String collector,
             @RequestParam(defaultValue = "1") @Min(value = 1, message = "页码不能小于 1") int page,
-            @RequestParam(defaultValue = "20") @Min(value = 1, message = "每页数量不能小于 1") @Max(value = 200, message = "每页数量不能超过 200") int size
+            @RequestParam(defaultValue = "10") @Min(value = 1, message = "每页数量不能小于 1") @Max(value = 200, message = "每页数量不能超过 200") int size
     ) {
         return Result.success(detectionTaskService.listTasks(page, size, null, null, collector, null, null));
     }
@@ -199,7 +199,7 @@ public class DetectionTaskController {
     public Result<java.util.Map<String, Object>> listByDevice(
             @RequestParam @NotBlank(message = "设备名称不能为空") String deviceName,
             @RequestParam(defaultValue = "1") @Min(value = 1, message = "页码不能小于 1") int page,
-            @RequestParam(defaultValue = "20") @Min(value = 1, message = "每页数量不能小于 1") @Max(value = 200, message = "每页数量不能超过 200") int size
+            @RequestParam(defaultValue = "10") @Min(value = 1, message = "每页数量不能小于 1") @Max(value = 200, message = "每页数量不能超过 200") int size
     ) {
         return Result.success(detectionTaskService.listTasks(page, size, null, null, null, deviceName, null));
     }
@@ -208,7 +208,7 @@ public class DetectionTaskController {
     public Result<java.util.Map<String, Object>> listQualityQueue(
             @RequestParam @NotBlank(message = "请选择复检任务范围") String queue,
             @RequestParam(defaultValue = "1") @Min(value = 1, message = "页码不能小于 1") int page,
-            @RequestParam(defaultValue = "20") @Min(value = 1, message = "每页数量不能小于 1") @Max(value = 200, message = "每页数量不能超过 200") int size
+            @RequestParam(defaultValue = "10") @Min(value = 1, message = "每页数量不能小于 1") @Max(value = 200, message = "每页数量不能超过 200") int size
     ) {
         return Result.success(detectionTaskService.listQualityQueue(queue, page, size));
     }

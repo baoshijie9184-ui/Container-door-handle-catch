@@ -26,7 +26,7 @@ public class DetectionWorkUnitSupervisorController {
     @GetMapping("/history")
     @PreAuthorize("hasRole('SUPERVISOR')")
     public Result<DetectionApplicationHistory.Page> history(@RequestParam(defaultValue = "1") int page,
-                                                            @RequestParam(defaultValue = "20") int size,
+                                                            @RequestParam(defaultValue = "10") int size,
                                                             @RequestParam(required = false) String keyword,
                                                             @RequestParam(required = false) String taskId) {
         return Result.success(service.applicationHistory(page, size, keyword, taskId));

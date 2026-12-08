@@ -193,6 +193,7 @@
 <script setup>
 import DetectionCallFields from '@/components/DetectionCallFields.vue'
 import AppPagination from '@/components/AppPagination.vue'
+import { useDefaultPageSize } from '@/composables/useDefaultPageSize'
 import { DEFAULT_PAGE_SIZES, normalizePage, normalizePageSize } from '@/utils/pagination'
 
 import {computed,defineAsyncComponent,onBeforeUnmount,onMounted,ref,watch} from 'vue'
@@ -241,9 +242,10 @@ const listPhases=computed(()=>inboxKind.value==='verification' ? {} : inboxKind.
 const phase=computed(()=>Object.hasOwn(listPhases.value,route.query.phase) ? route.query.phase : '')
 const keyword=computed(()=>typeof route.query.keyword==='string' ? route.query.keyword : '')
 const assignedTaskId=computed(()=>!uploadsOnly.value && typeof route.query.assignedTaskId==='string' ? route.query.assignedTaskId : '')
+const { defaultPageSize } = useDefaultPageSize()
 const boardPageSizes = [...DEFAULT_PAGE_SIZES]
 const page=computed(()=>normalizePage(route.query.page, 1))
-const pageSize=computed(()=>normalizePageSize(route.query.size, boardPageSizes, 20))
+const pageSize=computed(()=>route.query.size ? normalizePageSize(route.query.size, boardPageSizes, defaultPageSize.value) : defaultPageSize.value)
 const query=ref(''),uploaderInput=ref(''),total=ref(0),totalLoaded=ref(false),rows=ref([]),loading=ref(false),error=ref('')
 const boardIcon=computed(()=>uploadsOnly.value ? 'FolderOpened' : verificationList.value || inboxKind.value==='verification' ? 'CircleCheck' : 'Tickets')
 const emptyMessage=computed(()=>{
@@ -316,9 +318,16 @@ function searchColleague(){
 function search(){changeFilters({keyword:query.value.trim() || undefined,assignedTaskId:undefined,uploader:uploadsOnly.value && uploadScope.value==='team' ? uploaderInput.value.trim() || undefined : undefined,page:undefined})}
 function turn(value){if(value!==page.value)changeFilters({page:value===1 ? undefined : String(value)})}
 function changeSize(value){
-  const next=normalizePageSize(value, boardPageSizes, 20)
-  if(next!==pageSize.value)changeFilters({size:next===20 ? undefined : String(next),page:undefined})
+  const next=normalizePageSize(value, boardPageSizes, defaultPageSize.value)
+  if(next!==pageSize.value)changeFilters({size:next===defaultPageSize.value ? undefined : String(next),page:undefined})
+  else if(route.query.size && next===defaultPageSize.value)changeFilters({size:undefined,page:undefined})
 }
+watch(defaultPageSize,(next,prev)=>{
+  if(next===prev || route.query.size)return
+  if(route.name!=='folderTaskBoard' && !uploadsOnly.value && !taskList.value)return
+  if(page.value!==1)changeFilters({page:undefined})
+  else load()
+})
 function previewTaskId(row){return Number(row.canReadTask) ? row.taskId : row.myDetectionTaskId}
 function dispatchUnavailable(row){
   if(applicationId.value && !application.value)return '请先读取检测申请'

@@ -113,7 +113,6 @@ const { records, total, loading, error, filterError, filters, pagination, hasFil
   validateFilters: values => values.keyword?.length > 64 ? '请输入不超过 64 个字符的工号或申请号。'
     : values.taskId && !ids.test(values.taskId) ? '请输入完整任务编号，可使用字母、数字、下划线与连字符。' : ''
 })
-pagination.size = 20
 
 const text = value => typeof value === 'string' ? value.trim() : ''
 const formatTime = value => beijingDateTime(value).slice(0, 16) || '时间未记录'

@@ -32,7 +32,7 @@ public class HistoricalDetectionLedgerController {
     @GetMapping
     public Result<Page> list(@RequestParam(defaultValue = "mine") String scope,
                              @RequestParam(defaultValue = "1") @Min(1) int page,
-                             @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
+                             @RequestParam(defaultValue = "10") @Min(1) @Max(100) int size) {
         return Result.success(ledger.list(scope, page, size));
     }
 

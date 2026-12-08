@@ -1,7 +1,7 @@
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import request from '../api/request'
 import { knownCount } from '../utils/countPresentation'
-import { clampPage } from '../utils/pagination'
+import { clampPage, readDefaultPageSize, subscribeDefaultPageSize } from '../utils/pagination'
 import { useUserStore } from '../stores/user'
 import { useResourceChanges } from './useResourceChanges'
 
@@ -9,11 +9,21 @@ import { useResourceChanges } from './useResourceChanges'
 export function useManagedList(endpoint, filterKeys, options={}) {
   const user = useUserStore()
   const filters = reactive(Object.fromEntries(filterKeys.map(key => [key,''])))
-  const pagination = reactive({current:1,size:10})
+  const initialDefaultSize = readDefaultPageSize()
+  const pagination = reactive({current:1,size:initialDefaultSize})
   const records = ref([]), total = ref(null), loading = ref(false), error = ref(''), loaded = ref(false), filterError=ref('')
   const applied = ref(null), requested = ref(null)
-  let generation=0, disposed=false, pendingKey=''
-  onBeforeUnmount(()=>{disposed=true;generation++})
+  let generation=0, disposed=false, pendingKey='', knownDefaultSize=initialDefaultSize
+  const unsubscribeDefaultSize = subscribeDefaultPageSize(nextSize => {
+    const prevDefault = knownDefaultSize
+    knownDefaultSize = nextSize
+    if (disposed || pagination.size !== prevDefault || pagination.size === nextSize) return
+    pagination.size = nextSize
+    if (loaded.value || applied.value) {
+      read({page:1,size:nextSize,filters:applied.value?.filters || snapshot()})
+    }
+  })
+  onBeforeUnmount(()=>{disposed=true;generation++;unsubscribeDefaultSize()})
   const snapshot=()=>Object.fromEntries(filterKeys.flatMap(key=>{
     const value=typeof filters[key]==='string'?filters[key].trim():filters[key]
     return value==null||value===''?[]:[[key,value]]

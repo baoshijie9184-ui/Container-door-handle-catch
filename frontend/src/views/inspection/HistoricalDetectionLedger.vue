@@ -104,7 +104,6 @@ const scope = computed(() => isSupervisor.value && route.query.scope === 'all' ?
 const account = () => JSON.stringify([user.accountEpoch, user.accountContext, user.role, user.isAuthenticated])
 const { records, total, loading, error, filters, pagination, search, refresh, retry, changePage, changeSize } =
   useManagedList('/api/detection/historical-ledger', ['scope'], { scope: account, canRead: () => user.isAuthenticated })
-pagination.size = 20
 
 watch([scope, account], () => {
   filters.scope = scope.value

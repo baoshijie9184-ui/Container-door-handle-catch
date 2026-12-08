@@ -180,10 +180,12 @@ import { beijingDateTime } from '@/utils/beijingTime'
 import { useUserStore } from '@/stores/user'
 import CollectionEmptyState from '@/components/CollectionEmptyState.vue'
 import AppPagination from '@/components/AppPagination.vue'
+import { useDefaultPageSize } from '@/composables/useDefaultPageSize'
 import { knownCount } from '@/utils/countPresentation'
 import { clampPage } from '@/utils/pagination'
 
 const router=useRouter(), route=useRoute(), userStore=useUserStore()
+const { defaultPageSize } = useDefaultPageSize()
 const resourceId=value=>typeof value==='number' && Number.isSafeInteger(value) && value>0 ? String(value) : typeof value==='string' && /^[1-9]\d*$/.test(value) ? value : ''
 const deviceCodeFromRoute=computed(()=>typeof route.query.deviceCode==='string'?route.query.deviceCode:'')
 const deviceIdFromRoute=computed(()=>resourceId(route.query.deviceId))
@@ -194,7 +196,7 @@ const isSupervisor=computed(()=>userStore.isAuthenticated && userStore.role==='S
 const records=ref([]), loading=ref(false), total=ref(null), listError=ref(''), filterError=ref('')
 const { latest:usageChanges }=useLatestChanges(records,'DEVICE_USAGE','DEVICE_USAGE')
 const appliedQuery=ref(null), requestedQuery=ref(null)
-const pagination=reactive({current:1,size:10})
+const pagination=reactive({current:1,size:defaultPageSize.value})
 const filters=reactive({deviceCode:deviceCodeFromRoute.value,employeeName:'',employeeNumber:'',status:'',startTimeRange:[]})
 const detailVisible=ref(false),selectedRecord=ref(null)
 const statusOptions=[{value:'IN_USE',label:'使用中'},{value:'RETURNED',label:'已归还'}]
@@ -311,6 +313,11 @@ const searchRecords=()=>fetchRecords({page:1,size:pagination.size,filters:filter
 const refreshRecords=()=>fetchRecords(loading.value && requestedQuery.value ? requestedQuery.value : appliedQuery.value || requestedQuery.value || {page:1,size:pagination.size,filters:filterSnapshot()})
 const retryRecords=()=>fetchRecords(requestedQuery.value || {page:1,size:pagination.size,filters:filterSnapshot()})
 const handleSizeChange=size=>Number.isSafeInteger(size)&&size>0?fetchRecords({page:1,size,filters:appliedQuery.value?.filters || filterSnapshot()}):undefined
+watch(defaultPageSize,(next,prev)=>{
+  if(pagination.size!==prev || pagination.size===next)return
+  pagination.size=next
+  if(appliedQuery.value)handleSizeChange(next)
+})
 const handleCurrentChange=page=>Number.isSafeInteger(page)&&page>0?fetchRecords({page,size:pagination.size,filters:appliedQuery.value?.filters || filterSnapshot()}):undefined
 function resetFilters(){filters.deviceCode=deviceCodeFromRoute.value;filters.employeeName='';filters.employeeNumber='';filters.status='';filters.startTimeRange=[];return searchRecords()}
 const backToDeviceList=()=>router.push({name:'devices'})

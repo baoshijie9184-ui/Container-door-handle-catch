@@ -85,7 +85,6 @@ const { records, total, loading, error, filters, pagination, hasFilters, search,
     scope: accountScope,
     canRead: () => visible.value && canViewAlerts()
   })
-pagination.size = 20
 
 function openAlerts() {
   if (!canViewAlerts()) return

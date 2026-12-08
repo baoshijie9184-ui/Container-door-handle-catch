@@ -266,18 +266,20 @@ import ReportBasis from '../components/ReportBasis.vue'
 import ReportSnapshotIdentity from '../components/ReportSnapshotIdentity.vue'
 import { knownCount } from '../utils/countPresentation'
 import { clampPage } from '../utils/pagination'
+import { useDefaultPageSize } from '../composables/useDefaultPageSize'
 
+const { defaultPageSize } = useDefaultPageSize()
 const reportTime = value => value ? beijingDateTime(value) || '时间格式未知' : '未记录'
 const exportFormat = ref('md')
 const route = useRoute(), userStore = useUserStore()
 const states = { DRAFT: '个人草稿', SUBMITTED: '待审批', APPROVED: '审批通过', REJECTED: '已驳回', WITHDRAWN: '已撤回' }
 const auditLabels = { CREATE: '创建草稿', EDIT: '保存草稿', SUBMIT: '提交审批', WITHDRAW: '撤回', REVISE: '创建修订', APPROVE: '审批通过', REJECT: '驳回', EXPORT: '导出', EVENT_RETRY: '重新发送状态' }
 const auditIcons = { APPROVE:'CircleCheck', REJECT:'CircleClose', EXPORT:'Download', EDIT:'Edit', SUBMIT:'DocumentChecked', WITHDRAW:'RefreshLeft', REVISE:'DocumentCopy', EVENT_RETRY:'Refresh' }
-const records = ref([]), status = ref(''), keyword = ref(''), page = ref(1), pageSize = ref(20), total = ref(null), loading = ref(false), error = ref('')
+const records = ref([]), status = ref(''), keyword = ref(''), page = ref(1), pageSize = ref(defaultPageSize.value), total = ref(null), loading = ref(false), error = ref('')
 const { latest:latestChanges } = useLatestChanges(records,'QUALITY_REPORT','QUALITY_REPORT','reportId')
 const appliedQuery = reactive({ keyword:'', status:'' })
-const requestedQuery = reactive({ keyword:'', status:'', page:1, size:20 })
-const listLoaded = ref(false), appliedPage = ref(1), appliedSize = ref(20)
+const requestedQuery = reactive({ keyword:'', status:'', page:1, size:defaultPageSize.value })
+const listLoaded = ref(false), appliedPage = ref(1), appliedSize = ref(defaultPageSize.value)
 const filtersDirty = computed(() => keyword.value.trim()!==appliedQuery.keyword || (status.value||'')!==appliedQuery.status)
 const busy = ref(false), detail = ref(null), detailVisible = ref(false), detailLoading = ref(false), detailError = ref(''), audits = ref([])
 const events=ref([]),eventsError=ref(''),eventsLoading=ref(false)
@@ -356,6 +358,9 @@ async function load(queryOverride) {
 function search() { load({ keyword:keyword.value.trim(), status:status.value || '', page:1, size:pageSize.value }) }
 function loadAppliedPage(nextPage) { load({ ...appliedQuery, page:nextPage, size:pageSize.value }) }
 function changePageSize(nextSize) { pageSize.value = nextSize; load({ ...appliedQuery, page:1, size:nextSize }) }
+watch(defaultPageSize, (next, prev) => {
+  if (pageSize.value === prev && pageSize.value !== next) changePageSize(next)
+})
 function retryList() { load({ ...requestedQuery }) }
 function resetSearch() { keyword.value = ''; status.value = approvalOnly.value ? 'SUBMITTED' : ''; search() }
 const candidateTasks = ref([]), candidateTasksLoading = ref(false)

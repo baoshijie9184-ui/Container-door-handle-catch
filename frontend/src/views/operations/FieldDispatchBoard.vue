@@ -442,6 +442,7 @@ import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import CollectionCitySelect from '@/components/CollectionCitySelect.vue'
 import AppPagination from '@/components/AppPagination.vue'
+import { useDefaultPageSize } from '@/composables/useDefaultPageSize'
 import { clampPage } from '@/utils/pagination'
 import { captureAccountRequest } from '@/api/request'
 import { useUserStore } from '@/stores/user'
@@ -498,8 +499,15 @@ const keyword = ref('')
 const loading = ref(false)
 const listError = ref('')
 const records = ref([])
-const pageSize = ref(20)
+const { defaultPageSize } = useDefaultPageSize()
+const pageSize = ref(defaultPageSize.value)
 const page = ref(1)
+watch(defaultPageSize, (next, prev) => {
+  if (pageSize.value === prev && pageSize.value !== next) {
+    pageSize.value = next
+    page.value = 1
+  }
+})
 const visibleRecords = computed(() => {
   const safePage = clampPage(page.value, records.value.length, pageSize.value)
   return records.value.slice((safePage - 1) * pageSize.value, safePage * pageSize.value)

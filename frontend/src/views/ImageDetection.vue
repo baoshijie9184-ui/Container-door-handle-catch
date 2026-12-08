@@ -409,6 +409,7 @@ import {
 import { formatEvidenceConfidence } from '../utils/qualityRecords'
 import { useQualityTaskActions } from '../composables/useQualityTaskActions'
 import { useDetectionHistory } from '../composables/useDetectionHistory'
+import { useDefaultPageSize } from '../composables/useDefaultPageSize'
 import { useQualityReportDownloads } from '../composables/useQualityReportDownloads'
 import CollectionCitySelect from '../components/CollectionCitySelect.vue'
 import CollectionEmptyState from '../components/CollectionEmptyState.vue'
@@ -464,6 +465,13 @@ const {
   retryHistoryRead,
   forgetTasks:forgetHistoryTasks
 } = useDetectionHistory(taskStore, pollingStore)
+const { defaultPageSize } = useDefaultPageSize()
+historyPageSize.value = defaultPageSize.value
+watch(defaultPageSize, (next, prev) => {
+  if (historyPageSize.value !== prev || historyPageSize.value === next) return
+  historyPageSize.value = next
+  if (historyLoaded.value) onHistorySizeChange(next)
+})
 const stageLabelMap = Object.fromEntries(RECORD_STAGE_TABS.filter(t => t.value).map(t => [t.value, t.label]))
 const historyAppliedDescription = computed(() => Object.entries(historyAppliedFilters.value).map(([key,value]) => `${({keyword:'关键词',collector:'采集人员',deviceName:'设备名称',region:'采集城市',reviewStage:'记录阶段'})[key] || key}：${key === 'reviewStage' ? (stageLabelMap[value] || value) : value}`).join(' · ') || '全部条件')
 const historyMoreFiltersOpen = ref(false)

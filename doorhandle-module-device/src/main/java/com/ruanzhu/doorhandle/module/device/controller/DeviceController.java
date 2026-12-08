@@ -192,7 +192,7 @@ public class DeviceController {
             @RequestParam(required = false) String alertLevel,
             @RequestParam(required = false) String deviceCode,
             @RequestParam(defaultValue = "1") Integer page,
-            @RequestParam(defaultValue = "20") Integer size) {
+            @RequestParam(defaultValue = "10") Integer size) {
         return Result.success(deviceService.listCaptureAlerts(status, alertLevel, deviceCode, page, size));
     }
 

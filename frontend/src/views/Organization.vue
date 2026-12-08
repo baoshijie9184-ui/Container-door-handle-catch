@@ -119,9 +119,11 @@ import AppPagination from '../components/AppPagination.vue'
 import { beijingDateTime } from '../utils/beijingTime'
 import { knownCount } from '../utils/countPresentation'
 import { clampPage } from '../utils/pagination'
+import { useDefaultPageSize } from '../composables/useDefaultPageSize'
 
 const userStore = useUserStore()
-const mine = ref(null), accounts = ref([]), departments = ref([]), total = ref(null), page = ref(1), pageSize = ref(20), keyword = ref('')
+const { defaultPageSize } = useDefaultPageSize()
+const mine = ref(null), accounts = ref([]), departments = ref([]), total = ref(null), page = ref(1), pageSize = ref(defaultPageSize.value), keyword = ref('')
 const { latest:bindingChanges }=useLatestChanges(accounts,'ACCOUNT_BINDING','ORGANIZATION','userId')
 const loading = ref(false), error = ref(''), saving = ref(false)
 const accountError=ref(''),departmentReadError=ref(''),accountsLoaded=ref(false),departmentsLoaded=ref(false),appliedKeyword=ref('')
@@ -217,6 +219,11 @@ function search(){return load(keyword.value.trim(),1,pageSize.value)}
 function resetSearch(){keyword.value='';return search()}
 function changePage(next){if(!loading.value && Number.isSafeInteger(next) && next>0)return load(appliedKeyword.value,next,pageSize.value)}
 function changePageSize(next){if(!loading.value && Number.isSafeInteger(next) && next>0)return load(appliedKeyword.value,1,next)}
+watch(defaultPageSize, (next, prev) => {
+  if (pageSize.value !== prev || pageSize.value === next) return
+  pageSize.value = next
+  if (isSupervisor.value && accountsLoaded.value) load(appliedKeyword.value, 1, next)
+})
 async function findEmployees(name = '') {
   if(!active || !isSupervisor.value || !bindingDialog.value||saving.value||bindingUncertain.value)return
   const current = ++employeeGeneration

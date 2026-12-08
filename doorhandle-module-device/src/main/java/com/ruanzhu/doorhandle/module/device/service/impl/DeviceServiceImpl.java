@@ -327,9 +327,11 @@ public class DeviceServiceImpl implements DeviceService {
     @Override
     @Cacheable(cacheNames = "device", key = "'cam-only:capture-alerts:' + T(java.util.Objects).toString(#status, '') + ':' + T(java.util.Objects).toString(#alertLevel, '') + ':' + T(java.util.Objects).toString(#deviceCode, '') + ':' + #page + ':' + #size")
     public Map<String, Object> listCaptureAlerts(String status, String alertLevel, String deviceCode, Integer page, Integer size) {
-        Page<DeviceCaptureAlert> pageParam = new Page<>(page == null ? 1 : page, size == null ? 20 : size);
+        int safePage = (page == null || page < 1) ? 1 : Math.min(page, 10000);
+        int safeSize = (size == null || size < 1) ? 10 : Math.min(size, 100);
+        Page<DeviceCaptureAlert> pageParam = new Page<>(safePage, safeSize);
         QueryWrapper<DeviceCaptureAlert> wrapper = new QueryWrapper<DeviceCaptureAlert>()
-                .eq("device_type", Device.IMAGE_CAPTURE).orderByDesc("created_at");
+                .eq("device_type", Device.IMAGE_CAPTURE).orderByDesc("created_at").orderByDesc("id");
         if (StringUtils.hasText(status)) {
             wrapper.eq("status", status.trim().toUpperCase());
         }
