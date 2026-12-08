@@ -181,4 +181,17 @@ test('CC Switch custom provider presets, per-model thinking config, validation a
   assert.ok(dialogSrc.includes('/api/agent/model-config/provider-models'))
   assert.ok(dialogSrc.includes('思考程度'))
   assert.ok(configSrc.includes('ProviderEditorDialog'))
+
+  // Never expose third-party reference brand name "CC-Switch" in user-facing templates
+  for (const rel of [
+    ['src', 'views', 'AgentModelConfig.vue'],
+    ['src', 'components', 'chat', 'ProviderEditorDialog.vue'],
+    ['src', 'views', 'AgentLlmManagement.vue'],
+    ['src', 'components', 'ModelQuotaInsights.vue']
+  ]) {
+    const vueSrc = readFrontendFile(...rel)
+    const tplMatch = vueSrc.match(/<template>[\s\S]*<\/template>/)
+    const tpl = (tplMatch ? tplMatch[0] : vueSrc).replace(/<!--[\s\S]*?-->/g, '')
+    assert.doesNotMatch(tpl, /CC[- ]?Switch/i, `${rel.join('/')} template must not display CC-Switch`)
+  }
 })

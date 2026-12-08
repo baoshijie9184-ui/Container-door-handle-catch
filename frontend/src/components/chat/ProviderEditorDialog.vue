@@ -224,7 +224,7 @@
             </el-select>
           </div>
 
-          <div class="cc-switch-row">
+          <div class="cc-toggle-row">
             <div>
               <span class="cc-field-label">完整 URL</span>
               <small class="cc-field-sub">开启后直接按上方请求地址发请求，不再自动拼接 <code>/chat/completions</code></small>
@@ -1079,13 +1079,13 @@ function submit() {
 .cc-full-select {
   width: 100%;
 }
-.cc-switch-row {
+.cc-toggle-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
 }
-.cc-switch-row > div {
+.cc-toggle-row > div {
   display: flex;
   flex-direction: column;
   gap: 2px;

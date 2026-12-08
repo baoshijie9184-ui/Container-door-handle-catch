@@ -32,7 +32,7 @@
             type="button"
             class="cc-rail-add-btn"
             :disabled="busy"
-            title="添加新供应商（CC-Switch 预设或自定义）"
+            title="添加新供应商（内置预设或自定义）"
             @click="openAddProviderDialog"
           >
             <AppIcon name="Plus" :size="13" />
@@ -373,7 +373,7 @@
                 @click="openAddProviderDialog"
               >
                 <AppIcon name="Plus" :size="14" />
-                <span>添加供应商（CC-Switch 预设）</span>
+                <span>添加供应商</span>
               </button>
               <span v-else class="cc-muted">新任务使用发布后版本，正在执行的任务保留原版本</span>
             </div>
