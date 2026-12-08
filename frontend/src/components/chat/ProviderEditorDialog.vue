@@ -143,7 +143,7 @@
           :placeholder="hasExistingCredential ? '已配置凭证，留空则保留现有 API Key' : '请输入供应商 API Key，服务器加密保存且不回传明文'"
         />
         <small class="cc-field-sub">
-          {{ hasExistingCredential ? '留空保留现有加密凭证；填写新值将在保存草稿并发布后替换生效。' : '凭证仅保存在服务端加密快照，浏览器不会持久化缓存。' }}
+          {{ hasExistingCredential ? '留空保留现有加密凭证；填写新值将在保存草稿并发布后替换生效。' : '凭证仅保存在服务端加密配置中，浏览器不会持久化缓存。' }}
         </small>
       </div>
 

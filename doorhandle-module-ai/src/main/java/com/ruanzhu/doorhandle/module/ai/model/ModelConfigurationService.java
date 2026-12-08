@@ -1,5 +1,6 @@
 package com.ruanzhu.doorhandle.module.ai.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ruanzhu.doorhandle.contracts.agent.*;
@@ -29,6 +30,7 @@ public class ModelConfigurationService implements ModelConfigurationApi {
     public static final Set<String> AUTH_FIELDS = Set.of("BEARER", "X_GOOG_API_KEY", "X_API_KEY");
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public record ProviderProfile(
             String key,
             String name,
@@ -41,11 +43,13 @@ public class ModelConfigurationService implements ModelConfigurationApi {
             String presetId) {}
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public record Option(String id, boolean enabled, String displayName, ModelThinkingPolicy thinking) {
         public Option(String id, boolean enabled) { this(id, enabled, null, null); }
     }
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public record Document(
             List<Option> models,
             String defaultModel,

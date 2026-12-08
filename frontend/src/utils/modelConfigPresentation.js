@@ -1,5 +1,5 @@
 // Display allowlist only. Credentials and extra model metadata are never projected.
-import { formatThinkingBadge, normalizeThinkingPolicy } from './providerPresets'
+import { formatThinkingBadge, normalizeThinkingPolicy } from './providerPresets.js'
 
 export const modelConfigFields = {
   providers:'自定义供应商配置',

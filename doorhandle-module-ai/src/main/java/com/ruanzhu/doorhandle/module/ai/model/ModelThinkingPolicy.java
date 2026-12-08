@@ -1,5 +1,7 @@
 package com.ruanzhu.doorhandle.module.ai.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.agentscope.core.model.GenerateOptions;
@@ -14,6 +16,7 @@ import java.util.Set;
  * Translated safely by each provider adapter so incompatible formats never leak across providers.
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
+@JsonIgnoreProperties(ignoreUnknown = true)
 public record ModelThinkingPolicy(
         String mode,
         Boolean includeThoughts,
@@ -25,11 +28,13 @@ public record ModelThinkingPolicy(
             "api_key", "apikey", "authorization", "model", "messages", "contents", "input", "tools", "stream");
     private static final ObjectMapper JSON = new ObjectMapper();
 
+    @JsonIgnore
     public String normalizedMode() {
         if (mode == null || mode.isBlank()) return "AUTO";
         return mode.trim().toUpperCase(Locale.ROOT);
     }
 
+    @JsonIgnore
     public boolean isAuto() {
         return "AUTO".equals(normalizedMode());
     }
