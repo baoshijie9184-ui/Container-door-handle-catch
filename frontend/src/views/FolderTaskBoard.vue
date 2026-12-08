@@ -220,11 +220,11 @@ const inbox=computed(()=>!uploadsOnly.value && !supervisor.value && employeeInbo
 const inboxKind=computed(()=>inbox.value && ['detection','verification'].includes(route.query.kind) ? route.query.kind : undefined)
 const inboxTitle=computed(()=>({detection:'待我检测',verification:'待我复检'})[inboxKind.value])
 const directory=computed(()=>typeof route.query.directory==='string' ? route.query.directory : '')
-const phases={'':'全部',READY:'未检测',DETECTING:'检测中',MODEL_DONE:'检测完成',VERIFYING:'复检',DONE:'已复检'}
-const detectionPhases={'':'全部',READY:'未检测',DETECTING:'检测中',MODEL_DONE:'检测完成'}
-const inboxPhases={'':'全部待办',READY:'未检测',VERIFYING:'复检'}
-const verificationPhases={'':'全部',WAITING_CHECK:'待复检',VERIFYING:'复检中',CHECKED:'已复检'}
-const pendingDetectionPhases={'':'全部未检测',READY:'未检测'}
+const phases={'':'全部',READY:'待初次检测',DETECTING:'初次检测中',MODEL_DONE:'初次检测完成',VERIFYING:'复检中',DONE:'复检完成'}
+const detectionPhases={'':'全部',READY:'待初次检测',DETECTING:'初次检测中',MODEL_DONE:'初次检测完成'}
+const inboxPhases={'':'全部待办',READY:'待初次检测',VERIFYING:'复检中'}
+const verificationPhases={'':'全部',WAITING_CHECK:'初次检测完成',VERIFYING:'复检中',CHECKED:'复检完成'}
+const pendingDetectionPhases={'':'全部待初次检测',READY:'待初次检测'}
 const listPhases=computed(()=>inboxKind.value==='verification' ? {} : inboxKind.value==='detection' ? pendingDetectionPhases : verificationList.value ? verificationPhases : taskList.value==='detection' ? detectionPhases : inbox.value ? inboxPhases : phases)
 const phase=computed(()=>Object.hasOwn(listPhases.value,route.query.phase) ? route.query.phase : '')
 const keyword=computed(()=>typeof route.query.keyword==='string' ? route.query.keyword : '')

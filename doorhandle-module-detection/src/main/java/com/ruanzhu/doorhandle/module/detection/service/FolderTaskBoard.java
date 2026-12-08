@@ -56,28 +56,36 @@ public class FolderTaskBoard {
             "detection", Set.of("UPLOADING","READY","DETECTING","FAILED","CANCELLED","MODEL_DONE"),
             "verification", Set.of("WAITING_CHECK","VERIFYING","CHECKED","FOLLOW_UP"));
     // Older completed runs can have no verification record. They remain in the detection list.
-    private static final String LIST_PHASE = """
-        CASE WHEN t.status='FAILED' AND t.flow_status='RECHECK_REQUIRED' THEN 'FOLLOW_UP'
-             WHEN t.status IN ('COMPLETED','PARTIAL_FAILED') THEN CASE
-                  WHEN t.flow_status IN ('RECHECK_REQUIRED','REWORK_REQUIRED','HOLD')
-                       OR (t.flow_status='CONFIRMED' AND t.review_conclusion='NEEDS_RECHECK') THEN 'FOLLOW_UP'
-                  WHEN t.review_status='PENDING' AND t.flow_status='REVIEWING' THEN 'VERIFYING'
-                  WHEN t.review_status='PENDING' AND t.flow_status='PENDING_REVIEW' THEN 'WAITING_CHECK'
-                  WHEN t.review_status='REVIEWED' OR t.reviewed_at IS NOT NULL THEN 'CHECKED'
-                  WHEN t.flow_status='REVIEWING' THEN 'VERIFYING'
-                  WHEN t.review_status='PENDING' OR t.flow_status='PENDING_REVIEW' THEN 'WAITING_CHECK'
-                  ELSE 'MODEL_DONE' END
-             WHEN t.status IN ('FAILED','CANCELLED','UPLOADING') THEN t.status
-             WHEN t.status IN ('READY','UPLOADED','PENDING') THEN 'READY'
-             ELSE 'DETECTING' END
-        """;
-    // Aggregate filters and the two supervisor lists use the same stage evidence.
-    private static final String PHASE = "CASE (" + LIST_PHASE + ") " + """
-        WHEN 'WAITING_CHECK' THEN 'VERIFYING' WHEN 'FOLLOW_UP' THEN 'VERIFYING'
-        WHEN 'CHECKED' THEN 'DONE' WHEN 'UPLOADING' THEN 'READY' WHEN 'CANCELLED' THEN 'FAILED'
-        WHEN 'MODEL_DONE' THEN 'MODEL_DONE' WHEN 'VERIFYING' THEN 'VERIFYING'
-        WHEN 'READY' THEN 'READY' WHEN 'FAILED' THEN 'FAILED' ELSE 'DETECTING' END
-        """;
+    private static final String LIST_PHASE = listPhaseSql("t.");
+    // Aggregate filters align with the 5 lifecycle stages: 待初次检测 / 初次检测中 / 初次检测完成 / 复检中 / 复检完成.
+    private static final String PHASE = phaseFromListPhaseSql(LIST_PHASE, false);
+
+    private static String listPhaseSql(String alias) {
+        return """
+            CASE WHEN %1$sstatus='FAILED' AND %1$sflow_status='RECHECK_REQUIRED' THEN 'FOLLOW_UP'
+                 WHEN %1$sstatus IN ('COMPLETED','PARTIAL_FAILED') THEN CASE
+                      WHEN %1$sflow_status IN ('RECHECK_REQUIRED','REWORK_REQUIRED','HOLD')
+                           OR (%1$sflow_status='CONFIRMED' AND %1$sreview_conclusion='NEEDS_RECHECK') THEN 'FOLLOW_UP'
+                      WHEN %1$sreview_status='PENDING' AND %1$sflow_status='REVIEWING' THEN 'VERIFYING'
+                      WHEN %1$sreview_status='PENDING' AND %1$sflow_status='PENDING_REVIEW' THEN 'WAITING_CHECK'
+                      WHEN %1$sreview_status='REVIEWED' OR %1$sreviewed_at IS NOT NULL THEN 'CHECKED'
+                      WHEN %1$sflow_status='REVIEWING' THEN 'VERIFYING'
+                      WHEN %1$sreview_status='PENDING' OR %1$sflow_status='PENDING_REVIEW' THEN 'WAITING_CHECK'
+                      ELSE 'MODEL_DONE' END
+                 WHEN %1$sstatus IN ('FAILED','CANCELLED','UPLOADING') THEN %1$sstatus
+                 WHEN %1$sstatus IN ('READY','UPLOADED','PENDING') THEN 'READY'
+                 ELSE 'DETECTING' END
+            """.formatted(alias);
+    }
+
+    private static String phaseFromListPhaseSql(String listPhaseExpr, boolean dispatchedChild) {
+        String readyTarget = dispatchedChild ? "'DETECTING'" : "'READY'";
+        return "CASE (" + listPhaseExpr + ") "
+                + "WHEN 'WAITING_CHECK' THEN 'MODEL_DONE' WHEN 'FOLLOW_UP' THEN 'MODEL_DONE' "
+                + "WHEN 'CHECKED' THEN 'DONE' WHEN 'UPLOADING' THEN " + readyTarget + " WHEN 'CANCELLED' THEN 'FAILED' "
+                + "WHEN 'MODEL_DONE' THEN 'MODEL_DONE' WHEN 'VERIFYING' THEN 'VERIFYING' "
+                + "WHEN 'READY' THEN " + readyTarget + " WHEN 'FAILED' THEN 'FAILED' ELSE 'DETECTING' END";
+    }
     private static final String COLUMNS = """
         t.task_id AS taskId,COALESCE(t.detection_number,t.upload_number) AS taskNumber,t.upload_number AS uploadNumber,t.detection_number AS detectionNumber,t.verification_number AS verificationNumber,t.task_type AS taskType,t.image_folder_name AS folder,t.source_oss_prefix AS prefix,
         CAST(t.version AS CHAR) AS mutationVersion,
@@ -215,10 +223,19 @@ public class FolderTaskBoard {
                 args.addValue("q", normalizedQ).addValue("qLegacy", legacyQ);
             }
         }
+        String effectiveUploadPhase = PHASE;
         if (phase != null && !phase.isBlank()) {
             if (!BOARD_PHASES.contains(phase)) throw bad("未知任务阶段");
-            where += " AND "+readable+" AND ("+PHASE+")=:phase";
-            args.addValue("phase",phase);
+            var childScope = access.currentSqlScope("c.");
+            String childReadable = childScope == null ? "1=1" : "(" + childScope.predicate() + ")";
+            if (childScope != null) childScope.parameters().forEach(args::addValue);
+            effectiveUploadPhase = "COALESCE((SELECT " + phaseFromListPhaseSql(listPhaseSql("c."), true)
+                    + " FROM detection_task c WHERE c.task_type='OSS_FOLDER' AND c.status<>'CANCELLED'"
+                    + " AND t.source_oss_prefix IS NOT NULL AND t.source_oss_prefix<>''"
+                    + " AND BINARY c.source_oss_prefix=BINARY t.source_oss_prefix AND " + childReadable
+                    + " ORDER BY c.id DESC LIMIT 1), " + PHASE + ")";
+            where += " AND " + readable + " AND (" + effectiveUploadPhase + ")=:phase";
+            args.addValue("phase", phase);
         }
         // Shared rows expose upload registration only. Folder paths and processing data follow task read access.
         String permitted = "CASE WHEN "+readable+" THEN ";
@@ -227,7 +244,7 @@ public class FolderTaskBoard {
             DATE_FORMAT(t.created_at,'%Y-%m-%d %H:%i:%s') AS registeredAt,
             (t.status='UPLOADING') AS uploadPending,
             """+permitted+"1 ELSE 0 END AS canReadTask, "
-            +permitted+"t.source_oss_prefix END AS prefix, "+permitted+PHASE+" END AS phase, "
+            +permitted+"t.source_oss_prefix END AS prefix, "+permitted+effectiveUploadPhase+" END AS phase, "
             +permitted+LIST_PHASE+" END AS listPhase, "+permitted+"t.status END AS modelStatus, "
             +permitted+"t.review_status END AS reviewStatus, "
             +permitted+"t.processed_images END AS processedImages, "+permitted+"t.failed_images END AS failedImages, "

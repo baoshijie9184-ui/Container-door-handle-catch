@@ -13,13 +13,13 @@ test('批次可用状态和角色操作保持一致',async()=>{
   assert.equal(initialDetectorLabel(detectingRow),'')
   assert.equal(availabilityLabel({usable:false,availabilityReason:'INELIGIBLE',effectiveListPhase:'DETECTING',effectiveModelStatus:'DETECTING',detectorName:'林涛',detectorEmployeeNumber:'DET-073'}),'初次检测中（林涛 · DET-073）')
   const waitReviewRow={usable:false,availabilityReason:'INELIGIBLE',effectiveListPhase:'WAITING_CHECK',effectiveModelStatus:'COMPLETED',effectiveReviewStatus:'PENDING',detectorName:'张三',detectorEmployeeNumber:'DET-001'}
-  assert.equal(availabilityLabel(waitReviewRow),'待二次复检测')
+  assert.equal(availabilityLabel(waitReviewRow),'初次检测完成')
   assert.equal(initialDetectorLabel(waitReviewRow),'初次检测：张三 · DET-001')
   const reviewingRow={usable:false,availabilityReason:'INELIGIBLE',effectiveListPhase:'VERIFYING',effectiveModelStatus:'COMPLETED',effectiveReviewStatus:'PENDING',detectorName:'周检',detectorEmployeeNumber:'DET-080',verifierName:'李四',verifierEmployeeNumber:'DET-004'}
-  assert.equal(availabilityLabel(reviewingRow),'二次复检中（李四 · DET-004）')
+  assert.equal(availabilityLabel(reviewingRow),'复检中（李四 · DET-004）')
   assert.equal(initialDetectorLabel(reviewingRow),'初次检测：周检 · DET-080')
   const checkedRow={usable:false,availabilityReason:'INELIGIBLE',effectiveListPhase:'CHECKED',effectiveModelStatus:'COMPLETED',effectiveReviewStatus:'REVIEWED',detectorName:'张三',detectorEmployeeNumber:'DET-001',verifierName:'王五',verifierEmployeeNumber:'DET-086'}
-  assert.equal(availabilityLabel(checkedRow),'二次复检完成（王五 · DET-086）')
+  assert.equal(availabilityLabel(checkedRow),'复检完成（王五 · DET-086）')
   assert.equal(initialDetectorLabel(checkedRow),'初次检测：张三 · DET-001')
   assert.equal(availabilityLabel({usable:null}),'—')
   assert.equal(initialDetectorLabel({usable:null}),'')

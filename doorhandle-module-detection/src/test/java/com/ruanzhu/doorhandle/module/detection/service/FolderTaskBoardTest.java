@@ -244,4 +244,33 @@ class FolderTaskBoardTest {
         assertEquals("FJ-343", params.getValue().getValue("q"));
         assertEquals("JY-343", params.getValue().getValue("qLegacy"));
     }
+
+    @Test void uploadPhaseFilterUsesEffectiveChildStageAndMapsWaitingCheckToModelDone() {
+        var db = mock(NamedParameterJdbcTemplate.class);
+        var users = mock(BusinessUserDirectory.class);
+        var access = mock(DetectionTaskAccessPolicy.class);
+        when(access.currentSqlScope("t.")).thenReturn(new DetectionTaskAccessPolicy.SqlScope("1=1", Map.of()));
+        when(access.currentSqlScope("c.")).thenReturn(new DetectionTaskAccessPolicy.SqlScope("1=1", Map.of()));
+        when(users.authenticated()).thenReturn(new BusinessUserDirectory.Identity(1L, "SUP-001", true));
+        when(db.queryForObject(anyString(), any(SqlParameterSource.class), eq(Long.class))).thenReturn(0L);
+        when(db.queryForList(anyString(), any(SqlParameterSource.class))).thenReturn(List.of());
+
+        var board = new FolderTaskBoard(db, mock(OssPreviewStorage.class), mock(DetectionTaskServiceImpl.class),
+                access, users, mock(EmployeeAccountNumbers.class), mock(EmployeeNumberDirectory.class),
+                mock(AgentUserDirectory.class), mock(OssStorageService.class), mock(DetectionUploadMetadataStore.class),
+                mock(DetectionWorkUnitAudit.class), mock(DetectionUploadApproval.class), new ObjectMapper());
+
+        board.uploads("team", null, null, "MODEL_DONE", false, null, 1, 20);
+
+        var countSql = ArgumentCaptor.forClass(String.class);
+        var params = ArgumentCaptor.forClass(SqlParameterSource.class);
+        verify(db).queryForObject(countSql.capture(), params.capture(), eq(Long.class));
+        String sql = countSql.getValue();
+        assertTrue(sql.contains("COALESCE((SELECT CASE ("));
+        assertTrue(sql.contains("c.task_type='OSS_FOLDER' AND c.status<>'CANCELLED'"));
+        assertTrue(sql.contains("WHEN 'WAITING_CHECK' THEN 'MODEL_DONE'"));
+        assertTrue(sql.contains("WHEN 'READY' THEN 'DETECTING'"));
+        assertTrue(sql.contains("WHEN 'CHECKED' THEN 'DONE'"));
+        assertEquals("MODEL_DONE", params.getValue().getValue("phase"));
+    }
 }

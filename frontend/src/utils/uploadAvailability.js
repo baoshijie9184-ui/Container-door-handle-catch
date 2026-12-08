@@ -33,13 +33,13 @@ export function availabilityLabel(row) {
   const dispatched = row.dispatched === true || row.availabilityReason === 'DISPATCHED'
 
   if (listPhase === 'CHECKED' || reviewStatus === 'REVIEWED') {
-    return `二次复检完成${formatOperator(row.verifierName, row.verifierEmployeeNumber)}`
+    return `复检完成${formatOperator(row.verifierName, row.verifierEmployeeNumber)}`
   }
   if (listPhase === 'VERIFYING') {
-    return `二次复检中${formatOperator(row.verifierName, row.verifierEmployeeNumber)}`
+    return `复检中${formatOperator(row.verifierName, row.verifierEmployeeNumber)}`
   }
   if (['WAITING_CHECK', 'MODEL_DONE', 'FOLLOW_UP'].includes(listPhase) || ['COMPLETED', 'PARTIAL_FAILED'].includes(modelStatus)) {
-    return '待二次复检测'
+    return '初次检测完成'
   }
   if (listPhase === 'DETECTING' || ['DETECTING', 'RUNNING', 'QUEUED'].includes(modelStatus) || (dispatched && (!modelStatus || ['READY', 'UPLOADED', 'PENDING'].includes(modelStatus)))) {
     return `初次检测中${formatOperator(row.detectorName, row.detectorEmployeeNumber)}`
