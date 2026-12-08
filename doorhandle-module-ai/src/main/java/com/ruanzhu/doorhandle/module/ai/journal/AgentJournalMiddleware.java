@@ -24,10 +24,13 @@ public class AgentJournalMiddleware implements MiddlewareBase {
     private Set<String> workbenchTools=Set.of();
     private Set<String> directTools=Set.of();
     public void withDirectTools(Set<String> tools){this.directTools=Set.copyOf(tools);}
-    private boolean detectionRetry, detectionCreation, collectionDispatch;
+    private boolean detectionRetry, detectionCreation, collectionDispatch, resourceOperations, detectionOperations, reportWorkflow;
     public AgentJournalMiddleware withDetectionCreation(boolean enabled){detectionCreation=enabled;return this;}
     public AgentJournalMiddleware withDetectionRetry(boolean enabled){detectionRetry=enabled;return this;}
     public AgentJournalMiddleware withCollectionDispatch(boolean enabled){collectionDispatch=enabled;return this;}
+    public AgentJournalMiddleware withResourceOperations(boolean enabled){resourceOperations=enabled;return this;}
+    public AgentJournalMiddleware withDetectionOperations(boolean enabled){detectionOperations=enabled;return this;}
+    public AgentJournalMiddleware withReportWorkflow(boolean enabled){reportWorkflow=enabled;return this;}
     public AgentJournalMiddleware withWorkbench(Set<String> tools){this.workbenchTools=Set.copyOf(tools);return this;}
     public AgentJournalMiddleware(AgentJournal.Run run,AgentActor actor) { this(run,actor,false); }
     public AgentJournalMiddleware(AgentJournal.Run run,AgentActor actor,boolean confirmation) {this(run,actor,confirmation,false,false);}
@@ -35,9 +38,14 @@ public class AgentJournalMiddleware implements MiddlewareBase {
     private AgentJournalMiddleware(AgentJournal.Run run,AgentActor actor,long began,String parentCallId,boolean confirmation,boolean reports,boolean drafts) {
         this.run=run;this.actor=actor;this.began=began;this.parentCallId=parentCallId;this.confirmation=confirmation;this.reports=reports;this.drafts=drafts;
     }
-    public AgentJournalMiddleware child(String callId) { var child=new AgentJournalMiddleware(run,actor,began,identifier(callId),confirmation,reports,drafts);child.evolution=evolution;child.mcp=mcp;child.detectionRetry=detectionRetry;child.detectionCreation=detectionCreation;child.collectionDispatch=collectionDispatch;return child; }
-    public AgentJournalMiddleware withEvolution(com.ruanzhu.doorhandle.module.ai.evolution.SkillEvolutionService service){var next=new AgentJournalMiddleware(run,actor,began,parentCallId,confirmation,reports,drafts);next.evolution=service;next.mcp=mcp;next.detectionRetry=detectionRetry;next.detectionCreation=detectionCreation;next.collectionDispatch=collectionDispatch;return next;}
-    public AgentJournalMiddleware withMcp(com.ruanzhu.doorhandle.module.ai.mcp.LocalMcpService service){var next=new AgentJournalMiddleware(run,actor,began,parentCallId,confirmation,reports,drafts);next.evolution=evolution;next.mcp=service;next.detectionRetry=detectionRetry;next.detectionCreation=detectionCreation;next.collectionDispatch=collectionDispatch;return next;}
+    private AgentJournalMiddleware copyFlags(AgentJournalMiddleware target) {
+        target.evolution=evolution;target.mcp=mcp;target.detectionRetry=detectionRetry;target.detectionCreation=detectionCreation;
+        target.collectionDispatch=collectionDispatch;target.resourceOperations=resourceOperations;target.detectionOperations=detectionOperations;target.reportWorkflow=reportWorkflow;
+        return target;
+    }
+    public AgentJournalMiddleware child(String callId) { return copyFlags(new AgentJournalMiddleware(run,actor,began,identifier(callId),confirmation,reports,drafts)); }
+    public AgentJournalMiddleware withEvolution(com.ruanzhu.doorhandle.module.ai.evolution.SkillEvolutionService service){var next=copyFlags(new AgentJournalMiddleware(run,actor,began,parentCallId,confirmation,reports,drafts));next.evolution=service;return next;}
+    public AgentJournalMiddleware withMcp(com.ruanzhu.doorhandle.module.ai.mcp.LocalMcpService service){var next=copyFlags(new AgentJournalMiddleware(run,actor,began,parentCallId,confirmation,reports,drafts));next.mcp=service;return next;}
     public String runId() { return run.id(); }
     public void recordToolAccessDenied(String agent) {
         run.event("AUTHORIZATION_DENIED", Map.of("agent", agent, "decision", "DENY",
@@ -97,15 +105,20 @@ public class AgentJournalMiddleware implements MiddlewareBase {
             allowed.addAll(workbenchTools);
             if(agent.getName().equals(RoleAgentCatalog.mainId(actor))) {
                 allowed.addAll(directTools);
-                RoleAgentCatalog.specialists(actor,confirmation,reports,drafts,detectionRetry,detectionCreation,collectionDispatch).forEach(def->allowed.add("delegate_"+def.id().replace('-','_')));
+                RoleAgentCatalog.specialists(actor,confirmation,reports,drafts,detectionRetry,detectionCreation,collectionDispatch,resourceOperations,detectionOperations,reportWorkflow).forEach(def->allowed.add("delegate_"+def.id().replace('-','_')));
                 if(evolution!=null){allowed.add(com.ruanzhu.doorhandle.module.ai.evolution.SkillEvolutionService.PROPOSE);allowed.add(com.ruanzhu.doorhandle.module.ai.evolution.SkillEvolutionService.LOAD);if(evolution.linksEnabled())allowed.add(com.ruanzhu.doorhandle.module.ai.evolution.SkillLinkProposalTool.NAME);}
                 if(mcp!=null){allowed.add(com.ruanzhu.doorhandle.module.ai.mcp.LocalMcpService.PROPOSE);if(mcp.available(actor))allowed.add(com.ruanzhu.doorhandle.module.ai.mcp.FetchMcpRuntime.TOOL);}
-            } else RoleAgentCatalog.specialists(actor,confirmation,reports,drafts,detectionRetry,detectionCreation,collectionDispatch).stream().filter(def->def.id().equals(agent.getName())).forEach(def->allowed.addAll(def.tools()));
+            } else RoleAgentCatalog.specialists(actor,confirmation,reports,drafts,detectionRetry,detectionCreation,collectionDispatch,resourceOperations,detectionOperations,reportWorkflow).stream().filter(def->def.id().equals(agent.getName())).forEach(def->allowed.addAll(def.tools()));
             for(var call:input.toolCalls()) {
                 var payload=fields(agent.getName());payload.put("callId",identifier(call.getId()));
                 boolean permitted=allowed.contains(call.getName());
                 payload.put("tool",permitted?call.getName():"unregistered");
-                payload.put("decision",permitted?"ALLOW":"DENY");payload.put("policyVersion","propose_quality_assignment".equals(call.getName())?com.ruanzhu.doorhandle.module.ai.action.AgentActionService.POLICY:com.ruanzhu.doorhandle.module.ai.report.ReportTools.NAMES.contains(call.getName())?com.ruanzhu.doorhandle.module.ai.report.AgentReportGateway.POLICY:"role-readonly-v1");
+                payload.put("decision",permitted?"ALLOW":"DENY");
+                String policyVer="propose_quality_assignment".equals(call.getName())?com.ruanzhu.doorhandle.module.ai.action.AgentActionService.POLICY
+                        :com.ruanzhu.doorhandle.module.ai.report.ReportTools.NAMES.contains(call.getName())?com.ruanzhu.doorhandle.module.ai.report.AgentReportGateway.POLICY
+                        :com.ruanzhu.doorhandle.module.ai.tool.BusinessToolkitFactory.DIRECT_WRITE_TOOLS.contains(call.getName())?"business-operation-direct-v1"
+                        :"role-readonly-v1";
+                payload.put("policyVersion",policyVer);
                 if(com.ruanzhu.doorhandle.module.ai.action.AgentActionService.RETRY_TOOL.equals(call.getName()))payload.put("policyVersion",com.ruanzhu.doorhandle.module.ai.action.AgentActionService.RETRY_POLICY);
                 if(com.ruanzhu.doorhandle.module.ai.action.AgentActionService.CREATE_TOOL.equals(call.getName()))payload.put("policyVersion",com.ruanzhu.doorhandle.module.ai.action.AgentActionService.CREATE_POLICY);
                 if(com.ruanzhu.doorhandle.module.ai.action.AgentActionService.COLLECTION_DISPATCH_TOOL.equals(call.getName()))payload.put("policyVersion",com.ruanzhu.doorhandle.module.ai.action.AgentActionService.COLLECTION_DISPATCH_POLICY);

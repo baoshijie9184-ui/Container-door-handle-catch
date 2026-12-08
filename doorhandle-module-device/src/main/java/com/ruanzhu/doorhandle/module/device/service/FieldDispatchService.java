@@ -175,7 +175,14 @@ public class FieldDispatchService {
 
     @Transactional(readOnly = true, isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
     public Map<String, Object> listTasks(String rawTaskType, String rawStatus, String keyword) {
-        requireSupervisor();
+        return listTasksForActor(requireSupervisor(), rawTaskType, rawStatus, keyword);
+    }
+
+    @Transactional(readOnly = true, isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
+    public Map<String, Object> listTasksForActor(BusinessUserDirectory.Identity actor, String rawTaskType, String rawStatus, String keyword) {
+        if (actor == null || !actor.supervisor()) {
+            throw new org.springframework.security.access.AccessDeniedException("仅主管账号可查看采集与设备维修派发任务");
+        }
         String taskType = normalizeTaskType(rawTaskType);
         String statusFilter = rawStatus == null ? "" : rawStatus.trim().toUpperCase(Locale.ROOT);
         if (!statusFilter.isEmpty() && !VALID_STATUSES.contains(statusFilter)) {
@@ -404,7 +411,15 @@ public class FieldDispatchService {
     @Transactional
     @CacheEvict(cacheNames = {"device", "dashboard"}, allEntries = true)
     public Map<String, Object> updateStatus(String dispatchId, StatusUpdateRequest req) {
-        BusinessUserDirectory.Identity actor = requireSupervisor();
+        return updateStatusForActor(requireSupervisor(), dispatchId, req);
+    }
+
+    @Transactional
+    @CacheEvict(cacheNames = {"device", "dashboard"}, allEntries = true)
+    public Map<String, Object> updateStatusForActor(BusinessUserDirectory.Identity actor, String dispatchId, StatusUpdateRequest req) {
+        if (actor == null || !actor.supervisor()) {
+            throw new org.springframework.security.access.AccessDeniedException("仅主管账号可执行采集与设备维修派发操作");
+        }
         String trimmedId = dispatchId == null ? "" : dispatchId.trim();
         if (!trimmedId.matches("[A-Za-z0-9_-]{1,120}")) {
             throw new BusinessException(400, "任务编号无效");

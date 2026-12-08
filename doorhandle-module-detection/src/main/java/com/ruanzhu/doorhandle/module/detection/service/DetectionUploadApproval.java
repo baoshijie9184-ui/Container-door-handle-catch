@@ -225,21 +225,33 @@ public class DetectionUploadApproval {
 
     @Transactional
     public Receipt submit(String id, Decision request) {
-        return transition(id, request, "PENDING");
+        return transitionForActor(users.authenticated(), id, request, "PENDING");
     }
 
     @Transactional
     public Receipt approve(String id, Decision request) {
-        return transition(id, request, "APPROVED");
+        return transitionForActor(users.authenticated(), id, request, "APPROVED");
     }
 
     @Transactional
     public Receipt reject(String id, Decision request) {
-        return transition(id, request, "REJECTED");
+        return transitionForActor(users.authenticated(), id, request, "REJECTED");
     }
 
-    private Receipt transition(String id, Decision request, String next) {
-        var actor = users.authenticated();
+    @Transactional
+    public Receipt approveForActor(BusinessUserDirectory.Identity actor, String id, Decision request) {
+        return transitionForActor(actor, id, request, "APPROVED");
+    }
+
+    @Transactional
+    public Receipt rejectForActor(BusinessUserDirectory.Identity actor, String id, Decision request) {
+        return transitionForActor(actor, id, request, "REJECTED");
+    }
+
+    private Receipt transitionForActor(BusinessUserDirectory.Identity actor, String id, Decision request, String next) {
+        if (actor == null) {
+            throw new BusinessException(403, "缺少已认证账号");
+        }
         boolean submit = "PENDING".equals(next);
         if (submit == actor.supervisor()) {
             throw new BusinessException(403, submit ? "仅上传员工可提交批次" : "仅主管可审批员工批次");

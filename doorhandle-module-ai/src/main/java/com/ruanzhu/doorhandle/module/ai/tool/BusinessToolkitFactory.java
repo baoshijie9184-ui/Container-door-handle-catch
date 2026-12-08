@@ -14,6 +14,34 @@ import java.util.*;
 
 /** 每请求、每专业 Agent 单独创建，身份通过闭包绑定，不依赖异步线程上下文。 */
 public class BusinessToolkitFactory {
+    public static final Set<String> RESOURCE_OP_TOOLS = Set.of(
+            "list_field_dispatches",
+            "dispatch_collection_task",
+            "dispatch_maintenance_task",
+            "update_field_dispatch_status",
+            "assign_device",
+            "release_device",
+            "update_device_status",
+            "handle_device_alert",
+            "update_employee_status");
+    public static final Set<String> DETECTION_OP_TOOLS = Set.of(
+            "list_upload_batches",
+            "review_upload_batch",
+            "dispatch_detection_task",
+            "assign_quality_review");
+    public static final Set<String> DIRECT_WRITE_TOOLS = Set.of(
+            "dispatch_collection_task",
+            "dispatch_maintenance_task",
+            "update_field_dispatch_status",
+            "assign_device",
+            "release_device",
+            "update_device_status",
+            "handle_device_alert",
+            "update_employee_status",
+            "review_upload_batch",
+            "dispatch_detection_task",
+            "assign_quality_review");
+
     private final DetectionAgentReadApi detection;
     private final ResourceAgentReadApi resources;
     private final ModelAgentReadApi models;
@@ -21,6 +49,8 @@ public class BusinessToolkitFactory {
     private final AgentActionService actions;
     private final com.ruanzhu.doorhandle.module.ai.report.AgentReportGateway reports;
     private final SystemHealthReadApi health;
+    private ResourceOperationsApi resourceOperations;
+    private DetectionOperationsApi detectionOperations;
     public BusinessToolkitFactory(DetectionAgentReadApi detection, ResourceAgentReadApi resources,
                                   ModelAgentReadApi models, ObjectMapper json) {
         this(detection,resources,models,json,null);
@@ -34,8 +64,13 @@ public class BusinessToolkitFactory {
     public BusinessToolkitFactory(DetectionAgentReadApi detection,ResourceAgentReadApi resources,ModelAgentReadApi models,ObjectMapper json,AgentActionService actions,com.ruanzhu.doorhandle.module.ai.report.AgentReportGateway reports,SystemHealthReadApi health) {
         this.detection = detection; this.resources = resources; this.models = models; this.json = json; this.actions=actions;this.reports=reports;this.health=health;
     }
+    public void setResourceOperations(ResourceOperationsApi resourceOperations) { this.resourceOperations = resourceOperations; }
+    public void setDetectionOperations(DetectionOperationsApi detectionOperations) { this.detectionOperations = detectionOperations; }
+    public boolean resourceOperationsEnabled() { return resourceOperations != null; }
+    public boolean detectionOperationsEnabled() { return detectionOperations != null; }
     public boolean reportsEnabled(){return reports!=null;}
     public boolean reportDraftsEnabled(){return reports!=null&&reports.draftsEnabled();}
+    public boolean reportWorkflowEnabled(){return reports!=null&&reports.workflowEnabled();}
     public boolean confirmationEnabled() {return actions!=null&&actions.enabled();}
     public boolean retryEnabled() {return actions!=null&&actions.retryEnabled();}
     public boolean creationEnabled(){return actions!=null&&actions.creationEnabled();}
@@ -51,11 +86,28 @@ public class BusinessToolkitFactory {
     }
     public Toolkit create(AgentActor actor,RoleAgentCatalog.Definition definition,String runId,
                           com.ruanzhu.doorhandle.module.ai.card.AgentCardCollector cards,AgentActionService.ApprovalContext approval) {
-        if (!RoleAgentCatalog.specialists(actor,confirmationEnabled(),reportsEnabled(),reportDraftsEnabled(),retryEnabled(),creationEnabled(),collectionDispatchEnabled()).contains(definition)) throw new SecurityException("无权注册该专业 Agent");
+        if (!RoleAgentCatalog.specialists(actor,confirmationEnabled(),reportsEnabled(),reportDraftsEnabled(),retryEnabled(),creationEnabled(),collectionDispatchEnabled(),
+                resourceOperationsEnabled(),detectionOperationsEnabled(),reportWorkflowEnabled()).contains(definition)) throw new SecurityException("无权注册该专业 Agent");
         Toolkit toolkit = new Toolkit();
         for (String name : definition.tools()) {
-            AgentTool tool=com.ruanzhu.doorhandle.module.ai.report.ReportTools.NAMES.contains(name)?new com.ruanzhu.doorhandle.module.ai.report.ReportTools(name,actor,runId,reports,json):name.equals(AgentActionService.TOOL)?new ProposalTool(actor,runId):name.equals(AgentActionService.RETRY_TOOL)?new RetryProposalTool(actor,runId,approval):name.equals(AgentActionService.COLLECTION_DISPATCH_TOOL)?new CollectionDispatchProposalTool(actor,runId):new ReadTool(actor,name);
-            if(name.equals(AgentActionService.CREATE_TOOL))tool=new CreationProposalTool(actor,runId,approval);
+            AgentTool tool;
+            if (com.ruanzhu.doorhandle.module.ai.report.ReportTools.NAMES.contains(name)) {
+                tool = new com.ruanzhu.doorhandle.module.ai.report.ReportTools(name, actor, runId, reports, json);
+            } else if (name.equals(AgentActionService.TOOL)) {
+                tool = new ProposalTool(actor, runId);
+            } else if (name.equals(AgentActionService.RETRY_TOOL)) {
+                tool = new RetryProposalTool(actor, runId, approval);
+            } else if (name.equals(AgentActionService.COLLECTION_DISPATCH_TOOL)) {
+                tool = new CollectionDispatchProposalTool(actor, runId);
+            } else if (name.equals(AgentActionService.CREATE_TOOL)) {
+                tool = new CreationProposalTool(actor, runId, approval);
+            } else if (RESOURCE_OP_TOOLS.contains(name)) {
+                tool = new ResourceOperationTool(actor, name);
+            } else if (DETECTION_OP_TOOLS.contains(name)) {
+                tool = new DetectionOperationTool(actor, name);
+            } else {
+                tool = new ReadTool(actor, name);
+            }
             toolkit.registerAgentTool(cards==null?tool:cards.observe(tool));
         }
         return toolkit;
@@ -245,6 +297,265 @@ public class BusinessToolkitFactory {
                             : "采集派单提议保存失败，未创建采集单")));
         }
     }
+    private class ResourceOperationTool implements AgentTool {
+        private final AgentActor actor;
+        private final String name;
+        ResourceOperationTool(AgentActor actor, String name) { this.actor = actor; this.name = name; }
+        public String getName() { return name; }
+        public boolean isReadOnly() { return "list_field_dispatches".equals(name); }
+        public String getDescription() {
+            return switch (name) {
+                case "list_field_dispatches" -> "主管查询产线外勤采集派单（COLLECTION，CJ 编号）或设备维修派单（MAINTENANCE，MNT 编号）列表及各状态汇总，支持按状态（ASSIGNED/IN_PROGRESS/COMPLETED/CANCELLED）和关键词筛选。";
+                case "dispatch_collection_task" -> "主管直接给在岗采集人员派发外勤采集单并绑定一台空闲图像采集设备，立即生成 CJ 采集派单号并写入审计日志。先核实在岗采集员工工号 employeeNumber；若用户未指定设备，可省略 deviceCode 由系统自动分配一台空闲采集设备；提供目标采集张数 targetCount（1~100000），可选 title、city、portLocation、priority、dueDate、remarks。";
+                case "dispatch_maintenance_task" -> "主管直接给在岗维修人员派发设备维修单（生成 MNT 维修派单号并写入审计日志）。需提供在岗维修员工工号 employeeNumber、设备编号 deviceCode 与故障现象 faultSummary；若设备当前空闲且未标记故障，默认自动先标记故障并转入维修中状态。";
+                case "update_field_dispatch_status" -> "主管直接更新采集派单（CJ）或设备维修派单（MNT）状态为 IN_PROGRESS（进行中）、COMPLETED（已完成）或 CANCELLED（已取消），完成或取消时自动归还并释放设备。";
+                case "assign_device" -> "主管直接将空闲图像采集设备分配给在岗员工并登记设备领用记录与审计日志。";
+                case "release_device" -> "主管直接归还并解除当前已领用设备的员工绑定，将设备恢复为空闲正常状态并写入审计日志。";
+                case "update_device_status" -> "主管直接调整图像采集设备状态（NORMAL 正常空闲、MAINTENANCE 维护中、FAULT 故障、OFFLINE 离线）并写入审计日志。";
+                case "handle_device_alert" -> "主管直接确认（ACKNOWLEDGE）或解决（RESOLVE）采集异常告警，支持传告警主键 alertId 或告警编号 alertCode（如 ALERT-...）及处置备注 remark，写入审计日志。";
+                case "update_employee_status" -> "主管直接修改员工在岗状态为 ACTIVE（在岗）或 VACATION（休假）并写入审计日志（不开放离职或删除）。";
+                default -> "执行资源管理业务操作";
+            };
+        }
+        public Map<String, Object> getParameters() {
+            var props = new LinkedHashMap<String, Object>();
+            List<String> required;
+            switch (name) {
+                case "list_field_dispatches" -> {
+                    props.put("taskType", Map.of("type", "string", "enum", List.of("COLLECTION", "MAINTENANCE"), "default", "COLLECTION", "description", "派单类型：COLLECTION 采集派单、MAINTENANCE 设备维修派单"));
+                    props.put("status", Map.of("type", "string", "enum", List.of("ALL", "ASSIGNED", "IN_PROGRESS", "COMPLETED", "CANCELLED"), "default", "ALL", "description", "派单状态筛选"));
+                    props.put("keyword", Map.of("type", "string", "maxLength", 80, "description", "可选关键词（派单号、姓名、工号、设备号或地点）"));
+                    required = List.of();
+                }
+                case "dispatch_collection_task" -> {
+                    props.put("employeeNumber", Map.of("type", "string", "pattern", "^[A-Za-z0-9_-]{1,50}$", "description", "在岗采集人员工号，如 COL-002"));
+                    props.put("deviceCode", Map.of("type", "string", "pattern", "^[A-Za-z0-9_-]{1,64}$", "description", "可选空闲图像采集设备编号，如 CAM-001；省略时系统自动分配一台空闲设备"));
+                    props.put("targetCount", Map.of("type", "integer", "minimum", 1, "maximum", 100000, "description", "目标采集张数（1 至 100000）"));
+                    props.put("title", Map.of("type", "string", "maxLength", 120, "description", "可选任务标题"));
+                    props.put("city", Map.of("type", "string", "maxLength", 32, "description", "可选采集城市，如“武汉市”"));
+                    props.put("portLocation", Map.of("type", "string", "maxLength", 80, "description", "可选具体采集地点，如“武汉市区”"));
+                    props.put("priority", Map.of("type", "string", "enum", List.of("NORMAL", "HIGH", "URGENT"), "default", "NORMAL"));
+                    props.put("dueDate", Map.of("type", "string", "pattern", "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", "description", "可选计划完成日期 YYYY-MM-DD"));
+                    props.put("remarks", Map.of("type", "string", "maxLength", 400, "description", "可选备注"));
+                    required = List.of("employeeNumber", "targetCount");
+                }
+                case "dispatch_maintenance_task" -> {
+                    props.put("employeeNumber", Map.of("type", "string", "pattern", "^[A-Za-z0-9_-]{1,50}$", "description", "在岗维修人员工号，如 MNT-001"));
+                    props.put("deviceCode", Map.of("type", "string", "pattern", "^[A-Za-z0-9_-]{1,64}$", "description", "待维修图像采集设备编号，如 CAM-001"));
+                    props.put("faultSummary", Map.of("type", "string", "minLength", 1, "maxLength", 240, "description", "故障现象或维修内容"));
+                    props.put("title", Map.of("type", "string", "maxLength", 120, "description", "可选维修任务标题"));
+                    props.put("priority", Map.of("type", "string", "enum", List.of("NORMAL", "HIGH", "URGENT"), "default", "HIGH"));
+                    props.put("dueDate", Map.of("type", "string", "pattern", "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"));
+                    props.put("remarks", Map.of("type", "string", "maxLength", 400));
+                    props.put("markFaultIfNeeded", Map.of("type", "boolean", "default", true, "description", "若设备当前为空闲正常状态，是否自动先标记为故障再派维修单，默认 true"));
+                    required = List.of("employeeNumber", "deviceCode", "faultSummary");
+                }
+                case "update_field_dispatch_status" -> {
+                    props.put("dispatchId", Map.of("type", "string", "pattern", "^[A-Za-z0-9_-]{1,120}$", "description", "采集或维修派单编号，如 CJ-001 或 MNT-..."));
+                    props.put("status", Map.of("type", "string", "enum", List.of("IN_PROGRESS", "COMPLETED", "CANCELLED"), "description", "目标状态：IN_PROGRESS 进行中、COMPLETED 已完成、CANCELLED 已取消"));
+                    props.put("note", Map.of("type", "string", "maxLength", 300, "description", "可选完成或取消说明"));
+                    required = List.of("dispatchId", "status");
+                }
+                case "assign_device" -> {
+                    props.put("deviceCode", Map.of("type", "string", "pattern", "^[A-Za-z0-9_-]{1,64}$", "description", "空闲设备编号，如 CAM-001"));
+                    props.put("employeeNumber", Map.of("type", "string", "pattern", "^[A-Za-z0-9_-]{1,50}$", "description", "在岗员工工号"));
+                    required = List.of("deviceCode", "employeeNumber");
+                }
+                case "release_device" -> {
+                    props.put("deviceCode", Map.of("type", "string", "pattern", "^[A-Za-z0-9_-]{1,64}$", "description", "需归还的设备编号"));
+                    props.put("remark", Map.of("type", "string", "maxLength", 300, "description", "可选归还备注"));
+                    required = List.of("deviceCode");
+                }
+                case "update_device_status" -> {
+                    props.put("deviceCode", Map.of("type", "string", "pattern", "^[A-Za-z0-9_-]{1,64}$", "description", "设备编号"));
+                    props.put("status", Map.of("type", "string", "enum", List.of("NORMAL", "MAINTENANCE", "FAULT", "OFFLINE"), "description", "目标状态"));
+                    props.put("remark", Map.of("type", "string", "maxLength", 300));
+                    required = List.of("deviceCode", "status");
+                }
+                case "handle_device_alert" -> {
+                    props.put("alertRef", Map.of("type", "string", "minLength", 1, "maxLength", 80, "description", "告警主键 ID 或告警编号（如 ALERT-...）"));
+                    props.put("action", Map.of("type", "string", "enum", List.of("ACKNOWLEDGE", "RESOLVE"), "description", "ACKNOWLEDGE 确认告警、RESOLVE 解决告警"));
+                    props.put("remark", Map.of("type", "string", "maxLength", 300, "description", "可选处置备注"));
+                    required = List.of("alertRef", "action");
+                }
+                case "update_employee_status" -> {
+                    props.put("employeeNumber", Map.of("type", "string", "pattern", "^[A-Za-z0-9_-]{1,50}$", "description", "员工工号"));
+                    props.put("status", Map.of("type", "string", "enum", List.of("ACTIVE", "VACATION"), "description", "目标状态：ACTIVE 在岗、VACATION 休假"));
+                    required = List.of("employeeNumber", "status");
+                }
+                default -> required = List.of();
+            }
+            return Map.of("type", "object", "properties", props, "required", required, "additionalProperties", false);
+        }
+        public Mono<ToolResultBlock> callAsync(ToolCallParam param) {
+            return Mono.fromCallable(() -> {
+                if (resourceOperations == null) throw new IllegalStateException("资源业务执行门面未启用");
+                Map<String, Object> input = param.getInput() == null ? Map.of() : param.getInput();
+                @SuppressWarnings("unchecked")
+                var allowed = ((Map<String, Object>) getParameters().get("properties")).keySet();
+                if (!allowed.containsAll(input.keySet())) throw new IllegalArgumentException("工具参数不在白名单中");
+                Object data = switch (name) {
+                    case "list_field_dispatches" -> {
+                        String st = option(input, "status", "ALL");
+                        yield resourceOperations.listFieldDispatches(actor, option(input, "taskType", "COLLECTION"),
+                                "ALL".equalsIgnoreCase(st) ? "" : st, optionalString(input, "keyword", ""));
+                    }
+                    case "dispatch_collection_task" -> resourceOperations.dispatchCollection(
+                            actor,
+                            string(input, "employeeNumber"),
+                            optionalString(input, "deviceCode", null),
+                            optionalString(input, "title", null),
+                            optionalString(input, "city", null),
+                            optionalString(input, "portLocation", null),
+                            intInRange(input, "targetCount", 1, 100000),
+                            optionalString(input, "priority", "NORMAL"),
+                            optionalString(input, "dueDate", null),
+                            optionalString(input, "remarks", null));
+                    case "dispatch_maintenance_task" -> resourceOperations.dispatchMaintenance(
+                            actor,
+                            string(input, "employeeNumber"),
+                            string(input, "deviceCode"),
+                            string(input, "faultSummary"),
+                            optionalString(input, "title", null),
+                            optionalString(input, "priority", "HIGH"),
+                            optionalString(input, "dueDate", null),
+                            optionalString(input, "remarks", null),
+                            optionalBoolean(input, "markFaultIfNeeded", true));
+                    case "update_field_dispatch_status" -> resourceOperations.updateFieldDispatchStatus(
+                            actor, string(input, "dispatchId"), string(input, "status"), optionalString(input, "note", null));
+                    case "assign_device" -> resourceOperations.assignDevice(actor, string(input, "deviceCode"), string(input, "employeeNumber"));
+                    case "release_device" -> resourceOperations.releaseDevice(actor, string(input, "deviceCode"), optionalString(input, "remark", null));
+                    case "update_device_status" -> resourceOperations.updateDeviceStatus(
+                            actor, string(input, "deviceCode"), string(input, "status"), optionalString(input, "remark", null));
+                    case "handle_device_alert" -> resourceOperations.handleDeviceAlert(
+                            actor, string(input, "alertRef"), string(input, "action"), optionalString(input, "remark", null));
+                    case "update_employee_status" -> resourceOperations.updateEmployeeStatus(
+                            actor, string(input, "employeeNumber"), string(input, "status"));
+                    default -> throw new SecurityException("工具未授权");
+                };
+                return ToolResultBlock.text(json.writeValueAsString(Map.of(
+                        "data", data,
+                        "source", name,
+                        "status", "OK",
+                        "businessExecuted", !isReadOnly(),
+                        "message", isReadOnly() ? "已读取最新业务记录" : "业务操作已执行完成并写入审计日志")));
+            }).subscribeOn(Schedulers.boundedElastic()).timeout(Duration.ofSeconds(20))
+                    .onErrorResume(error -> Mono.just(ToolResultBlock.error(
+                            error instanceof SecurityException || error instanceof org.springframework.security.access.AccessDeniedException ? "当前账号无权执行该业务操作"
+                                    : error instanceof CollectionDispatchApi.BusinessRuleViolation || error instanceof com.ruanzhu.doorhandle.common.BusinessException || error instanceof IllegalArgumentException ? error.getMessage()
+                                    : "业务操作未能完成，请核对最新状态后重试")));
+        }
+    }
+
+    private class DetectionOperationTool implements AgentTool {
+        private final AgentActor actor;
+        private final String name;
+        DetectionOperationTool(AgentActor actor, String name) { this.actor = actor; this.name = name; }
+        public String getName() { return name; }
+        public boolean isReadOnly() { return "list_upload_batches".equals(name); }
+        public String getDescription() {
+            return switch (name) {
+                case "list_upload_batches" -> "分页查询已上传图片批次（SC 编号），可筛选是否待派单（awaitingDispatch）与审批状态（ALL/DRAFT/PENDING/APPROVED/REJECTED），返回批次号、目录名、图片数、审批状态和是否已派单。";
+                case "review_upload_batch" -> "主管直接审批通过（APPROVE）或退回（REJECT）员工提交的待审批图片上传批次（传 SC 编号或 taskId，退回时需填原因 reason），写入审计日志。";
+                case "dispatch_detection_task" -> "主管直接将已审批可用且尚未派单的上传批次（SC 编号或 taskId）派单给在岗检测员工执行初检（立即生成 JC 编号并写入审计日志）。assignee 可传员工姓名、工号或登录账号。";
+                case "assign_quality_review" -> "主管直接将已完成初检的任务（JC 编号或 taskId）分派给另一名独立检测员工进行复检（立即生效并生成 FJ 编号、写入审计日志；服务端严格校验复检人与初检人不可为同一人）。assignee 可传员工姓名、工号或登录账号。";
+                default -> "执行检测业务流转操作";
+            };
+        }
+        public Map<String, Object> getParameters() {
+            var props = new LinkedHashMap<String, Object>();
+            List<String> required;
+            switch (name) {
+                case "list_upload_batches" -> {
+                    props.put("awaitingDispatch", Map.of("type", "boolean", "default", false, "description", "是否仅看已审批可用、等待派发初检的批次"));
+                    props.put("approvalStatus", Map.of("type", "string", "enum", List.of("ALL", "DRAFT", "PENDING", "APPROVED", "REJECTED"), "default", "ALL"));
+                    props.put("keyword", Map.of("type", "string", "maxLength", 80));
+                    props.put("page", integerSchema(1, 10000, 1));
+                    props.put("size", integerSchema(1, 100, 20));
+                    required = List.of();
+                }
+                case "review_upload_batch" -> {
+                    props.put("taskRef", Map.of("type", "string", "minLength", 1, "maxLength", 128, "description", "上传批次短号（如 SC-001）或 taskId"));
+                    props.put("decision", Map.of("type", "string", "enum", List.of("APPROVE", "REJECT"), "description", "APPROVE 批准通过、REJECT 退回"));
+                    props.put("reason", Map.of("type", "string", "maxLength", 500, "description", "审批意见（退回时必填）"));
+                    required = List.of("taskRef", "decision");
+                }
+                case "dispatch_detection_task" -> {
+                    props.put("uploadTaskRef", Map.of("type", "string", "minLength", 1, "maxLength", 128, "description", "已上传且可用的批次短号（如 SC-001）或 taskId"));
+                    props.put("assignee", Map.of("type", "string", "minLength", 1, "maxLength", 64, "description", "受派初检人员的登录账号、工号或姓名"));
+                    props.put("remark", Map.of("type", "string", "maxLength", 300));
+                    required = List.of("uploadTaskRef", "assignee");
+                }
+                case "assign_quality_review" -> {
+                    props.put("taskRef", Map.of("type", "string", "minLength", 1, "maxLength", 128, "description", "检测任务短号（如 JC-001）或 taskId"));
+                    props.put("assignee", Map.of("type", "string", "minLength", 1, "maxLength", 64, "description", "独立复检员工的登录账号、工号或姓名"));
+                    props.put("qualityStation", Map.of("type", "string", "maxLength", 64, "description", "可选工位备注"));
+                    props.put("dueAt", Map.of("type", "string", "maxLength", 19, "description", "可选截止时间 YYYY-MM-DDTHH:mm:ss"));
+                    props.put("remark", Map.of("type", "string", "maxLength", 500, "description", "可选分派备注"));
+                    required = List.of("taskRef", "assignee");
+                }
+                default -> required = List.of();
+            }
+            return Map.of("type", "object", "properties", props, "required", required, "additionalProperties", false);
+        }
+        public Mono<ToolResultBlock> callAsync(ToolCallParam param) {
+            return Mono.fromCallable(() -> {
+                if (detectionOperations == null) throw new IllegalStateException("检测业务执行门面未启用");
+                Map<String, Object> input = param.getInput() == null ? Map.of() : param.getInput();
+                @SuppressWarnings("unchecked")
+                var allowed = ((Map<String, Object>) getParameters().get("properties")).keySet();
+                if (!allowed.containsAll(input.keySet())) throw new IllegalArgumentException("工具参数不在白名单中");
+                Object data = switch (name) {
+                    case "list_upload_batches" -> detectionOperations.listUploadBatches(
+                            actor,
+                            optionalBoolean(input, "awaitingDispatch", false),
+                            option(input, "approvalStatus", "ALL"),
+                            optionalString(input, "keyword", ""),
+                            number(input, "page", 1),
+                            number(input, "size", 20));
+                    case "review_upload_batch" -> detectionOperations.reviewUploadBatch(
+                            actor, string(input, "taskRef"), string(input, "decision"), optionalString(input, "reason", null));
+                    case "dispatch_detection_task" -> detectionOperations.dispatchDetectionTask(
+                            actor, string(input, "uploadTaskRef"), string(input, "assignee"), optionalString(input, "remark", null));
+                    case "assign_quality_review" -> detectionOperations.assignQualityReview(
+                            actor,
+                            string(input, "taskRef"),
+                            string(input, "assignee"),
+                            optionalString(input, "qualityStation", null),
+                            optionalString(input, "dueAt", null),
+                            optionalString(input, "remark", null));
+                    default -> throw new SecurityException("工具未授权");
+                };
+                return ToolResultBlock.text(json.writeValueAsString(Map.of(
+                        "data", data,
+                        "source", name,
+                        "status", "OK",
+                        "businessExecuted", !isReadOnly(),
+                        "message", isReadOnly() ? "已读取上传批次列表" : "检测业务流转已执行完成并写入审计日志")));
+            }).subscribeOn(Schedulers.boundedElastic()).timeout(Duration.ofSeconds(20))
+                    .onErrorResume(error -> Mono.just(ToolResultBlock.error(
+                            error instanceof SecurityException || error instanceof org.springframework.security.access.AccessDeniedException ? "当前账号无权执行该检测业务操作"
+                                    : error instanceof DetectionAssignmentApi.IndependentReviewerRequired || error instanceof com.ruanzhu.doorhandle.common.BusinessException || error instanceof IllegalArgumentException ? error.getMessage()
+                                    : "检测业务操作未能完成，请核对最新任务状态后重试")));
+        }
+    }
+
+    private static int intInRange(Map<String, Object> input, String key, int min, int max) {
+        Object value = input.get(key);
+        if (!(value instanceof Number n) || !Double.isFinite(n.doubleValue()) || n.doubleValue() != n.intValue()) {
+            throw new IllegalArgumentException(key + " 必须为整数");
+        }
+        int result = n.intValue();
+        if (result < min || result > max) throw new IllegalArgumentException(key + " 必须在 " + min + " 至 " + max + " 之间");
+        return result;
+    }
+
+    private static boolean optionalBoolean(Map<String, Object> input, String key, boolean fallback) {
+        if (!input.containsKey(key) || input.get(key) == null) return fallback;
+        if (!(input.get(key) instanceof Boolean b)) throw new IllegalArgumentException(key + " 必须为布尔值");
+        return b;
+    }
+
     private class ReadTool implements AgentTool {
         private final AgentActor actor;
         private final String name;
@@ -259,8 +570,8 @@ public class BusinessToolkitFactory {
                 case "list_employees" -> "按岗位与在岗状态分页查询人员名单，返回员工编号、姓名、部门、岗位、在岗状态及入职日期（不含联系方式等隐私字段）。两种账号都可查询。employeeType 可选 ALL/SUPERVISOR/DETECTION/COLLECTION/MAINTENANCE（采集=COLLECTION、检测=DETECTION、维修=MAINTENANCE、主管=SUPERVISOR），status 可选 ALL/ACTIVE/VACATION/RESIGNED（在岗=ACTIVE、休假=VACATION、离职=RESIGNED），默认均为 ALL，每页默认 50 条（最大 100）。问“当前采集/检测/维修人员有哪些”时优先传对应 employeeType 查询。";
                 case "get_employee_counts" -> "读取人员管理页当前登记人数。total 为全部登记员工（含离职），active 为在岗，vacation 为休假，resigned 为离职。问有多少员工时回答登记总数并列出三种状态。此工具只返回总体人数。查某个人时用 find_employees_by_name，查某岗位人员名单用 list_employees。";
                 case "list_devices" -> "主管分页查询设备在线及 PLC、相机、采集状态";
-                case "list_device_alerts" -> "主管按状态、级别、设备主键查询数据库最新入库的采集告警摘要，默认 OPEN 未处理、级别 ALL。按主键降序游标分页；有更多时用 nextCursor 作为下一次 beforeId，保持其他筛选一致。只读，不确认或关闭告警；不返回自由文本说明、运行快照、文件路径或人员备注。结果是 queriedAt 时的记录，不代表设备当前仍故障或已修复，不能从一页记录推断总数。";
-                case "get_device_alert" -> "主管按告警数据库主键 alertId 查询当前状态摘要，编号 alertCode 不能代替主键。不确认或关闭告警，未处理/已确认/已解决仅表示告警记录状态，不是设备实时健康证明。";
+                case "list_device_alerts" -> "主管按状态、级别、设备主键查询数据库最新入库的采集告警摘要，默认 OPEN 未处理、级别 ALL。按主键降序游标分页；有更多时用 nextCursor 作为下一次 beforeId，保持其他筛选一致。如需确认或解决告警，请调用 handle_device_alert。";
+                case "get_device_alert" -> "主管按告警数据库主键 alertId 查询当前状态摘要，编号 alertCode 不能代替主键。如需确认或解决告警，请调用 handle_device_alert。";
                 case "list_models" -> "主管分页查询模型名称、版本、状态及是否默认，不返回模型文件路径";
                 case "get_model_operations" -> "主管按检测模型主键 modelId 查询当前登记的 Precision/Recall/mAP/F1、平均推理耗时、评估数据集、校验/MLOps 状态、发布策略、配置灰度比例、A/B 分组、回滚来源和登记使用次数。只读，不运行评估或发布/回滚，不属于 LLM 供应商管理。指标是登记值而非在线实测，策略是配置而非分流已生效的证据。null 表示未记录或异常字段已隐藏，零是有效值；存在 invalidFields 时提示核对。没有评估协议、数据集版本和在线分流证据时不能推断模型优劣或线上流量。";
                 case "get_system_health" -> "主管查询单体应用已接入的存活、就绪、磁盘、数据库、Redis 固定 Actuator 探针摘要。无参数，只读，不执行修复、SSH、Shell 或容器操作。checkedAt/expiresAt 是服务端检查时间及缓存有效期，最多复用 30 秒；status 只汇总 components，不能称全部服务健康。notMonitored 明确列出无实际探针的组件，配置启用不能当作可用。UNKNOWN、超时、繁忙、未注册或读取失败均不能解释为健康，也不能仅凭本结果推断故障根因。";

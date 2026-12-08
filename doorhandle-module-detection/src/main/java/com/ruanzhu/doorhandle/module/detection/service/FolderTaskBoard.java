@@ -824,6 +824,15 @@ public class FolderTaskBoard {
     }
 
     @Transactional
+    public String createForActor(BusinessUserDirectory.Identity actor, UUID requestId, String prefix, AgentUserDirectory.Inspector employee) {
+        if (actor == null || !actor.supervisor()) throw new BusinessException(403, "仅主管可管理文件夹派单");
+        if (requestId == null) throw bad("缺少派单编号");
+        validatePrefix(prefix);
+        String id = "det_folder_" + requestId.toString().replace("-", "");
+        return createFolder(id, prefix, actor, employees.lockDetectionOperator(employee), maxImages, null);
+    }
+
+    @Transactional
     public String dispatchApplication(String workUnitId, ApplicationDispatch request) {
         var actor = users.authenticated();
         if (!actor.supervisor()) throw new BusinessException(403,"仅主管可管理文件夹派单");

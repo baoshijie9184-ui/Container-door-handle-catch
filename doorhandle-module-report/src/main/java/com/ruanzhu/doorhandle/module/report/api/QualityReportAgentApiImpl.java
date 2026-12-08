@@ -22,6 +22,7 @@ public class QualityReportAgentApiImpl implements QualityReportAgentApi {
     private final QualityReportService reports;
     private final ReportWorkflowRepository workflow;
     public QualityReportAgentApiImpl(QualityReportService reports,JdbcTemplate jdbc){this.reports=reports;this.workflow=new ReportWorkflowRepository(jdbc,new com.fasterxml.jackson.databind.ObjectMapper());}
+    @Override public boolean workflowActionsSupported(){return true;}
     public Page list(AgentActor actor,int page,int size,String status,String keyword){
         var data=reports.list(identity(actor),page,size,status,keyword);
         @SuppressWarnings("unchecked") var rows=(List<QualityReportDtos.View>)data.get("records");
@@ -36,6 +37,27 @@ public class QualityReportAgentApiImpl implements QualityReportAgentApi {
     public Detail editDraft(AgentActor actor,Edit edit,Origin origin){
         validate(origin,"edit_report_draft");
         var result=reports.edit(identity(actor),edit.reportId(),new QualityReportDtos.Edit(edit.expectedVersion(),edit.title(),edit.narrative(),origin.requestId()));
+        link(actor,result,origin);return detail(result);
+    }
+    @Override
+    public Detail submitReport(AgentActor actor,String reportId,int expectedVersion,Origin origin){
+        validate(origin,"submit_quality_report");
+        var result=reports.submit(identity(actor),reportId,new QualityReportDtos.Command(expectedVersion,origin.requestId()));
+        link(actor,result,origin);return detail(result);
+    }
+    @Override
+    public Detail withdrawReport(AgentActor actor,String reportId,int expectedVersion,Origin origin){
+        validate(origin,"withdraw_quality_report");
+        var result=reports.withdraw(identity(actor),reportId,new QualityReportDtos.Command(expectedVersion,origin.requestId()));
+        link(actor,result,origin);return detail(result);
+    }
+    @Override
+    public Detail decideReport(AgentActor actor,String reportId,int expectedVersion,String decision,String reason,Origin origin){
+        validate(origin,"decide_quality_report");
+        actor.requireSupervisor();
+        var id=identity(actor);
+        var preview=reports.preview(id,reportId,new QualityReportDtos.DecisionPreview(expectedVersion,decision,reason));
+        var result=reports.decide(id,reportId,new QualityReportDtos.Decision(expectedVersion,decision,reason,preview.confirmationToken(),origin.requestId()));
         link(actor,result,origin);return detail(result);
     }
     private void link(AgentActor actor,QualityReportDtos.View result,Origin origin){
