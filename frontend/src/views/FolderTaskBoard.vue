@@ -108,7 +108,7 @@
               <small class="batch-rejection">退回原因 {{ row.uploadApprovalReason }}</small>
             </el-tooltip>
           </template></el-table-column>
-          <el-table-column v-if="!uploadsOnly" :label="inboxKind==='detection' || taskList==='detection' ? '图片文件夹推理' : '模型检测'" min-width="220"><template #default="{row}">
+          <el-table-column v-if="!uploadsOnly" :label="inboxKind==='detection' || taskList==='detection' ? '图片文件夹推理' : '检测任务状态'" min-width="220"><template #default="{row}">
             <TaskBoardStage :row="row" />
           </template></el-table-column>
           <el-table-column v-if="!uploadsOnly && taskList!=='detection' && inboxKind!=='detection'" label="复检" min-width="180"><template #default="{row}">
@@ -137,7 +137,7 @@
                 <div v-if="row.uploadApprovalStatus === 'REJECTED' && row.uploadApprovalReason"><dt>退回原因</dt><dd>{{ row.uploadApprovalReason }}</dd></div>
               </template>
               <template v-else>
-                <div><dt>{{ row.taskType === 'OSS_FOLDER' ? '图片文件夹推理' : '模型检测' }}</dt><dd><TaskBoardStage :row="row" /></dd></div>
+                <div><dt>{{ inboxKind==='detection' || taskList==='detection' ? '图片文件夹推理' : '检测任务状态' }}</dt><dd><TaskBoardStage :row="row" /></dd></div>
                 <div v-if="taskList!=='detection' && inboxKind!=='detection'"><dt>复检</dt><dd><TaskBoardStage :row="row" verification /></dd></div>
               </template>
             </dl>

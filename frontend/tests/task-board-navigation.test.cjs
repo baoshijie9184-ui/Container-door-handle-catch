@@ -53,6 +53,8 @@ test('上传页和上传记录页不再展示重复的“最近上传”入口',
   assert.doesNotMatch(boardSource, /可用状态/)
   assert.match(boardSource, /label="当前状态"/)
   assert.match(boardSource, /<dt>当前状态<\/dt>/)
+  assert.match(boardSource, /: '检测任务状态'/)
+  assert.doesNotMatch(boardSource, /: '模型检测'/)
   assert.match(boardSource, /分配初次检测任务/)
   assert.match(actionsSource, /分配初次检测任务/)
   assert.match(actionsSource, /初次检测派单/)
