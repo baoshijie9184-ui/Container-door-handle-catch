@@ -68,3 +68,14 @@ test('检测完成后提取漏检张数且未记录时不虚构 0', async () => 
   assert.equal(missedImageCount({ modelStatus: 'COMPLETED', noDetectionImages: '' }), null)
   assert.equal(missedImageCount({ modelStatus: 'DETECTING', noDetectionImages: 3 }), null)
 })
+
+test('复检完成后展示已处理张数与漏检张数（默认 0），复检中不展示进度', async () => {
+  const { showVerificationProgress, verificationMissedImageCount } = await importFrontendModule('src', 'utils', 'taskBoardStages.js')
+  assert.equal(showVerificationProgress({ reviewStatus: 'REVIEWED', totalImages: 200 }), true)
+  assert.equal(verificationMissedImageCount({ reviewStatus: 'REVIEWED', totalImages: 200 }), 0)
+  assert.equal(verificationMissedImageCount({ reviewStatus: 'REVIEWED', totalImages: 200, verificationNoDetectionImages: 1 }), 1)
+  assert.equal(showVerificationProgress({ reviewStatus: 'PENDING', listPhase: 'VERIFYING', totalImages: 200 }), false)
+  assert.equal(showVerificationProgress({ reviewStatus: 'SKIPPED', totalImages: 200 }), false)
+  assert.equal(showVerificationProgress({ reviewStatus: 'REVIEWED', totalImages: null }), false)
+  assert.equal(verificationMissedImageCount({ reviewStatus: 'PENDING', totalImages: 200 }), null)
+})

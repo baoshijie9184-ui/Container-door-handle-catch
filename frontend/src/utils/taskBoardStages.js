@@ -49,3 +49,17 @@ export function missedImageCount(row) {
   const value = Number(row.noDetectionImages)
   return Number.isInteger(value) && value >= 0 ? value : null
 }
+
+export function showVerificationProgress(row) {
+  if (!row || row.totalImages == null) return false
+  return row.reviewStatus === 'REVIEWED'
+}
+
+export function verificationMissedImageCount(row) {
+  if (!showVerificationProgress(row)) return null
+  if (row.verificationNoDetectionImages != null && row.verificationNoDetectionImages !== '') {
+    const value = Number(row.verificationNoDetectionImages)
+    if (Number.isInteger(value) && value >= 0) return value
+  }
+  return 0
+}

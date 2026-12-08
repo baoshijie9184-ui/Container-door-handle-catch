@@ -10,13 +10,18 @@
         已处理 {{ row.processedImages ?? '—' }} / {{ row.totalImages }} 张<span v-if="missedImages !== null"> · 漏检 {{ missedImages }} 张</span>
       </small>
     </template>
+    <template v-else-if="verification && !compact && showVerificationProgress(row)">
+      <small>
+        已处理 {{ row.totalImages }} / {{ row.totalImages }} 张 · 漏检 {{ verificationMissedImages }} 张
+      </small>
+    </template>
   </div>
 </template>
 
 <script setup>
 import { computed } from 'vue'
 import StatusBadge from '@/components/StatusBadge.vue'
-import { humanStep, missedImageCount, modelStep, showImageProgress } from '@/utils/taskBoardStages'
+import { humanStep, missedImageCount, modelStep, showImageProgress, showVerificationProgress, verificationMissedImageCount } from '@/utils/taskBoardStages'
 
 const props = defineProps({
   row: { type: Object, required: true },
@@ -38,6 +43,7 @@ const employee = computed(() => [name.value, number.value].filter(Boolean).join(
 const stageLabel = computed(() => employee.value ? `${status.value}（${employee.value}）` : status.value)
 const isAwaitingUpload = computed(() => ['BATCH', 'BATCH_DIRECT'].includes(props.row.taskType) && ['UPLOADED', 'UPLOADING', 'READY', 'PENDING'].includes(props.row.modelStatus))
 const missedImages = computed(() => missedImageCount(props.row))
+const verificationMissedImages = computed(() => verificationMissedImageCount(props.row))
 </script>
 
 <style scoped>

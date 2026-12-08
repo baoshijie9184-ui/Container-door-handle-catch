@@ -111,7 +111,7 @@
           <el-table-column v-if="!uploadsOnly" :label="inboxKind==='detection' || taskList==='detection' ? '图片文件夹推理' : '检测任务状态'" min-width="220"><template #default="{row}">
             <TaskBoardStage :row="row" />
           </template></el-table-column>
-          <el-table-column v-if="!uploadsOnly && taskList!=='detection' && inboxKind!=='detection'" label="复检" min-width="180"><template #default="{row}">
+          <el-table-column v-if="!uploadsOnly && taskList!=='detection' && inboxKind!=='detection'" label="复检" min-width="220"><template #default="{row}">
             <TaskBoardStage :row="row" verification />
           </template></el-table-column>
           <el-table-column label="操作" :width="uploadsOnly ? 300 : 260"><template #default="{row}">
