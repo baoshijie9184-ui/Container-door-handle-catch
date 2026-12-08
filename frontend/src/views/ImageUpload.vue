@@ -66,7 +66,7 @@
           <button v-if="!folderInfo.imageCount" type="button" class="folder-picker" aria-labelledby="upload-folder-label" aria-describedby="upload-image-format" :disabled="uploadingToOss" @click="triggerFolderSelect">
             <span class="folder-picker-icon"><el-icon><FolderOpened /></el-icon></span>
             <strong id="upload-folder-label">选择图片文件夹</strong>
-            <span id="upload-image-format">JPG / PNG / BMP</span>
+            <span id="upload-image-format">JPG / PNG / BMP / WebP 等</span>
           </button>
           <template v-else>
             <div class="selected-folder">
@@ -194,7 +194,7 @@
               </template>
               <el-button v-else-if="currentBatch?.stage === 'uploading' && (['CONTENT_VERIFIED', 'METADATA_FAILED'].includes(currentBatch.uploadPipelineStage) || currentBatch.uploadConfirmation)"
                 type="primary" @click="retryFinalizeWithCurrentNotes">重试完善元数据并封存</el-button>
-              <router-link v-if="registeredTaskId" :to="{name:'myUploadRecords',query:{keyword:registeredTaskId}}">{{ userStore.role !== 'SUPERVISOR' && currentBatch?.stage === 'uploaded' ? '去上传记录提交申请' : '查看本次上传记录' }}</router-link>
+              <router-link v-if="registeredTaskId" :to="{name:'myUploadRecords',query:{keyword:registeredUploadKeyword}}">{{ userStore.role !== 'SUPERVISOR' && currentBatch?.stage === 'uploaded' ? '去上传记录提交申请' : '查看本次上传记录' }}</router-link>
             </div>
             <el-button @click="resetBatchState">清空本次选择</el-button>
           </div>
@@ -376,6 +376,12 @@ const uploadingTask = computed(() => {
 })
 
 const currentBatch = computed(() => taskList.value.find(task => task.taskId === registeredTaskId.value))
+const registeredUploadKeyword = computed(() =>
+  currentBatch.value?.uploadNumber
+  || currentBatch.value?.taskNumber
+  || (selectedHandoff.value ? 'SC' + selectedHandoff.value.collectionNumber.slice(2) : '')
+  || registeredTaskId.value
+)
 const pipelineDisplayTask = computed(() => uploadingTask.value || currentBatch.value || null)
 const activeStepperSteps = computed(() => {
   if (draftCreationState.value.status === 'creating') return resolveUploadStepper('DRAFT_CREATING')

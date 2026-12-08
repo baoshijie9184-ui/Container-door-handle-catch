@@ -1,7 +1,7 @@
 <template>
   <section class="compare" aria-label="单图双模型对比" :aria-busy="busy">
     <div class="compare-toolbar">
-      <input ref="picker" type="file" accept="image/jpeg,image/png" hidden @change="choose($event.target.files?.[0])" />
+      <input ref="picker" type="file" accept=".jpg,.jpeg,.jfif,.png,.bmp,.webp,.gif,.tif,.tiff,image/*" hidden @change="choose($event.target.files?.[0])" />
       <el-button :disabled="busy" @click="picker.click()"><AppIcon name="Upload" :size="15" />{{ file ? '更换图片' : '选择图片' }}</el-button>
       <label class="threshold">置信度阈值 <el-input-number v-model="threshold" aria-label="对比置信度阈值" :min="0" :max="1" :step="0.0001" :precision="4" :controls="false" :disabled="busy" @change="clearResults" /></label>
       <el-button type="primary" :loading="busy" :disabled="!canStart" @click="start"><AppIcon name="VideoPlay" :size="16" />开始对比</el-button>

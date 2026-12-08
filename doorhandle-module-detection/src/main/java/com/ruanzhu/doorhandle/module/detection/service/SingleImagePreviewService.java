@@ -74,7 +74,7 @@ public class SingleImagePreviewService {
                 .POST(HttpRequest.BodyPublishers.ofByteArray(image)).build();
             var response = worker.send(inference, HttpResponse.BodyHandlers.ofByteArray());
             switch (response.statusCode()) {
-                case 400 -> throw new BusinessException(400, "请使用有效的 JPG、PNG 或 BMP 图片，像素总数不超过 4,000 万");
+                case 400 -> throw new BusinessException(400, "请使用有效的 JPG、PNG、BMP、WebP 等图片，像素总数不超过 4,000 万");
                 case 404 -> throw new BusinessException(400, "所选检测模型尚未部署");
                 case 429 -> throw new BusinessException(429, "单图检测繁忙，请稍后重试");
                 case 200 -> { }
@@ -107,7 +107,7 @@ public class SingleImagePreviewService {
     }
 
     private static BusinessException imageSizeError() {
-        return new BusinessException(400, "请选择 10 MB 以内的 JPG、PNG 或 BMP 图片");
+        return new BusinessException(400, "请选择 10 MB 以内的 JPG、PNG、BMP、WebP 等图片");
     }
 
     private static BusinessException unavailable() {

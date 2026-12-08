@@ -57,8 +57,8 @@ test('generates and reimports a full folder manifest with disk provenance and co
 test('counts supported picture files regardless of browser MIME and resumes separate same-named photos', async () => {
   const {imageContentType,remainingFolderImages} = await importFrontendModule('src','utils','uploadMetadata.js')
   const folder = files.map(item => ({name:'a.jpg',webkitRelativePath:item.relativePath}))
-  assert.deepEqual(['A.JPEG','B.PNG','C.BMP','metadata.json','jpg'].map(name => imageContentType({name})),
-    ['image/jpeg','image/png','image/bmp','',''])
+  assert.deepEqual(['A.JPEG','B.PNG','C.BMP','D.WebP','E.GIF','F.TIF','G.TIFF','H.JFIF','metadata.json','jpg'].map(name => imageContentType({name})),
+    ['image/jpeg','image/png','image/bmp','image/webp','image/gif','image/tiff','image/tiff','image/jpeg','',''])
   assert.deepEqual(remainingFolderImages(folder,[{fileName:'a.jpg',relativePath:folder[0].webkitRelativePath}]),[folder[1]])
   assert.deepEqual(remainingFolderImages(folder,[{fileName:'a.jpg'}]),folder)
 })

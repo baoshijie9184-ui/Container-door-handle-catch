@@ -34,8 +34,11 @@ export function folderRoot(files) {
 }
 
 export function imageContentType(file) {
-  const extension = /\.(jpe?g|png|bmp)$/i.exec(file.name)?.[1].toLowerCase()
-  return extension ? (extension.startsWith('jp') ? 'image/jpeg' : 'image/' + extension) : ''
+  const extension = /\.(jpe?g|jfif|png|bmp|webp|gif|tiff?)$/i.exec(file.name)?.[1].toLowerCase()
+  if (!extension) return ''
+  if (extension === 'jpg' || extension === 'jpeg' || extension === 'jfif') return 'image/jpeg'
+  if (extension === 'tif' || extension === 'tiff') return 'image/tiff'
+  return 'image/' + extension
 }
 
 export function remainingFolderImages(files, receipts) {

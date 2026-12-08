@@ -69,7 +69,7 @@
               <small>待审批 · {{ row.totalImages }} 张图片</small>
               <small>{{ row.folder }}</small>
             </div>
-            <router-link :to="{path:'/inspection/uploads/dispatch',query:{review:'1',keyword:row.taskId}}">处理审批申请</router-link>
+            <router-link :to="{path:'/inspection/uploads/dispatch',query:{review:'1',keyword:row.uploadNumber || row.taskNumber || row.taskId}}">处理审批申请</router-link>
           </li>
           <li v-for="row in pendingApplications" :key="row.workUnitId" :data-status="row.status">
             <div>

@@ -677,7 +677,7 @@ public class FolderTaskBoard {
         }
     }
     static boolean imageKey(String key) {
-        return key.toLowerCase(Locale.ROOT).matches(".*\\.(jpg|jpeg|png|bmp)$");
+        return key.toLowerCase(Locale.ROOT).matches(".*\\.(jpg|jpeg|jfif|png|bmp|webp|gif|tif|tiff)$");
     }
     private com.aliyun.oss.model.ObjectListing objects(String prefix,String marker) {
         try { return storage.listFolder(prefix,marker); }

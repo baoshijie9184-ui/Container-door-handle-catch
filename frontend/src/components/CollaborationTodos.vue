@@ -131,7 +131,7 @@ async function refresh() {
             id: 'upload-' + row.taskId,
             title: `${row.creatorName || row.creator}（${row.creator}）`,
             description: `待审批 · ${row.totalImages} 张图片 · ${row.folder || '原图上传'}`,
-            to: { path: '/inspection/uploads/dispatch', query: { review: '1', keyword: row.taskId } }
+            to: { path: '/inspection/uploads/dispatch', query: { review: '1', keyword: row.uploadNumber || row.taskNumber || row.taskId } }
           })),
           ...appRows.map(row => ({
             id: 'app-' + row.workUnitId,

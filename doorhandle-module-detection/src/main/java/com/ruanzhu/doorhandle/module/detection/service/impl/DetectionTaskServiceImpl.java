@@ -155,9 +155,12 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
             "RELEASE", "REWORK", "RECHECK", "HOLD", "SCRAP"
     );
     private static final Set<String> SUPPORTED_UPLOAD_IMAGE_CONTENT_TYPES = Set.of(
-            "image/jpeg", "image/png", "image/bmp", "image/x-ms-bmp", "application/octet-stream"
+            "image/jpeg", "image/pjpeg", "image/png", "image/bmp", "image/x-ms-bmp",
+            "image/webp", "image/gif", "image/tiff", "image/x-tiff", "application/octet-stream"
     );
-    private static final Set<String> SUPPORTED_UPLOAD_IMAGE_EXTENSIONS = Set.of(".jpg", ".jpeg", ".png", ".bmp");
+    private static final Set<String> SUPPORTED_UPLOAD_IMAGE_EXTENSIONS = Set.of(
+            ".jpg", ".jpeg", ".jfif", ".png", ".bmp", ".webp", ".gif", ".tif", ".tiff"
+    );
     private static final Set<String> AFTER_UPLOAD = Set.of("UPLOADED", "QUEUED", "DETECTING", "RUNNING", "COMPLETED", "PARTIAL_FAILED");
 
     private final DetectionTaskMapper detectionTaskMapper;
@@ -622,6 +625,9 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         String lower = fileName.toLowerCase(Locale.ROOT);
         if (lower.endsWith(".png")) return "image/png";
         if (lower.endsWith(".bmp")) return "image/bmp";
+        if (lower.endsWith(".webp")) return "image/webp";
+        if (lower.endsWith(".gif")) return "image/gif";
+        if (lower.endsWith(".tif") || lower.endsWith(".tiff")) return "image/tiff";
         return "image/jpeg";
     }
 
@@ -2592,7 +2598,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
             }
             String extension = extractExtension(file.getFileName());
             if (!SUPPORTED_UPLOAD_IMAGE_EXTENSIONS.contains(extension)) {
-                throw new BusinessException("仅支持 JPG、PNG、BMP 图片");
+                throw new BusinessException("仅支持 JPG、PNG、BMP、WebP、GIF、TIFF 等常见图片格式");
             }
             String contentType = file.getContentType();
             if (StringUtils.hasText(contentType)
@@ -2617,7 +2623,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
                     }
                     String extension = extractExtension(key);
                     if (!SUPPORTED_UPLOAD_IMAGE_EXTENSIONS.contains(extension)) {
-                        throw new BusinessException("仅支持 JPG、PNG、BMP 图片");
+                        throw new BusinessException("仅支持 JPG、PNG、BMP、WebP、GIF、TIFF 等常见图片格式");
                     }
                 })
                 .toList();

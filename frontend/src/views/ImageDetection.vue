@@ -42,7 +42,7 @@
                         :auto-upload="false"
                         :on-change="handleUploadChange"
                         :on-remove="handleRemove"
-                        accept=".jpg,.jpeg,.png"
+                        accept=".jpg,.jpeg,.jfif,.png,.bmp,.webp,.gif,.tif,.tiff,image/*"
                         list-type="picture"
                         :limit="1"
                         :disabled="loadingSingle"

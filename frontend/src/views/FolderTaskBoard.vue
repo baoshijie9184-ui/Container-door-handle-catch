@@ -384,7 +384,8 @@ async function save(){
     else taskId=data(await api.post(url,{requestId:requestId.value,prefix:sourceUpload.value.prefix,recipient:recipient.value},{timeout:60000}))
     const assignedName=application.value?.applicantUserId || recipient.value.username
     dialog.value=false;ElMessage.success('检测任务已派单给 '+assignedName)
-    const destination={path:'/inspection/tasks/detection',query:{keyword:taskId}}
+    const searchKeyword = target.value?.detectionNumber || target.value?.taskNumber || sourceUpload.value?.uploadNumber || taskId
+    const destination={path:'/inspection/tasks/detection',query:{keyword:searchKeyword}}
     if(router.resolve(destination).fullPath===route.fullPath)await load()
     else await router.push(destination)
   }catch(e){saveError.value=message(e)}finally{busy.value=false}

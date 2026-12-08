@@ -6,7 +6,7 @@
       <el-form id="compatibility-upload-form" :model="form" :rules="rules" ref="formRef" label-position="top" scroll-to-error :disabled="busy || !!proposal || attempted || !userStore.isAuthenticated" @submit.prevent="prepareRequest">
         <div class="test-upload-layout">
           <section aria-labelledby="compatibility-files-heading"><h2 id="compatibility-files-heading"><AppIcon name="Picture" :size="19" />待发送图片</h2><p class="test-upload-note">已选择 {{ fileList.length }} 张 · {{ totalBytesLabel }}</p>
-            <el-form-item label="选择图片"><el-upload ref="uploadRef" :auto-upload="false" :disabled="busy || !!proposal || attempted || !userStore.isAuthenticated" v-model:file-list="fileList" multiple accept=".jpg,.jpeg,.png,.bmp" list-type="picture-card"><span class="test-upload-trigger"><AppIcon name="Plus" :size="22" /><span>选择图片</span></span></el-upload><p class="test-upload-note">此兼容入口支持 JPG、PNG、BMP。单张大小与批量数量限制以当前接口校验为准。</p></el-form-item>
+            <el-form-item label="选择图片"><el-upload ref="uploadRef" :auto-upload="false" :disabled="busy || !!proposal || attempted || !userStore.isAuthenticated" v-model:file-list="fileList" multiple accept=".jpg,.jpeg,.jfif,.png,.bmp,.webp,.gif,.tif,.tiff,image/*" list-type="picture-card"><span class="test-upload-trigger"><AppIcon name="Plus" :size="22" /><span>选择图片</span></span></el-upload><p class="test-upload-note">支持 JPG、PNG、BMP、WebP 等常见图片格式（不区分大小写）。单张大小与批量数量限制以当前接口校验为准。</p></el-form-item>
           </section>
           <section aria-labelledby="compatibility-parameters-heading"><h2 id="compatibility-parameters-heading"><AppIcon name="Operation" :size="19" />请求参数</h2>
             <el-form-item label="检测模型编号" prop="modelId"><el-input ref="modelInput" v-model="form.modelId" inputmode="numeric" placeholder="填写已登记的兼容模型编号" /><p class="test-upload-note">不预填或推断默认模型，<router-link to="/models">查看模型登记</router-link>后核对实际兼容性。</p></el-form-item>
@@ -60,7 +60,7 @@ async function prepareRequest(){
     if(!current(version,stamp) || !valid)return
     if(!fileList.value.length)throw new Error('请选择至少一张图片')
     const files=fileList.value.map(item=>item.raw)
-    if(files.some(file=>!file || !Number.isSafeInteger(file.size) || file.size<=0 || !/\.(jpe?g|png|bmp)$/i.test(file.name)))throw new Error('请选择已完整读取的非空 JPG、PNG 或 BMP 图片')
+    if(files.some(file=>!file || !Number.isSafeInteger(file.size) || file.size<=0 || !/\.(jpe?g|jfif|png|bmp|webp|gif|tiff?)$/i.test(file.name)))throw new Error('请选择已完整读取的非空 JPG、PNG、BMP、WebP 等图片')
     if(!['YOLO','COCO'].includes(form.outputFormat) || !Number.isFinite(form.confidenceThreshold) || form.confidenceThreshold<0.1 || form.confidenceThreshold>1)throw new Error('请核对输出格式与本次阈值')
     proposal.value=Object.freeze({files:Object.freeze([...files]),modelId:form.modelId,outputFormat:form.outputFormat,confidenceThreshold:form.confidenceThreshold,account:userStore.username || '账号未记录',version,stamp})
     await nextTick()

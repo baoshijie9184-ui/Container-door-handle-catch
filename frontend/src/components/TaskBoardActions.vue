@@ -15,7 +15,7 @@
           @click="router.push({ path: '/inspection/uploads/dispatch' })">分配初次检测任务</el-button>
         <el-button v-if="!awaitingDispatch && row.formalVerificationTaskId" size="small" @click="router.push(assignedTrace(row.formalVerificationTaskId))">查看已派任务</el-button>
         <el-button v-else-if="row.taskType !== 'SINGLE' && (['WAITING_CHECK','VERIFYING','FOLLOW_UP'].includes(row.listPhase) || ['COMPLETED','PARTIAL_FAILED'].includes(row.modelStatus) || Number(row.processedImages) > 0)"
-          size="small" @click="router.push({ path: '/inspection/tasks/verification', query: { keyword: row.taskId } })">查看复检任务</el-button>
+          size="small" @click="router.push({ path: '/inspection/tasks/verification', query: { keyword: row.verificationNumber || row.detectionNumber || row.uploadNumber || row.taskId } })">查看复检任务</el-button>
         <small v-if="dispatchReason" class="action-note">{{ dispatchReason }}</small>
       </template>
       <template v-else>

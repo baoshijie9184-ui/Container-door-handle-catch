@@ -217,6 +217,9 @@ public class ImageDetectionServiceImpl implements ImageDetectionService {
             String mime = switch (getExtension(imageFile.getOriginalFilename(), "")) {
                 case ".bmp" -> "image/bmp";
                 case ".png" -> "image/png";
+                case ".webp" -> "image/webp";
+                case ".gif" -> "image/gif";
+                case ".tif", ".tiff" -> "image/tiff";
                 default -> "image/jpeg";
             };
             return SingleImageDetectionResponse.builder()
@@ -280,13 +283,14 @@ public class ImageDetectionServiceImpl implements ImageDetectionService {
         }
         String originalFilename = file.getOriginalFilename();
         String extension = getExtension(originalFilename, "");
-        if (!List.of(".jpg", ".jpeg", ".png", ".bmp").contains(extension)) {
-            return "仅支持 JPG、PNG、BMP 图片";
+        if (!List.of(".jpg", ".jpeg", ".jfif", ".png", ".bmp", ".webp", ".gif", ".tif", ".tiff").contains(extension)) {
+            return "仅支持 JPG、PNG、BMP、WebP、GIF、TIFF 等常见图片格式";
         }
         String contentType = file.getContentType();
         if (contentType != null && !contentType.isBlank()
                 && !"application/octet-stream".equalsIgnoreCase(contentType)
-                && !List.of("image/jpeg", "image/png", "image/bmp", "image/x-ms-bmp").contains(contentType.toLowerCase(Locale.ROOT))) {
+                && !List.of("image/jpeg", "image/pjpeg", "image/png", "image/bmp", "image/x-ms-bmp",
+                        "image/webp", "image/gif", "image/tiff", "image/x-tiff").contains(contentType.toLowerCase(Locale.ROOT))) {
             return "图片 Content-Type 不受支持: " + contentType;
         }
         return null;

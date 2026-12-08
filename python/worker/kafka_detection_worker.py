@@ -89,7 +89,7 @@ def start_image_preview(token, detectors, port=9087, revisions=None):
                     if len(data) != size:
                         raise ValueError("Incomplete image")
                     with Image.open(io.BytesIO(data)) as source:
-                        if source.format not in {"JPEG", "PNG", "BMP"} or source.width * source.height > 40_000_000:
+                        if source.format not in {"JPEG", "MPO", "PNG", "BMP", "DIB", "WEBP", "GIF", "TIFF"} or source.width * source.height > 40_000_000:
                             raise ValueError("Unsupported image")
                         source.verify()
                     image, detections = detectors[model_id](data, threshold)
@@ -302,7 +302,7 @@ def process_folder(task, bucket, detector, expected_model_id, heartbeat, progres
         validated_items: List[Tuple[str, str]] = []
         for key in task.original_keys:
             name = key.removeprefix(task.source_prefix)
-            if not key.startswith(task.source_prefix) or any(part in ("", ".", "..") for part in name.split("/")) or chr(92) in name or not name.lower().endswith((".jpg",".jpeg",".png",".bmp")):
+            if not key.startswith(task.source_prefix) or any(part in ("", ".", "..") for part in name.split("/")) or chr(92) in name or not name.lower().endswith((".jpg",".jpeg",".jfif",".png",".bmp",".webp",".gif",".tif",".tiff")):
                 raise ValueError("原图不属于已派发目录")
             validated_items.append((key, name))
 
