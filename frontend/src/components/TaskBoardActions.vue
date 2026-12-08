@@ -1,7 +1,7 @@
 <template>
   <div class="row-actions">
     <template v-if="uploadsOnly">
-      <el-button size="small" :disabled="!previewTaskId" @click="router.push(actionLink(previewTaskId, 'images'))">查看原图</el-button>
+      <el-button size="small" :disabled="!previewTaskId" @click="router.push(actionLink(previewTaskId, 'images'))">详情</el-button>
       <el-button v-if="approvalActions.includes('submit')" size="small" type="primary" :disabled="busy" @click="emit('approval', { row, action: 'submit' })">
         {{ row.uploadApprovalStatus === 'REJECTED' ? '重新提交申请' : '提交申请' }}
       </el-button>

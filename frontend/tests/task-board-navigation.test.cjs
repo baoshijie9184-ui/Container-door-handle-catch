@@ -59,6 +59,8 @@ test('上传页和上传记录页不再展示重复的“最近上传”入口',
   assert.match(actionsSource, /分配初次检测任务/)
   assert.match(actionsSource, /初次检测派单/)
   assert.match(actionsSource, />详情<\/router-link>/)
+  assert.match(actionsSource, /actionLink\(previewTaskId, 'images'\)\)">详情<\/el-button>/)
+  assert.doesNotMatch(actionsSource, /查看原图/)
   assert.match(actionsSource, /v-else-if="supervisor && row\.qualityAssignee"/)
   assert.match(actionsSource, />改派复检<\/el-button>/)
   assert.match(actionsSource, /v-else-if="!supervisor && row\.qualityAssignee && ownsQualityWork\(row, username\) && Number\(row\.independentVerifier\)"/)
