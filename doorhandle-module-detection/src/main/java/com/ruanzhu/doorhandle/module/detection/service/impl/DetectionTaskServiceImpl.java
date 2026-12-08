@@ -49,6 +49,7 @@ import com.ruanzhu.doorhandle.module.detection.service.BusinessDetectionTasks;
 import com.ruanzhu.doorhandle.module.detection.service.DashboardScope;
 import com.ruanzhu.doorhandle.contracts.detection.DetectionNotificationPort;
 import com.ruanzhu.doorhandle.module.detection.service.DetectionTaskDispatchService;
+import com.ruanzhu.doorhandle.module.detection.service.DetectionTaskLifecyclePhases;
 import com.ruanzhu.doorhandle.module.detection.service.DetectionTaskService;
 import com.ruanzhu.doorhandle.module.detection.service.DetectionTraceQuery;
 import com.ruanzhu.doorhandle.module.detection.service.detection.UploadFolders;
@@ -1152,8 +1153,8 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
                                                     String collector, String deviceName, String region, boolean businessOnly,
                                                     boolean completedResults, String reviewStage) {
         var taskPage = new com.baomidou.mybatisplus.extension.plugins.pagination.Page<DetectionTask>(page, size);
-        // Count the same scoped rows directly. Rewriting MySQL JSON and lineage predicates can time out in JSqlParser.
-        taskPage.setOptimizeCountSql(!StringUtils.hasText(keyword));
+        // Count the same scoped rows directly. Rewriting MySQL JSON, CASE and lineage predicates can time out in JSqlParser.
+        taskPage.setOptimizeCountSql(!StringUtils.hasText(keyword) && !StringUtils.hasText(reviewStage));
         LambdaQueryWrapper<DetectionTask> wrapper = new LambdaQueryWrapper<DetectionTask>()
                 .orderByDesc(DetectionTask::getCreatedAt, DetectionTask::getId);
         applyListProjection(wrapper);
@@ -1206,18 +1207,14 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
             wrapper.eq(DetectionTask::getStatus, status.toUpperCase());
         }
 
-        // 初检 / 复检阶段过滤
+        // 复用全站 5 个检测生命周期阶段过滤（待初次检测 / 初次检测中 / 初次检测完成 / 复检中 / 复检完成），兼容历史阶段参数
         if (org.springframework.util.StringUtils.hasText(reviewStage)) {
-            String stageKey = reviewStage.trim().toUpperCase();
-            switch (stageKey) {
-                case "INITIAL_DONE" -> wrapper.in(DetectionTask::getStatus, "COMPLETED", "PARTIAL_FAILED")
-                        .and(w -> w.isNull(DetectionTask::getReviewStatus).or().eq(DetectionTask::getReviewStatus, "PENDING"))
-                        .and(w -> w.isNull(DetectionTask::getFlowStatus).or().ne(DetectionTask::getFlowStatus, "REVIEWING"));
-                case "REVIEWING" -> wrapper.eq(DetectionTask::getFlowStatus, "REVIEWING")
-                        .and(w -> w.isNull(DetectionTask::getReviewStatus).or().ne(DetectionTask::getReviewStatus, "REVIEWED"));
-                case "REVIEWED" -> wrapper.eq(DetectionTask::getReviewStatus, "REVIEWED");
-                default -> throw new BusinessException(400, "不支持的记录阶段筛选: " + reviewStage);
+            String normalizedStage = DetectionTaskLifecyclePhases.normalizeRecordStage(reviewStage);
+            if (normalizedStage == null) {
+                throw new BusinessException(400, "不支持的记录阶段筛选: " + reviewStage);
             }
+            wrapper.apply("(" + DetectionTaskLifecyclePhases.boardPhaseSql("detection_task.", true) + ") = {0}",
+                    normalizedStage);
         }
 
         // 采集人过滤

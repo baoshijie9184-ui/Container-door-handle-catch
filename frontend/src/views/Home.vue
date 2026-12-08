@@ -157,7 +157,7 @@
               <h3 class="app-panel-title">复检修正统计</h3>
               <p class="app-panel-subtitle">企业累计 · 模型识别 → 人工修正</p>
             </div>
-            <router-link class="correction-panel-link" :to="{ path: '/inspection/records/detection', query: { reviewStage: 'REVIEWED' } }">
+            <router-link class="correction-panel-link" :to="{ path: '/inspection/history', query: { reviewStage: 'DONE' } }">
               已复检记录<AppIcon name="ArrowRight" :size="14" />
             </router-link>
           </div>

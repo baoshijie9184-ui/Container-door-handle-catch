@@ -19,7 +19,7 @@ export function useDetectionHistory(taskStore, pollingStore) {
   const historyPage=ref(1), historyPageSize=ref(10), historyTotal=ref(null), historyRecords=ref([])
   const historyLoading=ref(false), historyError=ref(''), historyLoaded=ref(false)
   const appliedQuery=ref(null), requestedQuery=ref(null)
-  let loadGeneration=0, disposed=false, pendingKey='', linkedKeyword=''
+  let loadGeneration=0, disposed=false, pendingKey='', linkedKeyword='', linkedStage=''
   onBeforeUnmount(()=>{disposed=true;loadGeneration++})
 
   const buildHistoryFilters=()=>{
@@ -98,9 +98,10 @@ export function useDetectionHistory(taskStore, pollingStore) {
   const onHistorySearch=()=>fetchHistoryWithFilters(1,historyPageSize.value)
   const onHistoryStageChange=stage=>{historyReviewStage.value=stage||'';return onHistorySearch()}
   const onHistoryReset=()=>{historySearchKeyword.value='';historyFilterCollector.value='';historyFilterDevice.value='';historyFilterRegion.value='';historyReviewStage.value='';return onHistorySearch()}
-  function readHistoryFromRoute(keyword, completedResults, initial = false) {
+  function readHistoryFromRoute(keyword, completedResults, initial = false, reviewStage = undefined) {
     const routeKeyword = typeof keyword === 'string' ? keyword.trim() : ''
-    if (!initial && !routeKeyword && !linkedKeyword && historyCompletedResults.value === completedResults) return
+    const routeStage = typeof reviewStage === 'string' ? reviewStage.trim() : ''
+    if (!initial && !routeKeyword && !linkedKeyword && !routeStage && !linkedStage && historyCompletedResults.value === completedResults) return
 
     let filters
     if (routeKeyword) {
@@ -111,7 +112,16 @@ export function useDetectionHistory(taskStore, pollingStore) {
       filters = { ...(requestedQuery.value || appliedQuery.value)?.filters }
       if (filters.keyword === linkedKeyword) delete filters.keyword
     }
+    if (routeStage) {
+      historyReviewStage.value = routeStage
+      if (filters) filters.reviewStage = routeStage
+    } else if (linkedStage) {
+      if (historyReviewStage.value === linkedStage) historyReviewStage.value = ''
+      filters = filters || { ...(requestedQuery.value || appliedQuery.value)?.filters }
+      if (filters.reviewStage === linkedStage) delete filters.reviewStage
+    }
     linkedKeyword = routeKeyword
+    linkedStage = routeStage
     historyCompletedResults.value = completedResults
     return fetchHistoryWithFilters(1, historyPageSize.value, filters)
   }

@@ -67,36 +67,15 @@ public class FolderTaskBoard {
             + "ELSE (" + PHASE + ") END";
 
     private static String listPhaseSql(String alias) {
-        return """
-            CASE WHEN %1$sstatus='FAILED' AND %1$sflow_status='RECHECK_REQUIRED' THEN 'FOLLOW_UP'
-                 WHEN %1$sstatus IN ('COMPLETED','PARTIAL_FAILED') THEN CASE
-                      WHEN %1$sflow_status IN ('RECHECK_REQUIRED','REWORK_REQUIRED','HOLD')
-                           OR (%1$sflow_status='CONFIRMED' AND %1$sreview_conclusion='NEEDS_RECHECK') THEN 'FOLLOW_UP'
-                      WHEN %1$sreview_status='PENDING' AND %1$sflow_status='REVIEWING' THEN 'VERIFYING'
-                      WHEN %1$sreview_status='PENDING' AND %1$sflow_status='PENDING_REVIEW' THEN 'WAITING_CHECK'
-                      WHEN %1$sreview_status='REVIEWED' OR %1$sreviewed_at IS NOT NULL THEN 'CHECKED'
-                      WHEN %1$sflow_status='REVIEWING' THEN 'VERIFYING'
-                      WHEN %1$sreview_status='PENDING' OR %1$sflow_status='PENDING_REVIEW' THEN 'WAITING_CHECK'
-                      ELSE 'MODEL_DONE' END
-                 WHEN %1$sstatus IN ('FAILED','CANCELLED','UPLOADING') THEN %1$sstatus
-                 WHEN %1$sstatus IN ('READY','UPLOADED','PENDING') THEN 'READY'
-                 ELSE 'DETECTING' END
-            """.formatted(alias);
+        return DetectionTaskLifecyclePhases.listPhaseSql(alias);
     }
 
     private static String boardListPhaseSql(String alias, boolean treatDispatchedReadyAsDetecting) {
-        if (!treatDispatchedReadyAsDetecting) return listPhaseSql(alias);
-        return "CASE WHEN " + alias + "task_type='OSS_FOLDER' AND " + alias
-                + "status IN ('READY','PENDING','UPLOADING') THEN 'DETECTING' ELSE (" + listPhaseSql(alias) + ") END";
+        return DetectionTaskLifecyclePhases.boardListPhaseSql(alias, treatDispatchedReadyAsDetecting);
     }
 
     private static String phaseFromListPhaseSql(String listPhaseExpr, boolean dispatchedChild) {
-        String readyTarget = dispatchedChild ? "'DETECTING'" : "'READY'";
-        return "CASE (" + listPhaseExpr + ") "
-                + "WHEN 'WAITING_CHECK' THEN 'MODEL_DONE' WHEN 'FOLLOW_UP' THEN 'MODEL_DONE' "
-                + "WHEN 'CHECKED' THEN 'DONE' WHEN 'UPLOADING' THEN " + readyTarget + " WHEN 'CANCELLED' THEN 'FAILED' "
-                + "WHEN 'MODEL_DONE' THEN 'MODEL_DONE' WHEN 'VERIFYING' THEN 'VERIFYING' "
-                + "WHEN 'READY' THEN " + readyTarget + " WHEN 'FAILED' THEN 'FAILED' ELSE 'DETECTING' END";
+        return DetectionTaskLifecyclePhases.phaseFromListPhaseSql(listPhaseExpr, dispatchedChild);
     }
     private static final String COLUMNS = """
         t.task_id AS taskId,COALESCE(t.detection_number,t.upload_number) AS taskNumber,t.upload_number AS uploadNumber,t.detection_number AS detectionNumber,t.verification_number AS verificationNumber,t.task_type AS taskType,t.image_folder_name AS folder,t.source_oss_prefix AS prefix,

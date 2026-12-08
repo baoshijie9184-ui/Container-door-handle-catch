@@ -34,7 +34,7 @@
           <template v-if="task.reviewer"> · {{ task.reviewer }}</template>
         </span>
         <span v-else class="stage-row-value is-muted">
-          {{ stageSummary.key === 'REVIEWING' ? '复检进行中' : stageSummary.initialDone ? '待人工复检' : '等待初次检测完成' }}
+          {{ stageSummary.key === 'VERIFYING' ? '复检中' : stageSummary.initialDone ? '待人工复检' : stageSummary.key === 'DETECTING' ? '初次检测中' : '等待初次检测' }}
         </span>
       </div>
     </div>

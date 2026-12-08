@@ -208,6 +208,7 @@ import QualityAssigneePicker from '@/components/QualityAssigneePicker.vue'
 import TaskBoardActions from '@/components/TaskBoardActions.vue'
 import TaskBoardStage from '@/components/TaskBoardStage.vue'
 import {availabilityLabel, initialDetectorLabel, uploadApprovalActions} from '@/utils/uploadAvailability'
+import {DETECTION_LIFECYCLE_PHASES} from '@/utils/detectionRecordStages'
 import {boardDialog,employeeInbox,listLocation} from '@/utils/taskBoardNavigation'
 import {needsDetectionBatch} from '@/utils/workUnitApplications'
 import {beijingDateTime} from '@/utils/beijingTime'
@@ -233,7 +234,7 @@ const inbox=computed(()=>!uploadsOnly.value && !supervisor.value && employeeInbo
 const inboxKind=computed(()=>inbox.value && ['detection','verification'].includes(route.query.kind) ? route.query.kind : undefined)
 const inboxTitle=computed(()=>({detection:'待我检测',verification:'待我复检'})[inboxKind.value])
 const directory=computed(()=>typeof route.query.directory==='string' ? route.query.directory : '')
-const phases={'':'全部',READY:'待初次检测',DETECTING:'初次检测中',MODEL_DONE:'初次检测完成',VERIFYING:'复检中',DONE:'复检完成'}
+const phases = DETECTION_LIFECYCLE_PHASES
 const detectionPhases={'':'全部',READY:'待初次检测',DETECTING:'初次检测中',MODEL_DONE:'初次检测完成'}
 const inboxPhases={'':'全部待办',READY:'待初次检测',VERIFYING:'复检中'}
 const verificationPhases={'':'全部',WAITING_CHECK:'初次检测完成',VERIFYING:'复检中',CHECKED:'复检完成'}

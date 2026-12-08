@@ -30,25 +30,41 @@ class DetectionTaskReviewStageFilterTest {
                 new UsernamePasswordAuthenticationToken("boss", "N/A",
                         List.of(new SimpleGrantedAuthority("ROLE_SUPERVISOR"))));
         List<String> capturedSql = new ArrayList<>();
+        List<Object> capturedStageParams = new ArrayList<>();
         try {
             when(fixture.detectionTaskMapper.selectPage(any(), any())).thenAnswer(call -> {
                 IPage<DetectionTask> page = call.getArgument(0);
                 LambdaQueryWrapper<DetectionTask> wrapper = call.getArgument(1);
+                assertThat(page.optimizeCountSql()).isFalse();
                 capturedSql.add(wrapper.getSqlSegment());
+                capturedStageParams.add(wrapper.getParamNameValuePairs().values().stream().findFirst().orElse(null));
                 page.setTotal(0);
                 return page;
             });
 
-            fixture.service.listTasks(1, 10, null, null, null, null, null, false, false, "INITIAL_DONE");
-            fixture.service.listTasks(1, 10, null, null, null, null, null, false, false, "REVIEWING");
-            fixture.service.listTasks(1, 10, null, null, null, null, null, false, false, "REVIEWED");
+            fixture.service.listTasks(1, 5, null, null, null, null, null, false, false, "READY");
+            fixture.service.listTasks(1, 5, null, null, null, null, null, false, false, "DETECTING");
+            fixture.service.listTasks(1, 5, null, null, null, null, null, false, false, "MODEL_DONE");
+            fixture.service.listTasks(1, 5, null, null, null, null, null, false, false, "VERIFYING");
+            fixture.service.listTasks(1, 5, null, null, null, null, null, false, false, "DONE");
+            fixture.service.listTasks(1, 5, null, null, null, null, null, false, false, "INITIAL_DONE");
+            fixture.service.listTasks(1, 5, null, null, null, null, null, false, false, "REVIEWING");
+            fixture.service.listTasks(1, 5, null, null, null, null, null, false, false, "REVIEWED");
 
-            assertThat(capturedSql).hasSize(3);
-            assertThat(capturedSql.get(0)).contains("status IN", "review_status", "flow_status");
-            assertThat(capturedSql.get(1)).contains("flow_status =", "review_status");
-            assertThat(capturedSql.get(2)).contains("review_status =");
+            assertThat(capturedSql).hasSize(8);
+            for (String sql : capturedSql) {
+                assertThat(sql).contains(
+                        "detection_task.task_type='OSS_FOLDER'",
+                        "detection_task.status IN ('COMPLETED','PARTIAL_FAILED')",
+                        "detection_task.review_status='REVIEWED'",
+                        "WHEN 'WAITING_CHECK' THEN 'MODEL_DONE'",
+                        "WHEN 'CHECKED' THEN 'DONE'");
+            }
+            assertThat(capturedStageParams).containsExactly(
+                    "READY", "DETECTING", "MODEL_DONE", "VERIFYING", "DONE",
+                    "MODEL_DONE", "VERIFYING", "DONE");
 
-            assertThatThrownBy(() -> fixture.service.listTasks(1, 10, null, null, null, null, null, false, false, "UNKNOWN_STAGE"))
+            assertThatThrownBy(() -> fixture.service.listTasks(1, 5, null, null, null, null, null, false, false, "UNKNOWN_STAGE"))
                     .isInstanceOf(BusinessException.class)
                     .hasMessageContaining("不支持的记录阶段筛选");
         } finally {

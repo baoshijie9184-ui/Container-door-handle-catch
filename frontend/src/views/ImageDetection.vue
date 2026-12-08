@@ -385,7 +385,7 @@ import { beijingDateTime as formatBusinessTime } from '../utils/beijingTime'
 import { detectionPresentation } from '../utils/pagePresentation'
 import FolderMetadataLink from '@/components/FolderMetadataLink.vue'
 import { folderInferenceLocation, uploadBatchLocation } from '../utils/workspaceActions'
-import { RECORD_STAGE_TABS } from '../utils/detectionRecordStages'
+import { RECORD_STAGE_TABS, normalizeRecordStage } from '../utils/detectionRecordStages'
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -544,6 +544,8 @@ const handleTabChange = (tabName, { fromRoute = false } = {}) => {
     if (tabName !== 'history') {
       delete query.keyword
       delete query.completedResults
+      delete query.reviewStage
+      delete query.phase
     }
     router.replace({ path: targetPath, query })
   }
@@ -553,6 +555,7 @@ const syncTabFromRoute = async () => {
   const text = value => typeof value === 'string' ? value.trim() : ''
   const routeKeyword = text(route.query.keyword)
   const completedResults = route.query.completedResults === '1'
+  const routeStage = normalizeRecordStage(text(route.query.reviewStage || route.query.phase))
   const configuredTab = String(route.query.tab || route.meta?.detectionTab || '')
   if (!validTabs.includes(configuredTab) && route.path !== '/detection') return
   const routeTab = routeKeyword ? 'history' : configuredTab
@@ -560,7 +563,7 @@ const syncTabFromRoute = async () => {
   const changed = activeTab.value !== routeTab
   activeTab.value = routeTab
   if (routeTab === 'history') {
-    const historyRead = readHistoryFromRoute(routeKeyword, completedResults)
+    const historyRead = readHistoryFromRoute(routeKeyword, completedResults, false, routeStage)
     if (historyRead) {
       await historyRead
       return
@@ -570,7 +573,7 @@ const syncTabFromRoute = async () => {
 }
 
 watch(
-  () => [route.path, route.query.tab, route.query.keyword, route.query.completedResults],
+  () => [route.path, route.query.tab, route.query.keyword, route.query.completedResults, route.query.reviewStage, route.query.phase],
   syncTabFromRoute
 )
 
@@ -820,7 +823,12 @@ onMounted(async () => {
 
   if (activeTab.value === 'workspace') return
   await restoreFromSession()
-  if (activeTab.value === 'history') readHistoryFromRoute(route.query.keyword, route.query.completedResults === '1', true)
+  if (activeTab.value === 'history') readHistoryFromRoute(
+    route.query.keyword,
+    route.query.completedResults === '1',
+    true,
+    normalizeRecordStage(typeof (route.query.reviewStage || route.query.phase) === 'string' ? (route.query.reviewStage || route.query.phase) : '')
+  )
 
   // 从上传页跳转过来时自动选中对应任务
   const queryTaskId = route.query.taskId

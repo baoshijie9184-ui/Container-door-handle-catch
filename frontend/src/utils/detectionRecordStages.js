@@ -1,13 +1,33 @@
 import { formatStageNumber } from './taskDetailStages.js'
 
-export const RECORD_STAGE_TABS = [
-  { value: '', label: '全部记录' },
-  { value: 'INITIAL_DONE', label: '初检完成（待复检）' },
-  { value: 'REVIEWING', label: '复检中' },
-  { value: 'REVIEWED', label: '已完成复检' }
-]
+export const DETECTION_LIFECYCLE_PHASES = Object.freeze({
+  '': '全部',
+  READY: '待初次检测',
+  DETECTING: '初次检测中',
+  MODEL_DONE: '初次检测完成',
+  VERIFYING: '复检中',
+  DONE: '复检完成'
+})
+
+export const RECORD_STAGE_TABS = Object.freeze(
+  Object.entries(DETECTION_LIFECYCLE_PHASES).map(([value, label]) => ({ value, label }))
+)
+
+const LEGACY_STAGE_ALIASES = {
+  INITIAL_DONE: 'MODEL_DONE',
+  REVIEWING: 'VERIFYING',
+  REVIEWED: 'DONE'
+}
 
 const INITIAL_DONE_STATUSES = new Set(['COMPLETED', 'PARTIAL_FAILED'])
+const FOLLOW_UP_FLOWS = new Set(['RECHECK_REQUIRED', 'REWORK_REQUIRED', 'HOLD'])
+
+export function normalizeRecordStage(value) {
+  if (typeof value !== 'string') return ''
+  const key = value.trim().toUpperCase()
+  const mapped = LEGACY_STAGE_ALIASES[key] || key
+  return mapped && Object.hasOwn(DETECTION_LIFECYCLE_PHASES, mapped) ? mapped : ''
+}
 
 export function isInitialDetectionDone(task) {
   const status = String(task?.status || '').toUpperCase()
@@ -32,36 +52,53 @@ export function stageNumberChain(task) {
 }
 
 export function summarizeRecordStage(task) {
+  const taskType = String(task?.taskType || '').toUpperCase()
   const status = String(task?.status || '').toUpperCase()
   const flow = String(task?.flowStatus || '').toUpperCase()
   const reviewStatus = String(task?.reviewStatus || '').toUpperCase()
-  const initialDone = INITIAL_DONE_STATUSES.has(status)
-  const reviewDone = reviewStatus === 'REVIEWED'
+  const reviewConclusion = String(task?.reviewConclusion || '').toUpperCase()
+  const hasReviewedAt = Boolean(task?.reviewedAt)
 
-  if (reviewDone) {
-    return {
-      key: 'REVIEWED',
-      label: '已完成复检',
-      tone: 'success',
-      initialDone: true,
-      reviewDone: true,
-      reviewConclusion: task?.reviewConclusion || ''
-    }
+  if (taskType === 'OSS_FOLDER' && ['READY', 'PENDING', 'UPLOADING'].includes(status)) {
+    return { key: 'DETECTING', label: DETECTION_LIFECYCLE_PHASES.DETECTING, tone: 'primary', initialDone: false, reviewDone: false, reviewConclusion: '' }
   }
-  if (flow === 'REVIEWING') {
-    return {
-      key: 'REVIEWING',
-      label: '复检中',
-      tone: 'primary',
-      initialDone,
-      reviewDone: false,
-      reviewConclusion: ''
-    }
+  if (status === 'FAILED' && flow === 'RECHECK_REQUIRED') {
+    return { key: 'MODEL_DONE', label: DETECTION_LIFECYCLE_PHASES.MODEL_DONE, tone: 'warning', initialDone: true, reviewDone: false, reviewConclusion: '' }
   }
-  if (initialDone) {
+  if (INITIAL_DONE_STATUSES.has(status)) {
+    const isFollowUp = FOLLOW_UP_FLOWS.has(flow) || (flow === 'CONFIRMED' && reviewConclusion === 'NEEDS_RECHECK')
+    if (isFollowUp) {
+      return {
+        key: 'MODEL_DONE',
+        label: DETECTION_LIFECYCLE_PHASES.MODEL_DONE,
+        tone: 'warning',
+        initialDone: true,
+        reviewDone: false,
+        reviewConclusion: task?.reviewConclusion || ''
+      }
+    }
+    if (reviewStatus === 'PENDING' && flow === 'REVIEWING') {
+      return { key: 'VERIFYING', label: DETECTION_LIFECYCLE_PHASES.VERIFYING, tone: 'primary', initialDone: true, reviewDone: false, reviewConclusion: '' }
+    }
+    if (reviewStatus === 'PENDING' && flow === 'PENDING_REVIEW') {
+      return { key: 'MODEL_DONE', label: DETECTION_LIFECYCLE_PHASES.MODEL_DONE, tone: 'warning', initialDone: true, reviewDone: false, reviewConclusion: '' }
+    }
+    if (reviewStatus === 'REVIEWED' || hasReviewedAt) {
+      return {
+        key: 'DONE',
+        label: DETECTION_LIFECYCLE_PHASES.DONE,
+        tone: 'success',
+        initialDone: true,
+        reviewDone: true,
+        reviewConclusion: task?.reviewConclusion || ''
+      }
+    }
+    if (flow === 'REVIEWING') {
+      return { key: 'VERIFYING', label: DETECTION_LIFECYCLE_PHASES.VERIFYING, tone: 'primary', initialDone: true, reviewDone: false, reviewConclusion: '' }
+    }
     return {
-      key: 'INITIAL_DONE',
-      label: status === 'PARTIAL_FAILED' ? '初检部分完成 · 待复检' : '初检完成 · 待复检',
+      key: 'MODEL_DONE',
+      label: DETECTION_LIFECYCLE_PHASES.MODEL_DONE,
       tone: 'warning',
       initialDone: true,
       reviewDone: false,
@@ -69,15 +106,15 @@ export function summarizeRecordStage(task) {
     }
   }
   if (status === 'FAILED') {
-    return { key: 'FAILED', label: '初检失败', tone: 'danger', initialDone: false, reviewDone: false, reviewConclusion: '' }
+    return { key: 'FAILED', label: '检测失败', tone: 'danger', initialDone: false, reviewDone: false, reviewConclusion: '' }
   }
   if (status === 'CANCELLED') {
     return { key: 'CANCELLED', label: '已取消', tone: 'info', initialDone: false, reviewDone: false, reviewConclusion: '' }
   }
-  if (['DETECTING', 'RUNNING', 'QUEUED', 'PENDING'].includes(status)) {
-    return { key: 'DETECTING', label: '初检进行中', tone: 'primary', initialDone: false, reviewDone: false, reviewConclusion: '' }
+  if (!status || ['UPLOADING', 'UPLOADED', 'READY', 'PENDING'].includes(status)) {
+    return { key: 'READY', label: DETECTION_LIFECYCLE_PHASES.READY, tone: 'info', initialDone: false, reviewDone: false, reviewConclusion: '' }
   }
-  return { key: 'PREPARING', label: '待初检', tone: 'info', initialDone: false, reviewDone: false, reviewConclusion: '' }
+  return { key: 'DETECTING', label: DETECTION_LIFECYCLE_PHASES.DETECTING, tone: 'primary', initialDone: false, reviewDone: false, reviewConclusion: '' }
 }
 
 export function classifyReportStage(report) {
