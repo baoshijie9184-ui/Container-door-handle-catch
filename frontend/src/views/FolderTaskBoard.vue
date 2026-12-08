@@ -14,14 +14,6 @@
       </nav>
     </header>
     <InspectionFlowNav v-if="supervisor" class="board-flow" />
-    <div v-if="applicationId" class="application-dispatch" aria-live="polite">
-      <div v-if="application">
-        <strong>{{ application.status==='WAITING' ? '为检测申请选择原图文件夹' : '为已批准的申请补选原图文件夹' }}</strong>
-        <p>{{ application.applicantUserId }} · 申请 #{{ application.id }} · 最多 {{ application.imageCount }} 张</p>
-      </div>
-      <p v-else>{{ applicationError || '正在读取检测申请…' }}</p>
-      <router-link to="/home">返回工作台</router-link>
-    </div>
     <DetectionCallFields v-if="supervisor && hasCallOptions" v-model="callSelection" fallback="沿用工单模型" :disabled="busy" />
     <section class="board-panel" :aria-label="historyLedger ? '检测记录' : uploadsOnly ? '上传记录' : '任务列表'">
       <div v-if="uploadsOnly && !historyLedger" class="upload-navigation">
@@ -29,7 +21,7 @@
           <router-link v-if="supervisor" to="/inspection/uploads/dispatch" custom v-slot="{ href, navigate }">
             <a :href="href" :aria-current="awaitingDispatch && !reviewingUploads ? 'page' : undefined" @click="navigate">可派单上传</a>
           </router-link>
-          <router-link v-if="supervisor && !applicationId" :to="{path:'/inspection/uploads/dispatch',query:{review:'1'}}" custom v-slot="{ href, navigate }">
+          <router-link v-if="supervisor" :to="{path:'/inspection/uploads/dispatch',query:{review:'1'}}" custom v-slot="{ href, navigate }">
             <a :href="href" :aria-current="reviewingUploads ? 'page' : undefined" @click="navigate">待审批上传</a>
           </router-link>
           <router-link to="/inspection/uploads/mine">我的上传</router-link>
@@ -157,7 +149,7 @@
         />
     </section>
     <TaskDialogs v-if="dialogRequest" :key="dialogRequest.action + ':' + dialogRequest.taskId" :board-request="dialogRequest" @dismiss="closeAction" />
-    <el-dialog v-model="dialog" :title="applicationId ? '确认申请派单' : target ? '改派检测人员' : '分配初次检测任务'" width="min(620px, 95vw)" destroy-on-close :close-on-click-modal="false" :show-close="!busy" :close-on-press-escape="!busy">
+    <el-dialog v-model="dialog" :title="target ? '改派检测人员' : '分配初次检测任务'" width="min(620px, 95vw)" destroy-on-close :close-on-click-modal="false" :show-close="!busy" :close-on-press-escape="!busy">
       <el-form label-position="top" @submit.prevent>
         <el-form-item v-if="sourceUpload" label="原图文件夹">
           <strong>{{ recordFolderLabel(sourceUpload, 'SC') }}</strong><FolderMetadataLink :task-id="sourceUpload.taskId" :number="sourceUpload.uploadNumber" />
@@ -169,9 +161,8 @@
           </small>
         </el-form-item>
         <el-form-item label="检测人员（工号 / 姓名）">
-          <strong v-if="applicationId">{{ application?.applicantUserId }}</strong>
-          <QualityAssigneePicker v-else v-model="recipient.username" v-model:user-id="recipient.userId" v-model:revision="recipient.revision" include-supervisors account-label="检测人员（工号 / 姓名）" :disabled="busy"/>
-          <p v-if="!applicationId" class="dispatch-duty-note">可派发给在岗检测员工或主管本人，支持输入工号或姓名查找</p>
+          <QualityAssigneePicker v-model="recipient.username" v-model:user-id="recipient.userId" v-model:revision="recipient.revision" include-supervisors account-label="检测人员（工号 / 姓名）" :disabled="busy"/>
+          <p class="dispatch-duty-note">可派发给在岗检测员工或主管本人，支持输入工号或姓名查找</p>
         </el-form-item>
         <el-alert v-if="saveError" type="error" :title="saveError" :closable="false"/>
       </el-form>
@@ -215,7 +206,6 @@ import TaskBoardStage from '@/components/TaskBoardStage.vue'
 import {availabilityLabel, initialDetectorLabel, uploadApprovalActions} from '@/utils/uploadAvailability'
 import {DETECTION_LIFECYCLE_PHASES, normalizeRecordStage} from '@/utils/detectionRecordStages'
 import {boardDialog,employeeInbox,listLocation} from '@/utils/taskBoardNavigation'
-import {needsDetectionBatch} from '@/utils/workUnitApplications'
 import {beijingDateTime} from '@/utils/beijingTime'
 import {mutationHeaders} from '@/utils/mutationVersion'
 import {useUserStore} from '@/stores/user'
@@ -229,9 +219,7 @@ const router=useRouter(),route=useRoute()
 const uploadScope=computed(()=>route.meta.uploadScope)
 const historyLedger=computed(()=>Boolean(route.meta.historyLedger))
 const awaitingDispatch=computed(()=>Boolean(route.meta.awaitingDispatch))
-const applicationId=computed(()=>supervisor.value && awaitingDispatch.value && typeof route.query.application==='string' ? route.query.application : '')
-const reviewingUploads=computed(()=>supervisor.value && awaitingDispatch.value && !applicationId.value && route.query.review==='1')
-const application=ref(null),applicationError=ref('')
+const reviewingUploads=computed(()=>supervisor.value && awaitingDispatch.value && route.query.review==='1')
 const uploadsOnly=computed(()=>Boolean(uploadScope.value))
 const boardTitle=computed(()=>supervisor.value ? '任务总表' : '我的任务')
 const taskList=computed(()=>route.meta.taskList)
@@ -277,8 +265,7 @@ const dialog=ref(false),target=ref(null),recipient=ref({}),busy=ref(false),saveE
 const sourceUpload=ref(null)
 const approval=ref(null),approvalDialog=ref(false),approvalReason=ref(''),approvalBusy=ref(false),approvalError=ref('')
 const approvalTitle=computed(()=>({submit:approval.value?.row.uploadApprovalStatus === 'REJECTED' ? '重新提交申请' : '提交申请',approve:'批准使用',reject:'退回申请'}[approval.value?.action] || '上传审批'))
-const canSubmit=computed(()=>applicationId.value ? Boolean(application.value && sourceUpload.value?.usable === true) :
-  Boolean(recipient.value.userId && (target.value || sourceUpload.value?.usable === true)))
+const canSubmit=computed(()=>Boolean(recipient.value.userId && (target.value || sourceUpload.value?.usable === true)))
 let read=0,timer
 const url='/api/detection/board'
 function data(response){if(response.data?.code!==200)throw Error(response.data?.message || '操作失败');return response.data.data}
@@ -341,11 +328,6 @@ watch(defaultPageSize,(next,prev)=>{
   else load()
 })
 function previewTaskId(row){return Number(row.canReadTask) ? row.taskId : row.myDetectionTaskId}
-function dispatchUnavailable(row){
-  if(applicationId.value && !application.value)return '请先读取检测申请'
-  if(application.value && row.totalImages>application.value.imageCount)return '超过申请的图片数量'
-  return ''
-}
 function approvalActions(row) {
   return uploadApprovalActions(row, {supervisor:supervisor.value, ownUpload:uploadScope.value === 'mine' && row.creator === user.username})
 }
@@ -358,10 +340,10 @@ function stageChain(row) {
 }
 function rowActions(row) {
   return {
-    row, actionLink, previewTaskId: previewTaskId(row), dispatchReason: uploadsOnly.value && supervisor.value && row.usable === true ? dispatchUnavailable(row) : '',
+    row, actionLink, previewTaskId: previewTaskId(row), dispatchReason: '',
     approvalActions: uploadsOnly.value ? approvalActions(row) : [],
-    canDispatchUpload: supervisor.value && !reviewingUploads.value && row.usable === true && !dispatchUnavailable(row),
-    supervisor: supervisor.value, username: user.username, taskList: taskList.value, applicationId: applicationId.value,
+    canDispatchUpload: supervisor.value && !reviewingUploads.value && row.usable === true,
+    supervisor: supervisor.value, username: user.username, taskList: taskList.value,
     uploadsOnly: uploadsOnly.value, awaitingDispatch: awaitingDispatch.value, busy: busy.value || approvalBusy.value
   }
 }
@@ -390,7 +372,7 @@ watch(activeAction,(current,previous)=>{
   if(!current && previous && (uploadsOnly.value || taskList.value || route.name==='folderTaskBoard'))load(true)
 })
 function openNew({upload}){
-  if(upload?.usable !== true || dispatchUnavailable(upload))return
+  if(upload?.usable !== true)return
   sourceUpload.value=upload
   target.value=null;recipient.value={};requestId.value=crypto.randomUUID();saveError.value='';dialog.value=true
 }
@@ -427,18 +409,12 @@ async function save(){
   busy.value=true;saveError.value=''
   try{
     let taskId=target.value?.taskId
-    if(applicationId.value){
-      taskId=data(await api.post(url+'/applications/'+encodeURIComponent(applicationId.value)+'/dispatch',{
-        uploadTaskId:sourceUpload.value.taskId,expectedVersion:application.value.version
-      },{timeout:60000}))
-    }else if(taskId)data(await api.post(url+'/'+taskId+'/assign',{version:target.value.assignmentVersion,recipient:recipient.value}))
+    if(taskId)data(await api.post(url+'/'+taskId+'/assign',{version:target.value.assignmentVersion,recipient:recipient.value}))
     else taskId=data(await api.post(url,{requestId:requestId.value,prefix:sourceUpload.value.prefix,recipient:recipient.value},{timeout:60000}))
-    const assignedName=application.value?.applicantUserId || recipient.value.username
+    const assignedName=recipient.value.username
     const isReassign = Boolean(target.value)
-    const assignedToSelf = !applicationId.value && (
-      String(recipient.value.userId) === String(user.identity?.userId)
+    const assignedToSelf = String(recipient.value.userId) === String(user.identity?.userId)
       || recipient.value.username === user.username
-    )
     dialog.value=false;ElMessage.success((isReassign ? '检测人员已改派给 ' : '检测任务已派单给 ')+assignedName)
     if (!isReassign && assignedToSelf && taskId) {
       await router.push({ path: '/inspection/tasks', query: { assignedTaskId: taskId } })
@@ -484,20 +460,6 @@ async function startRecheck(row){
     if(route.fullPath===origin)await load()
   }finally{busy.value=false}
 }
-watch(applicationId,async (id,_,onCleanup)=>{
-  application.value=null;applicationError.value=''
-  if(!id)return
-  let stale=false
-  onCleanup(()=>{stale=true})
-  try {
-    const list=data(await api.get('/api/detection/supervisor/work-units/pending'))
-    if(stale)return
-    application.value=list.find(row=>row.workUnitId===id && needsDetectionBatch(row)) || null
-    if(!application.value)applicationError.value='申请已处理或已变化，请返回工作台核对。'
-  }catch{
-    if(!stale)applicationError.value='申请暂不可读取，请刷新页面重试。'
-  }
-},{immediate:true})
 let lastFilterKey=''
 watch(listPath,()=>{
   if(route.name!=='folderTaskBoard' && !uploadsOnly.value && !taskList.value)return
@@ -633,12 +595,6 @@ onBeforeUnmount(()=>{
   padding:10px 15px; border-top:1px solid var(--app-border); color:var(--app-text-secondary); font-size:15.5px;
 }
 
-.application-dispatch {
-  display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px 20px; padding:12px 16px;
-  border:1px solid var(--app-border); border-radius:12px; background:var(--app-primary-soft); overflow-wrap:anywhere;
-}
-.application-dispatch p { margin:4px 0; color:var(--app-text-secondary); font-size:16px; }
-.application-dispatch a { display:inline-flex; align-items:center; min-height:44px; color:var(--app-primary); }
 .folder-field,.path-bar,.folder-children { width:100%; }
 .path-bar,.folder-status { display:flex; align-items:center; gap:8px; }
 .folder-status { flex-wrap:wrap; margin:8px 0; color:var(--app-text-secondary); font-size:15.5px; overflow-wrap:anywhere; }

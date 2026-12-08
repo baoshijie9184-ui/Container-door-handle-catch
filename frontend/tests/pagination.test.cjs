@@ -89,7 +89,6 @@ test('all core paginated views use unified AppPagination, default to 5 per page 
     'src/views/QualityReports.vue',
     'src/views/Organization.vue',
     'src/views/employee/PersonalProfile.vue',
-    'src/views/inspection/DetectionApplicationHistory.vue',
     'src/views/inspection/HistoricalDetectionLedger.vue',
     'src/views/inspection/InspectionHistory.vue',
     'src/views/device/DeviceCaptureAlerts.vue',

@@ -20,12 +20,10 @@ import com.ruanzhu.doorhandle.module.detection.service.DetectionWorkUnitAudit;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.ArrayList;
 import java.util.Objects;
-import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
@@ -44,35 +42,8 @@ public class DetectionWorkUnitServiceImpl implements DetectionWorkUnitService {
 
     @Override @Transactional
     public DetectionWorkUnit apply(DetectionWorkUnitApplyRequest request) {
-        var actor = users.authenticated();
-        requireApplicantRole(actor);
-        String userId = actor.username();
-        int count = request.getImageCount() == null ? 5000 : request.getImageCount();
-        if (count < 1 || count > 5000) throw new IllegalArgumentException("单个工作单元图片数量必须在 1-5000 之间");
-        DetectionWorkUnit unit = new DetectionWorkUnit();
-        UUID requestId = request.getRequestId();
-        UUID id = requestId == null ? UUID.randomUUID() : UUID.nameUUIDFromBytes((userId + ':' + requestId).getBytes(StandardCharsets.UTF_8));
-        unit.setWorkUnitId("WU-" + id.toString().replace("-", ""));
-        unit.setApplicantUserId(userId); unit.setImageCount(count); unit.setCompletedCount(0);
-        unit.setStrategy("ALL".equalsIgnoreCase(request.getStrategy()) ? "ALL" : "UNDETECTED_ONLY");
-        unit.setModelVersion(request.getModelVersion()); unit.setRemark(request.getRemark());
-        unit.setStatus("WAITING"); unit.setVersion(0); unit.setCreatedAt(LocalDateTime.now()); unit.setUpdatedAt(LocalDateTime.now());
-        if (requestId == null) {
-            mapper.insert(unit);
-            lockEligibleApplicant(actor);
-            audit.record(actor, "DETECTION_APPLICATION_SUBMITTED", unit.getWorkUnitId(), id.toString(), 0);
-            return unit;
-        }
-        mapper.insertApplication(unit);
-        var saved = mapper.lock(unit.getWorkUnitId());
-        lockEligibleApplicant(actor);
-        if (!userId.equals(saved.getApplicantUserId()) || !Objects.equals(unit.getImageCount(), saved.getImageCount())
-                || !Objects.equals(unit.getStrategy(), saved.getStrategy()) || !Objects.equals(unit.getModelVersion(), saved.getModelVersion())
-                || !Objects.equals(unit.getRemark(), saved.getRemark())) {
-            throw new BusinessException(409, "申请编号已用于其他内容，请重新发起申请");
-        }
-        audit.record(actor, "DETECTION_APPLICATION_SUBMITTED", saved.getWorkUnitId(), requestId.toString(), 0);
-        return saved;
+        users.authenticated();
+        throw new BusinessException(403, "检测任务统一由主管派单，不支持员工主动申请检测任务");
     }
 
     @Override @Transactional

@@ -2,7 +2,7 @@
   <section class="collaboration-todos app-panel" aria-labelledby="collaboration-todos-title">
     <header v-if="showTitle || showRefresh" class="todos-card-header">
       <h2 v-if="showTitle" id="collaboration-todos-title">{{ supervisor ? '审批待办' : '等待主管审批' }}</h2>
-      <span v-else id="collaboration-todos-title" class="todos-summary-label">汇总任务申请、检测报告、模型额度与个人资料待办</span>
+      <span v-else id="collaboration-todos-title" class="todos-summary-label">汇总待审上传批次、检测报告、模型额度与个人资料待办</span>
       <el-button v-if="showRefresh" size="small" plain :loading="loading" @click="refresh"><AppIcon name="Refresh" :size="14" />刷新待办</el-button>
     </header>
     <div v-if="!supervisor" class="employee-submissions">
@@ -41,7 +41,6 @@ import { captureAccountRequest } from '../api/request'
 import { useAccountOperationScope } from '../composables/useAccountOperationScope'
 import { useResourceChanges } from '../composables/useResourceChanges'
 import { knownCount } from '../utils/countPresentation'
-import { needsDetectionBatch } from '../utils/workUnitApplications'
 
 const props = defineProps({ showRefresh: { type: Boolean, default: true }, showTitle: { type: Boolean, default: true } })
 const user = useUserStore(), supervisor = computed(() => ['SUPERVISOR', 'ADMIN'].includes(user.role)), loading = ref(false)
@@ -118,34 +117,22 @@ async function refresh() {
   ]
   if (isSup) {
     requests.push(
-      Promise.all([
-        request.get('/api/detection/supervisor/work-units/pending', { signal: token.signal }),
-        request.get('/api/detection/board/uploads', { params: { scope: 'team', approvalStatus: 'PENDING', page: 1, size: 5 }, signal: token.signal })
-      ]).then(([appRes, uploadRes]) => {
-        const appRows = appRes.data?.code === 200 && Array.isArray(appRes.data.data) ? appRes.data.data.filter(needsDetectionBatch) : null
-        const uploadData = uploadRes.data?.code === 200 ? uploadRes.data.data : null
-        const uploadTotal = knownCount(uploadData?.total)
-        if (!appRows || !Array.isArray(uploadData?.items) || uploadTotal === null) throw new Error('任务申请待办未完整读取')
-        const combined = [
-          ...uploadData.items.map(row => ({
-            id: 'upload-' + row.taskId,
-            title: `${row.creatorName || row.creator}（${row.creator}）`,
-            description: `待审批 · ${row.totalImages} 张图片 · ${row.folder || '原图上传'}`,
-            to: { path: '/inspection/uploads/dispatch', query: { review: '1', keyword: row.uploadNumber || row.taskNumber || row.taskId } }
-          })),
-          ...appRows.map(row => ({
-            id: 'app-' + row.workUnitId,
-            title: `${row.applicantUserId} · 申请 #${row.id}`,
-            description: `${row.status === 'WAITING' ? '待审批' : '待补原图文件夹'} · 最多 ${row.imageCount} 张`,
-            to: { path: '/inspection/uploads/dispatch', query: { application: row.workUnitId } }
-          }))
-        ]
-        if (read.current(token)) tasks.value = {
-          total: appRows.length + uploadTotal,
-          error: '',
-          items: combined.slice(0, 5)
-        }
-      }).catch(() => { if (read.current(token)) tasks.value = { ...tasks.value, error: '任务申请待办暂不可读取，请到任务申请审批页核对。' } })
+      request.get('/api/detection/board/uploads', { params: { scope: 'team', approvalStatus: 'PENDING', page: 1, size: 5 }, signal: token.signal })
+        .then(uploadRes => {
+          const uploadData = uploadRes.data?.code === 200 ? uploadRes.data.data : null
+          const uploadTotal = knownCount(uploadData?.total)
+          if (!Array.isArray(uploadData?.items) || uploadTotal === null) throw new Error('待审上传批次未完整读取')
+          if (read.current(token)) tasks.value = {
+            total: uploadTotal,
+            error: '',
+            items: uploadData.items.slice(0, 5).map(row => ({
+              id: 'upload-' + row.taskId,
+              title: `${row.creatorName || row.creator}（${row.creator}）`,
+              description: `待审批 · ${row.totalImages} 张图片 · ${row.folder || '原图上传'}`,
+              to: { path: '/inspection/uploads/dispatch', query: { review: '1', keyword: row.uploadNumber || row.taskNumber || row.taskId } }
+            }))
+          }
+        }).catch(() => { if (read.current(token)) tasks.value = { ...tasks.value, error: '待审批上传暂不可读取，请到检测派单页核对。' } })
     )
   }
   await Promise.allSettled(requests)
@@ -153,7 +140,7 @@ async function refresh() {
 }
 
 useResourceChanges({
-  domains: ['QUALITY_REPORT', 'LLM_QUOTA_APPLICATION', 'MODEL_BUDGET', 'WORK_UNIT_APPLICATION', 'DETECTION_TASK', 'EMPLOYEE_PROFILE'],
+  domains: ['QUALITY_REPORT', 'LLM_QUOTA_APPLICATION', 'MODEL_BUDGET', 'DETECTION_TASK', 'EMPLOYEE_PROFILE'],
   refresh
 })
 onMounted(refresh)
@@ -173,8 +160,8 @@ const groups = computed(() => {
     }]
   }
   return [{
-    key: 'task', icon: 'FolderOpened', label: '待审任务申请', ...tasks.value,
-    to: '/inspection/applications', link: '前往任务申请审批', allLabel: '查看全部任务申请审批'
+    key: 'task', icon: 'FolderOpened', label: '待审上传批次', ...tasks.value,
+    to: { path: '/inspection/uploads/dispatch', query: { review: '1' } }, link: '前往待审批上传', allLabel: '查看全部待审批上传'
   }, {
     key: 'report', icon: 'DocumentChecked', label: '待审报告', ...reports.value,
     to: { path: '/quality/reports', query: reportQuery.value }, link: '查看待审批报告', allLabel: '查看全部待审批报告'

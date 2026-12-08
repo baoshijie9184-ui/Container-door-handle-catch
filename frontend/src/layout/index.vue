@@ -396,8 +396,7 @@ const navGroups = [
     label: '审批中心',
     icon: Checked,
     items: [
-      { path: '/approvals/todos', label: '审批待办', desc: '汇总查看任务申请、检测报告、模型额度与个人资料待办', supervisorOnly: true },
-      { path: '/inspection/applications', label: '任务申请审批', desc: '审批与查看员工提交的检测与复检申请', supervisorOnly: true },
+      { path: '/approvals/todos', label: '审批待办', desc: '汇总查看上传批次、检测报告、模型额度与个人资料待办', supervisorOnly: true },
       { path: '/quality/reports', label: '检测报告审批', desc: '审批员工提交的检测报告', supervisorOnly: true },
       { path: '/agent/model-quotas', label: '模型额度审批', desc: '查看用量、预算并审批员工模型额度申请', supervisorOnly: true },
       { path: '/profile-approvals', label: '个人资料审批', desc: '审批员工个人信息修改申请', supervisorOnly: true }
@@ -408,7 +407,6 @@ const navGroups = [
     label: '我的申请',
     icon: DocumentAdd,
     items: [
-      { path: '/inspection/my-applications', label: '我的任务申请', desc: '提交检测/复检申请并查看审批进度', inspectorOnly: true },
       { path: '/quality/reports', label: '我的检测报告', desc: '编写个人草稿并提交主管审批', inspectorOnly: true },
       { path: '/agent/model-quotas', label: '我的模型额度', desc: '查看本人调用用量、个人限额并申请追加', inspectorOnly: true }
     ]

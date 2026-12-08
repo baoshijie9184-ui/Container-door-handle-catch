@@ -4,8 +4,6 @@ import { productionDispatch } from './workspaceActions.js'
 const sections = [
   ...Object.values(productionDispatch).map(({path, label, icon}) => [path, label, icon, '产线派单']),
   ['/approvals/todos', '审批待办', 'DocumentChecked', '审批中心'],
-  ['/inspection/applications', '任务申请审批', 'DocumentChecked', '审批中心'],
-  ['/inspection/my-applications', '我的任务申请', 'DocumentAdd', '我的申请'],
   ['/quality/reports', '检测报告审批', 'DocumentChecked', '审批中心'],
   ['/profile-approvals', '个人资料审批', 'User', '审批中心'],
   ['/personal-profile', '个人信息', 'User', '资源与模型'],

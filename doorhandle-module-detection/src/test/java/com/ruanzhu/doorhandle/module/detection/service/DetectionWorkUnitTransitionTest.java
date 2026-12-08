@@ -14,7 +14,6 @@ import com.ruanzhu.doorhandle.module.detection.service.impl.DetectionWorkUnitSer
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
 import static org.mockito.Mockito.*;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -94,30 +93,23 @@ class DetectionWorkUnitTransitionTest {
         assertEquals(409, assertThrows(BusinessException.class, () -> service.recall("WU", 2, "主管")).getCode());
     }
 
-    @Test void applyRetriesReturnTheExistingApplicationAndRejectChangedInput() {
+    @Test void applyIsDisabledForEmployeesAndSupervisors() {
         var mapper = mock(DetectionWorkUnitMapper.class);
         var users = mock(BusinessUserDirectory.class);
-        when(users.authenticated()).thenReturn(new BusinessUserDirectory.Identity(7, "DET-0001", false));
         var service = new DetectionWorkUnitServiceImpl(mapper, mock(DetectionWorkUnitImageMapper.class), users, mock(DetectionWorkUnitAudit.class));
         var request = new DetectionWorkUnitApplyRequest();
         request.setRequestId(UUID.randomUUID());
         request.setImageCount(2);
-        var stored = new DetectionWorkUnit();
-        stored.setApplicantUserId("DET-0001");
-        stored.setImageCount(2);
-        stored.setStrategy("UNDETECTED_ONLY");
-        stored.setBatchId("det_folder_0123456789abcdef0123456789abcdef");
-        when(mapper.lock(anyString())).thenReturn(stored);
 
-        assertSame(stored, service.apply(request));
-        assertSame(stored, service.apply(request));
-        var applications = ArgumentCaptor.forClass(DetectionWorkUnit.class);
-        verify(mapper, times(2)).insertApplication(applications.capture());
-        assertEquals(applications.getAllValues().get(0).getWorkUnitId(), applications.getValue().getWorkUnitId());
-        verify(users, times(2)).lockDetectionEmployee(7, "DET-0001");
+        when(users.authenticated()).thenReturn(new BusinessUserDirectory.Identity(7, "DET-0001", false));
+        var employeeDenied = assertThrows(BusinessException.class, () -> service.apply(request));
+        assertEquals(403, employeeDenied.getCode());
+        assertEquals("检测任务统一由主管派单，不支持员工主动申请检测任务", employeeDenied.getMessage());
 
-        request.setImageCount(3);
-        assertEquals(409, assertThrows(BusinessException.class, () -> service.apply(request)).getCode());
+        when(users.authenticated()).thenReturn(new BusinessUserDirectory.Identity(3, "SUP-0001", true));
+        var supervisorDenied = assertThrows(BusinessException.class, () -> service.apply(request));
+        assertEquals(403, supervisorDenied.getCode());
+        verifyNoInteractions(mapper);
     }
 
     @Test void legacyRecallCannotDetachAnApplicationFromItsFolderTask() {

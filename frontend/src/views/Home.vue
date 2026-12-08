@@ -29,8 +29,8 @@
     <EmployeeWorkdesk v-if="!isSupervisor" :queues="inboxQueues" :usage="employeeUsage" :can-upload="canUpload" :username="userStore.username" @retry="readInboxGroup" />
     <section v-else class="action-deck" aria-label="工作台快捷入口">
       <button type="button" class="focus-action" :disabled="pageLoading" @click="focusApplications">
-        <span class="focus-stat">申请待办数<span><strong>{{ formatNumber(pendingApplicationCount) }}</strong>项</span></span>
-        <span class="focus-cta">员工申请审批<AppIcon name="ArrowRight" :size="16" /></span>
+        <span class="focus-stat">待审批上传数<span><strong>{{ formatNumber(pendingUploadTotal) }}</strong>项</span></span>
+        <span class="focus-cta">待审批上传<AppIcon name="ArrowRight" :size="16" /></span>
       </button>
       <div class="work-entry">
         <InspectionFlowNav overview />
@@ -49,46 +49,28 @@
         <header>
           <div class="quality-heading">
             <span class="quality-heading-icon"><AppIcon name="DocumentChecked" :size="21" /></span>
-            <div><h2 id="quality-overview-title">员工申请审批</h2></div>
+            <div><h2 id="quality-overview-title">待审批上传</h2></div>
           </div>
           <div class="application-row-actions">
-            <router-link :to="{path:'/inspection/uploads/dispatch',query:{review:'1'}}">查看审批</router-link>
-            <router-link to="/inspection/applications">申请审批记录</router-link>
+            <router-link :to="{path:'/inspection/uploads/dispatch',query:{review:'1'}}">查看全部</router-link>
           </div>
         </header>
-        <p v-if="applicationsNotice" class="application-notice" role="status">{{ applicationsNotice }}</p>
         <el-alert v-if="applicationsError" :title="applicationsError" type="warning" :closable="false"/>
-        <p v-else-if="!pendingApplications" role="status">正在读取员工审批申请…</p>
-        <div v-else-if="!pendingApplications.length && !pendingUploadTotal" class="queue-empty">
-          <AppIcon name="CircleCheck" :size="22" /><strong>当前没有待处理的审批申请</strong>
+        <p v-else-if="pendingUploadTotal === null" role="status">正在读取待审批上传…</p>
+        <div v-else-if="!pendingUploadTotal" class="queue-empty">
+          <AppIcon name="CircleCheck" :size="22" /><strong>当前没有待审批的上传批次</strong>
         </div>
-        <ul v-else class="application-list" aria-label="待处理的员工审批申请">
+        <ul v-else class="application-list" aria-label="待审批的上传批次">
           <li v-for="row in pendingUploads" :key="row.taskId" data-status="PENDING">
             <div>
               <strong>{{ row.creatorName || row.creator }}（{{ row.creator }}）</strong>
               <small>待审批 · {{ row.totalImages }} 张图片</small>
               <small>{{ row.folder }}</small>
             </div>
-            <router-link :to="{path:'/inspection/uploads/dispatch',query:{review:'1',keyword:row.uploadNumber || row.taskNumber || row.taskId}}">处理审批申请</router-link>
-          </li>
-          <li v-for="row in pendingApplications" :key="row.workUnitId" :data-status="row.status">
-            <div>
-              <strong>{{ row.applicantUserId }}</strong>
-              <small>{{ row.status==='WAITING' ? '待审批' : '待补原图文件夹' }} · 最多 {{ row.imageCount }} 张</small>
-              <small>申请 #{{ row.id }}</small>
-              <small v-if="row.remark">{{ row.remark }}</small>
-            </div>
-            <div class="application-row-actions">
-              <router-link :to="{path:'/inspection/uploads/dispatch',query:{application:row.workUnitId}}">
-                {{ row.status==='WAITING' ? '查看详情' : '补选原图文件夹' }}
-              </router-link>
-              <el-button v-if="row.status==='WAITING'" link type="danger" @click="rejection=row">驳回申请</el-button>
-            </div>
+            <router-link :to="{path:'/inspection/uploads/dispatch',query:{review:'1',keyword:row.uploadNumber || row.taskNumber || row.taskId}}">处理审批</router-link>
           </li>
         </ul>
         <router-link v-if="pendingUploadTotal > pendingUploads.length" :to="{path:'/inspection/uploads/dispatch',query:{review:'1'}}">查看全部 {{ pendingUploadTotal }} 条待审批上传</router-link>
-        <WorkUnitApplicationDecision v-if="rejection" :application="rejection" action="reject"
-          @close="rejection=null" @completed="recordRejection" @refresh="loadApplications()" />
       </section>
       <HistoricalDetectionOverview v-if="historicalSummary && isSupervisor" :summary="historicalSummary" />
     </div>
@@ -382,7 +364,6 @@ import { useUserStore } from '../stores/user'
 import {beijingDateTime} from '@/utils/beijingTime'
 import { knownCount } from '@/utils/countPresentation'
 import { readModelInsights } from '@/utils/modelQuotaInsights'
-import { needsDetectionBatch } from '@/utils/workUnitApplications'
 import CollectionEmptyState from '@/components/CollectionEmptyState.vue'
 import DashboardStageCounts from '@/components/DashboardStageCounts.vue'
 import ChartDataDetails from '@/components/ChartDataDetails.vue'
@@ -390,7 +371,6 @@ import HistoricalDetectionOverview from '@/components/HistoricalDetectionOvervie
 import ModelUsageOverview from '@/components/ModelUsageOverview.vue'
 import { detectionTrendRows, TREND_TARGETS } from '@/utils/dashboardTrend'
 import { maintenanceActionForCategory, summarizeMaintenanceDistribution } from '@/utils/modelMaintenance'
-import WorkUnitApplicationDecision from '@/components/WorkUnitApplicationDecision.vue'
 import * as echarts from 'echarts'
 import {
   User, Monitor,
@@ -580,45 +560,29 @@ onBeforeUnmount(() => {
 
 const taskPanel=ref(null)
 const employeeTodosRef=ref(null)
-const pendingApplications=ref(null), applicationsLoading=ref(false), applicationsError=ref(''), applicationsNotice=ref('')
+const applicationsLoading=ref(false), applicationsError=ref('')
 const pendingUploads=ref([]),pendingUploadTotal=ref(null)
-const rejection=ref(null)
-const pendingApplicationCount=computed(()=>pendingApplications.value && pendingUploadTotal.value != null ? pendingApplications.value.length+pendingUploadTotal.value : null)
 let applicationRead=0
 function focusApplications() {
   taskPanel.value?.focus({preventScroll:true})
   taskPanel.value?.scrollIntoView({block:'start'})
-}
-function recordRejection(saved) {
-  pendingApplications.value=pendingApplications.value?.filter(row=>row.workUnitId!==saved.workUnitId) ?? null
-  applicationsNotice.value='已驳回申请 · '+saved.workUnitId
-  rejection.value=null
-  nextTick(()=>taskPanel.value?.focus({preventScroll:true}))
-  void loadApplications()
 }
 async function loadApplications() {
   if(!isSupervisor.value)return
   const read=++applicationRead
   applicationsLoading.value=true
   try {
-    const [response,uploads]=await Promise.all([
-      request.get('/api/detection/supervisor/work-units/pending'),
-      request.get('/api/detection/board/uploads',{params:{scope:'team',approvalStatus:'PENDING',page:1,size:5}})
-    ])
-    const rows=response.data?.data
-    if(response.data?.code!==200 || !Array.isArray(rows))throw Error()
+    const uploads=await request.get('/api/detection/board/uploads',{params:{scope:'team',approvalStatus:'PENDING',page:1,size:5}})
     if(uploads.data?.code!==200 || !Array.isArray(uploads.data.data?.items))throw Error()
     if(disposed || read!==applicationRead)return
-    pendingApplications.value=rows.filter(needsDetectionBatch)
     pendingUploads.value=uploads.data.data.items
     pendingUploadTotal.value=uploads.data.data.total
     applicationsError.value=''
   } catch {
     if(!disposed && read===applicationRead){
-      pendingApplications.value=null
       pendingUploads.value=[]
       pendingUploadTotal.value=null
-      applicationsError.value='员工审批申请暂不可读取，请点击上方刷新重试。'
+      applicationsError.value='待审批上传暂不可读取，请点击上方刷新重试。'
     }
   } finally {
     if(!disposed && read===applicationRead)applicationsLoading.value=false

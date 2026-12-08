@@ -73,14 +73,12 @@ const routes = [
         meta: { title: productionDispatch.verification.label, requiresAuth: true, supervisorOnly: true, taskList: 'verification' }
       },
       {
-        path: 'inspection/applications', name: 'detectionApplicationHistory',
-        component: () => import('../views/inspection/DetectionApplicationHistory.vue'),
-        meta: { title: '任务申请审批', requiresAuth: true, supervisorOnly: true }
+        path: 'inspection/applications',
+        redirect: '/approvals/todos'
       },
       {
-        path: 'inspection/my-applications', name: 'myDetectionApplications',
-        component: () => import('../views/inspection/MyDetectionApplications.vue'),
-        meta: { title: '我的任务申请', requiresAuth: true }
+        path: 'inspection/my-applications',
+        redirect: '/inspection/tasks'
       },
       {
         path: 'inspection/historical-ledger', name: 'historicalDetectionLedger',
