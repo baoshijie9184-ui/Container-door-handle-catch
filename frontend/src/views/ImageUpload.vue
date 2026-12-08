@@ -109,8 +109,10 @@
                   :loading="loadingCities" :disabled="formLocked || (!collectionCities.length && loadingCities)">
                   <el-option v-for="city in collectionCities" :key="city" :label="city" :value="city" :disabled="!!orderCity && city !== orderCity" />
                 </el-select>
-                <el-input v-model="folderInfo.captureLocation" aria-label="具体采集地点" maxlength="200"
-                  placeholder="具体地点，例如港区、车间或产线" :disabled="formLocked" />
+                <el-input v-model="folderInfo.captureLocation" aria-label="详细地址" maxlength="200"
+                  placeholder="具体地点，例如港区、车间或产线" :disabled="formLocked">
+                  <template #prepend>详细地址</template>
+                </el-input>
               </div>
               <p v-if="cityError" class="capture-read-error" role="alert">城市列表读取失败<button type="button" @click="loadCities">重新读取</button></p>
               <p v-else-if="cityIssue" class="capture-read-error" role="alert">{{ cityIssue }}</p>
@@ -803,6 +805,7 @@ onMounted(async () => {
 .capture-section h3 { margin:0; font-size:16px; color:var(--app-text); }
 .capture-wide { grid-column:1/-1; }
 .capture-location { display:grid; grid-template-columns:minmax(130px, 1fr) 2fr; gap:10px; width:100%; }
+.capture-location :deep(.el-input-group__prepend) { padding:0 12px; color:var(--app-text-secondary); background:var(--app-surface-muted); font-size:15px; font-weight:550; }
 .capture-count { margin-left:10px; color:var(--app-text-secondary); font-size:12px; }
 .capture-folder-name { min-width:0; max-width:100%; overflow-wrap:anywhere; }
 .capture-summary { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
