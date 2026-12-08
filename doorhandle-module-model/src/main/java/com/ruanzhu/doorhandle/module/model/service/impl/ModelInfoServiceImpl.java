@@ -34,7 +34,9 @@ public class ModelInfoServiceImpl extends ServiceImpl<ModelInfoMapper, ModelInfo
     public Page<ModelInfo> getModelInfoPage(Integer page, Integer size, Integer modelId, String modelName, String version, String status) {
         log.info("分页查询模型信息: page={}, size={}, modelId={}, modelName={}, version={}, status={}", page, size, modelId, modelName, version, status);
         
-        Page<ModelInfo> pageParam = new Page<>(page, size);
+        int safePage = (page == null || page < 1) ? 1 : Math.min(page, 10000);
+        int safeSize = (size == null || size < 1) ? 10 : Math.min(size, 100);
+        Page<ModelInfo> pageParam = new Page<>(safePage, safeSize);
         LambdaQueryWrapper<ModelInfo> queryWrapper = new LambdaQueryWrapper<>();
         
         // 添加查询条件
@@ -53,8 +55,8 @@ public class ModelInfoServiceImpl extends ServiceImpl<ModelInfoMapper, ModelInfo
             queryWrapper.eq(ModelInfo::getStatus, status);
         }
         
-        // 按上传时间降序排序
-        queryWrapper.orderByDesc(ModelInfo::getUploadTime);
+        // 按上传时间降序 + 模型主键降序稳定分页
+        queryWrapper.orderByDesc(ModelInfo::getUploadTime).orderByDesc(ModelInfo::getModelId);
         
         return page(pageParam, queryWrapper);
     }

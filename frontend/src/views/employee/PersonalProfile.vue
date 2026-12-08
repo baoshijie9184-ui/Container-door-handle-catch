@@ -24,7 +24,7 @@
         <el-table-column label="提交时间" min-width="180"><template #default="{row}">{{ time(row.createdAt) }}</template></el-table-column>
         <el-table-column label="操作" width="140"><template #default="{row}"><el-button size="small" :type="supervisor && row.status==='PENDING' ? 'primary' : 'default'" :disabled="saving" @click="openDetail(row)">{{ supervisor && row.status==='PENDING' ? '审核' : '查看详情' }}</el-button></template></el-table-column>
       </el-table>
-      <div v-if="total!==null" class="page-footer"><el-pagination :current-page="page" :page-size="20" :total="total" :disabled="loading || saving" layout="total, prev, pager, next" @current-change="load" /></div>
+      <AppPagination v-if="total!==null" :current-page="page" :page-size="pageSize" :total="total" :loading="loading" :disabled="saving" @current-change="load" @size-change="changePageSize" />
     </section>
 
     <el-dialog v-model="formOpen" title="申请修改个人信息" width="min(600px,94vw)" :close-on-click-modal="false" :show-close="!saving" :close-on-press-escape="!saving">
@@ -68,11 +68,13 @@ import { employeeTypeLabel } from '../../utils/employeeNumbers'
 import { beijingDateTime } from '../../utils/beijingTime'
 import { profileFields,profileStatus,profileStatusType,profileChanges,profileHasChanges,profileApplyPayload } from '../../utils/personalProfile'
 import CollectionEmptyState from '../../components/CollectionEmptyState.vue'
+import AppPagination from '../../components/AppPagination.vue'
 import CollaborationRefreshNotice from '../../components/CollaborationRefreshNotice.vue'
 import { useResourceChanges } from '../../composables/useResourceChanges'
+import { clampPage } from '../../utils/pagination'
 const request=captureAccountRequest(),user=useUserStore(),supervisor=computed(()=>user.role==='SUPERVISOR')
 const actor=computed(()=>JSON.stringify([user.userId,user.username,user.role,user.accountContext]))
-const profile=ref(null),rows=ref([]),pending=ref(false),total=ref(null),page=ref(1),status=ref(supervisor.value?'PENDING':'')
+const profile=ref(null),rows=ref([]),pending=ref(false),total=ref(null),page=ref(1),pageSize=ref(20),status=ref(supervisor.value?'PENDING':'')
 const loading=ref(false),saving=ref(false),error=ref(''),notice=ref(''),actionError=ref(''),uncertain=ref(false)
 const formOpen=ref(false),detailOpen=ref(false),formRef=ref(null),selected=ref(null),reviewReason=ref('')
 const form=reactive({name:'',gender:'',contact:'',reason:''})
@@ -86,17 +88,23 @@ const facts=computed(()=>[{label:'工号',value:profile.value.employeeNumber},{l
 const changedLabels=row=>profileFields.filter(({key})=>(row.before?.[key]??'')!==(row.changes?.[key]??'')).map(({label})=>label)
 const detailChanges=computed(()=>selected.value?profileFields.filter(({key})=>(selected.value.before?.[key]??'')!==(selected.value.changes?.[key]??'')).map(field=>({...field,before:selected.value.before[field.key],after:selected.value.changes[field.key]})):[])
 const rules={name:[{required:true,message:'请填写姓名',trigger:'blur'}],contact:[{required:true,message:'请填写联系方式',trigger:'blur'},{pattern:/^1[3-9][0-9]{9}$|^[^\s@]+@[^\s@]+\.[^\s@]+$/,message:'请填写有效手机号或邮箱',trigger:'blur'}],reason:[{required:true,message:'请说明修改原因',trigger:'blur'}]}
-async function load(target=page.value){
+async function load(target=page.value,targetSize=pageSize.value){
   if(!active||saving.value)return;const stamp=++generation,scope=actor.value;loading.value=true;error.value=''
   try{
-    const calls=[request.get('/api/profile-change-requests',{params:{scope:supervisor.value?'team':'mine',status:status.value||undefined,page:target,size:20}})]
+    const calls=[request.get('/api/profile-change-requests',{params:{scope:supervisor.value?'team':'mine',status:status.value||undefined,page:target,size:targetSize}})]
     if(!supervisor.value)calls.push(request.get('/api/personal-profile'),request.get('/api/profile-change-requests',{params:{scope:'mine',status:'PENDING',page:1,size:1}}))
     const result=await Promise.all(calls);if(!active||stamp!==generation||scope!==actor.value)return
     const list=unwrap(result[0]);if(!Array.isArray(list.records)||!Number.isSafeInteger(Number(list.total)))throw new Error('申请列表未完整读取')
-    rows.value=list.records;total.value=Number(list.total);page.value=target
+    const count=Number(list.total)
+    if(target>1&&!list.records.length&&count<=(target-1)*targetSize){
+      const fallback=clampPage(target,count,targetSize)
+      if(fallback!==target)return load(fallback,targetSize)
+    }
+    rows.value=list.records;total.value=count;page.value=target;pageSize.value=targetSize
     if(!supervisor.value){profile.value=unwrap(result[1]);pending.value=Number(unwrap(result[2]).total)>0}
   }catch(e){if(active&&stamp===generation&&scope===actor.value)error.value=message(e)}finally{if(active&&stamp===generation)loading.value=false}
 }
+function changePageSize(nextSize){return load(1,nextSize)}
 function resetAction(){command=null;uncertain.value=false;actionError.value=''}
 function openForm(previous){if(pending.value||!profile.value)return;resetAction();Object.assign(form,profileChanges(previous?.changes||profile.value),{reason:''});detailOpen.value=false;formOpen.value=true}
 async function openDetail(row){

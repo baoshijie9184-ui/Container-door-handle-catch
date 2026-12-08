@@ -57,7 +57,7 @@
             <el-button size="small" :disabled="saving" @click="openAudit(row)"><AppIcon name="Document" :size="15" />变更记录</el-button>
           </template></el-table-column>
         </el-table>
-        <div v-if="total!==null" class="page-footer"><el-pagination :current-page="page" :disabled="loading || !!error || !!accountError" :page-size="20" :total="total" layout="total, prev, pager, next" @current-change="changePage" /></div>
+        <AppPagination v-if="total!==null" :current-page="page" :page-size="pageSize" :total="total" :loading="loading" :disabled="!!error || !!accountError" @current-change="changePage" @size-change="changePageSize" />
       </section>
     </template>
 
@@ -115,11 +115,13 @@ import { captureAccountRequest } from '../api/request'
 const request=captureAccountRequest()
 import { useUserStore } from '../stores/user'
 import CollectionEmptyState from '../components/CollectionEmptyState.vue'
+import AppPagination from '../components/AppPagination.vue'
 import { beijingDateTime } from '../utils/beijingTime'
 import { knownCount } from '../utils/countPresentation'
+import { clampPage } from '../utils/pagination'
 
 const userStore = useUserStore()
-const mine = ref(null), accounts = ref([]), departments = ref([]), total = ref(null), page = ref(1), keyword = ref('')
+const mine = ref(null), accounts = ref([]), departments = ref([]), total = ref(null), page = ref(1), pageSize = ref(20), keyword = ref('')
 const { latest:bindingChanges }=useLatestChanges(accounts,'ACCOUNT_BINDING','ORGANIZATION','userId')
 const loading = ref(false), error = ref(''), saving = ref(false)
 const accountError=ref(''),departmentReadError=ref(''),accountsLoaded=ref(false),departmentsLoaded=ref(false),appliedKeyword=ref('')
@@ -174,14 +176,14 @@ function unwrap(response) {
 const message = err => err.response?.data?.message || err.message || '请求失败，请重试'
 const uncertainWrite=err=>!err.confirmedRejection&&(!err.response||err.response.status>=500||err.response.status===408)
 function settledValue(result){if(result.status==='rejected')throw result.reason;return unwrap(result.value)}
-async function load(queryOverride,pageOverride=page.value){
+async function load(queryOverride,pageOverride=page.value,sizeOverride=pageSize.value){
   if(!active || !userStore.isAuthenticated)return
-  const query=typeof queryOverride==='string'?queryOverride:keyword.value.trim(),currentPage=pageOverride
-  if(!Number.isSafeInteger(currentPage) || currentPage<1)return
-  if(loading.value && lastLoad.value?.query===query && lastLoad.value.page===currentPage)return
+  const query=typeof queryOverride==='string'?queryOverride:keyword.value.trim(),currentPage=pageOverride,currentSize=sizeOverride
+  if(!Number.isSafeInteger(currentPage) || currentPage<1 || !Number.isSafeInteger(currentSize) || currentSize<1)return
+  if(loading.value && lastLoad.value?.query===query && lastLoad.value.page===currentPage && lastLoad.value.size===currentSize)return
   const current=++generation
-  lastLoad.value={query,page:currentPage}
-  if(query!==appliedKeyword.value || currentPage!==page.value){accounts.value=[];accountsLoaded.value=false;total.value=null}
+  lastLoad.value={query,page:currentPage,size:currentSize}
+  if(query!==appliedKeyword.value){accounts.value=[];accountsLoaded.value=false;total.value=null}
   loading.value=true;error.value='';accountError.value='';departmentReadError.value=''
   try{
     const identity=unwrap(await request.get('/api/organization/me'))
@@ -189,12 +191,15 @@ async function load(queryOverride,pageOverride=page.value){
     if(!identity || typeof identity.username!=='string' || typeof identity.role!=='string' || identity.username!==userStore.username)throw new Error('当前账号身份尚未完整返回')
     mine.value=identity;userStore.identity=identity
     if(identity.role==='SUPERVISOR'){
-      const [staff,depts]=await Promise.allSettled([request.get('/api/organization/accounts',{params:{page:currentPage,size:20,keyword:query || undefined}}),request.get('/api/organization/departments')])
+      const [staff,depts]=await Promise.allSettled([request.get('/api/organization/accounts',{params:{page:currentPage,size:currentSize,keyword:query || undefined}}),request.get('/api/organization/departments')])
       if(current!==generation)return
       try{
         const data=settledValue(staff),records=validList(data?.records,'userId'),count=knownCount(data.total)
-        if(currentPage>1 && !records.length && count!==null && count<=(currentPage-1)*20){loading.value=false;return load(query,1)}
-        accounts.value=records;total.value=count;accountsLoaded.value=true;appliedKeyword.value=query;page.value=currentPage
+        if(currentPage>1 && !records.length && count!==null && count<=(currentPage-1)*currentSize){
+          const fallback=clampPage(currentPage,count,currentSize)
+          loading.value=false;return load(query,fallback,currentSize)
+        }
+        accounts.value=records;total.value=count;accountsLoaded.value=true;appliedKeyword.value=query;page.value=currentPage;pageSize.value=currentSize
       }catch(err){if([401,403].includes(err.response?.status)){accounts.value=[];accountsLoaded.value=false;total.value=null}accountError.value=message(err)}
       try{departments.value=validList(settledValue(depts),'id');departmentsLoaded.value=true}catch(err){if([401,403].includes(err.response?.status)){departments.value=[];departmentsLoaded.value=false}departmentReadError.value=message(err)}
     }else{
@@ -206,11 +211,12 @@ async function load(queryOverride,pageOverride=page.value){
     if(current===generation){error.value=message(err);if([401,403].includes(err.response?.status)){mine.value=null;accounts.value=[];departments.value=[];total.value=null;accountsLoaded.value=false;departmentsLoaded.value=false}}
   }finally{if(current===generation)loading.value=false}
 }
-const refresh=()=>load(loading.value && lastLoad.value ? lastLoad.value.query : accountsLoaded.value?appliedKeyword.value:lastLoad.value?.query ?? keyword.value.trim(),loading.value && lastLoad.value?lastLoad.value.page:page.value)
-const retryLoad=()=>load(lastLoad.value?.query ?? keyword.value.trim(),lastLoad.value?.page || page.value)
-function search(){return load(keyword.value.trim(),1)}
+const refresh=()=>load(loading.value && lastLoad.value ? lastLoad.value.query : accountsLoaded.value?appliedKeyword.value:lastLoad.value?.query ?? keyword.value.trim(),loading.value && lastLoad.value?lastLoad.value.page:page.value,loading.value && lastLoad.value?lastLoad.value.size:pageSize.value)
+const retryLoad=()=>load(lastLoad.value?.query ?? keyword.value.trim(),lastLoad.value?.page || page.value,lastLoad.value?.size || pageSize.value)
+function search(){return load(keyword.value.trim(),1,pageSize.value)}
 function resetSearch(){keyword.value='';return search()}
-function changePage(next){if(!loading.value && Number.isSafeInteger(next) && next>0)return load(appliedKeyword.value,next)}
+function changePage(next){if(!loading.value && Number.isSafeInteger(next) && next>0)return load(appliedKeyword.value,next,pageSize.value)}
+function changePageSize(next){if(!loading.value && Number.isSafeInteger(next) && next>0)return load(appliedKeyword.value,1,next)}
 async function findEmployees(name = '') {
   if(!active || !isSupervisor.value || !bindingDialog.value||saving.value||bindingUncertain.value)return
   const current = ++employeeGeneration

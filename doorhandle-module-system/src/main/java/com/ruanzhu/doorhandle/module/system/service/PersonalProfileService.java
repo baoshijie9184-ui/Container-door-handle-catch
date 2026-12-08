@@ -72,7 +72,9 @@ public class PersonalProfileService {
         if(!team){where+=" AND owner_user_id=?";args.add(actor.user().getId());}
         if(status!=null){where+=" AND status=?";args.add(status);}
         long total=Objects.requireNonNull(jdbc.queryForObject("SELECT COUNT(*) FROM workflow_instance"+where,Long.class,args.toArray()));
-        args.add(size);args.add((page-1)*size);
+        long offset=(long)(page-1)*size;
+        if(total<=0||offset>=total)return new Page(List.of(),total,page,size);
+        args.add(size);args.add(offset);
         var rows=jdbc.query("SELECT "+COLUMNS+" FROM workflow_instance"+where+" ORDER BY id DESC LIMIT ? OFFSET ?",this::stored,args.toArray());
         return new Page(rows.stream().map(this::view).toList(),total,page,size);
     }

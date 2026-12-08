@@ -60,6 +60,9 @@ public class DeviceServiceImpl implements DeviceService {
     
     @Override
     public Map<String, Object> getDevicesByPage(String deviceCode, String deviceType, String modelName, String serialNumber, String status, Integer page, Integer size) {
+        int safePage = (page == null || page < 1) ? 1 : Math.min(page, 10000);
+        int safeSize = (size == null || size < 1) ? 10 : Math.min(size, 1000);
+
         // 创建查询条件
         QueryWrapper<Device> queryWrapper = captureDevices();
         
@@ -89,15 +92,31 @@ public class DeviceServiceImpl implements DeviceService {
         }
         
         // 创建分页对象
-        Page<Device> pageParam = new Page<>(page, size);
+        Page<Device> pageParam = new Page<>(safePage, safeSize);
         
         // 执行分页查询
         Page<Device> pageResult = deviceMapper.selectPage(pageParam, queryWrapper.orderByAsc("id"));
         
-        // 加载每个设备关联的员工信息
-        for (Device device : pageResult.getRecords()) {
-            if (device.getEmployeeId() != null) {
-                device.setEmployee(deviceMapper.getDeviceWithEmployee(device.getId()).getEmployee());
+        // 批量加载当前页设备关联的员工信息，消除 N+1 逐行查询
+        List<Long> employeeIds = pageResult.getRecords().stream()
+                .map(Device::getEmployeeId)
+                .filter(java.util.Objects::nonNull)
+                .distinct()
+                .toList();
+        if (!employeeIds.isEmpty()) {
+            var loaded = deviceMapper.findEmployeesByIds(employeeIds);
+            if (loaded != null && !loaded.isEmpty()) {
+                Map<Long, com.ruanzhu.doorhandle.module.device.entity.Employee> byId = new HashMap<>(loaded.size());
+                for (var employee : loaded) {
+                    if (employee != null && employee.getId() != null) {
+                        byId.put(employee.getId(), employee);
+                    }
+                }
+                for (Device device : pageResult.getRecords()) {
+                    if (device.getEmployeeId() != null) {
+                        device.setEmployee(byId.get(device.getEmployeeId()));
+                    }
+                }
             }
         }
         
@@ -105,8 +124,8 @@ public class DeviceServiceImpl implements DeviceService {
         Map<String, Object> result = new HashMap<>();
         result.put("records", pageResult.getRecords());
         result.put("total", pageResult.getTotal());
-        result.put("page", page);
-        result.put("size", size);
+        result.put("page", safePage);
+        result.put("size", safeSize);
         
         return result;
     }

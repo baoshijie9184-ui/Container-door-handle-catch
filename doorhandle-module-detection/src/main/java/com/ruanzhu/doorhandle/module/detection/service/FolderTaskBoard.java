@@ -507,6 +507,7 @@ public class FolderTaskBoard {
     }
 
     private void populateUploaderLabels(List<Map<String,Object>> rows) {
+        if (rows.isEmpty()) return;
         var ids=new HashSet<Long>();
         var names=new HashSet<String>();
         for (var row:rows) {
@@ -521,6 +522,7 @@ public class FolderTaskBoard {
     }
 
     private void populateStageNames(List<Map<String,Object>> rows) {
+        if (rows.isEmpty()) return;
         var ids = new HashSet<Long>();
         var accounts = new HashSet<String>();
         for (var row : rows) {
@@ -738,8 +740,13 @@ public class FolderTaskBoard {
 
     public record PageRows(long total, List<Map<String,Object>> items) {}
     private PageRows readPage(String columns, String from, String where, MapSqlParameterSource args, int page, int size) {
-        long count = db.queryForObject("SELECT COUNT(*)"+from+where,args,Long.class);
-        args.addValue("size",size).addValue("offset",((long)page-1)*size);
+        Long totalCount = db.queryForObject("SELECT COUNT(*)"+from+where,args,Long.class);
+        long count = totalCount == null ? 0L : totalCount;
+        long offset = ((long)page-1)*size;
+        if (count <= 0L || offset >= count) {
+            return new PageRows(count, List.of());
+        }
+        args.addValue("size",size).addValue("offset",offset);
         var rows=db.queryForList("SELECT "+columns+from+where+
             " ORDER BY t.created_at DESC,t.id DESC LIMIT :size OFFSET :offset",args);
         return new PageRows(count,rows);

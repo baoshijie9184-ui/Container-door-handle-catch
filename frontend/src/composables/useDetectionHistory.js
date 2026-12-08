@@ -51,7 +51,8 @@ export function useDetectionHistory(taskStore, pollingStore) {
     if(historyLoading.value&&pendingKey===key)return
     const generation=++loadGeneration
     pendingKey=key;requestedQuery.value=query
-    if(key!==JSON.stringify(appliedQuery.value))clearRecords()
+    const filtersChanged=!appliedQuery.value || JSON.stringify(filters)!==JSON.stringify(appliedQuery.value.filters) || completedResults!==appliedQuery.value.completedResults
+    if(filtersChanged)clearRecords()
     historyLoading.value=true;historyError.value=''
     try{
       const response=await pollingStore.fetchTaskList(requestedPage,requestedSize,filters.keyword || '','',
@@ -61,8 +62,13 @@ export function useDetectionHistory(taskStore, pollingStore) {
         if([401,403].includes(response?.httpStatus)){clearRecords();appliedQuery.value=null}
         throw new Error(response?.message || '检测记录未完整读取，请重新核对')
       }
+      const totalCount=knownCount(response.total)
+      if(requestedPage>1&&!response.records.length&&totalCount!==null&&totalCount<=(requestedPage-1)*requestedSize){
+        const fallbackPage=Math.max(1,Math.min(requestedPage,Math.ceil(totalCount/requestedSize)))
+        if(fallbackPage!==requestedPage)return await fetchHistoryWithFilters(fallbackPage,requestedSize,filters)
+      }
       historyRecords.value=response.records.map(record=>normalizeHistoryRecord(record,taskStore))
-      historyTotal.value=knownCount(response.total)
+      historyTotal.value=totalCount
       historyPage.value=requestedPage;historyPageSize.value=requestedSize
       appliedQuery.value=query;historyLoaded.value=true
       const completedIds=historyRecords.value.filter(terminalStatus).map(task=>task.taskId)

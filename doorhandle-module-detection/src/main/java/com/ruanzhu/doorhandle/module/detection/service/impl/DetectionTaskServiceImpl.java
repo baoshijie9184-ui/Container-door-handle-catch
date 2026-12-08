@@ -1138,6 +1138,15 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
                 .build();
     }
 
+    private static final Set<String> LIST_EXCLUDED_COLUMNS = Set.of(
+            "preview_image_keys_json", "review_annotations_json", "statistics_json", "defect_evidence_json");
+
+    private static void applyListProjection(LambdaQueryWrapper<DetectionTask> wrapper) {
+        if (com.baomidou.mybatisplus.core.metadata.TableInfoHelper.getTableInfo(DetectionTask.class) != null) {
+            wrapper.select(DetectionTask.class, info -> !LIST_EXCLUDED_COLUMNS.contains(info.getColumn()));
+        }
+    }
+
     @Override
     public java.util.Map<String, Object> listTasks(int page, int size, String keyword, String status,
                                                     String collector, String deviceName, String region, boolean businessOnly,
@@ -1147,6 +1156,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         taskPage.setOptimizeCountSql(!StringUtils.hasText(keyword));
         LambdaQueryWrapper<DetectionTask> wrapper = new LambdaQueryWrapper<DetectionTask>()
                 .orderByDesc(DetectionTask::getCreatedAt, DetectionTask::getId);
+        applyListProjection(wrapper);
         if (completedResults) {
             var scope = DashboardScope.ACCOUNT.forCompletedResults(accessPolicy, "detection_task.");
             var parameters = new ArrayList<>();
@@ -1243,7 +1253,9 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         com.baomidou.mybatisplus.core.metadata.IPage<DetectionTask> taskPage = new com.baomidou.mybatisplus.extension.plugins.pagination.Page<>(page, size);
         LambdaQueryWrapper<DetectionTask> wrapper = new LambdaQueryWrapper<DetectionTask>()
                 .orderByDesc(DetectionTask::getUpdatedAt)
-                .orderByDesc(DetectionTask::getCreatedAt);
+                .orderByDesc(DetectionTask::getCreatedAt)
+                .orderByDesc(DetectionTask::getId);
+        applyListProjection(wrapper);
         applyOwnerFilter(wrapper);
         wrapper.apply(BusinessDetectionTasks.FILTER);
         wrapper.apply(BusinessDetectionTasks.verificationTaskFilter("detection_task."));

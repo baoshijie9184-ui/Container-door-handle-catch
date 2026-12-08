@@ -88,20 +88,17 @@
         </el-table-column>
       </el-table>
 
-      <div v-if="total!==null" class="page-footer">
-        <el-pagination
-          :current-page="pagination.current"
-          :page-size="pagination.size"
-          :disabled="loading || !!listError || !!routeError"
-          :page-sizes="[10, 20, 30, 50]"
-          :pager-count="7"
-          background
-          layout="total, sizes, prev, pager, next, jumper"
-          :total="total"
-          @size-change="handleSizeChange"
-          @current-change="handleCurrentChange"
-        />
-      </div>
+      <AppPagination
+        v-if="total!==null"
+        :current-page="pagination.current"
+        :page-size="pagination.size"
+        :page-sizes="[10, 20, 30, 50, 100]"
+        :total="total"
+        :loading="loading"
+        :disabled="!!listError || !!routeError"
+        @size-change="handleSizeChange"
+        @current-change="handleCurrentChange"
+      />
     </section>
 
     <!-- 新增记录弹窗 -->
@@ -182,7 +179,9 @@ import ResourceChangeHistory from '../../components/ResourceChangeHistory.vue'
 import { beijingDateTime } from '@/utils/beijingTime'
 import { useUserStore } from '@/stores/user'
 import CollectionEmptyState from '@/components/CollectionEmptyState.vue'
+import AppPagination from '@/components/AppPagination.vue'
 import { knownCount } from '@/utils/countPresentation'
+import { clampPage } from '@/utils/pagination'
 
 const router=useRouter(), route=useRoute(), userStore=useUserStore()
 const resourceId=value=>typeof value==='number' && Number.isSafeInteger(value) && value>0 ? String(value) : typeof value==='string' && /^[1-9]\d*$/.test(value) ? value : ''
@@ -285,7 +284,8 @@ async function fetchRecords(query){
   if(loading.value && key===pendingListKey)return false
   const generation=++listGeneration
   requestedQuery.value=query;pendingListKey=key
-  if(key!==JSON.stringify(appliedQuery.value))clearList()
+  const filtersChanged=!appliedQuery.value || JSON.stringify(query.filters)!==JSON.stringify(appliedQuery.value.filters)
+  if(filtersChanged)clearList()
   loading.value=true;listError.value=''
   const params={page:query.page,size:query.size,...Object.fromEntries(Object.entries(query.filters).filter(([key,value])=>key!=='startTimeRange' && value!==''))}
   if(range.length===2){params.startTimeBegin=range[0];params.startTimeEnd=range[1]}
@@ -293,7 +293,10 @@ async function fetchRecords(query){
     const response=await request.get('/api/device-usage-records',{params})
     if(!currentList(generation,context))return false
     const data=readData(response),rows=resourceList(data?.records),count=knownCount(data.total)
-    if(query.page>1 && !rows.length && count!==null && count<=(query.page-1)*query.size)return await fetchRecords({...query,page:1})
+    if(query.page>1 && !rows.length && count!==null && count<=(query.page-1)*query.size){
+      const fallback=clampPage(query.page,count,query.size)
+      if(fallback!==query.page)return await fetchRecords({...query,page:fallback})
+    }
     records.value=rows;total.value=count;appliedQuery.value=query
     pagination.current=query.page;pagination.size=query.size
     return true

@@ -1,6 +1,7 @@
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import request from '../api/request'
 import { knownCount } from '../utils/countPresentation'
+import { clampPage } from '../utils/pagination'
 import { useUserStore } from '../stores/user'
 import { useResourceChanges } from './useResourceChanges'
 
@@ -30,7 +31,8 @@ export function useManagedList(endpoint, filterKeys, options={}) {
     if(loading.value&&pendingKey===key)return false
     const version=++generation
     pendingKey=key;requested.value=query
-    if(key!==JSON.stringify(applied.value?{page:applied.value.page,size:applied.value.size,...applied.value.filters}:null))clear()
+    const filtersChanged=!applied.value || JSON.stringify(query.filters)!==JSON.stringify(applied.value.filters)
+    if(filtersChanged)clear()
     loading.value=true;error.value=''
     try{
       const response=await request.get(endpoint,{params})
@@ -47,7 +49,10 @@ export function useManagedList(endpoint, filterKeys, options={}) {
         ids.add(String(id))
       }
       const count=knownCount(data.total)
-      if(query.page>1&&!data.records.length&&count!==null&&count<=(query.page-1)*query.size)return await read({...query,page:1})
+      if(query.page>1&&!data.records.length&&count!==null&&count<=(query.page-1)*query.size){
+        const targetPage=clampPage(query.page,count,query.size)
+        if(targetPage!==query.page)return await read({...query,page:targetPage})
+      }
       records.value=data.records;total.value=count;loaded.value=true;applied.value=query
       pagination.current=query.page;pagination.size=query.size
       return true

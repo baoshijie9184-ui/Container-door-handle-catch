@@ -145,7 +145,17 @@
           </li>
         </ul>
         </div>
-        <footer><span>{{ loading ? '正在读取…' : error ? '条数待核对' : '共 '+total+' 项' }}</span><el-pagination v-if="total>20" layout="prev, pager, next" :pager-count="5" :page-size="20" :total="total" :current-page="page" @current-change="turn"/></footer>
+        <AppPagination
+          :current-page="page"
+          :page-size="pageSize"
+          :page-sizes="boardPageSizes"
+          :total="totalLoaded ? total : null"
+          :loading="loading"
+          :error="error"
+          unit="项"
+          @current-change="turn"
+          @size-change="changeSize"
+        />
     </section>
     <TaskDialogs v-if="activeAction" :key="activeAction.action + ':' + activeAction.taskId" :board-request="activeAction" @dismiss="closeAction" />
     <el-dialog v-model="dialog" :title="applicationId ? '确认申请派单' : target ? '改派检测员工' : '分配初次检测任务'" width="min(620px, 95vw)" destroy-on-close :close-on-click-modal="false" :show-close="!busy" :close-on-press-escape="!busy">
@@ -182,6 +192,8 @@
 </template>
 <script setup>
 import DetectionCallFields from '@/components/DetectionCallFields.vue'
+import AppPagination from '@/components/AppPagination.vue'
+import { DEFAULT_PAGE_SIZES, normalizePage, normalizePageSize } from '@/utils/pagination'
 
 import {computed,defineAsyncComponent,onBeforeUnmount,onMounted,ref,watch} from 'vue'
 import {useRoute,useRouter} from 'vue-router'
@@ -229,8 +241,10 @@ const listPhases=computed(()=>inboxKind.value==='verification' ? {} : inboxKind.
 const phase=computed(()=>Object.hasOwn(listPhases.value,route.query.phase) ? route.query.phase : '')
 const keyword=computed(()=>typeof route.query.keyword==='string' ? route.query.keyword : '')
 const assignedTaskId=computed(()=>!uploadsOnly.value && typeof route.query.assignedTaskId==='string' ? route.query.assignedTaskId : '')
-const page=computed(()=>Number.isSafeInteger(Number(route.query.page)) && Number(route.query.page)>0 ? Number(route.query.page) : 1)
-const query=ref(''),uploaderInput=ref(''),total=ref(0),rows=ref([]),loading=ref(false),error=ref('')
+const boardPageSizes = [...DEFAULT_PAGE_SIZES]
+const page=computed(()=>normalizePage(route.query.page, 1))
+const pageSize=computed(()=>normalizePageSize(route.query.size, boardPageSizes, 20))
+const query=ref(''),uploaderInput=ref(''),total=ref(0),totalLoaded=ref(false),rows=ref([]),loading=ref(false),error=ref('')
 const boardIcon=computed(()=>uploadsOnly.value ? 'FolderOpened' : verificationList.value || inboxKind.value==='verification' ? 'CircleCheck' : 'Tickets')
 const emptyMessage=computed(()=>{
   if(reviewingUploads.value)return '没有符合条件的待审批上传记录。'
@@ -259,7 +273,8 @@ async function load(quiet=false){
   const generation=++read
   if(!quiet)loading.value=true
   try{
-    const params={page:page.value,size:20,keyword:keyword.value,phase:phase.value}
+    const currentSize=pageSize.value
+    const params={page:page.value,size:currentSize,keyword:keyword.value,phase:phase.value}
     if(uploadsOnly.value){
       params.scope=uploadScope.value
       if(reviewingUploads.value)params.approvalStatus='PENDING'
@@ -274,13 +289,13 @@ async function load(quiet=false){
     }
     const result=data(await api.get(uploadsOnly.value ? url+'/uploads' : url,{params}))
     if(generation!==read)return
-    const lastPage=Math.max(1,Math.ceil(result.total/20))
+    const lastPage=Math.max(1,Math.ceil(result.total/currentSize))
     if(!activeAction.value && page.value>lastPage){
       const scope=!uploadsOnly.value && !supervisor.value ? {inbox:inbox.value ? '1' : '0'} : {}
       await router.replace({path:route.path,query:{...route.query,...scope,page:lastPage===1 ? undefined : String(lastPage)}})
       return
     }
-    rows.value=result.items;total.value=result.total;error.value=''
+    rows.value=result.items;total.value=result.total;totalLoaded.value=true;error.value=''
   }catch(e){if(generation===read)error.value=message(e)}finally{if(generation===read)loading.value=false}
 }
 function changeFilters(values){
@@ -300,6 +315,10 @@ function searchColleague(){
 }
 function search(){changeFilters({keyword:query.value.trim() || undefined,assignedTaskId:undefined,uploader:uploadsOnly.value && uploadScope.value==='team' ? uploaderInput.value.trim() || undefined : undefined,page:undefined})}
 function turn(value){if(value!==page.value)changeFilters({page:value===1 ? undefined : String(value)})}
+function changeSize(value){
+  const next=normalizePageSize(value, boardPageSizes, 20)
+  if(next!==pageSize.value)changeFilters({size:next===20 ? undefined : String(next),page:undefined})
+}
 function previewTaskId(row){return Number(row.canReadTask) ? row.taskId : row.myDetectionTaskId}
 function dispatchUnavailable(row){
   if(applicationId.value && !application.value)return '请先读取检测申请'
@@ -436,10 +455,14 @@ watch(applicationId,async (id,_,onCleanup)=>{
     if(!stale)applicationError.value='申请暂不可读取，请刷新页面重试。'
   }
 },{immediate:true})
+let lastFilterKey=''
 watch(listPath,()=>{
   if(route.name!=='folderTaskBoard' && !uploadsOnly.value && !taskList.value)return
+  const filterKey=JSON.stringify([route.path,phase.value,keyword.value,directory.value,assignedTaskId.value,uploadScope.value,awaitingDispatch.value,reviewingUploads.value,inbox.value,inboxKind.value,route.query.uploader||''])
   query.value=assignedTaskId.value || keyword.value;uploaderInput.value=uploadScope.value==='team' && typeof route.query.uploader==='string' ? route.query.uploader : ''
-  dialog.value=false;approvalDialog.value=false;rows.value=[];total.value=0;error.value='';load()
+  dialog.value=false;approvalDialog.value=false;error.value=''
+  if(filterKey!==lastFilterKey){rows.value=[];total.value=0;totalLoaded.value=false;lastFilterKey=filterKey}
+  load()
 },{immediate:true})
 const boardResultsEl = ref(null), boardTable = ref(null)
 let boardResizeObserver = null, boardLayoutFrame = 0
@@ -457,7 +480,7 @@ onMounted(()=>{
     boardResizeObserver.observe(boardResultsEl.value)
   }
 })
-watch(()=>user.accountContext,()=>{callSelection.value=null;read++;rows.value=[];total.value=0;dialog.value=false;approvalDialog.value=false;approval.value=null})
+watch(()=>user.accountContext,()=>{callSelection.value=null;read++;lastFilterKey='';rows.value=[];total.value=0;totalLoaded.value=false;dialog.value=false;approvalDialog.value=false;approval.value=null})
 onBeforeUnmount(()=>{
   clearInterval(timer);read++
   if (boardLayoutFrame) { cancelAnimationFrame(boardLayoutFrame); boardLayoutFrame = 0 }

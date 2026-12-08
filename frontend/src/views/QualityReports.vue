@@ -83,7 +83,7 @@
         <el-table-column label="操作" fixed="right" width="136"><template #default="{ row }"><el-button size="small" :disabled="busy" @click="openDetail(row.reportId)"><AppIcon name="Search" :size="15" />查看</el-button></template></el-table-column>
       </el-table>
       <div v-if="error && records.length" class="report-list-retry"><el-button size="small" :loading="loading" @click="retryList"><AppIcon name="Refresh" :size="15" />重试上次读取</el-button></div>
-      <div v-if="total!==null && (total>20 || page>1)" class="page-footer"><el-pagination :current-page="page" :page-size="20" :total="total" layout="prev, pager, next" :disabled="loading || !!error" @current-change="loadAppliedPage" /></div>
+      <AppPagination v-if="total!==null" :current-page="page" :page-size="pageSize" :total="total" :loading="loading" :disabled="!!error" @current-change="loadAppliedPage" @size-change="changePageSize" />
     </section>
 
     <el-dialog v-model="editorVisible" class="report-scroll-dialog report-editor-dialog" :title="editingId ? '编辑个人草稿' : '新建报告草稿'" width="min(650px, 94vw)" append-to-body :close-on-click-modal="!busy" :close-on-press-escape="!busy" :show-close="!busy">
@@ -261,9 +261,11 @@ const request=captureAccountRequest()
 import { useUserStore } from '../stores/user'
 import { beijingDateTime } from '../utils/beijingTime'
 import CollectionEmptyState from '../components/CollectionEmptyState.vue'
+import AppPagination from '../components/AppPagination.vue'
 import ReportBasis from '../components/ReportBasis.vue'
 import ReportSnapshotIdentity from '../components/ReportSnapshotIdentity.vue'
 import { knownCount } from '../utils/countPresentation'
+import { clampPage } from '../utils/pagination'
 
 const reportTime = value => value ? beijingDateTime(value) || '时间格式未知' : '未记录'
 const exportFormat = ref('md')
@@ -271,11 +273,11 @@ const route = useRoute(), userStore = useUserStore()
 const states = { DRAFT: '个人草稿', SUBMITTED: '待审批', APPROVED: '审批通过', REJECTED: '已驳回', WITHDRAWN: '已撤回' }
 const auditLabels = { CREATE: '创建草稿', EDIT: '保存草稿', SUBMIT: '提交审批', WITHDRAW: '撤回', REVISE: '创建修订', APPROVE: '审批通过', REJECT: '驳回', EXPORT: '导出', EVENT_RETRY: '重新发送状态' }
 const auditIcons = { APPROVE:'CircleCheck', REJECT:'CircleClose', EXPORT:'Download', EDIT:'Edit', SUBMIT:'DocumentChecked', WITHDRAW:'RefreshLeft', REVISE:'DocumentCopy', EVENT_RETRY:'Refresh' }
-const records = ref([]), status = ref(''), keyword = ref(''), page = ref(1), total = ref(null), loading = ref(false), error = ref('')
+const records = ref([]), status = ref(''), keyword = ref(''), page = ref(1), pageSize = ref(20), total = ref(null), loading = ref(false), error = ref('')
 const { latest:latestChanges } = useLatestChanges(records,'QUALITY_REPORT','QUALITY_REPORT','reportId')
 const appliedQuery = reactive({ keyword:'', status:'' })
-const requestedQuery = reactive({ keyword:'', status:'', page:1 })
-const listLoaded = ref(false), appliedPage = ref(1)
+const requestedQuery = reactive({ keyword:'', status:'', page:1, size:20 })
+const listLoaded = ref(false), appliedPage = ref(1), appliedSize = ref(20)
 const filtersDirty = computed(() => keyword.value.trim()!==appliedQuery.keyword || (status.value||'')!==appliedQuery.status)
 const busy = ref(false), detail = ref(null), detailVisible = ref(false), detailLoading = ref(false), detailError = ref(''), audits = ref([])
 const events=ref([]),eventsError=ref(''),eventsLoading=ref(false)
@@ -333,15 +335,27 @@ function withId(operation, payload) {
 }
 async function load(queryOverride) {
   const generation = ++loadGeneration; loading.value = true; error.value = ''
-  const source = queryOverride && typeof queryOverride === 'object' ? queryOverride : listLoaded.value ? { ...appliedQuery, page:appliedPage.value } : requestedQuery
-  const query={keyword:source.keyword || '',status:approvalOnly.value ? 'SUBMITTED' : source.status || ''}, requestedPage=source.page ?? page.value
-  Object.assign(requestedQuery,query,{page:requestedPage})
-  try { const data = unwrap(await request.get('/api/detection/reports', { params: { page: requestedPage, size: 20, status: query.status || undefined, keyword: query.keyword || undefined, relatedTaskId:relatedTaskId.value || undefined, awaitingMyApproval: approvalOnly.value || undefined } })); if (generation === loadGeneration) { if(!Array.isArray(data?.records)||data.records.some(row=>!row||typeof row.reportId!=='string')||knownCount(data.total)===null)throw Error('报告列表或数量尚未完整读取');records.value = data.records; total.value = knownCount(data.total);Object.assign(appliedQuery,query);appliedPage.value=requestedPage;page.value=requestedPage;listLoaded.value=true } }
+  const source = queryOverride && typeof queryOverride === 'object' ? queryOverride : listLoaded.value ? { ...appliedQuery, page:appliedPage.value, size:appliedSize.value } : requestedQuery
+  const query={keyword:source.keyword || '',status:approvalOnly.value ? 'SUBMITTED' : source.status || ''}, requestedPage=source.page ?? page.value, requestedSize=source.size ?? pageSize.value
+  Object.assign(requestedQuery,query,{page:requestedPage,size:requestedSize})
+  try {
+    const data = unwrap(await request.get('/api/detection/reports', { params: { page: requestedPage, size: requestedSize, status: query.status || undefined, keyword: query.keyword || undefined, relatedTaskId:relatedTaskId.value || undefined, awaitingMyApproval: approvalOnly.value || undefined } }))
+    if (generation === loadGeneration) {
+      if(!Array.isArray(data?.records)||data.records.some(row=>!row||typeof row.reportId!=='string')||knownCount(data.total)===null)throw Error('报告列表或数量尚未完整读取')
+      const count = knownCount(data.total)
+      if (requestedPage > 1 && !data.records.length && count <= (requestedPage - 1) * requestedSize) {
+        const fallback = clampPage(requestedPage, count, requestedSize)
+        if (fallback !== requestedPage) return load({ ...query, page: fallback, size: requestedSize })
+      }
+      records.value = data.records; total.value = count; Object.assign(appliedQuery,query); appliedPage.value=requestedPage; appliedSize.value=requestedSize; page.value=requestedPage; pageSize.value=requestedSize; listLoaded.value=true
+    }
+  }
   catch (e) { if (generation === loadGeneration) { if([401,403].includes(e.response?.status)){records.value=[];total.value=null;listLoaded.value=false}error.value = message(e) } }
   finally { if (generation === loadGeneration) loading.value = false }
 }
-function search() { load({ keyword:keyword.value.trim(), status:status.value || '', page:1 }) }
-function loadAppliedPage(nextPage) { load({ ...appliedQuery, page:nextPage }) }
+function search() { load({ keyword:keyword.value.trim(), status:status.value || '', page:1, size:pageSize.value }) }
+function loadAppliedPage(nextPage) { load({ ...appliedQuery, page:nextPage, size:pageSize.value }) }
+function changePageSize(nextSize) { pageSize.value = nextSize; load({ ...appliedQuery, page:1, size:nextSize }) }
 function retryList() { load({ ...requestedQuery }) }
 function resetSearch() { keyword.value = ''; status.value = approvalOnly.value ? 'SUBMITTED' : ''; search() }
 const candidateTasks = ref([]), candidateTasksLoading = ref(false)

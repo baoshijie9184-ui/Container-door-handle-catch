@@ -32,7 +32,7 @@
                 AND start_time &lt;= #{startTimeEnd}
             </if>
         </where>
-        ORDER BY start_time DESC
+        ORDER BY start_time DESC, id DESC
         LIMIT #{offset}, #{limit}
     </select>
 

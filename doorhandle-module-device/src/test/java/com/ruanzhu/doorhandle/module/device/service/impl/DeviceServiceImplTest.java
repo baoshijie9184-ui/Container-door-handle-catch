@@ -320,4 +320,45 @@ class DeviceServiceImplTest {
         List<DeviceCaptureAlert> records = (List<DeviceCaptureAlert>) result.get("records");
         assertEquals("ALERT-001", records.get(0).getAlertId());
     }
+
+    @Test
+    void devicesByPageBatchLoadsEmployeesAndClampsInvalidBounds() {
+        Device first = new Device();
+        first.setId(1L);
+        first.setDeviceCode("CAM-001");
+        first.setEmployeeId(101L);
+        Device second = new Device();
+        second.setId(2L);
+        second.setDeviceCode("CAM-002");
+        second.setEmployeeId(101L);
+        Device unassigned = new Device();
+        unassigned.setId(3L);
+        unassigned.setDeviceCode("CAM-003");
+
+        com.ruanzhu.doorhandle.module.device.entity.Employee emp = new com.ruanzhu.doorhandle.module.device.entity.Employee();
+        emp.setId(101L);
+        emp.setEmployeeNumber("COL-001");
+        emp.setName("张采集");
+
+        org.mockito.Mockito.doAnswer(invocation -> {
+            com.baomidou.mybatisplus.extension.plugins.pagination.Page<Device> page = invocation.getArgument(0);
+            assertEquals(1L, page.getCurrent());
+            assertEquals(1000L, page.getSize());
+            page.setRecords(List.of(first, second, unassigned));
+            page.setTotal(3);
+            return page;
+        }).when(deviceMapper).selectPage(any(), any());
+        when(deviceMapper.findEmployeesByIds(List.of(101L))).thenReturn(List.of(emp));
+
+        Map<String, Object> result = deviceService.getDevicesByPage(null, null, null, null, null, 0, 5000);
+
+        assertEquals(3L, result.get("total"));
+        assertEquals(1, result.get("page"));
+        assertEquals(1000, result.get("size"));
+        assertEquals("COL-001", first.getEmployee().getEmployeeNumber());
+        assertEquals("COL-001", second.getEmployee().getEmployeeNumber());
+        assertEquals(null, unassigned.getEmployee());
+        verify(deviceMapper, times(1)).findEmployeesByIds(List.of(101L));
+        verify(deviceMapper, never()).getDeviceWithEmployee(any());
+    }
 }

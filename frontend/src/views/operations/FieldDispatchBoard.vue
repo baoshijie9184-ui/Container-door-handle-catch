@@ -249,11 +249,15 @@
         </el-table>
       </div>
 
-      <footer class="panel-footer">
-        <span>{{ loading ? '正在读取派发任务…' : `共 ${records.length} 条` }}</span>
-        <el-pagination v-if="records.length > pageSize" v-model:current-page="page"
-          :page-size="pageSize" :total="records.length" layout="prev, pager, next" />
-      </footer>
+      <AppPagination
+        :current-page="page"
+        :page-size="pageSize"
+        :total="loading && !records.length ? null : records.length"
+        :loading="loading"
+        :error="listError"
+        @current-change="next => { page = next }"
+        @size-change="next => { pageSize = next; page = 1 }"
+      />
     </section>
 
     <el-dialog
@@ -437,6 +441,8 @@ import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import CollectionCitySelect from '@/components/CollectionCitySelect.vue'
+import AppPagination from '@/components/AppPagination.vue'
+import { clampPage } from '@/utils/pagination'
 import { captureAccountRequest } from '@/api/request'
 import { useUserStore } from '@/stores/user'
 import { beijingDateTime } from '@/utils/beijingTime'
@@ -492,9 +498,16 @@ const keyword = ref('')
 const loading = ref(false)
 const listError = ref('')
 const records = ref([])
-const pageSize = 20
+const pageSize = ref(20)
 const page = ref(1)
-const visibleRecords = computed(() => records.value.slice((page.value - 1) * pageSize, page.value * pageSize))
+const visibleRecords = computed(() => {
+  const safePage = clampPage(page.value, records.value.length, pageSize.value)
+  return records.value.slice((safePage - 1) * pageSize.value, safePage * pageSize.value)
+})
+watch([() => records.value.length, pageSize], ([len, size]) => {
+  const clamped = clampPage(page.value, len, size)
+  if (clamped !== page.value) page.value = clamped
+})
 const summary = reactive({
   total: 0,
   uploaded: 0,

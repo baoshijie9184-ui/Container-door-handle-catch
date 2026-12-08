@@ -152,7 +152,7 @@
           <div v-if="historyError && historyRecords.length" class="history-retry"><el-button size="small" :loading="historyLoading" @click="retryHistoryRead"><AppIcon name="Refresh" :size="14" />重读上次查询</el-button></div>
           <CollectionEmptyState v-if="!historyRecords.length" :loading="historyLoading" :error="historyError" :filtered="historyLoaded ? Object.keys(historyAppliedFilters).length>0 : hasHistoryFilters" empty-title="暂无检测记录" empty-description="可从图片上传创建任务，或核对关键词与当前账号范围后重新查询。" @retry="retryHistoryRead" @reset="onHistoryReset" />
           <div v-else class="history-records-grid"><DetectionHistoryCard :compact="userStore.role !== 'SUPERVISOR'" v-for="task in historyRecords" :key="task.taskId" :task="task" :latest-change="taskChanges[task.taskId]" :show-history="userStore.capabilities?.changeHistory" :cached="Array.isArray(taskStore.taskList) && taskStore.taskList.some(cached=>cached.taskId===task.taskId)" :cache-busy="historyCacheBusy" :refreshing="historyLoading" @trace="openTraceDialog" @browse-images="openImageBrowser" @refresh="refreshHistory" @remove-cache="clearHistoryTaskCache" /></div>
-          <div v-if="historyTotal!==null" class="history-pagination"><el-pagination :current-page="historyPage" :page-size="historyPageSize" :total="historyTotal" :page-sizes="[10,20,50]" :disabled="historyLoading || !!historyError" layout="total, sizes, prev, pager, next, jumper" @current-change="onHistoryPageChange" @size-change="onHistorySizeChange" /></div>
+          <AppPagination v-if="historyTotal!==null" class="history-pagination" :current-page="historyPage" :page-size="historyPageSize" :page-sizes="[10, 20, 50, 100]" :total="historyTotal" :loading="historyLoading" :disabled="!!historyError" flush @current-change="onHistoryPageChange" @size-change="onHistorySizeChange" />
         </el-card>
       </el-tab-pane>
     </el-tabs>
@@ -412,6 +412,7 @@ import { useDetectionHistory } from '../composables/useDetectionHistory'
 import { useQualityReportDownloads } from '../composables/useQualityReportDownloads'
 import CollectionCitySelect from '../components/CollectionCitySelect.vue'
 import CollectionEmptyState from '../components/CollectionEmptyState.vue'
+import AppPagination from '../components/AppPagination.vue'
 import TaskTracePanel from '../components/TaskTracePanel.vue'
 import SingleModelComparison from '../components/SingleModelComparison.vue'
 import SingleDetectionEvidence from '../components/SingleDetectionEvidence.vue'

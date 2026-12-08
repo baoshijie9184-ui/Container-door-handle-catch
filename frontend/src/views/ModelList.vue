@@ -135,17 +135,17 @@
         </el-table-column>
       </el-table>
 
-      <div v-if="total!==null" class="page-footer">
-        <el-pagination
-          :current-page="pagination.current"
-          :page-size="pagination.size" :disabled="loading || !!listError"
-          :page-sizes="[10, 20, 30, 50]"
-          layout="total, sizes, prev, pager, next, jumper"
-          :total="total"
-          @size-change="handleSizeChange"
-          @current-change="handleCurrentChange"
-        />
-      </div>
+      <AppPagination
+        v-if="total!==null"
+        :current-page="pagination.current"
+        :page-size="pagination.size"
+        :page-sizes="[10, 20, 30, 50, 100]"
+        :total="total"
+        :loading="loading"
+        :disabled="!!listError"
+        @size-change="handleSizeChange"
+        @current-change="handleCurrentChange"
+      />
     </section>
 
     </template>
@@ -295,6 +295,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import ModelCallCatalog from '@/components/ModelCallCatalog.vue'
 import ModelFileJournal from '@/components/ModelFileJournal.vue'
 import CollectionEmptyState from '@/components/CollectionEmptyState.vue'
+import AppPagination from '@/components/AppPagination.vue'
 import DetectionModelDetails from '@/components/DetectionModelDetails.vue'
 import {useUserStore} from '@/stores/user'
 import {knownCount} from '@/utils/countPresentation'

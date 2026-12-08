@@ -40,7 +40,7 @@ class FolderTaskBoardTest {
         when(users.authenticated()).thenReturn(new BusinessUserDirectory.Identity(1L,"SUP-0001",true),
                 new BusinessUserDirectory.Identity(2L,"DET-0001",false),
                 new BusinessUserDirectory.Identity(1L,"SUP-0001",true));
-        when(db.queryForObject(anyString(),any(SqlParameterSource.class),eq(Long.class))).thenReturn(0L);
+        when(db.queryForObject(anyString(),any(SqlParameterSource.class),eq(Long.class))).thenReturn(1L);
         when(db.queryForList(anyString(),any(SqlParameterSource.class))).thenReturn(List.of());
         var board=new FolderTaskBoard(db,mock(OssPreviewStorage.class),mock(DetectionTaskServiceImpl.class),
                 access,users,mock(EmployeeAccountNumbers.class),mock(EmployeeNumberDirectory.class),
@@ -309,6 +309,33 @@ class FolderTaskBoardTest {
         assertTrue(listPhases.contains("DETECTING"));
         assertFalse(listPhases.contains("VERIFYING"));
         assertFalse(listPhases.contains("CHECKED"));
+    }
+
+    @Test void readPageShortCircuitsEmptyAndOutOfRangePagesWithoutDataQuery() {
+        var db = mock(NamedParameterJdbcTemplate.class);
+        var users = mock(BusinessUserDirectory.class);
+        var access = mock(DetectionTaskAccessPolicy.class);
+        var staff = mock(EmployeeAccountNumbers.class);
+        when(access.currentSqlScope("t.")).thenReturn(new DetectionTaskAccessPolicy.SqlScope("1=1", Map.of()));
+        when(access.qualityAssigneeSql("t.", ":actor", ":username")).thenReturn("t.assignee_user_id=:actor");
+        when(users.authenticated()).thenReturn(new BusinessUserDirectory.Identity(1L, "SUP-001", true));
+        when(db.queryForObject(anyString(), any(SqlParameterSource.class), eq(Long.class))).thenReturn(0L, 15L);
+
+        var board = new FolderTaskBoard(db, mock(OssPreviewStorage.class), mock(DetectionTaskServiceImpl.class),
+                access, users, staff, mock(EmployeeNumberDirectory.class), mock(AgentUserDirectory.class),
+                mock(OssStorageService.class), mock(DetectionUploadMetadataStore.class),
+                mock(DetectionWorkUnitAudit.class), mock(DetectionUploadApproval.class), new ObjectMapper());
+
+        var empty = board.list(null, null, null, false, false, null, null, null, 1, 20);
+        assertEquals(0L, empty.total());
+        assertTrue(empty.items().isEmpty());
+
+        var beyond = board.list(null, null, null, false, false, null, null, null, 3, 20);
+        assertEquals(15L, beyond.total());
+        assertTrue(beyond.items().isEmpty());
+
+        verify(db, never()).queryForList(anyString(), any(SqlParameterSource.class));
+        verifyNoInteractions(staff);
     }
 
     @Test void supervisorBoardIncludesUsableAwaitingUploadsInReadyAndMovesDispatchedReadyFoldersToDetecting() {

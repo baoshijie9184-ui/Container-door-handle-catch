@@ -49,7 +49,9 @@ public class EmployeeServiceImpl extends ServiceImpl<EmployeeMapper, Employee> i
     @Override
     public Page<Employee> findByPage(int page, int size, String name, String employeeNumber, String contact, 
                                     String department, String employeeType, String status) {
-        Page<Employee> pageInfo = new Page<>(page, size);
+        int safePage = page < 1 ? 1 : Math.min(page, 10000);
+        int safeSize = size < 1 ? 10 : Math.min(size, 1000);
+        Page<Employee> pageInfo = new Page<>(safePage, safeSize);
         LambdaQueryWrapper<Employee> queryWrapper = new LambdaQueryWrapper<>();
         
         // 添加查询条件
@@ -72,8 +74,8 @@ public class EmployeeServiceImpl extends ServiceImpl<EmployeeMapper, Employee> i
             queryWrapper.eq(Employee::getStatus, status);
         }
         
-        // 按更新时间降序排序
-        queryWrapper.orderByDesc(Employee::getUpdatedTime);
+        // 按更新时间降序 + 主键降序稳定分页，避免同秒记录翻页跳行或重复
+        queryWrapper.orderByDesc(Employee::getUpdatedTime).orderByDesc(Employee::getId);
         
         return page(pageInfo, queryWrapper);
     }

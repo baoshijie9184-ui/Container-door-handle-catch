@@ -155,13 +155,14 @@
               </div>
             </div>
           </div>
-          <!-- 分页 -->
           <div v-if="historyTotal > 0" class="history-pagination">
             <el-pagination
-              v-model:current-page="historyPage"
-              v-model:page-size="historyPageSize"
+              background
+              :current-page="historyPage"
+              :page-size="historyPageSize"
               :total="historyTotal"
-              :page-size-options="['10', '20', '50']"
+              :page-sizes="[10, 20, 50, 100]"
+              :disabled="historyLoading"
               layout="total, sizes, prev, pager, next, jumper"
               @current-change="onHistoryPageChange"
               @size-change="onHistorySizeChange"

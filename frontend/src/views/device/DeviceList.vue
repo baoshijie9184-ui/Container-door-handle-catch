@@ -76,7 +76,7 @@
         <el-table-column v-if="userStore.capabilities?.changeHistory" label="最近修改" min-width="190"><template #default="{row}"><ResourceMutationSummary :latest="latestChanges[String(row.id)]" :revision="resourceVersion(row)" resource-type="DEVICE" :resource-id="row.id" domain="DEVICE" /></template></el-table-column>
         <el-table-column label="操作" fixed="right" width="316"><template #default="{row}"><div class="management-row-actions"><el-button size="small" @click="viewDevice(row.id)"><AppIcon name="Search" :size="14" />详情</el-button><el-button size="small" @click="viewDeviceUsageRecords(row)"><AppIcon name="Clock" :size="14" />使用记录</el-button><details v-if="isSupervisor" class="management-more"><summary>更多<AppIcon name="ArrowDown" :size="13" /></summary><div><el-button size="small" :disabled="writeBusy" @click="editDevice(row.id)"><AppIcon name="Edit" :size="14" />编辑设备</el-button><el-popconfirm :title="`确认删除设备 ${row.deviceCode || row.id}？`" @confirm="deleteDevice(row.id)" @cancel="deleteSnapshots.delete(String(row.id))"><template #reference><el-button size="small" type="danger" plain :disabled="writeBusy || unconfirmedDeletes.has(String(row.id))" @click="deleteSnapshots.set(String(row.id), Object.freeze({...row}))"><AppIcon name="Delete" :size="14" />删除设备</el-button></template></el-popconfirm></div></details><StatusBadge v-if="unconfirmedDeletes.has(String(row.id))" domain="apiReceipt" code="UNKNOWN" label="删除待核对" /></div></template></el-table-column>
       </el-table>
-      <div v-if="total!==null" class="page-footer"><el-pagination :current-page="pagination.current" :page-size="pagination.size" :page-sizes="[10,20,30,50]" :pager-count="7" layout="total, sizes, prev, pager, next, jumper" :total="total" :disabled="loading || !!listError" @size-change="handleSizeChange" @current-change="handleCurrentChange" /></div>
+      <AppPagination v-if="total!==null" :current-page="pagination.current" :page-size="pagination.size" :page-sizes="[10, 20, 30, 50, 100]" :total="total" :loading="loading" :disabled="!!listError" @size-change="handleSizeChange" @current-change="handleCurrentChange" />
     </section>
   </div>
 </template>
@@ -91,6 +91,7 @@ const request=captureAccountRequest()
 import { resourceVersion, mutationHeaders } from '../../utils/mutationVersion'
 import { useUserStore } from '../../stores/user'
 import CollectionEmptyState from '../../components/CollectionEmptyState.vue'
+import AppPagination from '../../components/AppPagination.vue'
 import { knownCount } from '../../utils/countPresentation'
 import { useManagedList } from '../../composables/useManagedList'
 import { useLatestChanges } from '../../composables/useLatestChanges'

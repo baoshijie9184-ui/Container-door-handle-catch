@@ -84,10 +84,8 @@
           </template>
         </el-table-column>
       </el-table>
-      <div v-if="total !== null && (total > pagination.size || pagination.current > 1)" class="page-footer">
-        <el-pagination :current-page="pagination.current" :page-size="pagination.size" :total="total"
-          :disabled="loading || !!error" layout="prev, pager, next" @current-change="changePage" />
-      </div>
+      <AppPagination v-if="total !== null" :current-page="pagination.current" :page-size="pagination.size" :total="total"
+        :loading="loading" :disabled="!!error" @current-change="changePage" @size-change="changeSize" />
     </div>
   </section>
 </template>
@@ -98,6 +96,7 @@ import { watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppIcon from '../../components/AppIcon.vue'
 import CollectionEmptyState from '../../components/CollectionEmptyState.vue'
+import AppPagination from '../../components/AppPagination.vue'
 import PageHero from '../../components/PageHero.vue'
 import StatusBadge from '../../components/StatusBadge.vue'
 import TableReadHint from '../../components/TableReadHint.vue'
@@ -109,7 +108,7 @@ import { knownCount } from '../../utils/countPresentation'
 const route = useRoute(), router = useRouter(), user = useUserStore()
 const ids = /^[A-Za-z0-9_-]{1,64}$/
 const { records, total, loading, error, filterError, filters, pagination, hasFilters, filtersDirty, appliedFilters,
-  search, refresh, retry, changePage } = useManagedList('/api/detection/supervisor/work-units/history', ['keyword', 'taskId'], {
+  search, refresh, retry, changePage, changeSize } = useManagedList('/api/detection/supervisor/work-units/history', ['keyword', 'taskId'], {
   canRead: () => user.isAuthenticated && user.role === 'SUPERVISOR',
   validateFilters: values => values.keyword?.length > 64 ? '请输入不超过 64 个字符的工号或申请号。'
     : values.taskId && !ids.test(values.taskId) ? '请输入完整任务编号，可使用字母、数字、下划线与连字符。' : ''

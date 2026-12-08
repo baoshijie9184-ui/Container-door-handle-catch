@@ -95,8 +95,10 @@ public class QualityReportService {
             }
             where+=" AND ("+match+")";
         }
-        var rows=reports.list(where,params,page,size);
-        return Map.of("records",rows.stream().map(this::view).toList(),"total",reports.count(where,params),"page",page,"size",size);
+        long total=reports.count(where,params);
+        long offset=(long)(page-1)*size;
+        var rows=(total<=0||offset>=total)?List.<QualityReportRepository.Row>of():reports.list(where,params,page,size);
+        return Map.of("records",rows.stream().map(this::view).toList(),"total",total,"page",page,"size",size);
     }
     public View get(Identity actor,String id) { actor=current(actor);return view(authorized(actor,id,false)); }
     public List<EventDelivery> events(Identity actor,String id) {

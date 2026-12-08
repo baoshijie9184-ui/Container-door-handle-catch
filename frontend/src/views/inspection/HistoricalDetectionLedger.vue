@@ -79,10 +79,8 @@
           <template #default="{row}">{{ timestamp(row.assignedAt) }}</template>
         </el-table-column>
       </el-table>
-      <div v-if="total !== null && (total > pagination.size || pagination.current > 1)" class="page-footer">
-        <el-pagination :current-page="pagination.current" :page-size="pagination.size" :total="total"
-          :disabled="loading || !!error" layout="prev, pager, next" @current-change="changePage" />
-      </div>
+      <AppPagination v-if="total !== null" :current-page="pagination.current" :page-size="pagination.size" :total="total"
+        :loading="loading" :disabled="!!error" @current-change="changePage" @size-change="changeSize" />
     </div>
   </section>
 </template>
@@ -92,6 +90,7 @@ import { computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppIcon from '../../components/AppIcon.vue'
 import CollectionEmptyState from '../../components/CollectionEmptyState.vue'
+import AppPagination from '../../components/AppPagination.vue'
 import PageHero from '../../components/PageHero.vue'
 import TableReadHint from '../../components/TableReadHint.vue'
 import { useManagedList } from '../../composables/useManagedList'
@@ -103,7 +102,7 @@ const route = useRoute(), router = useRouter(), user = useUserStore()
 const isSupervisor = computed(() => user.role === 'SUPERVISOR')
 const scope = computed(() => isSupervisor.value && route.query.scope === 'all' ? 'all' : 'mine')
 const account = () => JSON.stringify([user.accountEpoch, user.accountContext, user.role, user.isAuthenticated])
-const { records, total, loading, error, filters, pagination, search, refresh, retry, changePage } =
+const { records, total, loading, error, filters, pagination, search, refresh, retry, changePage, changeSize } =
   useManagedList('/api/detection/historical-ledger', ['scope'], { scope: account, canRead: () => user.isAuthenticated })
 pagination.size = 20
 

@@ -84,10 +84,14 @@ public class HistoricalDetectionLedgerService {
             }
             default -> throw new BusinessException(400, "未知历史台账查询范围");
         };
+        long offset = (long) (page - 1) * size;
         var parameters = new MapSqlParameterSource("namespace", NAMESPACE)
                 .addValue("userId", actor.userId()).addValue("userRef", Long.toString(actor.userId()))
-                .addValue("offset", (long) (page - 1) * size).addValue("size", size);
+                .addValue("offset", offset).addValue("size", size);
         long total = jdbc.queryForObject("SELECT COUNT(*) " + LEDGER_FROM + filter, parameters, Long.class);
+        if (total <= 0 || offset >= total) {
+            return new Page(java.util.List.of(), total, page, size);
+        }
         var records = jdbc.query("""
                 SELECT h.id, h.model_id, m.model_name, h.detected_images_count, h.start_time, h.finished_at,
                        supervisor.username AS supervisor_username, supervisor_profile.name AS supervisor_name,

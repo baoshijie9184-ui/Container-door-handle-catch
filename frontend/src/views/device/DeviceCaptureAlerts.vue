@@ -47,22 +47,26 @@
         <template #default="{ row }">{{ row.createdAt ? beijingDateTime(row.createdAt) || '—' : '—' }}</template>
       </el-table-column>
     </el-table>
-    <div v-if="total > pagination.size" class="page-footer">
-      <el-pagination
-        :current-page="pagination.current"
-        :page-size="pagination.size"
-        :total="total"
-        :disabled="loading || !!error"
-        layout="prev, pager, next"
-        @current-change="changePage"
-      />
-    </div>
+    <AppPagination
+      v-if="total !== null"
+      :current-page="pagination.current"
+      :page-size="pagination.size"
+      :page-sizes="[10, 20, 50]"
+      :total="total"
+      :loading="loading"
+      :disabled="!!error"
+      compact
+      :scroll-to-top="false"
+      @current-change="changePage"
+      @size-change="changeSize"
+    />
   </el-drawer>
 </template>
 
 <script setup>
 import { ref, watch } from 'vue'
 import CollectionEmptyState from '../../components/CollectionEmptyState.vue'
+import AppPagination from '../../components/AppPagination.vue'
 import { useManagedList } from '../../composables/useManagedList'
 import { useUserStore } from '../../stores/user'
 import { alertStatus, alertType } from '../../utils/agentCards'
@@ -76,7 +80,7 @@ const accountScope = () => JSON.stringify([user.accountEpoch, user.accountContex
 
 watch(accountScope, () => { visible.value = false }, { flush: 'sync' })
 
-const { records, total, loading, error, filters, pagination, hasFilters, search, reset, refresh, retry, changePage } =
+const { records, total, loading, error, filters, pagination, hasFilters, search, reset, refresh, retry, changePage, changeSize } =
   useManagedList('/api/devices/capture-alerts', ['status'], {
     scope: accountScope,
     canRead: () => visible.value && canViewAlerts()

@@ -93,28 +93,34 @@ public class DeviceUsageRecordServiceImpl extends ServiceImpl<DeviceUsageRecordM
             params.put("startTimeEnd", startTimeEndDate);
         }
 
-        // 执行查询
-        int offset = (page - 1) * size;
-        params.put("offset", offset);
-        params.put("limit", size);
-        
-        // 使用手动SQL查询替代MybatisPlus的Page查询
-        List<DeviceUsageRecord> records = deviceUsageRecordMapper.selectRecordsByConditions(params);
-        if (collectionUsageLinkService != null) {
-            collectionUsageLinkService.enrichUsageRecords(records);
-        }
+        int safePage = (page == null || page < 1) ? 1 : Math.min(page, 10000);
+        int safeSize = (size == null || size < 1) ? 10 : Math.min(size, 200);
+
+        // 先统计总数，空结果或越界页直接短路返回，避免无效数据查询与关联补全
         int total = deviceUsageRecordMapper.countRecordsByConditions(params);
-        
+        long offset = (long) (safePage - 1) * safeSize;
+        List<DeviceUsageRecord> records;
+        if (total <= 0 || offset >= total) {
+            records = List.of();
+        } else {
+            params.put("offset", offset);
+            params.put("limit", safeSize);
+            records = deviceUsageRecordMapper.selectRecordsByConditions(params);
+            if (collectionUsageLinkService != null && !records.isEmpty()) {
+                collectionUsageLinkService.enrichUsageRecords(records);
+            }
+        }
+
         log.info("查询到{}条设备使用记录", records.size());
-        
+
         // 构建返回结果
         Map<String, Object> result = new HashMap<>();
         result.put("records", records);
         result.put("total", total);
-        result.put("size", size);
-        result.put("current", page);
-        result.put("pages", (total + size - 1) / size);
-        
+        result.put("size", safeSize);
+        result.put("current", safePage);
+        result.put("pages", total <= 0 ? 0 : (total + safeSize - 1) / safeSize);
+
         return result;
     }
 

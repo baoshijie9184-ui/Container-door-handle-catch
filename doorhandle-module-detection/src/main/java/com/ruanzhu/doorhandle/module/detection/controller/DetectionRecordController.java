@@ -44,16 +44,22 @@ public class DetectionRecordController {
         var scope = accessPolicy.currentSqlScope("");
         if (page < 1 || page > 10000 || size < 1 || size > 200) return Result.error(400, "分页参数无效");
         try {
-            int offset = (page - 1) * size;
+            long offset = (long) (page - 1) * size;
 
             String countSql = "SELECT COUNT(*) FROM detection_task WHERE " + scope.predicate();
-            Integer total = scopedJdbc.queryForObject(countSql, scope.parameters(), Integer.class);
+            Long totalCount = scopedJdbc.queryForObject(countSql, scope.parameters(), Long.class);
+            long total = totalCount == null ? 0L : totalCount;
 
-            String sql = "SELECT * FROM detection_task WHERE " + scope.predicate() + " ORDER BY created_at DESC LIMIT :size OFFSET :offset";
-            Map<String, Object> parameters = new HashMap<>(scope.parameters());
-            parameters.put("size", size);
-            parameters.put("offset", offset);
-            List<Map<String, Object>> records = scopedJdbc.queryForList(sql, parameters);
+            List<Map<String, Object>> records;
+            if (total <= 0 || offset >= total) {
+                records = List.of();
+            } else {
+                String sql = "SELECT * FROM detection_task WHERE " + scope.predicate() + " ORDER BY created_at DESC, id DESC LIMIT :size OFFSET :offset";
+                Map<String, Object> parameters = new HashMap<>(scope.parameters());
+                parameters.put("size", size);
+                parameters.put("offset", offset);
+                records = scopedJdbc.queryForList(sql, parameters);
+            }
 
             log.info("查询到检测记录数: {}", records.size());
 
