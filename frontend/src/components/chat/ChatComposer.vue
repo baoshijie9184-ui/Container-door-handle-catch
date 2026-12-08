@@ -12,6 +12,10 @@
     <p v-if="commandError && draft.startsWith('/')" class="command-error" role="status">{{ commandError }}</p>
     <slot name="queue" />
     <div class="composer-input-wrap gpt-composer-input">
+      <div v-if="canGuide(run) && draft.trim()" class="composer-guidance composer-guidance-floating">
+        <button type="button" :disabled="loading || blocksSend() || !draft.trim()"
+          title="把补充要求发给当前 Agent" @click="handleSend(run.runId)">引导当前任务</button>
+      </div>
       <div v-if="resources.files?.length" class="composer-attachments" role="list" aria-label="已上传附件">
         <div v-for="file in resources.files" :key="file.id" class="composer-attachment" role="listitem">
           <span class="composer-file-icon" aria-hidden="true"><AppIcon name="Document" :size="15" /></span>
@@ -33,64 +37,64 @@
         @blur="menuDismissed=true"
         @keydown="handleKey"
       />
-      <div v-if="canGuide(run)" class="composer-guidance">
-        <button type="button" :disabled="loading || blocksSend() || !draft.trim()"
-          title="把补充要求发给当前 Agent" @click="handleSend(run.runId)">引导当前任务</button>
-      </div>
-      <div class="composer-toolbar">
-        <div class="composer-tools">
-          <input ref="fileInputRef" type="file" multiple class="composer-a11y-only" tabindex="-1" aria-hidden="true" @change="handleFileUpload" />
-          <button type="button" class="composer-add" :disabled="!sessionId || !resources.filesEnabled || resources.busy || runLocked" :title="resources.filesEnabled ? '上传文件（最多 8 个，单个 ≤ 25 MB）' : '当前会话暂未开启文件上传'" aria-label="上传文件" @click="fileInputRef?.click()"><AppIcon name="Upload" :size="17" /></button>
-          <button
-            class="composer-voice"
-            :class="{ recording, transcribing: voiceOpening || voiceStopping || voiceTranscribing }"
-            :disabled="!active || voiceOpening || voiceStopping || voiceTranscribing || !!pendingVoice || (!recording && loading)"
+      <div class="composer-footer-row">
+        <div class="composer-toolbar">
+          <div class="composer-tools">
+            <input ref="fileInputRef" type="file" multiple class="composer-a11y-only" tabindex="-1" aria-hidden="true" @change="handleFileUpload" />
+            <button type="button" class="composer-add" :disabled="!sessionId || !resources.filesEnabled || resources.busy || runLocked" :title="resources.filesEnabled ? '上传文件（最多 8 个，单个 ≤ 25 MB）' : '当前会话暂未开启文件上传'" aria-label="上传文件" @click="fileInputRef?.click()"><AppIcon name="Upload" :size="17" /></button>
+            <button
+              class="composer-voice"
+              :class="{ recording, transcribing: voiceOpening || voiceStopping || voiceTranscribing }"
+              :disabled="!active || voiceOpening || voiceStopping || voiceTranscribing || !!pendingVoice || (!recording && loading)"
+              type="button"
+              :aria-label="voiceButtonLabel"
+              :aria-pressed="recording"
+              :title="voiceButtonLabel"
+              @click="toggleVoiceRecording"
+            >
+              <svg v-if="!voiceOpening && !voiceStopping && !voiceTranscribing" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3Z"/>
+                <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+                <path d="M12 19v3"/>
+              </svg>
+              <span v-else class="voice-spinner" aria-hidden="true"></span>
+            </button>
+          </div>
+          <div class="composer-preferences" :data-locked="runLocked ? 'true' : undefined" role="group" aria-label="模型与审批">
+            <select class="composer-model" aria-label="使用模型" :title="runLocked ? '智能体正在调用中，当前不可修改模型' : composerModelTitle(resources,modelLocked,loading)" :value="resources.modelId" :disabled="!resources.ready||resources.busy||runLocked" @change="selectModel"><option value="">{{ composerDefaultModel(resources) }}</option><option v-if="selectedModelMissing(resources)" :value="resources.modelId" disabled>{{ resources.modelId }}（已不可用）</option><option v-for="model in resources.models" :key="model.id" :value="model.id">{{ modelLabel(model) }}</option></select>
+            <div v-if="showApprovalMode" class="composer-approval-mode">
+              <AppIcon name="Lock" :size="15" />
+              <select aria-label="审批模式" :aria-describedby="approvalModeHintId" :title="runLocked ? '智能体正在调用中，当前不可修改审批权限' : approvalModeHint"
+                :value="approvalMode.ready ? approvalMode.mode : ''"
+                :disabled="!approvalMode.ready || approvalMode.loading || resources.busy || runLocked"
+                @change="selectApprovalMode">
+                <option v-if="!approvalMode.ready" value="">{{ approvalMode.loading ? '读取审批模式…' : '审批模式未核对' }}</option>
+                <option v-for="option in APPROVAL_MODES" :key="option.value" :value="option.value">{{ option.label }}</option>
+              </select>
+            </div>
+            <span v-if="sessionId" class="composer-context-meter" :class="'is-' + contextUsage.tone" :title="contextUsage.tooltip" :aria-label="contextUsage.tooltip">
+              <span class="composer-context-text">{{ contextUsage.shortLabel }}</span>
+              <span class="composer-context-pct">{{ contextUsage.percentLabel }}</span>
+            </span>
+          </div>
+          <span v-if="resources.busy" class="composer-upload-status" role="status">处理中</span>
+        </div>
+        <div class="composer-action-slot">
+          <button v-if="run?.local&&run.runId&&!draft.trim()" type="button" class="composer-stop" aria-label="停止任务" title="停止当前任务" @click="emit('stop')"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></svg></button>
+          <button v-else
             type="button"
-            :aria-label="voiceButtonLabel"
-            :aria-pressed="recording"
-            :title="voiceButtonLabel"
-            @click="toggleVoiceRecording"
+            class="composer-send"
+            :class="{ active: draft.trim() && !loading }"
+            :disabled="loading || blocksSend() || !draft.trim()"
+            @click="handleSend()"
+            title="发送" aria-label="发送消息"
           >
-            <svg v-if="!voiceOpening && !voiceStopping && !voiceTranscribing" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3Z"/>
-              <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
-              <path d="M12 19v3"/>
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 19V5M5 12l7-7 7 7"/>
             </svg>
-            <span v-else class="voice-spinner" aria-hidden="true"></span>
           </button>
         </div>
-        <div class="composer-preferences" :data-locked="runLocked ? 'true' : undefined" role="group" aria-label="模型与审批">
-          <select class="composer-model" aria-label="使用模型" :title="runLocked ? '智能体正在调用中，当前不可修改模型' : composerModelTitle(resources,modelLocked,loading)" :value="resources.modelId" :disabled="!resources.ready||resources.busy||runLocked" @change="selectModel"><option value="">{{ composerDefaultModel(resources) }}</option><option v-if="selectedModelMissing(resources)" :value="resources.modelId" disabled>{{ resources.modelId }}（已不可用）</option><option v-for="model in resources.models" :key="model.id" :value="model.id">{{ modelLabel(model) }}</option></select>
-          <div v-if="showApprovalMode" class="composer-approval-mode">
-            <AppIcon name="Lock" :size="15" />
-            <select aria-label="审批模式" :aria-describedby="approvalModeHintId" :title="runLocked ? '智能体正在调用中，当前不可修改审批权限' : approvalModeHint"
-              :value="approvalMode.ready ? approvalMode.mode : ''"
-              :disabled="!approvalMode.ready || approvalMode.loading || resources.busy || runLocked"
-              @change="selectApprovalMode">
-              <option v-if="!approvalMode.ready" value="">{{ approvalMode.loading ? '读取审批模式…' : '审批模式未核对' }}</option>
-              <option v-for="option in APPROVAL_MODES" :key="option.value" :value="option.value">{{ option.label }}</option>
-            </select>
-          </div>
-          <span v-if="sessionId" class="composer-context-meter" :class="'is-' + contextUsage.tone" :title="contextUsage.tooltip" :aria-label="contextUsage.tooltip">
-            <span class="composer-context-text">{{ contextUsage.shortLabel }}</span>
-            <span class="composer-context-pct">{{ contextUsage.percentLabel }}</span>
-          </span>
-        </div>
-        <span v-if="resources.busy" class="composer-upload-status" role="status">处理中</span>
       </div>
-      <button v-if="run?.local&&run.runId&&!draft.trim()" type="button" class="composer-stop" aria-label="停止任务" title="停止当前任务" @click="emit('stop')"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></svg></button>
-      <button v-else
-        type="button"
-        class="composer-send"
-        :class="{ active: draft.trim() && !loading }"
-        :disabled="loading || blocksSend() || !draft.trim()"
-        @click="handleSend()"
-        title="发送" aria-label="发送消息"
-      >
-        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M12 19V5M5 12l7-7 7 7"/>
-        </svg>
-      </button>
     </div>
     <Transition name="slash-menu"><section v-if="pendingVoice" class="composer-voice-review" aria-label="待插入的语音识别结果"><h4><AppIcon name="ChatDotRound" :size="16" />识别结果待插入</h4><p>原输入已保留，追加后仍需手动发送。未插入结果会在关闭面板或切换会话时清除。</p><details class="composer-voice-text"><summary>查看识别全文<AppIcon class="composer-voice-chevron" name="ArrowDown" :size="13" /></summary><div class="composer-voice-result" tabindex="0" role="region" aria-label="已识别的语音全文，可使用方向键滚动">{{ pendingVoice.text }}</div></details><div class="composer-voice-actions"><button type="button" :disabled="loading || resources.busy" @click="insertPendingVoice"><AppIcon name="Plus" :size="14" />追加到输入</button><button type="button" @click="pendingVoice=null;voiceHint='已放弃此段识别结果，原输入保留'"><AppIcon name="Close" :size="14" />放弃此段</button></div></section></Transition>
     <p v-if="resources.error" class="command-error" role="alert">{{ resources.error }}</p>
@@ -222,6 +226,10 @@ const autoResize = () => {
   nextTick(() => {
     const el = textareaRef.value
     if (!el) return
+    if (!draft.value) {
+      el.style.height = ''
+      return
+    }
     el.style.height = 'auto'
     el.style.height = Math.min(el.scrollHeight, 140) + 'px'
   })
@@ -241,7 +249,7 @@ const handleSend = (guideRunId) => {
   draft.value = ''
   nextTick(() => {
     const el = textareaRef.value
-    if (el) el.style.height = 'auto'
+    if (el) el.style.height = ''
   })
 }
 
@@ -438,8 +446,8 @@ onBeforeUnmount(()=>{
 
 .composer-input-wrap {
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
+  flex-direction: column;
+  align-items: stretch;
   gap: 8px;
   padding: 8px 10px 8px 16px;
   border: 1px solid #dfe5ee;
@@ -447,6 +455,7 @@ onBeforeUnmount(()=>{
   background: #ffffff;
   box-shadow: 0 4px 18px rgba(25, 49, 85, .045);
   min-height: 70px;
+  box-sizing: border-box;
   transition: border-color 0.2s, box-shadow 0.2s;
 }
 
@@ -457,7 +466,10 @@ onBeforeUnmount(()=>{
 }
 
 .composer-textarea {
-  flex: 1 0 100%;width:100%;min-width:0;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   border: none;
   outline: none;
   resize: none;
@@ -469,7 +481,23 @@ onBeforeUnmount(()=>{
   color: #1e293b;
   padding: 4px 0;
 }
-.composer-toolbar{display:flex;align-items:center;gap:8px;flex:1;min-width:0}.composer-toolbar select{max-width:210px;min-width:0;border:0;background:transparent;color:#475569;padding:7px;border-radius:8px;font:inherit;font-size:12px}.composer-add{display:grid;place-items:center;width:34px;height:34px;border:0;border-radius:9px;background:transparent;color:#475569;font-size:21px;cursor:pointer;transition:background .15s,transform .15s}.composer-add:hover:not(:disabled){background:#eff6ff;transform:scale(1.04)}.composer-add:disabled{opacity:.4;cursor:default}.composer-attachments{width:100%;display:flex;gap:6px;flex-wrap:wrap}.composer-attachment{display:flex;align-items:center;gap:5px;border:1px solid #dbe5f1;border-radius:10px;padding:5px 7px;max-width:220px;font-size:12px}.composer-attachment>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.composer-attachment button{border:0;background:none;cursor:pointer;color:#64748b}.composer-upload-status{font-size:11px;color:#64748b}@media(max-width:480px){.composer-toolbar select{max-width:170px}}@media(prefers-reduced-motion:reduce){.composer-add{transition:none;transform:none!important}}
+.composer-footer-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  min-height: 38px;
+}
+.composer-action-slot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 34px;
+  width: 34px;
+  height: 34px;
+}
+.composer-toolbar{display:flex;align-items:center;gap:8px;flex:1;min-width:0}.composer-toolbar select{max-width:210px;min-width:0;border:0;background:transparent;color:#475569;padding:7px;border-radius:8px;font:inherit;font-size:12px}.composer-add{display:grid;place-items:center;width:34px;height:34px;border:0;border-radius:9px;background:transparent;color:#475569;font-size:21px;cursor:pointer;transition:background .15s,transform .15s}.composer-add:hover:not(:disabled){background:#eff6ff;transform:scale(1.04)}.composer-add:disabled{opacity:.4;cursor:default}.composer-attachments{width:100%;display:flex;gap:6px;flex-wrap:wrap}.composer-attachment{display:flex;align-items:center;gap:5px;border:1px solid #dbe5f1;border-radius:10px;padding:5px 7px;max-width:220px;font-size:12px}.composer-attachment>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.composer-attachment button{border:0;background:none;cursor:pointer;color:#64748b}.composer-upload-status{font-size:11px;color:#64748b;white-space:nowrap;flex:0 0 auto}@media(max-width:480px){.composer-toolbar select{max-width:170px}}@media(prefers-reduced-motion:reduce){.composer-add{transition:none;transform:none!important}}
 
 .composer-textarea::placeholder {
   color: #94a3b8;
@@ -565,6 +593,6 @@ onBeforeUnmount(()=>{
 @media (max-width: 540px) { .composer { padding: 10px 12px 12px; } .quick-chips { gap: 5px; } .composer-input-wrap { padding-left: 12px; gap: 4px; } }
 </style>
 <style scoped>
-.composer{padding-top:8px}.composer :deep(.conversation-controls){margin:0 2px -7px;padding:6px 10px 12px;background:#f2f3f5;border-radius:18px 18px 6px 6px}.composer :deep(.conversation-queue){background:transparent;margin:0;max-height:150px}.gpt-composer-input{position:relative;z-index:1;border-radius:26px;padding:14px 14px 10px;gap:5px;background:#fff;border-color:#d9dde3;box-shadow:0 2px 10px #18223706;min-height:124px}.gpt-composer-input .composer-textarea{min-height:58px;padding:2px 2px 10px;font-size:14px}.composer-toolbar{gap:9px}.composer-toolbar select{margin-left:auto;font-size:12px;max-width:200px;text-overflow:ellipsis}.composer-permission,.composer-context{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;font-size:12px;color:#64748b}.composer-context{border-left:1px solid #e2e5e9;padding-left:10px}.composer-context .el-icon{font-size:15px}.composer-voice{background:transparent;color:#697586}.composer-stop{display:grid;place-items:center;width:36px;height:36px;flex-shrink:0;border:0;border-radius:50%;background:#e4e7eb;color:#313842;cursor:pointer;transition:transform .15s}.composer-stop:hover{transform:scale(1.04)}.gpt-composer-input .composer-send.active{background:#202a37;color:#fff}.composer-permission .el-icon{font-size:15px}.composer-add{color:#424b58}.gpt-composer-input .composer-send,.gpt-composer-input .composer-voice{width:34px;height:34px}@media(max-width:600px){.composer-permission>span,.composer-context{display:none}.composer-toolbar select{max-width:160px;flex:1}.composer-toolbar{gap:3px}.gpt-composer-input{padding:12px 10px 9px}}@media(prefers-reduced-motion:reduce){.composer-stop{transition:none;transform:none!important}}
+.composer{padding-top:8px}.composer :deep(.conversation-controls){margin:0 2px -7px;padding:6px 10px 12px;background:#f2f3f5;border-radius:18px 18px 6px 6px}.composer :deep(.conversation-queue){background:transparent;margin:0;max-height:150px}.gpt-composer-input{position:relative;z-index:1;border-radius:26px;padding:14px 14px 10px;gap:5px;background:#fff;border-color:#d9dde3;box-shadow:0 2px 10px #18223706;min-height:124px}.gpt-composer-input .composer-textarea{min-height:58px;padding:2px 2px 10px;font-size:14px}.composer-toolbar{gap:9px}.composer-toolbar select{margin-left:auto;font-size:12px;max-width:200px;text-overflow:ellipsis}.composer-permission,.composer-context{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;font-size:12px;color:#64748b}.composer-context{border-left:1px solid #e2e5e9;padding-left:10px}.composer-context .el-icon{font-size:15px}.composer-voice{background:transparent;color:#697586}.composer-stop{display:grid;place-items:center;width:34px;height:34px;flex-shrink:0;border:0;border-radius:50%;background:#e4e7eb;color:#313842;cursor:pointer;transition:transform .15s}.composer-stop:hover{transform:scale(1.04)}.gpt-composer-input .composer-send.active{background:#202a37;color:#fff}.composer-permission .el-icon{font-size:15px}.composer-add{color:#424b58}.gpt-composer-input .composer-send,.gpt-composer-input .composer-voice,.gpt-composer-input .composer-stop{width:34px;height:34px}@media(max-width:600px){.composer-permission>span,.composer-context{display:none}.composer-toolbar select{max-width:160px;flex:1}.composer-toolbar{gap:3px}.gpt-composer-input{padding:12px 10px 9px}}@media(prefers-reduced-motion:reduce){.composer-stop{transition:none;transform:none!important}}
 
 </style>

@@ -86,8 +86,10 @@ export const ConversationControls=forwardRef(function Controls({sessionId,base,o
   {(error||state.error)&&<p className="control-error" role="alert">{error||state.error}</p>}
   {state.queueEnabled===false&&<p className="queue-preference">消息排队已关闭，已有消息继续处理<button type="button" onClick={()=>client.current.setQueueEnabled(true)}>开启排队</button></p>}
   </Modal>
-  {!edit&&!optionsOpen&&(error||state.error)&&<p className="control-error conversation-control-error" role="alert">{error||state.error}</p>}
-  {deliveryNotice&&!optionsOpen&&!edit&&<p className="control-note control-delivery-banner" role="status">{deliveryNotice}</p>}
+  {((!edit&&!optionsOpen&&(error||state.error)) || (deliveryNotice&&!optionsOpen&&!edit))&&<div className="conversation-control-overlay"><div className="conversation-control-banners">
+   {!edit&&!optionsOpen&&(error||state.error)&&<p className="control-error conversation-control-error" role="alert">{error||state.error}</p>}
+   {deliveryNotice&&!optionsOpen&&!edit&&<p className="control-note control-delivery-banner" role="status">{deliveryNotice}</p>}
+  </div></div>}
   {showConversationQueue(state)&&<section className="conversation-controls" aria-label="待处理消息队列">
   {state.queueEnabled===false&&!optionsOpen&&<p className="queue-preference" role="status"><Clock size={14} aria-hidden="true"/><span>消息排队已关闭</span><button type="button" disabled={busy} onClick={()=>client.current.setQueueEnabled(true)}>开启排队</button></p>}
   {!!pending.length&&<p className="queue-count" role="status">{state.queueEnabled===false?'已有 ':''}{pending.length} 条消息待处理</p>}

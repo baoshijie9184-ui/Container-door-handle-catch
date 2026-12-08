@@ -24,10 +24,10 @@
 :is(.composer,.composer-resources) .model-selection-feedback button:hover:not(:disabled) { background:#dbeafe; transform:scale(1.02); }
 :is(.composer,.composer-resources) .model-selection-feedback button:disabled { opacity:.5; cursor:wait; }
 :is(.composer,.composer-resources) .model-selection-feedback button:focus-visible,:is(.composer,.composer-resources) select[aria-label="使用模型"]:focus-visible { outline:2px solid var(--app-primary); outline-offset:2px; }
-.composer .composer-toolbar, .composer-resources .composer-resource-toolbar { flex-wrap:wrap; }
+.composer .composer-toolbar, .composer-resources .composer-resource-toolbar { flex-wrap:nowrap; }
 .composer-tools, .composer-preferences { display:flex; align-items:center; min-width:0; }
 .composer-tools { flex:0 0 auto; gap:2px; }
-.composer-preferences { flex:0 1 auto; gap:5px; margin-inline-start:auto; max-width:100%; }
+.composer-preferences { flex:0 1 auto; gap:5px; margin-inline-start:auto; max-width:100%; flex-wrap:nowrap; }
 .composer .composer-input-wrap .composer-tools .composer-voice:not(.recording):not(.transcribing) { background:transparent; color:var(--app-text-secondary); }
 .composer .composer-input-wrap .composer-tools .composer-voice:hover:not(:disabled):not(.recording) { background:var(--app-surface-muted); }
 :is(.composer-toolbar,.composer-resource-toolbar) .composer-preferences .composer-model { flex:0 1 auto; width:auto; max-width:min(340px,100%); min-width:0; min-height:38px; height:auto; line-height:1.4; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
@@ -36,9 +36,9 @@
 :is(.composer-toolbar,.composer-resource-toolbar) .composer-approval-mode select { width:auto; max-width:100%; margin:0; }
 .composer-approval-mode select:focus-visible { outline:2px solid var(--app-primary); outline-offset:2px; }
 .composer-resources .composer-resource-toolbar > :is(.gpt-send,.gpt-stop) { margin-inline-start:2px; }
-.composer .composer-toolbar .composer-upload-status,.composer-resources .composer-resource-toolbar .composer-upload-status { order:5; flex:1 0 100%; text-align:end; }
-@container (max-width:540px) {
-  .composer .composer-toolbar, .composer-resources .composer-resource-toolbar { gap:6px; max-width:100%; }
+.composer .composer-toolbar .composer-upload-status,.composer-resources .composer-resource-toolbar .composer-upload-status { flex:0 0 auto; white-space:nowrap; font-size:12px; }
+@container (max-width:500px) {
+  .composer .composer-toolbar, .composer-resources .composer-resource-toolbar { gap:6px; max-width:100%; flex-wrap:wrap; }
   .composer-preferences { gap:4px; flex-wrap:wrap; margin-inline-start:0; width:100%; }
   :is(.composer-toolbar,.composer-resource-toolbar) .composer-preferences .composer-model { width:min(100%,240px); max-width:100%; }
 }
@@ -50,7 +50,8 @@
 @media(prefers-reduced-motion:reduce) { .composer-attachments .composer-attachment > button { transition:none; } :is(.composer,.composer-resources) .model-selection-feedback button { transition:none; transform:none!important; } }
 
 .composer-guidance { display:flex; justify-content:flex-start; }
-.composer-guidance button { font:inherit; font-size:15.5px; padding:5px 12px; border-radius:8px; border:1px solid #c3d4ef; color:#205292; background:#f2f6ff; cursor:pointer; }
+.composer-guidance-floating { position:absolute; right:12px; bottom:calc(100% + 8px); z-index:9; pointer-events:auto; }
+.composer-guidance button { font:inherit; font-size:13.5px; padding:6px 12px; border-radius:9px; border:1px solid #c3d4ef; color:#205292; background:#f2f6ff; box-shadow:0 4px 12px rgba(37,99,235,.12); cursor:pointer; }
 .composer-guidance button:disabled { opacity:.55; cursor:default; }
 .composer-guidance button:focus-visible { outline:2px solid #2563eb; outline-offset:2px; }
 
@@ -74,6 +75,7 @@
 
 /* ── Polished Agent Composer Toolbar (Single-Row Balanced Layout) ── */
 .resource-input {
+  position: relative;
   border: 1px solid #dce3ee;
   border-radius: 16px;
   background: #fff;
@@ -197,8 +199,10 @@
   box-sizing: border-box;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 5px;
   height: 30px;
+  min-width: 72px;
   padding: 0 9px;
   border-radius: 8px;
   border: 1px solid #eef0f4;
@@ -208,6 +212,7 @@
   line-height: 1;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+  flex-shrink: 0;
 }
 .composer-context-meter.is-warning {
   border-color: #fcd34d;

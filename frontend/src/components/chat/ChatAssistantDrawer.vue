@@ -58,6 +58,23 @@
               <ChatConversationMenu :tasks-enabled="controlState.enabled" @command="handleMenuCommand" />
             </div>
           </header>
+          <div v-else class="drawer-topbar">
+            <div class="drawer-topbar-main">
+              <span class="drawer-topbar-icon" aria-hidden="true"><AppIcon name="ChatDotRound" :size="15" /></span>
+              <h3 class="drawer-topbar-title" :title="chatStore.sessionTitle || '智能助手'">{{ chatStore.sessionTitle || '智能助手' }}</h3>
+            </div>
+            <div class="drawer-topbar-actions">
+              <button v-if="showTaskPanel" ref="contextToggleRef" type="button" class="drawer-topbar-btn" :aria-expanded="contextOpen" :aria-controls="contextOpen ? 'chat-workspace-context' : undefined" title="打开任务面板" @click="contextOpen ? closeContext() : contextOpen = true">
+                <AppIcon name="Operation" :size="15" /><span>任务</span>
+              </button>
+              <button type="button" class="drawer-topbar-btn" title="进入全屏智能助手页面" aria-label="进入全屏智能助手页面" @click="openFullScreenChat">
+                <AppIcon name="TopRight" :size="15" /><span>全屏</span>
+              </button>
+              <button type="button" class="drawer-topbar-btn drawer-topbar-close" title="收起侧边助手" aria-label="收起侧边助手" @click="chatStore.close()">
+                <AppIcon name="Close" :size="15" />
+              </button>
+            </div>
+          </div>
 
           <!-- 消息区 -->
           <SessionTrajectory v-if="isTraceView" class="chat-trajectory" :session-id="chatStore.sessionId" :messages="controlledMessages" />
@@ -87,8 +104,10 @@
           />
 
           <!-- 输入区 -->
-          <div v-if="showTaskPanel && pendingToolReview && !contextOpen && !isTraceView" class="composer-guidance" role="status">
-            <button type="button" @click="contextOpen=true">查看待审查的工具调用</button>
+          <div v-if="showTaskPanel && pendingToolReview && !contextOpen && !isTraceView" class="composer-guidance-anchor">
+            <div class="composer-guidance" role="status">
+              <button type="button" @click="contextOpen=true">查看待审查的工具调用</button>
+            </div>
           </div>
            <ChatComposer v-show="!isTraceView" ref="composerRef" :active="fullScreen || chatStore.visible" :loading="chatStore.loading || chatStore.openingFirstSession" :session-id="chatStore.sessionId" :run="controlState.run" :workbench-items="workbenchItems" :model-locked="Boolean(sendingToAgent || chatStore.loading || isRunBlockingComposer(controlState.run) || pendingToolReview)" @send="handleSend" @stop="conversationControlsRef?.cancel()"><template #queue><ConversationControls v-if="chatStore.sessionId" ref="conversationControlsRef" :session-id="chatStore.sessionId" @snapshot="controlState=$event" @refresh="chatStore.refreshControlHistory" @user-cancelled="userCancelledRunId = $event || '__cancelled__'"><template #navigation><ChatQuestionNavigator inline :questions="questionItems" :active-key="activeQuestionKey" :reset-key="`${chatStore.sessionId}-${chatStore.visible}`" @locate="handleLocateQuestion" /></template></ConversationControls></template></ChatComposer>
         </div>
@@ -236,7 +255,7 @@ const closeSidebarMenu = () => {
 // ─── 面板宽度拖拽调整 ───
 const STORAGE_KEY = 'chat_panel_width'
 const MIN_WIDTH = 360
-const DEFAULT_WIDTH = 440
+const DEFAULT_WIDTH = 480
 const MOBILE_BREAKPOINT = 768
 
 const viewportWidth = ref(window.innerWidth)
@@ -455,6 +474,12 @@ const handleMenuCommand = command => {
   if (command === 'clear' && !chatStore.loading) return handleClear()
 }
 
+const openFullScreenChat = () => {
+  const sid = chatStore.sessionId
+  chatStore.close()
+  router.push(sid ? { path: '/agent/chat', query: { sessionId: sid } } : '/agent/chat')
+}
+
 const handleDrawerChange = (value) => {
   if (value) {
     chatStore.open()
@@ -557,7 +582,89 @@ const handleDrawerChange = (value) => {
 .chat-trajectory { flex: 1; min-height: 0; }
 .chat-heading p { margin: 3px 0 0; font-size: 11px; color: #64748b; }
 .chat-workspace { height: 100%; min-height: 0; overflow: hidden; border: 1px solid var(--app-border); border-radius: 18px; background: white; }
-.chat-workspace .chat-body { padding: 20px clamp(16px, 2.4vw, 36px) 12px; }
+.chat-workspace .chat-body { padding: 20px clamp(16px, 2.4vw, 36px) 48px; }
+.drawer-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 48px;
+  padding: 8px 14px;
+  background: #ffffff;
+  border-bottom: 1px solid var(--app-border, #e2e8f0);
+  flex-shrink: 0;
+}
+.drawer-topbar-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+.drawer-topbar-icon {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  background: var(--app-primary-soft, #eff6ff);
+  color: var(--app-primary, #2563eb);
+  flex-shrink: 0;
+}
+.drawer-topbar-title {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--app-text, #0f172a);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.drawer-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.drawer-topbar-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 30px;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--app-text-secondary, #475569);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.drawer-topbar-btn.drawer-topbar-close {
+  padding: 0;
+}
+.drawer-topbar-btn:hover {
+  background: var(--app-primary-soft, #eff6ff);
+  color: var(--app-primary, #2563eb);
+}
+.drawer-topbar-btn:focus-visible {
+  outline: 2px solid var(--app-primary, #2563eb);
+  outline-offset: 2px;
+}
+.composer-guidance-anchor {
+  position: relative;
+  height: 0;
+  z-index: 9;
+  flex-shrink: 0;
+}
+.composer-guidance-anchor > .composer-guidance {
+  position: absolute;
+  left: 20px;
+  bottom: 6px;
+}
 .chat-workspace :deep(.msg-list), .chat-workspace :deep(.agent-actions) { max-width: min(1160px, 100%); margin-inline: auto; width: 100%; }
 .chat-workspace :deep(.composer) { padding: 12px clamp(16px, 2.4vw, 36px) 16px; }
 .chat-workspace :deep(.composer > *) { max-width: min(1160px, 100%); margin-inline: auto; }
@@ -668,7 +775,7 @@ const handleDrawerChange = (value) => {
 .drawer-panel .resize-knob { width: 10px; height: 36px; border-radius: 5px; }
 
 @container drawer-conversation (max-width: 560px) {
-  .drawer-panel .chat-body { padding: 16px 14px 8px; }
+  .drawer-panel .chat-body { padding: 16px 14px 44px; }
   .drawer-panel :deep(.composer) { padding: 8px 12px 12px; }
   .drawer-panel :deep(.gpt-composer-input) {
     min-height: 88px; padding: 10px; gap: 4px; border-radius: 15px;
@@ -686,7 +793,8 @@ const handleDrawerChange = (value) => {
 .chat-body {
   flex: 1;
   overflow-y: auto;
-  padding: 20px 20px 8px;
+  scrollbar-gutter: stable;
+  padding: 20px 20px 48px;
   scroll-behavior: auto;
 }
 

@@ -13,8 +13,10 @@
   <p v-if="state.queueEnabled===false" class="queue-preference">消息排队已关闭，已有消息继续处理<button type="button" @click="client.setQueueEnabled(true)">开启排队</button></p>
   <template #footer><el-button :disabled="busy" @click="optionsOpen=false">关闭</el-button></template>
   </el-dialog>
-  <p v-if="state.enabled&&!editing&&!optionsOpen&&(error||state.error)" class="control-error conversation-control-error" role="alert">{{ error||state.error }}</p>
-  <p v-if="deliveryNotice && !optionsOpen && !editing" class="control-note" role="status">{{ deliveryNotice }}</p>
+  <div v-if="(state.enabled&&!editing&&!optionsOpen&&(error||state.error)) || (deliveryNotice && !optionsOpen && !editing)" class="conversation-control-banners">
+    <p v-if="state.enabled&&!editing&&!optionsOpen&&(error||state.error)" class="control-error conversation-control-error" role="alert">{{ error||state.error }}</p>
+    <p v-if="deliveryNotice && !optionsOpen && !editing" class="control-note" role="status">{{ deliveryNotice }}</p>
+  </div>
   <section v-if="showQueue" class="conversation-controls" aria-label="待处理消息队列">
   <p v-if="state.queueEnabled===false&&!optionsOpen" class="queue-preference" role="status"><AppIcon name="Clock" :size="14" /><span>消息排队已关闭</span><button type="button" :disabled="busy" @click="client.setQueueEnabled(true)">开启排队</button></p>
   <p v-if="pending.length" class="queue-count" role="status">{{ state.queueEnabled===false?'已有 ':'' }}{{ pending.length }} 条消息待处理</p>

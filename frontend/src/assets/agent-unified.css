@@ -273,7 +273,7 @@
 #app .is-agent-workspace .chat-workspace .composer-input-wrap { background:white; border-color:var(--app-border-strong); border-radius:14px; box-shadow: none; }
 #app .is-agent-workspace .chat-workspace .composer-input-wrap:focus-within { background: white; border-color: var(--app-border-focus); box-shadow: 0 0 0 3px var(--app-primary-soft); }
 #app .is-agent-workspace .chat-workspace .composer-textarea { font-size: 15px; line-height: 1.65; color: var(--app-text); }
-#app .is-agent-workspace .chat-workspace .composer-toolbar { flex-wrap: wrap; gap: 8px; }
+#app .is-agent-workspace .chat-workspace .composer-toolbar { flex-wrap: nowrap; gap: 8px; }
 #app .is-agent-workspace .chat-workspace .composer-toolbar select { max-width: min(340px, 50vw); color: var(--app-text-secondary); font-size: 13.5px; }
 #app .is-agent-workspace .chat-workspace .composer-permission { color: var(--app-text-muted); }
 #app .is-agent-workspace .chat-workspace .chat-work-panel { background: var(--app-bg); border-color: var(--app-border); }
@@ -339,7 +339,7 @@
 
 /* Keep the transcript primary; normal composer hints live in tooltips/settings. */
 #app .is-agent-workspace .chat-workspace .chat-header { padding:10px 20px; min-height:60px; }
-#app .is-agent-workspace .chat-workspace .chat-body { padding-block:12px 6px; }
+#app .is-agent-workspace .chat-workspace .chat-body { padding-block:12px 48px; }
 #app .is-agent-workspace .chat-workspace .msg-bubble.user { padding:8px 14px; }
 #app .is-agent-workspace .chat-workspace .msg-bubble.assistant { padding:4px 0; }
 #app .is-agent-workspace .chat-workspace .msg-time { margin-top:3px; line-height:1.5; }
@@ -349,7 +349,7 @@
 #app .is-agent-workspace .chat-workspace .composer .conversation-controls { margin:0 0 6px; padding:4px 8px; border-radius:10px; }
 #app .is-agent-workspace .chat-workspace .composer .conversation-queue { max-height:112px; }
 .agent-shell.ant-layout .agent-header { min-height:60px; padding:10px 20px; }
-.agent-shell.ant-layout .bubble-list { padding-block:16px 8px; }
+.agent-shell.ant-layout .bubble-list { padding-block:16px 48px; }
 .agent-shell.ant-layout .composer-area { padding-block:8px 10px; }
 .agent-shell .composer-area .resource-input { padding:4px 10px 6px; }
 @media(max-width:640px) {

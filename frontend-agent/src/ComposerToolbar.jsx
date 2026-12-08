@@ -59,7 +59,7 @@ export const ComposerToolbar=forwardRef(function Toolbar({sessionId,base,locked,
     </div>;
    })}
   </div>}
-  {canGuide(run)&&<div className="composer-guidance"><button type="button" disabled={disabled||blocksSend||!draft.trim()} title="把补充要求发给当前 Agent" onClick={()=>onSend(draft,run.runId)}>引导当前任务</button></div>}
+  {canGuide(run)&&draft.trim()&&<div className="composer-guidance composer-guidance-floating"><button type="button" disabled={disabled||blocksSend||!draft.trim()} title="把补充要求发给当前 Agent" onClick={()=>onSend(draft,run.runId)}>引导当前任务</button></div>}
   <div className="composer-resource-toolbar">
    <div className="composer-tools-left">
     <input ref={fileInputRef} type="file" multiple className="composer-a11y-only" tabIndex={-1} aria-hidden="true" onChange={handleFileChange}/>

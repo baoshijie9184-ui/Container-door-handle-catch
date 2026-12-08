@@ -138,6 +138,7 @@
     </div>
 
     <WorkspaceFinder ref="finder" :groups="visibleNavGroups" :role="userStore.role" />
+    <ChatAssistantEdgeHandle v-if="!isAgentChatRoute" :open="chatAssistantStore.visible" @open="handleOpenAssistant" />
     <ChatAssistantDrawer v-if="!isAgentChatRoute" />
   </div>
 </template>
@@ -152,6 +153,7 @@ import { useChatAssistantStore } from '@/stores/chatAssistant'
 import '@/assets/agent-section.css'
 import '@/assets/agent-unified.css'
 import ChatAssistantDrawer from '@/components/chat/ChatAssistantDrawer.vue'
+import ChatAssistantEdgeHandle from '@/components/chat/ChatAssistantEdgeHandle.vue'
 import ChatAssistantLauncher from '@/components/chat/ChatAssistantLauncher.vue'
 import WorkspaceFinder from '@/components/WorkspaceFinder.vue'
 import { productionDispatch } from '@/utils/workspaceActions.js'
