@@ -104,7 +104,7 @@
           id="cc-provider-key"
           v-model="form.key"
           :disabled="isEdit"
-          maxlength="32"
+          maxlength="24"
           placeholder="例如：kimi、zhipu、siliconflow、my-relay"
         />
       </div>
@@ -693,8 +693,8 @@ function submit() {
   formError.value = ''
   const key = form.key.trim().toLowerCase()
   if (!BUILTIN_KEYS.includes(key)) {
-    if (!/^[a-z][a-z0-9_-]{1,31}$/.test(key) || ['openai-official', 'all', 'other'].includes(key)) {
-      formError.value = '供应商标识需以小写字母开头，长度 2–32 位，仅含小写字母、数字、连字符或下划线'
+    if (!/^[a-z][a-z0-9_-]{1,23}$/.test(key) || ['openai-official', 'all', 'other'].includes(key)) {
+      formError.value = '供应商标识需以小写字母开头，长度 2–24 位，仅含小写字母、数字、连字符或下划线'
       return
     }
     if (!isEdit.value && (props.existingProviderKeys || []).includes(key)) {

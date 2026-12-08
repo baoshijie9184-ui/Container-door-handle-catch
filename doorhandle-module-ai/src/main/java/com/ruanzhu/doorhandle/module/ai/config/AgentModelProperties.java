@@ -46,7 +46,7 @@ public class AgentModelProperties {
     public static boolean isValidProviderKey(String key) {
         if (key == null || key.isBlank()) return false;
         if (PROVIDERS.contains(key)) return true;
-        return key.matches("[a-z][a-z0-9_-]{1,31}")
+        return key.matches("[a-z][a-z0-9_-]{1,23}")
                 && !"openai-official".equals(key)
                 && !"all".equals(key)
                 && !"other".equals(key);

@@ -71,7 +71,7 @@ export function normalizeProviderKey(raw) {
   if (lower === 'dashscope' || lower.includes('百炼') || lower.includes('bailian')) return 'dashscope'
   if (lower === 'deepseek') return 'deepseek'
   if (lower === 'gemini' || lower.includes('google')) return 'gemini'
-  if (/^[a-z][a-z0-9_-]{1,31}$/.test(lower)) return lower
+  if (/^[a-z][a-z0-9_-]{1,23}$/.test(lower)) return lower
   return 'other'
 }
 
