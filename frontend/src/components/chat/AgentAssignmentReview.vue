@@ -14,7 +14,7 @@
         </div>
       </div>
     </div>
-    <details class="assignment-review-registration"><summary><AppIcon name="Document" :size="14" />账号快照与分派回执登记<AppIcon class="assignment-review-chevron" name="ArrowDown" :size="13" /></summary><dl class="assignment-review-facts"><dt>拟分派账号快照</dt><dd>{{ action.command.assigneeRevision || '历史提议未记录' }}</dd><template v-if="action.result?.after"><dt>分派操作人</dt><dd>{{ action.result.after.assignedByName || '未记录' }}</dd><dt>操作人 ID</dt><dd>{{ action.result.after.assignedByUserId ?? '未记录' }}</dd><dt>分派身份版本</dt><dd>{{ action.result.after.assignmentRevision ?? '未记录' }}</dd></template></dl><p class="assignment-review-note">这里仅展示已返回的登记资料；当前操作结果以上方状态及审计为准。</p></details>
+    <details class="assignment-review-registration"><summary><AppIcon name="Document" :size="14" />账号登记与分派回执<AppIcon class="assignment-review-chevron" name="ArrowDown" :size="13" /></summary><dl class="assignment-review-facts"><dt>拟分派账号版本</dt><dd>{{ action.command.assigneeRevision || '历史提议未记录' }}</dd><template v-if="action.result?.after"><dt>分派操作人</dt><dd>{{ action.result.after.assignedByName || '未记录' }}</dd><dt>分派身份版本</dt><dd>{{ action.result.after.assignmentRevision ?? '未记录' }}</dd></template></dl><p class="assignment-review-note">这里仅展示已返回的登记资料；当前操作结果以上方状态及审计为准。</p></details>
   </section>
 </template>
 <script setup>

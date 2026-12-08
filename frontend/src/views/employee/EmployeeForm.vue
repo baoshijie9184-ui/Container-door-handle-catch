@@ -5,7 +5,7 @@
     </PageHero>
     <CollaborationRefreshNotice :changed="externalChanged" :editing="loading" :opened-version="employeeForm.version" :history-to="{path:'/operations/audit',query:{resourceType:'EMPLOYEE',resourceId:employeeId}}" @refresh="reload" />
     <section class="managed-form-surface app-panel">
-      <ManagedFormFeedback :phase="phase" :dirty="dirty" :loaded="loaded" :is-edit="isEdit" :resource-id="employeeId" :version="employeeForm.version" :receipt="receipt" :permission-error="permissionError" :load-error="loadError" :save-error="saveError" :validation-error="validationError" :lookup-notice="lookupNotice" :can-reload="supervisor && isEdit && !!employeeId" @reload="reload" />
+      <ManagedFormFeedback :phase="phase" :dirty="dirty" :loaded="loaded" :is-edit="isEdit" :resource-id="employeeId" :resource-code="employeeForm.employeeNumber" :version="employeeForm.version" :receipt="receipt" :permission-error="permissionError" :load-error="loadError" :save-error="saveError" :validation-error="validationError" :lookup-notice="lookupNotice" :can-reload="supervisor && isEdit && !!employeeId" @reload="reload" />
       <div class="managed-department-state"><el-alert v-if="departmentError" :title="departmentError" type="error" show-icon :closable="false" /><el-button v-if="departmentError" size="small" :loading="departmentLoading" :disabled="loading || !supervisor" @click="loadDepartments"><AppIcon name="Refresh" :size="14" />重新读取部门</el-button></div>
       <el-form id="employee-maintenance-form" ref="formRef" :model="employeeForm" :rules="rules" label-position="top" scroll-to-error :disabled="disabled" @submit.prevent="submitForm">
         <section class="managed-form-section" aria-labelledby="employee-identity-heading">

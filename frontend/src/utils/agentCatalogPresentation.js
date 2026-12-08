@@ -29,7 +29,7 @@ export function agentFallbackOrder(value){
   return value
 }
 export function agentModelCircuit(model){
-  if(model.healthState==='OPEN')return {tone:'warning',label:'熔断等待',note:agentConfigNumber(model.retryAfterSeconds)===null?'恢复等待时间未记录':'目录快照中的恢复等待：'+model.retryAfterSeconds+' 秒'}
+  if(model.healthState==='OPEN')return {tone:'warning',label:'熔断等待',note:agentConfigNumber(model.retryAfterSeconds)===null?'恢复等待时间未记录':'模型目录记录的恢复等待：'+model.retryAfterSeconds+' 秒'}
   if(['HALF_OPEN','PROBE_READY'].includes(model.healthState))return {tone:'warning',label:'恢复待核对',note:'恢复探测与供应商可用性仍需核对'}
   if(model.healthState==='CLOSED')return {tone:'info',label:'熔断未触发',note:''}
   return {tone:'info',label:'熔断状态未记录',note:''}

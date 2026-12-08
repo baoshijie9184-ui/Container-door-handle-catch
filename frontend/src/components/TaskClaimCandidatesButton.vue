@@ -8,7 +8,6 @@
           <span class="candidate-option-main">
             <strong>{{ option.employeeNumber || option.username }}</strong>
             <span v-if="option.employeeName">{{ option.employeeName }}</span>
-            <small>ID {{ option.userId }}</small>
           </span>
           <span class="candidate-option-dept">{{ option.department || '检测员工' }}</span>
         </div>
@@ -35,7 +34,7 @@ const visible=ref(false),busy=ref(false),loading=ref(false),pending=ref(null),co
 let snapshot,searchSequence=0
 const scope=useAccountOperationScope(()=>{visible.value=false;pending.value=null;selected.value=[];options.value=[];notice.value='';busy.value=false;loading.value=false;searchSequence++})
 const pick=key=>props.task[key]??props.task.result?.[key]
-const formatCandidateLabel=option=>[option?.employeeNumber||option?.username,option?.employeeName].filter(Boolean).join(' · ')+' · ID '+option?.userId
+const formatCandidateLabel=option=>[option?.employeeNumber||option?.username,option?.employeeName].filter(Boolean).join(' · ')||'已授权检测员工'
 const eligible=computed(()=>user.isAuthenticated&&!!user.accountContext&&resourceVersion(props.task)!==null&&!pick('assignee')&&!pick('assigneeUserId')&&['COMPLETED','PARTIAL_FAILED'].includes(pick('status'))&&pick('flowStatus')==='PENDING_REVIEW')
 function open(){
  if(!eligible.value||user.role!=='SUPERVISOR')return

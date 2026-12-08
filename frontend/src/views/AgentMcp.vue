@@ -47,7 +47,7 @@
         <p>未确认安装退出时保留安装额度 清理保留历史审计及共享镜像中的许可证</p>
         <p v-if="state.transport==='STDIO'">本地安装分别核对 Java 写入阶段与安装子进程 连接检查也须确认退出 未核实前不能启用或清理</p>
         <p v-if="state.releaseCatalog?.image">目标运行镜像 <code>{{ state.releaseCatalog.image }}</code></p>
-        <el-empty v-if="!state.lifecycle.items?.length" description="尚无版本快照 升级前会保存当前版本" />
+        <el-empty v-if="!state.lifecycle.items?.length" description="尚无历史版本记录 升级前会保存当前版本" />
         <TransitionGroup name="execution" tag="div" class="execution-list">
           <article v-for="item in state.lifecycle.items || []" :key="item.installationId" class="execution-card">
             <div class="execution-heading"><strong>Fetch {{ item.packageVersion||'版本未记录' }}</strong><div class="mcp-version-state"><span v-if="item.current===true" class="mcp-version-pointer">当前登记</span><span v-else-if="item.retainedForRollback===true" class="mcp-version-pointer">回退保留</span><StatusBadge domain="mcpVersion" :code="item.state" /></div></div>

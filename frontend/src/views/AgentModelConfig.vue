@@ -576,7 +576,7 @@
           <!-- VIEW 4: Version Review, Diff & Audit History -->
           <template v-else-if="activeView === 'versions'">
             <section v-if="selected" class="cc-settings-group" aria-label="所选版本配置">
-              <h3 class="cc-settings-group-title">V{{ selected.revision }} 版本快照</h3>
+              <h3 class="cc-settings-group-title">V{{ selected.revision }} 历史版本</h3>
               <div class="cc-settings-card">
                 <div class="cc-settings-row">
                   <div class="cc-settings-row-copy"><strong>默认模型</strong></div>

@@ -1,7 +1,7 @@
 <template>
   <section ref="root" class="wb-fork-panel" aria-label="会话分支与回复切点">
     <p class="wb-fork-guide"><AppIcon name="DocumentCopy" :size="17" /><span>从已保存且已结束的回复创建独立分支。切点前的内容按原规则继承，原会话保留；有效审批、排队消息和正在执行的任务不继承，最终可用性由服务端核对。</span></p>
-    <section v-if="source" class="wb-fork-source" aria-label="本会话的来源"><strong>分支来源</strong><code>{{ source.id }}</code><p>{{ source.cutoff ? '来源回复 #'+source.cutoff : '来源切点未记录' }}</p><button type="button" :disabled="busy" @click="$emit('source',source.id)"><AppIcon name="ArrowLeft" :size="14" />返回来源会话</button><p v-if="source.legacy" class="wb-note">旧轮次缺少精确附件快照，同秒附件未自动继承，可重新上传或关联。</p></section>
+    <section v-if="source" class="wb-fork-source" aria-label="本会话的来源"><strong>分支来源</strong><code>{{ source.id }}</code><p>{{ source.cutoff ? '来源回复 #'+source.cutoff : '来源切点未记录' }}</p><button type="button" :disabled="busy" @click="$emit('source',source.id)"><AppIcon name="ArrowLeft" :size="14" />返回来源会话</button><p v-if="source.legacy" class="wb-note">旧轮次缺少精确附件记录，同秒附件未自动继承，可重新上传或关联。</p></section>
     <p v-else-if="known" class="wb-note">本次没有返回分支来源记录，不推断更早会话的关系。</p>
     <label class="wb-fork-query" :for="queryId">查找已保存回复<input :id="queryId" v-model="query" type="search" placeholder="回复内容或消息编号" /></label>
     <p class="wb-fork-count" role="status">显示 {{ visible.length }} / {{ candidates.length }} 个已加载切点，最多列出最近 20 个。这里只筛选当前对话资料。</p>

@@ -13,7 +13,7 @@ test('business failures in an HTTP success are never treated as an empty success
   const issue = transferReadIssue(rejected, true)
   assert.equal(issue.clear, true)
   assert.equal(issue.availability, 'MISSING')
-  assert.doesNotMatch(issue.message, /PRIVATE_DETAILS|上次快照/)
+  assert.doesNotMatch(issue.message, /PRIVATE_DETAILS|上次读取记录/)
 })
 
 test('optional capability distinguishes unsupported and older unknown servers', async () => {
@@ -33,5 +33,5 @@ test('authorization errors clear private snapshots, storage errors preserve read
   const issue = transferReadIssue({ status: 503 }, true)
   assert.equal(issue.clear, false)
   assert.equal(issue.availability, '')
-  assert.match(issue.message, /上次快照/)
+  assert.match(issue.message, /上次读取记录/)
 })

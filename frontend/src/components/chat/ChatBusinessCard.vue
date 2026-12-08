@@ -9,7 +9,7 @@
         <div class="business-desc">{{ payload.description || '已为你整理相关业务入口。' }}</div>
       </div>
     </div>
-    <p class="business-snapshot-note"><AppIcon name="Clock" :size="15" /><span>消息中的业务快照 · {{ historicalTime(message.createdAt) }}<br/>以下内容保留当时回答，当前数据和可用操作请进入业务页面重新核对。</span></p>
+    <p class="business-snapshot-note"><AppIcon name="Clock" :size="15" /><span>消息中的历史记录 · {{ historicalTime(message.createdAt) }}<br/>以下内容保留当时回答，当前数据和可用操作请进入业务页面重新核对。</span></p>
 
     <template v-if="isQualityQueue || isBatchTrace || isWorkOrderTrace || isAgentHealth">
       <div v-if="sources.length" class="source-strip">
@@ -50,11 +50,11 @@
         <div class="agent-health-status" :class="`status-${String(payload.status || 'UNKNOWN').toLowerCase()}`">
           <span class="status-dot"></span>
           <strong>{{ payload.status || 'UNKNOWN' }}</strong>
-          <span>快照记录更新 {{ historicalTime(payload.health?.lastUpdatedAt) }}</span>
+          <span>记录更新 {{ historicalTime(payload.health?.lastUpdatedAt) }}</span>
         </div>
         <div class="trace-context">
           <span>最近退出 {{ payload.health?.lastExitReason || 'UNKNOWN' }}</span>
-          <span>快照中的备用率 {{ legacyValue(payload.health?.fallbackRate) }}</span>
+          <span>记录中的备用率 {{ legacyValue(payload.health?.fallbackRate) }}</span>
         </div>
         <p class="agent-health-reason">
           最近守卫原因：{{ payload.health?.lastGuardReason || '暂无' }}
@@ -173,7 +173,7 @@ const payload = computed(() => {
     const start = raw.indexOf('{')
     const end = raw.lastIndexOf('}')
     const value=JSON.parse(start >= 0 && end > start ? raw.slice(start, end + 1) : raw)
-    if(!value||typeof value!=='object'||Array.isArray(value))throw new Error('业务快照格式无效')
+    if(!value||typeof value!=='object'||Array.isArray(value))throw new Error('业务卡片格式无效')
     return value
   } catch {
     return {

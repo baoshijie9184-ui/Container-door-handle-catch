@@ -5,7 +5,7 @@
       <section v-if="open" :id="panelId" class="action-audit-panel" :aria-busy="loading" :aria-labelledby="`${panelId}-title`">
         <header class="action-audit-heading"><strong :id="`${panelId}-title`">操作审计时间线</strong><el-button size="small" :loading="loading" :disabled="disabled" @click="load"><AppIcon name="Refresh" :size="14" />重新读取</el-button></header>
         <p class="action-audit-hint">提议 <code>{{ actionId }}</code> · V{{ revision }}。仅展示本次已读审计；读取失败不代表业务操作失败。</p>
-        <p v-if="loading" class="action-audit-read-state" role="status">{{ records ? '正在读取，当前保留上次审计快照。' : '正在读取原操作的审计记录…' }}</p>
+        <p v-if="loading" class="action-audit-read-state" role="status">{{ records ? '正在读取，当前保留上次审计记录。' : '正在读取原操作的审计记录…' }}</p>
         <p v-if="error" class="action-audit-error" role="alert">{{ error }}</p>
         <template v-if="records">
           <p class="action-audit-count">本次已读取 {{ records.length.toLocaleString('zh-CN') }} 条</p>
@@ -59,7 +59,7 @@ async function load() {
   } catch (failure) {
     if (version !== generation || controller.signal.aborted) return
     if ([401, 403, 404].includes(failure.response?.status)) { records.value = null; error.value = '当前账号无法读取该操作的审计，请核对权限及原记录。' }
-    else error.value = '审计暂不可读取；已读内容仅为上次快照，请重新读取核对。不会重发业务操作。'
+    else error.value = '审计暂不可读取；已读内容仅为上次读取记录，请重新读取核对。不会重发业务操作。'
   } finally { if (version === generation) { activeRead = null; loading.value = false } }
 }
 watch(() => [props.actionId, props.revision, props.scopeKey, actor.value], reset, { flush: 'sync' })

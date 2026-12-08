@@ -86,7 +86,7 @@ export function DetectionCreationReview({ sessionId, base = '', refreshKey, onCh
     {availability&&<details className="transfer-availability"><summary><FileCheck size={15} aria-hidden="true"/>检测创建核对暂不可用</summary><p role="status">{availability.message}</p><Button size="small" loading={loading} disabled={hasCurrentWrite()} onClick={refresh}>重新读取能力与状态</Button></details>}
     {!compact&&<header className="transfer-heading"><strong><FileCheck size={17} aria-hidden="true"/>检测创建结果核对</strong><Button size="small" loading={loading} disabled={hasCurrentWrite()} onClick={refresh}>刷新状态</Button></header>}
     {!compact&&<p className="transfer-intro">核对原创建命令的文件与回执，再决定是否完成创建。此处不重新上传图片。</p>}
-    {loading && <p className="transfer-read-note" role="status">{rows.length ? '正在读取，当前保留上次快照；读取完成前不能提交处置。' : '正在读取核对状态；读取完成前不能提交处置。'}</p>}
+    {loading && <p className="transfer-read-note" role="status">{rows.length ? '正在读取，当前保留上次读取记录；读取完成前不能提交处置。' : '正在读取核对状态；读取完成前不能提交处置。'}</p>}
     {error && <p role="alert" className="transfer-error">{error}</p>}
     {(error || availability) && lastRequest?.scope === scope && <p className="transfer-read-note">操作请求 {operationNames[lastRequest.action]} · 请求 <code>{lastRequest.requestId}</code>。请保留编号核对，不会自动重发。</p>}
     {rows.map(row => <article key={row.commandId} className="transfer-record" data-status={row.status} aria-busy={busy.has(row.commandId)}>

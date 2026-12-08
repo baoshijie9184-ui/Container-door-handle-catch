@@ -19,7 +19,7 @@
     </ol>
     <CollectionEmptyState v-else :loading="loading" :error="error" empty-title="暂无可查看的修改记录" empty-description="只展示当前账号有权限读取的已提交操作 旧记录不会补造历史原值" @retry="reload" />
     <el-button v-if="nextCursor" :loading="loading" @click="load(true)">加载更早记录</el-button>
-    <el-dialog v-model="detailOpen" title="操作时快照与字段对比" width="min(860px,94vw)" append-to-body>
+    <el-dialog v-model="detailOpen" title="变更记录与字段对比" width="min(860px,94vw)" append-to-body>
       <p v-if="detailLoading" role="status">正在核对当前资源与字段权限</p><el-alert v-if="detailError" :title="detailError" type="warning" :closable="false" />
       <template v-if="detail"><p class="change-detail-actor"><strong>{{ historyActorName(detail) }}</strong> · {{ historyActorRole(detail) }} · {{ auditTime(detail.occurredAt) }}</p><p v-if="detail.source?.type==='SYSTEM'">原发起人 {{ historyInitiator(detail) }} · 系统执行来源与原发起人分别记录</p><p>{{ detail.resourceType }} {{ detail.resourceId }} · {{ detail.action }} · 版本 {{ detail.beforeVersion ?? '未知' }} → {{ detail.afterVersion ?? '未知' }}</p>
         <div v-if="detail.diffAvailable && detail.changes?.length" class="change-diff-list"><section v-for="change in detail.changes" :key="change.field" class="change-diff"><h3>{{ change.label || change.field }}<small>{{ change.operation }}</small></h3><div><section><h4>修改前</h4><pre tabindex="0">{{ changeValue(change,'before') }}</pre></section><section><h4>修改后</h4><pre tabindex="0">{{ changeValue(change,'after') }}</pre></section></div></section></div>

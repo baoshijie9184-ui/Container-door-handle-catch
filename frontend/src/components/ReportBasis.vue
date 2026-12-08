@@ -23,10 +23,10 @@ import { beijingDateTime } from '@/utils/beijingTime'
 import { formatEvidenceConfidence, qualityReviewCountText } from '@/utils/qualityRecords'
 const props = defineProps({ source:{type:Object,default:()=>({})} })
 const groups = [
-  { title:'检测与图片', icon:'Picture', note:'图片按张记录，检测缺陷计数与人工确认数量分别核对。', fields:[{key:'detectionStatus',label:'快照检测状态',domain:'detection'},{key:'totalImages',label:'图片总数',count:true,unit:'张'},{key:'processedImages',label:'已检测图片',count:true,unit:'张'},{key:'defectCount',label:'检测缺陷记录数',count:true},{key:'finishedAt',label:'检测完成',time:true}] },
+  { title:'检测与图片', icon:'Picture', note:'图片按张记录，检测缺陷计数与人工确认数量分别核对。', fields:[{key:'detectionStatus',label:'检测状态',domain:'detection'},{key:'totalImages',label:'图片总数',count:true,unit:'张'},{key:'processedImages',label:'已检测图片',count:true,unit:'张'},{key:'defectCount',label:'检测缺陷记录数',count:true},{key:'finishedAt',label:'检测完成',time:true}] },
   { title:'模型与运行登记', icon:'Tickets', note:'以本版已保存的编号与版本为准，不代表当前默认模型。', fields:[{key:'modelId',label:'检测模型编号'},{key:'modelVersion',label:'模型版本'},{key:'threshold',label:'置信度阈值',confidence:true},{key:'dispatchId',label:'检测运行编号'}] },
   { title:'复检', icon:'Search', note:'未复检、已跳过或状态未知时，不把初始计数当作人工无缺陷结论。', fields:[{key:'reviewStatus',label:'复检状态',domain:'review'},{key:'reviewConclusion',label:'记录中的复检结论',domain:'reviewConclusion'},{key:'confirmedDefectCount',label:'人工确认缺陷数',reviewCount:true},{key:'falsePositiveCount',label:'人工误报数',reviewCount:true},{key:'reviewer',label:'复检账号'},{key:'reviewedAt',label:'复检时间',time:true}] },
-  { title:'处置与重新检测', icon:'DocumentChecked', note:'此处为任务处理记录，报告是否已审批请核对报告状态。', fields:[{key:'flowStatus',label:'快照流转阶段',domain:'flow'},{key:'dispositionStatus',label:'处置登记状态',domain:'qualityDisposition'},{key:'dispositionAction',label:'已记录处置方式',domain:'dispositionAction'},{key:'recheckRequired',label:'重新检测要求'}] }
+  { title:'处置与重新检测', icon:'DocumentChecked', note:'此处为任务处理记录，报告是否已审批请核对报告状态。', fields:[{key:'flowStatus',label:'流转阶段',domain:'flow'},{key:'dispositionStatus',label:'处置登记状态',domain:'qualityDisposition'},{key:'dispositionAction',label:'已记录处置方式',domain:'dispositionAction'},{key:'recheckRequired',label:'重新检测要求'}] }
 ]
 const sourceValue = key => props.source?.[key]
 function display(field) {

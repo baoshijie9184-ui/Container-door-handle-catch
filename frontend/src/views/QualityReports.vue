@@ -240,7 +240,7 @@
         <ReportSnapshotIdentity :key="preview.report.reportId+':'+preview.report.version" :report="preview.report" />
         <p class="narrative">{{ preview.report.narrative }}</p>
         <p>决定：{{ decision === 'APPROVE' ? '审批通过' : '驳回' }} · {{ preview.reason }}</p>
-        <p class="muted">审批记录将引用此快照，确认有效至 {{ reportTime(preview.expiresAt) }}</p>
+        <p class="muted">审批记录将依据本版报告内容留档，确认有效至 {{ reportTime(preview.expiresAt) }}</p>
       </div>
       <template #footer><el-alert v-if="decisionError" class="report-dialog-feedback" :title="decisionError" type="error" :closable="false" /><el-button :disabled="busy" @click="decisionVisible = false"><AppIcon name="Close" :size="16" />取消</el-button><el-button v-if="preview" :disabled="busy" @click="preview = null">修改意见</el-button><el-button v-if="!preview" :type="decision === 'APPROVE' ? 'primary' : 'danger'" :loading="busy" @click="prepareDecision">预览审批操作</el-button><el-button v-else :type="decision === 'APPROVE' ? 'primary' : 'danger'" :loading="busy" @click="confirmDecision">确认{{ decision === 'APPROVE' ? '审批通过' : '驳回报告' }}</el-button></template>
     </el-dialog>

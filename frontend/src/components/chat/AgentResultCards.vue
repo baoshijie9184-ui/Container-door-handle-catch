@@ -8,7 +8,7 @@
         <el-button size="small" :loading="loading" @click="refresh"><AppIcon name="Refresh" :size="14" />重新读取</el-button>
       </header>
       <p v-if="error" class="result-read-feedback" data-tone="warning" role="alert"><AppIcon name="Warning" :size="16" /><span>{{ error }}</span></p>
-      <p v-else class="result-read-feedback" :data-tone="loading ? 'loading' : 'info'" role="status"><AppIcon :name="loading ? 'Connection' : 'DocumentChecked'" :size="16" /><span>{{ loading ? views.length ? '正在重新核对，以下仍为上次读取的快照。' : '正在按当前账号权限读取业务数据。' : '下方为最近一次读取的快照，业务操作仍需进入对应页面核对。' }}</span></p>
+      <p v-else class="result-read-feedback" :data-tone="loading ? 'loading' : 'info'" role="status"><AppIcon :name="loading ? 'Connection' : 'DocumentChecked'" :size="16" /><span>{{ loading ? views.length ? '正在重新核对，以下仍为上次读取的数据。' : '正在按当前账号权限读取业务数据。' : '下方为最近一次读取的数据，业务操作仍需进入对应页面核对。' }}</span></p>
       <TransitionGroup name="result-card" tag="div" class="result-cards">
         <article v-for="(card, index) in views" :key="index + ':' + card.tool" class="result-card" :aria-busy="loading">
           <header><span class="result-card-symbol"><AppIcon :name="cardIcon(card)" :size="19" /></span><div class="result-card-heading"><strong>{{ cardTitle(card) }}</strong><small>{{ cardScope(card.scope) || '访问范围未返回' }}</small></div><StatusBadge domain="cardRead" :code="card.status" /></header>
@@ -111,7 +111,7 @@ async function refresh() {
     if (status === 401 || status === 403) {
       views.value = []
       error.value = status === 401 ? '登录状态已失效，已清除旧卡片；请核对账号后重新读取。' : '当前账号无法读取这些卡片，已清除旧数据；请核对访问权限。'
-    } else error.value = views.value.length ? '本次读取未完成，以下保留上次读取的快照，不代表当前业务状态。可重新读取，不会重新执行业务操作。' : '业务卡片暂未读出，请重新读取。此操作只核对业务资料，不重新调用模型或执行审批。'
+    } else error.value = views.value.length ? '本次读取未完成，以下保留上次读取的数据，不代表当前业务状态。可重新读取，不会重新执行业务操作。' : '业务卡片暂未读出，请重新读取。此操作只核对业务资料，不重新调用模型或执行审批。'
   } finally { if (version === generation) { activeRead = null; loading.value = false } }
 }
 watch(() => [props.message.content,actor.value], () => { generation++; activeRead?.abort(); activeRead = null; views.value = []; error.value = ''; loading.value = false; refresh() }, { immediate: true, flush:'sync' })

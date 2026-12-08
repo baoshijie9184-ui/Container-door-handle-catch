@@ -1,16 +1,16 @@
 <template>
   <div class="identity-account-picker" :aria-busy="loading">
     <el-select :model-value="selectedAccount?.userId" :disabled="disabled" filterable remote clearable popper-class="identity-account-menu"
-      :remote-method="queueSearch" :loading="loading" placeholder="搜索账号名或用户 ID" :aria-label="label"
-      loading-text="正在核对账号资料" :no-data-text="error ? '账号资料暂不可读取' : '没有匹配账号，可更换名称或 ID'" no-match-text="没有匹配账号，可更换名称或 ID"
+      :remote-method="queueSearch" :loading="loading" placeholder="搜索员工工号或账号名" :aria-label="label"
+      loading-text="正在核对账号资料" :no-data-text="error ? '账号资料暂不可读取' : '没有匹配账号，可更换工号或名称'" no-match-text="没有匹配账号，可更换工号或名称"
       @visible-change="opened" @change="choose">
       <el-option v-for="account in displayed" :key="account.userId" :value="account.userId" class="identity-account-option"
-        :label="`${account.username} · ID ${account.userId} · ${roleNames[account.role]}`">
-        <span class="account-option"><strong>{{ account.username }}</strong><span>ID {{ account.userId }} · {{ roleNames[account.role] }}</span></span>
+        :label="`${account.username} · ${roleNames[account.role]}`">
+        <span class="account-option"><strong>{{ account.username }}</strong><span>{{ roleNames[account.role] }}</span></span>
       </el-option>
     </el-select>
-    <span v-if="selectedAccount" class="account-proof" :title="selectedAccount.revision"><el-icon aria-hidden="true"><User /></el-icon>已选账号快照 {{ selectedAccount.revision.slice(0, 12) }}</span>
-    <span v-else-if="modelValue" class="account-error" role="status">目标快照不完整，请重新选择账号</span>
+    <span v-if="selectedAccount" class="account-proof"><el-icon aria-hidden="true"><User /></el-icon>已选账号 {{ selectedAccount.username }}</span>
+    <span v-else-if="modelValue" class="account-error" role="status">所选账号资料不完整，请重新选择账号</span>
     <span v-if="error" class="account-error" role="alert">{{ error }}</span>
   </div>
 </template>

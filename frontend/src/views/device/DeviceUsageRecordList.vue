@@ -1,6 +1,6 @@
 <template>
   <div class="page-shell usage-page">
-    <PageHero title="设备使用记录" description="领用记录按历史快照展示。" icon="Clock">
+    <PageHero title="设备使用记录" description="按领用时间展示设备使用记录。" icon="Clock">
       <template #actions>
         <el-button :loading="loading" @click="refreshRecords"><AppIcon name="Refresh" :size="16" />刷新记录</el-button>
         <el-button v-if="deviceCodeFromRoute || deviceIdFromRoute" @click="backToDeviceList"><AppIcon name="ArrowLeft" :size="16" />返回设备列表</el-button>
@@ -131,7 +131,7 @@
       </el-form>
       <Transition name="usage-review"><section v-if="createProposal" ref="proposalRef" tabindex="-1" class="usage-create-review" aria-label="核对使用登记及设备关系变化">
         <h3><AppIcon name="DocumentChecked" :size="18" />核对登记与设备变更</h3>
-        <dl class="usage-detail-facts"><dt>目标设备</dt><dd>{{ createProposal.deviceLabel }}<small>ID {{ createProposal.payload.deviceId }}</small></dd><dt>登记使用员工</dt><dd>{{ createProposal.employeeLabel }}<small>ID {{ createProposal.payload.employeeId }}</small></dd><dt>当前设备使用员工</dt><dd>{{ createProposal.ownerLabel }}</dd><dt>当前设备状态</dt><dd><StatusBadge domain="device" :code="createProposal.deviceStatus" /></dd><dt>实际开始时间</dt><dd>{{ formatDateTime(createProposal.payload.startTime) }}</dd><dt>备注</dt><dd>{{ createProposal.payload.remarks || '未填写' }}</dd></dl>
+        <dl class="usage-detail-facts"><dt>目标设备</dt><dd>{{ createProposal.deviceLabel }}</dd><dt>登记使用员工</dt><dd>{{ createProposal.employeeLabel }}</dd><dt>当前设备使用员工</dt><dd>{{ createProposal.ownerLabel }}</dd><dt>当前设备状态</dt><dd><StatusBadge domain="device" :code="createProposal.deviceStatus" /></dd><dt>实际开始时间</dt><dd>{{ formatDateTime(createProposal.payload.startTime) }}</dd><dt>备注</dt><dd>{{ createProposal.payload.remarks || '未填写' }}</dd></dl>
         <el-alert :type="createProposal.reassign ? 'warning' : 'info'" :title="createProposal.reassign ? '保存将更换设备登记的当前使用员工，并将设备状态改为使用中；不会为原员工自动登记归还。' : '保存将设备状态更新为使用中，并登记所选员工；不是检测任务提交或在线确认。'" show-icon :closable="false" />
       </section></Transition>
       <p v-if="createLoading" role="status" class="usage-form-note">{{ createPhase==='SENDING' ? '正在等待保存回执，请勿重复提交' : '正在验证输入并核对当前设备与人员资料，尚未发送保存' }}</p>
@@ -143,7 +143,7 @@
       </template>
     </el-dialog>
     <el-dialog class="usage-detail-dialog" append-to-body v-model="detailVisible" title="设备使用记录详情" width="min(720px,94vw)">
-      <template v-if="selectedRecord"><div class="usage-detail-heading"><AppIcon name="Monitor" :size="25" /><div><strong>{{ usageDeviceLabel(selectedRecord) }}</strong><p>使用记录 {{ selectedRecord.id??'未记录' }}</p></div><StatusBadge domain="usage" :code="selectedRecord.status" :label="getStatusLabel(selectedRecord.status)" /></div><p class="usage-form-note">设备和员工资料为记录创建时的历史快照，可能与当前资料不同。</p>
+      <template v-if="selectedRecord"><div class="usage-detail-heading"><AppIcon name="Monitor" :size="25" /><div><strong>{{ usageDeviceLabel(selectedRecord) }}</strong><p>使用记录 {{ selectedRecord.id??'未记录' }}</p></div><StatusBadge domain="usage" :code="selectedRecord.status" :label="getStatusLabel(selectedRecord.status)" /></div><p class="usage-form-note">设备和员工信息按记录创建时的登记资料展示，可能与当前资料不同。</p>
        <dl class="usage-detail-facts"><template v-for="field in detailFacts" :key="field.label"><dt>{{ field.label }}</dt><dd>{{ field.value }}</dd></template></dl>
        <ResourceChangeHistory v-if="userStore.capabilities?.changeHistory" resource-type="DEVICE_USAGE" :resource-id="selectedRecord.id" domain="DEVICE_USAGE" compact />
       </template>
@@ -314,8 +314,8 @@ const backToDeviceList=()=>router.push({name:'devices'})
 function openDetails(row){if(!records.value.some(item=>resourceId(item.id)===resourceId(row?.id)))return;selectedRecord.value=Object.freeze({...row});detailVisible.value=true}
 const detailFacts=computed(()=>{
   const row=selectedRecord.value || {}
-  const facts=[['采集编号（CJ）',row.collectionNumber || '非采集领用 / 未绑定'],['上传编号（SC）',row.uploadNumber || (row.collectionNumber ? '尚未上传' : '—')],['设备 ID',row.deviceId],['设备类型',getDeviceTypeName(row.deviceType)],['设备型号',row.modelName],['设备序列号',row.serialNumber],
-    ['员工姓名',row.employeeName],['员工编号',row.employeeNumber],['员工 ID',row.employeeId]]
+  const facts=[['采集编号（CJ）',row.collectionNumber || '非采集领用 / 未绑定'],['上传编号（SC）',row.uploadNumber || (row.collectionNumber ? '尚未上传' : '—')],['设备类型',getDeviceTypeName(row.deviceType)],['设备型号',row.modelName],['设备序列号',row.serialNumber],
+    ['员工姓名',row.employeeName],['员工工号',row.employeeNumber]]
   if(isSupervisor.value)facts.push(['联系方式',row.contact])
   facts.push(['开始时间',formatDateTime(row.startTime)],
     ['结束时间',row.endTime?formatDateTime(row.endTime):['IN_USE','使用中'].includes(row.status)?'使用中，尚无结束时间':'未记录'],
@@ -358,7 +358,7 @@ async function readCreateContext(payload){
   const device=readData(deviceRead),employee=readData(employeeRead),owner=readData(ownerRead)
   if(resourceId(device?.id)!==payload.deviceId || resourceId(employee?.id)!==payload.employeeId || owner!==null && !resourceId(owner?.id))throw new Error('目标设备、人员或当前使用人资料未完整读取')
   const signature=JSON.stringify([resourceId(device.id),device.version ?? null,device.deviceCode ?? null,device.modelName ?? null,device.deviceType ?? null,device.status ?? null,owner===null?null:[resourceId(owner.id),owner.name ?? null],resourceId(employee.id),employee.version ?? null,employee.name ?? null,employee.employeeNumber ?? null,employee.employeeType ?? null,employee.status ?? null])
-  return {expectedVersion:resourceVersion(device),signature,deviceLabel:`${device.deviceCode || '编号未记录'} · ${device.modelName || '型号未记录'}`,employeeLabel:`${employee.name || '姓名未记录'}（${employee.employeeNumber || '编号未记录'}）`,ownerLabel:owner===null?'未分配':`${owner.name || '姓名未记录'}（ID ${resourceId(owner.id)}）`,deviceStatus:device.status,reassign:owner!==null && resourceId(owner.id)!==payload.employeeId}
+  return {expectedVersion:resourceVersion(device),signature,deviceLabel:`${device.deviceCode || '编号未记录'} · ${device.modelName || '型号未记录'}`,employeeLabel:`${employee.name || '姓名未记录'}（${employee.employeeNumber || '编号未记录'}）`,ownerLabel:owner===null?'未分配':(owner.employeeNumber?`${owner.name || '姓名未记录'}（${owner.employeeNumber}）`:(owner.name || '姓名未记录')),deviceStatus:device.status,reassign:owner!==null && resourceId(owner.id)!==payload.employeeId}
 }
 async function prepareCreate(){
   if(disposed || !dialogVisible.value || !isSupervisor.value || createLoading.value || !optionsLoaded.value || optionsError.value || !createFormRef.value || createProposal.value)return

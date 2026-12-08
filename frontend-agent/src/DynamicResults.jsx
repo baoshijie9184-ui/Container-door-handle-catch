@@ -24,7 +24,7 @@ export function DynamicResults({references,sessionId,onFollowUp,initialSurfaces,
     } catch(failure) {
       if(!alive.current||version!==generation.current||failure.name==='AbortError')return;
       if([404,405].includes(failure.status)){setLegacy(true);setSurfaces({});}
-      else {if([401,403].includes(failure.status))setSurfaces({});setError([401,403].includes(failure.status)?'当前账号无权读取结果，已清除动态界面。':'动态结果未更新；已展示的数据为上次快照，请重新读取。');}
+      else {if([401,403].includes(failure.status))setSurfaces({});setError([401,403].includes(failure.status)?'当前账号无权读取结果，已清除动态界面。':'动态结果未更新；已展示的数据为上次读取记录，请重新读取。');}
     } finally {if(alive.current&&version===generation.current){setLoading(false);reading.current=false;}}
   }
   useEffect(()=>{alive.current=true;generation.current++;setSurfaces(initialSurfaces||{});setLegacy(false);setError('');reading.current=false;if(!initialSurfaces||!Object.keys(initialSurfaces).length)refresh();return()=>{alive.current=false;generation.current++;controller.current?.abort();};},[key]);

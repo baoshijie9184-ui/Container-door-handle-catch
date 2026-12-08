@@ -1,7 +1,7 @@
 <template>
   <section class="proposal-originals" aria-label="检测任务原图资料" :aria-busy="loading">
     <div class="proposal-originals-toolbar"><span>核对已有任务的原图</span><el-button size="small" :loading="loading" @click="refresh"><AppIcon name="Refresh" :size="14" />重新读取资料</el-button></div>
-    <p v-if="loading" class="proposal-originals-note" role="status">{{ images.length ? '正在读取，当前保留上次原图资料快照。' : '正在读取原图资料…' }}</p>
+    <p v-if="loading" class="proposal-originals-note" role="status">{{ images.length ? '正在读取，当前保留上次读取的原图资料。' : '正在读取原图资料…' }}</p>
     <p v-if="error" class="proposal-originals-error" role="alert">{{ error }}</p>
     <ProposalImageGallery :images="images" :scope-key="JSON.stringify([taskId, proposalVersion])" label="任务原图" />
     <p v-if="images.length" class="proposal-originals-note">本次返回 {{ images.length.toLocaleString('zh-CN') }} 张预览，{{ Number.isSafeInteger(count) && count >= 0 ? `提议共 ${count.toLocaleString('zh-CN')} 张` : '提议图片总数未记录' }}。检测范围仍以原卡片及其版本为准。</p>
@@ -35,7 +35,7 @@ async function refresh() {
   } catch (failure) {
     if (version !== generation || currentRead.signal.aborted) return
     if ([401, 403, 404].includes(failure.response?.status)) { images.value = []; hasLoaded.value = false; error.value = '当前账号无法读取该任务原图，请核对任务及文件权限。' }
-    else error.value = '原图资料暂不可读取。已显示资料仅为上次快照，请重新读取或到检测记录核对。'
+    else error.value = '原图资料暂不可读取。已显示资料仅为上次读取记录，请重新读取或到检测记录核对。'
   } finally { if (version === generation) { controller = null; loading.value = false } }
 }
 watch(() => JSON.stringify([props.taskId, props.proposalVersion, actor.value]), () => { stopRead(); images.value = []; hasLoaded.value = false; error.value = ''; refresh() }, { immediate: true, flush: 'sync' })

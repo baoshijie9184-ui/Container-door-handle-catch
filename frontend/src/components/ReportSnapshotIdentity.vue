@@ -1,6 +1,6 @@
 <template>
   <details class="report-snapshot-identity">
-    <summary><AppIcon name="DocumentCopy" :size="15" /><span>本版快照编号与校验摘要</span><AppIcon name="ArrowRight" :size="12" class="report-snapshot-chevron" /></summary>
+    <summary><AppIcon name="DocumentCopy" :size="15" /><span>本版报告编号与校验摘要</span><AppIcon name="ArrowRight" :size="12" class="report-snapshot-chevron" /></summary>
     <dl><template v-for="field in fields" :key="field.label"><dt>{{ field.label }}</dt><dd><TaskNumber :resolve="false" v-if="field.label === '依据任务编号'" :task-id="report.taskId" :number="report.taskNumber" /><template v-else>{{ field.value }}</template></dd></template></dl>
     <p>编号与摘要仅用于对照本版报告记录，不代表已重新核对原始任务。审批前仍需核对本版内容并明确确认。</p>
   </details>
@@ -16,7 +16,7 @@ const fields=computed(()=>[
   {label:'报告版本',value:knownCount(props.report.version)??'未记录'},
   {label:'依据任务编号',value:text(props.report.taskId)},
   {label:'依据内容摘要',value:text(props.report.sourceSha256)},
-  {label:'报告快照摘要',value:text(props.report.snapshotSha256)}
+  {label:'报告校验摘要',value:text(props.report.snapshotSha256)}
 ])
 </script>
 <style scoped>

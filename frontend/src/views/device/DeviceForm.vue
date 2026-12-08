@@ -5,7 +5,7 @@
     </PageHero>
     <CollaborationRefreshNotice :changed="externalChanged" :editing="loading" :opened-version="form.version" :history-to="{path:'/operations/audit',query:{resourceType:'DEVICE',resourceId:deviceId}}" @refresh="reload" />
     <section class="managed-form-surface app-panel">
-      <ManagedFormFeedback :phase="phase" :dirty="dirty" :loaded="loaded" :is-edit="isEdit" :resource-id="deviceId" :version="form.version" :receipt="receipt" :permission-error="permissionError" :load-error="loadError" :save-error="saveError" :validation-error="validationError" :lookup-notice="lookupNotice" :can-reload="supervisor && isEdit && !!deviceId" @reload="reload" />
+      <ManagedFormFeedback :phase="phase" :dirty="dirty" :loaded="loaded" :is-edit="isEdit" :resource-id="deviceId" :resource-code="form.deviceCode" :version="form.version" :receipt="receipt" :permission-error="permissionError" :load-error="loadError" :save-error="saveError" :validation-error="validationError" :lookup-notice="lookupNotice" :can-reload="supervisor && isEdit && !!deviceId" @reload="reload" />
       <el-form id="device-maintenance-form" ref="formRef" :model="form" :rules="rules" label-position="top" scroll-to-error :disabled="disabled" @submit.prevent="submit">
         <section class="managed-form-section" aria-labelledby="device-identity-heading">
           <div class="managed-form-section-heading"><AppIcon name="Monitor" :size="19" /><div><h2 id="device-identity-heading">设备识别信息</h2><p>型号和序列号见设备铭牌。</p></div></div>

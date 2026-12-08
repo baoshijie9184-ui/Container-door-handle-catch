@@ -13,7 +13,7 @@ const kinds = {
   USAGE: { label: '模型用量', icon: 'DataAnalysis' },
   CONTEXT: { label: '上下文资料', icon: 'Files' },
   TOOL_TIMING: { label: '工具耗时', icon: 'Clock' },
-  FORK_SNAPSHOT: { label: '分支计划快照', icon: 'DocumentCopy' }
+  FORK_SNAPSHOT: { label: '分支计划记录', icon: 'DocumentCopy' }
 }
 
 const emptyViews = {

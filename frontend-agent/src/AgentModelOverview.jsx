@@ -145,7 +145,7 @@ export default function AgentModelOverview({
         <section className="agent-service-config" aria-label="API-Key 供应商与模型" aria-busy={modelLoading}>
           {modelLoading && (
             <p className="agent-service-note" role="status">
-              {modelCatalog ? '正在重新读取，下方为上次目录快照' : '正在读取模型目录与备用设置'}
+              {modelCatalog ? '正在重新读取，下方为上次读取的目录' : '正在读取模型目录与备用设置'}
             </p>
           )}
           {modelError && (

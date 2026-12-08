@@ -25,7 +25,7 @@ export function transferReadIssue(error,hasSnapshot=false){
  if(status===404)return {clear:true,availability:'MISSING',message:'核对接口未提供或当前会话不可访问。请核对后端版本和账号范围；没有确认任何检测创建结果。'}
  if(status===401)return {clear:true,availability:'',message:'登录状态已失效，已清除旧核对资料，请重新登录后读取。不会重发原操作。'}
  if(status===403)return {clear:true,availability:'',message:'当前账号无权读取这些核对资料，已清除旧内容。不会重发原操作。'}
- return {clear,availability:'',message:'核对状态暂不可读取，请刷新后再操作。'+(hasSnapshot?'已显示内容仅为上次快照。':'')+'不会重发原操作。'}
+ return {clear,availability:'',message:'核对状态暂不可读取，请刷新后再操作。'+(hasSnapshot?'已显示内容仅为上次读取记录。':'')+'不会重发原操作。'}
 }
 export const transferDisabledMessage='此环境未启用此功能，可继续对话。'
 export const transferLabels={NEEDS_REVIEW:'待核对',QUEUED:'已提交检测',CANCELLED:'已终止',PREPARING:'准备中',UPLOADING:'传输中'}

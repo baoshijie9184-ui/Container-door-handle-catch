@@ -124,3 +124,31 @@ test('详情页移除统计口径解释、复检站点和责任人展示项', ()
   assert.doesNotMatch(readFrontendFile('src', 'utils', 'skillCommands.js'), /Compact-checkpoint|检查点/)
   assert.doesNotMatch(readFrontendFile('src', 'components', 'chat', 'AgentRecoveryPanel.vue'), /检查点/)
 })
+
+test('界面不暴露数据库人员 ID 与“快照”等开发术语', () => {
+  const fs = require('node:fs')
+  const path = require('node:path')
+  const picker = readFrontendFile('src', 'components', 'QualityAssigneePicker.vue')
+  assert.doesNotMatch(picker, /已固定快照|ID \$\{props\.userId\}/)
+  assert.doesNotMatch(readFrontendFile('src', 'components', 'TaskClaimCandidatesButton.vue'), /ID \{\{ option\.userId \}\}|' · ID ' \+/)
+  assert.doesNotMatch(readFrontendFile('src', 'components', 'EmployeeDeviceAssignment.vue'), /人员 ID|ID \{\{ proposal\.employeeId \}\}/)
+  assert.doesNotMatch(readFrontendFile('src', 'components', 'ManagedFormFeedback.vue'), /ID \{\{ resourceId \}\}/)
+
+  const roots = [
+    path.resolve(__dirname, '..', 'src'),
+    path.resolve(__dirname, '..', '..', 'frontend-agent', 'src')
+  ]
+  const matches = []
+  function walk(dir) {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name)
+      if (entry.isDirectory()) walk(full)
+      else if (/\.(vue|js|jsx|ts|tsx)$/.test(entry.name) && !/\.test\.[a-z]+$/.test(entry.name)) {
+        const text = fs.readFileSync(full, 'utf8')
+        if (text.includes('快照')) matches.push(path.relative(path.resolve(__dirname, '..', '..'), full))
+      }
+    }
+  }
+  roots.forEach(walk)
+  assert.deepEqual(matches, [], `前端界面源码不应包含“快照”一词: ${matches.join(', ')}`)
+})

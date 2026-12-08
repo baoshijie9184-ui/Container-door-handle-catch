@@ -3,7 +3,7 @@
   <p v-if="!matches" class="task-result-mismatch" role="alert">结果编号未能与当前任务一致核对，请打开任务详情重新读取。</p>
   <template v-else>
    <header><h4><AppIcon name="DocumentChecked" :size="17" />已读检测结果</h4><StatusBadge domain="detection" :code="result.status" /></header>
-   <p class="task-result-note">以下为本次已返回的结果快照。检测、复检、任务放行与报告审批分别记录，最新资料请重新读取任务详情。</p>
+   <p class="task-result-note">以下为本次已读取的检测结果。检测、复检、任务放行与报告审批分别记录，最新资料请重新读取任务详情。</p>
    <dl class="task-result-counts"><div><dt>图片总数</dt><dd>{{ count(result.totalImages) }}</dd></div><div><dt>已检测图片</dt><dd>{{ count(result.processedImages ?? result.successfulImages) }}</dd></div><div><dt>漏检图片</dt><dd>{{ count(result.statistics?.noDetectionImages) }}</dd></div></dl>
    <ModelMaintenanceSummary :summary="result.modelMaintenance" />
    <NoDetectionSummary :result="result" />

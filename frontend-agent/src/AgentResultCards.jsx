@@ -38,7 +38,7 @@ export function AgentResultCards({ text, references = [], businessBase = '' }) {
       if (failure.status === 401 || failure.status === 403) {
         snapshot.current = []; setViews([]);
         setError(failure.status === 401 ? '登录状态已失效，已清除旧卡片；请核对账号后重新读取。' : '当前账号无法读取这些卡片，已清除旧数据；请核对访问权限。');
-      } else setError(snapshot.current.length ? '本次读取未完成，以下保留上次读取的快照，不代表当前业务状态。可重新读取，不会重新执行业务操作。' : '业务卡片暂未读出，请重新读取。此操作只核对业务资料，不重新调用模型或执行审批。');
+      } else setError(snapshot.current.length ? '本次读取未完成，以下保留上次读取的数据，不代表当前业务状态。可重新读取，不会重新执行业务操作。' : '业务卡片暂未读出，请重新读取。此操作只核对业务资料，不重新调用模型或执行审批。');
     }
     finally { if (version === generation.current) { activeRead.current = null; readBusy.current = false; setLoading(false); } }
   }
@@ -48,7 +48,7 @@ export function AgentResultCards({ text, references = [], businessBase = '' }) {
   return <section className="agent-result" aria-label="助手业务结果">
     <div className="result-answer"><Markdown content={text || ''}/></div>
     {references.length > 0 && <><p className="result-freshness-note">回答保留生成时的内容，下方卡片按当前权限重新读取。</p><header className="result-heading"><span><Layers size={16} aria-hidden="true"/>业务卡片<span className="result-read-count">已有 {views.length} / {references.length} 张回执</span></span><Button size="small" icon={<ReloadOutlined />} loading={loading} onClick={refresh}>重新读取</Button></header></>}
-    {error ? <p role="alert" className="result-read-feedback" data-tone="warning"><TriangleAlert size={16} aria-hidden="true"/><span>{error}</span></p> : references.length > 0 && <p role="status" className="result-read-feedback" data-tone={loading ? 'loading' : 'info'}>{loading ? <RefreshCw size={16} aria-hidden="true"/> : <FileCheck size={16} aria-hidden="true"/>}<span>{loading ? views.length ? '正在重新核对，以下仍为上次读取的快照。' : '正在按当前账号权限读取业务数据。' : '下方为最近一次读取的快照，业务操作仍需进入对应页面核对。'}</span></p>}
+    {error ? <p role="alert" className="result-read-feedback" data-tone="warning"><TriangleAlert size={16} aria-hidden="true"/><span>{error}</span></p> : references.length > 0 && <p role="status" className="result-read-feedback" data-tone={loading ? 'loading' : 'info'}>{loading ? <RefreshCw size={16} aria-hidden="true"/> : <FileCheck size={16} aria-hidden="true"/>}<span>{loading ? views.length ? '正在重新核对，以下仍为上次读取的数据。' : '正在按当前账号权限读取业务数据。' : '下方为最近一次读取的数据，业务操作仍需进入对应页面核对。'}</span></p>}
     {views.map((card, index) => <article className="result-card" key={index + ':' + card.tool} aria-busy={loading}>
       <header><span className="result-card-symbol"><ResultCardIcon card={card}/></span><div className="result-card-heading"><strong>{cardTitle(card)}</strong><small>{cardScope(card.scope)||'访问范围未返回'}</small></div><StatusBadge domain="cardRead" code={card.status}/></header>
       {card.type === 'METRICS' && <><p className="card-note">按任务创建时间 · {date(card.from)} 至 {date(card.to)}</p><div className="card-metrics">{Object.entries(metricLabels).map(([key, label]) => <div key={key}><strong>{cardCount(card.metrics?.[key])}</strong><span>{label}</span></div>)}</div></>}

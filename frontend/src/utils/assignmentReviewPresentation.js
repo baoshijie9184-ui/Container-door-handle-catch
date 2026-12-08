@@ -3,13 +3,12 @@ import { beijingDateTime } from './beijingTime.js'
 // Read only the existing immutable assignment proposal, never the current task.
 const fields = [
   ['assignee', '复检员工'],
-  ['assigneeUserId', '复检员工 ID'], ['dueAt', '截止时间'],
+  ['dueAt', '截止时间'],
   ['assignmentRemark', '分派备注']
 ]
 function value(source, key, proposed) {
   if (!source || !Object.prototype.hasOwnProperty.call(source, key) || source[key] === undefined) return '未记录'
   const raw = source[key]
-  if (key === 'assigneeUserId') return Number.isSafeInteger(raw) && raw > 0 ? String(raw) : '未记录'
   if (raw === null || raw === '') {
     if (key === 'dueAt') return '未设置'
     if (key === 'assignmentRemark') return '未填写'

@@ -32,7 +32,7 @@ export default function AgentActionAudit({ actionId, revision, operation, scopeK
     } catch (failure) {
       if (version !== generation.current || controller.signal.aborted) return;
       if ([401, 403, 404].includes(failure.status)) { setRecords(null); setError('当前账号无法读取该操作的审计，请核对权限及原记录。'); }
-      else setError('审计暂不可读取；已读内容仅为上次快照，请重新读取核对。不会重发业务操作。');
+      else setError('审计暂不可读取；已读内容仅为上次读取记录，请重新读取核对。不会重发业务操作。');
     } finally { if (version === generation.current) { activeRead.current = null; setLoading(false); } }
   }
   function toggle() {
@@ -45,7 +45,7 @@ export default function AgentActionAudit({ actionId, revision, operation, scopeK
     {open && <section id={panelId} className="action-audit-panel" aria-busy={loading} aria-labelledby={panelId + '-title'}>
       <header className="action-audit-heading"><strong id={panelId + '-title'}>操作审计时间线</strong><Button size="small" loading={loading} disabled={disabled} onClick={load}><RefreshCw size={14} aria-hidden="true"/>重新读取</Button></header>
       <p className="action-audit-hint">提议 <code>{actionId}</code> · V{revision}。仅展示本次已读审计；读取失败不代表业务操作失败。</p>
-      {loading && <p className="action-audit-read-state" role="status">{records ? '正在读取，当前保留上次审计快照。' : '正在读取原操作的审计记录…'}</p>}
+      {loading && <p className="action-audit-read-state" role="status">{records ? '正在读取，当前保留上次审计记录。' : '正在读取原操作的审计记录…'}</p>}
       {error && <p className="action-audit-error" role="alert">{error}</p>}
       {records && <><p className="action-audit-count">本次已读取 {records.length.toLocaleString('zh-CN')} 条</p>
         {records.length > 0 ? <ol className="action-audit-events" tabIndex={0} aria-label="操作审计记录，可滚动阅读">{records.map(event => <li key={event.id} data-result={event.result}>

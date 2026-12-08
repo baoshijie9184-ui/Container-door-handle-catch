@@ -1,6 +1,6 @@
 <template>
   <el-dialog v-model="visible" title="人员设备分配" class="employee-assignment-dialog" width="min(820px, 96vw)" append-to-body :close-on-click-modal="!locked" :close-on-press-escape="!locked" :show-close="!locked">
-    <div class="assignment-person"><span class="assignment-person-icon"><AppIcon name="User" :size="23" /></span><div><strong>{{ person?.name || '人员资料尚未读取' }}</strong><p>员工编号 {{ person?.employeeNumber || '未记录' }} · 人员 ID {{ employeeId || '未记录' }}</p><p v-if="person">{{ employeeTypeLabel(person.employeeType) }} · {{ person.department || '部门未记录' }}</p></div><StatusBadge v-if="person" domain="employee" :code="person.status" /></div>
+    <div class="assignment-person"><span class="assignment-person-icon"><AppIcon name="User" :size="23" /></span><div><strong>{{ person?.name || '人员资料尚未读取' }}</strong><p>员工工号 {{ person?.employeeNumber || '未记录' }}</p><p v-if="person">{{ employeeTypeLabel(person.employeeType) }} · {{ person.department || '部门未记录' }}</p></div><StatusBadge v-if="person" domain="employee" :code="person.status" /></div>
     <div class="assignment-read-heading"><p>先选择设备，再核对目标人员与设备后确认。岗位不等同账号权限，提交仍由服务端校验。</p><el-button size="small" :loading="loading" :disabled="phase!=='IDLE'" @click="loadContext()"><AppIcon name="Refresh" :size="14" />重新读取关系</el-button></div>
     <el-alert v-if="personError" :title="personError" type="error" show-icon :closable="false" />
     <p v-if="phase!=='IDLE'" class="assignment-progress" role="status"><AppIcon name="Connection" :size="16" />{{ phase==='VERIFYING' ? '正在核对当前人员与设备关系，尚未发送变更' : '正在等待设备操作回执，请稍候' }}</p>
@@ -24,7 +24,7 @@
 
     <Transition name="assignment-review"><section v-if="proposal" ref="proposalRef" tabindex="-1" class="assignment-proposal" :aria-label="proposal.action==='ASSIGN' ? '确认分配对象' : '确认解除对象'">
       <h3><AppIcon name="Lock" :size="17" />{{ proposal.action==='ASSIGN' ? '确认设备分配' : '确认解除分配' }}</h3>
-      <dl><div><dt>目标人员</dt><dd>{{ proposal.employeeName }}<small>员工编号 {{ proposal.employeeNumber }} · ID {{ proposal.employeeId }}</small></dd></div><div><dt>目标设备</dt><dd>{{ proposal.deviceCode }}<small>{{ proposal.modelName }} · ID {{ proposal.deviceId }}</small></dd></div><div><dt>人员业务岗位</dt><dd>{{ employeeTypeLabel(proposal.employeeType) }}</dd></div><div><dt>设备记录状态</dt><dd><StatusBadge domain="device" :code="proposal.deviceStatus" /></dd></div></dl>
+      <dl><div><dt>目标人员</dt><dd>{{ proposal.employeeName }}<small>员工工号 {{ proposal.employeeNumber }}</small></dd></div><div><dt>目标设备</dt><dd>{{ proposal.deviceCode }}<small>{{ proposal.modelName }}</small></dd></div><div><dt>人员业务岗位</dt><dd>{{ employeeTypeLabel(proposal.employeeType) }}</dd></div><div><dt>设备记录状态</dt><dd><StatusBadge domain="device" :code="proposal.deviceStatus" /></dd></div></dl>
       <p>{{ proposal.action==='ASSIGN' ? '提交设备分配并按人员业务岗位更新设备状态；实际关系与状态以回执后重新读取为准。' : '解除目标人员与设备的分配关系，不删除人员或设备登记。' }}</p>
       <div class="assignment-proposal-actions"><el-button :disabled="locked" @click="backToSelection">返回选择</el-button><el-button :type="proposal.action==='ASSIGN' ? 'primary' : 'danger'" :loading="phase!=='IDLE'" :disabled="locked || !canPrepare(proposal.action)" @click="confirm"><AppIcon name="DocumentChecked" :size="15" />{{ proposal.action==='ASSIGN' ? '确认分配' : '确认解除分配' }}</el-button></div>
     </section></Transition>

@@ -72,8 +72,8 @@ const selectedProofText = computed(() => {
     : options.value.find(row => String(row.userId) === String(props.userId))
   const code = current?.employeeNumber || props.modelValue || ''
   const name = current?.employeeName ? ' · ' + current.employeeName : ''
-  const identity = code ? `${code}${name}` : `账号 ${props.userId}`
-  return `${identity}（ID ${props.userId} · 在岗检测员工 · 已固定快照）`
+  const identity = code ? `${code}${name}` : '已选检测员工'
+  return `${identity} · 在岗检测员工`
 })
 
 function queueSearch(keyword) {
@@ -108,7 +108,7 @@ async function search(keyword = '') {
       if (matched) selectedAccount.value = matched
     }
     if (response.data.data.length && !options.value.length) {
-      error.value = '当前服务未返回可核对的账号 ID 与快照，请核对前后端版本'
+      error.value = '当前服务未返回可核对的员工账号资料，请刷新后重试'
     }
   } catch (failure) {
     if (id === generation) {

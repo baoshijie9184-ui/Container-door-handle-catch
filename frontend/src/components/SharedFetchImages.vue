@@ -35,7 +35,7 @@ let mounted=true,generation=0,promptOpen=false
 const labels={ACTIVE:'尚未回收',RETIRING:'封存核对中',DELETING:'回收中',REMOVED:'已核实回收',NEEDS_REVIEW:'结果待核对'}
 const label=value=>labels[value]||'状态未知'
 const bytes=value=>typeof value==='number'&&Number.isFinite(value)&&value>=0?`${(value/1048576).toFixed(2)} MiB`:'未知'
-const referenceLabel=key=>({deploymentBaselineUnverified:'部署基线待核实',deploymentRetained:'部署及恢复保留',registrations:'当前账号登记',unknownRegistrations:'登记资料待核实',retainedOrUnverified:'回退保留或安装待核实',unknownSnapshots:'历史快照待核实',pendingExecutions:'执行或退出待核实',pendingInstallations:'全系统待结束安装'}[key]||'其他引用')
+const referenceLabel=key=>({deploymentBaselineUnverified:'部署基线待核实',deploymentRetained:'部署及恢复保留',registrations:'当前账号登记',unknownRegistrations:'登记资料待核实',retainedOrUnverified:'回退保留或安装待核实',unknownSnapshots:'历史记录待核实',pendingExecutions:'执行或退出待核实',pendingInstallations:'全系统待结束安装'}[key]||'其他引用')
 async function refresh(){
   const token=++generation;loading.value=true;error.value=''
   try{const result=await request.get('/api/agent/mcp/fetch/shared-images',{timeout:90000});if(mounted&&token===generation)state.value=result.data}

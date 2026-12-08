@@ -46,7 +46,7 @@
         <TableReadHint v-if="accounts.length" />
         <el-table :scrollbar-tabindex="0" role="region" aria-label="账号与人员关联" :data="accounts" v-loading="loading" row-key="userId">
           <template #empty><CollectionEmptyState :loading="loading" :error="accountError||error" :filtered="!!appliedKeyword" empty-title="暂无可查看账号" empty-description="这里只显示当前账号有权限查看的关联记录。" @retry="retryLoad" @reset="resetSearch" /></template>
-          <el-table-column label="登录账号" min-width="175"><template #default="{row}"><div class="organization-account-cell"><strong>{{ row.username||'账号名称未记录' }}</strong><small>{{ roleLabel(row.role) }} · ID {{ row.userId }}</small></div></template></el-table-column>
+          <el-table-column label="登录账号" min-width="175"><template #default="{row}"><div class="organization-account-cell"><strong>{{ row.username||'账号名称未记录' }}</strong><small>{{ roleLabel(row.role) }}</small></div></template></el-table-column>
           <el-table-column label="员工关联" min-width="180"><template #default="{ row }"><div class="organization-account-cell"><strong>{{ employeeLabel(row) }}</strong></div></template></el-table-column>
           <el-table-column v-if="userStore.capabilities?.changeHistory" label="关联最近修改" min-width="205"><template #default="{row}"><ResourceMutationSummary :latest="bindingChanges[String(row.userId)]" :revision="row.bindingVersion" resource-type="ACCOUNT_BINDING" :resource-id="row.userId" domain="ORGANIZATION" /></template></el-table-column>
           <el-table-column label="部门" min-width="140"><template #default="{ row }">{{ departmentLabel(row) }}</template></el-table-column>
@@ -64,7 +64,7 @@
     <CollaborationRefreshNotice :changed="organizationChanged" :editing="organizationEditing" :history-to="{path:'/operations/audit',query:{domain:'ORGANIZATION'}}" @refresh="refreshOrganizationLatest" />
     <el-dialog class="organization-dialog" append-to-body v-model="bindingDialog" title="关联员工" width="min(540px, 94vw)" :close-on-click-modal="!saving" :close-on-press-escape="!saving" :show-close="!saving">
       <el-form v-if="selectedAccount" label-position="top" @submit.prevent="saveBinding">
-        <div class="organization-binding-target"><AppIcon name="Key" :size="23" /><div><strong>{{ selectedAccount.username || '账号名称未记录' }}</strong><small>{{ roleLabel(selectedAccount.role) }} · 账号 ID {{ selectedAccount.userId }} · 版本 {{ selectedAccount.bindingVersion??'待核对' }}</small></div></div>
+        <div class="organization-binding-target"><AppIcon name="Key" :size="23" /><div><strong>{{ selectedAccount.username || '账号名称未记录' }}</strong><small>{{ roleLabel(selectedAccount.role) }} · 版本 {{ selectedAccount.bindingVersion??'待核对' }}</small></div></div>
         <p class="muted">原关联：{{ employeeLabel(selectedAccount) }}</p>
         <el-form-item label="关联员工">
           <el-select v-model="selectedEmployee" popper-class="business-select-popper" filterable remote :remote-method="findEmployees" :loading="employeeLoading" clearable aria-label="输入姓名或从在岗员工中选择" placeholder="输入姓名或从在岗员工中选择" style="width:100%" :disabled="saving||bindingUncertain">
@@ -72,7 +72,7 @@
           </el-select>
         </el-form-item>
         <p class="muted">清空员工后保存可解除关联。一个员工只能关联一个账号，账号角色和任务归属按原规则生效。</p>
-        <p v-if="bindingChanged" class="organization-binding-change"><AppIcon :name="selectedEmployee==null?'Warning':'Connection'" :size="16" />{{ selectedEmployee==null?'将解除此账号的员工关联，不删除员工资料或历史记录。':'本次将使用所选员工编号 '+selectedEmployee+'，请核对姓名与编号。' }}</p>
+        <p v-if="bindingChanged" class="organization-binding-change"><AppIcon :name="selectedEmployee==null?'Warning':'Connection'" :size="16" />{{ selectedEmployee==null?'将解除此账号的员工关联，不删除员工资料或历史记录。':'将更新此账号的员工关联，请核对上方所选姓名与工号。' }}</p>
         <p v-if="!bindingRevisionKnown" class="organization-binding-change">关联版本尚未核对，请关闭并刷新账号列表后再操作。</p>
         <p v-if="bindingUncertain" class="organization-binding-change">保存结果尚未确认，请先关闭并核对账号列表，不直接重复提交。</p>
         <el-alert v-if="employeeError" :title="employeeError" type="error" :closable="false" /><el-button v-if="employeeError" :disabled="saving||bindingUncertain" :loading="employeeLoading" @click="findEmployees(lastEmployeeQuery)">重新读取员工</el-button>
@@ -234,16 +234,16 @@ function openBinding(row) {
 }
 async function saveBinding(){
   if(saving.value || loading.value || error.value || accountError.value || !selectedAccount.value || !isSupervisor.value || !bindingChanged.value || !bindingRevisionKnown.value || employeeLoading.value || employeeError.value || bindingUncertain.value)return
-  const target=Object.freeze({userId:resourceId(selectedAccount.value.userId),employeeId:selectedEmployee.value==null?null:resourceId(selectedEmployee.value),version:selectedAccount.value.bindingVersion}),scope=accountGeneration
+  const target=Object.freeze({userId:resourceId(selectedAccount.value.userId),username:selectedAccount.value.username||'',employeeId:selectedEmployee.value==null?null:resourceId(selectedEmployee.value),version:selectedAccount.value.bindingVersion}),scope=accountGeneration
   if(!target.userId || target.employeeId==='')return
   saving.value=true;bindingError.value=''
   try{
     const result=unwrap(await request.put(`/api/organization/accounts/${target.userId}/employee`,{employeeId:target.employeeId,version:target.version},{headers}))
     if(!currentAccount(scope))return
     if(resourceId(result?.userId)!==target.userId || (target.employeeId===null?result.employeeId!=null:resourceId(result.employeeId)!==target.employeeId) || !Number.isSafeInteger(result.bindingVersion) || result.bindingVersion<0)throw new Error('未收到匹配的账号关联回执，结果待核对')
-    mutationReceipt.value={state:'SUCCEEDED',message:`已收到账号 ID ${target.userId} 的关联更新回执，请核对列表及变更记录。`}
+    mutationReceipt.value={state:'SUCCEEDED',message:`已收到账号 ${target.username||'目标账号'} 的关联更新回执，请核对列表及变更记录。`}
     bindingDialog.value=false;await refresh()
-  }catch(err){if(currentAccount(scope)){bindingError.value=message(err);bindingUncertain.value=uncertainWrite(err);if(bindingUncertain.value){uncertainBindings.value=new Set([...uncertainBindings.value,target.userId]);mutationReceipt.value={state:'UNKNOWN',message:`账号 ID ${target.userId} 的关联结果待核对，当前页面不会重发；请读取列表与变更记录。`}}}}
+  }catch(err){if(currentAccount(scope)){bindingError.value=message(err);bindingUncertain.value=uncertainWrite(err);if(bindingUncertain.value){uncertainBindings.value=new Set([...uncertainBindings.value,target.userId]);mutationReceipt.value={state:'UNKNOWN',message:`账号 ${target.username||'目标账号'} 的关联结果待核对，当前页面不会重发；请读取列表与变更记录。`}}}}
   finally{if(currentAccount(scope))saving.value=false}
 }
 async function createDepartment(){

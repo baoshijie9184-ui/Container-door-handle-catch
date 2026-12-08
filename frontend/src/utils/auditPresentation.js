@@ -40,7 +40,7 @@ const actions = {
   RESTORE: '恢复',
   ROLLBACK: '回滚',
   ACTIVATE: '启用',
-  RECONCILE_SNAPSHOT: '同步身份快照',
+  RECONCILE_SNAPSHOT: '同步身份记录',
   RETRY_ACCEPTED: '重试已受理',
   PROFILE_APPROVE: '批准资料修改',
   CREATE_OBJECT_UPLOAD_STARTED: '开始上传对象',

@@ -14,7 +14,7 @@
       </details>
     </div>
     <details v-if="delivery" class="audit-byte-explanation"><summary>如何理解写出字节</summary><p>字节数是服务端已返回的写调用计数下界，不是浏览器接收字节或流量账单。206 响应可能为部分或多段内容，计数可能包含多段边界及错误响应，不能当作文件净字节。</p></details>
-    <p class="audit-snapshot-note">以上来自已加载列表的快照，未重新读取业务资源，不包含文件正文或私有地址。</p>
+    <p class="audit-snapshot-note">以上来自当前已加载的记录明细，未重新读取业务资源，不包含文件正文或私有地址。</p>
     <router-link v-if="auditPageLink(record.domain)" :to="auditPageLink(record.domain)" class="audit-source-link"><AppIcon name="ArrowRight" :size="15" />打开对应业务列表</router-link>
   </section>
 </template>

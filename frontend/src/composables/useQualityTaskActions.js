@@ -204,7 +204,7 @@ export function useQualityTaskActions({
       ElMessage.warning('请选择复检员工')
       return
     }
-    if(!assignmentForm.assigneeUserId || !assignmentForm.assigneeRevision){ElMessage.warning('请从员工账号列表重新选择复检员工，以固定账号 ID');return}
+    if(!assignmentForm.assigneeUserId || !assignmentForm.assigneeRevision){ElMessage.warning('请从员工列表中重新选择复检员工');return}
 
     if (!allowed(assignmentTask.value, 'ASSIGN', canAssignQualityTask)) return
     assignmentSubmitting.value = true

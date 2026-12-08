@@ -3,7 +3,7 @@
     <details v-if="availability" class="transfer-availability"><summary><AppIcon name="DocumentChecked" :size="15" />检测创建核对暂不可用</summary><p role="status">{{ availabilityMessage }}</p><el-button size="small" :loading="loading" :disabled="hasCurrentWrite()" @click="refresh">重新读取能力与状态</el-button></details>
     <header v-if="!compact" class="transfer-heading"><strong><AppIcon name="DocumentChecked" :size="17" />检测创建结果核对</strong><el-button size="small" :loading="loading" :disabled="hasCurrentWrite()" @click="refresh">刷新状态</el-button></header>
     <p v-if="!compact" class="transfer-intro">核对原创建命令的文件与回执，再决定是否完成创建。此处不重新上传图片。</p>
-    <p v-if="loading" class="transfer-read-note" role="status">{{ rows.length ? '正在读取，当前保留上次快照；读取完成前不能提交处置。' : '正在读取核对状态；读取完成前不能提交处置。' }}</p>
+    <p v-if="loading" class="transfer-read-note" role="status">{{ rows.length ? '正在读取，当前保留上次读取记录；读取完成前不能提交处置。' : '正在读取核对状态；读取完成前不能提交处置。' }}</p>
     <p v-if="error" role="alert" class="transfer-error">{{ error }}</p>
     <p v-if="(error || availability) && lastRequest" class="transfer-read-note">操作请求 {{ operationNames[lastRequest.action] }} · 请求 <code>{{ lastRequest.requestId }}</code>。请保留编号核对，不会自动重发。</p>
     <article v-for="row in rows" :key="row.commandId" class="transfer-record" :data-status="row.status" :aria-busy="busy.has(row.commandId)">
