@@ -144,6 +144,7 @@ class FolderTaskBoardTest {
         assertEquals(2, items.size());
         assertEquals(true, items.get(0).get("dispatched"));
         assertEquals("CHECKED", items.get(0).get("effectiveListPhase"));
+        assertEquals("DONE", items.get(0).get("phase"));
         assertEquals("张三", items.get(0).get("detectorName"));
         assertEquals("DET-001", items.get(0).get("detectorEmployeeNumber"));
         assertEquals("张主管", items.get(0).get("verifierName"));
@@ -152,6 +153,7 @@ class FolderTaskBoardTest {
 
         assertEquals(false, items.get(1).get("dispatched"));
         assertEquals("VERIFYING", items.get(1).get("effectiveListPhase"));
+        assertEquals("VERIFYING", items.get(1).get("phase"));
         assertEquals("周检", items.get(1).get("detectorName"));
         assertEquals("DET-080", items.get(1).get("detectorEmployeeNumber"));
         assertEquals("李四", items.get(1).get("verifierName"));
@@ -271,7 +273,42 @@ class FolderTaskBoardTest {
         assertTrue(sql.contains("WHEN 'WAITING_CHECK' THEN 'MODEL_DONE'"));
         assertTrue(sql.contains("WHEN 'READY' THEN 'DETECTING'"));
         assertTrue(sql.contains("WHEN 'CHECKED' THEN 'DONE'"));
+        assertTrue(sql.contains("t.upload_approval_status='APPROVED'"));
         assertEquals("MODEL_DONE", params.getValue().getValue("phase"));
+    }
+
+    @Test void supervisorDetectionTaskListIncludesWaitingCheckAsModelDoneAndAlignsWithBoardPhases() {
+        var db = mock(NamedParameterJdbcTemplate.class);
+        var users = mock(BusinessUserDirectory.class);
+        var access = mock(DetectionTaskAccessPolicy.class);
+        when(access.currentSqlScope("t.")).thenReturn(new DetectionTaskAccessPolicy.SqlScope("1=1", Map.of()));
+        when(access.qualityAssigneeSql("t.", ":actor", ":username")).thenReturn("t.assignee_user_id=:actor");
+        when(users.authenticated()).thenReturn(new BusinessUserDirectory.Identity(1L, "SUP-001", true));
+        when(db.queryForObject(anyString(), any(SqlParameterSource.class), eq(Long.class))).thenReturn(0L);
+        when(db.queryForList(anyString(), any(SqlParameterSource.class))).thenReturn(List.of());
+
+        var board = new FolderTaskBoard(db, mock(OssPreviewStorage.class), mock(DetectionTaskServiceImpl.class),
+                access, users, mock(EmployeeAccountNumbers.class), mock(EmployeeNumberDirectory.class),
+                mock(AgentUserDirectory.class), mock(OssStorageService.class), mock(DetectionUploadMetadataStore.class),
+                mock(DetectionWorkUnitAudit.class), mock(DetectionUploadApproval.class), new ObjectMapper());
+
+        board.list("MODEL_DONE", null, null, false, false, null, "detection", null, 1, 20);
+
+        var countSql = ArgumentCaptor.forClass(String.class);
+        var params = ArgumentCaptor.forClass(SqlParameterSource.class);
+        verify(db).queryForObject(countSql.capture(), params.capture(), eq(Long.class));
+        String sql = countSql.getValue();
+        assertTrue(sql.contains("WHEN 'WAITING_CHECK' THEN 'MODEL_DONE'"));
+        assertTrue(sql.contains("WHEN 'FOLLOW_UP' THEN 'MODEL_DONE'"));
+        assertEquals("MODEL_DONE", params.getValue().getValue("phase"));
+        @SuppressWarnings("unchecked")
+        var listPhases = (java.util.Set<String>) params.getValue().getValue("listPhases");
+        assertTrue(listPhases.contains("WAITING_CHECK"));
+        assertTrue(listPhases.contains("FOLLOW_UP"));
+        assertTrue(listPhases.contains("READY"));
+        assertTrue(listPhases.contains("DETECTING"));
+        assertFalse(listPhases.contains("VERIFYING"));
+        assertFalse(listPhases.contains("CHECKED"));
     }
 
     @Test void supervisorBoardIncludesUsableAwaitingUploadsInReadyAndMovesDispatchedReadyFoldersToDetecting() {

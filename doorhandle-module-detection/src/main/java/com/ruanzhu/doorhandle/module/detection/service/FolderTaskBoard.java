@@ -53,13 +53,18 @@ public class FolderTaskBoard {
     private static final String FORMAL_VERIFICATION_TASK = BusinessDetectionTasks.dispatchedFolderForUpload("t.");
     private static final String FORMAL_VERIFICATION_ONLY = BusinessDetectionTasks.verificationTaskFilter("t.");
     private static final Set<String> BOARD_PHASES = Set.of("READY","DETECTING","VERIFYING","DONE","FAILED","MODEL_DONE");
+    private static final Set<String> DETECTION_BOARD_PHASES = Set.of("READY","DETECTING","MODEL_DONE","FAILED");
     private static final Map<String,Set<String>> SUPERVISOR_LISTS = Map.of(
-            "detection", Set.of("UPLOADING","READY","DETECTING","FAILED","CANCELLED","MODEL_DONE"),
+            "detection", Set.of("UPLOADING","READY","DETECTING","FAILED","CANCELLED","MODEL_DONE","WAITING_CHECK","FOLLOW_UP"),
             "verification", Set.of("WAITING_CHECK","VERIFYING","CHECKED","FOLLOW_UP"));
     // Older completed runs can have no verification record. They remain in the detection list.
     private static final String LIST_PHASE = listPhaseSql("t.");
     // Aggregate filters align with the 5 lifecycle stages: 待初次检测 / 初次检测中 / 初次检测完成 / 复检中 / 复检完成.
     private static final String PHASE = phaseFromListPhaseSql(LIST_PHASE, false);
+    private static final String UPLOAD_FALLBACK_PHASE =
+            "CASE WHEN t.status IN ('UPLOADING','UPLOADED','READY','PENDING') AND COALESCE(t.processed_images,0)=0 "
+            + "THEN CASE WHEN (" + DetectionUploadApproval.USABLE + ") THEN 'READY' ELSE NULL END "
+            + "ELSE (" + PHASE + ") END";
 
     private static String listPhaseSql(String alias) {
         return """
@@ -147,12 +152,18 @@ public class FolderTaskBoard {
         if (taskList != null || inbox) where += " AND " + BusinessDetectionTasks.filter("t.");
         if (taskList != null) {
             if (!actor.supervisor()) throw new BusinessException(403,"仅主管可查看企业任务列表");
-            allowedPhases = SUPERVISOR_LISTS.get(taskList);
-            if (allowedPhases == null) throw bad("未知任务列表");
-            filterPhase = boardListPhase;
+            Set<String> listPhases = SUPERVISOR_LISTS.get(taskList);
+            if (listPhases == null) throw bad("未知任务列表");
+            if ("detection".equals(taskList)) {
+                allowedPhases = DETECTION_BOARD_PHASES;
+                filterPhase = boardPhase;
+            } else {
+                allowedPhases = listPhases;
+                filterPhase = boardListPhase;
+                where += " AND "+FORMAL_VERIFICATION_ONLY;
+            }
             where += " AND ("+boardListPhase+") IN (:listPhases)";
-            if ("verification".equals(taskList)) where += " AND "+FORMAL_VERIFICATION_ONLY;
-            args.addValue("listPhases", allowedPhases);
+            args.addValue("listPhases", listPhases);
         }
         if (assignedTaskId != null) {
             where += " AND t.task_id=:assignedTaskId AND w.assignee_user_id=CAST(:actor AS CHAR)";
@@ -254,17 +265,17 @@ public class FolderTaskBoard {
                 args.addValue("q", normalizedQ).addValue("qLegacy", legacyQ);
             }
         }
-        String effectiveUploadPhase = PHASE;
+        String effectiveUploadPhase = UPLOAD_FALLBACK_PHASE;
         if (phase != null && !phase.isBlank()) {
             if (!BOARD_PHASES.contains(phase)) throw bad("未知任务阶段");
-            var childScope = access.currentSqlScope("c.");
+            var childScope = taskReadScope("c.");
             String childReadable = childScope == null ? "1=1" : "(" + childScope.predicate() + ")";
             if (childScope != null) childScope.parameters().forEach(args::addValue);
             effectiveUploadPhase = "COALESCE((SELECT " + phaseFromListPhaseSql(listPhaseSql("c."), true)
                     + " FROM detection_task c WHERE c.task_type='OSS_FOLDER' AND c.status<>'CANCELLED'"
                     + " AND t.source_oss_prefix IS NOT NULL AND t.source_oss_prefix<>''"
                     + " AND BINARY c.source_oss_prefix=BINARY t.source_oss_prefix AND " + childReadable
-                    + " ORDER BY c.id DESC LIMIT 1), " + PHASE + ")";
+                    + " ORDER BY c.id DESC LIMIT 1), " + UPLOAD_FALLBACK_PHASE + ")";
             where += " AND " + readable + " AND (" + effectiveUploadPhase + ")=:phase";
             args.addValue("phase", phase);
         }
@@ -353,7 +364,7 @@ public class FolderTaskBoard {
                 .toList();
         var latestChildByPrefix = new HashMap<String,Map<String,Object>>();
         if (!prefixes.isEmpty()) {
-            var scope = access.currentSqlScope("t.");
+            var scope = taskReadScope("t.");
             var args = new MapSqlParameterSource(scope.parameters()).addValue("prefixes", prefixes);
             String sql = """
                     SELECT t.source_oss_prefix AS prefix,
@@ -421,6 +432,7 @@ public class FolderTaskBoard {
             row.put("effectiveListPhase", effListPhase);
             row.put("effectiveModelStatus", effModelStatus);
             row.put("effectiveReviewStatus", effReviewStatus);
+            row.put("phase", effectiveBoardPhase(dispatched, effListPhase, row.get("usable")));
 
             EmployeeLabel detector = null;
             EmployeeLabel verifier = null;
@@ -457,6 +469,23 @@ public class FolderTaskBoard {
             row.put("verifierName", name(verifier));
             row.put("verifierEmployeeNumber", verifier == null ? null : verifier.employeeNumber());
         }
+    }
+
+    private DetectionTaskAccessPolicy.SqlScope taskReadScope(String alias) {
+        var scope = access.currentTaskReadSqlScope(alias);
+        return scope != null ? scope : access.currentSqlScope(alias);
+    }
+
+    private static String effectiveBoardPhase(boolean dispatched, Object effListPhase, Object usable) {
+        if (!(effListPhase instanceof String stage)) return null;
+        return switch (stage) {
+            case "WAITING_CHECK", "FOLLOW_UP", "MODEL_DONE" -> "MODEL_DONE";
+            case "CHECKED" -> "DONE";
+            case "VERIFYING" -> "VERIFYING";
+            case "FAILED", "CANCELLED" -> "FAILED";
+            case "READY", "UPLOADING" -> dispatched ? "DETECTING" : (DetectionUploadApproval.flag(usable) ? "READY" : null);
+            default -> "DETECTING";
+        };
     }
 
     private static void collectBoth(Object id, Object account, Set<Long> ids, Set<String> accounts) {

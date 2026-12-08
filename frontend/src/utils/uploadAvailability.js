@@ -46,9 +46,13 @@ export function availabilityLabel(row) {
   }
   if (listPhase === 'FAILED' || modelStatus === 'FAILED') return '检测失败'
   if (listPhase === 'CANCELLED' || modelStatus === 'CANCELLED') return '已取消'
-  if (row.usable === true || ['UPLOADING', 'UPLOADED', 'READY', 'PENDING'].includes(modelStatus) || ['UPLOAD_INCOMPLETE', 'DRAFT', 'PENDING', 'REJECTED'].includes(row.availabilityReason)) {
-    return '待初次检测'
-  }
+  if (row.usable === true) return '待初次检测'
+  if (row.availabilityReason === 'UPLOAD_INCOMPLETE' || modelStatus === 'UPLOADING') return '上传未完成'
+  if (row.availabilityReason === 'DRAFT') return '待提交申请'
+  if (row.availabilityReason === 'PENDING') return '待主管审批'
+  if (row.availabilityReason === 'REJECTED') return '已退回'
+  if (row.availabilityReason === 'INELIGIBLE' && ['UPLOADED', 'READY', 'PENDING'].includes(modelStatus)) return '原图清单不完整'
+  if (['UPLOADED', 'READY', 'PENDING'].includes(modelStatus)) return '待初次检测'
   return '—'
 }
 

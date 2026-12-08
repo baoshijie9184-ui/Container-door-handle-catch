@@ -3,11 +3,18 @@ const assert = require('node:assert/strict')
 const { importFrontendModule } = require('./helpers/project-source.cjs')
 
 test('批次可用状态和角色操作保持一致',async()=>{
-  const {availabilityLabel,initialDetectorLabel,uploadApprovalActions}=await importFrontendModule('src','utils','uploadAvailability.js')
+  const {availabilityLabel,initialDetectorLabel,isAwaitingInitialDetection,uploadApprovalActions}=await importFrontendModule('src','utils','uploadAvailability.js')
   const row={usable:false,uploadApprovalVersion:0,availabilityReason:'DRAFT',modelStatus:'UPLOADED',detectorName:'张三',detectorEmployeeNumber:'DET-001'}
-  assert.equal(availabilityLabel(row),'待初次检测')
+  assert.equal(availabilityLabel(row),'待提交申请')
+  assert.equal(isAwaitingInitialDetection(row),false)
   assert.equal(initialDetectorLabel(row),'')
+  assert.equal(availabilityLabel({usable:false,availabilityReason:'PENDING',modelStatus:'UPLOADED'}),'待主管审批')
+  assert.equal(availabilityLabel({usable:false,availabilityReason:'REJECTED',modelStatus:'UPLOADED'}),'已退回')
+  assert.equal(availabilityLabel({usable:false,availabilityReason:'UPLOAD_INCOMPLETE',modelStatus:'UPLOADING'}),'上传未完成')
+  assert.equal(availabilityLabel({usable:false,availabilityReason:'INELIGIBLE',modelStatus:'UPLOADED'}),'原图清单不完整')
+  assert.equal(isAwaitingInitialDetection({usable:false,availabilityReason:'INELIGIBLE',modelStatus:'UPLOADED'}),false)
   assert.equal(availabilityLabel({usable:true,modelStatus:'UPLOADED'}),'待初次检测')
+  assert.equal(isAwaitingInitialDetection({usable:true,modelStatus:'UPLOADED'}),true)
   const detectingRow={usable:false,availabilityReason:'DISPATCHED',dispatched:true,effectiveModelStatus:'READY',detectorName:'张三',detectorEmployeeNumber:'DET-001'}
   assert.equal(availabilityLabel(detectingRow),'初次检测中（张三 · DET-001）')
   assert.equal(initialDetectorLabel(detectingRow),'')
