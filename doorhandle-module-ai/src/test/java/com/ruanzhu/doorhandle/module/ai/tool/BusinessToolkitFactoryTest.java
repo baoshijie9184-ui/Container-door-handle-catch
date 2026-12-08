@@ -166,7 +166,7 @@ class BusinessToolkitFactoryTest {
         var listOut = toolkit.getTool("search_detection_tasks")
                 .callAsync(ToolCallParam.builder().input(Map.of("page", 1, "size", 20)).build())
                 .block().getOutput().toString();
-        assertThat(listOut).contains("待启动", "待检测", "待复检")
+        assertThat(listOut).contains("检测中", "待检测", "待复检")
                 .doesNotContain("READY", "PENDING_DETECTION", "PENDING");
     }
 }

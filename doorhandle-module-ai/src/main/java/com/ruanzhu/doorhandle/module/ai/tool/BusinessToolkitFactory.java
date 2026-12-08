@@ -320,7 +320,7 @@ public class BusinessToolkitFactory {
         return switch (status.trim().toUpperCase(Locale.ROOT)) {
             case "UPLOADING" -> "上传中";
             case "UPLOADED" -> "已上传";
-            case "READY" -> "待启动";
+            case "READY" -> "检测中";
             case "PENDING", "QUEUED" -> "排队中";
             case "PROCESSING", "RUNNING", "DETECTING" -> "检测中";
             case "COMPLETED" -> "检测完成";

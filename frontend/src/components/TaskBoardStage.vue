@@ -23,8 +23,11 @@ const props = defineProps({
   compact: Boolean,
   verification: Boolean
 })
-const modelCode = computed(() => Number(props.row.totalImages) > 0 &&
-  Number(props.row.failedImages) === Number(props.row.totalImages) ? 'FAILED' : props.row.modelStatus)
+const modelCode = computed(() => {
+  if (Number(props.row.totalImages) > 0 && Number(props.row.failedImages) === Number(props.row.totalImages)) return 'FAILED'
+  if (props.row.taskType === 'OSS_FOLDER' && props.row.modelStatus === 'READY') return 'DETECTING'
+  return props.row.modelStatus
+})
 const completedReview = computed(() => ['REVIEWED', 'SKIPPED'].includes(props.row.reviewStatus))
 const badgeDomain = computed(() => !props.verification ? 'detection' : completedReview.value ? 'review' : 'boardVerification')
 const badgeCode = computed(() => !props.verification ? modelCode.value : completedReview.value ? props.row.reviewStatus : props.row.listPhase)
