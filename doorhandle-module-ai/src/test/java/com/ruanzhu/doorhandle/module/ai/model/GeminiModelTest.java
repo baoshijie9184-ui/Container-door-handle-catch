@@ -8,6 +8,7 @@ import com.ruanzhu.doorhandle.module.ai.config.AgentScopeProperties;
 import io.agentscope.core.message.AssistantMessage;
 import io.agentscope.core.message.Msg;
 import io.agentscope.core.message.TextBlock;
+import io.agentscope.core.message.ThinkingBlock;
 import io.agentscope.core.message.ToolResultMessage;
 import io.agentscope.core.message.ToolUseBlock;
 import io.agentscope.core.message.UserMessage;
@@ -156,6 +157,74 @@ class GeminiModelTest {
             assertThat(models.catalog().fallbackModel()).isNull();
             assertThat(models.resolve(agent.getModel())).isNotNull();
             assertThat(frozen.isFreeTierFallbackOnly()).isFalse();
+        }
+    }
+
+    @Test void geminiThinkingDefaultAppliesLowWithThoughtsOnlyToSupportedReasoningModels() throws Exception {
+        for (String model : List.of("gemini-4-neon", "gemini-4-hydrogen", "gemini-4-carbon", "gemini-3.8-flash", "gemini-3.1-pro-preview")) {
+            var config = GeminiHistoryFormatter.defaultThinkingConfig(model);
+            assertThat(config).as(model).isPresent();
+            assertThat(config.get().thinkingLevel().map(Object::toString)).contains("LOW");
+            assertThat(config.get().includeThoughts()).contains(true);
+        }
+        for (String untouched : List.of("gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.1-flash-lite-image",
+                "gemini-3.8-flash-tts", "gemini-2.5-flash", "gemini-2.0-flash", "")) {
+            assertThat(GeminiHistoryFormatter.defaultThinkingConfig(untouched)).as(untouched).isEmpty();
+        }
+        var explicitBuilder = com.google.genai.types.GenerateContentConfig.builder();
+        new GeminiHistoryFormatter("gemini-4-neon").applyOptions(
+                explicitBuilder,
+                GenerateOptions.builder().thinkingBudget(512).build(),
+                GenerateOptions.builder().build());
+        var explicitThinking = explicitBuilder.build().thinkingConfig().orElseThrow();
+        assertThat(explicitThinking.thinkingBudget()).contains(512);
+        assertThat(explicitThinking.thinkingLevel()).isEmpty();
+
+        ObjectMapper json = new ObjectMapper();
+        var bodiesByPath = new java.util.concurrent.ConcurrentHashMap<String, JsonNode>();
+        var gateway = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        gateway.createContext("/llm/gemini/", exchange -> {
+            String path = exchange.getRequestURI().getPath();
+            bodiesByPath.put(path, json.readTree(exchange.getRequestBody()));
+            byte[] data = ("data: {\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"text\":\"先核对问题\",\"thought\":true}]}}]}\n\n"
+                    + "data: {\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"text\":\"已就绪\"}]},\"finishReason\":\"STOP\"}]}\n\n")
+                    .getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().set("Content-Type", "text/event-stream");
+            exchange.sendResponseHeaders(200, data.length);
+            exchange.getResponseBody().write(data);
+            exchange.close();
+        });
+        gateway.start();
+
+        var props = new AgentModelProperties();
+        props.getGemini().setApiKey("fixture-google");
+        props.getGemini().setModel("gemini-3.5-flash-lite");
+        props.getGemini().setAdditionalModels(List.of("gemini-4-neon"));
+        props.setGatewayBaseUrl("http://127.0.0.1:" + gateway.getAddress().getPort());
+        try (var models = new AgentModelService(props, new AgentScopeProperties())) {
+            var neonResponses = models.resolve("gemini:gemini-4-neon")
+                    .stream(List.of(new UserMessage("只回复已就绪")), List.of(), GenerateOptions.builder().stream(true).build())
+                    .collectList().block(Duration.ofSeconds(10));
+            assertThat(neonResponses).hasSize(2);
+            assertThat(neonResponses.get(0).getContent().get(0)).isInstanceOfSatisfying(ThinkingBlock.class,
+                    tb -> assertThat(tb.getThinking()).isEqualTo("先核对问题"));
+            assertThat(neonResponses.get(1).getContent().get(0)).isInstanceOfSatisfying(TextBlock.class,
+                    tb -> assertThat(tb.getText()).isEqualTo("已就绪"));
+
+            models.resolve("gemini:gemini-3.5-flash-lite")
+                    .stream(List.of(new UserMessage("只回复已就绪")), List.of(), GenerateOptions.builder().stream(true).build())
+                    .collectList().block(Duration.ofSeconds(10));
+
+            JsonNode neonThinking = bodiesByPath.get("/llm/gemini/v1beta/models/gemini-4-neon:streamGenerateContent")
+                    .path("generationConfig").path("thinkingConfig");
+            assertThat(neonThinking.path("thinkingLevel").asText()).isEqualTo("LOW");
+            assertThat(neonThinking.path("includeThoughts").asBoolean()).isTrue();
+
+            JsonNode liteGenCfg = bodiesByPath.get("/llm/gemini/v1beta/models/gemini-3.5-flash-lite:streamGenerateContent")
+                    .path("generationConfig");
+            assertThat(liteGenCfg.has("thinkingConfig")).isFalse();
+        } finally {
+            gateway.stop(0);
         }
     }
 }

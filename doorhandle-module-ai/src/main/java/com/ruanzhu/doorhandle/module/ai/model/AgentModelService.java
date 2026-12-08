@@ -238,7 +238,7 @@ public class AgentModelService implements AutoCloseable {
         if (entry.provider().equals("gemini")) {
             var builder = GeminiChatModel.builder().apiKey(config.getApiKey()).vertexAI(false)
                     .modelName(entry.model()).baseUrl(baseUrl).streamEnabled(true).defaultOptions(options)
-                    .formatter(new GeminiHistoryFormatter())
+                    .formatter(new GeminiHistoryFormatter(entry.model()))
                     .httpOptions(HttpOptions.builder().apiVersion("v1beta")
                             .timeout(Math.toIntExact(connections.getTimeout().toMillis()))
                             .retryOptions(HttpRetryOptions.builder().attempts(1)).build());
