@@ -4,7 +4,7 @@
   <template v-else>
    <header><h4><AppIcon name="DocumentChecked" :size="17" />已读检测结果</h4><StatusBadge domain="detection" :code="result.status" /></header>
    <p class="task-result-note">以下为本次已返回的结果快照。检测、复检、任务放行与报告审批分别记录，最新资料请重新读取任务详情。</p>
-   <dl class="task-result-counts"><div><dt>图片总数</dt><dd>{{ count(result.totalImages) }}</dd></div><div><dt>检测成功图片</dt><dd>{{ count(result.successfulImages) }}</dd></div><div><dt>检测失败图片</dt><dd>{{ count(result.failedImages) }}</dd></div></dl>
+   <dl class="task-result-counts"><div><dt>图片总数</dt><dd>{{ count(result.totalImages) }}</dd></div><div><dt>已检测图片</dt><dd>{{ count(result.processedImages ?? result.successfulImages) }}</dd></div><div><dt>漏检图片</dt><dd>{{ count(result.statistics?.noDetectionImages) }}</dd></div></dl>
    <ModelMaintenanceSummary :summary="result.modelMaintenance" />
    <NoDetectionSummary :result="result" />
    <dl v-if="result.dueAt || showReviewSummary" class="task-result-responsibility"><div v-if="result.dueAt"><dt>复检截止</dt><dd>{{ time(result.dueAt) }}</dd></div><template v-if="showReviewSummary"><div><dt>复检</dt><dd><StatusBadge domain="review" :code="result.reviewStatus" :historical-self-review="result.historicalSelfReview" /></dd></div><div v-if="result.reviewConclusion"><dt>复检结论</dt><dd><StatusBadge domain="reviewConclusion" :code="result.reviewConclusion" /></dd></div></template></dl>
@@ -42,7 +42,7 @@ const statisticsRows=computed(()=>{
  if(!stats || typeof stats!=='object' || Array.isArray(stats))return []
  const classes=stats.classCounts,rows=[]
  if(classes && typeof classes==='object' && !Array.isArray(classes))for(const [key,value] of Object.entries(classes))rows.push({key:'class-'+key,label:Object.hasOwn(CATEGORY_LABELS,key)?CATEGORY_LABELS[key]:key,value:count(value)})
- for(const [key,label] of [['noDetectionImages','未检出图片数'],['totalImages','统计图片总数'],['successfulImages','统计成功图片数'],['failedImages','统计失败图片数']])if(Object.hasOwn(stats,key))rows.push({key,label,value:count(stats[key])})
+ for(const [key,label] of [['noDetectionImages','漏检图片数'],['totalImages','统计图片总数'],['successfulImages','已检测图片数']])if(Object.hasOwn(stats,key))rows.push({key,label,value:count(stats[key])})
  if(Object.hasOwn(stats,'missDetectionRate'))rows.push({key:'missDetectionRate',label:'历史未检出统计（原值）',value:typeof stats.missDetectionRate==='number' && Number.isFinite(stats.missDetectionRate)?stats.missDetectionRate.toLocaleString('zh-CN',{maximumFractionDigits:8}):'未知'})
  return rows
 })

@@ -382,11 +382,10 @@ export const useTaskStore = defineStore('task', () => {
     Object.keys(CATEGORY_LABELS).forEach((key) => {
       rows.push({ key: `class-${key}`, label: CATEGORY_LABELS[key], value: Number(classCounts[key] || 0) })
     })
-    if (stats.noDetectionImages !== undefined) rows.push({ key: 'noDetectionImages', label: '未检出图片数', value: Number(stats.noDetectionImages || 0) })
+    if (stats.noDetectionImages !== undefined) rows.push({ key: 'noDetectionImages', label: '漏检图片数', value: Number(stats.noDetectionImages || 0) })
     if (stats.missDetectionRate !== undefined) rows.push({ key: 'missDetectionRate', label: '漏检率', value: `${(Number(stats.missDetectionRate || 0) * 100).toFixed(2)}%` })
     if (stats.totalImages !== undefined) rows.push({ key: 'totalImages', label: '图片总数', value: Number(stats.totalImages || 0) })
-    if (stats.successfulImages !== undefined) rows.push({ key: 'successfulImages', label: '成功图片数', value: Number(stats.successfulImages || 0) })
-    if (stats.failedImages !== undefined) rows.push({ key: 'failedImages', label: '失败图片数', value: Number(stats.failedImages || 0) })
+    if (stats.successfulImages !== undefined) rows.push({ key: 'successfulImages', label: '已检测图片数', value: Number(stats.successfulImages || 0) })
     return rows
   }
 

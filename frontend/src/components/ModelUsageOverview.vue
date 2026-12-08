@@ -26,7 +26,7 @@
           <ModelImageMissRate :groups="row.imageRateGroups" :task-count="row.taskCount" />
         </section>
       </div>
-      <p>漏检率按模型版本和阈值计算，分母为成功检测图片。失败图片单独计数。</p>
+      <p>漏检率按模型版本和阈值计算，分母为已检测图片数。</p>
     </details>
   </section>
 </template>

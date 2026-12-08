@@ -602,10 +602,10 @@
               <el-statistic title="图片总数" :value="traceDetail.totalImages || 0" />
             </el-col>
             <el-col :span="8">
-              <el-statistic title="成功" :value="traceDetail.successfulImages || 0" />
+              <el-statistic title="已检测" :value="traceDetail.processedImages ?? traceDetail.successfulImages ?? 0" />
             </el-col>
             <el-col :span="8">
-              <el-statistic title="失败" :value="traceDetail.failedImages || 0" />
+              <el-statistic title="漏检" :value="traceDetail.statistics?.noDetectionImages ?? 0" />
             </el-col>
           </el-row>
 

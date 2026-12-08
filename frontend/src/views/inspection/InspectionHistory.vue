@@ -95,10 +95,10 @@
                   <el-statistic title="图片总数" :value="task.imageCount || 0" value-style="font-size:18px" />
                 </el-col>
                 <el-col :span="6">
-                  <el-statistic title="成功" :value="task.result?.successfulImages || 0" value-style="font-size:18px;color:#389e0d" />
+                  <el-statistic title="已检测" :value="task.result?.processedImages ?? task.result?.successfulImages ?? 0" value-style="font-size:18px;color:#389e0d" />
                 </el-col>
                 <el-col :span="6">
-                  <el-statistic title="失败" :value="task.result?.failedImages || 0" value-style="font-size:18px;color:#e84749" />
+                  <el-statistic title="漏检" :value="task.result?.statistics?.noDetectionImages ?? 0" value-style="font-size:18px;color:#e84749" />
                 </el-col>
                 <el-col :span="6">
                   <div style="text-align:center">
@@ -388,10 +388,10 @@
               <el-statistic title="图片总数" :value="traceDetail.totalImages || 0" />
             </el-col>
             <el-col :span="8">
-              <el-statistic title="成功" :value="traceDetail.successfulImages || 0" />
+              <el-statistic title="已检测" :value="traceDetail.processedImages ?? traceDetail.successfulImages ?? 0" />
             </el-col>
             <el-col :span="8">
-              <el-statistic title="失败" :value="traceDetail.failedImages || 0" />
+              <el-statistic title="漏检" :value="traceDetail.statistics?.noDetectionImages ?? 0" />
             </el-col>
           </el-row>
 

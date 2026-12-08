@@ -21,7 +21,7 @@
       <dl class="model-detail-metrics model-primary-metrics"><div v-for="[key,label] in metrics" :key="key"><dt>{{ label }}</dt><dd :class="{'is-unknown':modelMetricNumber(model[key])==null}">{{ modelMetricNumber(model[key])==null ? '待核对' : modelMetric(model[key]) }}</dd></div></dl>
       <p class="model-detail-note">AP50、AP75 应分别核对原始评测报告，不能由 AP 推算。</p>
       <dl class="model-detail-metrics model-fact-metrics"><div><dt>整图未检出率（漏检率）</dt><dd>{{ emptyImages.value }}</dd></div><div><dt>实测速度 FPS</dt><dd>{{ modelFps(model.inferenceFps) }}</dd></div></dl>
-      <p class="model-detail-note">{{ emptyImages.description }}。未检出表示没有任何类别目标通过本次阈值，Normal 检出也算检出；失败图片不计入分母，不等同有真实标注的漏检判定。</p>
+      <p class="model-detail-note">{{ emptyImages.description }}。漏检（未检出）表示没有任何类别目标通过本次阈值，Normal 检出也算检出。</p>
       <dl class="model-detail-facts"><dt>训练图片数量</dt><dd>{{ modelTrainingImages(model.trainingImageCount) }}</dd><dt>训练完成日期</dt><dd>{{ modelTime(model.trainingCompletedAt) }}</dd></dl>
       <details v-if="legacyMetrics.length" class="model-storage-details"><summary><AppIcon name="Document" :size="15" />其他历史指标<AppIcon class="model-storage-chevron" name="ArrowDown" :size="13" /></summary><p class="model-detail-note">保留已有登记，不作为当前模型的主评估指标。</p><dl class="model-detail-metrics"><div v-for="[key,label] in legacyMetrics" :key="key"><dt>{{ label }}</dt><dd>{{ modelMetricNumber(model[key])==null ? '待核对' : modelMetric(model[key]) }}</dd></div></dl></details>
       <dl class="model-detail-facts"><dt>评估数据集</dt><dd>{{ model.evaluationDataset || '未记录' }}</dd><dt>登记的平均耗时</dt><dd>{{ modelMilliseconds(model.avgInferenceMs) }}</dd><dt>资料状态</dt><dd><StatusBadge domain="modelEvaluation" :code="model.mlopsStatus" /></dd></dl>

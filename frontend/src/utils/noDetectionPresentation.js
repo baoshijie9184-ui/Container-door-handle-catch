@@ -28,7 +28,7 @@ export function noDetectionSummary(result) {
   if (!['COMPLETED', 'PARTIAL_FAILED', 'FAILED'].includes(status)) {
     return { value: '待完成', description: '任务尚未结束或结束状态未记录，暂不计算最终比例。' }
   }
-  if (successful === 0) return { value: '无法统计', description: '没有成功完成检测的图片；检测失败不作为未检出。' }
-  const description = `${count.toLocaleString('zh-CN')} 张未检出 / ${successful.toLocaleString('zh-CN')} 张成功检测；${failed === null ? '失败张数未记录' : `${failed.toLocaleString('zh-CN')} 张检测失败另列`}。`
+  if (successful === 0) return { value: '无法统计', description: '暂无已检测图片，暂无法计算漏检率。' }
+  const description = `漏检 ${count.toLocaleString('zh-CN')} 张 / 已检测 ${successful.toLocaleString('zh-CN')} 张。`
   return { value: `${(count / successful * 100).toFixed(2)}%`, description }
 }

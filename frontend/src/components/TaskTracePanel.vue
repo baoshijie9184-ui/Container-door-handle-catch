@@ -9,7 +9,7 @@
       <section :ref="node => targets.overview = node" tabindex="-1" aria-label="任务概览">
         <dl v-if="detail.dueAt || detail.assignedAt" class="task-trace-responsibility"><div v-if="detail.dueAt"><dt>复检截止</dt><dd>{{ time(detail.dueAt) }}</dd></div><div v-if="detail.assignedAt"><dt>分派时间</dt><dd>{{ time(detail.assignedAt) }}</dd></div></dl>
         <p v-if="detail.assignmentRemark" class="task-trace-assignment-note"><strong>分派说明</strong>{{ detail.assignmentRemark }}</p>
-        <dl class="task-trace-image-counts"><div><dt>记录图片总数</dt><dd>{{ count(detail.totalImages) }}</dd></div><div><dt>检测成功图片</dt><dd>{{ count(detail.successfulImages) }}</dd></div><div><dt>检测失败图片</dt><dd :data-error="detail.failedImages > 0">{{ count(detail.failedImages) }}</dd></div></dl>
+        <dl class="task-trace-image-counts"><div><dt>记录图片总数</dt><dd>{{ count(detail.totalImages) }}</dd></div><div><dt>已检测图片</dt><dd>{{ count(detail.processedImages ?? detail.successfulImages) }}</dd></div><div><dt>漏检图片</dt><dd :data-error="knownCount(detail.statistics?.noDetectionImages) > 0">{{ count(detail.statistics?.noDetectionImages) }}</dd></div></dl>
         <ModelMaintenanceSummary v-if="['COMPLETED','PARTIAL_FAILED'].includes(detail.status) || detail.statistics?.classCounts" :summary="detail.modelMaintenance" />
         <ReviewCorrectionSummary v-if="detail.reviewCorrections?.editedImageCount || detail.reviewStatus === 'REVIEWED'" :summary="detail.reviewCorrections" :show-empty="detail.reviewStatus === 'REVIEWED'" />
         <NoDetectionSummary :result="detail" />

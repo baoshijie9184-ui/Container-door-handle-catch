@@ -7,7 +7,7 @@
     <template v-if="!verification && !compact && showImageProgress(row)">
       <small v-if="isAwaitingUpload">共 {{ row.totalImages }} 张</small>
       <small v-else>
-        已处理 {{ row.processedImages ?? '—' }} / {{ row.totalImages }} 张<span v-if="missedImages !== null"> · 漏检 {{ missedImages }} 张</span><span v-if="Number(row.failedImages) > 0"> · {{ row.failedImages }} 张失败</span>
+        已处理 {{ row.processedImages ?? '—' }} / {{ row.totalImages }} 张<span v-if="missedImages !== null"> · 漏检 {{ missedImages }} 张</span>
       </small>
     </template>
   </div>

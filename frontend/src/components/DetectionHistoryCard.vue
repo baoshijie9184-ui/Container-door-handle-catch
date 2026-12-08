@@ -23,7 +23,7 @@
       <div class="stage-summary-row" :data-done="stageSummary.initialDone" aria-label="初次检测（模型）">
         <span class="stage-row-label"><i class="stage-step-badge" aria-hidden="true">1</i>初次检测（模型）</span>
         <span class="stage-row-value">
-          共 <strong>{{ count(task.totalImages ?? task.imageCount) }}</strong> 张（成功 {{ count(task.successfulImages) }}<template v-if="knownCount(task.failedImages) > 0"> · <em class="is-danger">失败 {{ count(task.failedImages) }}</em></template>）
+          共 <strong>{{ count(task.totalImages ?? task.imageCount) }}</strong> 张<template v-if="missedImages !== null">（漏检 <strong :class="{ 'is-danger': missedImages > 0 }">{{ count(missedImages) }}</strong> 张）</template>
           <template v-if="totalModelDefects !== null"> · 模型检出 <strong>{{ totalModelDefects.toLocaleString('zh-CN') }}</strong> 个</template>
         </span>
       </div>
@@ -90,6 +90,7 @@ const statusCode = computed(() => props.task.status ? String(props.task.status).
 const stageSummary = computed(() => summarizeRecordStage({ ...props.task, status: statusCode.value }))
 const numberChain = computed(() => stageNumberChain(props.task))
 const count = value => knownCount(value)?.toLocaleString('zh-CN') ?? '—'
+const missedImages = computed(() => knownCount(props.task.result?.statistics?.noDetectionImages ?? props.task.statistics?.noDetectionImages ?? props.task.noDetectionImages))
 
 const totalModelDefects = computed(() => {
   const direct = knownCount(props.task.defectCount)
