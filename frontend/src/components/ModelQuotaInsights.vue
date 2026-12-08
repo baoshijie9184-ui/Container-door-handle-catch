@@ -313,17 +313,16 @@
           </tbody>
         </table>
 
-        <div v-if="logsState.total > 0" class="cc-pagination">
-          <span class="cc-page-info">共 {{ numberText(logsState.total) }} 条 · 第 {{ logPage }} / {{ totalLogPages }} 页</span>
-          <div class="cc-page-controls">
-            <select v-model.number="logSize" class="cc-size-select" aria-label="每页条数" @change="onLogSizeChange">
-              <option :value="20">20 条/页</option>
-              <option :value="50">50 条/页</option>
-            </select>
-            <button type="button" class="cc-page-btn" :disabled="logPage <= 1 || logsState.loading" @click="goLogPage(logPage - 1)">上一页</button>
-            <button type="button" class="cc-page-btn" :disabled="logPage >= totalLogPages || logsState.loading" @click="goLogPage(logPage + 1)">下一页</button>
-          </div>
-        </div>
+        <AppPagination
+          v-if="logsState.total > 0"
+          :current-page="logPage"
+          :page-size="logSize"
+          :total="logsState.total"
+          :loading="logsState.loading"
+          :scroll-to-top="false"
+          @current-change="goLogPage"
+          @size-change="onLogSizeChange"
+        />
       </div>
 
       <!-- Tab 2: Providers Aggregation -->
@@ -346,7 +345,7 @@
           </thead>
           <tbody>
             <tr
-              v-for="p in agg.providers"
+              v-for="p in pagedProviders"
               :key="p.providerKey"
               title="点击查看该供应商的请求日志"
               @click="drillProvider(p.providerKey)"
@@ -369,6 +368,16 @@
             </tr>
           </tbody>
         </table>
+        <AppPagination
+          v-if="providersTotal > 0"
+          :current-page="providersPage"
+          :page-size="providersPageSize"
+          :total="providersTotal"
+          :scroll-to-top="false"
+          unit="个"
+          @current-change="setProvidersPage"
+          @size-change="setProvidersPageSize"
+        />
       </div>
 
       <!-- Tab 3: Models Aggregation -->
@@ -391,7 +400,7 @@
           </thead>
           <tbody>
             <tr
-              v-for="m in agg.models"
+              v-for="m in pagedModels"
               :key="m.modelId"
               title="点击查看该模型的请求日志"
               @click="drillModel(m.modelId)"
@@ -414,6 +423,16 @@
             </tr>
           </tbody>
         </table>
+        <AppPagination
+          v-if="modelsTotal > 0"
+          :current-page="modelsPage"
+          :page-size="modelsPageSize"
+          :total="modelsTotal"
+          :scroll-to-top="false"
+          unit="个"
+          @current-change="setModelsPage"
+          @size-change="setModelsPageSize"
+        />
       </div>
     </div>
   </section>
@@ -439,6 +458,9 @@ import {
   readUsageLogs
 } from '../utils/modelQuotaInsights'
 import { providerMeta } from '../utils/ccSwitchProviders'
+import { useDefaultPageSize } from '../composables/useDefaultPageSize'
+import { useClientPagination } from '../composables/useClientPagination'
+import AppPagination from './AppPagination.vue'
 import EChartBox from './EChartBox.vue'
 
 const emit = defineEmits(['reset-provider'])
@@ -447,6 +469,7 @@ const props = defineProps({
   provider: { type: String, default: 'all' }
 })
 
+const { defaultPageSize } = useDefaultPageSize()
 const team = computed(() => props.scope === 'team')
 const days = ref(30)
 const currency = ref('USD')
@@ -461,7 +484,7 @@ const error = ref('')
 
 const logStatus = ref('ALL')
 const logPage = ref(1)
-const logSize = ref(20)
+const logSize = ref(defaultPageSize.value)
 const logsState = reactive({
   items: [],
   total: 0,
@@ -599,7 +622,8 @@ function onLogFilterChange() {
   loadLogs()
 }
 
-function onLogSizeChange() {
+function onLogSizeChange(nextSize) {
+  if (Number.isSafeInteger(nextSize) && nextSize > 0) logSize.value = nextSize
   logPage.value = 1
   loadLogs()
 }
@@ -609,6 +633,14 @@ function goLogPage(next) {
   logPage.value = next
   loadLogs()
 }
+
+watch(defaultPageSize, nextSize => {
+  if (logSize.value !== nextSize) {
+    logSize.value = nextSize
+    logPage.value = 1
+    if (report.value) loadLogs()
+  }
+})
 
 function drillProvider(key) {
   localProvider.value = key
@@ -675,6 +707,24 @@ const agg = computed(() =>
     modelId: activeModelFilter.value
   }) || emptyAgg
 )
+
+const {
+  page: providersPage,
+  pageSize: providersPageSize,
+  total: providersTotal,
+  items: pagedProviders,
+  setPage: setProvidersPage,
+  setPageSize: setProvidersPageSize
+} = useClientPagination(() => agg.value.providers)
+
+const {
+  page: modelsPage,
+  pageSize: modelsPageSize,
+  total: modelsTotal,
+  items: pagedModels,
+  setPage: setModelsPage,
+  setPageSize: setModelsPageSize
+} = useClientPagination(() => agg.value.models)
 
 const totalLogPages = computed(() => Math.max(1, Math.ceil((logsState.total || 0) / logSize.value)))
 

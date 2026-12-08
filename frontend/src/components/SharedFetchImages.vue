@@ -9,7 +9,7 @@
       <p v-if="state.writesEnabled===false" class="notice">新回收已暂停 仍可查看历史及只读核对原回收结果</p>
       <p v-if="state.cleanupAllowed!==true" class="notice">当前环境仅能观察共享镜像 不开放宿主镜像删除</p>
       <TransitionGroup name="image-row" tag="div" class="images">
-        <article v-for="item in state.items || []" :key="item.image" :class="{review:item.state==='NEEDS_REVIEW'}">
+        <article v-for="item in pagedItems" :key="item.image" :class="{review:item.state==='NEEDS_REVIEW'}">
           <div class="image-heading"><strong>{{ item.current?'当前固定 Fetch':'历史固定 Fetch' }}</strong><el-tag :type="item.state==='REMOVED'?'success':item.state==='ACTIVE'?'info':'warning'">{{ label(item.state) }}</el-tag></div>
           <code class="digest">{{ item.image }}</code>
           <div class="metrics"><span>镜像逻辑大小 <b>{{ bytes(item.imageBytes) }}</b></span><span>运行器观察 <b>{{ item.present===true?'镜像存在':item.present===false?'镜像不存在':'未知' }}</b></span></div>
@@ -19,6 +19,7 @@
           <footer><time v-if="item.updatedAt">{{ beijingDateTime(item.updatedAt) }}</time><div class="actions"><el-button v-if="item.canRequestCleanup" type="primary" :disabled="busy" @click="act(item,'cleanup')"><el-icon><Delete /></el-icon>回收无引用镜像</el-button><el-button v-if="!['ACTIVE','REMOVED'].includes(item.state)" :disabled="busy" @click="act(item,'reconcile')"><el-icon><Search /></el-icon>只读核对结果</el-button></div></footer>
         </article>
       </TransitionGroup>
+      <AppPagination v-if="itemsTotal > 0" :current-page="itemsPage" :page-size="itemsPageSize" :total="itemsTotal" :loading="loading" :scroll-to-top="false" compact @current-change="setItemsPage" @size-change="setItemsPageSize" />
       <el-empty v-if="!state.items?.length" description="尚无可显示的共享镜像" />
     </template>
   </section>
@@ -30,7 +31,10 @@ import { ElMessageBox } from 'element-plus'
 import { captureAccountRequest } from '@/api/request'
 const request=captureAccountRequest()
 import { beijingDateTime } from '@/utils/beijingTime'
+import AppPagination from '@/components/AppPagination.vue'
+import { useClientPagination } from '@/composables/useClientPagination'
 const state=ref(null),loading=ref(false),busy=ref(false),error=ref(''),notice=ref('')
+const { page: itemsPage, pageSize: itemsPageSize, total: itemsTotal, items: pagedItems, setPage: setItemsPage, setPageSize: setItemsPageSize } = useClientPagination(() => state.value?.items || [])
 let mounted=true,generation=0,promptOpen=false
 const labels={ACTIVE:'尚未回收',RETIRING:'封存核对中',DELETING:'回收中',REMOVED:'已核实回收',NEEDS_REVIEW:'结果待核对'}
 const label=value=>labels[value]||'状态未知'

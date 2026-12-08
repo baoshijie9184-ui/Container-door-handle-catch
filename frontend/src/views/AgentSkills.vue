@@ -42,11 +42,12 @@
       <p v-if="!linksEnabled && !linkError" class="detail-note">链接安装状态尚未核对，读取成功后才能下载。</p>
       <p>Git（版本库）来源固定提交，魔搭原生归档保存内容归档；脚本和附件只存档，不执行，也不自动启用。</p>
       <p v-if="linkError" class="error" role="alert">{{ linkError }}</p>
-      <el-table :scrollbar-tabindex="0" role="region" aria-label="本人 Skill 下载记录" v-if="downloads.length" :data="downloads" row-key="download_id">
+      <el-table :scrollbar-tabindex="0" role="region" aria-label="本人 Skill 下载记录" v-if="downloads.length" :data="pagedDownloads" row-key="download_id">
         <el-table-column label="来源" min-width="200"><template #default="{ row }"><span class="download-source">{{ row.source_url }}</span></template></el-table-column>
         <el-table-column label="下载状态" min-width="210"><template #default="{ row }"><StatusBadge domain="skillDownload" :code="row.status" :label="downloadLabel(row.status)" /><small v-if="row.error_code">{{ downloadError(row.error_code) }}</small></template></el-table-column>
         <el-table-column label="操作" width="120"><template #default="{ row }"><el-button v-if="row.skill_id" text @click="select({skillId:row.skill_id})">查看私人草稿</el-button><el-button v-if="['ERROR','NO_CHANGE','CLEANUP_ERROR'].includes(row.status)" text :disabled="busy" @click="cleanupDownload(row)">清理下载缓存</el-button><span v-else-if="row.status==='PURGED'">已清理文件</span></template></el-table-column>
       </el-table>
+      <AppPagination v-if="downloadsTotal > 0" :current-page="downloadsPage" :page-size="downloadsPageSize" :total="downloadsTotal" :scroll-to-top="false" compact @current-change="setDownloadsPage" @size-change="setDownloadsPageSize" />
       <details v-if="storageCommands.length"><summary>本人存储清理记录</summary><p v-for="command in storageCommands" :key="command.request_id">{{ command.download_id }} · {{ command.status }} · 已核实清理 {{ command.removed_files }} 文件 {{ mib(command.removed_bytes) }} MiB</p></details>
     </section>
 
@@ -67,7 +68,7 @@
           <button type="button" :class="{ active: skillGroup === 'review' }" :aria-pressed="skillGroup === 'review'" :disabled="busy" @click="switchSkillGroup('review')">待审核的链接技能</button>
         </div>
       </div>
-      <el-table :scrollbar-tabindex="0" role="region" :aria-label="skillGroup==='review'?'待我审核的技能':'可查看的技能记录'" :data="skills" row-key="skillId" v-loading="skillLoading">
+      <el-table :scrollbar-tabindex="0" role="region" :aria-label="skillGroup==='review'?'待我审核的技能':'可查看的技能记录'" :data="pagedSkills" row-key="skillId" v-loading="skillLoading">
         <template #empty><CollectionEmptyState :loading="skillLoading" :error="skillError" :empty-title="skillCursor?'本批记录未能显示':skillGroup==='review'?'暂无待我审核的技能':'暂无可查看的技能'" :empty-description="skillCursor?'可读取下一批记录。':skillGroup==='review'?'这里显示其他账号提交的链接技能。':'可从链接下载私人草稿，或授权已有运行经验后编写。'" @retry="refreshSkills()" /></template>
         <el-table-column label="技能" min-width="240"><template #default="{row}"><div class="skill-list-name"><strong>{{ row.name||'技能名称未记录' }}</strong><small v-if="latestVisibleVersion(row)?.description" class="skill-list-desc">{{ latestVisibleVersion(row).description }}</small><small>最新可见版本 v{{ latestVisibleVersion(row)?.version??'未记录' }}</small></div></template></el-table-column>
         <el-table-column label="目标角色" width="100"><template #default="{ row }">{{ roleLabel(row.targetRole) }}</template></el-table-column>
@@ -77,6 +78,7 @@
         <el-table-column label="维护" min-width="140"><template #default="{ row }"><StatusBadge domain="skillMaintenance" :code="skillMaintenance(row).code" /></template></el-table-column>
         <el-table-column label="操作" width="150"><template #default="{ row }"><el-button text :disabled="busy" @click="select(row)"><AppIcon name="Search" :size="15" />{{ skillGroup==='review'?'查看并审核':'查看与管理' }}</el-button></template></el-table-column>
       </el-table>
+      <AppPagination v-if="skillsTotal > 0" :current-page="skillsPage" :page-size="skillsPageSize" :total="skillsTotal" :loading="skillLoading" @current-change="setSkillsPage" @size-change="setSkillsPageSize" />
       <p v-if="skillError && skills.length" class="error" role="alert">{{ skillError }}</p>
       <el-button v-if="skillCursor" class="skill-list-more" :loading="skillLoading" :disabled="busy" @click="refreshSkills(skillCursor)">加载更多{{ skillGroup==='review'?'待审记录':'技能' }}</el-button>
     </div>
@@ -157,7 +159,9 @@ import AgentSectionIcon from "@/components/chat/AgentSectionIcon.vue"
 import AgentLifecycleGuide from '@/components/chat/AgentLifecycleGuide.vue'
 import AgentOperationHistory from '@/components/chat/AgentOperationHistory.vue'
 import CollectionEmptyState from '@/components/CollectionEmptyState.vue'
+import AppPagination from '@/components/AppPagination.vue'
 import SkillVersionRecord from '@/components/chat/SkillVersionRecord.vue'
+import { useClientPagination } from '@/composables/useClientPagination'
 import {skillTime,skillMaintenance,skillRuleState,skillRuleLabel,readSkillView,readSkillPage,skillPublishNotice} from '@/utils/skillPresentation'
 import { knownCount } from '@/utils/countPresentation'
 import { computed, ref, onMounted, onBeforeUnmount, watch } from 'vue'
@@ -182,6 +186,8 @@ const skillStages=[{title:'选择经验来源',description:'授权本人已完�
 const route=useRoute()
 const storageStatus=ref(null), storageCommands=ref([])
 const downloads=ref([]), linkUrl=ref(typeof route.query.installUrl==='string'?route.query.installUrl:''), linkBusy=ref(false), linkError=ref(''), linksEnabled=ref(false)
+const { page: skillsPage, pageSize: skillsPageSize, total: skillsTotal, items: pagedSkills, setPage: setSkillsPage, setPageSize: setSkillsPageSize, resetPage: resetSkillsPage } = useClientPagination(skills)
+const { page: downloadsPage, pageSize: downloadsPageSize, total: downloadsTotal, items: pagedDownloads, setPage: setDownloadsPage, setPageSize: setDownloadsPageSize } = useClientPagination(downloads)
 const linkRole=computed(()=>['INSPECTOR','SUPERVISOR'].includes(mine.value?.role)?mine.value.role:'')
 const headers={'X-Skill-Action':'update'}
 const upgradeOpen=ref(false), upgradeUrl=ref(''), upgradeBusy=ref(false), upgradeError=ref(''), compareFrom=ref(null), compareTo=ref(null), comparisonOpen=ref(false), comparison=ref(null), comparisonError=ref('')

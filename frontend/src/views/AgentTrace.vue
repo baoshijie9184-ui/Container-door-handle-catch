@@ -26,13 +26,26 @@
       <p v-if="state.historyError&&visibleRuns.length" class="trace-error" role="alert">{{ state.historyError }} · 保留上次已读取的记录</p>
       <p v-if="loadedRuns.length" class="trace-history-count" role="status">{{ state.historyLoading ? '正在更新，保留上次已读记录' : state.historyError ? '上次已读记录' : '本次已加载' }} {{ formatCount(loadedRuns.length) }} 条<template v-if="runQuery.trim()">，匹配 {{ formatCount(visibleRuns.length) }} 条</template></p>
       <div class="trace-run-list" :aria-busy="state.historyLoading">
-        <button v-for="run in visibleRuns" :key="run.runId" type="button" class="trace-run" :class="{ active: run.runId === state.selectedRun?.runId }" :aria-current="run.runId === state.selectedRun?.runId ? 'true' : undefined" @click="selectRun(run.runId)">
+        <button v-for="run in pagedRuns" :key="run.runId" type="button" class="trace-run" :class="{ active: run.runId === state.selectedRun?.runId }" :aria-current="run.runId === state.selectedRun?.runId ? 'true' : undefined" @click="selectRun(run.runId)">
           <span class="trace-run-heading"><strong>{{ traceEntry(run.entryPoint) }}</strong><StatusBadge domain="traceExecution" :code="run.status" :label="traceStatus(run.status)" /></span>
           <span class="trace-run-date">{{ traceTime(run.startedAt) }}</span>
           <span class="trace-run-id">{{ run.runId }}</span>
         </button>
         <CollectionEmptyState v-if="!visibleRuns.length" :loading="state.historyLoading||initializing" :error="state.historyError||(!journalKnown&&!initializing?pageError:'')" :filtered="!!runQuery.trim()" :empty-title="!journalKnown ? '运行日志能力尚未核对' : journalEnabled ? '当前范围暂无运行记录' : '持久运行日志尚未启用'" empty-description="可核对服务状态或调整会话范围，不根据空列表推断历史任务未执行。" @retry="refresh" @reset="runQuery=''" />
       </div>
+      <AppPagination
+        v-if="runsTotal > 0"
+        :current-page="runsPage"
+        :page-size="runsPageSize"
+        :total="runsTotal"
+        :loading="state.historyLoading"
+        :scroll-to-top="false"
+        :show-sizes="false"
+        :show-jumper="false"
+        compact
+        @current-change="setRunsPage"
+        @size-change="setRunsPageSize"
+      />
       <el-button v-if="state.hasMoreRuns" :loading="state.historyLoading" @click="loadHistory(true)">加载更早运行</el-button>
       <p class="trace-history-note"><el-icon><Lock /></el-icon>主站与独立 Agent 共用本人运行日志</p>
     </aside>
@@ -94,7 +107,16 @@
               </li>
             </ol>
             <CollectionEmptyState v-if="!filteredEvents.length" :loading="state.eventsLoading||state.detailLoading" :error="pageError||state.eventsError||state.detailError" :filtered="!!eventQuery.trim()||eventFilter!=='ALL'" empty-title="暂未读取到执行事件" empty-description="只展示实际记录的事件，不从当前配置推测历史调用。" @retry="refresh" @reset="resetEventFilters" />
-            <el-pagination v-if="filteredEvents.length>PAGE_SIZE" v-model:current-page="eventPage" :page-size="PAGE_SIZE" :total="filteredEvents.length" layout="prev, pager, next" small />
+            <AppPagination
+              v-if="eventsTotal > 0"
+              :current-page="eventPage"
+              :page-size="eventPageSize"
+              :total="eventsTotal"
+              :loading="state.eventsLoading"
+              :scroll-to-top="false"
+              @current-change="setEventPage"
+              @size-change="setEventPageSize"
+            />
           </section>
 
           <section v-else-if="activeTab === 'results'" class="trace-results" aria-label="关联结果">
@@ -177,6 +199,8 @@ import TraceModelRequests from '@/components/chat/TraceModelRequests.vue'
 import TraceEventDetails from '@/components/chat/TraceEventDetails.vue'
 import CollectionEmptyState from '@/components/CollectionEmptyState.vue'
 import RecordedFactList from '@/components/RecordedFactList.vue'
+import AppPagination from '@/components/AppPagination.vue'
+import { useClientPagination } from '@/composables/useClientPagination'
 import { useResizablePanel } from '@/composables/useResizablePanel'
 import {
   TRACE_HISTORY_DEFAULT_WIDTH,
@@ -201,10 +225,9 @@ const accountChanged = ref(false), accountNotice = ref(null)
 const state = reactive(initialTraceState())
 const reader = createTraceReader({ list: fetchAgentRuns, run: fetchAgentRun, events: fetchAgentRunEvents, sources: fetchAgentRunSources, session: fetchSessionById }, state, normalizeTraceEvents, traceCompleteness)
 const sessionId = ref(''), allRuns = ref(false), runQuery = ref(''), eventQuery = ref(''), eventFilter = ref('ALL')
-const activeTab = ref('timeline'), eventPage = ref(1), selectedSequence = ref(null), historyOpen = ref(false), historyToggle = ref(null), inspector = ref(null)
+const activeTab = ref('timeline'), selectedSequence = ref(null), historyOpen = ref(false), historyToggle = ref(null), inspector = ref(null)
 const initializing = ref(true), refreshing = ref(false), cancelling = ref(false), pageError = ref('')
 const requestedRunId = ref('')
-const PAGE_SIZE = 50
 let mounted = false, scopeVersion = 0, pollTimer, opener = null
 watch(actor, () => { accountChanged.value = true; scopeVersion++; reader.reset(); selectedSequence.value = null; historyOpen.value = false; clearInterval(pollTimer); pageError.value = '账号资料已变化，请重新读取页面'; nextTick(() => { if (mounted) accountNotice.value?.focus({ preventScroll: true }) }) }, { flush: 'sync' })
 function reloadTrace() { window.location.reload() }
@@ -220,11 +243,29 @@ const visibleRuns = computed(() => {
   const needle = runQuery.value.trim().toLowerCase()
   return loadedRuns.value.filter(run => !needle || [run.runId, run.mainAgent, run.status, traceStatus(run.status), traceEntry(run.entryPoint)].join(' ').toLowerCase().includes(needle))
 })
+const {
+  page: runsPage,
+  pageSize: runsPageSize,
+  total: runsTotal,
+  items: pagedRuns,
+  setPage: setRunsPage,
+  setPageSize: setRunsPageSize,
+  resetPage: resetRunsPage
+} = useClientPagination(visibleRuns)
+watch(runQuery, () => { resetRunsPage() })
 const formatCount = value => Number.isSafeInteger(value) && value >= 0 ? value.toLocaleString('zh-CN') : '未知'
 const summary = computed(() => traceSummary(events.value, displayStatus.value))
 const tokenTotal = computed(() => summary.value.inputTokens == null || summary.value.outputTokens == null ? null : summary.value.inputTokens + summary.value.outputTokens)
 const filteredEvents = computed(() => filterTraceEvents(events.value, eventFilter.value, eventQuery.value))
-const pagedEvents = computed(() => filteredEvents.value.slice((eventPage.value-1)*PAGE_SIZE, eventPage.value*PAGE_SIZE))
+const {
+  page: eventPage,
+  pageSize: eventPageSize,
+  total: eventsTotal,
+  items: pagedEvents,
+  setPage: setEventPage,
+  setPageSize: setEventPageSize,
+  resetPage: resetEventPage
+} = useClientPagination(filteredEvents)
 const selectedEvent = computed(() => events.value.find(event => event.sequence === selectedSequence.value))
 const calls = computed(() => traceCalls(events.value, displayStatus.value))
 const selectedCall = computed(() => calls.value.find(call => call.events.some(event => event.sequence === selectedSequence.value)))
@@ -241,9 +282,9 @@ const sourceToolEvents = computed(()=>events.value.filter(event=>event.type==='T
 function inspectSourceCall(callId){const matches=sourceToolEvents.value.filter(event=>event.payload.callId===callId);if(matches.length===1)inspect(matches[0])}
 const tabs = [{ value: 'timeline', label: '执行过程', icon: Connection }, { value: 'models', label: '模型路由', icon: Cpu }, { value: 'sources', label: '调研来源', icon: Document }, { value: 'results', label: '关联结果', icon: Document }, { value: 'messages', label: '会话上下文', icon: ChatDotRound }, { value: 'raw', label: '原始事件', icon: Collection }]
 const categoryIcon = type => ({ MODEL: Cpu, TOOL: Operation, AUTHORIZATION: Key, SKILL: Collection, AGENT: Connection, RUN: Connection, CONTEXT: Collection })[eventCategory(type)]
-watch([eventFilter,eventQuery], () => { eventPage.value=1 })
-function resetEventFilters(){eventFilter.value='ALL';eventQuery.value=''}
-watch(() => state.selectedRun?.runId, () => { selectedSequence.value=null; eventPage.value=1 })
+watch([eventFilter, eventQuery], () => { resetEventPage() })
+function resetEventFilters() { eventFilter.value = 'ALL'; eventQuery.value = '' }
+watch(() => state.selectedRun?.runId, () => { selectedSequence.value = null; resetEventPage() })
 function inspect(event) {
   const opening=!selectedEvent.value
   if (!document.activeElement?.closest('.trace-inspector')) opener=document.activeElement

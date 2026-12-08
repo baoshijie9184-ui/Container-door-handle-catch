@@ -93,23 +93,42 @@ public class FileDeliveryAuditService {
             } catch(RuntimeException unavailable) {org.slf4j.LoggerFactory.getLogger(getClass()).warn("File delivery evidence remains unconfirmed");}
         }
     }
+    private Map<String,Object> mapDeliveryRow(java.sql.ResultSet rs) throws java.sql.SQLException {
+        FileDeliveryProtocol.DeliveryV1 payload;
+        try {payload=json.readValue(rs.getString("payload_json"),FileDeliveryProtocol.DeliveryV1.class);}
+        catch(JsonProcessingException error) {throw new IllegalStateException("Stored delivery evidence is invalid",error);}
+        Map<String,Object> row=new LinkedHashMap<>();row.put("id",rs.getLong("id"));row.put("delivery_id",rs.getString("workflow_id"));
+        row.put("actor_user_id",rs.getLong("owner_user_id"));row.put("scope",payload.scope());row.put("domain",payload.domain());
+        row.put("resource_id",rs.getString("resource_id"));row.put("file_id",payload.fileId());row.put("correlation_id",payload.correlationId());
+        row.put("resource_version",payload.resourceVersion());row.put("expected_bytes",payload.expectedBytes());row.put("accepted_bytes_lower_bound",payload.acceptedBytesLowerBound());
+        row.put("http_status",payload.httpStatus());row.put("state",rs.getString("status"));row.put("revision",rs.getLong("revision"));
+        row.put("created_at",OperationsAuditPersistence.displayTime(rs.getObject("created_at",LocalDateTime.class)));
+        row.put("updated_at",OperationsAuditPersistence.displayTime(rs.getObject("updated_at",LocalDateTime.class)));return row;
+    }
     public List<Map<String,Object>> list(AgentActor actor,long before,int size) {
         var user=users.current(actor.userId(),actor.username());
         if(before<1 || size<1 || size>100)throw new IllegalArgumentException("交付分页无效");
         String where=user.supervisor()?"(file_delivery_scope='ENTERPRISE' OR owner_user_id=?)":"owner_user_id=?";
         return jdbc.query("SELECT id,workflow_id,owner_user_id,resource_id,status,revision,payload_json,created_at,updated_at FROM workflow_instance "
-                + "WHERE kind='FILE_DELIVERY' AND id<? AND "+where+" ORDER BY id DESC LIMIT ?",(rs,index)->{
-            FileDeliveryProtocol.DeliveryV1 payload;
-            try {payload=json.readValue(rs.getString("payload_json"),FileDeliveryProtocol.DeliveryV1.class);}
-            catch(JsonProcessingException error) {throw new IllegalStateException("Stored delivery evidence is invalid",error);}
-            Map<String,Object> row=new LinkedHashMap<>();row.put("id",rs.getLong("id"));row.put("delivery_id",rs.getString("workflow_id"));
-            row.put("actor_user_id",rs.getLong("owner_user_id"));row.put("scope",payload.scope());row.put("domain",payload.domain());
-            row.put("resource_id",rs.getString("resource_id"));row.put("file_id",payload.fileId());row.put("correlation_id",payload.correlationId());
-            row.put("resource_version",payload.resourceVersion());row.put("expected_bytes",payload.expectedBytes());row.put("accepted_bytes_lower_bound",payload.acceptedBytesLowerBound());
-            row.put("http_status",payload.httpStatus());row.put("state",rs.getString("status"));row.put("revision",rs.getLong("revision"));
-            row.put("created_at",OperationsAuditPersistence.displayTime(rs.getObject("created_at",LocalDateTime.class)));
-            row.put("updated_at",OperationsAuditPersistence.displayTime(rs.getObject("updated_at",LocalDateTime.class)));return row;
-        },before,user.userId(),size);
+                + "WHERE kind='FILE_DELIVERY' AND id<? AND "+where+" ORDER BY id DESC LIMIT ?",(rs,index)->mapDeliveryRow(rs),before,user.userId(),size);
+    }
+    public Map<String,Object> listPage(AgentActor actor,int page,int size) {
+        var user=users.current(actor.userId(),actor.username());
+        if(page<1 || page>1_000_000 || size<1 || size>100)throw new IllegalArgumentException("交付分页无效");
+        String where=user.supervisor()?"(file_delivery_scope='ENTERPRISE' OR owner_user_id=?)":"owner_user_id=?";
+        Long count=jdbc.queryForObject("SELECT COUNT(*) FROM workflow_instance WHERE kind='FILE_DELIVERY' AND "+where,Long.class,user.userId());
+        long total=count==null?0L:count;
+        long offset=(long)(page-1)*size;
+        List<Map<String,Object>> rows;
+        if(total==0L || offset>=total) {
+            rows=List.of();
+        } else {
+            rows=jdbc.query("SELECT id,workflow_id,owner_user_id,resource_id,status,revision,payload_json,created_at,updated_at FROM workflow_instance "
+                    + "WHERE kind='FILE_DELIVERY' AND "+where+" ORDER BY id DESC LIMIT ? OFFSET ?",(rs,index)->mapDeliveryRow(rs),user.userId(),size,offset);
+        }
+        Map<String,Object> result=new LinkedHashMap<>();
+        result.put("records",rows);result.put("total",total);result.put("page",page);result.put("size",size);
+        return result;
     }
     private WorkflowRecord lock(String id) {return workflows.findLocked(WorkflowKind.FILE_DELIVERY,id).orElseThrow(()->new IllegalStateException("文件交付凭据不存在"));}
     private static void requireMode(Ticket ticket,FileDeliveryProtocol.DeliveryV1 payload) {

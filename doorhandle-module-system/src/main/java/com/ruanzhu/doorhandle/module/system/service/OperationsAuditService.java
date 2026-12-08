@@ -95,6 +95,14 @@ public class OperationsAuditService implements OperationsAuditApi, SystemChangeA
                 if(staff.size()==1)display=staff.get(0).name();}}
         return display;
     }
+    private Map<String,Object> mapAuditRow(java.sql.ResultSet rs) throws java.sql.SQLException {
+        var payload=records.decode(rs.getInt("payload_version"),rs.getString("payload_json"));
+        Map<String,Object> row=new LinkedHashMap<>();
+        row.put("id",rs.getLong("id"));row.put("actor_user_id",rs.getObject("actor_user_id"));row.put("scope",payload.scope());
+        row.put("domain",payload.domain());row.put("action",rs.getString("action"));row.put("resource_id",rs.getString("resource_id"));
+        row.put("request_id",rs.getString("request_id"));row.put("result",payload.result());row.put("resource_version",payload.resourceVersion());
+        row.put("created_at",OperationsAuditPersistence.displayTime(rs.getObject("occurred_at",LocalDateTime.class)));return row;
+    }
     public List<Map<String,Object>> list(AgentActor actor,long before,int size,String domain) {
         var fresh=current(actor);
         if(before<1 || size<1 || size>100)throw new IllegalArgumentException("分页参数无效");
@@ -104,14 +112,30 @@ public class OperationsAuditService implements OperationsAuditApi, SystemChangeA
         sql+=fresh.supervisor()?" AND (operation_scope='ENTERPRISE' OR actor_user_id=?)":" AND actor_user_id=?";args.add(fresh.userId());
         if(domain!=null && !domain.isBlank()) {sql+=" AND operation_domain=?";args.add(OperationsAuditPersistence.token(domain,48));}
         args.add(size);
-        return jdbc.query(sql+" ORDER BY id DESC LIMIT ?",(rs,index)->{
-            var payload=records.decode(rs.getInt("payload_version"),rs.getString("payload_json"));
-            Map<String,Object> row=new LinkedHashMap<>();
-            row.put("id",rs.getLong("id"));row.put("actor_user_id",rs.getObject("actor_user_id"));row.put("scope",payload.scope());
-            row.put("domain",payload.domain());row.put("action",rs.getString("action"));row.put("resource_id",rs.getString("resource_id"));
-            row.put("request_id",rs.getString("request_id"));row.put("result",payload.result());row.put("resource_version",payload.resourceVersion());
-            row.put("created_at",OperationsAuditPersistence.displayTime(rs.getObject("occurred_at",LocalDateTime.class)));return row;
-        },args.toArray());
+        return jdbc.query(sql+" ORDER BY id DESC LIMIT ?",(rs,index)->mapAuditRow(rs),args.toArray());
+    }
+    public Map<String,Object> listPage(AgentActor actor,int page,int size,String domain) {
+        var fresh=current(actor);
+        if(page<1 || page>1_000_000 || size<1 || size>100)throw new IllegalArgumentException("分页参数无效");
+        var whereArgs=new ArrayList<Object>();
+        String where="FROM audit_event WHERE kind='OPERATIONS'";
+        where+=fresh.supervisor()?" AND (operation_scope='ENTERPRISE' OR actor_user_id=?)":" AND actor_user_id=?";
+        whereArgs.add(fresh.userId());
+        if(domain!=null && !domain.isBlank()) {where+=" AND operation_domain=?";whereArgs.add(OperationsAuditPersistence.token(domain,48));}
+        Long count=jdbc.queryForObject("SELECT COUNT(*) "+where,Long.class,whereArgs.toArray());
+        long total=count==null?0L:count;
+        long offset=(long)(page-1)*size;
+        List<Map<String,Object>> rows;
+        if(total==0L || offset>=total) {
+            rows=List.of();
+        } else {
+            var rowArgs=new ArrayList<Object>(whereArgs);rowArgs.add(size);rowArgs.add(offset);
+            rows=jdbc.query("SELECT id,actor_user_id,operation_scope,operation_domain,action,resource_id,request_id,operation_result,payload_version,payload_json,occurred_at "
+                    +where+" ORDER BY id DESC LIMIT ? OFFSET ?",(rs,index)->mapAuditRow(rs),rowArgs.toArray());
+        }
+        Map<String,Object> result=new LinkedHashMap<>();
+        result.put("records",rows);result.put("total",total);result.put("page",page);result.put("size",size);
+        return result;
     }
     public record Filter(String domain,String resourceType,String resourceId,String actorUserId,String actorRole,
                          String action,java.time.Instant occurredFrom,java.time.Instant occurredTo) { }

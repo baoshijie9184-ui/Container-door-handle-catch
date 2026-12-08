@@ -23,7 +23,7 @@
     <section v-for="section in sections" :key="section.group" :aria-label="section.title">
       <h3 v-if="section.group==='history'" class="action-group-title">{{ section.title }}</h3>
       <p v-if="section.group==='history' && historyError" role="alert" class="action-error">{{ historyError }}</p>
-    <article v-for="action in section.items" :key="action.actionId" class="action-card" :data-operation="action.operation" :data-status="action.status" :aria-busy="busy.has(action.actionId)">
+    <article v-for="action in section.pagedItems" :key="action.actionId" class="action-card" :data-operation="action.operation" :data-status="action.status" :aria-busy="busy.has(action.actionId)">
       <header><strong><AppIcon name="Lock" :size="16" />{{ action.operation === 'CREATE_DETECTION' ? '创建检测任务' : action.operation === 'RETRY_DETECTION' ? '重新检测任务' : action.operation === 'DISPATCH_COLLECTION_TASK' ? '新建采集派单' : '分派复检任务' }}</strong><StatusBadge domain="confirmation" :code="action.status" :label="['RETRY_DETECTION', 'CREATE_DETECTION'].includes(action.operation) && action.status === 'SUCCEEDED' ? '已提交检测' : action.operation === 'DISPATCH_COLLECTION_TASK' && action.status === 'SUCCEEDED' ? '已派发采集单' : labels[action.status]" /></header>
       <p class="action-review-meta">业务操作确认 · 提议 V{{ action.version }}<span v-if="action.status === 'PENDING'"> · 有效至 {{ beijingDateTime(action.expiresAt ?? null) || '时间未记录' }}</span></p>
       <p v-if="action.status === 'PENDING'" class="action-impact"><AppIcon name="Warning" :size="16" /><span>{{ action.creation ? '确认将复制本卡片的已授权图片并创建检测任务。' : action.operation === 'RETRY_DETECTION' ? '确认将提交新的检测，并重置当前检测结果以及复检和处置记录。' : action.operation === 'DISPATCH_COLLECTION_TASK' ? '确认将给指定采集人员派发外勤采集单，并同步登记关联采集设备领用（设备状态将变更为使用中）。' : '确认将修改下方任务的复检分派信息。' }}请核对本卡片参数，计划批准或普通回答不代替此处确认。</span></p>
@@ -78,6 +78,17 @@
       </div>
       <AgentActionAudit :action-id="action.actionId" :revision="action.version" :operation="action.operation" :scope-key="`${sessionId || ''}:${runId || ''}`" :disabled="busy.has(action.actionId)" />
     </article>
+      <AppPagination
+        v-if="section.total > 0"
+        :current-page="section.page"
+        :page-size="section.pageSize"
+        :total="section.total"
+        :loading="loading || loadingMore === section.group"
+        :scroll-to-top="false"
+        :compact="!standalone"
+        @current-change="section.setPage"
+        @size-change="section.setPageSize"
+      />
       <el-button v-if="section.nextCursor" class="action-more" size="small" :loading="loadingMore===section.group"
         :disabled="loading || !!loadingMore || busy.size>0" @click="loadMore(section.group)">
         {{ section.group==='active' ? '加载更多待处理操作' : '加载更多已结束记录' }}
@@ -90,6 +101,8 @@ import { computed, ref, watch, onBeforeUnmount } from 'vue'
 import { fetchAgentActionPage, confirmAgentAction, cancelAgentAction } from '@/api/chatAssistant'
 import { agentCreationReviewSession, isActiveAgentAction, readAgentActionPage, validAgentAction } from '@/utils/agentActions'
 import { beijingDateTime } from '@/utils/beijingTime'
+import { useClientPagination } from '@/composables/useClientPagination'
+import AppPagination from '@/components/AppPagination.vue'
 import DetectionProposalImages from './DetectionProposalImages.vue'
 import DetectionCreationReview from './DetectionCreationReview.vue'
 import AgentActionAudit from './AgentActionAudit.vue'
@@ -106,12 +119,38 @@ const verified = ref(false)
 const showFinished = ref(false), handledHere = ref(new Set())
 const hasHistory = computed(() => groups.value.history.items.length>0 || groups.value.history.nextCursor!==null)
 const hasRecords = computed(() => groups.value.active.items.length>0 || groups.value.active.nextCursor!==null || hasHistory.value)
-const sections = computed(() => {
-  const result = [{group:'active',title:'待处理操作',...groups.value.active}]
+const activePagination = useClientPagination(() => groups.value.active.items)
+const visibleHistoryItems = computed(() => {
   const browseHistory = showFinished.value || (!props.standalone && !props.compact)
-  const visibleHistory = browseHistory ? groups.value.history.items : groups.value.history.items.filter(action => handledHere.value.has(action.actionId))
-  if (visibleHistory.length || browseHistory && (groups.value.history.nextCursor || historyError.value)) {
-    result.push({group:'history',title:'已结束记录',items:visibleHistory,nextCursor:browseHistory?groups.value.history.nextCursor:null})
+  return browseHistory ? groups.value.history.items : groups.value.history.items.filter(action => handledHere.value.has(action.actionId))
+})
+const historyPagination = useClientPagination(visibleHistoryItems)
+const sections = computed(() => {
+  const result = [{
+    group: 'active',
+    title: '待处理操作',
+    ...groups.value.active,
+    pagedItems: activePagination.items.value,
+    page: activePagination.page.value,
+    pageSize: activePagination.pageSize.value,
+    total: activePagination.total.value,
+    setPage: activePagination.setPage,
+    setPageSize: activePagination.setPageSize
+  }]
+  const browseHistory = showFinished.value || (!props.standalone && !props.compact)
+  if (visibleHistoryItems.value.length || browseHistory && (groups.value.history.nextCursor || historyError.value)) {
+    result.push({
+      group: 'history',
+      title: '已结束记录',
+      items: visibleHistoryItems.value,
+      nextCursor: browseHistory ? groups.value.history.nextCursor : null,
+      pagedItems: historyPagination.items.value,
+      page: historyPagination.page.value,
+      pageSize: historyPagination.pageSize.value,
+      total: historyPagination.total.value,
+      setPage: historyPagination.setPage,
+      setPageSize: historyPagination.setPageSize
+    })
   }
   return result
 })

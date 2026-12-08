@@ -115,7 +115,7 @@
       </template>
       <div v-loading="deviceLoading">
         <el-alert v-if="deviceError && assignedDevices.length" :title="deviceError+'；下方保留先前读取的记录。'" type="error" show-icon :closable="false" />
-        <el-table :scrollbar-tabindex="0" role="region" aria-label="当前人员领用设备" v-if="assignedDevices.length > 0" :data="assignedDevices" border>
+        <el-table :scrollbar-tabindex="0" role="region" aria-label="当前人员领用设备" v-if="assignedDevices.length > 0" :data="pagedAssignedDevices" border>
           <template #empty>
             <el-empty description="暂无领用的设备" :image-size="80" />
           </template>
@@ -132,6 +132,17 @@
             </template>
           </el-table-column>
         </el-table>
+        <AppPagination
+          v-if="assignedDevices.length > 0"
+          :current-page="devicePage"
+          :page-size="devicePageSize"
+          :total="deviceTotal"
+          :loading="deviceLoading"
+          :scroll-to-top="false"
+          unit="台"
+          @current-change="setDevicePage"
+          @size-change="setDevicePageSize"
+        />
         <CollectionEmptyState v-else :loading="deviceLoading" :error="deviceError" empty-title="暂无领用设备" empty-description="通过采集派单或维修派单领用设备后，可在这里查看。" @retry="fetchAssignedDevices" />
       </div>
     </el-card>
@@ -165,6 +176,8 @@ import { useRouter, useRoute } from 'vue-router'
 import { captureAccountRequest } from '../../api/request'
 const request=captureAccountRequest()
 import { useResourceChanges } from '../../composables/useResourceChanges'
+import { useClientPagination } from '../../composables/useClientPagination'
+import AppPagination from '../../components/AppPagination.vue'
 import ResourceChangeHistory from '../../components/ResourceChangeHistory.vue'
 import { useUserStore } from '../../stores/user'
 import { beijingDateTime } from '../../utils/beijingTime'
@@ -194,6 +207,14 @@ const accessDenied = error => [401,403].includes(error.response?.status || error
 const employee = ref({})
 const loading = ref(true)
 const assignedDevices = ref([])
+const {
+  page: devicePage,
+  pageSize: devicePageSize,
+  total: deviceTotal,
+  items: pagedAssignedDevices,
+  setPage: setDevicePage,
+  setPageSize: setDevicePageSize
+} = useClientPagination(assignedDevices)
 const deviceLoading = ref(false)
 const collectionRecords = ref([])
 const collectionLoading = ref(false)

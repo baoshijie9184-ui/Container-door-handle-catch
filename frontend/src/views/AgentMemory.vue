@@ -66,10 +66,11 @@
       <p v-if="listError&&items.length" class="memory-error" role="alert">{{ listError }} · 已显示记录不代表全部记忆，请稍后重新读取。</p>
       <div v-if="items.length||memoryQuery" class="memory-local-search"><label for="memory-local-query">查找已读取记忆<el-input id="memory-local-query" v-model="memoryQuery" clearable maxlength="200" placeholder="正文、记忆编号或来源会话" aria-label="仅查找本页已读取记忆，不调用模型"><template #prefix><AppIcon name="Search" :size="16" /></template></el-input></label><p role="status">{{ memoryQuery.trim() ? '匹配 '+visibleItems.length+' / 已读取 '+items.length+' 条' : '当前查找范围为本页已读取的 '+items.length+' 条' }}<span>查找不会读取更多记忆或运行相似分析。</span></p></div>
       <TransitionGroup name="memory" tag="div">
-        <MemoryRecord v-for="item in visibleItems" :key="item.id" :item="item" :clock="clock" :disabled="busy||loading||editor.visible||policy.visible" @similar="duplicatePanel.open($event)" @policy="openPolicy" @edit="edit" @remove="remove" />
+        <MemoryRecord v-for="item in pagedVisibleItems" :key="item.id" :item="item" :clock="clock" :disabled="busy||loading||editor.visible||policy.visible" @similar="duplicatePanel.open($event)" @policy="openPolicy" @edit="edit" @remove="remove" />
       </TransitionGroup>
       <div v-if="items.length&&memoryQuery.trim()&&!visibleItems.length" class="memory-no-match"><AppIcon name="Search" :size="20" /><p>已读取的记忆中没有匹配项</p><el-button text type="primary" @click="memoryQuery=''">清空查找</el-button></div>
-      <div class="memory-pagination"><span>已读取 {{ items.length }} 条{{ memoryQuery.trim() ? ' · 当前匹配 '+visibleItems.length+' 条' : '' }}{{ hasMore?' · 还有更多记忆':'' }}</span><el-button v-if="hasMore" :loading="loading" :disabled="loading||busy||editor.visible||policy.visible" @click="loadMore">读取更多</el-button></div>
+      <AppPagination v-if="visibleTotal > 0" :current-page="memoryPage" :page-size="memoryPageSize" :total="visibleTotal" :loading="loading" :scroll-to-top="false" @current-change="setMemoryPage" @size-change="setMemoryPageSize" />
+      <div v-if="hasMore" class="memory-pagination"><span>已读取 {{ items.length }} 条{{ memoryQuery.trim() ? ' · 当前匹配 '+visibleItems.length+' 条' : '' }} · 还有更多记忆</span><el-button :loading="loading" :disabled="loading||busy||editor.visible||policy.visible" @click="loadMore">读取更多</el-button></div>
       <p v-if="items.length">列表变化后可刷新重新核对 编辑或删除完成后回到首批记录</p>
     </section>
     <MemoryDuplicateReview ref="duplicatePanel" :read-enabled="settings?.readEnabled===true" @updated="refresh" />
@@ -79,12 +80,13 @@
         <h4>记忆清理</h4>
         <p v-if="cleanupReviews.error" class="memory-error" role="alert">{{ cleanupReviews.error }} <el-button v-if="!cleanupReviews.items.length" text @click="loadReceiptPage('cleanup')">重读清理回执</el-button></p>
         <p v-else-if="!cleanupReviews.items.length">{{ cleanupReviews.loading ? '正在读取清理回执…' : '暂无待核对的清理回执' }}</p>
-        <article v-for="entry in cleanupReviews.items" :key="entry.memoryId" class="memory-history-entry">
+        <article v-for="entry in pagedCleanupReviews" :key="entry.memoryId" class="memory-history-entry">
           <div class="memory-item-status"><StatusBadge domain="memoryCleanup" :code="entry.cleanupState" /></div>
           <small class="memory-record-id">记忆 {{ entry.memoryId }}</small>
           <p v-if="entry.expiresAt">{{ memoryTime(entry.expiresAt) }} 到期</p>
           <el-button size="small" :disabled="busy||cleanupReviews.loading" @click="verifyCleanup(entry)"><AppIcon name="Search" :size="15" />核对清理结果</el-button>
         </article>
+        <AppPagination v-if="cleanupTotal > 0" :current-page="cleanupPage" :page-size="cleanupPageSize" :total="cleanupTotal" :loading="cleanupReviews.loading" :scroll-to-top="false" compact @current-change="setCleanupPage" @size-change="setCleanupPageSize" />
         <el-button v-if="cleanupReviews.nextCursor" :loading="cleanupReviews.loading" :disabled="busy" @click="loadReceiptPage('cleanup',cleanupReviews.nextCursor)">加载更多清理回执</el-button>
         <p v-if="cleanupMessage" role="status">{{ cleanupMessage }}</p>
       </div>
@@ -92,11 +94,12 @@
         <h4>记忆提炼</h4>
         <p v-if="extractionReviews.error" class="memory-error" role="alert">{{ extractionReviews.error }} <el-button v-if="!extractionReviews.items.length" text @click="loadReceiptPage('extraction')">重读提炼回执</el-button></p>
         <p v-else-if="!extractionReviews.items.length">{{ extractionReviews.loading ? '正在读取提炼回执…' : '暂无待核对的提炼回执' }}</p>
-        <div v-for="record in extractionReviews.items" :key="record.id" class="memory-audit-entry">
+        <div v-for="record in pagedExtractionReviews" :key="record.id" class="memory-audit-entry">
           <div><strong>{{ action(record.action) }}</strong><small>{{ record.clockStatus==='UNRESOLVED'&&!record.createdAt?'历史时区未确认':memoryTime(record.createdAt) }}</small><code class="memory-record-id memory-extraction-receipt-id" :title="record.requestId" :aria-label="'提炼请求 '+record.requestId">请求 {{ record.requestId.slice(0,8) }}…{{ record.requestId.slice(-8) }}</code></div>
           <StatusBadge domain="memoryAudit" :code="record.outcome" />
           <el-button size="small" :disabled="busy||extractionReviews.loading||record.clockStatus==='UNRESOLVED'" @click="verifyExtraction(record)"><AppIcon name="Search" :size="15" />核对提炼结果</el-button>
         </div>
+        <AppPagination v-if="extractionTotal > 0" :current-page="extractionPage" :page-size="extractionPageSize" :total="extractionTotal" :loading="extractionReviews.loading" :scroll-to-top="false" compact @current-change="setExtractionPage" @size-change="setExtractionPageSize" />
         <el-button v-if="extractionReviews.nextCursor" :loading="extractionReviews.loading" :disabled="busy" @click="loadReceiptPage('extraction',extractionReviews.nextCursor)">加载更多提炼回执</el-button>
         <p v-if="receiptMessage" role="status">{{ receiptMessage }}</p>
       </div>
@@ -106,14 +109,16 @@
       <p v-if="lifecycleError" class="memory-error" role="alert">{{ lifecycleError }}</p>
       <p v-else-if="loading&&!lifecycleHistory.length">正在读取清理记录…</p>
       <p v-else-if="!lifecycleHistory.length">尚无已读取的有效期与清理记录</p>
-      <article v-for="entry in lifecycleHistory" :key="entry.memoryId" class="memory-history-entry"><div class="memory-item-status"><StatusBadge domain="memoryLifecycle" :code="memoryLifecycleCode(entry,clock)" /><StatusBadge domain="memoryCleanup" :code="entry.cleanupState" /></div><small class="memory-record-id">记忆 {{ entry.memoryId }}</small><p v-if="entry.expiresAt">{{ memoryTime(entry.expiresAt) }} 到期</p></article>
+      <article v-for="entry in pagedLifecycleHistory" :key="entry.memoryId" class="memory-history-entry"><div class="memory-item-status"><StatusBadge domain="memoryLifecycle" :code="memoryLifecycleCode(entry,clock)" /><StatusBadge domain="memoryCleanup" :code="entry.cleanupState" /></div><small class="memory-record-id">记忆 {{ entry.memoryId }}</small><p v-if="entry.expiresAt">{{ memoryTime(entry.expiresAt) }} 到期</p></article>
+      <AppPagination v-if="lifecycleTotal > 0" :current-page="lifecyclePage" :page-size="lifecyclePageSize" :total="lifecycleTotal" :loading="loading" :scroll-to-top="false" compact @current-change="setLifecyclePage" @size-change="setLifecyclePageSize" />
       <p>到期后停止供助手检索 只有勾选自动清理并确认才会删除这条记忆 聊天与历史记录继续保留</p>
     </details>
     <details class="memory-audit">
       <summary><AppIcon name="DocumentChecked" :size="16" />本人最近操作记录</summary>
       <p v-if="auditError" class="memory-error" role="alert">{{ auditError }}</p>
       <p v-else-if="loading&&!audit.length">正在读取操作记录…</p><p v-else-if="!audit.length">暂无已读取的操作记录</p>
-      <div v-for="record in audit" :key="record.id" class="memory-audit-entry"><div><strong>{{ action(record.action) }}</strong><small>{{ record.clockStatus==='UNRESOLVED'&&!record.createdAt?'历史时区未确认':memoryTime(record.createdAt) }}</small></div><StatusBadge domain="memoryAudit" :code="record.outcome" /></div>
+      <div v-for="record in pagedAudit" :key="record.id" class="memory-audit-entry"><div><strong>{{ action(record.action) }}</strong><small>{{ record.clockStatus==='UNRESOLVED'&&!record.createdAt?'历史时区未确认':memoryTime(record.createdAt) }}</small></div><StatusBadge domain="memoryAudit" :code="record.outcome" /></div>
+      <AppPagination v-if="auditTotal > 0" :current-page="auditPage" :page-size="auditPageSize" :total="auditTotal" :loading="loading" :scroll-to-top="false" compact @current-change="setAuditPage" @size-change="setAuditPageSize" />
       <p>操作记录不保存记忆正文</p>
     </details>
     <el-dialog v-model="policy.visible" title="记忆有效期与停用" class="memory-policy-dialog" width="min(640px, calc(100vw - 32px))" append-to-body :close-on-click-modal="false" :close-on-press-escape="!busy" :show-close="!busy" :before-close="closeEditor">
@@ -156,6 +161,8 @@ import {ElMessage,ElMessageBox} from 'element-plus'
 import MemoryDuplicateReview from '@/components/agent/MemoryDuplicateReview.vue'
 import MemoryRecord from '@/components/agent/MemoryRecord.vue'
 import CollectionEmptyState from '@/components/CollectionEmptyState.vue'
+import AppPagination from '@/components/AppPagination.vue'
+import { useClientPagination } from '@/composables/useClientPagination'
 import {memoryLifecycleCode,memoryTime} from '@/utils/memoryPresentation'
 import '@/assets/cc-switch-hub.css'
 const duplicatePanel=ref(null)
@@ -164,6 +171,8 @@ const visibleItems=computed(()=>{
   const query=memoryQuery.value.trim().toLocaleLowerCase('zh-CN')
   return query?items.value.filter(item=>[item.memory,item.id,item.sourceSessionId].some(value=>typeof value==='string'&&value.toLocaleLowerCase('zh-CN').includes(query))):items.value
 })
+const { page: memoryPage, pageSize: memoryPageSize, total: visibleTotal, items: pagedVisibleItems, setPage: setMemoryPage, setPageSize: setMemoryPageSize, resetPage: resetMemoryPage } = useClientPagination(visibleItems)
+watch(memoryQuery, () => { resetMemoryPage() })
 import {useUserStore} from '@/stores/user'
 import {beijingDateTime,businessTimestamp} from '@/utils/beijingTime'
 import {memoryPreferences,memoryList,memoryAudit,personalMemory,changeMemoryPreferences,deletePersonalMemory,updatePersonalMemory,verifyMemoryExtraction,memoryLifecycle,changeMemoryLifecycle,verifyMemoryCleanup,memoryCleanupReviews,memoryExtractionReviews} from '@/api/agentMemory'
@@ -174,6 +183,10 @@ const form=reactive({readEnabled:true,saveEnabled:true});let generation=0,identi
 const receiptMessage=ref(''),lifecycleHistory=ref([]),lifecycleError=ref(''),cleanupMessage=ref(''),clock=ref(Date.now());let clockTimer
 const emptyReceiptPage=()=>({items:[],nextCursor:null,loading:false,error:''})
 const cleanupReviews=reactive(emptyReceiptPage()),extractionReviews=reactive(emptyReceiptPage())
+const { page: cleanupPage, pageSize: cleanupPageSize, total: cleanupTotal, items: pagedCleanupReviews, setPage: setCleanupPage, setPageSize: setCleanupPageSize } = useClientPagination(() => cleanupReviews.items)
+const { page: extractionPage, pageSize: extractionPageSize, total: extractionTotal, items: pagedExtractionReviews, setPage: setExtractionPage, setPageSize: setExtractionPageSize } = useClientPagination(() => extractionReviews.items)
+const { page: lifecyclePage, pageSize: lifecyclePageSize, total: lifecycleTotal, items: pagedLifecycleHistory, setPage: setLifecyclePage, setPageSize: setLifecyclePageSize } = useClientPagination(lifecycleHistory)
+const { page: auditPage, pageSize: auditPageSize, total: auditTotal, items: pagedAudit, setPage: setAuditPage, setPageSize: setAuditPageSize } = useClientPagination(audit)
 const receiptSources={
   cleanup:{state:cleanupReviews,read:memoryCleanupReviews,key:row=>row.memoryId,valid:row=>row?.cleanupState==='NEEDS_REVIEW'&&typeof row.memoryId==='string'&&/^[A-Za-z0-9_-]{1,64}$/.test(row.memoryId)},
   extraction:{state:extractionReviews,read:memoryExtractionReviews,key:row=>row.requestId,valid:row=>row?.action==='AUTOSAVE'&&['DISPATCHED','UNKNOWN'].includes(row.outcome)&&typeof row.requestId==='string'&&/^[a-f0-9]{64}$/.test(row.requestId)}

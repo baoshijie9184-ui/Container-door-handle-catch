@@ -116,7 +116,7 @@
           </summary>
           <p class="task-trace-files-note">原图与标注图的逐张对照请直接查看上方「图片对照」。</p>
           <div class="task-trace-files">
-            <el-table :scrollbar-tabindex="0" role="region" aria-label="本次返回的原图与标注文件记录" :data="fileRows" size="small" max-height="320" empty-text="本次没有返回可展示文件记录">
+            <el-table :scrollbar-tabindex="0" role="region" aria-label="本次返回的原图与标注文件记录" :data="pagedFileRows" size="small" empty-text="本次没有返回可展示文件记录">
               <el-table-column prop="type" label="类型" width="90" />
               <el-table-column label="文件名" min-width="280"><template #default="{ row }">{{ row.imageName || '名称未记录' }}</template></el-table-column>
               <el-table-column label="存储对象标识" min-width="260"><template #default="{ row }"><code>{{ row.objectKey || '未记录' }}</code></template></el-table-column>
@@ -127,6 +127,16 @@
                 </template>
               </el-table-column>
             </el-table>
+            <AppPagination
+              v-if="fileRowsTotal > 0"
+              :current-page="fileRowsPage"
+              :page-size="fileRowsPageSize"
+              :total="fileRowsTotal"
+              :scroll-to-top="false"
+              compact
+              @current-change="setFileRowsPage"
+              @size-change="setFileRowsPageSize"
+            />
           </div>
         </details>
       </div>
@@ -138,7 +148,9 @@ import ResourceChangeHistory from './ResourceChangeHistory.vue'
 import NoDetectionSummary from './NoDetectionSummary.vue'
 import { computed, ref, watch } from 'vue'
 import AppIcon from './AppIcon.vue'
+import AppPagination from './AppPagination.vue'
 import StatusBadge from './StatusBadge.vue'
+import { useClientPagination } from '@/composables/useClientPagination'
 import CollectionEmptyState from './CollectionEmptyState.vue'
 import ModelMaintenanceSummary from './ModelMaintenanceSummary.vue'
 import ReviewCorrectionSummary from './ReviewCorrectionSummary.vue'
@@ -166,6 +178,14 @@ const sections = [
 const count = value => knownCount(value)?.toLocaleString('zh-CN') ?? '—'
 const time = value => value ? beijingDateTime(value) || '时间格式未知' : '未记录'
 const fileRows = computed(() => buildTraceEvidenceRows(props.detail))
+const {
+  page: fileRowsPage,
+  pageSize: fileRowsPageSize,
+  total: fileRowsTotal,
+  items: pagedFileRows,
+  setPage: setFileRowsPage,
+  setPageSize: setFileRowsPageSize
+} = useClientPagination(fileRows)
 const previewUrl = evidencePreviewUrl
 const resultLink = computed(() => evidencePreviewUrl({ previewUrl: props.detail?.resultJsonUrl }))
 const headingMeta = computed(() => {

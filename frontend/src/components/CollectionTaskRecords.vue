@@ -4,9 +4,9 @@
       <label v-if="records.length > 6 || query" class="collection-records-search"><span>查找已读取记录</span><el-input v-model="query" clearable maxlength="200" placeholder="任务、名称、日期或地区" aria-label="查找已读取的采集任务，不查询服务器"><template #prefix><AppIcon name="Search" :size="16" /></template></el-input></label>
       <p class="collection-records-range" role="status">{{ trimmedQuery ? `匹配 ${visible.length} 条 / 已读取 ${records.length} 条` : `本次已读取 ${records.length} 条` }}<span>仅包含本页返回的记录，按原顺序显示。</span></p>
     </div>
-    <div v-if="visible.length" class="collection-records-reading" :class="{ 'is-scrollable': visible.length > 5 }" :tabindex="visible.length > 5 ? 0 : undefined" :role="visible.length > 5 ? 'region' : undefined" aria-label="采集任务记录阅读区">
+    <div v-if="pagedVisible.length" class="collection-records-reading" aria-label="采集任务记录阅读区">
       <ol class="collection-records-list">
-        <li v-for="item in visible" :key="item.key" class="collection-record">
+        <li v-for="item in pagedVisible" :key="item.key" class="collection-record">
           <article :aria-label="'采集任务 ' + item.record.taskId">
             <header class="collection-record-heading">
               <div><AppIcon name="Picture" :size="18" /><h4>{{ recordFolderLabel(item.record, 'SC') }}</h4></div>
@@ -24,6 +24,14 @@
           </article>
         </li>
       </ol>
+      <AppPagination
+        :current-page="page"
+        :page-size="pageSize"
+        :total="total"
+        :scroll-to-top="false"
+        @current-change="setPage"
+        @size-change="setPageSize"
+      />
     </div>
     <div v-else class="collection-records-no-match"><AppIcon name="Search" :size="20" /><p>{{ trimmedQuery ? '已读取的记录中没有匹配项' : '本次未返回采集记录' }}</p><el-button v-if="trimmedQuery" text type="primary" @click="query=''">清除筛选</el-button></div>
   </section>
@@ -31,6 +39,8 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { recordFolderLabel } from '@/utils/imageFolderLabel'
+import { useClientPagination } from '@/composables/useClientPagination'
+import AppPagination from './AppPagination.vue'
 import AppIcon from './AppIcon.vue'
 import StatusBadge from './StatusBadge.vue'
 import { beijingDateTime } from '@/utils/beijingTime'
@@ -49,6 +59,8 @@ const visible = computed(() => {
     return { record, key: record.taskId + ':' + occurrence }
   }).filter(({record}) => !trimmedQuery.value || [record.taskId, record.taskNumber, record.uploadNumber, record.folderName, record.captureDate, record.region, props.counterpart === 'collector' ? record.collector : record.deviceName].some(value => text(value).toLocaleLowerCase('zh-CN').includes(trimmedQuery.value)))
 })
+const { page, pageSize, total, items: pagedVisible, setPage, setPageSize, resetPage } = useClientPagination(visible)
+watch([() => props.contextKey, trimmedQuery], () => { resetPage() }, { flush: 'sync' })
 watch(() => props.contextKey, () => { query.value = '' }, { flush: 'sync' })
 </script>
 <style scoped>

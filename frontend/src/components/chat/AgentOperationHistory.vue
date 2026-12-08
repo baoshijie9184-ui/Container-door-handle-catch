@@ -3,9 +3,9 @@
     <p class="operation-scope">{{ scopeNote }}<span v-if="rows">本次返回 {{ rows.length }} 条，按服务端顺序显示。</span></p>
     <p v-if="rows === null" class="operation-unavailable"><AppIcon name="Search" :size="16" />记录未完整返回，请重新读取页面核对。</p>
     <p v-else-if="!rows.length" class="operation-empty"><AppIcon name="DocumentCopy" :size="17" />本次未返回操作记录，不据此推断从未操作。</p>
-    <div v-else class="operation-reading" :class="{ 'is-scrollable': rows.length > 6 }" :tabindex="rows.length > 6 ? 0 : undefined" :role="rows.length > 6 ? 'region' : undefined" :aria-label="label">
+    <div v-else class="operation-reading" :aria-label="label">
       <ol class="operation-list" :aria-label="label">
-        <li v-for="row in rows" :key="row.key" class="operation-record">
+        <li v-for="row in pagedRows" :key="row.key" class="operation-record">
           <div class="operation-title">
             <AppIcon name="Document" :size="16" />
             <strong :title="row.action || undefined">{{ row.actionLabel }}</strong>
@@ -23,13 +23,25 @@
           </details>
         </li>
       </ol>
+      <AppPagination
+        v-if="total > 0"
+        :current-page="page"
+        :page-size="pageSize"
+        :total="total"
+        :scroll-to-top="false"
+        compact
+        @current-change="setPage"
+        @size-change="setPageSize"
+      />
     </div>
   </div>
 </template>
 <script setup>
 import { computed } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
+import AppPagination from '@/components/AppPagination.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
+import { useClientPagination } from '@/composables/useClientPagination'
 import { operationHistoryRows } from '@/utils/operationHistoryPresentation'
 const props = defineProps({
   records: { type: Array, default: null },
@@ -38,6 +50,7 @@ const props = defineProps({
   scopeNote: { type: String, default: '' }
 })
 const rows = computed(() => operationHistoryRows(props.records, props.kind))
+const { page, pageSize, total, items: pagedRows, setPage, setPageSize } = useClientPagination(() => rows.value || [])
 </script>
 <style scoped>
 .agent-operation-history{min-width:0;color:var(--app-text);font-size:13px}

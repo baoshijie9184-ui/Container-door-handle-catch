@@ -88,7 +88,7 @@
 
           <div v-if="sessionOpen" class="plugin-grid">
             <article
-              v-for="plugin in filteredSessionPlugins"
+              v-for="plugin in pagedSessionPlugins"
               :key="plugin.id"
               class="plugin-card"
               :class="{ 'is-disabled': !plugin.enabled, 'is-expanded': expanded[plugin.id] }"
@@ -118,6 +118,7 @@
               </div>
             </article>
           </div>
+          <AppPagination v-if="sessionOpen && sessionPluginsTotal > 0" :current-page="sessionPluginsPage" :page-size="sessionPluginsPageSize" :total="sessionPluginsTotal" :scroll-to-top="false" compact unit="个" @current-change="setSessionPluginsPage" @size-change="setSessionPluginsPageSize" />
           <p v-if="sessionOpen && !filteredSessionPlugins.length" class="plugin-empty">未找到匹配的会话插件</p>
         </section>
 
@@ -134,7 +135,7 @@
 
           <div v-if="toolsOpen" class="plugin-grid" v-loading="loading && !toolPlugins.length">
             <article
-              v-for="tool in filteredToolPlugins"
+              v-for="tool in pagedToolPlugins"
               :key="tool.id"
               class="plugin-card"
               :class="{ 'is-expanded': expanded[tool.id] }"
@@ -166,6 +167,7 @@
               </div>
             </article>
           </div>
+          <AppPagination v-if="toolsOpen && toolPluginsTotal > 0" :current-page="toolPluginsPage" :page-size="toolPluginsPageSize" :total="toolPluginsTotal" :scroll-to-top="false" compact unit="个" @current-change="setToolPluginsPage" @size-change="setToolPluginsPageSize" />
           <p v-if="toolsOpen && !loading && !filteredToolPlugins.length" class="plugin-empty">未找到匹配的内置工具插件</p>
         </section>
       </template>
@@ -179,7 +181,7 @@
           </div>
           <p class="plugin-group-desc">在对话或轨迹输入框中输入 <code>/</code> 即可调用以下技能与内置命令</p>
           <div class="plugin-grid">
-            <article v-for="cmd in commands" :key="cmd.name" class="plugin-card">
+            <article v-for="cmd in pagedCommands" :key="cmd.name" class="plugin-card">
               <div class="plugin-card-head is-static">
                 <div class="plugin-card-title-row">
                   <strong class="plugin-card-title">{{ cmd.title || cmd.name }}</strong>
@@ -192,6 +194,7 @@
               </div>
             </article>
           </div>
+          <AppPagination v-if="commandsTotal > 0" :current-page="commandsPage" :page-size="commandsPageSize" :total="commandsTotal" :scroll-to-top="false" compact unit="项" @current-change="setCommandsPage" @size-change="setCommandsPageSize" />
           <p v-if="!commands.length" class="plugin-empty">暂无可用技能命令</p>
         </section>
 
@@ -227,7 +230,7 @@
           </div>
           <p class="plugin-group-desc">当前账号在智能对话中可选择的模型列表</p>
           <div class="plugin-grid">
-            <article v-for="m in models" :key="m.id || m.modelId" class="plugin-card" :class="{ 'is-disabled': m.available === false }">
+            <article v-for="m in pagedModels" :key="m.id || m.modelId" class="plugin-card" :class="{ 'is-disabled': m.available === false }">
               <div class="plugin-card-head is-static">
                 <div class="plugin-card-title-row">
                   <strong class="plugin-card-title">{{ m.label || m.model || m.id }}</strong>
@@ -240,6 +243,7 @@
               </div>
             </article>
           </div>
+          <AppPagination v-if="modelsTotal > 0" :current-page="modelsPage" :page-size="modelsPageSize" :total="modelsTotal" :scroll-to-top="false" compact unit="个" @current-change="setModelsPage" @size-change="setModelsPageSize" />
           <p v-if="!models.length" class="plugin-empty">暂无可用模型记录</p>
         </section>
       </template>
@@ -284,10 +288,12 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { captureAccountRequest } from '@/api/request'
 import { useUserStore } from '@/stores/user'
 import { useResizablePanel } from '@/composables/useResizablePanel'
+import { useClientPagination } from '@/composables/useClientPagination'
+import AppPagination from '@/components/AppPagination.vue'
 import {
   PLUGINS_SIDEBAR_DEFAULT_WIDTH,
   PLUGINS_SIDEBAR_MAX_WIDTH,
@@ -466,6 +472,12 @@ const specialists = computed(() => {
   if (Array.isArray(catalog.value?.specialists)) return catalog.value.specialists
   return []
 })
+
+const { page: sessionPluginsPage, pageSize: sessionPluginsPageSize, total: sessionPluginsTotal, items: pagedSessionPlugins, setPage: setSessionPluginsPage, setPageSize: setSessionPluginsPageSize, resetPage: resetSessionPluginsPage } = useClientPagination(filteredSessionPlugins)
+const { page: toolPluginsPage, pageSize: toolPluginsPageSize, total: toolPluginsTotal, items: pagedToolPlugins, setPage: setToolPluginsPage, setPageSize: setToolPluginsPageSize, resetPage: resetToolPluginsPage } = useClientPagination(filteredToolPlugins)
+const { page: commandsPage, pageSize: commandsPageSize, total: commandsTotal, items: pagedCommands, setPage: setCommandsPage, setPageSize: setCommandsPageSize } = useClientPagination(commands)
+const { page: modelsPage, pageSize: modelsPageSize, total: modelsTotal, items: pagedModels, setPage: setModelsPage, setPageSize: setModelsPageSize } = useClientPagination(models)
+watch([query, modeFilter], () => { resetSessionPluginsPage(); resetToolPluginsPage() })
 
 async function loadAll() {
   loading.value = true

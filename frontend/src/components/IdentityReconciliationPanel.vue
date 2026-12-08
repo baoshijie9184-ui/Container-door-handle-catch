@@ -38,25 +38,27 @@
       <el-collapse class="snapshot-evidence"><el-collapse-item title="查看资料摘要与对照编号" name="evidence"><p>资料摘要 <code>{{ report.datasetDigest }}</code></p><p>上次请求 <code>{{ report.summary.comparison?.previousRequestId || '没有同协议对照' }}</code></p><p>资料变化 {{ changes[report.summary.datasetChanged] || '未知' }}</p></el-collapse-item></el-collapse>
       <div class="section-heading detail-heading"><h4>核对差异明细</h4><span>{{ items.length ? `已读取 ${items.length.toLocaleString('zh-CN')} 条${itemsMore ? '，还有后续明细' : ''}` : itemsBusy ? '正在读取明细' : '本次读取范围' }}</span></div>
       <p>重新预览任务后再确认归属。旧摘要中的目标账号与确认不能直接用于当前写入。</p>
-      <div class="report-table"><el-table :data="items" :aria-busy="itemsBusy">
+      <div class="report-table"><el-table :data="pagedItems" :aria-busy="itemsBusy">
         <template #empty><CollectionEmptyState :loading="itemsBusy" :error="itemsError" empty-title="本次记录没有差异明细" empty-description="这里只展示本次观察的差异，当前任务授权仍需单独核对。" @retry="loadItems(true)" /></template>
         <el-table-column label="任务 / 职责" min-width="200"><template #default="{ row }"><strong>{{ roles[row.identity_role] || '职责未记录' }}</strong><code>{{ row.task_id }}</code><el-button link type="primary" :disabled="disabled" :aria-label="`重新预览任务 ${row.task_id} 的${roles[row.identity_role] || '身份'}关联`" @click="$emit('focus-task', row.task_id)">重新预览此任务</el-button></template></el-table-column>
         <el-table-column label="原关联" min-width="170"><template #default="{ row }"><p>{{ row.existing_name || '名称为空' }}</p><p>原登记名称 {{ row.identity_name ?? '未保存' }}</p></template></el-table-column>
         <el-table-column label="当时的账号资料" min-width="190"><template #default="{ row }"><p>{{ row.current_username || '不可用' }}</p><p>{{ row.current_role || '角色未知' }}</p></template></el-table-column>
         <el-table-column label="差异" min-width="230"><template #default="{ row }"><div class="reason-list"><el-tag v-for="reason in row.reasons" :key="reason" type="warning" size="small">{{ reasons[reason] || reason }}</el-tag></div></template></el-table-column>
-      </el-table></div>
+      </el-table>
+      <AppPagination v-if="itemsTotal > 0" :current-page="itemsPage" :page-size="itemsPageSize" :total="itemsTotal" :loading="itemsBusy" :scroll-to-top="false" @current-change="setItemsPage" @size-change="setItemsPageSize" /></div>
       <div v-if="items.length && (itemsBusy || itemsError)" class="read-feedback" :role="itemsError ? 'alert' : 'status'"><span>{{ itemsBusy ? '正在读取差异明细，当前保留已读记录。' : itemsError }}</span><el-button v-if="itemsError && !itemsBusy" size="small" :icon="Refresh" @click="loadItems(true)">重新读取明细</el-button></div>
       <el-button v-if="itemsMore" :loading="itemsBusy" @click="loadItems(false)">继续读取明细</el-button>
     </section>
     <div class="report-history-heading"><div><h4>已保存的观察</h4><p>{{ history.length ? `已读取 ${history.length.toLocaleString('zh-CN')} 次观察${historyMore ? '，可继续读取更早记录' : ''}` : '按观察时间倒序读取，不代表实时授权状态' }}</p></div><el-button :loading="historyBusy" :disabled="!enabled" :icon="Refresh" @click="loadHistory(true)">刷新列表</el-button></div>
-    <div class="report-table"><el-table :data="history" :aria-busy="historyBusy">
+    <div class="report-table"><el-table :data="pagedHistory" :aria-busy="historyBusy">
       <template #empty><CollectionEmptyState :loading="historyBusy" :error="historyError" :empty-title="enabled ? '暂无已保存的观察' : '当前未启用核对摘要'" :empty-description="enabled ? '生成一次核对摘要后，可在这里回看当时的差异。' : '已有原请求编号仍可在上方查询，不会自动生成或重试。'" @retry="loadHistory(true)" /></template>
       <el-table-column prop="requestId" label="请求编号" min-width="250" />
       <el-table-column label="时间" min-width="180"><template #default="{ row }">{{ formatTime(row.finishedAt) }}</template></el-table-column>
       <el-table-column label="任务" width="100"><template #default="{ row }">{{ countText(row.taskCount) }}</template></el-table-column>
       <el-table-column label="差异关联" width="110"><template #default="{ row }"><span :class="{ 'issue-count': row.issueCount > 0 }">{{ countText(row.issueCount) }}</span></template></el-table-column>
       <el-table-column label="明细" width="80"><template #default="{ row }"><el-button link type="primary" :disabled="statusBusy || creating" :aria-label="`查看核对摘要 ${row.requestId}`" @click="show(row.requestId)">查看</el-button></template></el-table-column>
-    </el-table></div>
+    </el-table>
+    <AppPagination v-if="historyTotal > 0" :current-page="historyPage" :page-size="historyPageSize" :total="historyTotal" :loading="historyBusy" :scroll-to-top="false" @current-change="setHistoryPage" @size-change="setHistoryPageSize" /></div>
     <div v-if="history.length && (historyBusy || historyError)" class="read-feedback" :role="historyError ? 'alert' : 'status'"><span>{{ historyBusy ? '正在读取观察列表，当前保留已读记录。' : historyError }}</span><el-button v-if="historyError && !historyBusy" size="small" :disabled="!enabled" :icon="Refresh" @click="loadHistory(true)">重新读取列表</el-button></div>
     <el-button v-if="historyMore" :loading="historyBusy" :disabled="!enabled" @click="loadHistory(false)">更早的观察</el-button>
   </section>
@@ -68,6 +70,8 @@ import { DocumentChecked, Refresh, Search } from '@element-plus/icons-vue'
 import { captureAccountRequest } from '@/api/request'
 const request=captureAccountRequest()
 import CollectionEmptyState from '@/components/CollectionEmptyState.vue'
+import AppPagination from '@/components/AppPagination.vue'
+import { useClientPagination } from '@/composables/useClientPagination'
 import { beijingDateTime } from '@/utils/beijingTime'
 const props = defineProps({ enabled: Boolean, disabled: Boolean, revision: Number, sourceProtection: Boolean })
 const panelId = `identity-reconciliation-${getCurrentInstance().uid}`
@@ -80,6 +84,8 @@ const items = ref([]), itemsBusy = ref(false), itemsMore = ref(false), itemsCurs
 let itemsGeneration = 0
 function resetItems() { itemsGeneration++; items.value = []; itemsBusy.value = false; itemsMore.value = false; itemsCursor.value = 0; itemsError.value = '' }
 const history = ref([]), historyBusy = ref(false), historyMore = ref(false), historyCursor = ref(0), historyError = ref('')
+const { page: itemsPage, pageSize: itemsPageSize, total: itemsTotal, items: pagedItems, setPage: setItemsPage, setPageSize: setItemsPageSize } = useClientPagination(items)
+const { page: historyPage, pageSize: historyPageSize, total: historyTotal, items: pagedHistory, setPage: setHistoryPage, setPageSize: setHistoryPageSize } = useClientPagination(history)
 const roles = { created: '创建人', assignee: '责任人', reviewer: '复检人', disposition: '处置人', rework: '返工人' }
 const reasons = { MISSING_NAME: '缺少名称', UNMAPPED: '尚未映射', INVALID_ID: '账号编号无效', SNAPSHOT_MISMATCH: '登记名称不一致', ACCOUNT_UNAVAILABLE: '账号已不可用', STALE_BINDING: '残留身份关联', SOURCE_UNVERIFIED: '来源待核对', SOURCE_INVALID: '来源异常', SOURCE_MISMATCH: '来源与任务不一致' }
 const changes = { UNKNOWN: '没有对照', UNCHANGED: '摘要一致', CHANGED: '摘要发生变化' }

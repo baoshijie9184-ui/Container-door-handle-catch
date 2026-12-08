@@ -40,13 +40,23 @@
     <div class="market-result-heading"><h3>收录平台</h3><p role="status" aria-live="polite">{{ catalogReadLabel }}</p></div>
     <el-alert v-if="error && catalog" class="market-refresh-error" :title="error+'；下方为先前读取的目录，请稍后刷新。'" type="warning" show-icon :closable="false" />
     <TransitionGroup name="market-card" tag="div" class="market-grid" :aria-busy="loading">
-      <article v-for="market in filtered" :key="market.id" class="market-item app-panel">
+      <article v-for="market in pagedFiltered" :key="market.id" class="market-item app-panel">
         <div class="card-top"><span class="market-symbol"><AppIcon :name="market.kind === '托管平台' ? 'Cpu' : 'Compass'" :size="21" /></span><span class="kind">{{ market.region }} · {{ market.kind }}</span></div>
         <h3>{{ market.name }}</h3><p class="summary">{{ market.summary || '简介尚未记录' }}</p>
         <dl class="market-capabilities"><div v-for="cap in market.capabilities" :key="cap.type"><dt><AppIcon :name="capabilityIcon(cap.type)" :size="15" />{{ capabilityName(cap.type) }}</dt><dd><StatusBadge domain="marketCapability" :code="cap.status" /></dd></div></dl>
         <div class="card-actions"><el-button @click="selected = market"><AppIcon name="Document" :size="15" />查看能力与来源</el-button><a v-if="safeUrl(market.homepage)" :href="safeUrl(market.homepage)" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer" :aria-label="`前往${market.name}（${linkHost(market.homepage)}），新窗口打开`"><span>平台入口<small>{{ linkHost(market.homepage) }}</small></span><AppIcon name="TopRight" :size="15" /></a><span v-else class="market-link-unavailable">入口未记录</span></div>
       </article>
     </TransitionGroup>
+    <AppPagination
+      v-if="marketTotal > 0"
+      :current-page="marketPage"
+      :page-size="marketPageSize"
+      :total="marketTotal"
+      :loading="loading"
+      unit="个"
+      @current-change="setMarketPage"
+      @size-change="setMarketPageSize"
+    />
     <CollectionEmptyState v-if="!filtered.length" :loading="loading && !catalog" :error="catalog ? '' : error" :filtered="hasFilters && !!catalog" empty-title="目录暂无可展示的平台" empty-description="可稍后重新读取目录，或前往已有 Skill 与固定 Fetch 管理入口。" @retry="refresh" @reset="resetFilters" />
 
     <el-dialog :model-value="!!selected" append-to-body class="agent-market-dialog" :title="selected ? `${selected.name} · 能力与接入` : '平台能力与接入'" width="min(740px, 94vw)" @close="selected = null">
@@ -70,6 +80,8 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import AgentSectionIcon from '@/components/chat/AgentSectionIcon.vue'
 import CollectionEmptyState from '@/components/CollectionEmptyState.vue'
+import AppPagination from '@/components/AppPagination.vue'
+import { useClientPagination } from '@/composables/useClientPagination'
 import '@/assets/cc-switch-hub.css'
 import { captureAccountRequest } from '@/api/request'
 const request=captureAccountRequest()
@@ -92,6 +104,16 @@ const searched = computed(() => {
 })
 const countType = value => searched.value.filter(market => hasType(market, value)).length
 const filtered = computed(() => searched.value.filter(market => hasType(market, type.value)))
+const {
+  page: marketPage,
+  pageSize: marketPageSize,
+  total: marketTotal,
+  items: pagedFiltered,
+  setPage: setMarketPage,
+  setPageSize: setMarketPageSize,
+  resetPage: resetMarketPage
+} = useClientPagination(filtered)
+watch([keyword, type, region, includeInterfaces], () => { resetMarketPage() })
 const catalogReadLabel = computed(() => {
   if (loading.value) return catalog.value ? '正在刷新，下方保留已读取目录' : '正在读取目录'
   if (error.value) return catalog.value ? '刷新未完成，下方为先前读取目录' : '目录读取未完成'

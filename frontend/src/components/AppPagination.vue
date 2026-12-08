@@ -218,7 +218,7 @@ function chooseDefaultSize(option) {
 }
 .app-pagination-summary {
   color: var(--app-text-secondary);
-  font-size: 14.5px;
+  font-size: 13px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -239,7 +239,7 @@ function chooseDefaultSize(option) {
 .app-pagination :deep(.el-pagination__jump) {
   margin-left: 4px;
   color: var(--app-text-secondary);
-  font-size: 14.5px;
+  font-size: 13px;
 }
 .app-pagination :deep(.el-pagination__editor.el-input) {
   width: 58px;

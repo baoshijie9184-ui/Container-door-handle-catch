@@ -134,7 +134,7 @@
             </el-empty>
             <div v-else class="task-list">
               <div
-                v-for="task in filteredTaskList"
+                v-for="task in pagedFilteredTaskList"
                 :key="task.taskId"
                 class="task-item"
                 :class="{ 'task-item-selected': selectedTaskId === task.taskId }"
@@ -357,6 +357,16 @@
                   </div>
                 </div>
               </div>
+              <AppPagination
+                v-if="taskListTotal > 0"
+                :current-page="taskListPage"
+                :page-size="taskListPageSize"
+                :total="taskListTotal"
+                :loading="refreshingTasks"
+                :scroll-to-top="false"
+                @current-change="setTaskListPage"
+                @size-change="setTaskListPageSize"
+              />
             </div>
           </el-card>
         </div>
@@ -611,7 +621,7 @@
 
           <div class="trace-section">
             <h4>证据图片</h4>
-            <el-table :data="traceEvidenceRows" size="small" border max-height="220">
+            <el-table :data="pagedTraceEvidenceRows" size="small" border>
               <el-table-column prop="type" label="类型" width="90" />
               <el-table-column prop="imageName" label="文件名" min-width="160" show-overflow-tooltip />
               <el-table-column prop="objectKey" label="OSS Key" min-width="260" show-overflow-tooltip />
@@ -622,6 +632,16 @@
                 </template>
               </el-table-column>
             </el-table>
+            <AppPagination
+              v-if="traceEvidenceTotal > 0"
+              :current-page="traceEvidencePage"
+              :page-size="traceEvidencePageSize"
+              :total="traceEvidenceTotal"
+              :scroll-to-top="false"
+              compact
+              @current-change="setTraceEvidencePage"
+              @size-change="setTraceEvidencePageSize"
+            />
           </div>
 
           <div class="trace-section">
@@ -684,6 +704,8 @@ import { useTaskStore, useUploadStore, usePollingStore, CATEGORY_LABELS, CATEGOR
 import { useSingleImageUploadPreview } from '../../composables/useSingleImageUploadPreview'
 import { businessBatchNos, businessWorkOrderNos } from '../../config/businessTracePresets'
 import BusinessSeedEmptyHint from '../../components/BusinessSeedEmptyHint.vue'
+import AppPagination from '../../components/AppPagination.vue'
+import { useClientPagination } from '../../composables/useClientPagination'
 
 const taskStore = useTaskStore()
 const uploadStore = useUploadStore()
@@ -827,6 +849,17 @@ const filteredTaskList = computed(() => {
   return list
 })
 
+const {
+  page: taskListPage,
+  pageSize: taskListPageSize,
+  total: taskListTotal,
+  items: pagedFilteredTaskList,
+  setPage: setTaskListPage,
+  setPageSize: setTaskListPageSize,
+  resetPage: resetTaskListPage
+} = useClientPagination(filteredTaskList)
+watch([taskSearchKeyword, taskFilterDate, taskFilter], () => { resetTaskListPage() })
+
 // 已完成/部分失败的任务（检测记录用），按完成时间倒序
 const completedTasks = computed(() =>
   taskList.value
@@ -845,6 +878,14 @@ const traceEvidenceRows = computed(() => {
   const previews = (detail.previewImages || []).map(item => ({ ...item, type: '标注图' }))
   return [...originals, ...previews]
 })
+const {
+  page: traceEvidencePage,
+  pageSize: traceEvidencePageSize,
+  total: traceEvidenceTotal,
+  items: pagedTraceEvidenceRows,
+  setPage: setTraceEvidencePage,
+  setPageSize: setTraceEvidencePageSize
+} = useClientPagination(traceEvidenceRows)
 
 const formatPercentValue = (value) => {
   const number = Number(value || 0)

@@ -83,7 +83,7 @@ test('pagination helpers default to 5 items per page, clamp bounds, format page 
   assert.equal(pageRangeSummary(1, 5, null, '条'), '')
 })
 
-test('all core paginated views use unified AppPagination, default to 5 per page and wire default page-size setting', () => {
+test('all paginated views and list components use unified AppPagination, default to 5 per page and wire default page-size setting', () => {
   const views = [
     'src/views/FolderTaskBoard.vue',
     'src/views/QualityReports.vue',
@@ -91,19 +91,51 @@ test('all core paginated views use unified AppPagination, default to 5 per page 
     'src/views/employee/PersonalProfile.vue',
     'src/views/inspection/HistoricalDetectionLedger.vue',
     'src/views/inspection/InspectionHistory.vue',
+    'src/views/inspection/InspectionWorkbench.vue',
     'src/views/device/DeviceCaptureAlerts.vue',
     'src/views/operations/FieldDispatchBoard.vue',
     'src/views/device/DeviceList.vue',
     'src/views/employee/EmployeeList.vue',
+    'src/views/employee/EmployeeDetail.vue',
     'src/views/ModelList.vue',
     'src/views/device/DeviceUsageRecordList.vue',
-    'src/views/ImageDetection.vue'
+    'src/views/ImageDetection.vue',
+    'src/views/OperationsAudit.vue',
+    'src/views/DetectionIdentity.vue',
+    'src/views/AgentSkills.vue',
+    'src/views/AgentMemory.vue',
+    'src/views/AgentMcp.vue',
+    'src/views/AgentMarkets.vue',
+    'src/views/AgentPlugins.vue',
+    'src/views/AgentTrace.vue',
+    'src/components/ResourceChangeHistory.vue',
+    'src/components/CollectionTaskRecords.vue',
+    'src/components/EmployeeDeviceAssignment.vue',
+    'src/components/ModelCallCatalog.vue',
+    'src/components/ModelFileJournal.vue',
+    'src/components/RecentUploadRecords.vue',
+    'src/components/CollaborationTodos.vue',
+    'src/components/TaskTraceDetails.vue',
+    'src/components/TaskTracePanel.vue',
+    'src/components/ModelQuotaInsights.vue',
+    'src/components/IdentityReconciliationPanel.vue',
+    'src/components/SharedFetchImages.vue',
+    'src/components/chat/AgentActionList.vue',
+    'src/components/chat/AgentOperationHistory.vue'
   ]
   for (const rel of views) {
     const content = fs.readFileSync(path.join(__dirname, '..', rel), 'utf8')
     assert.match(content, /<AppPagination\b/, `${rel} should render AppPagination`)
     assert.doesNotMatch(content, /pagination\.size\s*=\s*20|pageSize\s*=\s*ref\(20\)/, `${rel} should not hardcode 20 items per page`)
   }
+  const audit = fs.readFileSync(path.join(__dirname, '../src/views/OperationsAudit.vue'), 'utf8')
+  assert.match(audit, /useDefaultPageSize/)
+  assert.match(audit, /changeBusinessPage/)
+  assert.match(audit, /changeDeliveryPage/)
+
+  const clientComposable = fs.readFileSync(path.join(__dirname, '../src/composables/useClientPagination.js'), 'utf8')
+  assert.match(clientComposable, /useDefaultPageSize/)
+  assert.match(clientComposable, /clampPage/)
   const board = fs.readFileSync(path.join(__dirname, '../src/views/FolderTaskBoard.vue'), 'utf8')
   assert.match(board, /@size-change="changeSize"/)
   assert.match(board, /route\.query\.size/)

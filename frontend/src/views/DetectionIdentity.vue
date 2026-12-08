@@ -23,7 +23,7 @@
     <form class="receipt-search task-search" @submit.prevent="searchTask"><el-input id="identity-task-query" v-model="taskFilter" maxlength="128" clearable :disabled="busy || confirming || !!pending" placeholder="输入任务编号，留空查看全部" aria-label="身份预览任务编号" @clear="searchTask"/><el-button :disabled="busy || confirming || !!pending" :icon="Search" native-type="submit">定位任务</el-button><el-button v-if="taskFilter" :disabled="busy || confirming || !!pending" @click="focusTask('')">显示全部</el-button></form>
     <div class="preview-toolbar"><h3>账号归属核对</h3><span>{{ state ? `本页 ${rows.length} 条，不代表全部待映射记录` : '预览尚未读取' }}</span></div>
     <p v-if="previewError&&rows.length" class="identity-preview-note" role="status">当前保留上次预览。请重新读取成功后再选择和确认映射。</p>
-    <div class="mapping-table"><el-table :scrollbar-tabindex="0" role="region" aria-label="待核对账号关联" :data="rows" v-loading="busy" :row-key="row => row.taskId + ':' + row.role" @selection-change="selectionChanged">
+    <div class="mapping-table"><el-table :scrollbar-tabindex="0" role="region" aria-label="待核对账号关联" :data="pagedRows" v-loading="busy" :row-key="row => row.taskId + ':' + row.role" @selection-change="selectionChanged">
       <template #empty><CollectionEmptyState :loading="busy" :error="previewError" :filtered="!!taskFilter" empty-title="本页暂无待处理关联" empty-description="这里只显示当前预览页；可调整核对范围，或读取后续页面。" @retry="refresh" @reset="focusTask('')" /></template>
       <el-table-column type="selection" width="45" :selectable="row => !pending && !previewError && !busy && state?.reviewEnabled && valid(row)" />
       <el-table-column label="任务 / 职责" min-width="200"><template #default="{ row }"><strong>{{ roles[row.role] || '职责未记录' }}</strong><code class="task-id"><TaskNumber :task-id="row.taskId" :number="row.taskNumber" /></code><StatusBadge domain="identityMapping" :code="row.state" :label="states[row.state]" /><p v-if="row.flowStatus"><StatusBadge domain="flow" :code="row.flowStatus" :label="flowNames[row.flowStatus]" /></p><p v-if="row.taskUpdatedAt">更新 {{ formatTime(row.taskUpdatedAt) }}</p></template></el-table-column>
@@ -31,7 +31,8 @@
       <el-table-column v-if="state?.sourceEvidenceEnabled" label="身份来源" min-width="210"><template #default="{ row }"><el-tag :type="row.source?.state === 'SOURCE_RECORDED' ? 'info' : 'warning'">{{ row.source?.state === 'SOURCE_RECORDED' ? sourceKinds[row.source.source_kind] || '来源记录' : row.source?.state === 'SOURCE_MISMATCH' ? '旧来源不匹配' : '来源待核对' }}</el-tag><p v-if="row.source?.revision">来源版本 {{ row.source.revision }}</p><p v-if="row.source?.actor_user_id">记录账号 ID {{ row.source.actor_user_id }}</p><el-button v-if="row.source?.source_batch_id" link type="primary" @click="showBatch(row.source.request_id)">查看回填依据</el-button></template></el-table-column>
       <el-table-column label="明确选择目标账号" min-width="290"><template #default="{ row }"><IdentityAccountPicker v-model="row.target" :label="row.taskId + ' ' + (roles[row.role] || '身份') + '目标账号'" :disabled="busy || !!pending || !state?.reviewEnabled || row.mappingAllowed === false" /><div v-if="row.candidateAccount" class="candidate">同名候选 {{ row.candidateAccount.username || row.candidateAccount.employeeNumber || '' }}<el-button link type="primary" :disabled="busy || !!pending || !state?.reviewEnabled || row.mappingAllowed === false" @click="row.target = { ...row.candidateAccount }">选择此候选</el-button></div><p v-else>{{ row.mappingBlockedReason || '没有唯一同名候选，请手动检索或保留待映射' }}</p></template></el-table-column>
       <el-table-column label="历史归属核对依据" min-width="260"><template #default="{ row }"><el-select v-model="row.basis" :disabled="busy || !!pending || !state?.reviewEnabled || row.mappingAllowed === false" placeholder="请选择实际核对依据" :aria-label="row.taskId + ' ' + roles[row.role] + '核对依据'"><el-option v-for="(label, key) in bases" :key="key" :value="key" :label="label" :disabled="row.missingName && key === 'ACCOUNT_RENAME_VERIFIED'" /></el-select><div v-if="row.missingName && state?.missingNameReviewEnabled" class="missing-name-review"><el-input v-model="row.evidenceReference" maxlength="128" :disabled="busy || !!pending" placeholder="已核实的资料编号，不填正文或凭据" :aria-label="row.taskId + ' ' + roles[row.role] + '资料编号'"/><el-checkbox v-model="row.missingNameConfirmed" :disabled="busy || !!pending">已核实资料，明确确认此缺失名称的归属</el-checkbox></div></template></el-table-column>
-    </el-table></div>
+    </el-table>
+    <AppPagination v-if="rowsTotal > 0" :current-page="rowsPage" :page-size="rowsPageSize" :total="rowsTotal" :loading="busy" :scroll-to-top="false" @current-change="setRowsPage" @size-change="setRowsPageSize" /></div>
     <el-checkbox v-model="acknowledged" class="acknowledgement" :disabled="busy || !!pending">我已核对选中记录的历史归属，明确将其关联到所选账号；同名候选本身不是证据</el-checkbox>
     <p v-if="!canApply" class="identity-preview-note">{{ previewError ? '请先重新读取身份预览' : pending ? '请先核对上一批请求回执' : !state?.reviewEnabled ? '当前预览尚不允许提交映射' : !selected.length ? '为记录选择目标账号及核对依据后，再勾选需要确认的记录' : !acknowledged ? '请阅读并勾选历史归属确认' : '所选记录尚有未核实内容，请逐条核对' }}</p>
     <div class="actions"><el-button type="primary" :icon="DocumentChecked" :disabled="!canApply" @click="apply">确认选中映射{{ selected.length ? `（${selected.length} 条）` : '' }}</el-button><el-button v-if="state?.hasMore" :disabled="busy || !!pending" @click="next">查看下一页</el-button><el-button v-if="state?.mode !== 'ACTIVE' || (state?.sourceEvidenceEnabled && state.sourceMode !== 'ACTIVE')" :disabled="busy || confirming || !!pending || !state?.reviewEnabled" @click="activate">{{ state?.mode === 'ACTIVE' ? '核对完成，启用来源保护' : '核对完成，启用 ID 授权' }}</el-button></div>
@@ -42,7 +43,8 @@
       <p>刷新页面只恢复编号并读取回执，不重发映射或恢复旧确认授权。未查到记录不代表原请求已终止。</p>
       <el-alert v-if="historyError" :title="historyError" type="warning" :closable="false"/>
       <el-alert v-if="receiptError" :title="receiptError" type="warning" :closable="false"/>
-      <div class="mapping-table"><el-table :scrollbar-tabindex="0" role="region" aria-label="历史关联批次" :data="batches" :aria-busy="historyBusy"><template #empty><CollectionEmptyState :loading="historyBusy" :error="historyError" empty-title="暂无已提交批次" empty-description="完成一次明确确认并取得回执后，可在这里查看映射依据。" @retry="loadHistory(true)" /></template><el-table-column prop="requestId" label="请求编号" min-width="260"/><el-table-column label="确认账号" min-width="160"><template #default="{row}">{{ row.actorName }}</template></el-table-column><el-table-column prop="applied" label="条数" width="75"/><el-table-column prop="revision" label="版本" width="80"/><el-table-column label="时间" min-width="185"><template #default="{row}">{{ formatTime(row.createdAt) }}</template></el-table-column><el-table-column label="明细" width="80"><template #default="{row}"><el-button link type="primary" @click="showBatch(row.requestId)"><AppIcon name="Search" :size="16" />查看</el-button></template></el-table-column></el-table></div>
+      <div class="mapping-table"><el-table :scrollbar-tabindex="0" role="region" aria-label="历史关联批次" :data="pagedBatches" :aria-busy="historyBusy"><template #empty><CollectionEmptyState :loading="historyBusy" :error="historyError" empty-title="暂无已提交批次" empty-description="完成一次明确确认并取得回执后，可在这里查看映射依据。" @retry="loadHistory(true)" /></template><el-table-column prop="requestId" label="请求编号" min-width="260"/><el-table-column label="确认账号" min-width="160"><template #default="{row}">{{ row.actorName }}</template></el-table-column><el-table-column prop="applied" label="条数" width="75"/><el-table-column prop="revision" label="版本" width="80"/><el-table-column label="时间" min-width="185"><template #default="{row}">{{ formatTime(row.createdAt) }}</template></el-table-column><el-table-column label="明细" width="80"><template #default="{row}"><el-button link type="primary" @click="showBatch(row.requestId)"><AppIcon name="Search" :size="16" />查看</el-button></template></el-table-column></el-table>
+      <AppPagination v-if="batchesTotal > 0" :current-page="batchesPage" :page-size="batchesPageSize" :total="batchesTotal" :loading="historyBusy" :scroll-to-top="false" @current-change="setBatchesPage" @size-change="setBatchesPageSize" /></div>
       <p v-if="batches.length" class="identity-preview-note" role="status">已读取 {{ batches.length.toLocaleString('zh-CN') }} 个批次{{ historyBusy ? '，正在更新，当前保留已读记录' : historyError ? '，当前为上次读取记录' : historyMore ? '，还有更早记录' : '' }}</p>
       <el-button v-if="historyMore" :loading="historyBusy" @click="loadHistory(false)">更早的批次</el-button>
       <Transition name="identity-receipt">
@@ -50,14 +52,15 @@
           <div class="preview-toolbar"><h3>批次明细</h3><el-button @click="receiptDetail = null">关闭明细</el-button></div>
           <p><code>{{ receiptDetail.requestId }}</code> · {{ receiptDetail.applied }} 条 · 版本 {{ receiptDetail.revision }} · {{ formatTime(receiptDetail.createdAt) }}</p>
           <p>摘要 <code>{{ receiptDetail.digest }}</code></p>
-          <div class="mapping-table"><el-table :scrollbar-tabindex="0" role="region" aria-label="关联批次明细" :data="receiptDetail.mappings">
+          <div class="mapping-table"><el-table :scrollbar-tabindex="0" role="region" aria-label="关联批次明细" :data="pagedMappings">
             <el-table-column prop="task_id" label="任务" min-width="180"/>
             <el-table-column label="职责" width="90"><template #default="{row}">{{ roles[row.identity_role] }}</template></el-table-column>
             <el-table-column label="历史名称" min-width="160"><template #default="{row}">{{ row.missingNameConfirmation ? '原名称缺失，未改写' : row.source_name }}<p v-if="row.missingNameConfirmation">原值 {{ row.missingNameConfirmation.original_name === null ? 'NULL' : '空白文本' }}</p></template></el-table-column>
             <el-table-column label="原 ID" width="100"><template #default="{row}">{{ row.previous_user_id ?? '未关联' }}</template></el-table-column>
             <el-table-column label="确认目标" min-width="185"><template #default="{row}">{{ row.target_username }}</template></el-table-column>
             <el-table-column label="核对依据" min-width="210"><template #default="{row}">{{ bases[row.confirmation_basis] || '未知' }}<p v-if="row.missingNameConfirmation">资料编号 <code>{{ row.missingNameConfirmation.evidence_reference }}</code></p></template></el-table-column>
-          </el-table></div>
+          </el-table>
+          <AppPagination v-if="mappingsTotal > 0" :current-page="mappingsPage" :page-size="mappingsPageSize" :total="mappingsTotal" :scroll-to-top="false" @current-change="setMappingsPage" @size-change="setMappingsPageSize" /></div>
         </section>
       </Transition>
     </section>
@@ -72,6 +75,8 @@ import { UserFilled, Refresh, Key, DocumentChecked, CircleCheck, Search } from '
 import IdentityAccountPicker from '@/components/IdentityAccountPicker.vue'
 import IdentityReconciliationPanel from '@/components/IdentityReconciliationPanel.vue'
 import CollectionEmptyState from '@/components/CollectionEmptyState.vue'
+import AppPagination from '@/components/AppPagination.vue'
+import { useClientPagination } from '@/composables/useClientPagination'
 import { captureAccountRequest } from '@/api/request'
 const request=captureAccountRequest()
 import { beijingDateTime } from '@/utils/beijingTime'
@@ -84,6 +89,9 @@ const includeAligned = ref(false), acknowledged = ref(false), pending = ref(null
 const confirming = ref(false)
 const batches = ref([]), historyBusy = ref(false), historyError = ref(''), historyMore = ref(false), historyCursor = ref(0)
 const receiptQuery = ref(''), receiptDetail = ref(null), receiptBusy = ref(false), receiptError = ref('')
+const { page: rowsPage, pageSize: rowsPageSize, total: rowsTotal, items: pagedRows, setPage: setRowsPage, setPageSize: setRowsPageSize } = useClientPagination(rows)
+const { page: batchesPage, pageSize: batchesPageSize, total: batchesTotal, items: pagedBatches, setPage: setBatchesPage, setPageSize: setBatchesPageSize } = useClientPagination(batches)
+const { page: mappingsPage, pageSize: mappingsPageSize, total: mappingsTotal, items: pagedMappings, setPage: setMappingsPage, setPageSize: setMappingsPageSize } = useClientPagination(() => receiptDetail.value?.mappings || [])
 const roles = { created: '创建人', assignee: '责任人', reviewer: '复检人', disposition: '处置人', rework: '返工人' }
 const roleNames = { ADMIN: '管理员', SUPERVISOR: '主管', INSPECTOR: '检测员', OPERATOR: '操作员' }
 const flowNames = { PENDING_DETECTION: '等待检测', DETECTING: '检测中', PENDING_REVIEW: '等待复检', RECHECK_REQUIRED: '等待重新检测', REWORK_REQUIRED: '等待返工', RELEASED: '已放行', REJECTED: '已拒绝', FAILED: '检测失败' }

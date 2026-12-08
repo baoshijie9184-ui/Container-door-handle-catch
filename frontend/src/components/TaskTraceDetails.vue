@@ -16,7 +16,7 @@
       <details v-if="detail.stageHistory?.length" class="stage-history">
         <summary>查看历史环节记录（{{ detail.stageHistory.length }} 条）</summary>
         <div class="stage-history-table">
-          <el-table :data="detail.stageHistory" row-key="number" size="small" aria-label="业务环节记录">
+          <el-table :data="pagedStageHistory" row-key="number" size="small" aria-label="业务环节记录">
             <el-table-column label="编号" width="130">
               <template #default="{ row }">
                 <strong>{{ displayNumber(row.number) }}</strong>
@@ -36,6 +36,16 @@
               </template>
             </el-table-column>
           </el-table>
+          <AppPagination
+            v-if="stageHistoryTotal > 0"
+            :current-page="stageHistoryPage"
+            :page-size="stageHistoryPageSize"
+            :total="stageHistoryTotal"
+            :scroll-to-top="false"
+            compact
+            @current-change="setStageHistoryPage"
+            @size-change="setStageHistoryPageSize"
+          />
         </div>
       </details>
     </section>
@@ -96,13 +106,23 @@
 import { detectionHistoryLocation, uploadBatchLocation } from '@/utils/workspaceActions.js'
 import { computed } from 'vue'
 import AppIcon from './AppIcon.vue'
+import AppPagination from './AppPagination.vue'
 import StatusBadge from './StatusBadge.vue'
+import { useClientPagination } from '@/composables/useClientPagination'
 import { beijingDateTime } from '@/utils/beijingTime'
 import { qualityReviewCountText } from '@/utils/qualityRecords'
 import { formatStageNumber, traceVisibleSections } from '@/utils/taskDetailStages'
 const props = defineProps({ detail: { type: Object, required: true } })
 const displayNumber = formatStageNumber
 const visible = computed(() => traceVisibleSections(props.detail))
+const {
+  page: stageHistoryPage,
+  pageSize: stageHistoryPageSize,
+  total: stageHistoryTotal,
+  items: pagedStageHistory,
+  setPage: setStageHistoryPage,
+  setPageSize: setStageHistoryPageSize
+} = useClientPagination(() => props.detail?.stageHistory || [])
 const time = value => value ? beijingDateTime(value) || '时间格式未知' : '未记录'
 </script>
 <style scoped>

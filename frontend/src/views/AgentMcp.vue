@@ -49,7 +49,7 @@
         <p v-if="state.releaseCatalog?.image">目标运行镜像 <code>{{ state.releaseCatalog.image }}</code></p>
         <el-empty v-if="!state.lifecycle.items?.length" description="尚无历史版本记录 升级前会保存当前版本" />
         <TransitionGroup name="execution" tag="div" class="execution-list">
-          <article v-for="item in state.lifecycle.items || []" :key="item.installationId" class="execution-card">
+          <article v-for="item in pagedLifecycleItems" :key="item.installationId" class="execution-card">
             <div class="execution-heading"><strong>Fetch {{ item.packageVersion||'版本未记录' }}</strong><div class="mcp-version-state"><span v-if="item.current===true" class="mcp-version-pointer">当前登记</span><span v-else-if="item.retainedForRollback===true" class="mcp-version-pointer">回退保留</span><StatusBadge domain="mcpVersion" :code="item.state" /></div></div>
             <p>安装编号 {{ item.installationId }} · {{ protocolLabel(item.transport) }}</p><p v-if="item.imageId">运行镜像 <code>{{ item.imageId }}</code></p>
             <p v-if="!item.writerExitVerified&&item.state!=='REMOVED'">安装执行退出尚未核实 文件继续保留</p>
@@ -62,22 +62,24 @@
             </div></div>
           </article>
         </TransitionGroup>
+        <AppPagination v-if="lifecycleTotal > 0" :current-page="lifecyclePage" :page-size="lifecyclePageSize" :total="lifecycleTotal" :loading="loading" :scroll-to-top="false" compact @current-change="setLifecyclePage" @size-change="setLifecyclePageSize" />
       </section>
       <section v-if="state.executionReceipts?.supported" class="execution-panel" aria-labelledby="mcp-exit-heading">
         <div class="execution-heading"><h3 id="mcp-exit-heading"><el-icon><ShieldCheck /></el-icon>执行与退出回执</h3><span class="mcp-pending-count" :data-pending="knownCount(state.executionReceipts.pendingCount)>0"><AppIcon :name="knownCount(state.executionReceipts.pendingCount)>0?'Clock':'Document'" :size="14" />{{ knownCount(state.executionReceipts.pendingCount)==null?'占用数量尚未核对':knownCount(state.executionReceipts.pendingCount)>0?`${knownCount(state.executionReceipts.pendingCount)} 项仍占用执行额度`:'当前记录无待核对占用' }}</span></div>
         <p>退出与执行资源清理分别记录 刷新只读取状态 不会重新抓取网页 服务重启后仍可核对</p>
         <CollectionEmptyState v-if="!Array.isArray(state.executionReceipts.items)||!state.executionReceipts.items.length" :empty-title="Array.isArray(state.executionReceipts.items)?'尚无已登记的执行回执':'执行回执列表尚未核对'" empty-description="只查看当前账号已返回的记录，不根据空列表推断文件或进程已经清理。" />
         <TransitionGroup name="execution" tag="div" class="execution-list">
-          <article v-for="item in state.executionReceipts.items || []" :key="item.executionId" class="execution-card" :class="{'needs-review':item.state==='NEEDS_REVIEW'}">
+          <article v-for="item in pagedExecutionReceipts" :key="item.executionId" class="execution-card" :class="{'needs-review':item.state==='NEEDS_REVIEW'}">
             <div class="execution-heading"><strong>{{ item.purpose==='INSTALL_PROBE'?'安装连接检查':item.purpose==='PROBE'?'连接检查':['CALL','FETCH'].includes(item.purpose)?'网页抓取':'已登记执行' }}</strong><StatusBadge domain="mcpExecution" :code="item.state" /></div>
             <p class="execution-id">执行编号 {{ item.executionId }} · {{ protocolLabel(item.transport || state.executionReceipts.transport) }}</p>
             <div class="execution-evidence"><span :class="{'confirmed':item.exitVerified===true}"><el-icon><CircleCheck v-if="item.exitVerified===true"/><Clock v-else/></el-icon>{{ item.exitVerified===true?'已确认退出':item.exitVerified===false?'退出尚未确认':'退出证明未记录' }}</span><span :class="{'confirmed':item.cleanupConfirmed===true}"><el-icon><CircleCheck v-if="item.cleanupConfirmed===true"/><Clock v-else/></el-icon>{{ item.cleanupConfirmed===true?'已确认清理':item.cleanupConfirmed===false?'清理尚未确认':'清理回执未记录' }}</span></div>
             <div class="execution-footer"><time>{{ beijingDateTime(item.updatedAt) }}</time><el-button v-if="!item.cleanupConfirmed" :disabled="busy" @click="reconcile(item)">{{ ['OPENING','RUNNING'].includes(item.state)?'终止并核对':'核对退出与清理' }}</el-button></div>
           </article>
         </TransitionGroup>
+        <AppPagination v-if="receiptsTotal > 0" :current-page="receiptsPage" :page-size="receiptsPageSize" :total="receiptsTotal" :loading="loading" :scroll-to-top="false" compact @current-change="setReceiptsPage" @size-change="setReceiptsPageSize" />
       </section>
       <p v-else-if="state.transport==='STDIO'">当前 Stdio 未启用持久退出证明 关闭连接不代表已核实进程退出</p>
-      <details v-if="state.manifest" class="files-panel mcp-manifest"><summary><AppIcon name="Files" :size="17" />运行文件清单与许可证</summary><p>包摘要 {{ state.manifest.packageSha256||'未记录' }}</p><el-table :scrollbar-tabindex="0" role="region" aria-label="固定 Fetch 运行文件清单" :data="Array.isArray(state.manifest.artifacts)?state.manifest.artifacts:[]"><el-table-column prop="name" label="依赖" min-width="160"/><el-table-column prop="version" label="固定版本" min-width="130"/><el-table-column prop="path" label="包内相对路径" min-width="230"/></el-table><p>许可证/版权文件 {{ Array.isArray(state.manifest.licenses)?state.manifest.licenses.length:'数量未核对' }} · 依赖摘要保存在安装清单，网关模式的依赖包与许可证保留在固定运行镜像内。</p></details>
+      <details v-if="state.manifest" class="files-panel mcp-manifest"><summary><AppIcon name="Files" :size="17" />运行文件清单与许可证</summary><p>包摘要 {{ state.manifest.packageSha256||'未记录' }}</p><el-table :scrollbar-tabindex="0" role="region" aria-label="固定 Fetch 运行文件清单" :data="pagedManifestArtifacts"><el-table-column prop="name" label="依赖" min-width="160"/><el-table-column prop="version" label="固定版本" min-width="130"/><el-table-column prop="path" label="包内相对路径" min-width="230"/></el-table><AppPagination v-if="artifactsTotal > 0" :current-page="artifactsPage" :page-size="artifactsPageSize" :total="artifactsTotal" :scroll-to-top="false" compact @current-change="setArtifactsPage" @size-change="setArtifactsPageSize" /><p>许可证/版权文件 {{ Array.isArray(state.manifest.licenses)?state.manifest.licenses.length:'数量未核对' }} · 依赖摘要保存在安装清单，网关模式的依赖包与许可证保留在固定运行镜像内。</p></details>
       <section class="mcp-operation-history"><h3><AppIcon name="DocumentCopy" :size="18" />本人操作审计</h3><AgentOperationHistory :records="state.audit" kind="mcp" label="本人固定 Fetch 操作记录" scope-note="仅显示本账号的固定 Fetch 记录。安装、启用、调用及退出清理分别记录；历史回执不代表当前状态。" /></section>
     </template>
     <SharedFetchImages v-if="state?.sharedImageManagementSupported===true" />
@@ -98,12 +100,17 @@ import { Connection, CircleCheck, Clock, Collection, Lock as ShieldCheck } from 
 import { beijingDateTime as renderBeijingTime } from '@/utils/beijingTime'
 import {knownCount} from '@/utils/countPresentation'
 import CollectionEmptyState from '@/components/CollectionEmptyState.vue'
+import AppPagination from '@/components/AppPagination.vue'
+import { useClientPagination } from '@/composables/useClientPagination'
 import { ElMessageBox } from 'element-plus'
 import { captureAccountRequest } from '@/api/request'
 import { protocolLabel } from '@/utils/ccSwitchProviders'
 import '@/assets/cc-switch-hub.css'
 const request=captureAccountRequest()
 const state=ref(null),loading=ref(false),busy=ref(false),error=ref(''),dialogError=ref(''),probeResult=ref(''),installOpen=ref(false),licenseAccepted=ref(false)
+const { page: lifecyclePage, pageSize: lifecyclePageSize, total: lifecycleTotal, items: pagedLifecycleItems, setPage: setLifecyclePage, setPageSize: setLifecyclePageSize } = useClientPagination(() => state.value?.lifecycle?.items || [])
+const { page: receiptsPage, pageSize: receiptsPageSize, total: receiptsTotal, items: pagedExecutionReceipts, setPage: setReceiptsPage, setPageSize: setReceiptsPageSize } = useClientPagination(() => state.value?.executionReceipts?.items || [])
+const { page: artifactsPage, pageSize: artifactsPageSize, total: artifactsTotal, items: pagedManifestArtifacts, setPage: setArtifactsPage, setPageSize: setArtifactsPageSize } = useClientPagination(() => Array.isArray(state.value?.manifest?.artifacts) ? state.value.manifest.artifacts : [])
 const hasPendingExits=computed(()=>knownCount(state.value?.executionReceipts?.pendingCount)>0)
 const headers={'X-MCP-Action':'update'}
 const beijingDateTime=value=>value?renderBeijingTime(value)||'时间格式未知':'未记录'

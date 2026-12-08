@@ -110,19 +110,30 @@
         </div>
       </div>
     </div>
-    <div v-if="!compact && uploadHistory.length > historyPreviewSize" class="history-footer">
-      <el-button link @click="showFullHistory=!showFullHistory">{{ showFullHistory ? '收起记录' : '显示更多已加载记录' }}</el-button>
+    <div v-if="!compact && uploadHistory.length > 0" class="history-footer">
+      <AppPagination
+        :current-page="historyPage"
+        :page-size="historyPageSize"
+        :total="historyTotal"
+        :loading="historyLoading"
+        :scroll-to-top="false"
+        compact
+        @current-change="setHistoryPage"
+        @size-change="setHistoryPageSize"
+      />
     </div>
   </div>
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { CircleCheck, Clock, Delete, Refresh, Right, Search, Warning } from '@element-plus/icons-vue'
 import FolderMetadataLink from './FolderMetadataLink.vue'
 import CollectionEmptyState from './CollectionEmptyState.vue'
+import AppPagination from './AppPagination.vue'
+import { useClientPagination } from '../composables/useClientPagination'
 import { usePollingStore, useTaskStore, useUploadStore } from '../stores/detectionTask'
 import { isBatchUploadTask } from '../stores/taskStore'
 import { useUserStore } from '../stores/user'
@@ -144,7 +155,6 @@ const searchKeyword = ref('')
 const statusFilter = ref('')
 const filterDate = ref('')
 const advancedFiltersOpen = ref(false)
-const showFullHistory = ref(false)
 const props = defineProps({ compact: Boolean, limit: { type: Number, default: 4 } })
 const historyPreviewSize = Math.max(1, props.limit)
 const hasHistoryFilters = computed(() => !!(searchKeyword.value.trim() || statusFilter.value || filterDate.value))
@@ -182,7 +192,17 @@ const uploadHistory = computed(() => {
 
   return list
 })
-const visibleHistory = computed(() => showFullHistory.value ? uploadHistory.value : uploadHistory.value.slice(0, historyPreviewSize))
+const {
+  page: historyPage,
+  pageSize: historyPageSize,
+  total: historyTotal,
+  items: pagedUploadHistory,
+  setPage: setHistoryPage,
+  setPageSize: setHistoryPageSize,
+  resetPage: resetHistoryPage
+} = useClientPagination(uploadHistory)
+watch([searchKeyword, statusFilter, filterDate], () => { resetHistoryPage() })
+const visibleHistory = computed(() => props.compact ? uploadHistory.value.slice(0, historyPreviewSize) : pagedUploadHistory.value)
 
 const formatUploadTime = (dateStr) => {
   return dateStr ? beijingDateTime(dateStr) || '时间格式未知' : '未记录'

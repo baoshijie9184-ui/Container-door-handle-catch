@@ -1,7 +1,7 @@
 <template>
   <section class="page-shell approval-todos-page">
     <PageHero title="审批待办" icon="DocumentChecked" />
-    <CollaborationTodos :show-title="false" />
+    <CollaborationTodos :show-title="false" paginated />
   </section>
 </template>
 

@@ -19,7 +19,19 @@
     <section class="assignment-current-section" aria-label="已分配设备">
       <h3><AppIcon name="Collection" :size="17" />已分配设备<span>{{ assignedLoaded ? `${assignedDevices.length} 项` : loading ? '读取中' : '数量尚未读取' }}</span></h3>
       <el-alert v-if="assignedError" :title="assignedError" type="error" show-icon :closable="false" />
-      <el-table :scrollbar-tabindex="0" role="region" aria-label="目标人员已分配设备" :data="assignedDevices" row-key="id" size="small" max-height="300" v-loading="loading"><template #empty><CollectionEmptyState :loading="loading" :error="assignedError" empty-title="本次未读取到已分配设备" empty-description="重新读取当前关系后，再决定分配或解除。" @retry="loadContext()" /></template><el-table-column label="设备与型号" min-width="215"><template #default="{row}"><div class="assignment-device-identity"><strong>{{ row.deviceCode || '编号未记录' }}</strong><span>{{ row.modelName || '型号未记录' }}</span><small>{{ deviceTypeLabel(row.deviceType) }}</small></div></template></el-table-column><el-table-column label="业务状态" min-width="125"><template #default="{row}"><StatusBadge domain="device" :code="row.status" /></template></el-table-column><el-table-column label="操作" width="145"><template #default="{row}"><StatusBadge v-if="uncertainDevices.has(id(row.id))" domain="apiReceipt" code="UNKNOWN" label="上次操作待核对" /><el-button v-else size="small" type="danger" plain :disabled="!canPrepare('UNASSIGN') || locked || !!proposal" @click="prepare('UNASSIGN',row)"><AppIcon name="Close" :size="14" />核对解除</el-button></template></el-table-column></el-table>
+      <el-table :scrollbar-tabindex="0" role="region" aria-label="目标人员已分配设备" :data="pagedAssignedDevices" row-key="id" size="small" v-loading="loading"><template #empty><CollectionEmptyState :loading="loading" :error="assignedError" empty-title="本次未读取到已分配设备" empty-description="重新读取当前关系后，再决定分配或解除。" @retry="loadContext()" /></template><el-table-column label="设备与型号" min-width="215"><template #default="{row}"><div class="assignment-device-identity"><strong>{{ row.deviceCode || '编号未记录' }}</strong><span>{{ row.modelName || '型号未记录' }}</span><small>{{ deviceTypeLabel(row.deviceType) }}</small></div></template></el-table-column><el-table-column label="业务状态" min-width="125"><template #default="{row}"><StatusBadge domain="device" :code="row.status" /></template></el-table-column><el-table-column label="操作" width="145"><template #default="{row}"><StatusBadge v-if="uncertainDevices.has(id(row.id))" domain="apiReceipt" code="UNKNOWN" label="上次操作待核对" /><el-button v-else size="small" type="danger" plain :disabled="!canPrepare('UNASSIGN') || locked || !!proposal" @click="prepare('UNASSIGN',row)"><AppIcon name="Close" :size="14" />核对解除</el-button></template></el-table-column></el-table>
+      <AppPagination
+        v-if="assignedDevices.length > 0"
+        :current-page="assignedPage"
+        :page-size="assignedPageSize"
+        :total="assignedTotal"
+        :loading="loading"
+        :scroll-to-top="false"
+        compact
+        unit="台"
+        @current-change="setAssignedPage"
+        @size-change="setAssignedPageSize"
+      />
     </section>
 
     <Transition name="assignment-review"><section v-if="proposal" ref="proposalRef" tabindex="-1" class="assignment-proposal" :aria-label="proposal.action==='ASSIGN' ? '确认分配对象' : '确认解除对象'">
@@ -40,12 +52,15 @@ const request=captureAccountRequest()
 import { resourceVersion, mutationHeaders } from '../utils/mutationVersion'
 import { createUiRequestId } from '../utils/requestIdentity'
 import { useUserStore } from '../stores/user'
+import { useClientPagination } from '../composables/useClientPagination'
+import AppPagination from './AppPagination.vue'
 import CollectionEmptyState from './CollectionEmptyState.vue'
 const emit=defineEmits(['changed'])
 const props=defineProps({contextKey:{type:String,default:''}})
 const userStore=useUserStore()
 const visible=ref(false), employeeId=ref(''), person=ref(null), personError=ref('')
 const deviceOptions=ref([]), assignedDevices=ref([]), optionsLoaded=ref(false), assignedLoaded=ref(false)
+const { page: assignedPage, pageSize: assignedPageSize, total: assignedTotal, items: pagedAssignedDevices, setPage: setAssignedPage, setPageSize: setAssignedPageSize } = useClientPagination(assignedDevices)
 const optionsError=ref(''), assignedError=ref(''), loading=ref(false), phase=ref('IDLE'), needsRead=ref(true)
 const selectedDeviceId=ref(null), proposal=ref(null), receipt=ref(null), uncertainDevices=ref(new Map())
 const selectRef=ref(null), proposalRef=ref(null), selectId='employee-device-select-'+getCurrentInstance().uid
