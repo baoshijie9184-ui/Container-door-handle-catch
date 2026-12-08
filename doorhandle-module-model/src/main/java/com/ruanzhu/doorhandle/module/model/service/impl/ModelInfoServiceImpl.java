@@ -35,7 +35,7 @@ public class ModelInfoServiceImpl extends ServiceImpl<ModelInfoMapper, ModelInfo
         log.info("分页查询模型信息: page={}, size={}, modelId={}, modelName={}, version={}, status={}", page, size, modelId, modelName, version, status);
         
         int safePage = (page == null || page < 1) ? 1 : Math.min(page, 10000);
-        int safeSize = (size == null || size < 1) ? 10 : Math.min(size, 100);
+        int safeSize = (size == null || size < 1) ? 5 : Math.min(size, 100);
         Page<ModelInfo> pageParam = new Page<>(safePage, safeSize);
         LambdaQueryWrapper<ModelInfo> queryWrapper = new LambdaQueryWrapper<>();
         

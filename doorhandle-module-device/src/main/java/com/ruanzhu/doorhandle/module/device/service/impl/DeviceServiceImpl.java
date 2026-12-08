@@ -61,7 +61,7 @@ public class DeviceServiceImpl implements DeviceService {
     @Override
     public Map<String, Object> getDevicesByPage(String deviceCode, String deviceType, String modelName, String serialNumber, String status, Integer page, Integer size) {
         int safePage = (page == null || page < 1) ? 1 : Math.min(page, 10000);
-        int safeSize = (size == null || size < 1) ? 10 : Math.min(size, 1000);
+        int safeSize = (size == null || size < 1) ? 5 : Math.min(size, 1000);
 
         // 创建查询条件
         QueryWrapper<Device> queryWrapper = captureDevices();
@@ -328,7 +328,7 @@ public class DeviceServiceImpl implements DeviceService {
     @Cacheable(cacheNames = "device", key = "'cam-only:capture-alerts:' + T(java.util.Objects).toString(#status, '') + ':' + T(java.util.Objects).toString(#alertLevel, '') + ':' + T(java.util.Objects).toString(#deviceCode, '') + ':' + #page + ':' + #size")
     public Map<String, Object> listCaptureAlerts(String status, String alertLevel, String deviceCode, Integer page, Integer size) {
         int safePage = (page == null || page < 1) ? 1 : Math.min(page, 10000);
-        int safeSize = (size == null || size < 1) ? 10 : Math.min(size, 100);
+        int safeSize = (size == null || size < 1) ? 5 : Math.min(size, 100);
         Page<DeviceCaptureAlert> pageParam = new Page<>(safePage, safeSize);
         QueryWrapper<DeviceCaptureAlert> wrapper = new QueryWrapper<DeviceCaptureAlert>()
                 .eq("device_type", Device.IMAGE_CAPTURE).orderByDesc("created_at").orderByDesc("id");

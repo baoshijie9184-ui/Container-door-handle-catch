@@ -51,7 +51,7 @@
       v-if="total !== null"
       :current-page="pagination.current"
       :page-size="pagination.size"
-      :page-sizes="[10, 20, 50]"
+      :page-sizes="[5, 10, 20, 50]"
       :total="total"
       :loading="loading"
       :disabled="!!error"

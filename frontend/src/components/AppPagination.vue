@@ -66,12 +66,12 @@
                 type="button"
                 role="radio"
                 class="default-size-option"
-                :class="{ 'is-active': defaultPageSize === option }"
+                :class="{ 'is-active': defaultPageSize === option, 'is-system-default': option === systemDefaultPageSize }"
                 :aria-checked="defaultPageSize === option"
                 @click="chooseDefaultSize(option)"
               >
                 <span>{{ option }} {{ unit }}/页</span>
-                <small v-if="option === systemDefaultPageSize">默认</small>
+                <small v-if="option === systemDefaultPageSize">系统默认</small>
               </button>
             </div>
             <p class="default-size-tip">保存后自动应用于所有新打开的列表页，并立即更新当前列表。</p>
@@ -335,6 +335,9 @@ function chooseDefaultSize(option) {
   font-variant-numeric: tabular-nums;
   cursor: pointer;
   transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+}
+.default-size-option.is-system-default {
+  grid-column: 1 / -1;
 }
 .default-size-option small {
   font-size: 11px;

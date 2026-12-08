@@ -94,7 +94,7 @@ public class DeviceUsageRecordServiceImpl extends ServiceImpl<DeviceUsageRecordM
         }
 
         int safePage = (page == null || page < 1) ? 1 : Math.min(page, 10000);
-        int safeSize = (size == null || size < 1) ? 10 : Math.min(size, 200);
+        int safeSize = (size == null || size < 1) ? 5 : Math.min(size, 200);
 
         // 先统计总数，空结果或越界页直接短路返回，避免无效数据查询与关联补全
         int total = deviceUsageRecordMapper.countRecordsByConditions(params);

@@ -48,7 +48,7 @@ public class DeviceController {
             @RequestParam(required = false) String serialNumber,
             @RequestParam(required = false) String status,
             @RequestParam(defaultValue = "1") Integer page,
-            @RequestParam(defaultValue = "10") Integer size) {
+            @RequestParam(defaultValue = "5") Integer size) {
 
         Map<String, Object> result = deviceService.getDevicesByPage(
                 deviceCode, deviceType, modelName, serialNumber, status, page, size);
@@ -192,7 +192,7 @@ public class DeviceController {
             @RequestParam(required = false) String alertLevel,
             @RequestParam(required = false) String deviceCode,
             @RequestParam(defaultValue = "1") Integer page,
-            @RequestParam(defaultValue = "10") Integer size) {
+            @RequestParam(defaultValue = "5") Integer size) {
         return Result.success(deviceService.listCaptureAlerts(status, alertLevel, deviceCode, page, size));
     }
 

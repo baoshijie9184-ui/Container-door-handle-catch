@@ -67,7 +67,7 @@ watch(()=>[props.username,props.role,props.department,props.scope],()=>{menu.val
 </style>
 <style>
 .app-account-popover { max-width:calc(100vw - 24px); border-color:var(--app-border); border-radius:10px; background:var(--app-surface); box-shadow:var(--app-shadow-md); }
-.app-account-popover .el-dropdown-menu { min-width:252px; max-width:min(316px,calc(100vw - 28px)); padding:6px; border-radius:10px; }
+.app-account-popover .el-dropdown-menu { min-width:284px; max-width:min(332px,calc(100vw - 28px)); padding:6px; border-radius:10px; }
 .app-account-popover .el-dropdown-menu__item { gap:8px; min-height:42px; padding:9px 12px; border-radius:6px; color:var(--app-text-secondary); font-size:16.5px; line-height:1.7; }
 .app-account-popover .el-dropdown-menu__item .el-icon { flex-shrink:0; margin-right:0; }
 .app-account-popover .el-dropdown-menu__item.app-account-profile { height:auto; min-height:0; margin-bottom:6px; padding-bottom:14px; border-bottom:1px solid var(--app-border); border-radius:0; color:var(--app-text-secondary); cursor:default; user-select:text; }
@@ -80,8 +80,8 @@ watch(()=>[props.username,props.role,props.department,props.scope],()=>{menu.val
 .app-account-popover .app-account-page-pref-head small { font-size:12px; color:var(--app-text-muted); }
 .app-account-popover .app-account-page-pref-reset { padding:0; border:0; background:transparent; color:var(--app-primary); font:inherit; font-size:12.5px; cursor:pointer; }
 .app-account-popover .app-account-page-pref-reset:hover { text-decoration:underline; }
-.app-account-popover .app-account-page-pref-options { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; }
-.app-account-popover .app-account-page-pref-btn { height:30px; padding:0 4px; border:1px solid var(--app-border); border-radius:6px; background:var(--app-surface); color:var(--app-text-secondary); font:inherit; font-size:12.5px; font-variant-numeric:tabular-nums; cursor:pointer; transition:border-color 140ms ease,background-color 140ms ease,color 140ms ease; }
+.app-account-popover .app-account-page-pref-options { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:5px; }
+.app-account-popover .app-account-page-pref-btn { height:30px; padding:0 2px; border:1px solid var(--app-border); border-radius:6px; background:var(--app-surface); color:var(--app-text-secondary); font:inherit; font-size:12px; font-variant-numeric:tabular-nums; cursor:pointer; transition:border-color 140ms ease,background-color 140ms ease,color 140ms ease; }
 .app-account-popover .app-account-page-pref-btn:hover { border-color:var(--app-primary); color:var(--app-primary); }
 .app-account-popover .app-account-page-pref-btn.is-active { border-color:var(--app-primary); background:var(--app-primary-soft,#eff6ff); color:var(--app-primary); font-weight:600; }
 .app-account-popover .app-account-page-pref-btn:focus-visible { outline:2px solid var(--app-primary); outline-offset:1px; }

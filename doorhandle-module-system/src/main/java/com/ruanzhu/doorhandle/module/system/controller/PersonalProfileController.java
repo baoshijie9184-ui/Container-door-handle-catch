@@ -15,7 +15,7 @@ public class PersonalProfileController {
     public Result<?> mine(){return Result.success(service.mine());}
     @GetMapping("/profile-change-requests")
     public Result<?> list(@RequestParam(defaultValue="mine") String scope,@RequestParam(required=false) String status,
-                          @RequestParam(defaultValue="1") int page,@RequestParam(defaultValue="10") int size){return Result.success(service.list(scope,status,page,size));}
+                          @RequestParam(defaultValue="1") int page,@RequestParam(defaultValue="5") int size){return Result.success(service.list(scope,status,page,size));}
     @GetMapping("/profile-change-requests/{id}")
     public Result<?> get(@PathVariable String id){return Result.success(service.get(id));}
     @PostMapping("/profile-change-requests") @PreAuthorize("hasRole('INSPECTOR')")

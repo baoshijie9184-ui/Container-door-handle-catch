@@ -37,7 +37,7 @@ public class DetectionRecordController {
     @GetMapping("")
     public Result getDetectionRecords(
             @RequestParam(defaultValue = "1") int page,
-            @RequestParam(defaultValue = "10") int size
+            @RequestParam(defaultValue = "5") int size
     ) {
         log.info("获取检测记录列表, page: {}, size: {}", page, size);
 

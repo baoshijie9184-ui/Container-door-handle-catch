@@ -21,7 +21,7 @@ public class QualityReportController {
     private final QualityReportService service;
     public QualityReportController(QualityReportService service){this.service=service;}
     @GetMapping public Result<Map<String,Object>> list(@AuthenticationPrincipal TenantPrincipal principal,
-            @RequestParam(defaultValue="1") int page,@RequestParam(defaultValue="10") int size,
+            @RequestParam(defaultValue="1") int page,@RequestParam(defaultValue="5") int size,
             @RequestParam(required=false) String status,@RequestParam(required=false) String keyword,
             @RequestParam(defaultValue="false") boolean awaitingMyApproval,
             @RequestParam(required=false) String relatedTaskId){

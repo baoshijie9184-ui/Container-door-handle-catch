@@ -50,7 +50,7 @@ public class EmployeeServiceImpl extends ServiceImpl<EmployeeMapper, Employee> i
     public Page<Employee> findByPage(int page, int size, String name, String employeeNumber, String contact, 
                                     String department, String employeeType, String status) {
         int safePage = page < 1 ? 1 : Math.min(page, 10000);
-        int safeSize = size < 1 ? 10 : Math.min(size, 1000);
+        int safeSize = size < 1 ? 5 : Math.min(size, 1000);
         Page<Employee> pageInfo = new Page<>(safePage, safeSize);
         LambdaQueryWrapper<Employee> queryWrapper = new LambdaQueryWrapper<>();
         

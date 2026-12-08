@@ -20,7 +20,7 @@ function createMemoryStorage() {
   }
 }
 
-test('pagination helpers default to 10 items per page, clamp bounds, format page count and persist default preference', async () => {
+test('pagination helpers default to 5 items per page, clamp bounds, format page count and persist default preference', async () => {
   const {
     DEFAULT_PAGE_SIZE,
     DEFAULT_PAGE_SIZES,
@@ -36,54 +36,54 @@ test('pagination helpers default to 10 items per page, clamp bounds, format page
     pageRangeSummary
   } = await importFrontendModule('src', 'utils', 'pagination.js')
 
-  assert.equal(DEFAULT_PAGE_SIZE, 10)
-  assert.deepEqual([...DEFAULT_PAGE_SIZES], [10, 20, 50, 100])
+  assert.equal(DEFAULT_PAGE_SIZE, 5)
+  assert.deepEqual([...DEFAULT_PAGE_SIZES], [5, 10, 20, 50, 100])
   assert.equal(normalizePage('3'), 3)
   assert.equal(normalizePage(0), 1)
   assert.equal(normalizePage(-5), 1)
   assert.equal(normalizePage('abc', 2), 2)
 
   assert.equal(normalizePageSize('50'), 50)
-  assert.equal(normalizePageSize(999), 10)
-  assert.equal(normalizePageSize('10', [10, 20, 50], 10), 10)
-  assert.equal(normalizePageSize('30', [10, 20, 50], 10), 10)
+  assert.equal(normalizePageSize(999), 5)
+  assert.equal(normalizePageSize('10', [5, 10, 20, 50], 5), 10)
+  assert.equal(normalizePageSize('30', [5, 10, 20, 50], 5), 5)
 
   const storage = createMemoryStorage()
   const events = []
   const unsubscribe = subscribeDefaultPageSize(size => events.push(size))
   try {
-    assert.equal(readDefaultPageSize(storage), 10)
+    assert.equal(readDefaultPageSize(storage), 5)
     assert.equal(writeDefaultPageSize(50, storage), 50)
     assert.equal(storage.getItem(DEFAULT_PAGE_SIZE_STORAGE_KEY), '50')
     assert.equal(readDefaultPageSize(storage), 50)
 
     storage.setItem(DEFAULT_PAGE_SIZE_STORAGE_KEY, 'invalid')
-    assert.equal(readDefaultPageSize(storage), 10)
+    assert.equal(readDefaultPageSize(storage), 5)
 
-    assert.equal(resetDefaultPageSize(storage), 10)
+    assert.equal(resetDefaultPageSize(storage), 5)
     assert.equal(storage.getItem(DEFAULT_PAGE_SIZE_STORAGE_KEY), null)
-    assert.equal(readDefaultPageSize(storage), 10)
-    assert.deepEqual(events, [50, 10])
+    assert.equal(readDefaultPageSize(storage), 5)
+    assert.deepEqual(events, [50, 5])
   } finally {
     unsubscribe()
   }
 
-  assert.equal(totalPages(0, 10), 1)
-  assert.equal(totalPages(1, 10), 1)
-  assert.equal(totalPages(11, 10), 2)
-  assert.equal(totalPages(309, 10), 31)
+  assert.equal(totalPages(0, 5), 1)
+  assert.equal(totalPages(1, 5), 1)
+  assert.equal(totalPages(6, 5), 2)
+  assert.equal(totalPages(309, 5), 62)
 
-  assert.equal(clampPage(99, 80, 10), 8)
-  assert.equal(clampPage(5, 0, 10), 1)
-  assert.equal(clampPage(2, 309, 10), 2)
+  assert.equal(clampPage(99, 80, 5), 16)
+  assert.equal(clampPage(5, 0, 5), 1)
+  assert.equal(clampPage(2, 309, 5), 2)
 
-  assert.equal(pageRangeSummary(1, 10, 309, '项'), '第 1–10 项，共 309 项 · 第 1 / 31 页')
-  assert.equal(pageRangeSummary(31, 10, 309, '项'), '第 301–309 项，共 309 项 · 第 31 / 31 页')
-  assert.equal(pageRangeSummary(1, 10, 0, '条'), '共 0 条')
-  assert.equal(pageRangeSummary(1, 10, null, '条'), '')
+  assert.equal(pageRangeSummary(1, 5, 309, '项'), '第 1–5 项，共 309 项 · 第 1 / 62 页')
+  assert.equal(pageRangeSummary(62, 5, 309, '项'), '第 306–309 项，共 309 项 · 第 62 / 62 页')
+  assert.equal(pageRangeSummary(1, 5, 0, '条'), '共 0 条')
+  assert.equal(pageRangeSummary(1, 5, null, '条'), '')
 })
 
-test('all core paginated views use unified AppPagination, default to 10 per page and wire default page-size setting', () => {
+test('all core paginated views use unified AppPagination, default to 5 per page and wire default page-size setting', () => {
   const views = [
     'src/views/FolderTaskBoard.vue',
     'src/views/QualityReports.vue',
@@ -112,7 +112,7 @@ test('all core paginated views use unified AppPagination, default to 10 per page
 
   const history = fs.readFileSync(path.join(__dirname, '../src/views/inspection/InspectionHistory.vue'), 'utf8')
   assert.doesNotMatch(history, /page-size-options/)
-  assert.match(history, /:page-sizes="\[10, 20, 50, 100\]"/)
+  assert.match(history, /:page-sizes="\[5, 10, 20, 50, 100\]"/)
 
   const appPagination = fs.readFileSync(path.join(__dirname, '../src/components/AppPagination.vue'), 'utf8')
   assert.match(appPagination, /设为默认/)

@@ -160,7 +160,7 @@
               :current-page="historyPage"
               :page-size="historyPageSize"
               :total="historyTotal"
-              :page-sizes="[10, 20, 50, 100]"
+              :page-sizes="[5, 10, 20, 50, 100]"
               :loading="historyLoading"
               flush
               @current-change="onHistoryPageChange"

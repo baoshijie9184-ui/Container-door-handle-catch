@@ -317,7 +317,7 @@ class DeviceServiceImplTest {
 
         assertEquals(1L, result.get("total"));
         assertEquals(1L, result.get("page"));
-        assertEquals(10L, result.get("size"));
+        assertEquals(5L, result.get("size"));
         @SuppressWarnings("unchecked")
         List<DeviceCaptureAlert> records = (List<DeviceCaptureAlert>) result.get("records");
         assertEquals("ALERT-001", records.get(0).getAlertId());

@@ -1,5 +1,5 @@
-export const DEFAULT_PAGE_SIZE = 10
-export const DEFAULT_PAGE_SIZES = Object.freeze([10, 20, 50, 100])
+export const DEFAULT_PAGE_SIZE = 5
+export const DEFAULT_PAGE_SIZES = Object.freeze([5, 10, 20, 50, 100])
 export const DEFAULT_PAGE_SIZE_STORAGE_KEY = 'doorhandle:default-page-size'
 
 const listeners = new Set()

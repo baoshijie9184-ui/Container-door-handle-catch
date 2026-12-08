@@ -36,7 +36,7 @@ public class ModelInfoController {
     @GetMapping
     public Result<Page<ModelInfo>> getModelInfoPage(
             @RequestParam(defaultValue = "1") @Min(value = 1, message = "页码不能小于 1") Integer page,
-            @RequestParam(defaultValue = "10") @Min(value = 1, message = "每页数量不能小于 1") @Max(value = 200, message = "每页数量不能超过 200") Integer size,
+            @RequestParam(defaultValue = "5") @Min(value = 1, message = "每页数量不能小于 1") @Max(value = 200, message = "每页数量不能超过 200") Integer size,
             @RequestParam(required = false) Integer modelId,
             @RequestParam(required = false) String modelName,
             @RequestParam(required = false) String version,

@@ -37,7 +37,7 @@ public class OrganizationController {
     @GetMapping("/accounts")
     @PreAuthorize("hasAnyRole('SUPERVISOR','ADMIN')")
     public Result<Page<AccountIdentity>> accounts(@AuthenticationPrincipal TenantPrincipal principal,
-            @RequestParam(defaultValue="1") int page, @RequestParam(defaultValue="10") int size,
+            @RequestParam(defaultValue="1") int page, @RequestParam(defaultValue="5") int size,
             @RequestParam(required=false) String keyword) { return Result.success(identities.list(principal, page, size, keyword)); }
     @PutMapping("/accounts/{userId}/employee")
     @PreAuthorize("hasAnyRole('SUPERVISOR','ADMIN')")

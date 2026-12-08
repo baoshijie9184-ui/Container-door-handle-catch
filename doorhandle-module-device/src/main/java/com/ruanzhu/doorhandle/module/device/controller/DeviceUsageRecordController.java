@@ -32,7 +32,7 @@ public class DeviceUsageRecordController {
     @GetMapping
     public Result getDeviceUsageRecords(
             @RequestParam(defaultValue = "1") Integer page,
-            @RequestParam(defaultValue = "10") Integer size,
+            @RequestParam(defaultValue = "5") Integer size,
             @RequestParam(required = false) Long deviceId,
             @RequestParam(required = false) String deviceCode,
             @RequestParam(required = false) String employeeName,

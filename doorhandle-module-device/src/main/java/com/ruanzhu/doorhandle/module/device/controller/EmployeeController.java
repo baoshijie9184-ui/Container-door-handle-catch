@@ -35,7 +35,7 @@ public class EmployeeController {
     @GetMapping("/employees")
     public Result<Page<Employee>> findByPage(
             @RequestParam(defaultValue = "1") int page,
-            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(defaultValue = "5") int size,
             @RequestParam(required = false) String name,
             @RequestParam(required = false) String employeeNumber,
             @RequestParam(required = false) String contact,
