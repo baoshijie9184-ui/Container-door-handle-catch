@@ -167,6 +167,8 @@ const formatTime = beijingClock
   display: flex;
   flex-direction: column;
   gap: 12px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 /* ── 空状态 ── */
@@ -228,6 +230,8 @@ const formatTime = beijingClock
   display: flex;
   gap: 8px;
   padding: 2px 0;
+  min-width: 0;
+  max-width: 100%;
   animation: msg-in 0.2s ease-out both;
 }
 
@@ -281,6 +285,8 @@ const formatTime = beijingClock
 }
 
 .msg-body {
+  flex: 1 1 0%;
+  width: 0;
   max-width: calc(100% - 40px);
   min-width: 0;
   display: flex;

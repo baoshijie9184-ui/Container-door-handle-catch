@@ -118,3 +118,18 @@ test('chat composer and conversation control banners avoid send-time layout shif
   assert.match(reactToolbar, /canGuide\(run\)&&draft\.trim\(\)&&<div className="composer-guidance composer-guidance-floating">/)
   assert.match(reactStyles, /\.bubble-list\s*\{[^}]*scrollbar-gutter:\s*stable/)
 })
+
+test('execution timeline and chat transcript constrain long step descriptions without horizontal overflow', () => {
+  const timelineCss = readFrontendFile('src', 'assets', 'tool-execution.css')
+  const messageList = readFrontendFile('src', 'components', 'chat', 'ChatMessageList.vue')
+  const drawer = readFrontendFile('src', 'components', 'chat', 'ChatAssistantDrawer.vue')
+  const reactStyles = readProjectFile('frontend-agent', 'src', 'styles.css')
+
+  assert.match(timelineCss, /\.reply-process\s*\{[^}]*width:100%;\s*max-width:100%;\s*min-width:0;/)
+  assert.match(timelineCss, /\.reply-process-steps\s*\{[^}]*grid-template-columns:minmax\(0,1fr\);/)
+  assert.match(timelineCss, /\.process-step\s*>\s*summary\s*\{[^}]*overflow:hidden;/)
+  assert.match(timelineCss, /\.process-step-desc\s*\{[^}]*flex:1 1 0%;\s*min-width:0;[^}]*text-overflow:ellipsis;/)
+  assert.match(messageList, /\.msg-body\s*\{[\s\S]*?flex:\s*1 1 0%;[\s\S]*?min-width:\s*0;/)
+  assert.match(drawer, /\.chat-body\s*\{[\s\S]*?overflow-x:\s*hidden;[\s\S]*?overflow-y:\s*auto;/)
+  assert.match(reactStyles, /\.bubble-list\s*\{[^}]*overflow-x:\s*hidden;\s*overflow-y:\s*auto;/)
+})

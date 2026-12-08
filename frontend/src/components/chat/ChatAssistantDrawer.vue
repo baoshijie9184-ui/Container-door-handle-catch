@@ -792,6 +792,7 @@ const handleDrawerChange = (value) => {
 /* ── 消息区 ── */
 .chat-body {
   flex: 1;
+  overflow-x: hidden;
   overflow-y: auto;
   scrollbar-gutter: stable;
   padding: 20px 20px 48px;

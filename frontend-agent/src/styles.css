@@ -43,7 +43,7 @@ a { color: #2563eb; text-decoration: none; }
 .conversation-heading > span { font-size: 13.5px; color: #68768a; }
 .agent-shell .agent-header :is(.info-toggle, .agent-more-toggle).ant-btn { display: inline-flex; align-items: center; gap: 6px; font-size: 14.5px; }
 .chat-panel { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.bubble-list { flex: 1; min-height: 0; overflow: auto; scrollbar-gutter: stable; padding: 28px max(24px, calc((100% - 820px) / 2)) 52px; overflow-wrap: anywhere; }
+.bubble-list { flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; scrollbar-gutter: stable; padding: 28px max(24px, calc((100% - 820px) / 2)) 52px; overflow-wrap: anywhere; }
 .bubble-list > * { min-width: 0; }
 .bubble-list .conversation-transcript { height: auto; overflow: visible; }
 .bubble-list .conversation-messages { height: auto; overflow: visible; padding-inline: 0; scrollbar-gutter: auto; }
