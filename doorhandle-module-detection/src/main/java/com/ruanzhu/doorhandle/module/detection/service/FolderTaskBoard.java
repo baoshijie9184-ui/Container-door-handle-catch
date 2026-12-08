@@ -49,6 +49,7 @@ public class FolderTaskBoard {
     private static final String SOURCE = " FROM detection_task t LEFT JOIN detection_work_unit w ON w.work_unit_id=t.task_id COLLATE utf8mb4_0900_ai_ci AND w.strategy='OSS_FOLDER' "
             + "LEFT JOIN runtime_state jc ON jc.namespace='BATCH_STAGE' AND jc.owner_id=t.id AND jc.scope_key=t.detection_number ";
     private static final String UPLOAD_TYPES = "t.task_type IN ('BATCH','BATCH_DIRECT')";
+    private static final String AWAITING_UPLOAD = "(" + UPLOAD_TYPES + " AND (" + DetectionUploadApproval.USABLE + "))";
     private static final String FORMAL_VERIFICATION_TASK = BusinessDetectionTasks.dispatchedFolderForUpload("t.");
     private static final String FORMAL_VERIFICATION_ONLY = BusinessDetectionTasks.verificationTaskFilter("t.");
     private static final Set<String> BOARD_PHASES = Set.of("READY","DETECTING","VERIFYING","DONE","FAILED","MODEL_DONE");
@@ -76,6 +77,12 @@ public class FolderTaskBoard {
                  WHEN %1$sstatus IN ('READY','UPLOADED','PENDING') THEN 'READY'
                  ELSE 'DETECTING' END
             """.formatted(alias);
+    }
+
+    private static String boardListPhaseSql(String alias, boolean treatDispatchedReadyAsDetecting) {
+        if (!treatDispatchedReadyAsDetecting) return listPhaseSql(alias);
+        return "CASE WHEN " + alias + "task_type='OSS_FOLDER' AND " + alias
+                + "status IN ('READY','PENDING','UPLOADING') THEN 'DETECTING' ELSE (" + listPhaseSql(alias) + ") END";
     }
 
     private static String phaseFromListPhaseSql(String listPhaseExpr, boolean dispatchedChild) {
@@ -108,21 +115,33 @@ public class FolderTaskBoard {
         var scope = access.currentSqlScope("t.");
         var args = new MapSqlParameterSource(scope.parameters()).addValue("actor",actor.userId()).addValue("username",actor.username());
         String qualityAssignee = access.qualityAssigneeSql("t.",":actor",":username");
+        boolean includeAwaitingUploads = !uploadsOnly && !inbox && actor.supervisor() && !"verification".equals(taskList);
+        String boardListPhase = boardListPhaseSql("t.", includeAwaitingUploads);
+        String boardPhase = phaseFromListPhaseSql(boardListPhase, false);
         String where = " WHERE ("+scope.predicate()+" OR w.assignee_user_id=CAST(:actor AS CHAR))";
-        if(!uploadsOnly) where += " AND (t.task_type IS NULL OR NOT ("+UPLOAD_TYPES+" AND t.status IN ('UPLOADING','UPLOADED') AND COALESCE(t.processed_images,0)=0))";
+        if (!uploadsOnly) {
+            String hiddenUpload = includeAwaitingUploads
+                    ? "(" + UPLOAD_TYPES + " AND t.status IN ('UPLOADING','UPLOADED') AND COALESCE(t.processed_images,0)=0 AND NOT " + AWAITING_UPLOAD + ")"
+                    : "(" + UPLOAD_TYPES + " AND t.status IN ('UPLOADING','UPLOADED') AND COALESCE(t.processed_images,0)=0)";
+            where += " AND (t.task_type IS NULL OR NOT " + hiddenUpload + ")";
+            if (includeAwaitingUploads) where += " AND " + FORMAL_VERIFICATION_ONLY;
+        }
         String otherDetector = "CAST(jc.payload_json->>'$.detectorUserId' AS UNSIGNED) <> :actor";
         String columns = COLUMNS+", CASE WHEN "+otherDetector+" THEN 1 ELSE 0 END AS independentVerifier"+", CASE WHEN "+qualityAssignee+" THEN 1 ELSE 0 END AS qualityMine, "
                 +"CASE WHEN "+TaskStageLedger.HISTORICAL_SELF_REVIEW+" THEN 1 ELSE 0 END AS historicalSelfReview, "
-                +PHASE+" AS phase, "+LIST_PHASE+" AS listPhase";
-        String filterPhase = PHASE;
+                +boardPhase+" AS phase, "+boardListPhase+" AS listPhase";
+        if (includeAwaitingUploads) {
+            columns += ", COALESCE(" + AWAITING_UPLOAD + ", FALSE) AS usable";
+        }
+        String filterPhase = boardPhase;
         Set<String> allowedPhases = BOARD_PHASES;
         if (taskList != null || inbox) where += " AND " + BusinessDetectionTasks.filter("t.");
         if (taskList != null) {
             if (!actor.supervisor()) throw new BusinessException(403,"仅主管可查看企业任务列表");
             allowedPhases = SUPERVISOR_LISTS.get(taskList);
             if (allowedPhases == null) throw bad("未知任务列表");
-            filterPhase = LIST_PHASE;
-            where += " AND ("+LIST_PHASE+") IN (:listPhases)";
+            filterPhase = boardListPhase;
+            where += " AND ("+boardListPhase+") IN (:listPhases)";
             if ("verification".equals(taskList)) where += " AND "+FORMAL_VERIFICATION_ONLY;
             args.addValue("listPhases", allowedPhases);
         }
@@ -172,6 +191,9 @@ public class FolderTaskBoard {
             if (row.get("taskNumber") != null) row.put("folder", row.get("taskNumber"));
             if ("RECHECK_REQUIRED".equals(row.get("flow"))) {
                 row.put("recheckBlockedReason", DetectionRetryPolicy.originalImageEvidenceReason(originalKeys,json));
+            }
+            if (row.containsKey("usable")) {
+                row.put("usable", DetectionUploadApproval.flag(row.get("usable")));
             }
         }
         return result;

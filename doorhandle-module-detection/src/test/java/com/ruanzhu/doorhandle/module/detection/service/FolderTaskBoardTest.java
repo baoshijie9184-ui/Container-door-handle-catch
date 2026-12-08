@@ -273,4 +273,43 @@ class FolderTaskBoardTest {
         assertTrue(sql.contains("WHEN 'CHECKED' THEN 'DONE'"));
         assertEquals("MODEL_DONE", params.getValue().getValue("phase"));
     }
+
+    @Test void supervisorBoardIncludesUsableAwaitingUploadsInReadyAndMovesDispatchedReadyFoldersToDetecting() {
+        var db = mock(NamedParameterJdbcTemplate.class);
+        var users = mock(BusinessUserDirectory.class);
+        var access = mock(DetectionTaskAccessPolicy.class);
+        var staff = mock(EmployeeAccountNumbers.class);
+        var personnel = mock(EmployeeNumberDirectory.class);
+        when(access.currentSqlScope("t.")).thenReturn(new DetectionTaskAccessPolicy.SqlScope("1=1", Map.of()));
+        when(access.qualityAssigneeSql("t.", ":actor", ":username")).thenReturn("t.assignee_user_id=:actor");
+        when(users.authenticated()).thenReturn(new BusinessUserDirectory.Identity(1L, "SUP-001", true));
+        when(db.queryForObject(anyString(), any(SqlParameterSource.class), eq(Long.class))).thenReturn(1L);
+
+        var awaitingUpload = new HashMap<String, Object>();
+        awaitingUpload.put("taskId", "upload_327");
+        awaitingUpload.put("taskNumber", "SC-327");
+        awaitingUpload.put("uploadNumber", "SC-327");
+        awaitingUpload.put("taskType", "BATCH");
+        awaitingUpload.put("modelStatus", "UPLOADED");
+        awaitingUpload.put("phase", "READY");
+        awaitingUpload.put("listPhase", "READY");
+        awaitingUpload.put("usable", 1);
+        when(db.queryForList(anyString(), any(SqlParameterSource.class))).thenReturn(List.of(awaitingUpload));
+        when(staff.resolve(anySet(), anySet())).thenReturn(List.of());
+
+        var board = new FolderTaskBoard(db, mock(OssPreviewStorage.class), mock(DetectionTaskServiceImpl.class),
+                access, users, staff, personnel, mock(AgentUserDirectory.class), mock(OssStorageService.class),
+                mock(DetectionUploadMetadataStore.class), mock(DetectionWorkUnitAudit.class),
+                mock(DetectionUploadApproval.class), new ObjectMapper());
+
+        var items = board.list("READY", null, null, false, false, null, null, null, 1, 20).items();
+        assertEquals(1, items.size());
+        assertEquals(true, items.get(0).get("usable"));
+
+        var countSql = ArgumentCaptor.forClass(String.class);
+        verify(db).queryForObject(countSql.capture(), any(SqlParameterSource.class), eq(Long.class));
+        String sql = countSql.getValue();
+        assertTrue(sql.contains("t.task_type='OSS_FOLDER' AND t.status IN ('READY','PENDING','UPLOADING') THEN 'DETECTING'"));
+        assertTrue(sql.contains("t.upload_approval_status='APPROVED'"));
+    }
 }

@@ -28,11 +28,14 @@
       </template>
     </template>
     <template v-else>
-      <router-link class="detail-link" :to="actionLink(row.taskId, 'trace')">任务详情</router-link>
+      <router-link class="detail-link" :to="actionLink(row.taskId, 'trace')">详情</router-link>
+      <el-button v-if="supervisor && canDispatchUpload" size="small" type="primary" plain :disabled="busy" @click="emit('dispatch', { upload: row })">
+        初次检测派单
+      </el-button>
       <el-button v-if="Number(row.mine) && row.flow !== 'RECHECK_REQUIRED' && ['READY','FAILED'].includes(row.modelStatus)" size="small" type="primary" :disabled="busy" @click="emit('start', row)">
         {{ row.modelStatus === 'FAILED' ? '重试图片文件夹推理' : '开始图片文件夹推理' }}
       </el-button>
-      <el-button v-if="supervisor && row.taskType === 'OSS_FOLDER' && row.phase === 'READY'" size="small" @click="emit('assign', row)">改派检测</el-button>
+      <el-button v-if="supervisor && row.taskType === 'OSS_FOLDER' && row.modelStatus === 'READY'" size="small" @click="emit('assign', row)">改派检测</el-button>
       <template v-if="canReview(row)">
         <router-link v-if="supervisor && !row.qualityAssignee" class="next-action" :to="actionLink(row.taskId, 'assign')">分派复检任务</router-link>
         <router-link v-if="canOperateQuality && Number(row.independentVerifier)" :class="{ 'next-action': !!row.qualityAssignee }"
@@ -87,7 +90,7 @@ const canOperateQuality = computed(() => props.supervisor || ownsQualityWork(pro
   display:inline-flex; align-items:center; min-height:36px; padding:0; color:var(--app-primary);
   background:none; border:0; font:inherit; font-size:16.5px; text-decoration:none; cursor:pointer;
 }
-.row-actions a.detail-link { min-width:4.5em; }
+.row-actions a.detail-link { min-width:2.5em; }
 .row-actions a:hover,.row-actions > button:not(.el-button):hover { text-decoration:underline; }
 .row-actions a.next-action {
   padding:0 10px; border:1px solid transparent; border-radius:7px;

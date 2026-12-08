@@ -27,6 +27,7 @@ test('历史批次已结束但全部图片失败时显示实际图片结果',asy
   assert.equal(modelStep({modelStatus:'COMPLETED',totalImages:1,failedImages:1}),'全部图片检测失败')
   assert.equal(modelStep({modelStatus:'COMPLETED',totalImages:0,failedImages:0}),'检测完成')
   assert.equal(modelStep({taskType:'OSS_FOLDER',modelStatus:'READY'}),'待启动')
+  assert.equal(modelStep({taskType:'BATCH',modelStatus:'UPLOADED'}),'待初次检测')
   assert.equal(modelStep({taskType:'OSS_FOLDER',modelStatus:'QUEUED'}),'已排队')
 })
 

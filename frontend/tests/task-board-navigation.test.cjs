@@ -55,6 +55,8 @@ test('上传页和上传记录页不再展示重复的“最近上传”入口',
   assert.match(boardSource, /<dt>当前状态<\/dt>/)
   assert.match(boardSource, /分配初次检测任务/)
   assert.match(actionsSource, /分配初次检测任务/)
+  assert.match(actionsSource, /初次检测派单/)
+  assert.match(actionsSource, />详情<\/router-link>/)
   assert.match(actionsSource, /isAwaitingInitialDetection/)
   assert.doesNotMatch(actionsSource, /改派复检/)
   const detectionSource = fs.readFileSync(path.join(__dirname, '../src/views/ImageDetection.vue'), 'utf8')
