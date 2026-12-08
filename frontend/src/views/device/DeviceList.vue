@@ -37,12 +37,21 @@
         </div>
       </div>
       <div class="stats-bar-item">
+        <div class="stats-bar-icon danger">
+          <AppIcon name="Warning" :size="22" />
+        </div>
+        <div>
+          <div class="stats-bar-value">{{ statsFault ?? '—' }}</div>
+          <div class="stats-bar-label">故障</div>
+        </div>
+      </div>
+      <div class="stats-bar-item">
         <div class="stats-bar-icon slate">
           <AppIcon name="Monitor" :size="22" />
         </div>
         <div>
           <div class="stats-bar-value">{{ statsUnused ?? '—' }}</div>
-          <div class="stats-bar-label">未使用</div>
+          <div class="stats-bar-label">正常 / 未使用</div>
         </div>
       </div>
     </section>
@@ -118,6 +127,7 @@ const statsError = ref('')
 const statsTotal = ref(null)
 const statsInUse = ref(null)
 const statsMaintenance = ref(null)
+const statsFault = ref(null)
 const statsUnused = ref(null)
 
 async function fetchDeviceStats() {
@@ -132,12 +142,13 @@ async function fetchDeviceStats() {
       statsTotal.value = knownCount(stats.total)
       statsInUse.value = knownCount(stats.inUse)
       statsMaintenance.value = knownCount(stats.maintenance)
+      statsFault.value = knownCount(stats.fault) ?? 0
       statsUnused.value = knownCount(stats.idle)
       statsError.value = [statsTotal,statsInUse,statsMaintenance,statsUnused].some(item => item.value === null) ? '设备统计返回不完整，缺失值显示 —，请重新读取核对。' : ''
     } else {const failure=new Error('设备统计请求未成功');failure.httpStatus=response.data?.code;throw failure}
   } catch (e) {
     if (!pageActive || version !== statsVersion) return
-    if ([401,403].includes(e.response?.status || e.httpStatus)) { statsTotal.value=null;statsInUse.value=null;statsMaintenance.value=null;statsUnused.value=null }
+    if ([401,403].includes(e.response?.status || e.httpStatus)) { statsTotal.value=null;statsInUse.value=null;statsMaintenance.value=null;statsFault.value=null;statsUnused.value=null }
     statsError.value = '设备统计暂不可核对，保留上次已知数值，缺失值显示 —。'
   } finally {
     if (pageActive && version === statsVersion) statsLoading.value = false
@@ -145,19 +156,25 @@ async function fetchDeviceStats() {
 }
 
 const statusOptions = [
+  { value: 'NORMAL', label: '正常' },
   { value: 'IN_USE', label: '使用中' },
   { value: 'IDLE', label: '未使用' },
+  { value: 'FAULT', label: '故障' },
   { value: 'MAINTENANCE', label: '维护中' },
   { value: 'OFFLINE', label: '离线' }
 ]
 
 const getStatusName = (status) => {
   const statusMap = {
+    NORMAL: '正常',
+    '正常': '正常',
     IN_USE: '使用中',
     '使用中': '使用中',
     IDLE: '未使用',
     '未使用': '未使用',
     '空闲': '未使用',
+    FAULT: '故障',
+    '故障': '故障',
     MAINTENANCE: '维护中',
     '维护中': '维护中',
     '维修中': '维护中',

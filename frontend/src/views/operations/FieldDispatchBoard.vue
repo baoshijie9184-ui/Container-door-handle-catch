@@ -229,7 +229,7 @@
                     :disabled="Boolean(rowBusyId)"
                     @click="promptStatusTransition(row, 'COMPLETED')"
                   >
-                    {{ isCollection ? '确认归还完成' : '标记完成' }}
+                    确认归还完成
                   </el-button>
                   <el-button
                     link
@@ -327,6 +327,7 @@
             :loading="deviceLoading"
             :disabled="submitting"
             :placeholder="pageConfig.devicePlaceholder"
+            :no-data-text="isCollection ? '暂无可选采集设备' : '当前没有故障设备，仅故障状态的设备可派发维修单'"
             class="full-width"
             @change="handleDeviceChange"
             @visible-change="handleDeviceDropdownVisible"
@@ -480,7 +481,7 @@ const pageConfig = computed(() => {
     createLabel: '新建维修派单',
     dialogTitle: '新建维修派单',
     employeePlaceholder: '按工号、姓名或部门查找维修员',
-    devicePlaceholder: '搜索待维修设备编号（如 CAM-003）',
+    devicePlaceholder: '搜索故障设备编号（仅故障设备可派维修单）',
     titlePlaceholder: '例如：CAM-03 工业相机光源闪烁故障排查',
     locationLabel: '设备位置',
     locationPlaceholder: '例如：前湾港区二号厂房',
@@ -610,11 +611,19 @@ function formatDeviceLabel(item) {
   return item.deviceCode || ''
 }
 
-const UNAVAILABLE_COLLECTION_STATUSES = new Set(['IN_USE', 'MAINTENANCE', 'FAULT', '使用中', '维修中', '维护中', '故障'])
+const UNAVAILABLE_COLLECTION_STATUSES = new Set(['IN_USE', 'MAINTENANCE', 'FAULT', 'OFFLINE', '使用中', '维修中', '维护中', '故障', '离线'])
+const FAULT_DEVICE_STATUSES = new Set(['FAULT', '故障'])
+
+function isFaultStatus(status) {
+  const raw = String(status || '').trim()
+  return FAULT_DEVICE_STATUSES.has(raw) || FAULT_DEVICE_STATUSES.has(raw.toUpperCase())
+}
 
 function isDeviceDisabled(item) {
-  if (!isCollection.value) return false
   const rawStatus = String(item?.status || '').trim()
+  if (!isCollection.value) {
+    return !isFaultStatus(rawStatus)
+  }
   return UNAVAILABLE_COLLECTION_STATUSES.has(rawStatus) || UNAVAILABLE_COLLECTION_STATUSES.has(rawStatus.toUpperCase())
 }
 
@@ -631,16 +640,20 @@ function translateDeviceStatus(status) {
     IDLE: '空闲',
     UNUSED: '空闲',
     STANDBY: '空闲',
-    NORMAL: '空闲',
+    NORMAL: '正常',
     RUNNING: '使用中',
     ACTIVE: '空闲',
     MAINTENANCE: '维修中',
     FAULT: '故障',
+    OFFLINE: '离线',
+    '正常': '正常',
     '未使用': '空闲',
     '空闲': '空闲',
     '使用中': '使用中',
     '维修中': '维修中',
-    '维护中': '维修中'
+    '维护中': '维修中',
+    '故障': '故障',
+    '离线': '离线'
   }
   return map[upper] || map[raw] || raw || ''
 }
@@ -648,8 +661,9 @@ function translateDeviceStatus(status) {
 function deviceStatusClass(item) {
   const rawStatus = String(item?.status || '').trim()
   const status = rawStatus.toUpperCase()
-  if (status === 'IN_USE' || rawStatus === '使用中' || status === 'MAINTENANCE' || status === 'FAULT' || rawStatus === '维修中' || rawStatus === '维护中') return 'is-warning'
-  if (['IDLE', 'UNUSED', 'STANDBY', 'NORMAL', 'ACTIVE'].includes(status) || ['未使用', '空闲'].includes(rawStatus)) return 'is-online'
+  if (status === 'FAULT' || rawStatus === '故障') return 'is-offline'
+  if (status === 'IN_USE' || rawStatus === '使用中' || status === 'MAINTENANCE' || rawStatus === '维修中' || rawStatus === '维护中') return 'is-warning'
+  if (['IDLE', 'UNUSED', 'STANDBY', 'NORMAL', 'ACTIVE'].includes(status) || ['未使用', '空闲', '正常'].includes(rawStatus)) return 'is-online'
   return 'is-neutral'
 }
 
@@ -872,15 +886,15 @@ async function promptStatusTransition(row, targetStatus) {
   try {
     const { value } = await ElMessageBox.prompt(
       collectionComplete
-        ? `主管确认已收回设备「${row.deviceCode || '采集设备'}」并完成采集派单 ${row.dispatchId}？确认后设备使用记录将同步标记为「已归还」，随后可上传本批原图（可填写归还备注）：`
+        ? `主管确认已收回设备「${row.deviceCode || '采集设备'}」并完成采集派单 ${row.dispatchId}？确认后设备状态将改为「正常」，设备使用记录同步标记为「已归还」，随后可上传本批原图（可填写归还备注）：`
         : isComplete
-          ? `确认将任务「${row.title}」标记为已完成？可填写完成结果说明（选填）：`
-          : `确认取消任务「${row.title}」？取消后不可恢复${isCollection.value ? '，关联设备使用记录也将同步归还释放' : ''}，可填写取消原因（选填）：`,
-      collectionComplete ? '主管确认归还并完成采集' : isComplete ? '标记任务完成' : '取消派发任务',
+          ? `主管确认已收回设备「${row.deviceCode || '采集设备'}」并完成维修派单 ${row.dispatchId}？确认后设备状态将改为「正常」，设备使用记录同步标记为「已归还」（可填写维修归还备注）：`
+          : `确认取消任务「${row.title}」？取消后不可恢复${isCollection.value ? '，关联设备使用记录也将同步归还并恢复为「正常」' : '，设备将恢复为「故障」状态'}，可填写取消原因（选填）：`,
+      collectionComplete ? '主管确认归还并完成采集' : isComplete ? '主管确认归还并完成维修' : '取消派发任务',
       {
-        confirmButtonText: collectionComplete ? '确认归还完成' : isComplete ? '确认完成' : '确认取消任务',
+        confirmButtonText: isComplete ? '确认归还完成' : '确认取消任务',
         cancelButtonText: '返回',
-        inputPlaceholder: collectionComplete ? '例如：设备完好已归还，原图硬盘已交接' : isComplete ? '例如：已完成现场采集 / 故障已修复并测试正常' : '例如：产线计划调整，改派其他班次',
+        inputPlaceholder: collectionComplete ? '例如：设备完好已归还，原图硬盘已交接' : isComplete ? '例如：故障已修复并测试正常，设备已归还' : '例如：产线计划调整，改派其他班次',
         inputValidator: val => (!val || val.trim().length <= 300 ? true : '备注不超过 300 个字符'),
         type: isComplete ? 'success' : 'warning'
       }

@@ -247,47 +247,7 @@ public class EmployeeServiceImpl extends ServiceImpl<EmployeeMapper, Employee> i
     @CacheEvict(cacheNames = {"employee", "device", "dashboard"}, allEntries = true)
     @com.ruanzhu.doorhandle.contracts.agent.BusinessMutation(domain="DEVICE",action="assignDeviceToEmployee",resource="arg1",supervisorOnly=true)
     public boolean assignDeviceToEmployee(Long employeeId, Long deviceId) {
-        // 验证员工和设备是否存在
-        Employee employee = getById(employeeId);
-        Device device = deviceMapper.selectById(deviceId);
-        
-        if (employee == null || device == null) {
-            return false;
-        }
-        if (!"ACTIVE".equals(employee.getStatus())) {
-            throw new com.ruanzhu.doorhandle.common.BusinessException(400, "休假或离职员工不能分配设备");
-        }
-        
-        // 检查设备是否已分配给其他员工
-        if (device.getEmployeeId() != null) {
-            return false;
-        }
-        
-        if (!Device.IMAGE_CAPTURE.equals(device.getDeviceType())) {
-            throw new com.ruanzhu.doorhandle.common.BusinessException(400, "只能分配图像采集设备");
-        }
-        boolean maintenance = "MAINTENANCE".equals(employee.getEmployeeType());
-        if (!maintenance && !"COLLECTION".equals(employee.getEmployeeType())) {
-            throw new com.ruanzhu.doorhandle.common.BusinessException(400, "采集设备只能分配给采集人员或维修人员");
-        }
-        String newStatus = maintenance ? "MAINTENANCE" : "IN_USE";
-
-        // 更新设备状态
-        device.setEmployeeId(employeeId);
-        device.setStatus(newStatus);
-        device.setUpdatedTime(LocalDateTime.now());
-        
-        // 分配设备给员工并更新状态
-        boolean result = deviceMapper.updateById(device) > 0;
-        if (!result) {
-            throw new com.ruanzhu.doorhandle.common.BusinessException(409, "设备已被其他主管分配，请刷新后重试");
-        }
-        
-        String remarks = maintenance ? "设备分配给维修人员进行维护" : "设备分配给采集人员进行使用";
-        if (!deviceUsageRecordService.createRecordOnAssign(deviceId, employeeId, remarks)) {
-            throw new com.ruanzhu.doorhandle.common.BusinessException(409, "设备领用记录未保存，请刷新后重试");
-        }
-        return true;
+        throw new com.ruanzhu.doorhandle.common.BusinessException(403, "设备领用已统一通过产线派单（采集派单 / 维修派单）办理，人员管理不再直接分配设备");
     }
 
     @Override

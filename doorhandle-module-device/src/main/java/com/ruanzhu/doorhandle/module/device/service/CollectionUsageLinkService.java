@@ -121,13 +121,23 @@ public class CollectionUsageLinkService {
     }
 
     /**
-     * 主管确认归还设备时，同步将关联的 CJ 采集任务流转至 COMPLETED，使其立即可在「上传图片」页关联上传。
+     * 主管确认归还设备时，同步将关联的 CJ 采集任务或维修派单流转至 COMPLETED。
+     * 若关联的是采集派单则返回 CJ 编号（归还后可立即在「上传图片」页关联上传），维修派单则同步更新最后维护时间并返回 null。
      */
     public String completeCollectionForUsage(Long usageRecordId, String remarks) {
         if (usageRecordId == null) return null;
         var row = findDispatchByUsageId(usageRecordId, true);
-        if (row == null) return null;
+        if (row != null) {
+            return completeDispatchRow(row, remarks, false);
+        }
+        var maintenanceRow = findMaintenanceDispatchByUsageId(usageRecordId, true);
+        if (maintenanceRow != null) {
+            completeDispatchRow(maintenanceRow, remarks, true);
+        }
+        return null;
+    }
 
+    private String completeDispatchRow(Map<String, Object> row, String remarks, boolean maintenance) {
         String dispatchId = String.valueOf(row.get("scope_key"));
         String currentStatus = String.valueOf(row.get("state_code"));
         if ("COMPLETED".equals(currentStatus) || "CANCELLED".equals(currentStatus)) {
@@ -154,6 +164,10 @@ public class CollectionUsageLinkService {
                 "UPDATE runtime_state SET state_code = 'COMPLETED', revision = ?, payload_json = ?, updated_at = UTC_TIMESTAMP(6) "
                         + "WHERE namespace = ? AND owner_id = ? AND scope_key = ?",
                 nextRevision, toJson(payload), FieldDispatchService.NAMESPACE, ownerId, dispatchId);
+        if (maintenance && payload.get("deviceId") instanceof Number devNum) {
+            jdbc.update("UPDATE device_management SET last_maintenance_date = ?, updated_at = NOW() WHERE id = ?",
+                    LocalDateTime.now(), devNum.longValue());
+        }
         return dispatchId;
     }
 
@@ -229,6 +243,81 @@ public class CollectionUsageLinkService {
     }
 
     /**
+     * 主管发起维修派单（MNT-XXX）时，校验目标设备仍处于故障状态且未被领用，登记「使用中」领用记录并将设备置为维护中。
+     */
+    public Long openUsageForMaintenanceDispatch(String dispatchId, Device lockedDevice, Employee employee, String remarks) {
+        if (lockedDevice == null || employee == null) {
+            throw new BusinessException(400, "缺少待维修设备或维修人员");
+        }
+        Device current = deviceMapper.selectForUsageUpdate(lockedDevice.getId());
+        if (current == null) {
+            throw new BusinessException(404, "所选设备不存在");
+        }
+        if (!FieldDispatchService.isFaultDevice(current.getStatus())) {
+            throw new BusinessException(400, "只有故障状态的设备才能派发维修单");
+        }
+        DeviceUsageRecord latest = deviceUsageRecordMapper.selectNewestForDeviceUpdate(current.getId());
+        if (current.getEmployeeId() != null || (latest != null && isOpen(latest))) {
+            throw new BusinessException(409, "该设备当前已有未归还的领用记录，请先由主管确认归还后再派发维修任务");
+        }
+
+        DeviceUsageRecord usage = new DeviceUsageRecord();
+        usage.setVersion(0L);
+        usage.setDeviceId(current.getId());
+        usage.setDeviceCode(current.getDeviceCode());
+        usage.setDeviceType(Device.IMAGE_CAPTURE);
+        usage.setModelName(current.getModelName());
+        usage.setSerialNumber(current.getSerialNumber());
+        usage.setEmployeeId(employee.getId());
+        usage.setEmployeeName(employee.getName());
+        usage.setEmployeeNumber(employee.getEmployeeNumber());
+        usage.setContact(employee.getContact());
+        usage.setStartTime(LocalDateTime.now());
+        usage.setStatus("IN_USE");
+        String note = StringUtils.hasText(remarks) ? remarks.trim() : ("维修派单 " + dispatchId + " 领用维修");
+        usage.setRemarks(note);
+
+        deviceUsageRecordMapper.insert(usage);
+        if (deviceMapper.updateAssignmentAndStatus(current.getId(), employee.getId(), "MAINTENANCE") != 1) {
+            throw new BusinessException(409, "设备状态已被其他主管修改，请刷新后重试");
+        }
+        return usage.getId();
+    }
+
+    /**
+     * 主管在维修派单页确认归还完成或取消派单时，同步关闭维修领用记录并更新设备状态（归还完成 -> NORMAL，取消 -> FAULT）。
+     */
+    public void returnUsageForMaintenanceDispatch(Long usageRecordId, Long deviceId, String note, boolean completed) {
+        DeviceUsageRecord target = null;
+        if (usageRecordId != null) {
+            target = deviceUsageRecordMapper.selectForReferenceUpdate(usageRecordId);
+        } else if (deviceId != null) {
+            DeviceUsageRecord latest = deviceUsageRecordMapper.selectNewestForDeviceUpdate(deviceId);
+            if (latest != null && isOpen(latest)) {
+                target = latest;
+            }
+        }
+        Long targetDeviceId = target != null && target.getDeviceId() != null ? target.getDeviceId() : deviceId;
+        if (target != null && isOpen(target)) {
+            target.setStatus("RETURNED");
+            target.setEndTime(LocalDateTime.now());
+            if (StringUtils.hasText(note)) {
+                target.setRemarks(note.trim());
+            }
+            deviceUsageRecordMapper.updateById(target);
+        }
+        if (targetDeviceId != null) {
+            Device device = deviceMapper.selectForUsageUpdate(targetDeviceId);
+            if (device != null && (target == null || device.getEmployeeId() == null || Objects.equals(device.getEmployeeId(), target.getEmployeeId()))) {
+                String nextStatus = completed ? "NORMAL" : "FAULT";
+                if (deviceMapper.updateAssignmentAndStatus(device.getId(), null, nextStatus) != 1) {
+                    throw new BusinessException(409, "设备状态已变化，请刷新后重试");
+                }
+            }
+        }
+    }
+
+    /**
      * 批量为设备使用记录补充对应的 CJ 采集编号、采集状态及已关联的 SC 上传编号。
      */
     public void enrichUsageRecords(List<DeviceUsageRecord> records) {
@@ -279,6 +368,16 @@ public class CollectionUsageLinkService {
         String sql = "SELECT scope_key, owner_id, revision, state_code, payload_json "
                 + "FROM runtime_state "
                 + "WHERE namespace = ? AND payload_json->>'$.taskType' = 'COLLECTION' "
+                + "  AND CAST(payload_json->>'$.usageRecordId' AS UNSIGNED) = ? "
+                + "ORDER BY updated_at DESC LIMIT 1" + (forUpdate ? " FOR UPDATE" : "");
+        var rows = jdbc.queryForList(sql, FieldDispatchService.NAMESPACE, usageRecordId);
+        return rows.isEmpty() ? null : rows.get(0);
+    }
+
+    private Map<String, Object> findMaintenanceDispatchByUsageId(Long usageRecordId, boolean forUpdate) {
+        String sql = "SELECT scope_key, owner_id, revision, state_code, payload_json "
+                + "FROM runtime_state "
+                + "WHERE namespace = ? AND payload_json->>'$.taskType' = 'MAINTENANCE' "
                 + "  AND CAST(payload_json->>'$.usageRecordId' AS UNSIGNED) = ? "
                 + "ORDER BY updated_at DESC LIMIT 1" + (forUpdate ? " FOR UPDATE" : "");
         var rows = jdbc.queryForList(sql, FieldDispatchService.NAMESPACE, usageRecordId);

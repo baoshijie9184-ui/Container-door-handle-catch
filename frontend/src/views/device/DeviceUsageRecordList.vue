@@ -226,7 +226,7 @@ const returningId=ref('')
 async function confirmReturn(row){
   const id=resourceId(row?.id)
   if(!id || !isSupervisor.value || returningId.value)return
-  const cjLabel=row.collectionNumber ? `，并完结采集编号 ${row.collectionNumber}（归还后可立即上传本批原图）` : ''
+  const cjLabel=row.collectionNumber ? `，并完结采集编号 ${row.collectionNumber}（归还后设备状态将改为「正常」，可立即上传本批原图）` : '（归还后设备状态将改为「正常」）'
   try{
     const { value }=await ElMessageBox.prompt(
       `主管确认已收回设备「${usageDeviceLabel(row)}」（使用人：${row.employeeName || '未记录'}）${cjLabel}？可填写归还备注（选填）：`,
@@ -249,8 +249,8 @@ async function confirmReturn(row){
       deviceId:resourceId(row.deviceId),
       uploadTarget:cj ? {name:'upload',query:{cj,collector:data.employeeNumber || row.employeeNumber,device:data.deviceCode || row.deviceCode}} : null,
       message:cj
-        ? `设备 ${usageDeviceLabel(row)} 已由主管确认归还，对应采集编号 ${cj} 已完结，可直接上传本批原图。`
-        : `设备 ${usageDeviceLabel(row)} 已由主管确认归还。`
+        ? `设备 ${usageDeviceLabel(row)} 已由主管确认归还，设备状态已改为「正常」，对应采集编号 ${cj} 已完结，可直接上传本批原图。`
+        : `设备 ${usageDeviceLabel(row)} 已由主管确认归还，设备状态已改为「正常」。`
     }
     ElMessage.success(cj ? `已确认归还并完结 ${cj}` : '设备已确认归还')
     await refreshRecords()

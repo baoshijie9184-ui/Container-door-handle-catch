@@ -155,13 +155,12 @@ public class FieldDispatchService {
             params.add(term);
         }
         if ("MAINTENANCE".equals(taskType)) {
-            sql.append("ORDER BY CASE "
-                    + "WHEN UPPER(COALESCE(status, '')) IN ('MAINTENANCE', 'OFFLINE') OR status IN ('维修中', '维护中', '离线') THEN 0 "
-                    + "WHEN UPPER(COALESCE(online_status, '')) = 'OFFLINE' THEN 1 ELSE 2 END, device_code ASC LIMIT 100");
+            sql.append("AND (UPPER(COALESCE(status, '')) = 'FAULT' OR status = '故障') AND employee_id IS NULL "
+                    + "ORDER BY device_code ASC LIMIT 100");
         } else {
             sql.append("ORDER BY CASE "
-                    + "WHEN UPPER(COALESCE(status, '')) IN ('MAINTENANCE', 'OFFLINE') OR status IN ('维修中', '维护中', '离线') THEN 2 "
-                    + "WHEN UPPER(COALESCE(online_status, '')) = 'ONLINE' THEN 0 ELSE 1 END, device_code ASC LIMIT 100");
+                    + "WHEN UPPER(COALESCE(status, '')) IN ('IN_USE', 'MAINTENANCE', 'FAULT', 'OFFLINE') OR status IN ('使用中', '维修中', '维护中', '故障', '离线') THEN 2 "
+                    + "WHEN UPPER(COALESCE(status, '')) IN ('NORMAL', 'IDLE') OR status IN ('正常', '未使用', '空闲') THEN 0 ELSE 1 END, device_code ASC LIMIT 100");
         }
         return jdbc.query(sql.toString(), (rs, i) -> new DeviceOption(
                 rs.getLong("id"),
@@ -249,6 +248,7 @@ public class FieldDispatchService {
     }
 
     @Transactional
+    @CacheEvict(cacheNames = {"device", "dashboard"}, allEntries = true)
     public Map<String, Object> createTask(CreateRequest req) {
         BusinessUserDirectory.Identity actor = requireSupervisor();
         if (req == null) {
@@ -324,7 +324,10 @@ public class FieldDispatchService {
             throw new BusinessException(400, "只能派发图像采集设备");
         }
         if ("COLLECTION".equals(taskType) && isUnavailableForCollection(device.getStatus())) {
-            throw new BusinessException(400, "所选图像采集设备当前处于不可用状态（" + device.getStatus() + "），请先完成设备维修或改派其他可用采集设备");
+            throw new BusinessException(400, "所选图像采集设备当前处于不可用状态（" + describeDeviceStatus(device.getStatus()) + "），请先完成设备归还或维修后再派单");
+        }
+        if ("MAINTENANCE".equals(taskType) && !isFaultDevice(device.getStatus())) {
+            throw new BusinessException(400, "只有故障状态的设备才能派发维修单，当前设备状态为：" + describeDeviceStatus(device.getStatus()));
         }
 
         String dispatchId = "COLLECTION".equals(taskType)
@@ -334,6 +337,12 @@ public class FieldDispatchService {
         Long usageRecordId = null;
         if ("COLLECTION".equals(taskType) && collectionUsageLinks != null) {
             usageRecordId = collectionUsageLinks.openUsageForCollectionDispatch(dispatchId, device, employee, remarks);
+        } else if ("MAINTENANCE".equals(taskType)) {
+            if (collectionUsageLinks != null) {
+                usageRecordId = collectionUsageLinks.openUsageForMaintenanceDispatch(dispatchId, device, employee, remarks);
+            } else if (deviceMapper.updateAssignmentAndStatus(device.getId(), employee.getId(), "MAINTENANCE") != 1) {
+                throw new BusinessException(409, "设备状态已被其他主管修改，请刷新后重试");
+            }
         }
         String nowIso = Instant.now().toString();
         String requestId = "field-dispatch-" + UUID.randomUUID();
@@ -454,10 +463,24 @@ public class FieldDispatchService {
         }
 
         if ("MAINTENANCE".equals(String.valueOf(payload.get("taskType")))
-                && "COMPLETED".equals(targetStatus)
-                && payload.get("deviceId") instanceof Number devNum) {
-            jdbc.update("UPDATE device_management SET last_maintenance_date = ?, version = version + 1, updated_at = NOW() WHERE id = ?",
-                    LocalDateTime.now(), devNum.longValue());
+                && ("COMPLETED".equals(targetStatus) || "CANCELLED".equals(targetStatus))) {
+            Long usageId = payload.get("usageRecordId") instanceof Number num ? num.longValue() : null;
+            Long devId = payload.get("deviceId") instanceof Number num ? num.longValue() : null;
+            boolean completed = "COMPLETED".equals(targetStatus);
+            String returnNote = !note.isEmpty() ? note
+                    : (completed ? ("维修派单 " + trimmedId + " 主管确认归还完成") : ("维修派单 " + trimmedId + " 已取消归还"));
+            if (collectionUsageLinks != null) {
+                collectionUsageLinks.returnUsageForMaintenanceDispatch(usageId, devId, returnNote, completed);
+            }
+            if (devId != null) {
+                if (completed) {
+                    jdbc.update("UPDATE device_management SET status = 'NORMAL', employee_id = NULL, last_maintenance_date = ?, version = version + 1, updated_at = NOW() WHERE id = ?",
+                            LocalDateTime.now(), devId);
+                } else if (collectionUsageLinks == null) {
+                    jdbc.update("UPDATE device_management SET status = 'FAULT', employee_id = NULL, version = version + 1, updated_at = NOW() WHERE id = ?",
+                            devId);
+                }
+            }
         }
 
         appendAudit(actor, "FIELD_DISPATCH_STATUS_UPDATED", trimmedId, "field-status-" + UUID.randomUUID(), nextRevision);
@@ -472,12 +495,32 @@ public class FieldDispatchService {
         return actor;
     }
 
+    static boolean isFaultDevice(String status) {
+        if (status == null || status.isBlank()) return false;
+        String trimmed = status.trim();
+        return "FAULT".equalsIgnoreCase(trimmed) || "故障".equals(trimmed);
+    }
+
     private static boolean isUnavailableForCollection(String status) {
         if (status == null || status.isBlank()) return false;
         String trimmed = status.trim();
         String upper = trimmed.toUpperCase(Locale.ROOT);
-        return Set.of("MAINTENANCE", "OFFLINE").contains(upper)
-                || Set.of("维修中", "维护中", "离线").contains(trimmed);
+        return Set.of("IN_USE", "MAINTENANCE", "FAULT", "OFFLINE").contains(upper)
+                || Set.of("使用中", "维修中", "维护中", "故障", "离线").contains(trimmed);
+    }
+
+    private static String describeDeviceStatus(String status) {
+        if (status == null || status.isBlank()) return "未知";
+        String trimmed = status.trim();
+        return switch (trimmed.toUpperCase(Locale.ROOT)) {
+            case "NORMAL" -> "正常";
+            case "IDLE" -> "未使用";
+            case "IN_USE" -> "使用中";
+            case "FAULT" -> "故障";
+            case "MAINTENANCE" -> "维护中";
+            case "OFFLINE" -> "离线";
+            default -> trimmed;
+        };
     }
 
     private static String normalizeTaskType(String raw) {

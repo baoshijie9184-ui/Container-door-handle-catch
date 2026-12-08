@@ -33,7 +33,7 @@
         </div>
         <div>
           <div class="stats-bar-value">{{ devicesKnown ? assignedDevices.length+' 台' : '—' }}</div>
-          <div class="stats-bar-label">已分配设备</div>
+          <div class="stats-bar-label">当前领用设备</div>
         </div>
       </div>
       <div class="stats-bar-item">
@@ -102,22 +102,22 @@
       </div>
     </el-card>
 
-    <!-- 已分配设备 -->
+    <!-- 当前领用设备 -->
     <el-card>
       <template #header>
         <div class="panel-header">
           <div>
-            <h3 class="app-panel-title">已分配设备</h3>
-            <p class="app-panel-subtitle">按登记的分配关系显示。</p>
+            <h3 class="app-panel-title">当前领用设备</h3>
+            <p class="app-panel-subtitle">按当前派单领用关系只读展示。</p>
           </div>
-          <el-button size="small" :loading="deviceLoading" @click="fetchAssignedDevices"><AppIcon name="Refresh" :size="15" />刷新关系</el-button><el-button v-if="isSupervisor" type="primary" size="small" :disabled="loading || !!loadError || !employee.id" @click="assignDevices"><AppIcon name="Monitor" :size="15" />分配设备</el-button>
+          <el-button size="small" :loading="deviceLoading" @click="fetchAssignedDevices"><AppIcon name="Refresh" :size="15" />刷新关系</el-button>
         </div>
       </template>
       <div v-loading="deviceLoading">
         <el-alert v-if="deviceError && assignedDevices.length" :title="deviceError+'；下方保留先前读取的记录。'" type="error" show-icon :closable="false" />
-        <el-table :scrollbar-tabindex="0" role="region" aria-label="当前人员已分配设备" v-if="assignedDevices.length > 0" :data="assignedDevices" border>
+        <el-table :scrollbar-tabindex="0" role="region" aria-label="当前人员领用设备" v-if="assignedDevices.length > 0" :data="assignedDevices" border>
           <template #empty>
-            <el-empty description="暂无分配的设备" :image-size="80" />
+            <el-empty description="暂无领用的设备" :image-size="80" />
           </template>
           <el-table-column prop="deviceCode" label="设备编号" width="140" />
           <el-table-column label="设备类型" width="150">
@@ -131,13 +131,8 @@
               <StatusBadge domain="device" :code="row.status" />
             </template>
           </el-table-column>
-          <el-table-column v-if="isSupervisor" label="操作" width="130" fixed="right">
-            <template #default="{ row }">
-              <el-button size="small" type="danger" plain :disabled="loading || deviceLoading || !!deviceError || !!loadError" @click="unassignDevice(row.id)">解除分配</el-button>
-            </template>
-          </el-table-column>
         </el-table>
-        <CollectionEmptyState v-else :loading="deviceLoading" :error="deviceError" empty-title="暂无分配设备" empty-description="有权限的主管分配设备后，可在这里查看。" @retry="fetchAssignedDevices" />
+        <CollectionEmptyState v-else :loading="deviceLoading" :error="deviceError" empty-title="暂无领用设备" empty-description="通过采集派单或维修派单领用设备后，可在这里查看。" @retry="fetchAssignedDevices" />
       </div>
     </el-card>
 
@@ -159,7 +154,6 @@
       </div>
     </el-card>
 
-    <EmployeeDeviceAssignment :context-key="employeeId" ref="assignmentPanel" @changed="fetchAssignedDevices" />
     <ResourceChangeHistory v-if="employee?.id" resource-type="EMPLOYEE" :resource-id="employee.id" domain="EMPLOYEE" compact />
   </div>
 </template>
@@ -176,7 +170,6 @@ import { useUserStore } from '../../stores/user'
 import { beijingDateTime } from '../../utils/beijingTime'
 import CollectionEmptyState from '../../components/CollectionEmptyState.vue'
 import CollectionTaskRecords from '../../components/CollectionTaskRecords.vue'
-import EmployeeDeviceAssignment from '../../components/EmployeeDeviceAssignment.vue'
 import { statusPresentation } from '../../utils/statusPresentation'
 
 const router = useRouter()
@@ -205,8 +198,6 @@ const deviceLoading = ref(false)
 const collectionRecords = ref([])
 const collectionLoading = ref(false)
 const loadError = ref(''), deviceError = ref(''), collectionError = ref(''), devicesKnown = ref(false)
-
-const assignmentPanel = ref(null)
 
 const getEmployeeTypeTag = (type) => {
   if (type === 'DETECTION') return 'primary'
@@ -264,8 +255,6 @@ const editEmployee = () => {
   router.push({ name: 'employeeEdit', params: { id: employeeId.value } })
 }
 
-const assignDevices = () => assignmentPanel.value?.openFor(employee.value.id || employeeId.value)
-const unassignDevice = deviceId => assignmentPanel.value?.openFor(employee.value.id || employeeId.value,{removeDeviceId:deviceId})
 const fetchCollectionRecords = async () => {
   if(!pageActive || !employee.value.name || !userStore.isAuthenticated)return
   const version=++readVersion.records, context=readContext(), name=employee.value.name

@@ -58,7 +58,7 @@ public class Device {
     private String serialNumber;
     
     /**
-     * 设备状态: IN_USE-使用中, MAINTENANCE-维护中, IDLE-未使用, OFFLINE-离线
+     * 设备状态: NORMAL-正常, IN_USE-使用中, MAINTENANCE-维护中, FAULT-故障, IDLE-未使用, OFFLINE-离线
      */
     @TableField("status")
     private String status;

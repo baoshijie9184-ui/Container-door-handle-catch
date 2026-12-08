@@ -22,7 +22,7 @@ class DeviceStatsAllocationTest {
         DeviceUsageRecordService usageRecordService = mock(DeviceUsageRecordService.class);
         BusinessUserDirectory userDirectory = mock(BusinessUserDirectory.class);
 
-        when(deviceMapper.selectCount(any())).thenReturn(10L, 6L, 4L, 3L, 2L, 1L);
+        when(deviceMapper.selectCount(any())).thenReturn(10L, 6L, 4L, 3L, 2L, 1L, 0L);
         when(deviceMapper.countAssignedByEmployeeType("COLLECTION")).thenReturn(4L);
         when(deviceMapper.countAssignedByEmployeeType("MAINTENANCE")).thenReturn(2L);
 
@@ -34,6 +34,7 @@ class DeviceStatsAllocationTest {
                 .containsEntry("assigned", 6L)
                 .containsEntry("collectionAssigned", 4L)
                 .containsEntry("maintenanceAssigned", 2L)
+                .containsEntry("fault", 1L)
                 .containsEntry("unassigned", 4L);
     }
 }

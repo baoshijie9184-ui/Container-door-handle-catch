@@ -194,7 +194,9 @@ const domains = {
     ARCHIVED: entry('已归档'), DISABLED: entry('已停用'), FAILED: entry('失败', 'danger', 'Warning')
   },
   device: {
+    NORMAL: entry('正常', 'success', 'CircleCheck'), '正常': entry('正常', 'success', 'CircleCheck'),
     IN_USE: entry('使用中', 'progress', 'Monitor'), ONLINE: entry('在线', 'success', 'CircleCheck'),
+    FAULT: entry('故障', 'danger', 'Warning'), '故障': entry('故障', 'danger', 'Warning'),
     MAINTENANCE: entry('维护中', 'warning', 'Clock'), OFFLINE: entry('离线', 'info', 'Monitor'),
     UNUSED: entry('未使用', 'info', 'Monitor'), IDLE: entry('未使用', 'info', 'Monitor'),
     SCRAPPED: entry('已报废', 'danger', 'Warning')

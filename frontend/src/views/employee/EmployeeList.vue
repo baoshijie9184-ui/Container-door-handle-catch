@@ -71,11 +71,10 @@
         <el-table-column label="在岗状态与入职日期" min-width="170"><template #default="{row}"><div class="management-row-status"><StatusBadge domain="employee" :code="row.status" :label="getStatusName(row.status)" /><span>入职 {{ row.hireDate || '日期未记录' }}</span></div></template></el-table-column>
         <el-table-column v-if="isSupervisor" label="联系方式" min-width="155"><template #default="{row}"><span class="management-row-contact">{{ row.contact || '未记录' }}</span></template></el-table-column>
         <el-table-column v-if="userStore.capabilities?.changeHistory" label="最近修改" min-width="205"><template #default="{row}"><ResourceMutationSummary :latest="latestChanges[String(row.id)]" :revision="resourceVersion(row)" resource-type="EMPLOYEE" :resource-id="row.id" domain="EMPLOYEE" /></template></el-table-column>
-        <el-table-column label="操作" fixed="right" width="316"><template #default="{row}"><div class="management-row-actions"><el-button size="small" @click="viewEmployee(row.id)"><AppIcon name="Search" :size="14" />详情</el-button><el-button v-if="isSupervisor" size="small" :disabled="writeBusy" @click="assignDevices(row.id)"><AppIcon name="Monitor" :size="14" />分配设备</el-button><details v-if="isSupervisor" class="management-more"><summary>更多<AppIcon name="ArrowDown" :size="13" /></summary><div><el-button size="small" :disabled="writeBusy" @click="editEmployee(row.id)"><AppIcon name="Edit" :size="14" />编辑人员</el-button><el-popconfirm :title="`确认删除人员 ${row.name || row.employeeNumber || row.id}？`" @confirm="deleteEmployee(row.id)" @cancel="deleteSnapshots.delete(String(row.id))"><template #reference><el-button size="small" type="danger" plain :disabled="writeBusy || unconfirmedDeletes.has(String(row.id))" @click="deleteSnapshots.set(String(row.id), Object.freeze({...row}))"><AppIcon name="Delete" :size="14" />删除人员</el-button></template></el-popconfirm></div></details><StatusBadge v-if="unconfirmedDeletes.has(String(row.id))" domain="apiReceipt" code="UNKNOWN" label="删除待核对" /></div></template></el-table-column>
+        <el-table-column label="操作" fixed="right" width="210"><template #default="{row}"><div class="management-row-actions"><el-button size="small" @click="viewEmployee(row.id)"><AppIcon name="Search" :size="14" />详情</el-button><details v-if="isSupervisor" class="management-more"><summary>更多<AppIcon name="ArrowDown" :size="13" /></summary><div><el-button size="small" :disabled="writeBusy" @click="editEmployee(row.id)"><AppIcon name="Edit" :size="14" />编辑人员</el-button><el-popconfirm :title="`确认删除人员 ${row.name || row.employeeNumber || row.id}？`" @confirm="deleteEmployee(row.id)" @cancel="deleteSnapshots.delete(String(row.id))"><template #reference><el-button size="small" type="danger" plain :disabled="writeBusy || unconfirmedDeletes.has(String(row.id))" @click="deleteSnapshots.set(String(row.id), Object.freeze({...row}))"><AppIcon name="Delete" :size="14" />删除人员</el-button></template></el-popconfirm></div></details><StatusBadge v-if="unconfirmedDeletes.has(String(row.id))" domain="apiReceipt" code="UNKNOWN" label="删除待核对" /></div></template></el-table-column>
       </el-table>
       <AppPagination v-if="total!==null" :current-page="pagination.current" :page-size="pagination.size" :page-sizes="[5, 10, 20, 30, 50, 100]" :total="total" :loading="loading" :disabled="!!listError" @size-change="handleSizeChange" @current-change="handleCurrentChange" />
     </section>
-    <EmployeeDeviceAssignment ref="assignmentPanel" @changed="fetchEmployees" />
   </div>
 </template>
 
@@ -91,7 +90,6 @@ import { resourceVersion, mutationHeaders } from '../../utils/mutationVersion'
 import { useUserStore } from '../../stores/user'
 import CollectionEmptyState from '../../components/CollectionEmptyState.vue'
 import AppPagination from '../../components/AppPagination.vue'
-import EmployeeDeviceAssignment from '../../components/EmployeeDeviceAssignment.vue'
 import { knownCount } from '../../utils/countPresentation'
 import { useManagedList } from '../../composables/useManagedList'
 import { useLatestChanges } from '../../composables/useLatestChanges'
@@ -143,8 +141,6 @@ async function fetchEmployeeStats() {
   }
 }
 
-const assignmentPanel = ref(null)
-
 const statusOptions = [
   { value: 'ACTIVE', label: '在岗' },
   { value: 'RESIGNED', label: '离职' },
@@ -195,8 +191,6 @@ const deleteEmployee = async (id) => {
     mutationNotice.value=mutationUncertain.value?'人员删除结果待核对，请重新读取列表或详情；不会自动重发。':error.response?.data?.message || '人员删除请求未成功，请核对权限与设备分配。'
   } finally {if(pageActive)writeBusy.value=false}
 }
-
-const assignDevices = employeeId => assignmentPanel.value?.openFor(employeeId)
 
 onMounted(() => {
   fetchEmployees()

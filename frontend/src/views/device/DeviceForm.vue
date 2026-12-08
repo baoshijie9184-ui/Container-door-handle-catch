@@ -54,8 +54,10 @@ const rules = {
 }
 
 const statusOptions = [
+  { value: 'NORMAL', label: '正常' },
   { value: 'IN_USE', label: '使用中' },
   { value: 'IDLE', label: '未使用' },
+  { value: 'FAULT', label: '故障' },
   { value: 'MAINTENANCE', label: '维护中' },
   { value: 'OFFLINE', label: '离线' }
 ]

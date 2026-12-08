@@ -82,8 +82,10 @@ public class DeviceServiceImpl implements DeviceService {
         if (StringUtils.hasText(status)) {
             // 兼容中英文状态值
             Map<String, String[]> statusMapping = Map.of(
+                "NORMAL", new String[]{"NORMAL", "正常"},
                 "IN_USE", new String[]{"IN_USE", "使用中"},
                 "IDLE", new String[]{"IDLE", "未使用"},
+                "FAULT", new String[]{"FAULT", "故障"},
                 "MAINTENANCE", new String[]{"MAINTENANCE", "维修中", "维护中"},
                 "OFFLINE", new String[]{"OFFLINE", "离线"}
             );
@@ -255,8 +257,9 @@ public class DeviceServiceImpl implements DeviceService {
         stats.put("imageCapture", total);
         stats.put("inUse", inUse);
         stats.put("imageCaptureInUse", inUse);
-        stats.put("idle", deviceMapper.selectCount(captureDevices().in("status", "IDLE", "未使用")));
+        stats.put("idle", deviceMapper.selectCount(captureDevices().in("status", "IDLE", "未使用", "NORMAL", "正常")));
         stats.put("maintenance", deviceMapper.selectCount(captureDevices().in("status", "MAINTENANCE", "维修中", "维护中")));
+        stats.put("fault", deviceMapper.selectCount(captureDevices().in("status", "FAULT", "故障")));
         stats.put("offline", deviceMapper.selectCount(captureDevices().in("status", "OFFLINE", "离线")));
         stats.put("assigned", assigned);
         stats.put("collectionAssigned", collectionAssigned);
@@ -300,7 +303,8 @@ public class DeviceServiceImpl implements DeviceService {
         device.setOnlineStatus("ONLINE");
         device.setLastHeartbeatAt(LocalDateTime.now());
         applyRuntimeSnapshot(device, request);
-        if (!"IN_USE".equals(device.getStatus()) && !"MAINTENANCE".equals(device.getStatus())) {
+        if (!"IN_USE".equals(device.getStatus()) && !"MAINTENANCE".equals(device.getStatus())
+                && !"FAULT".equals(device.getStatus()) && !"NORMAL".equals(device.getStatus())) {
             device.setStatus("IDLE");
         }
         device.setUpdatedTime(LocalDateTime.now());

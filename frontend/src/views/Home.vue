@@ -463,7 +463,7 @@ let trendRequestGeneration = 0
 let renderedTrendRange = null
 
 const deviceStatus = reactive({
-  inUse: null, offline: null, maintenance: null, unused: null
+  inUse: null, offline: null, maintenance: null, fault: null, unused: null
 })
 
 // Reading alternatives use the same validated values as the charts, without another request.
@@ -473,7 +473,7 @@ const regionColumns=[{key:'label',label:'登记城市'},{key:'images',label:'图
 const targetColumns=[{key:'label',label:'检测类别'},{key:'maintenance',label:'对应维修类别'},{key:'count',label:'目标数（个）',numeric:true}]
 const deviceColumns=[{key:'label',label:'设备业务状态'},{key:'count',label:'设备数（台）',numeric:true}]
 const employeeColumns=[{key:'label',label:'人员状态'},{key:'count',label:'人数（人）',numeric:true}]
-const deviceStatusRows=computed(()=>Object.entries({inUse:'使用中',offline:'离线',maintenance:'维护中',unused:'未使用'}).map(([key,label])=>({label,count:deviceStatus[key]})))
+const deviceStatusRows=computed(()=>Object.entries({inUse:'使用中',offline:'离线',maintenance:'维护中',fault:'故障',unused:'正常 / 未使用'}).map(([key,label])=>({label,count:deviceStatus[key]})))
 
 const employeeStatus = reactive({
   active: null, vacation: null, resigned: null,
@@ -680,6 +680,7 @@ async function fetchDeviceData() {
     deviceStatus.inUse = knownCount(stats.inUse)
     deviceStatus.offline = knownCount(stats.offline)
     deviceStatus.maintenance = knownCount(stats.maintenance)
+    deviceStatus.fault = knownCount(stats.fault) ?? 0
     deviceStatus.unused = knownCount(stats.idle)
     totalDevices.value = knownCount(stats.total)
     allocation.assigned = knownCount(stats.assigned)
@@ -960,15 +961,16 @@ function updateDeviceStatusChart() {
   }
   const deviceItems = [
     { name: '使用中', value: deviceStatus.inUse },
-    { name: '未使用', value: deviceStatus.unused },
+    { name: '正常 / 未使用', value: deviceStatus.unused },
     { name: '维护中', value: deviceStatus.maintenance },
+    { name: '故障', value: deviceStatus.fault },
     { name: '离线', value: deviceStatus.offline }
   ]
   const deviceValueMap = Object.fromEntries(deviceItems.map(i => [i.name, i.value]))
   const deviceTotal = deviceItems.reduce((s, i) => s + (i.value || 0), 0)
   charts.deviceStatus.setOption({
     ...chartMotionOptions(),
-    color: [CHART_COLORS.blue, CHART_COLORS.pale, CHART_COLORS.amber, CHART_COLORS.slate],
+    color: [CHART_COLORS.blue, CHART_COLORS.pale, CHART_COLORS.amber, '#dc2626', CHART_COLORS.slate],
     title: {
       text: `${deviceTotal}`, subtext: '登记设备(台)', left: 'center', top: '30%',
       textStyle: { fontSize: 20, fontWeight: 700, color: '#0f172a' },

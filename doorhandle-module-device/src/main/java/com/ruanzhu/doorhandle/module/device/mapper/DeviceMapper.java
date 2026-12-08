@@ -40,18 +40,24 @@ public interface DeviceMapper extends BaseMapper<Device> {
     /**
      * 更新设备的员工ID
      * @param deviceId 设备ID
-     * @param employeeId 员工ID（可为null，表示解除分配）
+     * @param employeeId 员工ID（可为null，表示归还并恢复为正常状态）
      * @return 受影响的行数
      */
-    @Update("UPDATE device_management SET employee_id = #{employeeId}, status = CASE WHEN #{employeeId} IS NULL THEN 'IDLE' ELSE 'IN_USE' END WHERE id = #{deviceId}")
+    @Update("UPDATE device_management SET employee_id = #{employeeId}, status = CASE WHEN #{employeeId} IS NULL THEN 'NORMAL' ELSE 'IN_USE' END WHERE id = #{deviceId}")
     int updateEmployeeId(@Param("deviceId") Long deviceId, @Param("employeeId") Long employeeId);
-    
+
+    /**
+     * 显式更新设备的当前领用人与业务状态（用于维修派单领用、维修归还转正常、取消恢复故障等）。
+     */
+    @Update("UPDATE device_management SET employee_id = #{employeeId}, status = #{status}, version = version + 1, updated_at = NOW() WHERE id = #{deviceId}")
+    int updateAssignmentAndStatus(@Param("deviceId") Long deviceId, @Param("employeeId") Long employeeId, @Param("status") String status);
+
     /**
      * 解除员工关联的所有设备
      * @param employeeId 员工ID
      * @return 受影响的行数
      */
-    @Update("UPDATE device_management SET employee_id = NULL, status = 'IDLE' WHERE employee_id = #{employeeId}")
+    @Update("UPDATE device_management SET employee_id = NULL, status = 'NORMAL' WHERE employee_id = #{employeeId}")
     int removeEmployeeFromDevices(Long employeeId);
     
     /**

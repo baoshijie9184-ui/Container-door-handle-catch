@@ -139,4 +139,88 @@ class CollectionUsageLinkServiceTest {
         verify(usages).updateById(open);
         verify(devices).updateEmployeeId(7L, null);
     }
+
+    @Test
+    void openUsageForMaintenanceDispatchRequiresFaultDeviceAndMarksMaintenance() {
+        var normalDevice = new Device();
+        normalDevice.setId(8L);
+        normalDevice.setDeviceCode("CAM-008");
+        normalDevice.setDeviceType(Device.IMAGE_CAPTURE);
+        normalDevice.setStatus("NORMAL");
+
+        var maintainer = new Employee();
+        maintainer.setId(31L);
+        maintainer.setEmployeeNumber("MNT-001");
+        maintainer.setName("王维修");
+        maintainer.setEmployeeType("MAINTENANCE");
+
+        when(devices.selectForUsageUpdate(8L)).thenReturn(normalDevice);
+        var denied = assertThrows(BusinessException.class,
+                () -> service.openUsageForMaintenanceDispatch("MNT-20261208-000001", normalDevice, maintainer, ""));
+        assertEquals(400, denied.getCode());
+
+        normalDevice.setStatus("FAULT");
+        when(usages.selectNewestForDeviceUpdate(8L)).thenReturn(null);
+        doAnswer(inv -> {
+            DeviceUsageRecord inserted = inv.getArgument(0);
+            inserted.setId(205L);
+            return 1;
+        }).when(usages).insert(any(DeviceUsageRecord.class));
+        when(devices.updateAssignmentAndStatus(8L, 31L, "MAINTENANCE")).thenReturn(1);
+
+        Long usageId = service.openUsageForMaintenanceDispatch("MNT-20261208-000001", normalDevice, maintainer, "更换镜头");
+        assertEquals(205L, usageId);
+        verify(devices).updateAssignmentAndStatus(8L, 31L, "MAINTENANCE");
+    }
+
+    @Test
+    void returnUsageForMaintenanceDispatchSetsNormalOnCompleteAndFaultOnCancel() {
+        var open = new DeviceUsageRecord();
+        open.setId(205L);
+        open.setDeviceId(8L);
+        open.setEmployeeId(31L);
+        open.setStatus("IN_USE");
+
+        var device = new Device();
+        device.setId(8L);
+        device.setEmployeeId(31L);
+        device.setStatus("MAINTENANCE");
+
+        when(usages.selectForReferenceUpdate(205L)).thenReturn(open);
+        when(devices.selectForUsageUpdate(8L)).thenReturn(device);
+        when(devices.updateAssignmentAndStatus(8L, null, "NORMAL")).thenReturn(1);
+
+        service.returnUsageForMaintenanceDispatch(205L, 8L, "已修复归还", true);
+        assertEquals("RETURNED", open.getStatus());
+        verify(devices).updateAssignmentAndStatus(8L, null, "NORMAL");
+
+        var cancelOpen = new DeviceUsageRecord();
+        cancelOpen.setId(206L);
+        cancelOpen.setDeviceId(8L);
+        cancelOpen.setEmployeeId(31L);
+        cancelOpen.setStatus("IN_USE");
+        when(usages.selectForReferenceUpdate(206L)).thenReturn(cancelOpen);
+        when(devices.updateAssignmentAndStatus(8L, null, "FAULT")).thenReturn(1);
+
+        service.returnUsageForMaintenanceDispatch(206L, 8L, "取消维修", false);
+        assertEquals("RETURNED", cancelOpen.getStatus());
+        verify(devices).updateAssignmentAndStatus(8L, null, "FAULT");
+    }
+
+    @Test
+    void completeCollectionForUsageAlsoCompletesLinkedMaintenanceDispatchAndUpdatesDate() {
+        when(jdbc.queryForList(contains("'COLLECTION'"), eq(FieldDispatchService.NAMESPACE), eq(205L))).thenReturn(List.of());
+        when(jdbc.queryForList(contains("'MAINTENANCE'"), eq(FieldDispatchService.NAMESPACE), eq(205L))).thenReturn(List.of(Map.of(
+                "scope_key", "MNT-20261208-000001",
+                "owner_id", 31L,
+                "revision", 1L,
+                "state_code", "ASSIGNED",
+                "payload_json", "{\"dispatchId\":\"MNT-20261208-000001\",\"taskType\":\"MAINTENANCE\",\"deviceId\":8,\"status\":\"ASSIGNED\",\"usageRecordId\":205}"
+        )));
+
+        assertNull(service.completeCollectionForUsage(205L, "维修完成归还"));
+        verify(jdbc).update(contains("SET state_code = 'COMPLETED'"),
+                eq(2L), contains("\"status\":\"COMPLETED\""), eq(FieldDispatchService.NAMESPACE), eq(31L), eq("MNT-20261208-000001"));
+        verify(jdbc).update(contains("SET last_maintenance_date = ?"), any(), eq(8L));
+    }
 }
