@@ -47,3 +47,14 @@ test('employee review actions use the ownership result and handle historical row
   assert.equal(ownsQualityWork({qualityAssignee:'DET-001'},'DET-001'),true)
   assert.equal(ownsQualityWork({qualityAssignee:'DET-004'},'DET-001'),false)
 })
+
+test('初次检测中和复检中不显示图片处理进度', async () => {
+  const { showImageProgress } = await importFrontendModule('src','utils','taskBoardStages.js')
+  assert.equal(showImageProgress({ totalImages: 15, modelStatus: 'DETECTING', listPhase: 'DETECTING', phase: 'DETECTING' }), false)
+  assert.equal(showImageProgress({ totalImages: 11, taskType: 'OSS_FOLDER', modelStatus: 'READY', listPhase: 'DETECTING', phase: 'DETECTING' }), false)
+  assert.equal(showImageProgress({ totalImages: 12, modelStatus: 'COMPLETED', listPhase: 'VERIFYING', phase: 'VERIFYING', flow: 'REVIEWING' }), false)
+  assert.equal(showImageProgress({ totalImages: 11, taskType: 'BATCH', modelStatus: 'UPLOADED', listPhase: 'READY', phase: 'READY' }), true)
+  assert.equal(showImageProgress({ totalImages: 18, modelStatus: 'COMPLETED', listPhase: 'WAITING_CHECK', phase: 'MODEL_DONE', flow: 'PENDING_REVIEW' }), true)
+  assert.equal(showImageProgress({ totalImages: 20, modelStatus: 'COMPLETED', listPhase: 'CHECKED', phase: 'DONE', flow: 'CLOSED' }), true)
+  assert.equal(showImageProgress({ totalImages: null, modelStatus: 'COMPLETED', listPhase: 'CHECKED' }), false)
+})

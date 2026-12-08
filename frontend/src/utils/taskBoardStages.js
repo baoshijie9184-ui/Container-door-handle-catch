@@ -30,3 +30,15 @@ export function canReview(row) {
 export function ownsQualityWork(row, username) {
   return row.qualityMine == null ? Boolean(username && row.qualityAssignee === username) : Boolean(Number(row.qualityMine))
 }
+
+export function showImageProgress(row) {
+  if (!row || row.totalImages == null) return false
+  const inInitialDetection = row.phase === 'DETECTING'
+    || row.listPhase === 'DETECTING'
+    || ['QUEUED', 'DETECTING', 'RUNNING'].includes(row.modelStatus)
+    || (row.taskType === 'OSS_FOLDER' && row.modelStatus === 'READY')
+  const inVerification = row.phase === 'VERIFYING'
+    || row.listPhase === 'VERIFYING'
+    || row.flow === 'REVIEWING'
+  return !inInitialDetection && !inVerification
+}
