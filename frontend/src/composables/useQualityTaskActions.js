@@ -221,10 +221,12 @@ export function useQualityTaskActions({
       }))
       if (response.data?.code === 200) {
         qualityActionAcknowledged.assignment=true
-        await applyTaskProgressUpdate(assignmentTask.value.taskId, response.data.data, '复检任务已分派')
+        const reassigned = Boolean(assignmentTask.value?.assignee)
+        const successText = reassigned ? '复检任务已改派' : '复检任务已分派'
+        await applyTaskProgressUpdate(assignmentTask.value.taskId, response.data.data, successText)
         await refreshQualityQueue()
         assignmentDialogVisible.value = false
-        ElMessage.success('复检任务已分派')
+        ElMessage.success(successText)
       } else {
         actionFailure('assignment',response.data?.message || '复检分派未返回成功回执')
       }

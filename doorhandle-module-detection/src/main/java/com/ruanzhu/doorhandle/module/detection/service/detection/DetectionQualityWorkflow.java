@@ -54,13 +54,9 @@ public final class DetectionQualityWorkflow {
         if (!reason.isEmpty()) throw new BusinessException(409, reason);
     }
 
-    private static boolean hasAssignee(DetectionTask task) {
-        return task.getAssignee() != null && !task.getAssignee().isBlank();
-    }
-
     private static String assignmentReason(DetectionTask task) {
         if (!ready(task)) return "只有已完成检测的任务才能分派复检";
-        if (hasAssignee(task)) return "复检任务已分派，不支持改派复检";
+        if ("REVIEWED".equals(task.getReviewStatus())) return "复检已完成，不支持改派复检";
         if (!ASSIGNABLE_FLOWS.contains(value(task.getFlowStatus()))) return "当前业务阶段不允许分派复检";
         return "";
     }

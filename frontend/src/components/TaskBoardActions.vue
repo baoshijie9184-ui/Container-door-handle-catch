@@ -39,7 +39,9 @@
       <template v-if="canReview(row)">
         <el-button v-if="supervisor && !row.qualityAssignee" size="small" type="primary" plain :disabled="busy"
           @click="router.push(actionLink(row.taskId, 'assign'))">分派复检任务</el-button>
-        <el-button v-else-if="row.qualityAssignee && canOperateQuality && Number(row.independentVerifier)" size="small" type="primary" plain :disabled="busy"
+        <el-button v-else-if="supervisor && row.qualityAssignee" size="small" :disabled="busy"
+          @click="router.push(actionLink(row.taskId, 'assign'))">改派复检</el-button>
+        <el-button v-else-if="!supervisor && row.qualityAssignee && ownsQualityWork(row, username) && Number(row.independentVerifier)" size="small" type="primary" plain :disabled="busy"
           @click="router.push(actionLink(row.taskId, 'review'))">办理复检</el-button>
       </template>
       <template v-if="row.listPhase === 'FOLLOW_UP'">

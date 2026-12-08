@@ -217,7 +217,7 @@
       </template>
     </el-dialog>
 
-    <el-dialog v-model="assignmentDialogVisible" :top="boardRequest ? '4dvh' : undefined" :append-to-body="!!boardRequest" class="quality-operation-dialog" :class="{ 'board-calibration-dialog': boardRequest }" title="分派复检任务" width="min(640px, 96vw)" :close-on-click-modal="!assignmentSubmitting" :close-on-press-escape="!assignmentSubmitting" :show-close="!assignmentSubmitting">
+    <el-dialog v-model="assignmentDialogVisible" :top="boardRequest ? '4dvh' : undefined" :append-to-body="!!boardRequest" class="quality-operation-dialog" :class="{ 'board-calibration-dialog': boardRequest }" :title="assignmentTask?.assignee ? '改派复检' : '分派复检任务'" width="min(640px, 96vw)" :close-on-click-modal="!assignmentSubmitting" :close-on-press-escape="!assignmentSubmitting" :show-close="!assignmentSubmitting">
       <QualityTaskContext :compact="!!boardRequest" :task="assignmentTask" operation="assignment" />
       <el-form :model="assignmentForm" label-position="top" :disabled="assignmentSubmitting||qualityActionAcknowledged.assignment||assignmentTask?.mutationConflicted">
         <el-form-item label="复检员工">
@@ -249,7 +249,7 @@
       <template #footer>
         <el-button :disabled="assignmentSubmitting||assignmentTask?.mutationConflicted" @click="assignmentDialogVisible = false"><AppIcon name="Close" :size="16" />取消</el-button>
         <el-button v-if="qualityActionErrors.assignment" :disabled="assignmentSubmitting||assignmentTask?.mutationConflicted" @click="openTraceDialog(assignmentTask.taskId)"><AppIcon name="Search" :size="15" />核对任务状态</el-button>
-        <el-button type="primary" :loading="assignmentSubmitting" :disabled="qualityActionAcknowledged.assignment||assignmentTask?.mutationConflicted||!canAssignQualityTask(assignmentTask)" @click="submitQualityAssignment"><AppIcon name="User" :size="15" />确认分派</el-button>
+        <el-button type="primary" :loading="assignmentSubmitting" :disabled="qualityActionAcknowledged.assignment||assignmentTask?.mutationConflicted||!canAssignQualityTask(assignmentTask)" @click="submitQualityAssignment"><AppIcon name="User" :size="15" />{{ assignmentTask?.assignee ? '确认改派' : '确认分派' }}</el-button>
       </template>
     </el-dialog>
 

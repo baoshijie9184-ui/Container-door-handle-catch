@@ -270,17 +270,39 @@ class DetectionTaskQualityTest {
     }
 
     @Test
-    void assignQualityTaskRejectsReassigningAlreadyAssignedTask() {
+    void assignQualityTaskAllowsReassigningWhileReviewing() {
         DetectionTask task = new DetectionTask();
-        task.setTaskId("det_reassign_blocked");
+        task.setTaskId("det_reassign_reviewing");
         task.setStatus("COMPLETED");
         task.setFlowStatus("REVIEWING");
         task.setReviewStatus("PENDING");
+        task.setAssignee("qa-user-old");
+
+        DetectionTaskAssignmentRequest request = new DetectionTaskAssignmentRequest();
+        request.setQualityStation("QC-STATION-02");
+        request.setAssignee("qa-user");
+
+        when(fixture.detectionTaskMapper.selectOne(any())).thenReturn(task);
+        when(fixture.detectionTaskMapper.bindQualityAssignment("det_reassign_reviewing", 2L, "qa-user", 1L, "admin")).thenReturn(1);
+
+        DetectionTaskProgressResponse response = fixture.service.assignQualityTask("det_reassign_reviewing", request);
+        assertEquals("REVIEWING", response.getFlowStatus());
+        assertEquals("qa-user", response.getAssignee());
+        assertEquals("复检任务已改派", response.getMessage());
+    }
+
+    @Test
+    void assignQualityTaskRejectsReassigningReviewedTask() {
+        DetectionTask task = new DetectionTask();
+        task.setTaskId("det_reassign_blocked");
+        task.setStatus("COMPLETED");
+        task.setFlowStatus("CONFIRMED");
+        task.setReviewStatus("REVIEWED");
         task.setAssignee("qa-user");
 
         DetectionTaskAssignmentRequest request = new DetectionTaskAssignmentRequest();
         request.setQualityStation("QC-STATION-02");
-        request.setAssignee("qa-user-2");
+        request.setAssignee("qa-user");
 
         when(fixture.detectionTaskMapper.selectOne(any())).thenReturn(task);
 

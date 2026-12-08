@@ -1374,6 +1374,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         assignmentUsers.lockInspector(recipient);
 
         LocalDateTime now = LocalDateTime.now();
+        boolean reassigned = StringUtils.hasText(task.getAssignee());
         if(stageLedger!=null)stageLedger.verification(task);
         task.setQualityStation(StringUtils.hasText(request.getQualityStation()) ? InspectionTerms.reviewStation(request.getQualityStation().trim()) : null);
         task.setAssignee(request.getAssignee().trim());
@@ -1388,7 +1389,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         else if(detectionTaskMapper.bindQualityAssignment(taskId,recipient.userId(),recipient.username(),operator.userId(),operator.username())!=1)
             throw new BusinessException(409,"复检责任人登记失败，请刷新任务后重试");
         saveIdentity(task);
-        return buildProgressResponse(task, "复检任务已分派");
+        return buildProgressResponse(task, reassigned ? "复检任务已改派" : "复检任务已分派");
     }
 
     @Override

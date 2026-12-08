@@ -111,8 +111,8 @@ export const shouldDefaultRecheck = (task) => pickTaskValue(task, 'recheckRequir
 
 export const canAssignQualityTask = (task) => stateActionAllowed(task, 'ASSIGN', () => {
   const flowStatus = pickTaskValue(task, 'flowStatus')
-  const assignee = pickTaskValue(task, 'assignee')
-  return isQualityReadyTask(task) && !assignee && ['PENDING_REVIEW', 'REVIEWING', 'CONFIRMED', 'REWORK_REQUIRED', 'RECHECK_REQUIRED', 'HOLD'].includes(flowStatus)
+  const reviewStatus = pickTaskValue(task, 'reviewStatus')
+  return isQualityReadyTask(task) && reviewStatus !== 'REVIEWED' && ['PENDING_REVIEW', 'REVIEWING', 'CONFIRMED', 'REWORK_REQUIRED', 'RECHECK_REQUIRED', 'HOLD'].includes(flowStatus)
 })
 
 export const canReviewTask = (task) => stateActionAllowed(task, 'REVIEW', () => {

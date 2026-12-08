@@ -37,10 +37,7 @@ export function showImageProgress(row) {
     || row.listPhase === 'DETECTING'
     || ['QUEUED', 'DETECTING', 'RUNNING'].includes(row.modelStatus)
     || (row.taskType === 'OSS_FOLDER' && row.modelStatus === 'READY')
-  const inVerification = row.phase === 'VERIFYING'
-    || row.listPhase === 'VERIFYING'
-    || row.flow === 'REVIEWING'
-  return !inInitialDetection && !inVerification
+  return !inInitialDetection
 }
 
 export function missedImageCount(row) {
