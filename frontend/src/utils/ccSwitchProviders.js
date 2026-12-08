@@ -96,6 +96,16 @@ const CUSTOM_PALETTES = [
   { color: '#059669', bg: '#ecfdf5', border: '#a7f3d0' }
 ]
 
+const KNOWN_EXTRA_PROVIDERS = {
+  kimi: { label: 'Kimi', shortLabel: 'Kimi', code: 'K', color: '#2563eb', bg: '#eff6ff', border: '#bfdbfe' },
+  mimo: { label: '小米 MiMo', shortLabel: '小米 MiMo', code: 'Mi', color: '#ea580c', bg: '#fff7ed', border: '#fed7aa' },
+  minimax: { label: 'MiniMax（稀宇科技）', shortLabel: 'MiniMax', code: 'MM', color: '#db2777', bg: '#fdf2f8', border: '#fbcfe8' },
+  zhipu: { label: '智谱 GLM（BigModel）', shortLabel: '智谱 GLM', code: '智谱', color: '#7c3aed', bg: '#f5f3ff', border: '#ddd6fe' },
+  volcengine: { label: '火山方舟（豆包）', shortLabel: '火山豆包', code: '豆包', color: '#0284c7', bg: '#f0f9ff', border: '#bae6fd' },
+  siliconflow: { label: '硅基流动（SiliconFlow）', shortLabel: '硅基流动', code: '硅基', color: '#0891b2', bg: '#ecfeff', border: '#a5f3fc' },
+  openrouter: { label: 'OpenRouter（聚合网关）', shortLabel: 'OpenRouter', code: 'OR', color: '#ea580c', bg: '#fff7ed', border: '#fed7aa' }
+}
+
 function customProviderPalette(key) {
   let hash = 0
   for (let i = 0; i < key.length; i += 1) hash = (hash * 31 + key.charCodeAt(i)) >>> 0
@@ -119,13 +129,15 @@ export function providerMeta(keyOrModelId, customProfiles = []) {
     }
   }
   if (profile || (key && key !== 'other')) {
-    const label = profile?.name || key
-    const palette = customProviderPalette(key)
+    const basePresetKey = profile?.presetId || key.replace(/-\d+$/, '')
+    const known = KNOWN_EXTRA_PROVIDERS[key] || KNOWN_EXTRA_PROVIDERS[basePresetKey] || CC_PROVIDERS[basePresetKey] || null
+    const label = profile?.name || known?.label || key
+    const palette = known ? { color: known.color, bg: known.bg, border: known.border } : customProviderPalette(key)
     return {
       key,
       label,
-      shortLabel: label.slice(0, 12),
-      code: label.slice(0, 2).toUpperCase(),
+      shortLabel: profile?.name ? profile.name.slice(0, 12) : (known?.shortLabel || label.slice(0, 12)),
+      code: known?.code || label.slice(0, 2).toUpperCase(),
       unit: 'TOKEN',
       protocolHint: profile?.upstreamFormat || 'OpenAI 兼容协议',
       notes: profile?.notes || '',

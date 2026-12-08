@@ -106,8 +106,13 @@ test('CC Switch custom provider presets, per-model thinking config, validation a
   const { readModelConfiguration } = await import(responseUrl)
   const { modelConfigChanges } = await import(presUrl)
 
-  assert.ok(CC_PROVIDER_PRESETS.some(p => p.presetId === 'kimi'))
-  assert.ok(CC_PROVIDER_PRESETS.some(p => p.presetId === 'gemini'))
+  for (const id of ['deepseek', 'dashscope', 'kimi', 'mimo', 'minimax', 'zhipu', 'volcengine', 'siliconflow', 'gemini', 'openai']) {
+    assert.ok(CC_PROVIDER_PRESETS.some(p => p.presetId === id), `missing preset ${id}`)
+  }
+  const { providerMeta } = await import(helperUrl)
+  assert.equal(providerMeta('mimo:mimo-v2.6-flash').shortLabel, '小米 MiMo')
+  assert.equal(providerMeta('minimax:MiniMax-M4').shortLabel, 'MiniMax')
+  assert.equal(providerMeta('volcengine:doubao-seed-1-6-251015').shortLabel, '火山豆包')
   assert.equal(providerKeyFromModelId('kimi:kimi-k2'), 'kimi')
   assert.equal(normalizeThinkingPolicy({ mode: 'AUTO' }), null)
   assert.deepEqual(normalizeThinkingPolicy({ mode: 'low', includeThoughts: true }), { mode: 'LOW', includeThoughts: true })

@@ -49,24 +49,47 @@
         </div>
 
         <!-- Expandable Preset Grid -->
-        <div v-if="showPresetPicker && !isBuiltInEdit" class="cc-preset-grid" role="list" aria-label="选择供应商预设">
-          <button
-            v-for="preset in selectablePresets"
-            :key="preset.presetId"
-            type="button"
-            class="cc-preset-option"
-            :class="{ active: form.presetId === preset.presetId }"
-            @click="applyPreset(preset)"
-          >
-            <span
-              class="cc-provider-badge"
-              :style="{ color: preset.color, background: preset.bg, borderColor: preset.border }"
-            >{{ preset.code }}</span>
-            <span class="cc-preset-option-copy">
-              <strong>{{ preset.shortLabel }}</strong>
-              <small>{{ preset.domain }}</small>
-            </span>
-          </button>
+        <div v-if="showPresetPicker && !isBuiltInEdit" class="cc-preset-picker-wrap">
+          <div class="cc-preset-group-title">国内常用模板</div>
+          <div class="cc-preset-grid" role="list" aria-label="选择国内供应商模板">
+            <button
+              v-for="preset in domesticPresets"
+              :key="preset.presetId"
+              type="button"
+              class="cc-preset-option"
+              :class="{ active: form.presetId === preset.presetId }"
+              @click="applyPreset(preset)"
+            >
+              <span
+                class="cc-provider-badge"
+                :style="{ color: preset.color, background: preset.bg, borderColor: preset.border }"
+              >{{ preset.code }}</span>
+              <span class="cc-preset-option-copy">
+                <strong>{{ preset.shortLabel }}</strong>
+                <small>{{ preset.domain }}</small>
+              </span>
+            </button>
+          </div>
+          <div class="cc-preset-group-title">国际与自定义</div>
+          <div class="cc-preset-grid" role="list" aria-label="选择国际或自定义供应商模板">
+            <button
+              v-for="preset in otherPresets"
+              :key="preset.presetId"
+              type="button"
+              class="cc-preset-option"
+              :class="{ active: form.presetId === preset.presetId }"
+              @click="applyPreset(preset)"
+            >
+              <span
+                class="cc-provider-badge"
+                :style="{ color: preset.color, background: preset.bg, borderColor: preset.border }"
+              >{{ preset.code }}</span>
+              <span class="cc-preset-option-copy">
+                <strong>{{ preset.shortLabel }}</strong>
+                <small>{{ preset.domain }}</small>
+              </span>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -461,10 +484,9 @@ const hasExistingCredential = computed(() => isEdit.value && props.hasCredential
 const activePreset = computed(() => findPreset(form.presetId || form.key))
 const customHint = computed(() => customThinkingPlaceholder(form.upstreamFormat))
 
-const selectablePresets = computed(() => {
-  if (isEdit.value) return CC_PROVIDER_PRESETS
-  return CC_PROVIDER_PRESETS.filter(p => !BUILTIN_KEYS.includes(p.key))
-})
+const selectablePresets = computed(() => CC_PROVIDER_PRESETS)
+const domesticPresets = computed(() => selectablePresets.value.filter(p => p.group === 'domestic'))
+const otherPresets = computed(() => selectablePresets.value.filter(p => p.group !== 'domestic'))
 
 const filteredRemoteModels = computed(() => {
   const q = remoteSearch.value.trim().toLowerCase()
@@ -652,10 +674,13 @@ function hydrate() {
   advancedOpen.value = true
 
   if (!isEdit.value) {
-    const defaultPreset = selectablePresets.value[0] || CC_PROVIDER_PRESETS[0]
+    const defaultPreset = selectablePresets.value.find(p => p.presetId === 'kimi')
+      || selectablePresets.value[0]
+      || CC_PROVIDER_PRESETS[0]
     form.apiKey = ''
     form.notes = ''
     applyPreset(defaultPreset)
+    showPresetPicker.value = true
     return
   }
 
@@ -885,12 +910,22 @@ function submit() {
   font-weight: 600;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
 }
+.cc-preset-picker-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--cc-border, #e5e7eb);
+}
+.cc-preset-group-title {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--cc-ink-muted, #71717a);
+}
 .cc-preset-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
   gap: 8px;
-  padding-top: 8px;
-  border-top: 1px solid var(--cc-border, #e5e7eb);
 }
 .cc-preset-option {
   display: flex;
