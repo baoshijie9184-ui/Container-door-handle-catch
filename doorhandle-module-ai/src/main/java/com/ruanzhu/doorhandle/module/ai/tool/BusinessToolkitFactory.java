@@ -232,9 +232,9 @@ public class BusinessToolkitFactory {
                 if (!allowed.containsAll(input.keySet())) throw new IllegalArgumentException("工具参数不在白名单中");
                 int page = number(input, "page", 1), size = number(input, "size", 20);
                 Object data = switch (name) {
-                    case "get_my_detection_tasks", "search_detection_tasks" -> detection.tasks(actor, page, size, false);
-                    case "get_my_quality_records", "get_quality_records" -> detection.tasks(actor, page, size, true);
-                    case "get_task_detail" -> detection.task(actor, string(input, "taskId"));
+                    case "get_my_detection_tasks", "search_detection_tasks" -> localizedTaskPage(detection.tasks(actor, page, size, false));
+                    case "get_my_quality_records", "get_quality_records" -> localizedTaskPage(detection.tasks(actor, page, size, true));
+                    case "get_task_detail" -> localizedTaskView(detection.task(actor, string(input, "taskId")));
                     case "get_my_work_metrics", "get_department_work_metrics" -> detection.metrics(actor, number(input, "days", 7));
                     case "get_employee_counts" -> resources.employeeCounts(actor);
                     case "find_employees_by_name" -> resources.employeesByName(actor, string(input, "name"), page);
@@ -285,6 +285,88 @@ public class BusinessToolkitFactory {
         int max = key.equals("page") ? 10000 : key.equals("days") ? 366 : 100;
         if (result < 1 || result > max) throw new IllegalArgumentException("参数超出范围");
         return result;
+    }
+    private static DetectionAgentReadApi.TaskPage localizedTaskPage(DetectionAgentReadApi.TaskPage page) {
+        if (page == null) return null;
+        List<DetectionAgentReadApi.TaskView> items = page.items() == null ? List.of()
+                : page.items().stream().map(BusinessToolkitFactory::localizedTaskView).toList();
+        return new DetectionAgentReadApi.TaskPage(items, page.total(), page.page(), page.size());
+    }
+    private static DetectionAgentReadApi.TaskView localizedTaskView(DetectionAgentReadApi.TaskView v) {
+        if (v == null) return null;
+        return new DetectionAgentReadApi.TaskView(
+                v.taskId(),
+                localizeDetectionStatus(v.status()),
+                localizeFlowStatus(v.flowStatus()),
+                v.deviceName(),
+                v.totalImages(),
+                v.processedImages(),
+                v.defectCount(),
+                localizeReviewStatus(v.reviewStatus()),
+                localizeReviewConclusion(v.reviewConclusion()),
+                v.createdAt(),
+                v.taskNumber(),
+                v.uploadNumber(),
+                v.detectionNumber(),
+                v.verificationNumber(),
+                v.historicalSelfReview(),
+                v.collectionNumber(),
+                v.detectorAssignee(),
+                v.reviewAssignee()
+        );
+    }
+    private static String localizeDetectionStatus(String status) {
+        if (status == null || status.isBlank()) return status;
+        return switch (status.trim().toUpperCase(Locale.ROOT)) {
+            case "UPLOADING" -> "上传中";
+            case "UPLOADED" -> "已上传";
+            case "READY" -> "待启动";
+            case "PENDING", "QUEUED" -> "排队中";
+            case "PROCESSING", "RUNNING", "DETECTING" -> "检测中";
+            case "COMPLETED" -> "检测完成";
+            case "PARTIAL_FAILED" -> "部分失败";
+            case "FAILED" -> "检测失败";
+            case "CANCELLED" -> "已取消";
+            default -> status;
+        };
+    }
+    private static String localizeFlowStatus(String flowStatus) {
+        if (flowStatus == null || flowStatus.isBlank()) return flowStatus;
+        return switch (flowStatus.trim().toUpperCase(Locale.ROOT)) {
+            case "UPLOADING" -> "上传中";
+            case "UPLOADED" -> "已上传";
+            case "PENDING_DETECTION" -> "待检测";
+            case "DETECTING" -> "检测中";
+            case "PENDING_REVIEW" -> "待复检";
+            case "REVIEWING" -> "复检中";
+            case "CONFIRMED" -> "已确认";
+            case "REWORK_REQUIRED" -> "待返工";
+            case "RECHECK_REQUIRED" -> "待重新检测";
+            case "RELEASED" -> "已放行";
+            case "ARCHIVED" -> "已归档";
+            case "CANCELLED" -> "已取消";
+            default -> flowStatus;
+        };
+    }
+    private static String localizeReviewStatus(String reviewStatus) {
+        if (reviewStatus == null || reviewStatus.isBlank()) return reviewStatus;
+        return switch (reviewStatus.trim().toUpperCase(Locale.ROOT)) {
+            case "PENDING" -> "待复检";
+            case "REVIEWING" -> "复检中";
+            case "REVIEWED" -> "已复检";
+            case "SKIPPED" -> "已跳过";
+            default -> reviewStatus;
+        };
+    }
+    private static String localizeReviewConclusion(String conclusion) {
+        if (conclusion == null || conclusion.isBlank()) return conclusion;
+        return switch (conclusion.trim().toUpperCase(Locale.ROOT)) {
+            case "NORMAL_RELEASE", "PASS" -> "正常放行";
+            case "DEFECT_CONFIRMED", "DEFECT" -> "确认存在缺陷";
+            case "FALSE_POSITIVE" -> "确认误报";
+            case "RECHECK_REQUIRED" -> "需重新检测";
+            default -> conclusion;
+        };
     }
     private static String string(Map<String, Object> input, String key) {
         if (!(input.get(key) instanceof String s) || s.isBlank()) throw new IllegalArgumentException("缺少必填参数：" + key);

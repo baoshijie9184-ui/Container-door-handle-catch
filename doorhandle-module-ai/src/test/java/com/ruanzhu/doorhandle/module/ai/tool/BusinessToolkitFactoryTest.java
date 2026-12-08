@@ -140,4 +140,33 @@ class BusinessToolkitFactoryTest {
         when(models.operations(supervisor,7)).thenThrow(new IllegalStateException("PRIVATE_MODEL_PATH"));
         assertThat(tool.callAsync(ToolCallParam.builder().input(Map.of("modelId","7")).build()).block().getOutput().toString()).doesNotContain("PRIVATE_MODEL_PATH");
     }
+    @Test void taskReadToolsLocalizeStatusesToChinese() {
+        var definition = RoleAgentCatalog.specialists(supervisor).stream()
+                .filter(d -> d.id().equals("detection-quality")).findFirst().orElseThrow();
+        var toolkit = factory.create(supervisor, definition);
+        var sample = new DetectionAgentReadApi.TaskView(
+                "det_folder_25aaef8089e041e3ad9e6294e7781f3d",
+                "COMPLETED", "REVIEWING", "CAM-003", 11, 11, 2,
+                "REVIEWED", "DEFECT_CONFIRMED", null,
+                "JC-346", "SC-346", "JC-346", "FJ-346",
+                false, "CJ-346", "DET-001（张三）", "SUP-001");
+        when(detection.task(supervisor, "JC-346")).thenReturn(sample);
+        var detailOut = toolkit.getTool("get_task_detail")
+                .callAsync(ToolCallParam.builder().input(Map.of("taskId", "JC-346")).build())
+                .block().getOutput().toString();
+        assertThat(detailOut).contains("检测完成", "复检中", "已复检", "确认存在缺陷", "CJ-346", "DET-001（张三）")
+                .doesNotContain("COMPLETED", "REVIEWING", "REVIEWED", "DEFECT_CONFIRMED");
+
+        var ready = new DetectionAgentReadApi.TaskView(
+                "det_ready_1", "READY", "PENDING_DETECTION", "CAM-003", 11, 0, 0,
+                "PENDING", null, null, "JC-346", "SC-346", "JC-346", null,
+                false, "CJ-346", "DET-001（张三）", null);
+        when(detection.tasks(supervisor, 1, 20, false))
+                .thenReturn(new DetectionAgentReadApi.TaskPage(List.of(ready), 1, 1, 20));
+        var listOut = toolkit.getTool("search_detection_tasks")
+                .callAsync(ToolCallParam.builder().input(Map.of("page", 1, "size", 20)).build())
+                .block().getOutput().toString();
+        assertThat(listOut).contains("待启动", "待检测", "待复检")
+                .doesNotContain("READY", "PENDING_DETECTION", "PENDING");
+    }
 }
