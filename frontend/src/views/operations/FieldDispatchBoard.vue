@@ -23,7 +23,7 @@
       </div>
     </header>
 
-    <section class="kpi-grid" :class="{ 'collection-kpis': isCollection }" aria-label="派发任务统计">
+    <section v-if="!isCollection" class="kpi-grid" aria-label="派发任务统计">
       <button
         type="button"
         class="kpi-card"
@@ -33,16 +33,9 @@
         <div class="kpi-icon primary"><AppIcon name="Tickets" :size="20" /></div>
         <div class="kpi-body">
           <div class="kpi-value">{{ summary.total }}</div>
-          <div class="kpi-label">{{ isCollection ? '采集派单总数' : '任务总数' }}</div>
+          <div class="kpi-label">任务总数</div>
         </div>
       </button>
-      <div v-if="isCollection" class="kpi-card">
-        <div class="kpi-icon success"><AppIcon name="FolderOpened" :size="20" /></div>
-        <div class="kpi-body">
-          <div class="kpi-value">{{ summary.uploaded }}</div>
-          <div class="kpi-label">已上传记录（SC）</div>
-        </div>
-      </div>
       <button
         type="button"
         class="kpi-card"
@@ -1507,8 +1500,5 @@ onBeforeUnmount(() => {
   .filter-search {
     flex-basis: 100%;
   }
-}
-@media (min-width: 1100px) {
-  .kpi-grid.collection-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 </style>
