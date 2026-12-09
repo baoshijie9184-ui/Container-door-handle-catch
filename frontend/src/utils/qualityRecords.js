@@ -1,4 +1,4 @@
-import { knownCount } from './countPresentation'
+import { knownCount } from './countPresentation.js'
 
 // Counts describe a recorded human review, not a pending review's initial field values.
 export function qualityReviewCountText(status,value) {

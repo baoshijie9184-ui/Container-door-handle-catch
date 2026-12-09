@@ -1,4 +1,4 @@
-import { businessDate, beijingDateTime } from './beijingTime'
+import { businessDate, beijingDateTime } from './beijingTime.js'
 const types = {
   CREATED:{category:'任务登记',icon:'Tickets'}, DISPATCHED:{category:'检测记录',icon:'Picture'},
   FINISHED:{category:'检测记录',icon:'Document'}, ASSIGNED:{category:'人工处理',icon:'User'},
