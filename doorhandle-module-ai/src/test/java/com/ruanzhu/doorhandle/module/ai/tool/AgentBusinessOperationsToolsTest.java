@@ -190,7 +190,7 @@ class AgentBusinessOperationsToolsTest {
                 .thenReturn(new ResourceOperationsApi.EmployeeProfileResult(99L, "COL-009", "赵六", "COLLECTION", "采集部", "ACTIVE", null, null));
         when(detectionOps.getDashboardOverview(employee, "week"))
                 .thenReturn(Map.of("stats", Map.of("totalTasks", 12)));
-        when(detectionOps.submitQualityReview(employee, "FJ-005", "PASS", "NONE", 0, 0, "核验无误"))
+        when(detectionOps.submitQualityReview(employee, "FJ-005", "PASS", null, 0, 0, "核验无误"))
                 .thenReturn(new DetectionOperationsApi.TaskActionResult("t-5", "FJ-005", "SUBMIT_QUALITY_REVIEW", "REVIEWED", "CONFIRMED", "复检结论已提交"));
         String sampleReportId = "qr-11111111-1111-1111-1111-111111111111";
         var revisedDetail = new QualityReportAgentApi.Detail(
@@ -276,7 +276,7 @@ class AgentBusinessOperationsToolsTest {
 
         var empQrTk = toolkits.create(employee, empQrDef, "run-qr1");
         assertThat(extractText(empQrTk.getTool("submit_quality_review")
-                .callAsync(ToolCallParam.builder().input(Map.of("taskRef", "FJ-005", "conclusion", "PASS", "severityLevel", "NONE", "confirmedDefectCount", 0, "falsePositiveCount", 0, "remark", "核验无误")).build())
+                .callAsync(ToolCallParam.builder().input(Map.of("taskRef", "FJ-005", "conclusion", "PASS", "confirmedDefectCount", 0, "falsePositiveCount", 0, "remark", "核验无误")).build())
                 .block(Duration.ofSeconds(5)))).contains("FJ-005").contains("\"businessExecuted\":true");
 
         var empPaTk = toolkits.create(employee, empPaDef, "run-pa1");

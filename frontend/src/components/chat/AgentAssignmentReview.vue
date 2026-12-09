@@ -1,7 +1,7 @@
 <template>
   <section class="assignment-review" aria-label="复检派单参数对照">
     <h4><AppIcon name="User" :size="16" />复检派单参数</h4>
-    <dl class="assignment-review-facts"><dt>检测任务</dt><dd><TaskNumber :resolve="false" :task-id="action.command.taskId" :number="action.command.taskNumber" /></dd></dl>
+    <dl class="assignment-review-facts"><dt>初次检测任务</dt><dd><TaskNumber :resolve="false" :task-id="action.command.taskId" :number="action.command.taskNumber" /></dd></dl>
     <div class="assignment-review-columns" aria-hidden="true"><span>提议前登记</span><span>拟分派设置</span></div>
     <div v-for="row in rows" :key="row.key" class="assignment-review-row">
       <h5>{{ row.label }}</h5>

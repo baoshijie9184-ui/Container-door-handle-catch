@@ -1,6 +1,6 @@
 export const productionDispatch = {
   collection: { path: '/operations/collection-dispatch', label: '采集派单', icon: 'Picture', desc: '向采集员分派图片采集任务', supervisorOnly: true },
-  detection: { path: '/inspection/uploads/dispatch', label: '检测派单', icon: 'FolderOpened', desc: '从可用上传记录分派检测任务', supervisorOnly: true },
+  detection: { path: '/inspection/uploads/dispatch', label: '检测派单', icon: 'FolderOpened', desc: '从可用上传记录分派初次检测任务', supervisorOnly: true },
   verification: { path: '/inspection/tasks/verification', label: '复检派单', icon: 'CircleCheck', desc: '将检测结果交给另一名检测员复检', supervisorOnly: true, query: { phase: 'WAITING_CHECK' } },
   maintenance: { path: '/operations/maintenance-dispatch', label: '维修派单', icon: 'Setting', desc: '向维修人员分派采集设备维修工单', supervisorOnly: true }
 }

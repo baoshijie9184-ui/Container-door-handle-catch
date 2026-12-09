@@ -32,7 +32,7 @@ test('任务详情只展示当前状态及之前已经发生的流程模块', as
     reviewStatus: 'PENDING',
     dispositionStatus: 'PENDING'
   })
-  assert.deepEqual(pendingReview.stageReferences.map(r => r.label), ['采集派单', '上传记录', '检测任务'])
+  assert.deepEqual(pendingReview.stageReferences.map(r => r.label), ['采集派单', '上传记录', '初次检测任务'])
   assert.equal(pendingReview.showAssignmentMeta, false)
   assert.equal(pendingReview.showDetection, true)
   assert.equal(pendingReview.showReview, false)
@@ -49,7 +49,7 @@ test('任务详情只展示当前状态及之前已经发生的流程模块', as
     reviewStatus: 'PENDING',
     assignedAt: '2026-12-06T10:00:00'
   })
-  assert.deepEqual(reviewing.stageReferences.map(r => r.label), ['采集派单', '上传记录', '检测任务', '复检任务'])
+  assert.deepEqual(reviewing.stageReferences.map(r => r.label), ['采集派单', '上传记录', '初次检测任务', '复检任务'])
   assert.equal(reviewing.showAssignmentMeta, true)
   assert.equal(reviewing.showReview, true)
   assert.equal(reviewing.showReviewResult, false)
@@ -95,7 +95,14 @@ test('详情页移除统计口径解释、复检站点和责任人展示项', ()
   const resultSnapshot = readFrontendFile('src', 'components', 'TaskResultSnapshot.vue')
   assert.doesNotMatch(noDetection, /统计口径|实测漏检率与 AP 需另行评估/)
   assert.doesNotMatch(tracePanel, /记录责任人|QualityStageGuidance|已读资料版本|已读分派版本|检测失败图片/)
-  assert.doesNotMatch(traceDetails, /复检站点|尚未登记|检测设置|检测模型编号|置信度阈值/)
+  assert.match(tracePanel, /初次检测存储前缀/)
+  assert.match(tracePanel, /复检存储前缀/)
+  assert.match(tracePanel, /复检结果 JSON/)
+  assert.match(tracePanel, /原图与标注文件清单/)
+  assert.doesNotMatch(traceDetails, /复检站点|尚未登记|检测设置|检测模型编号|置信度阈值|严重等级/)
+  assert.doesNotMatch(readFrontendFile('src', 'views', 'ImageDetection.vue'), /严重等级/)
+  assert.doesNotMatch(readFrontendFile('src', 'views', 'inspection', 'InspectionWorkbench.vue'), /严重等级/)
+  assert.doesNotMatch(readFrontendFile('src', 'views', 'inspection', 'InspectionHistory.vue'), /严重等级/)
   const reportBasis = readFrontendFile('src', 'components', 'ReportBasis.vue')
   assert.match(reportBasis, /检测模型编号/)
   assert.match(reportBasis, /模型版本/)
@@ -150,4 +157,27 @@ test('界面不暴露数据库人员 ID 与“快照”等开发术语', () => {
   }
   roots.forEach(walk)
   assert.deepEqual(matches, [], `前端界面源码不应包含“快照”一词: ${matches.join(', ')}`)
+})
+
+test('流程节点与文件清单统一中文化结论、移除严重等级并包含复检标注图', async () => {
+  const { normalizeTimelineDescription, taskTimelineGroups } = await importFrontendModule('src', 'utils', 'taskTimelinePresentation.js')
+  const { buildTraceEvidenceRows } = await importFrontendModule('src', 'utils', 'qualityRecords.js')
+
+  assert.equal(normalizeTimelineDescription('结论 CONFIRMED_DEFECT，严重等级 MAJOR'), '结论 确认缺陷')
+  assert.equal(normalizeTimelineDescription('动作 RELEASE，备注 复核通过'), '动作 正常放行，备注 复核通过')
+  assert.equal(normalizeTimelineDescription('结果 FIXED，重新检测 不需要'), '结果 已修复，重新检测 不需要')
+
+  const groups = taskTimelineGroups([
+    { eventType: 'DISPATCHED', eventName: '开始检测', occurredAt: '2026-12-06 10:00:00', operator: '检测服务', description: '模型版本 v1 开始推理' },
+    { eventType: 'REVIEWED', eventName: '复检', occurredAt: '2026-12-06 11:00:00', operator: 'sup01', description: '结论 CONFIRMED_DEFECT，严重等级 MAJOR' }
+  ])
+  assert.equal(groups[0].rows[0].name, '开始初次检测')
+  assert.equal(groups[0].rows[1].description, '结论 确认缺陷')
+
+  const files = buildTraceEvidenceRows({
+    originalImages: [{ imageName: '0001.jpg', objectKey: 'CDHC/SC/images/0001.jpg' }],
+    previewImages: [{ imageName: '0001.jpg', objectKey: 'CDHC/JC/images/0001.jpg' }],
+    reviewImages: [{ imageName: '0001.jpg', objectKey: 'CDHC/FJ/images/0001.jpg' }]
+  })
+  assert.deepEqual(files.map(item => item.type), ['原图', '初次检测标注图', '复检标注图'])
 })

@@ -6,7 +6,7 @@
     <p v-if="error" role="alert" class="transfer-error">{{ error }}</p>
     <p v-if="(error || availability) && lastRequest" class="transfer-read-note">操作请求 {{ operationNames[lastRequest.action] }} · 请求 <code>{{ lastRequest.requestId }}</code>。请保留编号核对，不会自动重发。</p>
     <article v-for="row in rows" :key="row.commandId" class="transfer-record" :data-status="row.status" :aria-busy="busy.has(row.commandId)">
-      <header class="transfer-record-heading"><div><small>检测任务</small><strong><TaskNumber :task-id="row.taskId" :number="row.taskNumber" /></strong></div><StatusBadge domain="detectionCreation" :code="row.status" /></header>
+      <header class="transfer-record-heading"><div><small>初次检测任务</small><strong><TaskNumber :task-id="row.taskId" :number="row.taskNumber" /></strong></div><StatusBadge domain="detectionCreation" :code="row.status" /></header>
       <dl class="transfer-metrics">
         <div><dt>目标图片清单</dt><dd>{{ row.manifestAvailable ? transferCount(row.images) + ' 张' : '清单不完整' }}</dd></div>
         <div><dt>存储已记录</dt><dd>{{ transferCount(row.acknowledged) }} 张</dd></div>
@@ -16,7 +16,7 @@
       <p v-if="row.checkStatus">最近核对 {{ formatTime(row.checkedAt) }}</p>
       <p class="transfer-next-step">{{ transferNextStep(row, verified) }}</p>
       <p v-if="busy.has(row.commandId)" class="transfer-read-note" role="status">{{ operationNames[busy.get(row.commandId).action] }}已提交，正在等待原回执；不会重复发送。</p>
-      <a v-if="row.status === 'QUEUED'" class="transfer-task-link" :href="cardRoute('TASKS', row.taskId)" target="_blank" rel="noopener noreferrer">查看检测任务<AppIcon name="TopRight" :size="14" /></a>
+      <a v-if="row.status === 'QUEUED'" class="transfer-task-link" :href="cardRoute('TASKS', row.taskId)" target="_blank" rel="noopener noreferrer">查看初次检测任务<AppIcon name="TopRight" :size="14" /></a>
       <details class="transfer-evidence"><summary>编号与核对依据</summary><dl><dt>创建命令</dt><dd><code>{{ row.commandId }}</code></dd><dt>命令版本</dt><dd>V{{ row.revision }}</dd><dt>核对记录</dt><dd><code>{{ row.checkId || '尚未记录' }}</code></dd><template v-if="typeof row.reasonCode === 'string' && row.reasonCode"><dt>原因代码</dt><dd><code>{{ row.reasonCode }}</code></dd></template></dl></details>
       <template v-if="row.status === 'NEEDS_REVIEW'">
         <div class="transfer-buttons">

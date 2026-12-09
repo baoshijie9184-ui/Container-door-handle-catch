@@ -83,7 +83,7 @@
       </section>
 
       <div class="task-trace-references">
-        <details class="task-trace-disclosure">
+        <details class="task-trace-disclosure" open>
           <summary>
             <AppIcon name="Document" :size="15" />
             <span>存储路径与原始结果</span>
@@ -92,12 +92,20 @@
           <dl class="task-trace-storage">
             <div><dt>工作流编号</dt><dd><code>{{ detail.workflowUuid || '未记录' }}</code></dd></div>
             <div><dt>原图存储前缀</dt><dd><code>{{ detail.sourceOssPrefix || '未记录' }}</code></dd></div>
-            <div><dt>结果存储前缀</dt><dd><code>{{ detail.resultOssPrefix || '未记录' }}</code></dd></div>
+            <div><dt>初次检测存储前缀</dt><dd><code>{{ detail.resultOssPrefix || '未记录' }}</code></dd></div>
             <div>
-              <dt>结果 JSON</dt>
+              <dt>初次检测结果 JSON</dt>
               <dd>
-                <a v-if="resultLink" :href="resultLink" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">{{ detail.resultJsonKey || '打开原结果记录' }}<AppIcon name="TopRight" :size="13" /></a>
+                <a v-if="resultLink" :href="resultLink" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">{{ detail.resultJsonKey || '打开初次检测结果记录' }}<AppIcon name="TopRight" :size="13" /></a>
                 <code v-else>{{ detail.resultJsonKey || '未记录' }}</code>
+              </dd>
+            </div>
+            <div><dt>复检存储前缀</dt><dd><code>{{ detail.reviewOssPrefix || '未记录' }}</code></dd></div>
+            <div>
+              <dt>复检结果 JSON</dt>
+              <dd>
+                <a v-if="reviewResultLink" :href="reviewResultLink" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">{{ detail.reviewJsonKey || '打开复检结果记录' }}<AppIcon name="TopRight" :size="13" /></a>
+                <code v-else>{{ detail.reviewJsonKey || '未记录' }}</code>
               </dd>
             </div>
           </dl>
@@ -106,7 +114,7 @@
           </div>
         </details>
 
-        <details class="task-trace-disclosure">
+        <details class="task-trace-disclosure" open>
           <summary>
             <AppIcon name="Files" :size="15" />
             <span>原图与标注文件清单</span>
@@ -115,7 +123,7 @@
           </summary>
           <div class="task-trace-files">
             <el-table :scrollbar-tabindex="0" role="region" aria-label="本次返回的原图与标注文件记录" :data="pagedFileRows" size="small" empty-text="本次没有返回可展示文件记录">
-              <el-table-column prop="type" label="类型" width="90" />
+              <el-table-column prop="type" label="类型" width="125" />
               <el-table-column label="文件名" min-width="280"><template #default="{ row }">{{ row.imageName || '名称未记录' }}</template></el-table-column>
               <el-table-column label="存储对象标识" min-width="260"><template #default="{ row }"><code>{{ row.objectKey || '未记录' }}</code></template></el-table-column>
               <el-table-column label="原预览" width="100">
@@ -186,6 +194,7 @@ const {
 } = useClientPagination(fileRows)
 const previewUrl = evidencePreviewUrl
 const resultLink = computed(() => evidencePreviewUrl({ previewUrl: props.detail?.resultJsonUrl }))
+const reviewResultLink = computed(() => evidencePreviewUrl({ previewUrl: props.detail?.reviewJsonUrl }))
 const headingMeta = computed(() => {
   const d = props.detail
   if (!d) return ''

@@ -41,7 +41,7 @@ test('上传记录的进度入口直接打开同一批次并保留可返回的�
   const route=assignedTrace('sample_batch')
   assert.deepEqual(boardDialog(route.query,false,false),{action:'trace',taskId:'sample_batch'})
   assert.equal(employeeInbox(route.query),false)
-  assert.deepEqual(listLocation(route).query,{keyword:'sample_batch',inbox:'0'})
+  assert.deepEqual(listLocation(route).query,{inbox:'0'})
 })
 
 test('上传页和上传记录页不再展示重复的“最近上传”入口', () => {
@@ -56,7 +56,9 @@ test('上传页和上传记录页不再展示重复的“最近上传”入口',
   assert.match(boardSource, /label="复检状态"/)
   assert.match(boardSource, /<dt>初次检测状态<\/dt>/)
   assert.match(boardSource, /<dt>复检状态<\/dt>/)
-  assert.match(boardSource, /: '检测任务状态'/)
+  assert.match(boardSource, /: '初次检测任务状态'/)
+  assert.doesNotMatch(boardSource, /: '检测任务状态'/)
+  assert.doesNotMatch(boardSource, /query\.value=assignedTaskId\.value/)
   assert.doesNotMatch(boardSource, /: '模型检测'/)
   assert.match(boardSource, /分配初次检测任务/)
   assert.match(actionsSource, /分配初次检测任务/)

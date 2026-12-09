@@ -76,7 +76,6 @@
           <article v-for="task in batchRecords" :key="task.taskId" class="task-card">
             <div class="task-main">
               <a v-if="legacyTaskRoute(task.taskId)" class="task-id" :href="legacyTaskRoute(task.taskId)"><TaskNumber :task-id="task.taskId" :number="task.taskNumber" /></a><span v-else class="task-id">任务编号未记录或不可用</span>
-              <StatusBadge domain="severity" :code="task.maxDefectSeverity" />
             </div>
             <div class="task-meta">
               <span>工单 {{ task.workOrderNo || '未知' }}</span>
@@ -96,7 +95,6 @@
         <article v-for="task in tasks" :key="task.taskId" class="task-card">
           <div class="task-main">
             <a v-if="task.href" class="task-id" :href="task.href"><TaskNumber :task-id="task.taskId" :number="task.taskNumber" /></a><span v-else class="task-id"><TaskNumber :task-id="task.taskId" :number="task.taskNumber" /></span>
-            <StatusBadge domain="severity" :code="task.severity" />
           </div>
           <div class="task-meta">
             <span>工单 {{ task.workOrderNo }}</span>

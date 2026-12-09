@@ -150,7 +150,6 @@
                     <span v-if="task.workOrderNo">工单：{{ task.workOrderNo }}</span>
                     <span v-if="task.flowStatus">流转：{{ flowStatusText(task.flowStatus) }}</span>
                     <span v-if="task.reviewStatus">复检：{{ reviewStatusText(task.reviewStatus) }}</span>
-                    <span v-if="task.severityLevel">等级：{{ severityText(task.severityLevel) }}</span>
                   </div>
                   <div v-if="task.captureInfo" class="task-item-capture">
                     <span v-if="task.captureInfo.captureDate">{{ task.captureInfo.captureDate }}</span>
@@ -292,11 +291,6 @@
                       <el-descriptions-item label="复检结论">
                         {{ reviewConclusionText(task.reviewConclusion || task.result.reviewConclusion) }}
                       </el-descriptions-item>
-                      <el-descriptions-item label="严重等级">
-                        <el-tag :type="severityTagType(task.severityLevel || task.result.severityLevel)">
-                          {{ severityText(task.severityLevel || task.result.severityLevel) }}
-                        </el-tag>
-                      </el-descriptions-item>
                       <el-descriptions-item label="复检截止">
                         {{ task.dueAt || task.result.dueAt || '--' }}
                       </el-descriptions-item>
@@ -387,7 +381,7 @@
         show-icon
         :closable="false"
         style="margin-bottom: 14px;"
-        :message="`任务 ${reviewTask.taskNumber || reviewTask.taskId} 将记录复检结论、严重等级与误报反馈。`"
+        :message="`任务 ${reviewTask.taskNumber || reviewTask.taskId} 将记录复检结论与误报反馈。`"
       />
       <el-form :model="reviewForm" label-width="110px">
         <el-form-item label="复检结论">
@@ -396,13 +390,6 @@
             <el-option label="误报" value="FALSE_POSITIVE" />
             <el-option label="正常放行" value="NORMAL_RELEASE" />
             <el-option label="需二次复查" value="NEEDS_RECHECK" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="严重等级">
-          <el-select v-model="reviewForm.severityLevel" style="width: 100%">
-            <el-option label="轻微" value="MINOR" />
-            <el-option label="一般" value="MAJOR" />
-            <el-option label="严重" value="CRITICAL" />
           </el-select>
         </el-form-item>
         <el-form-item label="确认缺陷数">
@@ -567,9 +554,6 @@
             </el-descriptions-item>
             <el-descriptions-item label="置信度阈值">{{ traceDetail.threshold ?? '--' }}</el-descriptions-item>
             <el-descriptions-item label="复检结论">{{ reviewConclusionText(traceDetail.reviewConclusion) }}</el-descriptions-item>
-            <el-descriptions-item label="严重等级">
-              <el-tag :type="severityTagType(traceDetail.severityLevel)">{{ severityText(traceDetail.severityLevel) }}</el-tag>
-            </el-descriptions-item>
             <el-descriptions-item label="缺陷/误报">
               {{ traceDetail.confirmedDefectCount || 0 }} / {{ traceDetail.falsePositiveCount || 0 }}
             </el-descriptions-item>
@@ -585,8 +569,12 @@
               <code>{{ traceDetail.sourceOssPrefix || '--' }}</code>
             </div>
             <div>
-              <span>结果路径</span>
+              <span>初次检测路径</span>
               <code>{{ traceDetail.resultOssPrefix || '--' }}</code>
+            </div>
+            <div>
+              <span>复检路径</span>
+              <code>{{ traceDetail.reviewOssPrefix || '--' }}</code>
             </div>
             <div>
               <span>结果 JSON</span>
@@ -1384,7 +1372,6 @@ const applyTaskProgressUpdate = async (taskId, data, fallbackMessage) => {
 const openReviewDialog = (task) => {
   reviewTask.value = captureTaskMutation(task)
   reviewForm.reviewConclusion = task.reviewConclusion || 'CONFIRMED_DEFECT'
-  reviewForm.severityLevel = task.severityLevel || 'MAJOR'
   reviewForm.confirmedDefectCount = task.confirmedDefectCount ?? 0
   reviewForm.falsePositiveCount = task.falsePositiveCount ?? 0
   reviewForm.reviewRemark = task.reviewRemark || ''
@@ -1402,7 +1389,6 @@ const submitTaskReview = async () => {
   try {
     const response = await reviewDetectionTask(reviewTask.value.taskId, taskMutationPayload(reviewTask.value, {
       reviewConclusion: reviewForm.reviewConclusion,
-      severityLevel: reviewForm.severityLevel,
       confirmedDefectCount: reviewForm.confirmedDefectCount,
       falsePositiveCount: reviewForm.falsePositiveCount,
       reviewRemark: reviewForm.reviewRemark

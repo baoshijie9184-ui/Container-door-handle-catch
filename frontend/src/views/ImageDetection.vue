@@ -183,13 +183,6 @@
             <el-option label="需二次复查" value="NEEDS_RECHECK" />
           </el-select>
         </el-form-item>
-        <el-form-item label="严重等级">
-          <el-select v-model="reviewForm.severityLevel" style="width: 100%">
-            <el-option label="轻微" value="MINOR" />
-            <el-option label="一般" value="MAJOR" />
-            <el-option label="严重" value="CRITICAL" />
-          </el-select>
-        </el-form-item>
         <el-form-item label="确认缺陷数">
           <el-input-number v-model="reviewForm.confirmedDefectCount" :min="0" :precision="0" style="width: 100%" />
         </el-form-item>

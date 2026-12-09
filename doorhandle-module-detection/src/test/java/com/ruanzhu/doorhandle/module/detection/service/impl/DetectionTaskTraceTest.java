@@ -337,6 +337,7 @@ class DetectionTaskTraceTest {
         task.setResultJsonOssKey("detection/result/detection_results.json");
         task.setOriginalImageKeysJson("[\"detection/source/img001.jpg\",\"detection/source/img002.jpg\"]");
         task.setPreviewImageKeysJson("[\"detection/result/img001.jpg\"]");
+        task.setReviewAnnotationsJson("{\"archive\":{\"prefix\":\"CDHC/员工/DET-002/FJ/FJ-001/\",\"metadataKey\":\"CDHC/员工/DET-002/FJ/FJ-001/metadata.json\",\"imageKeys\":[\"CDHC/员工/DET-002/FJ/FJ-001/images/0001.jpg\"]}}");
         task.setDefectEvidenceJson("[{\"imageName\":\"img001.jpg\",\"defectType\":\"Rusty\",\"confidence\":0.92,\"area\":3600,\"positionRegion\":\"CENTER\",\"severityLevel\":\"MAJOR\",\"bbox\":{\"x\":12,\"y\":18,\"width\":90,\"height\":40}}]");
         task.setDefectCount(1);
         task.setPrimaryDefectType("Rusty");
@@ -368,6 +369,10 @@ class DetectionTaskTraceTest {
         assertTrue(response.getOriginalImages().get(0).getPreviewUrl().contains("detection%2Fsource%2Fimg001.jpg"));
         assertEquals("detection/result/detection_results.json", response.getResultJsonKey());
         assertTrue(response.getResultJsonUrl().contains("detection%2Fresult%2Fdetection_results.json"));
+        assertEquals("CDHC/员工/DET-002/FJ/FJ-001/", response.getReviewOssPrefix());
+        assertEquals("CDHC/员工/DET-002/FJ/FJ-001/metadata.json", response.getReviewJsonKey());
+        assertTrue(response.getReviewJsonUrl().contains("FJ-001%2Fmetadata.json"));
+        assertEquals(1, response.getReviewImages().size());
         assertEquals("CONFIRMED_DEFECT", response.getReviewConclusion());
         assertEquals("CRITICAL", response.getSeverityLevel());
         assertEquals(1, response.getDefectEvidence().size());
@@ -379,5 +384,6 @@ class DetectionTaskTraceTest {
         assertEquals(2, response.getConfirmedDefectCount());
         assertEquals(1, response.getFalsePositiveCount());
         assertEquals(4, response.getTimeline().size());
+        assertEquals("结论 确认缺陷，确认缺陷 2 处，误报 1 处", response.getTimeline().get(3).getDescription());
     }
 }

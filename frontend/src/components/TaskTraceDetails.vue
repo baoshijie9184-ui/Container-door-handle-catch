@@ -24,7 +24,7 @@
               </template>
             </el-table-column>
             <el-table-column label="环节" width="88">
-              <template #default="{ row }">{{ { SC: '上传', JC: '检测', FJ: '复检', JY: '复检' }[row.stage] }}</template>
+              <template #default="{ row }">{{ { SC: '上传', JC: '初次检测', FJ: '复检', JY: '复检' }[row.stage] }}</template>
             </el-table-column>
             <el-table-column label="结果">
               <template #default="{ row }">
@@ -70,7 +70,6 @@
         <div><dt>复检状态</dt><dd><StatusBadge domain="review" :code="detail.reviewStatus" :historical-self-review="detail.historicalSelfReview" /></dd></div>
         <template v-if="visible.showReviewResult">
           <div><dt>复检结论</dt><dd><StatusBadge domain="reviewConclusion" :code="detail.reviewConclusion" /></dd></div>
-          <div><dt>严重等级</dt><dd><StatusBadge domain="severity" :code="detail.severityLevel" /></dd></div>
           <div>
             <dt>确认缺陷 / 误报数</dt>
             <dd v-if="detail.reviewStatus === 'REVIEWED'" class="numeric-dd">{{ qualityReviewCountText(detail.reviewStatus, detail.confirmedDefectCount) }} / {{ qualityReviewCountText(detail.reviewStatus, detail.falsePositiveCount) }}</dd>
@@ -94,7 +93,7 @@
         <template v-if="visible.showRework">
           <div><dt>返工完成时间</dt><dd class="numeric-dd">{{ time(detail.reworkCompletedAt) }}</dd></div>
           <div><dt>返工操作人</dt><dd>{{ detail.reworkOperator || '未记录' }}</dd></div>
-          <div><dt>返工结果</dt><dd>{{ detail.reworkResult || '未记录' }}</dd></div>
+          <div><dt>返工结果</dt><dd>{{ reworkLabel(detail.reworkResult) }}</dd></div>
         </template>
         <div v-if="detail.dispositionRemark" class="trace-detail-wide"><dt>处置备注</dt><dd class="detail-remark-box">{{ detail.dispositionRemark }}</dd></div>
         <div v-if="visible.showRework && detail.reworkRemark" class="trace-detail-wide"><dt>返工备注</dt><dd class="detail-remark-box">{{ detail.reworkRemark }}</dd></div>
@@ -124,6 +123,8 @@ const {
   setPageSize: setStageHistoryPageSize
 } = useClientPagination(() => props.detail?.stageHistory || [])
 const time = value => value ? beijingDateTime(value) || '时间格式未知' : '未记录'
+const REWORK_RESULT_LABELS = { FIXED: '已修复', SCRAPPED: '已隔离处理', RECHECK_NEEDED: '需重新检测' }
+const reworkLabel = value => REWORK_RESULT_LABELS[String(value || '').trim().toUpperCase()] || value || '未记录'
 </script>
 <style scoped>
 .task-trace-details {

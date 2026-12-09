@@ -28,8 +28,9 @@
           <div v-for="archive in visibleStageFolders" :key="archive.number" class="full"><dt>{{ archive.number }} 归档目录</dt><dd><code>{{ archive.prefix }}</code></dd></div>
           <div v-if="Number(metadata.canReadTask) && !visibleStageFolders.length"><dt>{{ metadata.prefix?.startsWith('detection/') || metadata.prefix?.startsWith('CDHC/') ? 'OSS 原图目录' : '原图存储路径' }}</dt><dd><code>{{ metadata.prefix || '未登记' }}</code></dd></div>
           <div v-if="metadata.metadataOssKey"><dt>上传元数据</dt><dd><code>{{ metadata.metadataOssKey }}</code></dd></div>
-          <div v-if="showDetectionArchive && metadata.detectionMetadataKey"><dt>检测元数据</dt><dd><code>{{ metadata.detectionMetadataKey }}</code></dd></div>
-          <div v-if="showReviewArchive && metadata.reviewArchive"><dt>复检元数据</dt><dd><code>{{ metadata.reviewArchive.metadataKey }}</code></dd></div>
+          <div v-if="showDetectionArchive && metadata.detectionMetadataKey"><dt>初次检测元数据</dt><dd><code>{{ metadata.detectionMetadataKey }}</code></dd></div>
+          <div v-if="showReviewArchive && metadata.reviewArchive?.prefix && !hasReviewStageFolder"><dt>复检归档目录</dt><dd><code>{{ metadata.reviewArchive.prefix }}</code></dd></div>
+          <div v-if="showReviewArchive && metadata.reviewArchive?.metadataKey"><dt>复检元数据</dt><dd><code>{{ metadata.reviewArchive.metadataKey }}</code></dd></div>
         </dl>
       </details>
     </template>
@@ -57,6 +58,7 @@ const visibleStageNumbers = computed(() => filterStagesUpTo(metadata.value?.stag
 const visibleStageFolders = computed(() => filterStageFoldersUpTo(metadata.value?.stageFolders, currentStageNumber.value))
 const showDetectionArchive = computed(() => currentStageRank.value == null || currentStageRank.value >= 2)
 const showReviewArchive = computed(() => currentStageRank.value == null || currentStageRank.value >= 3)
+const hasReviewStageFolder = computed(() => visibleStageFolders.value.some(item => item.prefix === metadata.value?.reviewArchive?.prefix))
 const capture = computed(() => {
   const row = metadata.value || {}
   const fallback = { captureDate:row.captureDate, region:row.city, collector:row.collector,

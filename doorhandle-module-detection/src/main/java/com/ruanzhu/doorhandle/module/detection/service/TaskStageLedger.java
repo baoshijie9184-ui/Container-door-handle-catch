@@ -29,6 +29,7 @@ public class TaskStageLedger {
     }
     public record Stage(String number,String stage,String taskId,String uploadNumber,String detectionNumber,
                         boolean historical,String status,String recordedAt,Map<String,Object> result) {}
+    public record ReviewArchiveRef(String prefix, String metadataKey, List<String> imageKeys) {}
     // A sealed JC keeps its own sign-off even after the task moves to another detection round.
     // Older imports sometimes recorded the signer's login without the stable account id.
     static final String HISTORICAL_SELF_REVIEW = """
@@ -214,5 +215,42 @@ public class TaskStageLedger {
         var selfReviews = historicalSelfReviews(reviews.stream().map(Stage::detectionNumber).distinct().toList());
         reviews.forEach(s -> s.result().put("historicalSelfReview", selfReviews.contains(s.detectionNumber())));
         return history;
+    }
+
+    public ReviewArchiveRef reviewArchive(DetectionTask task) {
+        if (task == null || task.getId() == null) return null;
+        List<Map<String, Object>> rows;
+        if (task.getVerificationNumber() != null && !task.getVerificationNumber().isBlank()) {
+            var variants = TaskNumbers.lookupVariants(task.getVerificationNumber());
+            var keys = variants.isEmpty() ? List.of(task.getVerificationNumber().trim()) : variants;
+            var placeholders = String.join(",", Collections.nCopies(keys.size(), "?"));
+            var args = new ArrayList<Object>();
+            args.add(task.getId());
+            args.addAll(keys);
+            rows = db.queryForList("SELECT current_ref, payload_json FROM runtime_state WHERE namespace='STAGE_ARCHIVE_FOLDER' AND owner_id=? AND scope_key IN (" + placeholders + ") ORDER BY updated_at DESC, scope_key DESC LIMIT 1", args.toArray());
+        } else if ("REVIEWED".equals(task.getReviewStatus())) {
+            rows = db.queryForList("SELECT current_ref, payload_json FROM runtime_state WHERE namespace='STAGE_ARCHIVE_FOLDER' AND owner_id=? AND LEFT(scope_key,2) IN ('FJ','JY') ORDER BY updated_at DESC, scope_key DESC LIMIT 1", task.getId());
+        } else {
+            return null;
+        }
+        if (rows.isEmpty()) return null;
+        var row = rows.get(0);
+        String rawPrefix = Objects.toString(row.get("current_ref"), "").trim();
+        if (rawPrefix.isEmpty()) return null;
+        String prefix = rawPrefix.endsWith("/") ? rawPrefix : rawPrefix + "/";
+        List<String> images = new ArrayList<>();
+        Object payload = row.get("payload_json");
+        if (payload != null) {
+            try {
+                for (var item : json.readTree(payload.toString()).path("images")) {
+                    if (item.isTextual() && !item.asText().isBlank()) {
+                        String path = item.asText().trim();
+                        images.add(path.startsWith(prefix) ? path : prefix + (path.startsWith("/") ? path.substring(1) : path));
+                    }
+                }
+            } catch (java.io.IOException ignored) {
+            }
+        }
+        return new ReviewArchiveRef(prefix, prefix + "metadata.json", List.copyOf(images));
     }
 }

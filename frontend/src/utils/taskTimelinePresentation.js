@@ -5,15 +5,40 @@ const types = {
   REVIEWED:{category:'人工处理',icon:'Search'}, DISPOSED:{category:'人工处理',icon:'Document'},
   REWORK_COMPLETED:{category:'人工处理',icon:'Edit'}
 }
+const REVIEW_CONCLUSIONS = {
+  CONFIRMED_DEFECT: '确认缺陷', DEFECT: '确认缺陷', DEFECT_CONFIRMED: '确认缺陷',
+  FALSE_POSITIVE: '误报', NORMAL_RELEASE: '正常放行', PASS: '正常放行',
+  NEEDS_RECHECK: '需二次复查', RECHECK: '需二次复查', RECHECK_REQUIRED: '需二次复查',
+  REJECT: '复检拒绝'
+}
+const DISPOSITION_ACTIONS = {
+  RELEASE: '正常放行', REWORK: '返工处理', RECHECK: '安排重新检测',
+  HOLD: '待进一步处置', SCRAP: '隔离处理', ARCHIVE: '归档保存'
+}
+const REWORK_RESULTS = {
+  FIXED: '已修复', SCRAPPED: '已隔离处理', RECHECK_NEEDED: '需重新检测'
+}
+const EVENT_NAMES = {
+  '开始检测': '开始初次检测',
+  '检测完成': '初次检测完成'
+}
 const text = value => typeof value === 'string' ? value : ''
-// A task summary is not an immutable audit log. Preserve every returned entry and its plain text.
+export function normalizeTimelineDescription(raw) {
+  let out = text(raw)
+  if (!out) return ''
+  out = out.replace(/[，,]\s*\u4e25\u91cd\u7b49\u7ea7\s*[A-Za-z0-9_—-]+/g, '')
+  out = out.replace(/结论\s+([A-Z_]+)/g, (full, code) => Object.hasOwn(REVIEW_CONCLUSIONS, code) ? `结论 ${REVIEW_CONCLUSIONS[code]}` : full)
+  out = out.replace(/动作\s+([A-Z_]+)/g, (full, code) => Object.hasOwn(DISPOSITION_ACTIONS, code) ? `动作 ${DISPOSITION_ACTIONS[code]}` : full)
+  out = out.replace(/结果\s+([A-Z_]+)/g, (full, code) => Object.hasOwn(REWORK_RESULTS, code) ? `结果 ${REWORK_RESULTS[code]}` : full)
+  return out
+}
 export function taskTimelineGroups(events) {
   if (!Array.isArray(events)) return null
   const occurrences = new Map()
   const rows = events.map((value,index) => {
     const complete = value != null && typeof value === 'object' && !Array.isArray(value)
     const event = complete ? value : {}
-    const type=text(event.eventType).trim(),name=text(event.eventName).trim(),operator=text(event.operator).trim(),description=text(event.description),rawTime=text(event.occurredAt)
+    const type=text(event.eventType).trim(),rawName=text(event.eventName).trim(),name=EVENT_NAMES[rawName]||rawName,operator=text(event.operator).trim(),description=normalizeTimelineDescription(event.description),rawTime=text(event.occurredAt)
     const knownType=Object.prototype.hasOwnProperty.call(types,type)?types[type]:null
     const timestamp=rawTime?businessDate(rawTime)?.getTime():null
     const identity=JSON.stringify([type,name,operator,rawTime])

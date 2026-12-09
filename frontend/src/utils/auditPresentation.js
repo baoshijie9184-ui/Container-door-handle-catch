@@ -1,7 +1,7 @@
 import { beijingDateTime } from './beijingTime'
 import { knownCount } from './countPresentation'
 
-const domains = { EMPLOYEE_PROFILE:'个人资料修改', DETECTION:'检测任务', QUALITY_REPORT:'检测报告', DEVICE:'设备', DEVICE_USAGE:'设备使用', EMPLOYEE:'人员', ORGANIZATION:'账号与组织', DETECTION_MODEL:'检测模型', DETECTION_MODEL_FILE:'模型文件', MODEL_CONFIG:'Agent 模型配置', MODEL_BUDGET:'模型额度', LLM_QUOTA_APPLICATION:'个人额度申请', DETECTION_IDENTITY_SOURCE:'任务身份来源' }
+const domains = { EMPLOYEE_PROFILE:'个人资料修改', DETECTION:'初次检测任务', QUALITY_REPORT:'检测报告', DEVICE:'设备', DEVICE_USAGE:'设备使用', EMPLOYEE:'人员', ORGANIZATION:'账号与组织', DETECTION_MODEL:'检测模型', DETECTION_MODEL_FILE:'模型文件', MODEL_CONFIG:'Agent 模型配置', MODEL_BUDGET:'模型额度', LLM_QUOTA_APPLICATION:'个人额度申请', DETECTION_IDENTITY_SOURCE:'任务身份来源' }
 export const auditDomainOptions=Object.entries(domains).map(([value,label])=>({value,label}))
 export const auditDomainLabel = value => domains[value] || value || '业务域未记录'
 const actions = {
@@ -18,8 +18,8 @@ const actions = {
   DETECTION_APPLICATION_REJECTED: '主管驳回检测申请',
   DETECTION_APPLICATION_WITHDRAWN: '员工撤回检测申请',
   DETECTION_APPLICATION_APPROVED: '主管审批检测申请',
-  DETECTION_FOLDER_ASSIGNED: '主管分配检测任务',
-  DETECTION_FOLDER_REASSIGNED: '主管改派检测任务',
+  DETECTION_FOLDER_ASSIGNED: '主管分配初次检测任务',
+  DETECTION_FOLDER_REASSIGNED: '主管改派初次检测任务',
   DISPATCH_ENQUEUED: '员工启动模型检测',
   DETECTION_RESULT_SUBMITTED: '员工提交检测结果与检测元数据审批',
   DETECTION_RESULT_APPROVED: '主管审批通过检测结果与元数据',

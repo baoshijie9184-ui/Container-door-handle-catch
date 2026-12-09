@@ -12,8 +12,8 @@ public class DetectionReviewRequest {
             message = "复检结论必须是 PASS、DEFECT、RECHECK、REJECT、CONFIRMED_DEFECT、FALSE_POSITIVE、NORMAL_RELEASE 或 NEEDS_RECHECK")
     private String reviewConclusion;
 
-    @Pattern(regexp = "^(LOW|MEDIUM|HIGH|CRITICAL|MINOR|MAJOR)$",
-            message = "严重等级必须是 LOW、MEDIUM、HIGH、CRITICAL、MINOR 或 MAJOR")
+    @Pattern(regexp = "^(|NONE|LOW|MEDIUM|HIGH|CRITICAL|MINOR|MAJOR)$",
+            message = "复检等级参数格式无效")
     private String severityLevel;
 
     @Min(value = 0, message = "确认缺陷数不能为负数")

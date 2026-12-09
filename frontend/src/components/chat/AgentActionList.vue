@@ -24,7 +24,7 @@
       <h3 v-if="section.group==='history'" class="action-group-title">{{ section.title }}</h3>
       <p v-if="section.group==='history' && historyError" role="alert" class="action-error">{{ historyError }}</p>
     <article v-for="action in section.pagedItems" :key="action.actionId" class="action-card" :data-operation="action.operation" :data-status="action.status" :aria-busy="busy.has(action.actionId)">
-      <header><strong><AppIcon name="Lock" :size="16" />{{ action.operation === 'CREATE_DETECTION' ? '创建检测任务' : action.operation === 'RETRY_DETECTION' ? '重新检测任务' : action.operation === 'DISPATCH_COLLECTION_TASK' ? '新建采集派单' : '分派复检任务' }}</strong><StatusBadge domain="confirmation" :code="action.status" :label="['RETRY_DETECTION', 'CREATE_DETECTION'].includes(action.operation) && action.status === 'SUCCEEDED' ? '已提交检测' : action.operation === 'DISPATCH_COLLECTION_TASK' && action.status === 'SUCCEEDED' ? '已派发采集单' : labels[action.status]" /></header>
+      <header><strong><AppIcon name="Lock" :size="16" />{{ action.operation === 'CREATE_DETECTION' ? '创建初次检测任务' : action.operation === 'RETRY_DETECTION' ? '重新检测任务' : action.operation === 'DISPATCH_COLLECTION_TASK' ? '新建采集派单' : '分派复检任务' }}</strong><StatusBadge domain="confirmation" :code="action.status" :label="['RETRY_DETECTION', 'CREATE_DETECTION'].includes(action.operation) && action.status === 'SUCCEEDED' ? '已提交检测' : action.operation === 'DISPATCH_COLLECTION_TASK' && action.status === 'SUCCEEDED' ? '已派发采集单' : labels[action.status]" /></header>
       <p class="action-review-meta">业务操作确认 · 提议 V{{ action.version }}<span v-if="action.status === 'PENDING'"> · 有效至 {{ beijingDateTime(action.expiresAt ?? null) || '时间未记录' }}</span></p>
       <DetectionProposalImages v-if="action.retry" :task-id="action.retry.taskId" :count="action.retry.imageCount" :proposal-version="action.version" :refresh-key="generation" />
       <template v-if="action.creation">
@@ -35,7 +35,7 @@
           <dt>批次文件夹</dt><dd>{{ action.creation.capture.imageFolderName }}</dd>
           <dt>检测模型</dt><dd>{{ action.creation.model.name }} · {{ action.creation.model.version }}</dd><dt>阈值</dt><dd>{{ action.creation.threshold }}</dd>
           <dt>提议版本</dt><dd>{{ action.creation.resourceVersion }}</dd>
-          <template v-if="action.creationResult"><dt>检测任务</dt><dd><TaskNumber :resolve="false" :task-id="action.creationResult.taskId" :number="action.creationResult.taskNumber" /></dd></template>
+          <template v-if="action.creationResult"><dt>初次检测任务</dt><dd><TaskNumber :resolve="false" :task-id="action.creationResult.taskId" :number="action.creationResult.taskNumber" /></dd></template>
         </dl>
       </template>
       <dl v-else-if="action.operation === 'DISPATCH_COLLECTION_TASK' && action.collectionDispatch">
@@ -51,7 +51,7 @@
         <template v-if="action.collectionDispatchResult"><dt>采集派单号</dt><dd><strong>{{ action.collectionDispatchResult.dispatchId }}</strong></dd></template>
       </dl>
       <dl v-else-if="action.operation === 'RETRY_DETECTION' && action.retry">
-        <dt>检测任务</dt><dd><TaskNumber :resolve="false" :task-id="action.retry.taskId" :number="action.retry.taskNumber" /></dd>
+        <dt>初次检测任务</dt><dd><TaskNumber :resolve="false" :task-id="action.retry.taskId" :number="action.retry.taskNumber" /></dd>
         <dt>提议时状态</dt><dd class="action-status-pair"><StatusBadge domain="detection" :code="action.retry.status" /><StatusBadge v-if="action.retry.flowStatus" domain="flow" :code="action.retry.flowStatus" /></dd>
         <dt>沿用原图</dt><dd>{{ action.retry.imageCount }} 张</dd>
         <dt>检测模型</dt><dd>{{ action.retry.modelId ?? '未知' }} · 阈值 {{ action.retry.threshold ?? '未知' }}</dd>

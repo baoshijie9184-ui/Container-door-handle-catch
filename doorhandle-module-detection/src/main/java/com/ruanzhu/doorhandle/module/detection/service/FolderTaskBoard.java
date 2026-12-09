@@ -693,6 +693,9 @@ public class FolderTaskBoard {
                         row.put("metadataOssKey",prefix+"metadata.json");
                     } else if (Objects.equals(folder.get("number"), row.get("detectionNumber")) && row.get("detectionMetadataKey") != null) {
                         row.put("detectionMetadataKey",prefix+"metadata.json");
+                    } else if (Objects.equals(folder.get("number"), row.get("verificationNumber")) && row.get("reviewArchive") == null && prefix != null && !prefix.isBlank()) {
+                        String normalizedPrefix = prefix.endsWith("/") ? prefix : prefix + "/";
+                        row.put("reviewArchive", Map.of("prefix", normalizedPrefix, "metadataKey", normalizedPrefix + "metadata.json"));
                     }
                 }
                 row.put("stageFolders", folders);

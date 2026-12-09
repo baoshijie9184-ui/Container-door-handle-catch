@@ -99,7 +99,7 @@
             @click="task.uploadPipelineStage === 'PRESIGN_FAILED' ? uploadStore.retryPresignAndContinue(task.taskId) : uploadStore.resumeUploadToOss(task.taskId)">重新签名续传</el-button>
           <router-link
             v-if="task.stage === 'uploaded' || task.stage === 'queued' || task.stage === 'detecting' || task.stage === 'completed'"
-            :to="task.stage === 'uploaded' ? {name:'imageUploadRecords',query:{keyword:task.taskId}} : assignedTrace(task.taskId)"
+            :to="task.stage === 'uploaded' ? {name:'imageUploadRecords',query:task.uploadNumber ? {keyword:task.uploadNumber} : {}} : assignedTrace(task.taskId)"
             class="upload-next-link"
           >
             <el-icon aria-hidden="true"><Right /></el-icon>{{ task.stage === 'uploaded' ? '查看上传状态' : task.stage === 'completed' ? '查看检测结果' : '查看检测进度' }}

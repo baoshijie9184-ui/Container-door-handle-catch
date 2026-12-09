@@ -105,7 +105,7 @@
             <small v-if="verificationStatus(row).person" class="batch-detector">{{ verificationStatus(row).person }}</small>
             <small v-if="verificationStatus(row).progress" class="batch-progress" :title="verificationStatus(row).progress">{{ verificationStatus(row).progress }}</small>
           </template></el-table-column>
-          <el-table-column v-if="!uploadsOnly" :label="inboxKind==='detection' ? '图片文件夹推理' : '检测任务状态'" min-width="220"><template #default="{row}">
+          <el-table-column v-if="!uploadsOnly" :label="inboxKind==='detection' ? '图片文件夹推理' : '初次检测任务状态'" min-width="220"><template #default="{row}">
             <TaskBoardStage :row="row" />
           </template></el-table-column>
           <el-table-column v-if="!uploadsOnly && inboxKind!=='detection'" label="复检" min-width="220"><template #default="{row}">
@@ -135,7 +135,7 @@
                 <div v-if="row.uploadApprovalStatus === 'REJECTED' && row.uploadApprovalReason"><dt>退回原因</dt><dd>{{ row.uploadApprovalReason }}</dd></div>
               </template>
               <template v-else>
-                <div><dt>{{ inboxKind==='detection' ? '图片文件夹推理' : '检测任务状态' }}</dt><dd><TaskBoardStage :row="row" /></dd></div>
+                <div><dt>{{ inboxKind==='detection' ? '图片文件夹推理' : '初次检测任务状态' }}</dt><dd><TaskBoardStage :row="row" /></dd></div>
                 <div v-if="inboxKind!=='detection'"><dt>复检</dt><dd><TaskBoardStage :row="row" verification /></dd></div>
               </template>
             </dl>
@@ -243,7 +243,9 @@ const rawPhase=computed(()=>{
   return ''
 })
 const phase=computed(()=>Object.hasOwn(listPhases.value,rawPhase.value) ? rawPhase.value : '')
-const keyword=computed(()=>typeof route.query.keyword==='string' ? route.query.keyword : '')
+const isInternalTaskId=value=>/^det_[a-z0-9_-]+$/i.test(String(value||'').trim())
+const rawKeyword=computed(()=>typeof route.query.keyword==='string' ? route.query.keyword : '')
+const keyword=computed(()=>isInternalTaskId(rawKeyword.value) ? '' : rawKeyword.value)
 const assignedTaskId=computed(()=>!uploadsOnly.value && typeof route.query.assignedTaskId==='string' ? route.query.assignedTaskId : '')
 const { defaultPageSize } = useDefaultPageSize()
 const boardPageSizes = [...DEFAULT_PAGE_SIZES]
@@ -419,14 +421,15 @@ async function save(){
     const isReassign = Boolean(target.value)
     const assignedToSelf = String(recipient.value.userId) === String(user.identity?.userId)
       || recipient.value.username === user.username
-    dialog.value=false;ElMessage.success((isReassign ? '检测人员已改派给 ' : '检测任务已派单给 ')+assignedName)
+    dialog.value=false;ElMessage.success((isReassign ? '检测人员已改派给 ' : '初次检测任务已派单给 ')+assignedName)
     if (!isReassign && assignedToSelf && taskId) {
       await router.push({ path: '/inspection/tasks', query: { assignedTaskId: taskId } })
     } else if (uploadsOnly.value && !awaitingDispatch.value) {
       await load()
     } else {
-      const searchKeyword = target.value?.detectionNumber || target.value?.taskNumber || sourceUpload.value?.uploadNumber || taskId
-      const destination={path:'/inspection/tasks',query:{keyword:searchKeyword}}
+      const searchKeyword = [target.value?.detectionNumber, target.value?.taskNumber, sourceUpload.value?.uploadNumber]
+        .find(val => val && !isInternalTaskId(val))
+      const destination={path:'/inspection/tasks',query:searchKeyword ? {keyword:searchKeyword} : {}}
       if(router.resolve(destination).fullPath===route.fullPath)await load()
       else await router.push(destination)
     }
@@ -467,8 +470,12 @@ async function startRecheck(row){
 let lastFilterKey=''
 watch(listPath,()=>{
   if(route.name!=='folderTaskBoard' && !uploadsOnly.value && !taskList.value)return
+  if(!activeAction.value && isInternalTaskId(rawKeyword.value)){
+    router.replace({path:route.path,query:{...route.query,keyword:undefined},hash:route.hash})
+    return
+  }
   const filterKey=JSON.stringify([route.path,phase.value,keyword.value,directory.value,assignedTaskId.value,uploadScope.value,awaitingDispatch.value,reviewingUploads.value,inbox.value,inboxKind.value,route.query.uploader||''])
-  query.value=assignedTaskId.value || keyword.value;uploaderInput.value=uploadScope.value==='team' && typeof route.query.uploader==='string' ? route.query.uploader : ''
+  query.value=keyword.value;uploaderInput.value=uploadScope.value==='team' && typeof route.query.uploader==='string' ? route.query.uploader : ''
   dialog.value=false;approvalDialog.value=false;inlineAction.value=null;error.value=''
   if(filterKey!==lastFilterKey){rows.value=[];total.value=0;totalLoaded.value=false;lastFilterKey=filterKey}
   load()

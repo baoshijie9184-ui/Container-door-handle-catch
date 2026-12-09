@@ -50,7 +50,6 @@ export function useQualityTaskActions({
 
   const reviewForm = reactive({
     reviewConclusion: '',
-    severityLevel: 'MAJOR',
     confirmedDefectCount: 0,
     falsePositiveCount: 0,
     reviewRemark: ''
@@ -133,7 +132,6 @@ export function useQualityTaskActions({
     resetFeedback('review')
     reviewTask.value = captureTaskMutation(task)
     reviewForm.reviewConclusion = task.reviewConclusion || ''
-    reviewForm.severityLevel = task.severityLevel || 'MAJOR'
     reviewForm.confirmedDefectCount = task.confirmedDefectCount ?? 0
     reviewForm.falsePositiveCount = task.falsePositiveCount ?? 0
     reviewForm.reviewRemark = task.reviewRemark || ''
@@ -157,7 +155,6 @@ export function useQualityTaskActions({
     try {
       const response = await reviewDetectionTask(reviewTask.value.taskId, taskMutationPayload(reviewTask.value, {
         reviewConclusion: reviewForm.reviewConclusion,
-        severityLevel: reviewForm.severityLevel,
         confirmedDefectCount: reviewForm.confirmedDefectCount,
         falsePositiveCount: reviewForm.falsePositiveCount,
         reviewRemark: reviewForm.reviewRemark

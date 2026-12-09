@@ -1,5 +1,5 @@
 <template>
-  <section class="proposal-originals" aria-label="检测任务原图资料" :aria-busy="loading">
+  <section class="proposal-originals" aria-label="初次检测任务原图资料" :aria-busy="loading">
     <div class="proposal-originals-toolbar"><span>核对已有任务的原图</span><el-button size="small" :loading="loading" @click="refresh"><AppIcon name="Refresh" :size="14" />重新读取资料</el-button></div>
     <p v-if="loading" class="proposal-originals-note" role="status">{{ images.length ? '正在读取，当前保留上次读取的原图资料。' : '正在读取原图资料…' }}</p>
     <p v-if="error" class="proposal-originals-error" role="alert">{{ error }}</p>

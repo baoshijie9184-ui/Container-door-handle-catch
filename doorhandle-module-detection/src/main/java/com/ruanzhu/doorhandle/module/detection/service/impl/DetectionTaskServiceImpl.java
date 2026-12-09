@@ -1045,6 +1045,10 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         DetectionTask task = getTask(taskId);
         List<DetectionTraceImage> originalImages = buildTraceImages(readJsonList(task.getOriginalImageKeysJson()));
         List<DetectionTraceImage> previewImages = buildTraceImages(readJsonList(task.getPreviewImageKeysJson()));
+        var reviewArchive = resolveReviewArchive(task);
+        List<DetectionTraceImage> reviewImages = reviewArchive == null
+                ? Collections.emptyList()
+                : buildTraceImages(reviewArchive.imageKeys());
 
         java.util.Map<String, Object> report = new LinkedHashMap<>();
         report.put("reportType", "QUALITY_INSPECTION_REPORT");
@@ -1061,17 +1065,48 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         report.put("model", buildReportModelSection(task));
         report.put("inspection", buildReportInspectionSection(task));
         report.put("assignment", buildReportAssignmentSection(task));
-        report.put("review", buildReportReviewSection(task));
+        report.put("review", buildReportReviewSection(task, reviewArchive));
         report.put("disposition", buildReportDispositionSection(task));
         report.put("rework", buildReportReworkSection(task));
-        report.put("evidence", buildReportEvidenceSection(task, originalImages, previewImages));
+        report.put("evidence", buildReportEvidenceSection(task, originalImages, previewImages, reviewArchive, reviewImages));
         report.put("timeline", buildTraceTimeline(task));
         return report;
+    }
+
+    private com.ruanzhu.doorhandle.module.detection.service.TaskStageLedger.ReviewArchiveRef resolveReviewArchive(DetectionTask task) {
+        if (task != null && StringUtils.hasText(task.getReviewAnnotationsJson())) {
+            try {
+                var archive = objectMapper.readTree(task.getReviewAnnotationsJson()).path("archive");
+                if (archive.isObject()) {
+                    String rawPrefix = archive.path("prefix").asText("").trim();
+                    String prefix = rawPrefix.isEmpty() ? null : (rawPrefix.endsWith("/") ? rawPrefix : rawPrefix + "/");
+                    String rawMeta = archive.path("metadataKey").asText("").trim();
+                    String metadataKey = !rawMeta.isEmpty() ? rawMeta : (prefix != null ? prefix + "metadata.json" : null);
+                    List<String> imageKeys = new ArrayList<>();
+                    for (var node : archive.path("imageKeys")) {
+                        if (node.isTextual() && StringUtils.hasText(node.asText())) {
+                            imageKeys.add(node.asText().trim());
+                        }
+                    }
+                    if (StringUtils.hasText(prefix) || StringUtils.hasText(metadataKey) || !imageKeys.isEmpty()) {
+                        return new com.ruanzhu.doorhandle.module.detection.service.TaskStageLedger.ReviewArchiveRef(
+                                prefix, metadataKey, List.copyOf(imageKeys));
+                    }
+                }
+            } catch (JsonProcessingException ex) {
+                log.warn("解析复检归档 JSON 失败: taskId={}", task.getTaskId(), ex);
+            }
+        }
+        return stageLedger == null ? null : stageLedger.reviewArchive(task);
     }
 
     private DetectionTaskTraceResponse buildTraceResponse(DetectionTask task) {
         List<DetectionTraceImage> originalImages = buildTraceImages(readJsonList(task.getOriginalImageKeysJson()));
         List<DetectionTraceImage> previewImages = buildTraceImages(readJsonList(task.getPreviewImageKeysJson()));
+        var reviewArchive = resolveReviewArchive(task);
+        List<DetectionTraceImage> reviewImages = reviewArchive == null
+                ? Collections.emptyList()
+                : buildTraceImages(reviewArchive.imageKeys());
 
         return DetectionTaskTraceResponse.builder()
                 .historicalSelfReview(isHistoricalSelfReview(task))
@@ -1109,8 +1144,12 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
                 .resultOssPrefix(task.getResultOssPrefix())
                 .resultJsonKey(task.getResultJsonOssKey())
                 .resultJsonUrl(signUrl(task.getResultJsonOssKey()))
+                .reviewOssPrefix(reviewArchive == null ? null : reviewArchive.prefix())
+                .reviewJsonKey(reviewArchive == null ? null : reviewArchive.metadataKey())
+                .reviewJsonUrl(reviewArchive == null ? null : signUrl(reviewArchive.metadataKey()))
                 .originalImages(originalImages)
                 .previewImages(previewImages)
+                .reviewImages(reviewImages)
                 .statistics(readJsonMap(task.getStatisticsJson()))
                 .defectEvidence(readJsonMapList(task.getDefectEvidenceJson()))
                 .defectCount(defaultInt(task.getDefectCount()))
@@ -1824,18 +1863,20 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         List<DetectionTraceEvent> events = new ArrayList<>();
         addTraceEvent(events, "CREATED", "任务创建", task.getCreatedAt(), task.getCreatedBy(),
                 "生成批次 " + safeText(task.getBatchNo()) + " 与工单 " + safeText(task.getWorkOrderNo()));
-        addTraceEvent(events, "DISPATCHED", "开始检测", task.getStartedAt(), "检测服务",
+        addTraceEvent(events, "DISPATCHED", "开始初次检测", task.getStartedAt(), "检测服务",
                 "模型版本 " + safeText(task.getModelVersion()) + " 开始推理");
-        addTraceEvent(events, "FINISHED", "检测完成", task.getFinishedAt(), "检测服务",
+        addTraceEvent(events, "FINISHED", "初次检测完成", task.getFinishedAt(), "检测服务",
                 "成功 " + defaultInt(task.getSuccessfulImages()) + " 张，失败 " + defaultInt(task.getFailedImages()) + " 张");
         addTraceEvent(events, "ASSIGNED", "复检派单", task.getAssignedAt(), task.getAssignee(),
                 "站点 " + safeText(InspectionTerms.reviewStation(task.getQualityStation())) + "，截止 " + safeText(formatDateTime(task.getDueAt())));
         addTraceEvent(events, "REVIEWED", "复检", task.getReviewedAt(), task.getReviewer(),
-                "结论 " + safeText(task.getReviewConclusion()) + "，严重等级 " + safeText(task.getSeverityLevel()));
+                "结论 " + safeText(InspectionTerms.reviewConclusion(task.getReviewConclusion()))
+                        + "，确认缺陷 " + defaultInt(task.getConfirmedDefectCount())
+                        + " 处，误报 " + defaultInt(task.getFalsePositiveCount()) + " 处");
         addTraceEvent(events, "DISPOSED", "复检处置", task.getDisposedAt(), task.getDispositionOperator(),
-                "动作 " + safeText(task.getDispositionAction()) + "，备注 " + safeText(task.getDispositionRemark()));
+                "动作 " + safeText(InspectionTerms.dispositionAction(task.getDispositionAction())) + "，备注 " + safeText(task.getDispositionRemark()));
         addTraceEvent(events, "REWORK_COMPLETED", "返工回填", task.getReworkCompletedAt(), task.getReworkOperator(),
-                "结果 " + safeText(task.getReworkResult()) + "，重新检测 " + (Boolean.TRUE.equals(task.getRecheckRequired()) ? "需要" : "不需要"));
+                "结果 " + safeText(InspectionTerms.reworkResult(task.getReworkResult())) + "，重新检测 " + (Boolean.TRUE.equals(task.getRecheckRequired()) ? "需要" : "不需要"));
         return events;
     }
 
@@ -1894,17 +1935,22 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         return stageLedger != null && stageLedger.historicalSelfReview(task);
     }
 
-    private java.util.Map<String, Object> buildReportReviewSection(DetectionTask task) {
+    private java.util.Map<String, Object> buildReportReviewSection(
+            DetectionTask task,
+            com.ruanzhu.doorhandle.module.detection.service.TaskStageLedger.ReviewArchiveRef reviewArchive) {
         java.util.Map<String, Object> review = new LinkedHashMap<>();
         review.put("historicalSelfReview", isHistoricalSelfReview(task));
         review.put("reviewStatus", task.getReviewStatus());
+        review.put("reviewStatusLabel", InspectionTerms.reviewStatus(task.getReviewStatus()));
         review.put("reviewConclusion", task.getReviewConclusion());
-        review.put("severityLevel", task.getSeverityLevel());
+        review.put("reviewConclusionLabel", InspectionTerms.reviewConclusion(task.getReviewConclusion()));
         review.put("confirmedDefectCount", defaultInt(task.getConfirmedDefectCount()));
         review.put("falsePositiveCount", defaultInt(task.getFalsePositiveCount()));
         review.put("reviewRemark", task.getReviewRemark());
         review.put("reviewer", task.getReviewer());
         review.put("reviewedAt", formatDateTime(task.getReviewedAt()));
+        review.put("reviewOssPrefix", reviewArchive == null ? null : reviewArchive.prefix());
+        review.put("reviewJsonKey", reviewArchive == null ? null : reviewArchive.metadataKey());
         return review;
     }
 
@@ -1922,6 +1968,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         java.util.Map<String, Object> disposition = new LinkedHashMap<>();
         disposition.put("dispositionStatus", task.getDispositionStatus());
         disposition.put("dispositionAction", task.getDispositionAction());
+        disposition.put("dispositionActionLabel", InspectionTerms.dispositionAction(task.getDispositionAction()));
         disposition.put("dispositionRemark", task.getDispositionRemark());
         disposition.put("dispositionOperator", task.getDispositionOperator());
         disposition.put("disposedAt", formatDateTime(task.getDisposedAt()));
@@ -1932,6 +1979,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
     private java.util.Map<String, Object> buildReportReworkSection(DetectionTask task) {
         java.util.Map<String, Object> rework = new LinkedHashMap<>();
         rework.put("reworkResult", task.getReworkResult());
+        rework.put("reworkResultLabel", InspectionTerms.reworkResult(task.getReworkResult()));
         rework.put("reworkOperator", task.getReworkOperator());
         rework.put("reworkRemark", task.getReworkRemark());
         rework.put("reworkCompletedAt", formatDateTime(task.getReworkCompletedAt()));
@@ -1939,14 +1987,21 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         return rework;
     }
 
-    private java.util.Map<String, Object> buildReportEvidenceSection(DetectionTask task,
-                                                                     List<DetectionTraceImage> originalImages,
-                                                                     List<DetectionTraceImage> previewImages) {
+    private java.util.Map<String, Object> buildReportEvidenceSection(
+            DetectionTask task,
+            List<DetectionTraceImage> originalImages,
+            List<DetectionTraceImage> previewImages,
+            com.ruanzhu.doorhandle.module.detection.service.TaskStageLedger.ReviewArchiveRef reviewArchive,
+            List<DetectionTraceImage> reviewImages) {
         java.util.Map<String, Object> evidence = new LinkedHashMap<>();
         evidence.put("resultJsonKey", task.getResultJsonOssKey());
         evidence.put("resultJsonUrl", signUrl(task.getResultJsonOssKey()));
+        evidence.put("reviewOssPrefix", reviewArchive == null ? null : reviewArchive.prefix());
+        evidence.put("reviewJsonKey", reviewArchive == null ? null : reviewArchive.metadataKey());
+        evidence.put("reviewJsonUrl", reviewArchive == null ? null : signUrl(reviewArchive.metadataKey()));
         evidence.put("originalImages", originalImages);
         evidence.put("previewImages", previewImages);
+        evidence.put("reviewImages", reviewImages);
         evidence.put("defectEvidence", readJsonMapList(task.getDefectEvidenceJson()));
         return evidence;
     }
@@ -2343,8 +2398,8 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         String normalized = normalizeReviewValue(value, "CONFIRMED_DEFECT");
         return switch (normalized) {
             case "PASS" -> "NORMAL_RELEASE";
-            case "DEFECT", "REJECT" -> "CONFIRMED_DEFECT";
-            case "RECHECK" -> "NEEDS_RECHECK";
+            case "DEFECT", "REJECT", "DEFECT_CONFIRMED" -> "CONFIRMED_DEFECT";
+            case "RECHECK", "RECHECK_REQUIRED" -> "NEEDS_RECHECK";
             default -> normalized;
         };
     }
@@ -2352,7 +2407,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
     private String normalizeSeverityLevel(String value) {
         String normalized = normalizeReviewValue(value, "MINOR");
         return switch (normalized) {
-            case "LOW" -> "MINOR";
+            case "NONE", "LOW" -> "MINOR";
             case "MEDIUM" -> "MAJOR";
             case "HIGH" -> "CRITICAL";
             default -> normalized;

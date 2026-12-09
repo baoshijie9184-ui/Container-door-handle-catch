@@ -26,7 +26,7 @@
           @click="emit('reassign-review', { taskId: reviewTargetTaskId })">改派人员</el-button>
         <el-button v-else-if="!awaitingDispatch && row.formalVerificationTaskId" size="small" @click="router.push(assignedTrace(row.formalVerificationTaskId))">查看已派任务</el-button>
         <el-button v-else-if="!awaitingDispatch && row.taskType !== 'SINGLE' && (['WAITING_CHECK','FOLLOW_UP'].includes(row.listPhase) || ['COMPLETED','PARTIAL_FAILED'].includes(row.modelStatus) || Number(row.processedImages) > 0)"
-          size="small" @click="router.push({ path: '/inspection/tasks/verification', query: { keyword: row.verificationNumber || row.detectionNumber || row.uploadNumber || row.taskId } })">查看复检任务</el-button>
+          size="small" @click="router.push({ path: '/inspection/tasks/verification', query: verificationSearchQuery(row) })">查看复检任务</el-button>
         <small v-if="dispatchReason" class="action-note">{{ dispatchReason }}</small>
       </template>
       <template v-else>
@@ -35,7 +35,7 @@
         <router-link v-else-if="row.myDetectionTaskId && row.myDetectionStatus !== 'CANCELLED'" :to="assignedTrace(row.myDetectionTaskId)">
           {{ ['COMPLETED','PARTIAL_FAILED'].includes(row.myDetectionStatus) ? '查看检测结果' : '查看检测进度' }}
         </router-link>
-        <small v-else-if="row.myDetectionTaskId" class="action-note">检测任务已取消</small>
+        <small v-else-if="row.myDetectionTaskId" class="action-note">初次检测任务已取消</small>
       </template>
     </template>
     <template v-else>
@@ -115,6 +115,10 @@ const detectorReassignTarget = computed(() => ({
 const reviewTargetTaskId = computed(() => dispatchedTaskId.value || props.row.taskId || '')
 const canSupervisorSelfStart = computed(() => Boolean(props.row.myDetectionTaskId)
   && ['READY', 'FAILED'].includes(props.row.myDetectionStatus))
+const verificationSearchQuery = row => {
+  const number = row?.verificationNumber || row?.detectionNumber || row?.uploadNumber
+  return number ? { keyword: number } : {}
+}
 </script>
 
 <style scoped>

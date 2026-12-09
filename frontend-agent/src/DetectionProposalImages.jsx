@@ -28,7 +28,7 @@ export function DetectionProposalImages({ taskId, count, proposalVersion, base =
     } finally { if (version === generation.current) { activeRead.current = null; setLoading(false); } }
   }
   useEffect(() => { refresh(); return stopRead; }, [taskId, proposalVersion, base, refreshKey]);
-  return <section className="proposal-originals" aria-label="检测任务原图资料" aria-busy={loading}>
+  return <section className="proposal-originals" aria-label="初次检测任务原图资料" aria-busy={loading}>
     <div className="proposal-originals-toolbar"><span>核对已有任务的原图</span><Button size="small" loading={loading} onClick={refresh}><RefreshCw size={14} aria-hidden="true"/>重新读取资料</Button></div>
     {loading && <p className="proposal-originals-note" role="status">{images.length ? '正在读取，当前保留上次读取的原图资料。' : '正在读取原图资料…'}</p>}
     {error && <p className="proposal-originals-error" role="alert">{error}</p>}

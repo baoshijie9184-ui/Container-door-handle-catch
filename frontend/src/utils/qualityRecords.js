@@ -11,8 +11,9 @@ export function qualityReviewCountText(status,value) {
 export const buildTraceEvidenceRows = (detail) => {
   if (!detail) return []
   const originals = (detail.originalImages || []).map(item => ({ ...item, type: '原图' }))
-  const previews = (detail.previewImages || []).map(item => ({ ...item, type: '标注图' }))
-  return [...originals, ...previews]
+  const previews = (detail.previewImages || []).map(item => ({ ...item, type: '初次检测标注图' }))
+  const reviews = (detail.reviewImages || []).map(item => ({ ...item, type: '复检标注图' }))
+  return [...originals, ...previews, ...reviews]
 }
 
 export const formatEvidenceConfidence = (value) => {

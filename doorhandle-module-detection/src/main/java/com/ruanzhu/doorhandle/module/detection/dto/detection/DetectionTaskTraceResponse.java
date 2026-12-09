@@ -46,8 +46,12 @@ public class DetectionTaskTraceResponse {
     private String resultOssPrefix;
     private String resultJsonKey;
     private String resultJsonUrl;
+    private String reviewOssPrefix;
+    private String reviewJsonKey;
+    private String reviewJsonUrl;
     private List<DetectionTraceImage> originalImages;
     private List<DetectionTraceImage> previewImages;
+    private List<DetectionTraceImage> reviewImages;
     private Map<String, Object> statistics;
     public ModelMaintenance getModelMaintenance() { return ModelMaintenance.from(statistics); }
 

@@ -203,7 +203,7 @@ public class QualityReportService {
                 .append("\n\n提交时间：").append(row.submittedAt()).append("\n\n审批账号：").append(row.deciderUsername())
                 .append("\n\n审批时间：").append(row.decidedAt()).append("\n\n审批意见：").append(plain(row.decisionReason()))
                 .append("\n\n快照 SHA-256：").append(row.snapshotSha256()).append("\n\n## 检测依据（提交时快照）\n\n");
-        source.forEach((key,value)->text.append("- ").append(SOURCE_LABELS.getOrDefault(key,key)).append("：").append(plain(Objects.toString(value,"未记录"))).append("\n"));
+        source.forEach((key,value)->text.append("- ").append(SOURCE_LABELS.getOrDefault(key,key)).append("：").append(plain(exportSourceValue(key,value))).append("\n"));
         text.append("\n## 编写意见\n\n").append(plain(shown.narrative())).append("\n\n本报告记录人工审批结果，产品放行与公开发布按相应业务流程办理。\n");
         return text.toString();
     }
@@ -478,6 +478,23 @@ public class QualityReportService {
             Map.entry("failedImages","失败图片"),Map.entry("defectCount","缺陷数量"),Map.entry("reviewStatus","复检状态"),Map.entry("reviewConclusion","复检结论"),
             Map.entry("reviewer","复检账号"),Map.entry("reviewedAt","复检时间"),Map.entry("confirmedDefectCount","确认缺陷数"),Map.entry("falsePositiveCount","误报数"),
             Map.entry("flowStatus","流转状态"),Map.entry("dispositionStatus","处置状态"),Map.entry("dispositionAction","处置措施"),Map.entry("recheckRequired","是否需要重新检测"),Map.entry("finishedAt","检测完成时间"));
+    private static String exportSourceValue(String key, Object value) {
+        if (value == null) return "未记录";
+        if ("recheckRequired".equals(key) && value instanceof Boolean flag) {
+            return flag ? "需要重新检测" : "无需重新检测";
+        }
+        String raw = Objects.toString(value, "").trim();
+        if (raw.isEmpty()) return "未记录";
+        return switch (key) {
+            case "reviewConclusion" -> Objects.toString(InspectionTerms.reviewConclusion(raw), raw);
+            case "reviewStatus" -> Objects.toString(InspectionTerms.reviewStatus(raw), raw);
+            case "detectionStatus" -> Objects.toString(InspectionTerms.detectionStatus(raw), raw);
+            case "flowStatus" -> Objects.toString(InspectionTerms.flowStatus(raw), raw);
+            case "dispositionStatus" -> Objects.toString(InspectionTerms.dispositionStatus(raw), raw);
+            case "dispositionAction" -> Objects.toString(InspectionTerms.dispositionAction(raw), raw);
+            default -> raw;
+        };
+    }
     private static LocalDateTime now(){return LocalDateTime.now(ReportTime.BEIJING).truncatedTo(ChronoUnit.SECONDS);}
     private static void validateText(String title,String narrative){if(title==null||title.isBlank()||title.length()>120||narrative==null||narrative.isBlank()||narrative.length()>10000)fail(400,"报告标题或意见不正确");}
     private static void validateDecision(String decision,String reason){if(!Set.of("APPROVE","REJECT").contains(Objects.toString(decision,""))||reason==null||reason.isBlank()||reason.length()>500)fail(400,"审批决定及意见不正确");}

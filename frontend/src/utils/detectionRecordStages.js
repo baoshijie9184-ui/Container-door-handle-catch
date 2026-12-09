@@ -140,7 +140,7 @@ const REVIEW_CONCLUSION_LABELS = {
 
 export function buildStageReportTemplate(detail, stage) {
   const row = detail || {}
-  const folder = row.imageFolderName || row.folderName || row.taskNumber || row.taskId || '检测任务'
+  const folder = row.imageFolderName || row.folderName || row.taskNumber || row.taskId || '初次检测任务'
   const jc = formatStageNumber(row.detectionNumber || row.taskNumber || row.taskId || '')
   const fj = formatStageNumber(row.verificationNumber || row.taskNumber || row.taskId || '')
   const total = row.totalImages ?? '—'

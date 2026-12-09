@@ -19,5 +19,5 @@ export function employeeInbox(query) {
 }
 
 export function assignedTrace(taskId) {
-  return { path:'/inspection/tasks', query:{ inbox:'0', keyword:taskId, taskId, boardAction:'trace' } }
+  return { path:'/inspection/tasks', query:{ inbox:'0', taskId, boardAction:'trace' } }
 }
