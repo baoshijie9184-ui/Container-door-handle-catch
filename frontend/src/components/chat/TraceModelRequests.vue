@@ -10,6 +10,10 @@
         <header><div><span class="model-route-attempt-number">候选 {{ attempt.attempt }}</span><strong>{{ attempt.modelId || '候选编号未记录' }}</strong></div><StatusBadge domain="traceExecution" :code="attempt.status" :label="traceStatus(attempt.status)" /></header>
         <dl><div><dt>供应商接入</dt><dd>{{ attempt.provider || '未记录' }}</dd></div><div><dt>请求模型名</dt><dd>{{ attempt.model || '未记录' }}</dd></div><template v-if="attempt.status !== 'SKIPPED'"><div><dt>模型耗时</dt><dd>{{ traceDuration(attempt.durationMs) }}</dd></div><div><dt>首段内容耗时</dt><dd>{{ traceDuration(attempt.firstContentMs) }}</dd></div></template></dl>
         <p v-if="attempt.failureReason" class="model-route-failure">{{ modelFailureLabel(attempt.failureReason) }}<span v-if="attempt.httpStatus != null"> · HTTP {{ attempt.httpStatus }}</span></p>
+        <details v-if="attempt.thinkingSummary" class="model-route-thinking">
+          <summary>思考记录</summary>
+          <pre class="model-route-thinking-body">{{ attempt.thinkingSummary }}</pre>
+        </details>
         <button type="button" class="model-route-event-link" :disabled="!attempt.firstEvent" :aria-label="`查看候选 ${attempt.attempt} ${attempt.modelId || ''} 的事件记录`" @click="$emit('inspect', attempt.firstEvent)">查看候选事件<AppIcon name="ArrowRight" :size="14" /></button>
       </section>
       <p v-if="!request.attempts.length" class="model-route-note">尚无候选记录</p>
@@ -27,7 +31,7 @@ defineEmits(['inspect'])
 const query = ref('')
 const visible = computed(() => {
   const needle = query.value.trim().toLowerCase()
-  return props.requests.filter(request => !needle || [request.requestId, request.agent, request.purpose === 'CONTEXT_COMPACTION' ? '上下文摘要' : '', ...request.attempts.flatMap(attempt => [attempt.modelId, attempt.provider, attempt.model, traceStatus(attempt.status), modelFailureLabel(attempt.failureReason)])].join(' ').toLowerCase().includes(needle))
+  return props.requests.filter(request => !needle || [request.requestId, request.agent, request.purpose === 'CONTEXT_COMPACTION' ? '上下文摘要' : '', ...request.attempts.flatMap(attempt => [attempt.modelId, attempt.provider, attempt.model, attempt.thinkingSummary, traceStatus(attempt.status), modelFailureLabel(attempt.failureReason)])].join(' ').toLowerCase().includes(needle))
 })
 const fallbacks = request => request.events.filter(event => event.type === 'MODEL_FALLBACK_SELECTED')
 </script>
@@ -59,6 +63,9 @@ const fallbacks = request => request.events.filter(event => event.type === 'MODE
 .model-route-attempt dd { margin: 3px 0 0; color: var(--app-text, #0f172a); font-size: 13px; line-height: 1.8; overflow-wrap: anywhere; }
 .model-route-failure { color: #b91c1c; font-size: 12px; line-height: 1.85; overflow-wrap: anywhere; }
 .model-route-attempt[data-status="SKIPPED"] .model-route-failure { color: var(--app-text-secondary, #475569); }
+.model-route-thinking { margin: 10px 0 6px; padding-left: 10px; border-left: 1.5px solid var(--app-border, #e2e8f0); }
+.model-route-thinking > summary { cursor: pointer; font-size: 12px; font-weight: 500; color: var(--app-text-secondary, #475569); user-select: none; line-height: 1.8; }
+.model-route-thinking-body { margin: 6px 0 0; font: 12.5px/1.68 inherit; color: var(--app-text-secondary, #475569); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 220px; overflow-y: auto; }
 .model-route-event-link { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 3px 0; border: 0; border-radius: 3px; background: transparent; color: var(--app-primary, #2563eb); font: inherit; font-size: 12px; cursor: pointer; text-align: left; transition: color 180ms ease; }
 .model-route-event-link:hover:not(:disabled) { color: #1d4ed8; text-decoration: underline; text-underline-offset: 3px; }
 .model-route-event-link:disabled { color: var(--app-text-secondary, #475569); cursor: not-allowed; }

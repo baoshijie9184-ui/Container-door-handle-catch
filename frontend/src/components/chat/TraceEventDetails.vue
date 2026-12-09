@@ -31,14 +31,16 @@ const groups = computed(() => {
     { id:'execution', label:'执行位置与耗时', icon:'Connection', fields:[
       field('事件类型', event.type), field('Agent', p.agent), field('工具', p.tool),
       field('记录时间', traceTime(event.occurredAt)), field('运行后时间', traceDuration(p.elapsedMs)),
-      field('此事件记录耗时', traceDuration(p.durationMs)), ...optional([['结果', p.result]])
+      field('此事件记录耗时', traceDuration(p.durationMs)),
+      ...optional([['结果', p.result], ['输入摘要', p.argsSummary], ['输出摘要', p.resultSummary]])
     ] },
     { id:'model', label:'模型与用量记录', icon:'Cpu', fields:hasModel ? [
       field('输入 Token', p.inputTokens), field('输出 Token', p.outputTokens),
       ...optional([
         ['供应商接入标识', p.provider], ['候选模型 ID', p.modelId], ['请求模型名', p.model], ['候选序号', p.attempt],
         ['首段内容耗时', p.firstContentMs == null ? null : traceDuration(p.firstContentMs)],
-        ['失败原因', p.failureReason ? modelFailureLabel(p.failureReason) : null], ['HTTP 状态', p.httpStatus], ['下一备用候选', p.nextModelId]
+        ['失败原因', p.failureReason ? modelFailureLabel(p.failureReason) : null], ['HTTP 状态', p.httpStatus], ['下一备用候选', p.nextModelId],
+        ['思考记录', p.thinkingSummary]
       ])
     ] : [] },
     { id:'authorization', label:'权限与策略记录', icon:'Key', fields:optional([

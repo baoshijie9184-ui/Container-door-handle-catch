@@ -1,6 +1,6 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { importFrontendModule } = require('./helpers/project-source.cjs')
+const { importFrontendModule, readFrontendFile } = require('./helpers/project-source.cjs')
 const load = file => importFrontendModule('src', 'utils', file)
 const projection = load('agentTrace.js'), readerModule = load('agentTraceReader.js')
 const event = (sequence,type,payload={}) => ({sequence,type,payload,occurredAt:'2026-10-16T12:00:00'})
@@ -192,4 +192,26 @@ test('sources from another run are rejected and evidence endpoint denial clears 
   const {reader,state}=await fixture({sources:async id=>{if(++reads>1)throw{response:{status:404}};return{data:{runId:id,sources:[{runId:'other'}]}}}})
   await reader.select('a');assert.equal(state.evidence,null);assert.match(state.evidenceError,/读取失败/)
   await reader.loadEvidence();assert.equal(state.selectedRun,null);assert.deepEqual(state.events,[]);assert.deepEqual(state.messages,[]);assert.equal(state.evidence,null)
+})
+
+test('trace projection and inspector components expose redacted thinkingSummary and tool IO summaries',async()=>{
+  const {normalizeTraceEvents,traceModelRequests}=await projection
+  const rows=normalizeTraceEvents([
+    event(1,'MODEL_ATTEMPT_STARTED',{agent:'supervisor-main',modelRequestId:'req-think',modelId:'deepseek:deepseek-v4-pro',provider:'deepseek',model:'deepseek-v4-pro',attempt:1}),
+    event(2,'MODEL_ATTEMPT_COMPLETED',{agent:'supervisor-main',modelRequestId:'req-think',modelId:'deepseek:deepseek-v4-pro',provider:'deepseek',model:'deepseek-v4-pro',attempt:1,firstContentMs:1200,durationMs:4800,thinkingSummary:'先核对采集派单记录\n再汇总设备与人员状态'}),
+    event(3,'TOOL_STARTED',{agent:'supervisor-main',tool:'query_collection_dispatches',callId:'call-1',argsSummary:'{"limit":5}'}),
+    event(4,'TOOL_COMPLETED',{agent:'supervisor-main',tool:'query_collection_dispatches',callId:'call-1',durationMs:36,resultSummary:'{"total":315}'})
+  ])
+  const routes=traceModelRequests(rows,'COMPLETED')
+  assert.equal(routes.length,1)
+  assert.equal(routes[0].attempts[0].thinkingSummary,'先核对采集派单记录\n再汇总设备与人员状态')
+  assert.equal(rows[2].payload.argsSummary,'{"limit":5}')
+  assert.equal(rows[3].payload.resultSummary,'{"total":315}')
+
+  const detailsSource=readFrontendFile('src','components','chat','TraceEventDetails.vue')
+  const modelsSource=readFrontendFile('src','components','chat','TraceModelRequests.vue')
+  assert.match(detailsSource,/思考记录/)
+  assert.match(detailsSource,/输入摘要/)
+  assert.match(detailsSource,/输出摘要/)
+  assert.match(modelsSource,/attempt\.thinkingSummary/)
 })
