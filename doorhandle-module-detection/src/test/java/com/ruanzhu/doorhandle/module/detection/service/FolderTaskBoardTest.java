@@ -211,7 +211,74 @@ class FolderTaskBoardTest {
         assertEquals(false, items.get(0).get("dispatched"));
         assertEquals("READY", items.get(0).get("effectiveListPhase"));
         assertEquals(true, items.get(0).get("usable"));
+        assertEquals(false, items.get(0).get("canDispatchReview"));
         assertNull(items.get(0).get("verifierName"));
+
+        var countSql = ArgumentCaptor.forClass(String.class);
+        verify(db).queryForObject(countSql.capture(), any(SqlParameterSource.class), eq(Long.class));
+        assertTrue(countSql.getValue().contains("c.flow_status IN ('PENDING_REVIEW'"));
+        assertTrue(countSql.getValue().contains("COALESCE(c.assignee,'')='' AND c.assignee_user_id IS NULL"));
+    }
+
+    @Test void awaitingDispatchUploadsExposeCanDispatchReviewForCompletedUnassignedChild() {
+        var db = mock(NamedParameterJdbcTemplate.class);
+        var users = mock(BusinessUserDirectory.class);
+        var access = mock(DetectionTaskAccessPolicy.class);
+        var staff = mock(EmployeeAccountNumbers.class);
+        var personnel = mock(EmployeeNumberDirectory.class);
+        when(access.currentSqlScope("t.")).thenReturn(new DetectionTaskAccessPolicy.SqlScope("1=1", Map.of()));
+        when(users.authenticated()).thenReturn(new BusinessUserDirectory.Identity(1L, "SUP-001", true));
+        when(db.queryForObject(anyString(), any(SqlParameterSource.class), eq(Long.class))).thenReturn(1L);
+
+        var uploadRow = new HashMap<String, Object>();
+        uploadRow.put("taskId", "upload_343");
+        uploadRow.put("uploadNumber", "SC-343");
+        uploadRow.put("canReadTask", 1);
+        uploadRow.put("prefix", "detection/SC-343/");
+        uploadRow.put("listPhase", "READY");
+        uploadRow.put("modelStatus", "UPLOADED");
+        uploadRow.put("rawFlowStatus", null);
+        uploadRow.put("reviewStatus", null);
+        uploadRow.put("recordedId", 1L);
+        uploadRow.put("recordedName", "SUP-001");
+        uploadRow.put("usable", 0);
+
+        var childRow = new HashMap<String, Object>();
+        childRow.put("prefix", "detection/SC-343/");
+        childRow.put("childTaskId", "det_folder_343");
+        childRow.put("childAssignmentVersion", 1);
+        childRow.put("childWorkUnitStatus", "COMPLETED");
+        childRow.put("listPhase", "WAITING_CHECK");
+        childRow.put("modelStatus", "COMPLETED");
+        childRow.put("flowStatus", "PENDING_REVIEW");
+        childRow.put("reviewStatus", "PENDING");
+        childRow.put("wuAssigneeId", "2");
+        childRow.put("wuAssigneeName", "DET-001");
+        childRow.put("assigneeId", null);
+        childRow.put("assignee", null);
+
+        when(db.queryForList(anyString(), any(SqlParameterSource.class)))
+                .thenReturn(List.of(uploadRow))
+                .thenReturn(List.of())
+                .thenReturn(List.of(childRow));
+        when(staff.resolve(anySet(), anySet())).thenReturn(List.of(
+                new EmployeeAccountNumbers.BoundAccount(1L, "SUP-001", new EmployeeNumberDirectory.EmployeeLabel("SUP-001", "张主管")),
+                new EmployeeAccountNumbers.BoundAccount(2L, "DET-001", new EmployeeNumberDirectory.EmployeeLabel("DET-001", "张三"))
+        ));
+        when(personnel.findByNumbers(anySet())).thenReturn(List.of());
+
+        var board = new FolderTaskBoard(db, mock(OssPreviewStorage.class), mock(DetectionTaskServiceImpl.class),
+                access, users, staff, personnel, mock(AgentUserDirectory.class), mock(OssStorageService.class),
+                mock(DetectionUploadMetadataStore.class), mock(DetectionWorkUnitAudit.class),
+                mock(DetectionUploadApproval.class), new ObjectMapper());
+
+        var items = board.uploads("team", null, null, null, true, null, 1, 20).items();
+        assertEquals(1, items.size());
+        assertEquals(true, items.get(0).get("dispatched"));
+        assertEquals("det_folder_343", items.get(0).get("dispatchedTaskId"));
+        assertEquals(false, items.get(0).get("usable"));
+        assertEquals(true, items.get(0).get("canDispatchReview"));
+        assertEquals("MODEL_DONE", items.get(0).get("phase"));
     }
 
     @Test void legacyVerificationNumbersDisplayAsFjAndSearchMatchesBoth() {

@@ -1,7 +1,7 @@
 <template>
   <section class="collection-task-records" aria-label="已读取的采集任务">
     <div class="collection-records-tools">
-      <label v-if="records.length > 6 || query" class="collection-records-search"><span>查找已读取记录</span><el-input v-model="query" clearable maxlength="200" placeholder="任务、名称、日期或地区" aria-label="查找已读取的采集任务，不查询服务器"><template #prefix><AppIcon name="Search" :size="16" /></template></el-input></label>
+      <label v-if="records.length > 6 || query" class="collection-records-search"><span class="sr-only">查找已读取记录</span><el-input v-model="query" clearable maxlength="200" placeholder="查找任务、名称、日期或地区" aria-label="查找已读取的采集任务，不查询服务器"><template #prefix><AppIcon name="Search" :size="16" /></template></el-input></label>
       <p class="collection-records-range" role="status">{{ trimmedQuery ? `匹配 ${visible.length} 条 / 已读取 ${records.length} 条` : `本次已读取 ${records.length} 条` }}<span>仅包含本页返回的记录，按原顺序显示。</span></p>
     </div>
     <div v-if="pagedVisible.length" class="collection-records-reading" aria-label="采集任务记录阅读区">
@@ -65,8 +65,8 @@ watch(() => props.contextKey, () => { query.value = '' }, { flush: 'sync' })
 </script>
 <style scoped>
 .collection-task-records{min-width:0;color:var(--app-text)}
-.collection-records-tools{display:flex;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;gap:12px 20px;margin:0 0 16px}
-.collection-records-search{display:grid;gap:7px;flex:0 1 360px;max-width:100%;min-width:0;font-size:12px;line-height:1.8;color:var(--app-text-secondary)}
+.collection-records-tools{display:flex;align-items:center;justify-content:space-between;flex-wrap:nowrap;gap:12px 20px;margin:0 0 14px}
+.collection-records-search{display:block;flex:0 1 360px;max-width:100%;min-width:0}
 .collection-records-range{display:grid;gap:3px;margin:0;font-size:12px;line-height:1.85;color:var(--app-text-secondary)}
 .collection-records-reading{border-radius:6px;min-width:0}
 .collection-records-reading.is-scrollable{max-height:760px;max-height:min(760px,70dvh);overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;padding-right:6px}

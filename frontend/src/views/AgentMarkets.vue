@@ -24,14 +24,13 @@
     </section>
 
     <section class="market-filters" aria-label="市场筛选">
-      <div class="search-filters">
-        <label for="market-search">平台或能力<el-input id="market-search" v-model="keyword" clearable placeholder="搜索名称、简介或能力说明" maxlength="128"><template #prefix><AppIcon name="Search" :size="16" /></template></el-input></label>
-        <label for="market-region">地区<el-select id="market-region" v-model="region" aria-label="市场地区"><el-option label="全部地区" value="ALL" /><el-option label="国内" value="国内" /><el-option label="国际" value="国际" /></el-select></label>
-      </div>
       <div class="type-filters" role="group" aria-label="资源类型">
-        <button v-for="option in types" :key="option.value" type="button" :class="{ active:type === option.value }" :aria-pressed="type === option.value" @click="type = option.value"><AppIcon :name="option.icon" :size="16" />{{ option.label }}<span>{{ catalog ? countType(option.value) : '—' }}</span></button>
+        <button v-for="option in types" :key="option.value" type="button" :class="{ active:type === option.value }" :aria-pressed="type === option.value" @click="type = option.value"><AppIcon :name="option.icon" :size="15" />{{ option.label }}<span>{{ catalog ? countType(option.value) : '—' }}</span></button>
       </div>
-      <div class="market-filter-footer"><label class="interface-filter"><input v-model="includeInterfaces" type="checkbox" />MCP 筛选同时包含仅提供接口的平台</label><el-button v-if="hasFilters" size="small" @click="resetFilters"><AppIcon name="Refresh" :size="14" />清空筛选</el-button></div>
+      <label for="market-search" class="market-search-field"><span class="sr-only">平台或能力</span><el-input id="market-search" v-model="keyword" clearable placeholder="搜索平台名称或能力" maxlength="128"><template #prefix><AppIcon name="Search" :size="16" /></template></el-input></label>
+      <label for="market-region" class="market-region-field"><span class="sr-only">地区</span><el-select id="market-region" v-model="region" aria-label="市场地区"><el-option label="全部地区" value="ALL" /><el-option label="国内" value="国内" /><el-option label="国际" value="国际" /></el-select></label>
+      <label class="interface-filter"><input v-model="includeInterfaces" type="checkbox" />含仅接口平台</label>
+      <el-button v-if="hasFilters" size="small" @click="resetFilters"><AppIcon name="Refresh" :size="14" />清空</el-button>
     </section>
 
     <div class="market-result-heading"><h3>收录平台</h3><p role="status" aria-live="polite">{{ catalogReadLabel }}</p></div>
@@ -175,19 +174,20 @@ onBeforeUnmount(() => { generation++ })
 .market-integration-help summary { width:fit-content; cursor:pointer; }
 .market-integration-help ul { padding-left:20px; margin-bottom:0; }
 .market-integration-help li + li { margin-top:7px; }
-.market-filters { display:grid; gap:16px; margin-top:24px; }
-.search-filters { display:grid; grid-template-columns:minmax(0,1fr) 180px; gap:14px; max-width:760px; }
-.search-filters label { display:grid; gap:7px; min-width:0; color:var(--app-text-secondary); font-size:12px; }
-.search-filters .el-select { width:100%; }
-.type-filters { display:flex; gap:8px; flex-wrap:wrap; }
-.type-filters button { display:inline-flex; align-items:center; gap:7px; border:1px solid var(--app-border); background:white; color:var(--app-text-secondary); padding:9px 12px; border-radius:8px; cursor:pointer; font:inherit; font-size:12px; line-height:1.7; transition:background 180ms ease,border-color 180ms ease,transform 160ms ease; }
+.market-filters { display:flex; align-items:center; flex-wrap:nowrap; gap:10px; margin-top:16px; padding:10px 14px; border:1px solid var(--app-border); border-radius:10px; background:white; }
+.market-search-field { flex:1 1 180px; min-width:130px; display:block; }
+.market-region-field { flex:0 0 116px; display:block; }
+.market-region-field .el-select { width:100%; }
+.type-filters { display:flex; gap:6px; flex-wrap:nowrap; flex:0 1 auto; min-width:0; overflow-x:auto; scrollbar-width:none; }
+.type-filters::-webkit-scrollbar { display:none; }
+.type-filters button { display:inline-flex; align-items:center; gap:5px; border:1px solid var(--app-border); background:white; color:var(--app-text-secondary); padding:6px 10px; border-radius:8px; cursor:pointer; font:inherit; font-size:12.5px; line-height:1.4; white-space:nowrap; transition:background 180ms ease,border-color 180ms ease,transform 160ms ease; }
 .type-filters button.active { background:var(--app-primary-soft); border-color:#b7cdf9; color:var(--app-primary); }
 .type-filters button:hover { border-color:#b7cdf9; }
 .type-filters button:active { transform:scale(.98); }
 .type-filters button span { font-variant-numeric:tabular-nums; min-width:1ch; }
-.market-filter-footer { display:flex; align-items:center; flex-wrap:wrap; gap:12px; min-height:32px; }
-.interface-filter { display:inline-flex; align-items:flex-start; gap:7px; color:var(--app-text-secondary); font-size:12px; line-height:1.8; cursor:pointer; }
-.interface-filter input { accent-color:var(--app-primary); margin-top:4px; }
+.interface-filter { flex:0 0 auto; display:inline-flex; align-items:center; gap:6px; color:var(--app-text-secondary); font-size:12.5px; white-space:nowrap; cursor:pointer; }
+.interface-filter input { accent-color:var(--app-primary); margin:0; }
+@media(max-width:960px) { .market-filters { flex-wrap:wrap; } }
 .market-result-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:24px 0 8px; }
 .market-result-heading h3 { font-size:15px; margin:0; }
 .market-result-heading p { font-size:12px; line-height:1.8; color:var(--app-text-secondary); margin:0; }

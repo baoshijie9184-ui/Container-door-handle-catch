@@ -636,7 +636,7 @@ public class BusinessToolkitFactory {
         }
         public String getDescription() {
             return switch (name) {
-                case "list_upload_batches" -> "分页查询已上传图片批次（SC 编号），可筛选是否待派单（awaitingDispatch）与审批状态（ALL/DRAFT/PENDING/APPROVED/REJECTED），返回批次号、目录名、图片数、审批状态和是否已派单。";
+                case "list_upload_batches" -> "分页查询已上传图片批次（SC 编号），可筛选是否可派单上传（awaitingDispatch，含待分配初次检测任务和待分配复检任务）与审批状态（ALL/DRAFT/PENDING/APPROVED/REJECTED），返回批次号、目录名、图片数、审批状态和是否已派单。";
                 case "submit_upload_batch" -> "将本人草稿或被退回的图片上传批次（SC 编号或 taskId）正式提交主管审批。";
                 case "review_upload_batch" -> "主管直接审批通过（APPROVE）或退回（REJECT）员工提交的待审批图片上传批次（传 SC 编号或 taskId，退回时需填原因 reason），写入审计日志。";
                 case "dispatch_detection_task" -> "主管直接将已审批可用且尚未派单的上传批次（SC 编号或 taskId）派单给在岗检测员工执行初检（立即生成 JC 编号并写入审计日志）。assignee 可传员工姓名、工号或登录账号。";
@@ -661,7 +661,7 @@ public class BusinessToolkitFactory {
             List<String> required;
             switch (name) {
                 case "list_upload_batches" -> {
-                    props.put("awaitingDispatch", Map.of("type", "boolean", "default", false, "description", "是否仅看已审批可用、等待派发初检的批次"));
+                    props.put("awaitingDispatch", Map.of("type", "boolean", "default", false, "description", "是否仅看可派单上传批次（含待分配初次检测任务和待分配复检任务）"));
                     props.put("approvalStatus", Map.of("type", "string", "enum", List.of("ALL", "DRAFT", "PENDING", "APPROVED", "REJECTED"), "default", "ALL"));
                     props.put("keyword", Map.of("type", "string", "maxLength", 80));
                     props.put("page", integerSchema(1, 10000, 1));

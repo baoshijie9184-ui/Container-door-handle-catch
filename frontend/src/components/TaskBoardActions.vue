@@ -11,6 +11,10 @@
         <el-button v-if="canDispatchUpload" size="small" type="primary" plain :disabled="busy" @click="emit('dispatch', { upload: row })">
           分配初次检测任务
         </el-button>
+        <el-button v-else-if="canDispatchReview && reviewTargetTaskId" size="small" type="primary" plain :disabled="busy"
+          @click="emit('reassign-review', { taskId: reviewTargetTaskId })">
+          分配复检任务
+        </el-button>
         <el-button v-else-if="!awaitingDispatch && !approvalActions.includes('approve') && isAwaitingInitialDetection(row)" size="small" type="primary" plain :disabled="busy"
           @click="router.push({ path: '/inspection/uploads/dispatch' })">分配初次检测任务</el-button>
         <template v-if="!awaitingDispatch && isDetectingRow">
@@ -86,6 +90,7 @@ const props = defineProps({
   dispatchReason: String,
   approvalActions: { type: Array, default: () => [] },
   canDispatchUpload: Boolean,
+  canDispatchReview: Boolean,
   supervisor: Boolean,
   uploadsOnly: Boolean,
   awaitingDispatch: Boolean,

@@ -202,6 +202,25 @@ public class FolderTaskBoard {
         return result;
     }
 
+    private static final Set<String> REVIEW_ASSIGNABLE_FLOWS = Set.of(
+            "PENDING_REVIEW", "REVIEWING", "CONFIRMED", "REWORK_REQUIRED", "RECHECK_REQUIRED", "HOLD");
+
+    private static String awaitingReviewDispatchSql(String alias) {
+        return alias + "status IN ('COMPLETED','PARTIAL_FAILED')"
+                + " AND COALESCE(" + alias + "review_status,'') NOT IN ('REVIEWED','SKIPPED')"
+                + " AND " + alias + "flow_status IN ('PENDING_REVIEW','REVIEWING','CONFIRMED','REWORK_REQUIRED','RECHECK_REQUIRED','HOLD')"
+                + " AND COALESCE(" + alias + "assignee,'')='' AND " + alias + "assignee_user_id IS NULL";
+    }
+
+    private static String awaitingReviewChildExistsSql(String childReadable) {
+        return "EXISTS (SELECT 1 FROM detection_task c WHERE c.task_type='OSS_FOLDER' AND c.status<>'CANCELLED'"
+                + " AND t.source_oss_prefix IS NOT NULL AND t.source_oss_prefix<>''"
+                + " AND BINARY c.source_oss_prefix=BINARY t.source_oss_prefix"
+                + " AND NOT EXISTS (SELECT 1 FROM detection_task newer WHERE newer.task_type='OSS_FOLDER'"
+                + " AND newer.status<>'CANCELLED' AND BINARY newer.source_oss_prefix=BINARY c.source_oss_prefix AND newer.id>c.id)"
+                + " AND " + childReadable + " AND " + awaitingReviewDispatchSql("c.") + ")";
+    }
+
     public PageRows uploads(String scope, String uploader, String keyword, String phase, boolean awaitingDispatch,
                             String approvalStatus, int page, int size) {
         var actor = users.authenticated();
@@ -211,9 +230,19 @@ public class FolderTaskBoard {
         var taskScope = access.currentSqlScope("t.");
         String readable = "("+taskScope.predicate()+")";
         var args = new MapSqlParameterSource(taskScope.parameters());
+        String childReadable = "1=1";
+        if (awaitingDispatch || (phase != null && !phase.isBlank())) {
+            var childScope = taskReadScope("c.");
+            if (childScope != null) {
+                childReadable = "(" + childScope.predicate() + ")";
+                childScope.parameters().forEach(args::addValue);
+            }
+        }
         String where = " WHERE "+UPLOAD_TYPES;
         if (awaitingDispatch) {
-            where += " AND (" + DetectionUploadApproval.USABLE + ")";
+            String awaitingReview = "(" + readable + " AND (" + awaitingReviewChildExistsSql(childReadable)
+                    + " OR (NOT (" + DetectionUploadApproval.OCCUPIED + ") AND " + awaitingReviewDispatchSql("t.") + ")))";
+            where += " AND ((" + DetectionUploadApproval.USABLE + ") OR " + awaitingReview + ")";
         }
         if (approvalStatus != null && !approvalStatus.isBlank()) {
             if (!DetectionUploadApproval.STATUSES.contains(approvalStatus)) throw bad("未知批次审批状态");
@@ -251,9 +280,6 @@ public class FolderTaskBoard {
         String effectiveUploadPhase = UPLOAD_FALLBACK_PHASE;
         if (phase != null && !phase.isBlank()) {
             if (!BOARD_PHASES.contains(phase)) throw bad("未知任务阶段");
-            var childScope = taskReadScope("c.");
-            String childReadable = childScope == null ? "1=1" : "(" + childScope.predicate() + ")";
-            if (childScope != null) childScope.parameters().forEach(args::addValue);
             effectiveUploadPhase = "COALESCE((SELECT " + phaseFromListPhaseSql(listPhaseSql("c."), true)
                     + " FROM detection_task c WHERE c.task_type='OSS_FOLDER' AND c.status<>'CANCELLED'"
                     + " AND t.source_oss_prefix IS NOT NULL AND t.source_oss_prefix<>''"
@@ -271,6 +297,7 @@ public class FolderTaskBoard {
             """+permitted+"1 ELSE 0 END AS canReadTask, "
             +permitted+"t.source_oss_prefix END AS prefix, "+permitted+effectiveUploadPhase+" END AS phase, "
             +permitted+LIST_PHASE+" END AS listPhase, "+permitted+"t.status END AS modelStatus, "
+            +permitted+"t.flow_status END AS rawFlowStatus, "
             +permitted+"t.review_status END AS reviewStatus, "
             +permitted+"t.processed_images END AS processedImages, "+permitted+"t.failed_images END AS failedImages, "
             +permitted+NO_DETECTION_IMAGES_SQL+" END AS noDetectionImages, "
@@ -357,6 +384,7 @@ public class FolderTaskBoard {
                            w.status AS childWorkUnitStatus,
                            %s AS listPhase,
                            t.status AS modelStatus,
+                           t.flow_status AS flowStatus,
                            t.review_status AS reviewStatus,
                            t.total_images AS totalImages,
                            t.processed_images AS processedImages,
@@ -413,12 +441,21 @@ public class FolderTaskBoard {
             Object rawReviewerId = row.remove("rawReviewerId");
             Object rawReviewer = row.remove("rawReviewer");
             Object rawDetectorId = row.remove("rawDetectorId");
+            Object rawFlowStatus = row.remove("rawFlowStatus");
             if (!permittedRow(row)) continue;
             var child = row.get("prefix") instanceof String prefix ? latestChildByPrefix.get(prefix) : null;
             boolean dispatched = child != null;
             Object effListPhase = dispatched ? child.get("listPhase") : row.get("listPhase");
             Object effModelStatus = dispatched ? child.get("modelStatus") : row.get("modelStatus");
+            Object effFlowStatus = dispatched ? child.get("flowStatus") : rawFlowStatus;
             Object effReviewStatus = dispatched ? child.get("reviewStatus") : row.get("reviewStatus");
+            boolean hasReviewAssignee = dispatched
+                    ? child.get("assigneeId") != null || (child.get("assignee") instanceof String a && !a.isBlank())
+                    : rawAssigneeId != null || (rawAssignee instanceof String a && !a.isBlank());
+            boolean canDispatchReview = Set.of("COMPLETED", "PARTIAL_FAILED").contains(Objects.toString(effModelStatus, ""))
+                    && !Set.of("REVIEWED", "SKIPPED").contains(Objects.toString(effReviewStatus, ""))
+                    && REVIEW_ASSIGNABLE_FLOWS.contains(Objects.toString(effFlowStatus, ""))
+                    && !hasReviewAssignee;
             row.put("dispatched", dispatched);
             if (dispatched) {
                 row.put("dispatchedTaskId", child.get("childTaskId"));
@@ -432,7 +469,9 @@ public class FolderTaskBoard {
             }
             row.put("effectiveListPhase", effListPhase);
             row.put("effectiveModelStatus", effModelStatus);
+            row.put("effectiveFlowStatus", effFlowStatus);
             row.put("effectiveReviewStatus", effReviewStatus);
+            row.put("canDispatchReview", canDispatchReview);
             row.put("effectiveTotalImages", dispatched && child.get("totalImages") != null ? child.get("totalImages") : row.get("totalImages"));
             row.put("effectiveProcessedImages", dispatched ? child.get("processedImages") : row.get("processedImages"));
             row.put("effectiveFailedImages", dispatched ? child.get("failedImages") : row.get("failedImages"));

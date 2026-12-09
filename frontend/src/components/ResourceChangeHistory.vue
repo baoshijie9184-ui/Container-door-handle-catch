@@ -7,14 +7,14 @@
       <el-button :loading="loading" @click="reload"><AppIcon name="Refresh" :size="14" />核对最新记录</el-button>
     </header>
     <form v-if="!compact" class="change-history-filters" @submit.prevent="search">
-      <label>业务域<el-select v-model="filters.domain" clearable placeholder="全部业务域"><el-option v-for="item in auditDomainOptions" :key="item.value" :label="item.label" :value="item.value" /></el-select></label>
-      <label>资源类型<el-input v-model="filters.resourceType" maxlength="64" placeholder="例如 DETECTION_TASK" clearable /></label>
-      <label>资源编号<el-input v-model="filters.resourceId" maxlength="128" placeholder="与资源类型同时填写" clearable /></label>
-      <label v-if="supervisor">操作人 / 账号<el-input v-model="filters.actor" maxlength="64" placeholder="姓名、工号或登录账号" clearable /></label>
-      <label v-if="supervisor">操作时角色<el-select v-model="filters.actorRole" clearable><el-option label="主管" value="SUPERVISOR" /><el-option label="检测人员" value="INSPECTOR" /></el-select></label>
-      <label>操作<el-input v-model="filters.action" maxlength="48" clearable placeholder="例如 UPDATE" /></label>
-      <label>开始时间<input v-model="filters.from" type="datetime-local" /></label>
-      <label>结束时间<input v-model="filters.to" type="datetime-local" /></label>
+      <label><span class="sr-only">业务域</span><el-select v-model="filters.domain" clearable placeholder="业务域"><el-option v-for="item in auditDomainOptions" :key="item.value" :label="item.label" :value="item.value" /></el-select></label>
+      <label><span class="sr-only">资源类型</span><el-input v-model="filters.resourceType" maxlength="64" placeholder="资源类型" clearable /></label>
+      <label><span class="sr-only">资源编号</span><el-input v-model="filters.resourceId" maxlength="128" placeholder="资源编号" clearable /></label>
+      <label v-if="supervisor"><span class="sr-only">操作人 / 账号</span><el-input v-model="filters.actor" maxlength="64" placeholder="操作人 / 账号" clearable /></label>
+      <label v-if="supervisor"><span class="sr-only">操作时角色</span><el-select v-model="filters.actorRole" clearable placeholder="角色"><el-option label="主管" value="SUPERVISOR" /><el-option label="检测人员" value="INSPECTOR" /></el-select></label>
+      <label><span class="sr-only">操作</span><el-input v-model="filters.action" maxlength="48" clearable placeholder="操作动作" /></label>
+      <label><span class="sr-only">开始时间</span><el-date-picker v-model="filters.from" type="datetime" value-format="YYYY-MM-DDTHH:mm" placeholder="开始时间" clearable /></label>
+      <label><span class="sr-only">结束时间</span><el-date-picker v-model="filters.to" type="datetime" value-format="YYYY-MM-DDTHH:mm" placeholder="结束时间" clearable /></label>
       <div class="change-filter-actions">
         <el-button type="primary" native-type="submit" :loading="loading">查询</el-button>
         <el-button @click="reset">重置</el-button>
@@ -197,10 +197,14 @@ async function validateDetailAccess() {
 .change-history-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; }
 .change-history h2 { display: flex; align-items: center; gap: 7px; font-size: 16px; margin: 0; }
 .change-history-heading p, .change-history-note { color: var(--app-text-secondary); font-size: 12.5px; line-height: 1.6; }
-.change-history-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: 10px 12px; margin: 14px 0; }
-.change-history-filters label { display: flex; flex-direction: column; gap: 5px; font-size: 12.5px; color: var(--app-text-secondary); }
-.change-history-filters input[type=datetime-local] { min-height: 34px; border: 1px solid var(--app-border); border-radius: 7px; padding: 0 8px; color: var(--app-text); background: var(--app-surface); min-width: 0; }
-.change-filter-actions { display: flex; align-items: flex-end; gap: 8px; }
+.change-history-filters { display: flex; align-items: center; flex-wrap: nowrap; gap: 8px; margin: 12px 0; }
+.change-history-filters label { flex: 1 1 0; min-width: 0; display: block; }
+.change-history-filters :deep(.el-select),
+.change-history-filters :deep(.el-input),
+.change-history-filters :deep(.el-date-editor) { width: 100%; }
+.change-filter-actions { flex: 0 0 auto; display: flex; align-items: center; flex-wrap: nowrap; gap: 6px; }
+.change-filter-actions .el-button + .el-button { margin-left: 0; }
+@media (max-width: 960px) { .change-history-filters { flex-wrap: wrap; } .change-history-filters label { flex: 1 1 calc(50% - 8px); } }
 .change-new-records { display: flex; justify-content: space-between; align-items: center; background: var(--app-primary-light); padding: 8px 14px; border: 1px solid #d4e3fc; border-radius: 8px; font-size: 13px; }
 .change-timeline { list-style: none; margin: 12px 0 0; padding: 0; }
 .change-timeline > li { padding: 14px 0; border-top: 1px solid var(--app-border); }

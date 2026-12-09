@@ -59,13 +59,11 @@
     <div v-if="statsError" class="statistics-notice" role="alert"><AppIcon name="Warning" :size="17" /><span>{{ statsError }}</span><el-button size="small" :loading="statsLoading" @click="fetchDeviceStats">重新读取统计</el-button></div>
 
     <form class="toolbar-panel management-filter-form" @submit.prevent="searchDevices">
-      <label for="device-code-query">采集设备编号<el-input id="device-code-query" v-model="filters.deviceCode" placeholder="输入 CAM 编号" clearable /></label>
-      <label for="device-model-query">设备型号<el-input id="device-model-query" v-model="filters.modelName" placeholder="输入设备型号" clearable /></label>
-      <div class="management-filter-actions"><el-button type="primary" native-type="submit" :loading="loading"><AppIcon name="Search" :size="15" />查询</el-button><el-button native-type="button" :aria-expanded="moreFilters" aria-controls="advanced-filters" @click="moreFilters=!moreFilters"><AppIcon name="Filter" :size="14" />更多筛选<span v-if="extraFilterCount">（{{ extraFilterCount }}）</span></el-button><el-button @click="resetFilters"><AppIcon name="Refresh" :size="15" />重置</el-button></div>
-      <div v-show="moreFilters" id="advanced-filters" class="management-advanced-filters">
-        <label for="device-serial-query">序列号<el-input id="device-serial-query" v-model="filters.serialNumber" placeholder="输入序列号" clearable /></label>
-        <label for="device-status-query">设备业务状态<el-select id="device-status-query" v-model="filters.status" placeholder="全部状态" clearable><el-option v-for="item in statusOptions" :key="item.value" :label="item.label" :value="item.value" /></el-select></label>
-      </div>
+      <label for="device-code-query"><span class="sr-only">采集设备编号</span><el-input id="device-code-query" v-model="filters.deviceCode" placeholder="采集设备编号（CAM）" clearable /></label>
+      <label for="device-model-query"><span class="sr-only">设备型号</span><el-input id="device-model-query" v-model="filters.modelName" placeholder="设备型号" clearable /></label>
+      <label for="device-serial-query"><span class="sr-only">序列号</span><el-input id="device-serial-query" v-model="filters.serialNumber" placeholder="厂家序列号" clearable /></label>
+      <label for="device-status-query"><span class="sr-only">设备业务状态</span><el-select id="device-status-query" v-model="filters.status" placeholder="业务状态" clearable><el-option v-for="item in statusOptions" :key="item.value" :label="item.label" :value="item.value" /></el-select></label>
+      <div class="management-filter-actions"><el-button type="primary" native-type="submit" :loading="loading"><AppIcon name="Search" :size="15" />查询</el-button><el-button @click="resetFilters"><AppIcon name="Refresh" :size="15" />重置</el-button></div>
     </form>
     <p v-if="writeBusy" class="management-write-progress" role="status"><AppIcon name="Connection" :size="16" />正在等待删除操作回执，请稍候</p>
     <el-alert v-if="mutationNotice" :title="mutationNotice" :type="mutationUncertain ? 'warning' : mutationFailed ? 'error' : 'info'" show-icon :closable="false" />

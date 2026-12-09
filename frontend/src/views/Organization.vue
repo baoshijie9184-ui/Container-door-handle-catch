@@ -24,7 +24,7 @@
         <div class="section-heading"><h2 id="organization-department-heading" ref="departmentHeadingRef" tabindex="-1"><AppIcon name="Collection" :size="19" />部门 / 班组 <small>{{ departmentsLoaded?'已读取 '+departments.length+' 个':'数量待核对' }}</small></h2><el-button type="primary" :disabled="loading||saving||!!error||!!departmentReadError" @click="openDepartment"><AppIcon name="Plus" :size="16" />新增部门</el-button></div>
         <el-alert v-if="departmentReadError&&departments.length" :title="departmentReadError" type="error" :closable="false" />
         <template v-if="departments.length">
-          <label v-if="departments.length>6 || departmentQuery" class="department-local-query"><span><AppIcon name="Search" :size="14" />查找已读取部门</span><el-input ref="departmentSearchRef" v-model="departmentQuery" maxlength="200" clearable aria-label="按名称或编号查找本次已读取的部门" placeholder="部门名称或 ID" /></label>
+          <label v-if="departments.length>6 || departmentQuery" class="department-local-query"><span class="sr-only">查找已读取部门</span><el-input ref="departmentSearchRef" v-model="departmentQuery" maxlength="200" clearable aria-label="按名称或编号查找本次已读取的部门" placeholder="按名称或 ID 查找部门"><template #prefix><AppIcon name="Search" :size="14" /></template></el-input></label>
           <p v-if="departmentQuery.trim()" id="organization-department-scope" class="department-query-scope" role="status">匹配 {{ departmentMatches.length }} / {{ departments.length }} 个部门</p>
           <div v-if="departmentMatches.length" class="department-read-region" :class="{'is-scrollable':departmentMatches.length>8}" :tabindex="departmentMatches.length>8 ? 0 : undefined" :role="departmentMatches.length>8 ? 'region' : undefined"><ul class="department-tags" role="list"><li v-for="d in departmentMatches" :key="d.id" class="organization-department"><AppIcon name="Collection" :size="16" /><span>{{ d.name||'部门名称未记录' }}</span><small>部门 ID {{ d.id }}</small><ResourceMutationSummary v-if="userStore.capabilities?.changeHistory" :latest="departmentChanges[String(d.id)]" :revision="d.version" resource-type="DEPARTMENT" :resource-id="d.id" domain="ORGANIZATION" /></li></ul></div>
           <CollectionEmptyState v-else filtered filtered-title="本次已读部门中没有匹配项" @reset="clearDepartmentQuery" />
@@ -34,7 +34,7 @@
       <section class="table-panel">
         <form class="account-toolbar" @submit.prevent="search">
           <h2><AppIcon name="Connection" :size="19" />账号员工关联</h2>
-          <div class="organization-account-query"><label for="organization-account-query">登录账号</label><el-input id="organization-account-query" v-model="keyword" placeholder="查找登录账号" clearable /></div>
+          <div class="organization-account-query"><label for="organization-account-query" class="sr-only">登录账号</label><el-input id="organization-account-query" v-model="keyword" placeholder="查找登录账号" clearable /></div>
           <el-button :loading="loading" native-type="submit"><AppIcon name="Search" :size="16" />查询</el-button>
           <el-button v-if="keyword.trim()" @click="resetSearch">清空筛选</el-button>
         </form>
@@ -321,12 +321,11 @@ h2 { margin: 0 0 16px; font-size: 18px; color: #0f172a; }
 .identity-grid div { display: flex; flex-direction: column; gap: 8px; }
 .identity-grid > div > span, .muted { color: #64748b; font-size: 13px; }
 .identity-grid strong { color: #0f172a; overflow-wrap: anywhere; }
-.section-heading, .account-toolbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
-.section-heading h2, .account-toolbar h2 { margin: 0; margin-right: auto; }
+.section-heading, .account-toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: nowrap; margin-bottom: 16px; }
+.section-heading h2, .account-toolbar h2 { margin: 0; margin-right: auto; white-space: nowrap; }
 .account-toolbar .el-input { width: 220px; }
 .department-tags { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 18px; list-style:none; margin:0; padding:0; }
-.department-local-query { display:grid; gap:7px; margin:0 0 12px; max-width:420px; font-size:12px; line-height:1.8; color:var(--app-text-secondary); }
-.department-local-query > span { display:flex; align-items:center; gap:6px; }
+.department-local-query { display:flex; align-items:center; gap:8px; margin:0 0 12px; max-width:360px; }
 .department-query-scope { margin:0 0 14px; color:var(--app-text-secondary); font-size:12px; line-height:1.85; overflow-wrap:anywhere; }
 .department-read-region { min-width:0; }
 .department-read-region.is-scrollable { max-height:260px; max-height:min(260px,45dvh); overflow:auto; overscroll-behavior:contain; padding:2px; scrollbar-gutter:stable; }

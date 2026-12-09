@@ -59,7 +59,7 @@
       <div class="memory-list-heading"><h3><AgentSectionIcon kind="memory" small />已保存记忆</h3><span>{{ loading && !items.length ? '正在读取' : listError && !items.length ? '读取未完成' : `已读取 ${items.length} 条` }}{{ items.length && hasMore ? '，还有更多' : '' }}</span></div>
       <CollectionEmptyState v-if="!items.length" :loading="loading" :error="listError" empty-title="暂无已保存记忆" @retry="refresh" />
       <p v-if="listError&&items.length" class="memory-error" role="alert">{{ listError }}</p>
-      <div v-if="items.length||memoryQuery" class="memory-local-search"><label for="memory-local-query">查找已读取记忆<el-input id="memory-local-query" v-model="memoryQuery" clearable maxlength="200" placeholder="正文、记忆编号或来源会话" aria-label="查找本页已读取记忆"><template #prefix><AppIcon name="Search" :size="16" /></template></el-input></label><p v-if="memoryQuery.trim()" role="status">匹配 {{ visibleItems.length }} / {{ items.length }} 条</p></div>
+      <div v-if="items.length||memoryQuery" class="memory-local-search"><label for="memory-local-query"><span class="sr-only">查找已读取记忆</span><el-input id="memory-local-query" v-model="memoryQuery" clearable maxlength="200" placeholder="查找已读取记忆（正文、编号或来源会话）" aria-label="查找本页已读取记忆"><template #prefix><AppIcon name="Search" :size="16" /></template></el-input></label><p v-if="memoryQuery.trim()" role="status">匹配 {{ visibleItems.length }} / {{ items.length }} 条</p></div>
       <TransitionGroup name="memory" tag="div">
         <MemoryRecord v-for="item in pagedVisibleItems" :key="item.id" :item="item" :clock="clock" :disabled="busy||loading||editor.visible||policy.visible" @similar="duplicatePanel.open($event)" @policy="openPolicy" @edit="edit" @remove="remove" />
       </TransitionGroup>
@@ -259,8 +259,8 @@ onMounted(()=>{clockTimer=setInterval(()=>clock.value=Date.now(),30000);refresh(
 <style scoped>
 .memory-list-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 .memory-list-heading h3 { margin: 0; }
-.memory-local-search { display:flex; align-items:flex-end; flex-wrap:wrap; gap:12px 22px; margin:18px 0; }
-.memory-local-search > label { display:grid; gap:7px; flex:1 1 280px; min-width:0; max-width:440px; font-size:12px; line-height:1.85; color:var(--app-text-secondary); }
+.memory-local-search { display:flex; align-items:center; flex-wrap:nowrap; gap:12px; margin:14px 0; }
+.memory-local-search > label { display:block; flex:1 1 280px; min-width:0; max-width:440px; }
 .memory-local-search > p { display:grid; gap:3px; font-size:12px; line-height:1.85; color:var(--app-text-secondary); margin:0; }
 .memory-no-match { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:10px; padding:22px 12px; border-top:1px solid var(--app-border); }
 .memory-no-match > .el-icon { color:var(--app-primary); }

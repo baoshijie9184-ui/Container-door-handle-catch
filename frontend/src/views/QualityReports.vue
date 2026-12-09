@@ -537,11 +537,11 @@ onBeforeUnmount(()=>{detailGeneration++;loadGeneration++;events.value=[];eventsE
 .report-collection > .collection-heading { padding:15px 20px 0; border:0; }
 .report-list-meta { display:flex; align-items:center; gap:6px; color:var(--app-text-secondary); font-size:16px; }
 .report-list-meta .el-button { color:var(--app-text-secondary); }
-.report-toolbar { display:flex; flex-wrap:wrap; align-items:center; padding:12px 20px 16px; }
+.report-toolbar { display:flex; flex-wrap:nowrap; align-items:center; gap:10px; padding:12px 20px 16px; }
 .report-filter-field { min-width:0; }
-.report-keyword-field { width:min(100%,280px); }
-.report-state-field { width:176px; }
-.report-search-actions { display:flex; align-items:center; flex-wrap:wrap; gap:6px 10px; }
+.report-keyword-field { flex:1 1 240px; max-width:340px; }
+.report-state-field { flex:0 1 176px; }
+.report-search-actions { flex:0 0 auto; display:flex; align-items:center; flex-wrap:nowrap; gap:8px; }
 .report-search-actions .el-button + .el-button { margin-left:0; }
 .report-search-actions a { color:var(--app-primary); font-size:16.5px; text-underline-offset:3px; }
 .report-applied-query,.report-query-note { margin:0 20px 12px; color:var(--app-text-secondary); font-size:16px; line-height:1.7; overflow-wrap:anywhere; }

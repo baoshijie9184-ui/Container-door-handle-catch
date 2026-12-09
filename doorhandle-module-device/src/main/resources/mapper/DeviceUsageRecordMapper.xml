@@ -11,7 +11,7 @@
                 AND device_id = #{deviceId}
             </if>
             <if test="deviceCode != null and deviceCode != ''">
-                AND (device_code LIKE CONCAT('%', #{deviceCode}, '%') OR serial_number LIKE CONCAT('%', #{deviceCode}, '%'))
+                AND (device_code LIKE CONCAT('%', #{deviceCode}, '%') OR serial_number LIKE CONCAT('%', #{deviceCode}, '%') OR CAST(id AS CHAR) = #{deviceCode})
             </if>
             <if test="employeeName != null and employeeName != ''">
                 AND employee_name LIKE CONCAT('%', #{employeeName}, '%')
@@ -32,7 +32,7 @@
                 AND start_time &lt;= #{startTimeEnd}
             </if>
         </where>
-        ORDER BY start_time DESC, id DESC
+        ORDER BY id DESC
         LIMIT #{offset}, #{limit}
     </select>
 
@@ -45,7 +45,7 @@
                 AND device_id = #{deviceId}
             </if>
             <if test="deviceCode != null and deviceCode != ''">
-                AND (device_code LIKE CONCAT('%', #{deviceCode}, '%') OR serial_number LIKE CONCAT('%', #{deviceCode}, '%'))
+                AND (device_code LIKE CONCAT('%', #{deviceCode}, '%') OR serial_number LIKE CONCAT('%', #{deviceCode}, '%') OR CAST(id AS CHAR) = #{deviceCode})
             </if>
             <if test="employeeName != null and employeeName != ''">
                 AND employee_name LIKE CONCAT('%', #{employeeName}, '%')

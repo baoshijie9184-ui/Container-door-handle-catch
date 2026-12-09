@@ -45,15 +45,13 @@
     <div v-if="statsError" class="statistics-notice" role="alert"><AppIcon name="Warning" :size="17" /><span>{{ statsError }}</span><el-button size="small" :loading="statsLoading" @click="fetchEmployeeStats">重新读取统计</el-button></div>
 
     <form class="toolbar-panel management-filter-form" @submit.prevent="searchEmployees">
-      <label for="employee-name-query">姓名<el-input id="employee-name-query" v-model="filters.name" placeholder="输入姓名" clearable /></label>
-      <label for="employee-number-query">员工编号<el-input id="employee-number-query" v-model="filters.employeeNumber" placeholder="输入员工编号" clearable /></label>
-      <div class="management-filter-actions"><el-button type="primary" native-type="submit" :loading="loading"><AppIcon name="Search" :size="15" />查询</el-button><el-button native-type="button" :aria-expanded="moreFilters" aria-controls="advanced-filters" @click="moreFilters=!moreFilters"><AppIcon name="Filter" :size="14" />更多筛选<span v-if="extraFilterCount">（{{ extraFilterCount }}）</span></el-button><el-button @click="resetFilters"><AppIcon name="Refresh" :size="15" />重置</el-button></div>
-      <div v-show="moreFilters" id="advanced-filters" class="management-advanced-filters">
-        <label v-if="isSupervisor" for="employee-contact-query">联系方式<el-input id="employee-contact-query" v-model="filters.contact" placeholder="输入联系方式" clearable /></label>
-        <label for="employee-department-query">部门 / 班组<el-input id="employee-department-query" v-model="filters.department" placeholder="输入部门或班组" clearable /></label>
-        <label for="employee-type-query">业务岗位类型<el-select id="employee-type-query" v-model="filters.employeeType" placeholder="全部类型" clearable><el-option v-for="item in employeeTypeOptions" :key="item.value" :label="item.label" :value="item.value" /></el-select></label>
-        <label for="employee-status-query">在岗状态<el-select id="employee-status-query" v-model="filters.status" placeholder="全部状态" clearable><el-option v-for="item in statusOptions" :key="item.value" :label="item.label" :value="item.value" /></el-select></label>
-      </div>
+      <label for="employee-name-query"><span class="sr-only">姓名</span><el-input id="employee-name-query" v-model="filters.name" placeholder="姓名" clearable /></label>
+      <label for="employee-number-query"><span class="sr-only">员工编号</span><el-input id="employee-number-query" v-model="filters.employeeNumber" placeholder="员工编号" clearable /></label>
+      <label v-if="isSupervisor" for="employee-contact-query"><span class="sr-only">联系方式</span><el-input id="employee-contact-query" v-model="filters.contact" placeholder="联系方式" clearable /></label>
+      <label for="employee-department-query"><span class="sr-only">部门 / 班组</span><el-input id="employee-department-query" v-model="filters.department" placeholder="部门 / 班组" clearable /></label>
+      <label for="employee-type-query"><span class="sr-only">业务岗位类型</span><el-select id="employee-type-query" v-model="filters.employeeType" placeholder="岗位类型" clearable><el-option v-for="item in employeeTypeOptions" :key="item.value" :label="item.label" :value="item.value" /></el-select></label>
+      <label for="employee-status-query"><span class="sr-only">在岗状态</span><el-select id="employee-status-query" v-model="filters.status" placeholder="在岗状态" clearable><el-option v-for="item in statusOptions" :key="item.value" :label="item.label" :value="item.value" /></el-select></label>
+      <div class="management-filter-actions"><el-button type="primary" native-type="submit" :loading="loading"><AppIcon name="Search" :size="15" />查询</el-button><el-button @click="resetFilters"><AppIcon name="Refresh" :size="15" />重置</el-button></div>
     </form>
     <p v-if="writeBusy" class="management-write-progress" role="status"><AppIcon name="Connection" :size="16" />正在等待删除操作回执，请稍候</p>
     <el-alert v-if="mutationNotice" :title="mutationNotice" :type="mutationUncertain ? 'warning' : mutationFailed ? 'error' : 'info'" show-icon :closable="false" />

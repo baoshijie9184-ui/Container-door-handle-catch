@@ -8,8 +8,8 @@
     <ResourceChangeHistory v-if="userStore.capabilities?.changeHistory === true" />
     <section class="toolbar-panel app-panel audit-filters" aria-label="筛选业务操作">
       <form class="audit-filter-form" @submit.prevent="search">
-        <label for="audit-domain">业务域
-          <el-select id="audit-domain" v-model="domain" filterable allow-create default-first-option clearable placeholder="选择业务域，留空查询全部">
+        <label for="audit-domain"><span class="sr-only">业务域</span>
+          <el-select id="audit-domain" v-model="domain" filterable allow-create default-first-option clearable placeholder="按业务域筛选（留空查询全部）">
             <el-option v-for="item in auditDomainOptions" :key="item.value" :label="item.label" :value="item.value" />
           </el-select>
         </label>
@@ -239,8 +239,8 @@ onBeforeUnmount(() => { disposed = true; channel.version++ })
 </script>
 <style scoped>
 .operations-page { gap: 14px; min-width: 0; }
-.audit-filter-form { display: grid; grid-template-columns: minmax(220px, 420px) minmax(0, 1fr); align-items: end; gap: 12px 18px; }
-.audit-filter-form > label { display: grid; gap: 6px; min-width: 0; color: var(--app-text-secondary); font-size: 13px; line-height: 1.5; }
+.audit-filter-form { display: flex; align-items: center; flex-wrap: nowrap; gap: 10px; width: 100%; }
+.audit-filter-form > label { flex: 0 1 360px; min-width: 0; display: block; }
 .audit-filter-form .el-select { width: 100%; }
 .audit-table { min-width: 0; overflow-x: auto; }
 .audit-cell { display: grid; gap: 3px; min-width: 0; line-height: 1.5; padding: 3px 0; }

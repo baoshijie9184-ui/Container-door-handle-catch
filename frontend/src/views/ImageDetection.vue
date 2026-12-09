@@ -132,18 +132,13 @@
             <router-link :to="{ path: '/inspection/history', query: { ...route.query, completedResults: undefined } }">切换到全部记录</router-link>
           </p>
           <form class="history-query-form" @submit.prevent="onHistorySearch">
-            <label for="history-keyword" class="history-query-keyword"><span class="history-visually-hidden">任务编号或文件夹</span><el-input id="history-keyword" v-model="historySearchKeyword" clearable placeholder="搜索任务编号（如 JC-294）或文件夹"><template #prefix><AppIcon name="Search" :size="15" /></template></el-input></label>
+            <label for="history-keyword" class="history-query-keyword"><span class="history-visually-hidden">任务编号或文件夹</span><el-input id="history-keyword" v-model="historySearchKeyword" clearable placeholder="任务编号或文件夹"><template #prefix><AppIcon name="Search" :size="15" /></template></el-input></label>
+            <label for="history-collector"><span class="history-visually-hidden">采集人员</span><el-input id="history-collector" v-model="historyFilterCollector" clearable placeholder="采集人员" /></label>
+            <label for="history-device"><span class="history-visually-hidden">设备名称</span><el-input id="history-device" v-model="historyFilterDevice" clearable placeholder="设备编号" /></label>
+            <label for="history-region"><span class="history-visually-hidden">采集城市</span><CollectionCitySelect id="history-region" v-model="historyFilterRegion" placeholder="全部城市" /></label>
             <div class="history-query-actions">
               <el-button type="primary" native-type="submit" :loading="historyLoading"><AppIcon name="Search" :size="15" />查询</el-button>
-              <el-button native-type="button" :aria-expanded="historyMoreFiltersOpen" aria-controls="history-advanced-filters" @click="historyMoreFiltersOpen = !historyMoreFiltersOpen">
-                <AppIcon name="Filter" :size="14" />更多筛选<span v-if="historyAdvancedCount">（{{ historyAdvancedCount }}）</span>
-              </el-button>
               <el-button v-if="hasHistoryFilters" native-type="button" @click="onHistoryReset"><AppIcon name="Refresh" :size="15" />重置</el-button>
-            </div>
-            <div v-show="historyMoreFiltersOpen" id="history-advanced-filters" class="history-advanced-filters">
-              <label for="history-collector">采集人员<el-input id="history-collector" v-model="historyFilterCollector" clearable placeholder="输入采集人员" /></label>
-              <label for="history-device">设备名称<el-input id="history-device" v-model="historyFilterDevice" clearable placeholder="输入采集设备名称" /></label>
-              <label for="history-region">采集城市<CollectionCitySelect id="history-region" v-model="historyFilterRegion" placeholder="全部城市" /></label>
             </div>
           </form>
           <p v-if="historyLoaded && Object.keys(historyAppliedFilters).length" class="history-applied-query">当前筛选 · {{ historyAppliedDescription }}</p>
@@ -1214,11 +1209,11 @@ async function validateCollaborationAccess(){
 .history-scope-note { display:flex; align-items:center; flex-wrap:wrap; gap:4px 12px; margin:0 0 12px; color:var(--app-text-secondary); font-size:14px; line-height:1.6; }
 .history-scope-note a { color:var(--app-primary); }
 .history-visually-hidden { position:absolute; width:1px; height:1px; margin:-1px; padding:0; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0; }
-.history-query-form { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:10px; align-items:end; margin-bottom:14px; }
-.history-query-form label { display:grid; gap:7px; min-width:0; color:var(--app-text-secondary); font-size:12px; line-height:1.8; }
-.history-query-actions { display:flex; align-items:center; flex-wrap:wrap; gap:8px; min-height:32px; }
+.history-query-form { display:flex; align-items:center; flex-wrap:nowrap; gap:8px; margin-bottom:14px; }
+.history-query-form label { flex:1 1 0; min-width:0; display:block; }
+.history-query-form .history-query-keyword { flex:1.5 1 0; }
+.history-query-actions { flex:0 0 auto; display:flex; align-items:center; flex-wrap:nowrap; gap:8px; min-height:32px; }
 .history-query-actions .el-button + .el-button { margin-left:0; }
-.history-advanced-filters { grid-column:1 / -1; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; padding:10px 12px; border-radius:8px; background:var(--app-surface-muted); }
 .history-applied-query { margin:0 0 14px; color:var(--app-text-secondary); font-size:12px; line-height:1.85; overflow-wrap:anywhere; }
 .history-filter-note { padding:10px 12px; margin:0 0 16px; border-radius:7px; background:var(--app-primary-soft); color:var(--app-text-secondary); font-size:12px; line-height:1.85; }
 .history-records-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:stretch; gap:18px; }

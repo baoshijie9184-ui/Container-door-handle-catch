@@ -1107,32 +1107,41 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 12px 16px;
-  padding: 13px 16px;
+  flex-wrap: nowrap;
+  gap: 10px 14px;
+  padding: 11px 16px;
   border-bottom: 1px solid var(--app-border);
 }
 
 .status-tabs {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
+  flex-wrap: nowrap;
+  gap: 4px;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.status-tabs::-webkit-scrollbar {
+  display: none;
 }
 
 .status-tab {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  min-height: 40px;
-  padding: 0 13px;
+  gap: 5px;
+  min-height: 36px;
+  padding: 0 11px;
   border: 0;
   border-radius: 8px;
   background: transparent;
   color: var(--app-text-secondary);
   font: inherit;
-  font-size: 17px;
+  font-size: 14.5px;
   font-weight: 500;
+  white-space: nowrap;
   cursor: pointer;
   transition: background var(--app-transition-fast), color var(--app-transition-fast);
 }
@@ -1165,9 +1174,12 @@ onBeforeUnmount(() => {
 .filter-search {
   display: flex;
   align-items: center;
+  flex-wrap: nowrap;
   gap: 8px;
-  flex: 0 1 460px;
-  max-width: 100%;
+  flex: 1 1 260px;
+  max-width: 400px;
+  min-width: 0;
+  margin-left: auto;
 }
 
 .filter-search :deep(.el-input) {

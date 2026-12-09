@@ -3,8 +3,14 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
 
-test('DeviceUsageRecordList shows CJ collection number, supervisor return confirmation, and upload shortcut', () => {
+test('DeviceUsageRecordList uses auto-increment usage ID as primary column and keeps CJ collection number, supervisor return confirmation, and upload shortcut', () => {
   const usage = fs.readFileSync(path.resolve(__dirname, '../src/views/device/DeviceUsageRecordList.vue'), 'utf8')
+  const usageIdIdx = usage.indexOf('label="使用编号"')
+  const cjIdx = usage.indexOf('label="采集编号"')
+  assert.ok(usageIdIdx !== -1, 'DeviceUsageRecordList should include primary 使用编号 column')
+  assert.ok(cjIdx > usageIdIdx, '使用编号 should come before 采集编号')
+  assert.match(usage, /prop="id"\s+label="使用编号"/)
+  assert.match(usage, /class="usage-filter-row"/)
   assert.match(usage, /label="采集编号"/)
   assert.match(usage, /row\.collectionNumber/)
   assert.match(usage, /\/api\/device-usage-records\/\$\{id\}\/return/)

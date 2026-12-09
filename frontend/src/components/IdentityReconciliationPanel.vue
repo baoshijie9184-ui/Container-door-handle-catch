@@ -10,9 +10,9 @@
     <el-alert v-if="!enabled" title="当前环境尚未启用历史核对。" type="info" :closable="false" show-icon />
     <p v-else-if="!canCreate && !creating" class="generation-note" role="status">{{ original ? '请先核对保留的原生成请求，再生成新的摘要。' : disabled ? '请等待当前预览或确认操作结束。' : !sourceProtection ? '启用身份来源记录后，才能生成核对摘要。' : !Number.isSafeInteger(revision) || revision < 0 ? '请先重新读取任务预览，取得有效控制版本。' : '正在读取核对结果，请稍候。' }}</p>
     <form class="report-lookup" @submit.prevent="lookup">
-      <label :for="`${panelId}-request`">按原请求编号查询</label>
+      <label :for="`${panelId}-request`" class="sr-only">按原请求编号查询</label>
       <div class="report-search">
-        <el-input :id="`${panelId}-request`" v-model="query" :disabled="statusBusy || creating" maxlength="128" clearable placeholder="输入原核对请求编号" />
+        <el-input :id="`${panelId}-request`" v-model="query" :disabled="statusBusy || creating" maxlength="128" clearable placeholder="按原核对请求编号查询" />
         <el-button native-type="submit" :loading="statusBusy" :disabled="creating" :icon="Search">只读核对</el-button>
         <el-button v-if="notRecorded && original" :disabled="creating || statusBusy || disabled" @click="submitOriginal">重试原生成请求</el-button>
       </div>

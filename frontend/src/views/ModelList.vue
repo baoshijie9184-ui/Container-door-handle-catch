@@ -18,10 +18,10 @@
     <p class="management-scope-note"><AppIcon name="Tickets" :size="16" /><router-link to="/agent/model-quotas">{{ isSupervisor ? '查看模型用量统计' : '查看我的模型用量' }}</router-link></p>
     <section class="toolbar-panel app-panel">
       <form class="management-filter-form model-filter-form" @submit.prevent="handleSearch">
-        <label for="detection-model-filter-id">模型 ID<el-input id="detection-model-filter-id" v-model="searchForm.modelId" placeholder="正整数编号" inputmode="numeric" clearable /></label>
-        <label for="detection-model-filter-name">模型名称<el-input id="detection-model-filter-name" v-model="searchForm.modelName" placeholder="按登记名称查询" clearable /></label>
-        <label for="detection-model-filter-version">版本号<el-input id="detection-model-filter-version" v-model="searchForm.version" placeholder="按登记版本查询" clearable /></label>
-        <label for="detection-model-filter-status">发布状态<el-select id="detection-model-filter-status" v-model="searchForm.status" placeholder="全部状态" clearable><el-option v-for="(label,code) in statusLabelMap" :key="code" :label="label" :value="code" /></el-select></label>
+        <label for="detection-model-filter-id"><span class="sr-only">模型 ID</span><el-input id="detection-model-filter-id" v-model="searchForm.modelId" placeholder="模型 ID" inputmode="numeric" clearable /></label>
+        <label for="detection-model-filter-name"><span class="sr-only">模型名称</span><el-input id="detection-model-filter-name" v-model="searchForm.modelName" placeholder="模型名称" clearable /></label>
+        <label for="detection-model-filter-version"><span class="sr-only">版本号</span><el-input id="detection-model-filter-version" v-model="searchForm.version" placeholder="版本号" clearable /></label>
+        <label for="detection-model-filter-status"><span class="sr-only">发布状态</span><el-select id="detection-model-filter-status" v-model="searchForm.status" placeholder="发布状态" clearable><el-option v-for="(label,code) in statusLabelMap" :key="code" :label="label" :value="code" /></el-select></label>
         <div class="management-filter-actions"><el-button type="primary" native-type="submit" :loading="loading"><AppIcon name="Search" :size="16" />查询</el-button><el-button @click="resetSearch"><AppIcon name="Refresh" :size="16" />重置</el-button></div>
       </form>
       <el-alert v-if="filterError" :title="filterError" type="warning" show-icon :closable="false" />

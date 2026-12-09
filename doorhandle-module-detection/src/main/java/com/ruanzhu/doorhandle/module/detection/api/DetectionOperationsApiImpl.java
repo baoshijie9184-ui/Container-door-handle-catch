@@ -96,9 +96,21 @@ public class DetectionOperationsApiImpl implements DetectionOperationsApi {
             params.add(normalized);
         }
         if (awaitingDispatch) {
-            where.append(" AND t.status IN ('READY','UPLOADED') AND COALESCE(t.processed_images,0)=0 AND t.total_images>0 ")
-                 .append(" AND t.upload_approval_status='APPROVED' ")
-                 .append(" AND NOT EXISTS (SELECT 1 FROM detection_task f WHERE f.task_type='OSS_FOLDER' AND f.status<>'CANCELLED' AND BINARY f.source_oss_prefix=BINARY t.source_oss_prefix) ");
+            String awaitingInitial = "(t.status IN ('READY','UPLOADED') AND COALESCE(t.processed_images,0)=0 AND t.total_images>0"
+                    + " AND t.upload_approval_status='APPROVED'"
+                    + " AND NOT EXISTS (SELECT 1 FROM detection_task f WHERE f.task_type='OSS_FOLDER' AND f.status<>'CANCELLED' AND BINARY f.source_oss_prefix=BINARY t.source_oss_prefix))";
+            String awaitingChildReview = "EXISTS (SELECT 1 FROM detection_task c WHERE c.task_type='OSS_FOLDER' AND c.status<>'CANCELLED'"
+                    + " AND t.source_oss_prefix IS NOT NULL AND t.source_oss_prefix<>''"
+                    + " AND BINARY c.source_oss_prefix=BINARY t.source_oss_prefix"
+                    + " AND NOT EXISTS (SELECT 1 FROM detection_task newer WHERE newer.task_type='OSS_FOLDER' AND newer.status<>'CANCELLED' AND BINARY newer.source_oss_prefix=BINARY c.source_oss_prefix AND newer.id>c.id)"
+                    + " AND c.status IN ('COMPLETED','PARTIAL_FAILED') AND COALESCE(c.review_status,'') NOT IN ('REVIEWED','SKIPPED')"
+                    + " AND c.flow_status IN ('PENDING_REVIEW','REVIEWING','CONFIRMED','REWORK_REQUIRED','RECHECK_REQUIRED','HOLD')"
+                    + " AND COALESCE(c.assignee,'')='' AND c.assignee_user_id IS NULL)";
+            String awaitingDirectReview = "(NOT EXISTS (SELECT 1 FROM detection_task f WHERE f.task_type='OSS_FOLDER' AND f.status<>'CANCELLED' AND BINARY f.source_oss_prefix=BINARY t.source_oss_prefix)"
+                    + " AND t.status IN ('COMPLETED','PARTIAL_FAILED') AND COALESCE(t.review_status,'') NOT IN ('REVIEWED','SKIPPED')"
+                    + " AND t.flow_status IN ('PENDING_REVIEW','REVIEWING','CONFIRMED','REWORK_REQUIRED','RECHECK_REQUIRED','HOLD')"
+                    + " AND COALESCE(t.assignee,'')='' AND t.assignee_user_id IS NULL)";
+            where.append(" AND (").append(awaitingInitial).append(" OR ").append(awaitingChildReview).append(" OR ").append(awaitingDirectReview).append(") ");
         }
         if (keyword != null && !keyword.isBlank()) {
             String kw = keyword.trim();

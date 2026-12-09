@@ -1,6 +1,6 @@
 export const productionDispatch = {
   collection: { path: '/operations/collection-dispatch', label: '采集派单', icon: 'Picture', desc: '向采集员分派图片采集任务', supervisorOnly: true },
-  detection: { path: '/inspection/uploads/dispatch', label: '检测派单', icon: 'FolderOpened', desc: '从可用上传记录分派初次检测任务', supervisorOnly: true },
+  detection: { path: '/inspection/uploads/dispatch', label: '检测派单', icon: 'FolderOpened', desc: '从可派单上传分配初次检测任务与复检任务', supervisorOnly: true },
   verification: { path: '/inspection/tasks/verification', label: '复检派单', icon: 'CircleCheck', desc: '将检测结果交给另一名检测员复检', supervisorOnly: true, query: { phase: 'WAITING_CHECK' } },
   maintenance: { path: '/operations/maintenance-dispatch', label: '维修派单', icon: 'Setting', desc: '向维修人员分派采集设备维修工单', supervisorOnly: true }
 }
@@ -9,7 +9,7 @@ export const productionDispatch = {
 const keywords = {
   '/inspection/tasks': '任务总表 我的任务 接单 派发检测 复检任务 待我复检 OSS 图片文件夹推理 进度',
   '/operations/collection-dispatch': '图片采集 采集派发任务',
-  '/inspection/uploads/dispatch': '派发检测 批次审批 批准使用',
+  '/inspection/uploads/dispatch': '可派单上传 分配初次检测任务 分配复检任务 派发检测 批次审批 批准使用',
   '/inspection/tasks/verification': '任务总表 复检任务 复检派单 办理复检 复检列表 核对模型结果',
   '/operations/maintenance-dispatch': '设备维修派发 维修工单',
   '/inspection/uploads/mine': '我的上传 个人上传记录 我上传的图片 我的上传历史 本人上传',

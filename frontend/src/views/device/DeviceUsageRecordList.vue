@@ -11,23 +11,38 @@
     <div v-if="creationReceipt" class="usage-receipt" role="status"><StatusBadge domain="apiReceipt" :code="creationReceipt.state" /><p>{{ creationReceipt.message }}</p><router-link v-if="creationReceipt.uploadTarget" :to="creationReceipt.uploadTarget">去上传原图（{{ creationReceipt.uploadTarget.query.cj }}）<AppIcon name="ArrowRight" :size="14" /></router-link><router-link v-if="creationReceipt.deviceId" :to="{name:'deviceDetail',params:{id:creationReceipt.deviceId}}">核对设备资料<AppIcon name="ArrowRight" :size="14" /></router-link></div>
 
     <section class="toolbar-panel app-panel">
-      <form class="usage-filter-grid" @submit.prevent="searchRecords">
-        <div class="usage-filter-field"><label for="usage-device-code">设备编号或序列号</label><el-input id="usage-device-code" v-model="filters.deviceCode" placeholder="CAM 编号或序列号" clearable /></div>
-        <div class="usage-filter-field"><label for="usage-employee-name">员工姓名</label><el-input id="usage-employee-name" v-model="filters.employeeName" placeholder="员工姓名" clearable /></div>
-        <div class="usage-filter-field"><label for="usage-employee-number">员工编号</label><el-input id="usage-employee-number" v-model="filters.employeeNumber" placeholder="员工编号" clearable /></div>
-        <div class="usage-filter-field"><label for="usage-status">使用状态</label><el-select id="usage-status" v-model="filters.status" placeholder="使用状态" clearable>
-          <el-option v-for="item in statusOptions" :key="item.value" :label="item.label" :value="item.value" />
-        </el-select></div>
-        <div class="usage-filter-field usage-time-field"><span>使用开始时间范围</span><el-date-picker
-          v-model="filters.startTimeRange"
-          type="datetimerange"
-          range-separator="至"
-          start-placeholder="开始时间"
-          end-placeholder="结束时间"
-          aria-label="使用开始时间范围"
-          value-format="YYYY-MM-DD HH:mm:ss"
-          class="date-range-picker"
-        /></div>
+      <form class="usage-filter-row" @submit.prevent="searchRecords">
+        <div class="usage-filter-item usage-filter-device">
+          <label for="usage-device-code" class="sr-only">使用编号、设备编号或序列号</label>
+          <el-input id="usage-device-code" v-model="filters.deviceCode" placeholder="使用编号 / 设备编号 / 序列号" clearable />
+        </div>
+        <div class="usage-filter-item">
+          <label for="usage-employee-name" class="sr-only">员工姓名</label>
+          <el-input id="usage-employee-name" v-model="filters.employeeName" placeholder="员工姓名" clearable />
+        </div>
+        <div class="usage-filter-item">
+          <label for="usage-employee-number" class="sr-only">员工编号</label>
+          <el-input id="usage-employee-number" v-model="filters.employeeNumber" placeholder="员工编号" clearable />
+        </div>
+        <div class="usage-filter-item usage-filter-status">
+          <label for="usage-status" class="sr-only">使用状态</label>
+          <el-select id="usage-status" v-model="filters.status" placeholder="使用状态" clearable>
+            <el-option v-for="item in statusOptions" :key="item.value" :label="item.label" :value="item.value" />
+          </el-select>
+        </div>
+        <div class="usage-filter-item usage-time-field">
+          <span class="sr-only">使用开始时间范围</span>
+          <el-date-picker
+            v-model="filters.startTimeRange"
+            type="datetimerange"
+            range-separator="至"
+            start-placeholder="开始时间"
+            end-placeholder="结束时间"
+            aria-label="使用开始时间范围"
+            value-format="YYYY-MM-DD HH:mm:ss"
+            class="date-range-picker"
+          />
+        </div>
         <div class="panel-actions">
           <el-button type="primary" native-type="submit" :loading="loading" :disabled="!!routeError"><AppIcon name="Search" :size="16" />查询</el-button>
           <el-button @click="resetFilters"><AppIcon name="Refresh" :size="16" />重置</el-button>
@@ -47,7 +62,20 @@
         <template #empty>
           <CollectionEmptyState :loading="loading" :error="listError" :filtered="!!hasFilters" empty-title="暂无设备使用记录" :empty-description="deviceIdFromRoute ? '当前设备与已查询条件下未找到使用记录。' : '设备使用登记后，可在这里查看使用人与归还情况。'" @retry="retryRecords" @reset="resetFilters" />
         </template>
-        <el-table-column label="采集编号" min-width="148">
+        <el-table-column prop="id" label="使用编号" width="96">
+          <template #default="{ row }">
+            <strong class="usage-id-num">{{ row.id }}</strong>
+          </template>
+        </el-table-column>
+        <el-table-column label="设备资料" min-width="176"><template #default="{row}"><div class="usage-cell"><strong>{{ usageDeviceLabel(row) }}</strong><small>{{ getDeviceTypeName(row.deviceType)||'类型未记录' }} · {{ row.modelName||'型号未记录' }}</small></div></template></el-table-column>
+        <el-table-column label="使用人" min-width="132"><template #default="{row}"><div class="usage-cell"><strong>{{ row.employeeName||'姓名未记录' }}</strong><small>{{ row.employeeNumber||'员工编号未记录' }}</small></div></template></el-table-column>
+        <el-table-column label="使用时间" min-width="216"><template #default="{row}"><div class="usage-cell"><strong>开始 {{ formatDateTime(row.startTime) }}</strong><small>结束 {{ row.endTime ? formatDateTime(row.endTime) : isOpenStatus(row.status) ? '使用中，尚无结束时间' : '未记录' }}</small></div></template></el-table-column>
+        <el-table-column label="使用状态" width="104">
+          <template #default="{ row }">
+            <StatusBadge domain="usage" :code="row.status" :label="getStatusLabel(row.status)" />
+          </template>
+        </el-table-column>
+        <el-table-column label="采集编号" min-width="140">
           <template #default="{ row }">
             <div v-if="row.collectionNumber" class="usage-cell">
               <span class="usage-cj-pill">{{ row.collectionNumber }}</span>
@@ -56,15 +84,7 @@
             <span v-else class="usage-empty-cj">—</span>
           </template>
         </el-table-column>
-        <el-table-column label="设备资料" min-width="180"><template #default="{row}"><div class="usage-cell"><strong>{{ usageDeviceLabel(row) }}</strong><small>{{ getDeviceTypeName(row.deviceType)||'类型未记录' }} · {{ row.modelName||'型号未记录' }}</small></div></template></el-table-column>
-        <el-table-column label="使用人" min-width="136"><template #default="{row}"><div class="usage-cell"><strong>{{ row.employeeName||'姓名未记录' }}</strong><small>{{ row.employeeNumber||'员工编号未记录' }}</small></div></template></el-table-column>
         <el-table-column v-if="userStore.capabilities?.changeHistory" label="最近修改" min-width="195"><template #default="{row}"><ResourceMutationSummary :latest="usageChanges[String(row.id)]" :revision="row.version" resource-type="DEVICE_USAGE" :resource-id="row.id" domain="DEVICE_USAGE" /></template></el-table-column>
-        <el-table-column label="使用时间" min-width="225"><template #default="{row}"><div class="usage-cell"><strong>开始 {{ formatDateTime(row.startTime) }}</strong><small>结束 {{ row.endTime ? formatDateTime(row.endTime) : isOpenStatus(row.status) ? '使用中，尚无结束时间' : '未记录' }}</small></div></template></el-table-column>
-        <el-table-column label="使用状态" width="104">
-          <template #default="{ row }">
-            <StatusBadge domain="usage" :code="row.status" :label="getStatusLabel(row.status)" />
-          </template>
-        </el-table-column>
         <el-table-column label="操作" width="188" fixed="right">
           <template #default="{ row }">
             <div class="usage-row-actions">
@@ -137,7 +157,7 @@
       </template>
     </el-dialog>
     <el-dialog class="usage-detail-dialog" append-to-body v-model="detailVisible" title="设备使用记录详情" width="min(720px,94vw)">
-      <template v-if="selectedRecord"><div class="usage-detail-heading"><AppIcon name="Monitor" :size="25" /><div><strong>{{ usageDeviceLabel(selectedRecord) }}</strong><p>使用记录 {{ selectedRecord.id??'未记录' }}</p></div><StatusBadge domain="usage" :code="selectedRecord.status" :label="getStatusLabel(selectedRecord.status)" /></div>
+      <template v-if="selectedRecord"><div class="usage-detail-heading"><AppIcon name="Monitor" :size="25" /><div><strong>使用编号 {{ selectedRecord.id??'未记录' }} · {{ usageDeviceLabel(selectedRecord) }}</strong></div><StatusBadge domain="usage" :code="selectedRecord.status" :label="getStatusLabel(selectedRecord.status)" /></div>
        <dl class="usage-detail-facts"><template v-for="field in detailFacts" :key="field.label"><dt>{{ field.label }}</dt><dd>{{ field.value }}</dd></template></dl>
        <ResourceChangeHistory v-if="userStore.capabilities?.changeHistory" resource-type="DEVICE_USAGE" :resource-id="selectedRecord.id" domain="DEVICE_USAGE" compact />
       </template>
@@ -321,8 +341,8 @@ const backToDeviceList=()=>router.push({name:'devices'})
 function openDetails(row){if(!records.value.some(item=>resourceId(item.id)===resourceId(row?.id)))return;selectedRecord.value=Object.freeze({...row});detailVisible.value=true}
 const detailFacts=computed(()=>{
   const row=selectedRecord.value || {}
-  const facts=[['采集编号（CJ）',row.collectionNumber || '非采集领用 / 未绑定'],['上传编号（SC）',row.uploadNumber || (row.collectionNumber ? '尚未上传' : '—')],['设备类型',getDeviceTypeName(row.deviceType)],['设备型号',row.modelName],['设备序列号',row.serialNumber],
-    ['员工姓名',row.employeeName],['员工工号',row.employeeNumber]]
+  const facts=[['使用编号',row.id],['设备编号',usageDeviceLabel(row)],['设备类型',getDeviceTypeName(row.deviceType)],['设备型号',row.modelName],['设备序列号',row.serialNumber],
+    ['员工姓名',row.employeeName],['员工工号',row.employeeNumber],['采集编号（CJ）',row.collectionNumber || '—'],['上传编号（SC）',row.uploadNumber || (row.collectionNumber ? '尚未上传' : '—')]]
   if(isSupervisor.value)facts.push(['联系方式',row.contact])
   facts.push(['开始时间',formatDateTime(row.startTime)],
     ['结束时间',row.endTime?formatDateTime(row.endTime):['IN_USE','使用中'].includes(row.status)?'使用中，尚无结束时间':'未记录'],
@@ -446,24 +466,51 @@ useResourceChanges({domains:['DEVICE_USAGE','DEVICE'],isEditing:()=>dialogVisibl
   gap: 18px;
 }
 
-.usage-filter-grid {
-  display: grid;
-  grid-template-columns:repeat(4,minmax(0,1fr));
-  gap: 14px 16px;
-  align-items: end;
+.usage-filter-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 8px;
 }
 
-.usage-filter-grid .el-input,
-.usage-filter-grid .el-select {
-  width: 100%;
-  max-width: 100%;
+.usage-filter-item {
+  flex: 0.9 1 0;
+  min-width: 0;
 }
 
+.usage-filter-device {
+  flex: 1.25 1 0;
+}
+
+.usage-filter-status {
+  flex: 0.8 1 0;
+}
+
+.usage-time-field {
+  flex: 1.75 1 0;
+}
+
+.usage-filter-row .el-input,
+.usage-filter-row .el-select,
 .date-range-picker {
   width: 100%;
   max-width: 100%;
 }
-.usage-filter-field{display:grid;gap:7px;min-width:0}.usage-filter-field>label,.usage-filter-field>span{font-size:12px;color:var(--app-text-secondary);font-weight:550}.usage-time-field{grid-column:span 2}.usage-filter-grid>.panel-actions{grid-column:span 2;justify-content:flex-start}.usage-query-note{font-size:12px;line-height:1.8;color:var(--app-text-secondary);margin:14px 0 0}.usage-cell{display:grid;gap:5px;line-height:1.8;padding:3px 0;min-width:0}.usage-cell strong{font-size:13px;font-weight:550;color:var(--app-text);overflow-wrap:anywhere}.usage-cell small{font-size:12px;color:var(--app-text-secondary);overflow-wrap:anywhere}.usage-form-note{font-size:12px;color:var(--app-text-secondary);line-height:1.9;margin:0 0 16px}.usage-detail-heading{display:flex;align-items:center;flex-wrap:wrap;gap:12px;padding-bottom:16px;border-bottom:1px solid var(--app-border)}.usage-detail-heading>.el-icon{color:var(--app-primary);padding:10px;box-sizing:content-box;border-radius:10px;background:var(--app-primary-soft)}.usage-detail-heading>div{flex:1;min-width:120px}.usage-detail-heading strong{font-size:17px;color:var(--app-text);overflow-wrap:anywhere}.usage-detail-heading p{font-size:12px;color:var(--app-text-secondary);margin:5px 0 0}.usage-detail-heading+.usage-form-note{margin:14px 0}.usage-detail-facts{display:grid;grid-template-columns:140px minmax(0,1fr);gap:12px 18px;font-size:13px;line-height:1.9}.usage-detail-facts dt{color:var(--app-text-secondary)}.usage-detail-facts dd{margin:0;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--app-text)}@media(max-width:860px){.usage-filter-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:540px){.usage-filter-grid{grid-template-columns:1fr}.usage-time-field,.usage-filter-grid>.panel-actions{grid-column:auto}.usage-detail-facts{grid-template-columns:1fr;gap:3px}.usage-detail-facts dd{margin-bottom:10px}}
+
+.usage-filter-row > .panel-actions {
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
+  gap: 8px;
+}
+
+.usage-id-num {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--app-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.usage-query-note{font-size:12px;line-height:1.8;color:var(--app-text-secondary);margin:10px 0 0}.usage-cell{display:grid;gap:5px;line-height:1.8;padding:3px 0;min-width:0}.usage-cell strong{font-size:13px;font-weight:550;color:var(--app-text);overflow-wrap:anywhere}.usage-cell small{font-size:12px;color:var(--app-text-secondary);overflow-wrap:anywhere}.usage-form-note{font-size:12px;color:var(--app-text-secondary);line-height:1.9;margin:0 0 16px}.usage-detail-heading{display:flex;align-items:center;flex-wrap:wrap;gap:12px;padding-bottom:16px;border-bottom:1px solid var(--app-border)}.usage-detail-heading>.el-icon{color:var(--app-primary);padding:10px;box-sizing:content-box;border-radius:10px;background:var(--app-primary-soft)}.usage-detail-heading>div{flex:1;min-width:120px}.usage-detail-heading strong{font-size:17px;color:var(--app-text);overflow-wrap:anywhere}.usage-detail-heading p{font-size:12px;color:var(--app-text-secondary);margin:5px 0 0}.usage-detail-heading+.usage-form-note{margin:14px 0}.usage-detail-facts{display:grid;grid-template-columns:140px minmax(0,1fr);gap:12px 18px;font-size:13px;line-height:1.9}.usage-detail-facts dt{color:var(--app-text-secondary)}.usage-detail-facts dd{margin:0;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--app-text)}@media(max-width:860px){.usage-filter-row{flex-wrap:wrap}.usage-filter-item{flex:1 1 calc(50% - 8px)}.usage-time-field{flex:1 1 100%}}@media(max-width:540px){.usage-filter-item{flex:1 1 100%}.usage-detail-facts{grid-template-columns:1fr;gap:3px}.usage-detail-facts dd{margin-bottom:10px}}
 .usage-receipt { display:flex; align-items:flex-start; flex-wrap:wrap; gap:10px 14px; padding:14px 16px; border:1px solid var(--app-border); border-radius:10px; background:var(--app-surface,#fff); }
 .usage-receipt p { flex:1 1 260px; margin:0; color:var(--app-text-secondary); font-size:12px; line-height:1.9; overflow-wrap:anywhere; }
 .usage-receipt a { display:inline-flex; align-items:center; gap:6px; color:var(--app-primary); font-size:12px; line-height:1.9; text-decoration:none; }

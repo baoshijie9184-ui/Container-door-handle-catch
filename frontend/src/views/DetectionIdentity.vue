@@ -15,7 +15,7 @@
     </section>
     <section v-if="lastReceipt" class="last-receipt" aria-live="polite"><el-icon><CircleCheck /></el-icon><span>批次已记录 · {{ lastReceipt.applied }} 条 · 版本 {{ lastReceipt.revision }}<code>{{ lastReceipt.requestId }}</code></span></section>
     <div class="preview-toolbar"><el-checkbox v-model="includeAligned" :disabled="busy || !!pending" @change="refresh">同时核对已有 ID 关联</el-checkbox><span v-if="state">预览版本 {{ state.revision }}</span></div>
-    <label for="identity-task-query" class="identity-query-label">任务编号</label>
+    <label for="identity-task-query" class="sr-only">任务编号</label>
     <form class="receipt-search task-search" @submit.prevent="searchTask"><el-input id="identity-task-query" v-model="taskFilter" maxlength="128" clearable :disabled="busy || confirming || !!pending" placeholder="输入任务编号，留空查看全部" aria-label="身份预览任务编号" @clear="searchTask"/><el-button :disabled="busy || confirming || !!pending" :icon="Search" native-type="submit">定位任务</el-button><el-button v-if="taskFilter" :disabled="busy || confirming || !!pending" @click="focusTask('')">显示全部</el-button></form>
     <div class="preview-toolbar"><h3>账号归属核对</h3><span>{{ state ? `本页 ${rows.length} 条` : '预览尚未读取' }}</span></div>
     <p v-if="previewError&&rows.length" class="identity-preview-note" role="status">当前保留上次预览。请重新读取成功后再选择和确认映射。</p>

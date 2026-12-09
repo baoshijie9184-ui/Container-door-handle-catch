@@ -126,9 +126,10 @@ watch(
 .cc-usage-title-wrap h1 { margin:0; font-size:18px; font-weight:700; color:#18181b; letter-spacing:-0.015em; }
 .cc-usage-title-wrap p { margin:2px 0 0; font-size:12.5px; color:#71717a; }
 .cc-usage-actions { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
-.cc-usage-filterbar { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px 14px; }
-.cc-provider-pills { display:flex; align-items:center; flex-wrap:wrap; gap:4px; padding:3px; border:1px solid #e5e7eb; border-radius:10px; background:#ffffff; }
-.cc-pill-btn { display:inline-flex; align-items:center; gap:5px; padding:4px 10px; border:0; border-radius:7px; background:transparent; color:#52525b; font:inherit; font-size:12.5px; font-weight:500; cursor:pointer; transition:background-color 140ms ease, color 140ms ease; }
+.cc-usage-filterbar { display:flex; align-items:center; justify-content:space-between; flex-wrap:nowrap; gap:10px 14px; min-width:0; }
+.cc-provider-pills { display:flex; align-items:center; flex-wrap:nowrap; gap:4px; padding:3px; border:1px solid #e5e7eb; border-radius:10px; background:#ffffff; max-width:100%; overflow-x:auto; scrollbar-width:none; }
+.cc-provider-pills::-webkit-scrollbar { display:none; }
+.cc-pill-btn { display:inline-flex; align-items:center; gap:5px; padding:4px 10px; border:0; border-radius:7px; background:transparent; color:#52525b; font:inherit; font-size:12.5px; font-weight:500; white-space:nowrap; cursor:pointer; transition:background-color 140ms ease, color 140ms ease; }
 .cc-pill-btn:hover { background:#f4f4f5; color:#18181b; }
 .cc-pill-btn.active { background:#e8eaef; color:#18181b; font-weight:600; }
 </style>

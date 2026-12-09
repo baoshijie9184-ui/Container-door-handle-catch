@@ -39,7 +39,7 @@
               <a :href="href" :aria-current="inbox === scope.inbox && inboxKind === scope.kind ? 'page' : undefined" @click="navigate">{{ scope.label }}</a>
             </router-link>
           </nav>
-          <div v-else-if="(!uploadsOnly || supervisor || uploadScope==='mine' || historyLedger) && !awaitingDispatch && inboxKind!=='verification'" class="phases" role="group" aria-label="按任务阶段筛选">
+          <div v-else-if="(!uploadsOnly || supervisor || uploadScope==='mine' || historyLedger) && !reviewingUploads && inboxKind!=='verification'" class="phases" role="group" aria-label="按任务阶段筛选">
             <button v-for="(label,key) in listPhases" :key="key" type="button" :aria-pressed="phase===key" @click="filter(key)">{{ label }}</button>
           </div>
           <form class="task-search" role="search" aria-label="筛选任务" @submit.prevent="search">
@@ -236,7 +236,8 @@ const phases = DETECTION_LIFECYCLE_PHASES
 const inboxPhases={'':'全部待办',READY:'待初次检测',VERIFYING:'复检中'}
 const verificationPhases={'':'全部',WAITING_CHECK:'初次检测完成',VERIFYING:'复检中',CHECKED:'复检完成'}
 const pendingDetectionPhases={'':'全部待初次检测',READY:'待初次检测'}
-const listPhases=computed(()=>inboxKind.value==='verification' ? {} : inboxKind.value==='detection' ? pendingDetectionPhases : verificationList.value ? verificationPhases : inbox.value ? inboxPhases : phases)
+const dispatchUploadPhases={'':'全部',READY:'待初次检测',MODEL_DONE:'初次检测完成'}
+const listPhases=computed(()=>inboxKind.value==='verification' ? {} : inboxKind.value==='detection' ? pendingDetectionPhases : awaitingDispatch.value && !reviewingUploads.value ? dispatchUploadPhases : verificationList.value ? verificationPhases : inbox.value ? inboxPhases : phases)
 const rawPhase=computed(()=>{
   if(typeof route.query.phase==='string' && route.query.phase)return route.query.phase
   if(historyLedger.value && typeof route.query.reviewStage==='string')return normalizeRecordStage(route.query.reviewStage)
@@ -349,6 +350,7 @@ function rowActions(row) {
     row, actionLink, previewTaskId: previewTaskId(row), dispatchReason: '',
     approvalActions: uploadsOnly.value ? approvalActions(row) : [],
     canDispatchUpload: supervisor.value && !reviewingUploads.value && row.usable === true,
+    canDispatchReview: supervisor.value && !reviewingUploads.value && row.canDispatchReview === true,
     supervisor: supervisor.value, username: user.username, taskList: taskList.value,
     uploadsOnly: uploadsOnly.value, awaitingDispatch: awaitingDispatch.value, busy: busy.value || approvalBusy.value
   }
@@ -424,7 +426,7 @@ async function save(){
     dialog.value=false;ElMessage.success((isReassign ? '检测人员已改派给 ' : '初次检测任务已派单给 ')+assignedName)
     if (!isReassign && assignedToSelf && taskId) {
       await router.push({ path: '/inspection/tasks', query: { assignedTaskId: taskId } })
-    } else if (uploadsOnly.value && !awaitingDispatch.value) {
+    } else if (uploadsOnly.value) {
       await load()
     } else {
       const searchKeyword = [target.value?.detectionNumber, target.value?.taskNumber, sourceUpload.value?.uploadNumber]
@@ -563,20 +565,22 @@ onBeforeUnmount(()=>{
   background:var(--app-primary-soft); overflow-wrap:anywhere; font-size:16px;
 }
 .board-toolbar {
-  display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap;
-  gap:10px 16px; padding:12px 16px; border-bottom:1px solid var(--app-border);
+  display:flex; align-items:center; justify-content:space-between; flex-wrap:nowrap;
+  gap:8px 12px; padding:10px 16px; border-bottom:1px solid var(--app-border);
 }
-.phases { display:flex; flex-wrap:wrap; gap:4px; }
+.phases { display:flex; align-items:center; flex-wrap:nowrap; gap:3px; flex:0 1 auto; min-width:0; overflow-x:auto; scrollbar-width:none; }
+.phases::-webkit-scrollbar { display:none; }
 .phases button {
-  min-height:40px; padding:0 13px; border:0; border-radius:6px; cursor:pointer;
-  background:transparent; color:var(--app-text-secondary); font:inherit; font-size:17px;
+  min-height:36px; padding:0 10px; border:0; border-radius:6px; cursor:pointer;
+  background:transparent; color:var(--app-text-secondary); font:inherit; font-size:14.5px; white-space:nowrap;
 }
 .phases button:hover { background:var(--app-surface-muted); color:var(--app-primary); }
 .phases button[aria-pressed=true] { background:var(--app-primary-soft); color:var(--app-primary); font-weight:650; }
-.task-search { display:flex; flex:0 1 340px; gap:8px; max-width:100%; }
-.phases + .task-search { margin-left:auto; }
-.task-search :deep(.el-input) { min-width:0; }
-.task-search:has(input[aria-label="上传人工号"]) { flex-basis:480px; }
+.task-search { display:flex; align-items:center; flex-wrap:nowrap; flex:1 1 240px; max-width:360px; min-width:0; gap:8px; }
+.phases + .task-search,.worker-scopes + .task-search { margin-left:auto; }
+.task-search :deep(.el-input) { min-width:0; flex:1 1 0; }
+.task-search:has(input[aria-label="上传人工号"]) { max-width:440px; }
+.task-search:has(input[aria-label="上传人工号"]) :deep(.el-input:first-child) { flex:0 1 136px; }
 .task-search :deep(.el-button) { flex:none; }
 .board-error {
   display:flex; align-items:center; flex-wrap:wrap; gap:8px; padding:10px 16px;

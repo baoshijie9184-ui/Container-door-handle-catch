@@ -2,9 +2,9 @@
   <el-button v-if="isSupervisor" :icon="FolderChecked" @click="open">文件记录</el-button>
   <el-drawer v-model="visible" title="模型文件记录" size="min(960px, 100vw)">
     <div class="model-files">
-      <el-form class="model-files-query" label-position="top" @submit.prevent="load">
-        <el-form-item label="请求编号">
-          <el-input v-model="requestId" clearable maxlength="128" placeholder="留空查看最近 50 条" aria-label="文件操作请求编号" />
+      <el-form class="model-files-query" @submit.prevent="load">
+        <el-form-item>
+          <el-input v-model="requestId" clearable maxlength="128" placeholder="输入请求编号（留空查看最近 50 条）" aria-label="文件操作请求编号" />
         </el-form-item>
         <el-button native-type="submit" type="primary" :loading="loading" :icon="Search">查询</el-button>
       </el-form>
@@ -114,5 +114,5 @@ defineExpose({openForRequest})
 </script>
 
 <style scoped>
-.model-files{min-width:0}.model-files-query{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;margin:18px 0}.model-files-query :deep(.el-form-item){flex:1 1 280px;min-width:0;margin-bottom:0}.model-files-query :deep(.el-form-item__label){font-size:12px;line-height:1.85;color:var(--app-text-secondary);height:auto}.model-files-query>.el-button{margin:0;flex:none}.model-files-note{color:var(--app-text-secondary);font-size:12px;line-height:1.85;overflow-wrap:anywhere}.model-files-error{color:var(--app-danger);font-size:13px;line-height:1.85;overflow-wrap:anywhere}.model-files :deep(.el-table .cell){overflow-wrap:anywhere}.model-files :deep(.el-button){transition:transform .15s ease}.model-files :deep(.el-button:active){transform:scale(.98)}@media(prefers-reduced-motion:reduce){.model-files :deep(.el-button){transition:none;transform:none}}
+.model-files{min-width:0}.model-files-query{display:flex;align-items:center;gap:10px;flex-wrap:nowrap;margin:14px 0}.model-files-query :deep(.el-form-item){flex:1 1 280px;min-width:0;margin-bottom:0}.model-files-query :deep(.el-form-item__label){font-size:12px;line-height:1.85;color:var(--app-text-secondary);height:auto}.model-files-query>.el-button{margin:0;flex:none}.model-files-note{color:var(--app-text-secondary);font-size:12px;line-height:1.85;overflow-wrap:anywhere}.model-files-error{color:var(--app-danger);font-size:13px;line-height:1.85;overflow-wrap:anywhere}.model-files :deep(.el-table .cell){overflow-wrap:anywhere}.model-files :deep(.el-button){transition:transform .15s ease}.model-files :deep(.el-button:active){transform:scale(.98)}@media(prefers-reduced-motion:reduce){.model-files :deep(.el-button){transition:none;transform:none}}
 </style>
