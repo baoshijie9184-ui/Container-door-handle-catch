@@ -16,21 +16,14 @@
 </template>
 <script setup>
 import {computed} from 'vue'
-import {auditDomainLabel,auditScopeLabel,auditActionLabel,auditTime,auditValue,auditActorFullLabel,deliveryBytes,deliveryExpectedBytes,deliveryStateHint,auditPageLink} from '@/utils/auditPresentation'
+import {auditDomainLabel,auditScopeLabel,auditActionLabel,auditTime,auditValue,auditActorFullLabel,auditPageLink} from '@/utils/auditPresentation'
 import RecordedFactList from './RecordedFactList.vue'
 import '@/assets/record-details.css'
-const props=defineProps({record:Object,delivery:Boolean})
+const props=defineProps({record:Object})
 const fields=entries=>entries.map(([label,value])=>({label,value:auditValue(value)}))
 const groups=computed(()=>{
   const row=props.record||{}
-  return props.delivery ? [
-    {id:'response',label:'响应与资源',icon:'Download',fields:fields([
-      ['操作人',auditActorFullLabel(row)],['资源编号',row.resource_id],['资源版本',row.resource_version],['交付修订',row.revision],['HTTP 状态',row.http_status]
-    ])},
-    {id:'transfer',label:'服务端写出记录',icon:'Document',fields:fields([
-      ['写调用记录下界',deliveryBytes(row)],['预计内容大小',deliveryExpectedBytes(row)],['创建时间',auditTime(row.created_at)],['更新时间',auditTime(row.updated_at)]
-    ])}
-  ] : [
+  return [
     {id:'resource',label:'登记与资源',icon:'Document',fields:fields([
       ['操作人',auditActorFullLabel(row)],['资源编号',row.resource_id],['资源版本',row.resource_version],['记录时间',auditTime(row.created_at)]
     ])},
@@ -41,9 +34,7 @@ const groups=computed(()=>{
 })
 const identifiers=computed(()=>{
   const row=props.record||{}
-  return fields(props.delivery?
-    [['响应编号',row.delivery_id],['文件编号',row.file_id],['请求编号',row.correlation_id]]:
-    [['审计编号',row.id],['请求编号',row.request_id]])
+  return fields([['审计编号',row.id],['请求编号',row.request_id]])
     .map(field=>({...field,identifier:true}))
 })
 </script>
@@ -53,12 +44,8 @@ const identifiers=computed(()=>{
 .audit-detail-summary > div { flex:1; min-width:min(150px,100%); }
 .audit-detail-summary strong { font-size:16px; color:var(--app-text); overflow-wrap:anywhere; }
 .audit-detail-summary p { margin:6px 0 0; color:var(--app-text-secondary); font-size:12px; line-height:1.85; }
-.audit-detail-guidance { padding:12px 14px; border-left:3px solid var(--app-border-focus); border-radius:0 7px 7px 0; background:var(--app-primary-light); color:var(--app-text-secondary); font-size:13px; line-height:1.9; }
-.audit-byte-explanation { margin-top:16px; padding-top:14px; border-top:1px solid var(--app-border); color:var(--app-text-secondary); font-size:12px; line-height:1.9; }
-.audit-byte-explanation summary { width:fit-content; cursor:pointer; }
-.audit-snapshot-note { margin-top:20px; color:var(--app-text-secondary); font-size:12px; line-height:1.9; }
 .audit-source-link { display:inline-flex; align-items:center; gap:6px; min-height:34px; padding:6px 0; color:var(--app-primary); font-size:13px; text-decoration:none; transition:color 180ms ease; }
 .audit-source-link:hover { color:var(--app-primary-hover); text-decoration:underline; }
-.audit-source-link:focus-visible,.audit-byte-explanation summary:focus-visible { outline:2px solid var(--app-primary); outline-offset:3px; }
+.audit-source-link:focus-visible { outline:2px solid var(--app-primary); outline-offset:3px; }
 @media(prefers-reduced-motion:reduce) { .audit-source-link { transition:none; } }
 </style>
