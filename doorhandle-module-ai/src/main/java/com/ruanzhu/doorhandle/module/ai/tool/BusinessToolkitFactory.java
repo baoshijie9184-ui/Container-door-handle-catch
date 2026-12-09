@@ -23,12 +23,49 @@ public class BusinessToolkitFactory {
             "release_device",
             "update_device_status",
             "handle_device_alert",
-            "update_employee_status");
+            "update_employee_status",
+            "create_employee",
+            "update_employee",
+            "delete_employee",
+            "create_device",
+            "update_device",
+            "delete_device",
+            "list_device_usage_records");
     public static final Set<String> DETECTION_OP_TOOLS = Set.of(
             "list_upload_batches",
+            "submit_upload_batch",
             "review_upload_batch",
             "dispatch_detection_task",
-            "assign_quality_review");
+            "reassign_detection_task",
+            "start_detection_task",
+            "retry_detection_task",
+            "assign_quality_review",
+            "submit_quality_review",
+            "submit_quality_disposition",
+            "submit_rework_result",
+            "list_work_unit_applications",
+            "apply_work_unit",
+            "handle_work_unit_application",
+            "list_duplicate_tickets",
+            "resolve_duplicate_ticket",
+            "get_dashboard_overview");
+    public static final Set<String> MODEL_OP_TOOLS = Set.of(
+            "update_model_lifecycle",
+            "update_model_info",
+            "record_model_evaluation",
+            "configure_model_rollout");
+    public static final Set<String> SYSTEM_OP_TOOLS = Set.of(
+            "list_departments",
+            "create_department",
+            "list_accounts",
+            "bind_account_employee",
+            "update_account_access",
+            "get_personal_profile",
+            "submit_profile_change_request",
+            "withdraw_profile_change_request",
+            "list_profile_change_requests",
+            "decide_profile_change_request",
+            "list_operations_audit");
     public static final Set<String> DIRECT_WRITE_TOOLS = Set.of(
             "dispatch_collection_task",
             "dispatch_maintenance_task",
@@ -38,9 +75,35 @@ public class BusinessToolkitFactory {
             "update_device_status",
             "handle_device_alert",
             "update_employee_status",
+            "create_employee",
+            "update_employee",
+            "delete_employee",
+            "create_device",
+            "update_device",
+            "delete_device",
+            "submit_upload_batch",
             "review_upload_batch",
             "dispatch_detection_task",
-            "assign_quality_review");
+            "reassign_detection_task",
+            "start_detection_task",
+            "retry_detection_task",
+            "assign_quality_review",
+            "submit_quality_review",
+            "submit_quality_disposition",
+            "submit_rework_result",
+            "apply_work_unit",
+            "handle_work_unit_application",
+            "resolve_duplicate_ticket",
+            "update_model_lifecycle",
+            "update_model_info",
+            "record_model_evaluation",
+            "configure_model_rollout",
+            "create_department",
+            "bind_account_employee",
+            "update_account_access",
+            "submit_profile_change_request",
+            "withdraw_profile_change_request",
+            "decide_profile_change_request");
 
     private final DetectionAgentReadApi detection;
     private final ResourceAgentReadApi resources;
@@ -51,6 +114,8 @@ public class BusinessToolkitFactory {
     private final SystemHealthReadApi health;
     private ResourceOperationsApi resourceOperations;
     private DetectionOperationsApi detectionOperations;
+    private ModelOperationsApi modelOperations;
+    private SystemOperationsApi systemOperations;
     public BusinessToolkitFactory(DetectionAgentReadApi detection, ResourceAgentReadApi resources,
                                   ModelAgentReadApi models, ObjectMapper json) {
         this(detection,resources,models,json,null);
@@ -66,8 +131,12 @@ public class BusinessToolkitFactory {
     }
     public void setResourceOperations(ResourceOperationsApi resourceOperations) { this.resourceOperations = resourceOperations; }
     public void setDetectionOperations(DetectionOperationsApi detectionOperations) { this.detectionOperations = detectionOperations; }
+    public void setModelOperations(ModelOperationsApi modelOperations) { this.modelOperations = modelOperations; }
+    public void setSystemOperations(SystemOperationsApi systemOperations) { this.systemOperations = systemOperations; }
     public boolean resourceOperationsEnabled() { return resourceOperations != null; }
     public boolean detectionOperationsEnabled() { return detectionOperations != null; }
+    public boolean modelOperationsEnabled() { return modelOperations != null; }
+    public boolean systemOperationsEnabled() { return systemOperations != null; }
     public boolean reportsEnabled(){return reports!=null;}
     public boolean reportDraftsEnabled(){return reports!=null&&reports.draftsEnabled();}
     public boolean reportWorkflowEnabled(){return reports!=null&&reports.workflowEnabled();}
@@ -87,7 +156,7 @@ public class BusinessToolkitFactory {
     public Toolkit create(AgentActor actor,RoleAgentCatalog.Definition definition,String runId,
                           com.ruanzhu.doorhandle.module.ai.card.AgentCardCollector cards,AgentActionService.ApprovalContext approval) {
         if (!RoleAgentCatalog.specialists(actor,confirmationEnabled(),reportsEnabled(),reportDraftsEnabled(),retryEnabled(),creationEnabled(),collectionDispatchEnabled(),
-                resourceOperationsEnabled(),detectionOperationsEnabled(),reportWorkflowEnabled()).contains(definition)) throw new SecurityException("无权注册该专业 Agent");
+                resourceOperationsEnabled(),detectionOperationsEnabled(),reportWorkflowEnabled(),modelOperationsEnabled(),systemOperationsEnabled()).contains(definition)) throw new SecurityException("无权注册该专业 Agent");
         Toolkit toolkit = new Toolkit();
         for (String name : definition.tools()) {
             AgentTool tool;
@@ -105,6 +174,10 @@ public class BusinessToolkitFactory {
                 tool = new ResourceOperationTool(actor, name);
             } else if (DETECTION_OP_TOOLS.contains(name)) {
                 tool = new DetectionOperationTool(actor, name);
+            } else if (MODEL_OP_TOOLS.contains(name)) {
+                tool = new ModelOperationTool(actor, name);
+            } else if (SYSTEM_OP_TOOLS.contains(name)) {
+                tool = new SystemOperationTool(actor, name);
             } else {
                 tool = new ReadTool(actor, name);
             }
@@ -302,7 +375,7 @@ public class BusinessToolkitFactory {
         private final String name;
         ResourceOperationTool(AgentActor actor, String name) { this.actor = actor; this.name = name; }
         public String getName() { return name; }
-        public boolean isReadOnly() { return "list_field_dispatches".equals(name); }
+        public boolean isReadOnly() { return "list_field_dispatches".equals(name) || "list_device_usage_records".equals(name); }
         public String getDescription() {
             return switch (name) {
                 case "list_field_dispatches" -> "主管查询产线外勤采集派单（COLLECTION，CJ 编号）或设备维修派单（MAINTENANCE，MNT 编号）列表及各状态汇总，支持按状态（ASSIGNED/IN_PROGRESS/COMPLETED/CANCELLED）和关键词筛选。";
@@ -313,7 +386,14 @@ public class BusinessToolkitFactory {
                 case "release_device" -> "主管直接归还并解除当前已领用设备的员工绑定，将设备恢复为空闲正常状态并写入审计日志。";
                 case "update_device_status" -> "主管直接调整图像采集设备状态（NORMAL 正常空闲、MAINTENANCE 维护中、FAULT 故障、OFFLINE 离线）并写入审计日志。";
                 case "handle_device_alert" -> "主管直接确认（ACKNOWLEDGE）或解决（RESOLVE）采集异常告警，支持传告警主键 alertId 或告警编号 alertCode（如 ALERT-...）及处置备注 remark，写入审计日志。";
-                case "update_employee_status" -> "主管直接修改员工在岗状态为 ACTIVE（在岗）或 VACATION（休假）并写入审计日志（不开放离职或删除）。";
+                case "update_employee_status" -> "主管直接修改员工在岗状态为 ACTIVE（在岗）或 VACATION（休假）并写入审计日志；如需变更为离职请使用 update_employee。";
+                case "create_employee" -> "主管直接新增员工档案（录入姓名、工号、岗位、部门、联系方式、性别、入职日期与状态），写入业务审计日志。";
+                case "update_employee" -> "主管直接更新员工档案信息（姓名、岗位、部门、联系方式、性别、入职日期、在岗/休假/离职状态），未传字段保持原值并写入审计日志。";
+                case "delete_employee" -> "主管按员工工号直接删除无关联占用冲突的员工档案并写入审计日志。";
+                case "create_device" -> "主管直接登记新增图像采集设备（设备编号、型号、序列号、工位、状态）并写入审计日志。";
+                case "update_device" -> "主管按设备编号直接编辑图像采集设备型号、序列号、工位或状态，未传字段保持原值并写入审计日志。";
+                case "delete_device" -> "主管按设备编号直接删除空闲无占用的图像采集设备并写入审计日志。";
+                case "list_device_usage_records" -> "分页查询图像采集设备的领用与归还使用记录，支持按设备编号、员工姓名、员工工号及状态筛选。";
                 default -> "执行资源管理业务操作";
             };
         }
@@ -383,6 +463,61 @@ public class BusinessToolkitFactory {
                     props.put("status", Map.of("type", "string", "enum", List.of("ACTIVE", "VACATION"), "description", "目标状态：ACTIVE 在岗、VACATION 休假"));
                     required = List.of("employeeNumber", "status");
                 }
+                case "create_employee" -> {
+                    props.put("name", Map.of("type", "string", "minLength", 1, "maxLength", 50, "description", "员工姓名"));
+                    props.put("employeeNumber", Map.of("type", "string", "pattern", "^[A-Za-z0-9_-]{1,50}$", "description", "员工工号（唯一，如 COL-009）"));
+                    props.put("employeeType", Map.of("type", "string", "enum", List.of("SUPERVISOR", "DETECTION", "COLLECTION", "MAINTENANCE"), "default", "DETECTION", "description", "岗位类型"));
+                    props.put("department", Map.of("type", "string", "maxLength", 64, "description", "所属部门名称"));
+                    props.put("contact", Map.of("type", "string", "maxLength", 64, "description", "可选联系方式"));
+                    props.put("gender", Map.of("type", "string", "enum", List.of("MALE", "FEMALE", "OTHER"), "description", "可选性别"));
+                    props.put("hireDate", Map.of("type", "string", "pattern", "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", "description", "可选入职日期 YYYY-MM-DD"));
+                    props.put("status", Map.of("type", "string", "enum", List.of("ACTIVE", "VACATION", "RESIGNED"), "default", "ACTIVE"));
+                    required = List.of("name", "employeeNumber");
+                }
+                case "update_employee" -> {
+                    props.put("employeeNumber", Map.of("type", "string", "pattern", "^[A-Za-z0-9_-]{1,50}$", "description", "目标员工工号"));
+                    props.put("name", Map.of("type", "string", "maxLength", 50));
+                    props.put("employeeType", Map.of("type", "string", "enum", List.of("SUPERVISOR", "DETECTION", "COLLECTION", "MAINTENANCE")));
+                    props.put("department", Map.of("type", "string", "maxLength", 64));
+                    props.put("contact", Map.of("type", "string", "maxLength", 64));
+                    props.put("gender", Map.of("type", "string", "enum", List.of("MALE", "FEMALE", "OTHER")));
+                    props.put("hireDate", Map.of("type", "string", "pattern", "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"));
+                    props.put("status", Map.of("type", "string", "enum", List.of("ACTIVE", "VACATION", "RESIGNED")));
+                    required = List.of("employeeNumber");
+                }
+                case "delete_employee" -> {
+                    props.put("employeeNumber", Map.of("type", "string", "pattern", "^[A-Za-z0-9_-]{1,50}$", "description", "需删除的员工工号"));
+                    required = List.of("employeeNumber");
+                }
+                case "create_device" -> {
+                    props.put("deviceCode", Map.of("type", "string", "pattern", "^[A-Za-z0-9_-]{1,64}$", "description", "设备编号（唯一，如 CAM-009）"));
+                    props.put("modelName", Map.of("type", "string", "maxLength", 100, "description", "设备型号"));
+                    props.put("serialNumber", Map.of("type", "string", "maxLength", 100, "description", "出厂序列号"));
+                    props.put("stationCode", Map.of("type", "string", "maxLength", 64, "description", "可选工位编号"));
+                    props.put("status", Map.of("type", "string", "enum", List.of("NORMAL", "MAINTENANCE", "FAULT", "OFFLINE"), "default", "NORMAL"));
+                    required = List.of("deviceCode");
+                }
+                case "update_device" -> {
+                    props.put("deviceCode", Map.of("type", "string", "pattern", "^[A-Za-z0-9_-]{1,64}$", "description", "目标设备编号"));
+                    props.put("modelName", Map.of("type", "string", "maxLength", 100));
+                    props.put("serialNumber", Map.of("type", "string", "maxLength", 100));
+                    props.put("stationCode", Map.of("type", "string", "maxLength", 64));
+                    props.put("status", Map.of("type", "string", "enum", List.of("NORMAL", "MAINTENANCE", "FAULT", "OFFLINE")));
+                    required = List.of("deviceCode");
+                }
+                case "delete_device" -> {
+                    props.put("deviceCode", Map.of("type", "string", "pattern", "^[A-Za-z0-9_-]{1,64}$", "description", "需删除的设备编号"));
+                    required = List.of("deviceCode");
+                }
+                case "list_device_usage_records" -> {
+                    props.put("deviceCode", Map.of("type", "string", "maxLength", 64, "description", "可选设备编号筛选"));
+                    props.put("employeeName", Map.of("type", "string", "maxLength", 50, "description", "可选员工姓名筛选"));
+                    props.put("employeeNumber", Map.of("type", "string", "maxLength", 50, "description", "可选员工工号筛选"));
+                    props.put("status", Map.of("type", "string", "enum", List.of("ALL", "IN_USE", "RETURNED"), "default", "ALL"));
+                    props.put("page", integerSchema(1, 10000, 1));
+                    props.put("size", integerSchema(1, 100, 20));
+                    required = List.of();
+                }
                 default -> required = List.of();
             }
             return Map.of("type", "object", "properties", props, "required", required, "additionalProperties", false);
@@ -431,6 +566,53 @@ public class BusinessToolkitFactory {
                             actor, string(input, "alertRef"), string(input, "action"), optionalString(input, "remark", null));
                     case "update_employee_status" -> resourceOperations.updateEmployeeStatus(
                             actor, string(input, "employeeNumber"), string(input, "status"));
+                    case "create_employee" -> resourceOperations.createEmployee(
+                            actor,
+                            string(input, "name"),
+                            string(input, "employeeNumber"),
+                            optionalString(input, "employeeType", "DETECTION"),
+                            optionalString(input, "department", null),
+                            optionalString(input, "contact", null),
+                            optionalString(input, "gender", null),
+                            optionalString(input, "hireDate", null),
+                            optionalString(input, "status", "ACTIVE"));
+                    case "update_employee" -> resourceOperations.updateEmployee(
+                            actor,
+                            string(input, "employeeNumber"),
+                            optionalString(input, "name", null),
+                            optionalString(input, "employeeType", null),
+                            optionalString(input, "department", null),
+                            optionalString(input, "contact", null),
+                            optionalString(input, "gender", null),
+                            optionalString(input, "hireDate", null),
+                            optionalString(input, "status", null));
+                    case "delete_employee" -> resourceOperations.deleteEmployee(actor, string(input, "employeeNumber"));
+                    case "create_device" -> resourceOperations.createDevice(
+                            actor,
+                            string(input, "deviceCode"),
+                            optionalString(input, "modelName", null),
+                            optionalString(input, "serialNumber", null),
+                            optionalString(input, "stationCode", null),
+                            optionalString(input, "status", "NORMAL"));
+                    case "update_device" -> resourceOperations.updateDevice(
+                            actor,
+                            string(input, "deviceCode"),
+                            optionalString(input, "modelName", null),
+                            optionalString(input, "serialNumber", null),
+                            optionalString(input, "stationCode", null),
+                            optionalString(input, "status", null));
+                    case "delete_device" -> resourceOperations.deleteDevice(actor, string(input, "deviceCode"));
+                    case "list_device_usage_records" -> {
+                        String st = option(input, "status", "ALL");
+                        yield resourceOperations.listDeviceUsageRecords(
+                                actor,
+                                optionalString(input, "deviceCode", null),
+                                optionalString(input, "employeeName", null),
+                                optionalString(input, "employeeNumber", null),
+                                "ALL".equalsIgnoreCase(st) ? null : st,
+                                number(input, "page", 1),
+                                number(input, "size", 20));
+                    }
                     default -> throw new SecurityException("工具未授权");
                 };
                 return ToolResultBlock.text(json.writeValueAsString(Map.of(
@@ -452,13 +634,28 @@ public class BusinessToolkitFactory {
         private final String name;
         DetectionOperationTool(AgentActor actor, String name) { this.actor = actor; this.name = name; }
         public String getName() { return name; }
-        public boolean isReadOnly() { return "list_upload_batches".equals(name); }
+        public boolean isReadOnly() {
+            return Set.of("list_upload_batches", "list_work_unit_applications", "list_duplicate_tickets", "get_dashboard_overview").contains(name);
+        }
         public String getDescription() {
             return switch (name) {
                 case "list_upload_batches" -> "分页查询已上传图片批次（SC 编号），可筛选是否待派单（awaitingDispatch）与审批状态（ALL/DRAFT/PENDING/APPROVED/REJECTED），返回批次号、目录名、图片数、审批状态和是否已派单。";
+                case "submit_upload_batch" -> "将本人草稿或被退回的图片上传批次（SC 编号或 taskId）正式提交主管审批。";
                 case "review_upload_batch" -> "主管直接审批通过（APPROVE）或退回（REJECT）员工提交的待审批图片上传批次（传 SC 编号或 taskId，退回时需填原因 reason），写入审计日志。";
                 case "dispatch_detection_task" -> "主管直接将已审批可用且尚未派单的上传批次（SC 编号或 taskId）派单给在岗检测员工执行初检（立即生成 JC 编号并写入审计日志）。assignee 可传员工姓名、工号或登录账号。";
+                case "reassign_detection_task" -> "主管将已派发但尚未开始检测的初检任务改派给另一名在岗检测员。";
+                case "start_detection_task" -> "启动指定待检测任务（JC 编号或 taskId）的模型检测执行，可选指定检测模型 modelId 与置信度阈值 threshold（0~1）。";
+                case "retry_detection_task" -> "重新执行已完成、失败或需重检的检测任务（沿用原图与模型配置），立即触发后台重新检测并写入审计日志。";
                 case "assign_quality_review" -> "主管直接将已完成初检的任务（JC 编号或 taskId）分派给另一名独立检测员工进行复检（立即生效并生成 FJ 编号、写入审计日志；服务端严格校验复检人与初检人不可为同一人）。assignee 可传员工姓名、工号或登录账号。";
+                case "submit_quality_review" -> "提交指定任务的独立人工复检结论（PASS 正常放行 / DEFECT_CONFIRMED 确认存在缺陷 / FALSE_POSITIVE 确认误报 / RECHECK_REQUIRED 需重新检测），可附缺陷严重等级、确认缺陷数、误报数与复检备注。";
+                case "submit_quality_disposition" -> "对已完成复检的任务提交质量处置决定（RELEASE 放行 / REWORK 返工 / SCRAP 报废 / ARCHIVE 归档），可指定返工后是否需要复查及处置说明。";
+                case "submit_rework_result" -> "提交返工任务的返工结果（FIXED 已修复 / SCRAPPED 已报废 / RECHECK_NEEDED 需复查）与返工备注。";
+                case "list_work_unit_applications" -> "查询检测任务申领列表（主管查看企业待审批与历史申领分页；员工查看本人申领记录）。";
+                case "apply_work_unit" -> "检测员工提交新的检测任务申领（指定期望图片张数 imageCount、可选模型版本与备注）。";
+                case "handle_work_unit_application" -> "处理检测任务申领：主管传 APPROVE（需同时提供待派 uploadTaskRef 批次号）自动审批并派发任务，或传 REJECT 驳回；员工可传 WITHDRAW 撤回本人未处理申领。";
+                case "list_duplicate_tickets" -> "主管查询当前待处理的重复检测图片工单列表。";
+                case "resolve_duplicate_ticket" -> "主管处理重复检测工单，指定裁定方案（KEEP_LEFT 保留左侧 / KEEP_RIGHT 保留右侧 / KEEP_BOTH 均保留 / IGNORE 忽略）及核对说明。";
+                case "get_dashboard_overview" -> "获取首页工作台综合统计总览，包含总体统计、六分类缺陷分布、检测趋势（week/month/year）、地区采集统计、模型使用统计、复检处置统计与待办工作量。";
                 default -> "执行检测业务流转操作";
             };
         }
@@ -474,6 +671,10 @@ public class BusinessToolkitFactory {
                     props.put("size", integerSchema(1, 100, 20));
                     required = List.of();
                 }
+                case "submit_upload_batch" -> {
+                    props.put("taskRef", Map.of("type", "string", "minLength", 1, "maxLength", 128, "description", "上传批次短号（如 SC-001）或 taskId"));
+                    required = List.of("taskRef");
+                }
                 case "review_upload_batch" -> {
                     props.put("taskRef", Map.of("type", "string", "minLength", 1, "maxLength", 128, "description", "上传批次短号（如 SC-001）或 taskId"));
                     props.put("decision", Map.of("type", "string", "enum", List.of("APPROVE", "REJECT"), "description", "APPROVE 批准通过、REJECT 退回"));
@@ -486,6 +687,21 @@ public class BusinessToolkitFactory {
                     props.put("remark", Map.of("type", "string", "maxLength", 300));
                     required = List.of("uploadTaskRef", "assignee");
                 }
+                case "reassign_detection_task" -> {
+                    props.put("taskRef", Map.of("type", "string", "minLength", 1, "maxLength", 128, "description", "待检测任务短号（如 JC-001）或 taskId"));
+                    props.put("assignee", Map.of("type", "string", "minLength", 1, "maxLength", 64, "description", "改派目标检测员的登录账号、工号或姓名"));
+                    required = List.of("taskRef", "assignee");
+                }
+                case "start_detection_task" -> {
+                    props.put("taskRef", Map.of("type", "string", "minLength", 1, "maxLength", 128, "description", "待检测任务短号（如 JC-001）或 taskId"));
+                    props.put("modelId", Map.of("type", "integer", "minimum", 1, "maximum", 2147483647, "description", "可选检测模型 ID，省略则使用默认模型"));
+                    props.put("threshold", Map.of("type", "number", "minimum", 0, "maximum", 1, "description", "可选检测置信度阈值（0~1）"));
+                    required = List.of("taskRef");
+                }
+                case "retry_detection_task" -> {
+                    props.put("taskRef", Map.of("type", "string", "minLength", 1, "maxLength", 128, "description", "检测任务短号（如 JC-001）或 taskId"));
+                    required = List.of("taskRef");
+                }
                 case "assign_quality_review" -> {
                     props.put("taskRef", Map.of("type", "string", "minLength", 1, "maxLength", 128, "description", "检测任务短号（如 JC-001）或 taskId"));
                     props.put("assignee", Map.of("type", "string", "minLength", 1, "maxLength", 64, "description", "独立复检员工的登录账号、工号或姓名"));
@@ -493,6 +709,59 @@ public class BusinessToolkitFactory {
                     props.put("dueAt", Map.of("type", "string", "maxLength", 19, "description", "可选截止时间 YYYY-MM-DDTHH:mm:ss"));
                     props.put("remark", Map.of("type", "string", "maxLength", 500, "description", "可选分派备注"));
                     required = List.of("taskRef", "assignee");
+                }
+                case "submit_quality_review" -> {
+                    props.put("taskRef", Map.of("type", "string", "minLength", 1, "maxLength", 128, "description", "任务短号（JC-001/FJ-001）或 taskId"));
+                    props.put("conclusion", Map.of("type", "string", "enum", List.of("PASS", "NORMAL_RELEASE", "DEFECT_CONFIRMED", "FALSE_POSITIVE", "RECHECK_REQUIRED"), "description", "复检结论"));
+                    props.put("severityLevel", Map.of("type", "string", "enum", List.of("NONE", "LOW", "MEDIUM", "HIGH", "CRITICAL"), "description", "可选缺陷严重等级"));
+                    props.put("confirmedDefectCount", Map.of("type", "integer", "minimum", 0, "maximum", 100000, "description", "可选确认缺陷数"));
+                    props.put("falsePositiveCount", Map.of("type", "integer", "minimum", 0, "maximum", 100000, "description", "可选确认误报数"));
+                    props.put("remark", Map.of("type", "string", "maxLength", 500, "description", "可选复检意见说明"));
+                    required = List.of("taskRef", "conclusion");
+                }
+                case "submit_quality_disposition" -> {
+                    props.put("taskRef", Map.of("type", "string", "minLength", 1, "maxLength", 128, "description", "任务短号（JC-001/FJ-001）或 taskId"));
+                    props.put("action", Map.of("type", "string", "enum", List.of("RELEASE", "REWORK", "SCRAP", "ARCHIVE"), "description", "处置方式"));
+                    props.put("recheckRequired", Map.of("type", "boolean", "description", "可选：返工后是否需重新检测"));
+                    props.put("remark", Map.of("type", "string", "maxLength", 500, "description", "可选处置说明"));
+                    required = List.of("taskRef", "action");
+                }
+                case "submit_rework_result" -> {
+                    props.put("taskRef", Map.of("type", "string", "minLength", 1, "maxLength", 128, "description", "返工任务短号或 taskId"));
+                    props.put("reworkResult", Map.of("type", "string", "enum", List.of("FIXED", "SCRAPPED", "RECHECK_NEEDED"), "default", "FIXED", "description", "返工结果"));
+                    props.put("recheckRequired", Map.of("type", "boolean", "description", "可选：是否需要复检"));
+                    props.put("remark", Map.of("type", "string", "maxLength", 500, "description", "可选返工说明"));
+                    required = List.of("taskRef");
+                }
+                case "list_work_unit_applications" -> {
+                    props.put("keyword", Map.of("type", "string", "maxLength", 80));
+                    props.put("page", integerSchema(1, 10000, 1));
+                    props.put("size", integerSchema(1, 50, 20));
+                    required = List.of();
+                }
+                case "apply_work_unit" -> {
+                    props.put("imageCount", Map.of("type", "integer", "minimum", 1, "maximum", 10000, "description", "申领目标图片张数"));
+                    props.put("modelVersion", Map.of("type", "string", "maxLength", 64, "description", "可选期望模型版本"));
+                    props.put("remark", Map.of("type", "string", "maxLength", 300, "description", "可选申领备注"));
+                    required = List.of("imageCount");
+                }
+                case "handle_work_unit_application" -> {
+                    props.put("workUnitId", Map.of("type", "string", "minLength", 1, "maxLength", 128, "description", "任务申领编号 workUnitId"));
+                    props.put("action", Map.of("type", "string", "enum", List.of("APPROVE", "REJECT", "WITHDRAW"), "description", "APPROVE 批准并派单、REJECT 驳回、WITHDRAW 撤回"));
+                    props.put("uploadTaskRef", Map.of("type", "string", "maxLength", 128, "description", "APPROVE 时必填：关联派发给申请人的可用上传批次号（如 SC-001）"));
+                    props.put("reason", Map.of("type", "string", "maxLength", 300, "description", "驳回或撤回原因"));
+                    required = List.of("workUnitId", "action");
+                }
+                case "list_duplicate_tickets" -> required = List.of();
+                case "resolve_duplicate_ticket" -> {
+                    props.put("ticketId", Map.of("type", "string", "minLength", 1, "maxLength", 128, "description", "重复检测工单编号 ticketId"));
+                    props.put("resolution", Map.of("type", "string", "enum", List.of("KEEP_LEFT", "KEEP_RIGHT", "KEEP_BOTH", "IGNORE"), "description", "裁定方式"));
+                    props.put("comparisonResult", Map.of("type", "string", "maxLength", 500, "description", "核对说明"));
+                    required = List.of("ticketId", "resolution");
+                }
+                case "get_dashboard_overview" -> {
+                    props.put("timeRange", Map.of("type", "string", "enum", List.of("week", "month", "year"), "default", "month", "description", "趋势时间范围：week 近一周、month 近一月、year 近一年"));
+                    required = List.of();
                 }
                 default -> required = List.of();
             }
@@ -513,10 +782,16 @@ public class BusinessToolkitFactory {
                             optionalString(input, "keyword", ""),
                             number(input, "page", 1),
                             number(input, "size", 20));
+                    case "submit_upload_batch" -> detectionOperations.submitUploadBatch(actor, string(input, "taskRef"));
                     case "review_upload_batch" -> detectionOperations.reviewUploadBatch(
                             actor, string(input, "taskRef"), string(input, "decision"), optionalString(input, "reason", null));
                     case "dispatch_detection_task" -> detectionOperations.dispatchDetectionTask(
                             actor, string(input, "uploadTaskRef"), string(input, "assignee"), optionalString(input, "remark", null));
+                    case "reassign_detection_task" -> detectionOperations.reassignDetectionTask(
+                            actor, string(input, "taskRef"), string(input, "assignee"));
+                    case "start_detection_task" -> detectionOperations.startDetectionTask(
+                            actor, string(input, "taskRef"), optionalInteger(input, "modelId", 1, Integer.MAX_VALUE), optionalBigDecimal(input, "threshold", 0.0, 1.0));
+                    case "retry_detection_task" -> detectionOperations.retryDetectionTask(actor, string(input, "taskRef"));
                     case "assign_quality_review" -> detectionOperations.assignQualityReview(
                             actor,
                             string(input, "taskRef"),
@@ -524,6 +799,36 @@ public class BusinessToolkitFactory {
                             optionalString(input, "qualityStation", null),
                             optionalString(input, "dueAt", null),
                             optionalString(input, "remark", null));
+                    case "submit_quality_review" -> detectionOperations.submitQualityReview(
+                            actor,
+                            string(input, "taskRef"),
+                            string(input, "conclusion"),
+                            optionalString(input, "severityLevel", null),
+                            optionalInteger(input, "confirmedDefectCount", 0, 100000),
+                            optionalInteger(input, "falsePositiveCount", 0, 100000),
+                            optionalString(input, "remark", null));
+                    case "submit_quality_disposition" -> detectionOperations.submitQualityDisposition(
+                            actor,
+                            string(input, "taskRef"),
+                            string(input, "action"),
+                            optionalNullableBoolean(input, "recheckRequired"),
+                            optionalString(input, "remark", null));
+                    case "submit_rework_result" -> detectionOperations.submitReworkResult(
+                            actor,
+                            string(input, "taskRef"),
+                            optionalString(input, "reworkResult", "FIXED"),
+                            optionalNullableBoolean(input, "recheckRequired"),
+                            optionalString(input, "remark", null));
+                    case "list_work_unit_applications" -> detectionOperations.listWorkUnitApplications(
+                            actor, number(input, "page", 1), number(input, "size", 20), optionalString(input, "keyword", ""));
+                    case "apply_work_unit" -> detectionOperations.applyWorkUnit(
+                            actor, intInRange(input, "imageCount", 1, 10000), optionalString(input, "modelVersion", null), optionalString(input, "remark", null));
+                    case "handle_work_unit_application" -> detectionOperations.handleWorkUnitApplication(
+                            actor, string(input, "workUnitId"), string(input, "action"), optionalString(input, "uploadTaskRef", null), optionalString(input, "reason", null));
+                    case "list_duplicate_tickets" -> detectionOperations.listDuplicateTickets(actor);
+                    case "resolve_duplicate_ticket" -> detectionOperations.resolveDuplicateTicket(
+                            actor, string(input, "ticketId"), string(input, "resolution"), optionalString(input, "comparisonResult", ""));
+                    case "get_dashboard_overview" -> detectionOperations.getDashboardOverview(actor, optionalString(input, "timeRange", "month"));
                     default -> throw new SecurityException("工具未授权");
                 };
                 return ToolResultBlock.text(json.writeValueAsString(Map.of(
@@ -531,12 +836,231 @@ public class BusinessToolkitFactory {
                         "source", name,
                         "status", "OK",
                         "businessExecuted", !isReadOnly(),
-                        "message", isReadOnly() ? "已读取上传批次列表" : "检测业务流转已执行完成并写入审计日志")));
-            }).subscribeOn(Schedulers.boundedElastic()).timeout(Duration.ofSeconds(20))
+                        "message", isReadOnly() ? "已读取最新业务数据" : "检测业务操作已执行完成并写入审计日志")));
+            }).subscribeOn(Schedulers.boundedElastic()).timeout(Duration.ofSeconds(25))
                     .onErrorResume(error -> Mono.just(ToolResultBlock.error(
                             error instanceof SecurityException || error instanceof org.springframework.security.access.AccessDeniedException ? "当前账号无权执行该检测业务操作"
                                     : error instanceof DetectionAssignmentApi.IndependentReviewerRequired || error instanceof com.ruanzhu.doorhandle.common.BusinessException || error instanceof IllegalArgumentException ? error.getMessage()
                                     : "检测业务操作未能完成，请核对最新任务状态后重试")));
+        }
+    }
+
+    private class ModelOperationTool implements AgentTool {
+        private final AgentActor actor;
+        private final String name;
+        ModelOperationTool(AgentActor actor, String name) { this.actor = actor; this.name = name; }
+        public String getName() { return name; }
+        public boolean isReadOnly() { return false; }
+        public String getDescription() {
+            return switch (name) {
+                case "update_model_lifecycle" -> "主管直接执行检测模型生命周期操作：PUBLISH 发布、SET_DEFAULT 设为默认检测模型、DISABLE 停用、ARCHIVE 归档、VALIDATE 校验或 DELETE 删除模型，立即生效并写入审计日志。";
+                case "update_model_info" -> "主管直接修改检测模型的名称、版本号或更新说明，未传字段保持原值并写入审计日志。";
+                case "record_model_evaluation" -> "主管直接登记或更新检测模型的 Precision、Recall、mAP、F1、平均推理耗时（ms）及评估数据集信息。";
+                case "configure_model_rollout" -> "主管直接配置检测模型的发布策略（SINGLE / CANARY / AB_TEST / SHADOW 等）、灰度流量比例（0~100）、A/B 分组或回滚来源模型 ID。";
+                default -> "执行检测模型管理操作";
+            };
+        }
+        public Map<String, Object> getParameters() {
+            var props = new LinkedHashMap<String, Object>();
+            List<String> required;
+            switch (name) {
+                case "update_model_lifecycle" -> {
+                    props.put("modelId", Map.of("type", "integer", "minimum", 1, "maximum", 2147483647, "description", "检测模型正整数 ID"));
+                    props.put("action", Map.of("type", "string", "enum", List.of("PUBLISH", "SET_DEFAULT", "DISABLE", "ARCHIVE", "VALIDATE", "DELETE"), "description", "生命周期操作类型"));
+                    required = List.of("modelId", "action");
+                }
+                case "update_model_info" -> {
+                    props.put("modelId", Map.of("type", "integer", "minimum", 1, "maximum", 2147483647));
+                    props.put("modelName", Map.of("type", "string", "maxLength", 120));
+                    props.put("version", Map.of("type", "string", "maxLength", 64));
+                    props.put("description", Map.of("type", "string", "maxLength", 500));
+                    required = List.of("modelId");
+                }
+                case "record_model_evaluation" -> {
+                    props.put("modelId", Map.of("type", "integer", "minimum", 1, "maximum", 2147483647));
+                    props.put("precisionScore", Map.of("type", "number", "minimum", 0, "maximum", 1));
+                    props.put("recallScore", Map.of("type", "number", "minimum", 0, "maximum", 1));
+                    props.put("mapScore", Map.of("type", "number", "minimum", 0, "maximum", 1));
+                    props.put("f1Score", Map.of("type", "number", "minimum", 0, "maximum", 1));
+                    props.put("avgInferenceMs", Map.of("type", "number", "minimum", 0, "maximum", 100000));
+                    props.put("evaluationDataset", Map.of("type", "string", "maxLength", 200));
+                    required = List.of("modelId");
+                }
+                case "configure_model_rollout" -> {
+                    props.put("modelId", Map.of("type", "integer", "minimum", 1, "maximum", 2147483647));
+                    props.put("deploymentStrategy", Map.of("type", "string", "maxLength", 40, "description", "发布策略，如 FULL / CANARY / AB_TEST / SHADOW"));
+                    props.put("canaryPercent", Map.of("type", "integer", "minimum", 0, "maximum", 100));
+                    props.put("abGroup", Map.of("type", "string", "maxLength", 40));
+                    props.put("rollbackFromModelId", Map.of("type", "integer", "minimum", 1, "maximum", 2147483647));
+                    required = List.of("modelId");
+                }
+                default -> required = List.of();
+            }
+            return Map.of("type", "object", "properties", props, "required", required, "additionalProperties", false);
+        }
+        public Mono<ToolResultBlock> callAsync(ToolCallParam param) {
+            return Mono.fromCallable(() -> {
+                if (modelOperations == null) throw new IllegalStateException("模型管理执行门面未启用");
+                Map<String, Object> input = param.getInput() == null ? Map.of() : param.getInput();
+                @SuppressWarnings("unchecked")
+                var allowed = ((Map<String, Object>) getParameters().get("properties")).keySet();
+                if (!allowed.containsAll(input.keySet())) throw new IllegalArgumentException("工具参数不在白名单中");
+                int id = intInRange(input, "modelId", 1, Integer.MAX_VALUE);
+                Object data = switch (name) {
+                    case "update_model_lifecycle" -> modelOperations.updateModelLifecycle(actor, id, string(input, "action"));
+                    case "update_model_info" -> modelOperations.updateModelInfo(
+                            actor, id, optionalString(input, "modelName", null), optionalString(input, "version", null), optionalString(input, "description", null));
+                    case "record_model_evaluation" -> modelOperations.recordModelEvaluation(
+                            actor, id,
+                            optionalDouble(input, "precisionScore", 0.0, 1.0),
+                            optionalDouble(input, "recallScore", 0.0, 1.0),
+                            optionalDouble(input, "mapScore", 0.0, 1.0),
+                            optionalDouble(input, "f1Score", 0.0, 1.0),
+                            optionalDouble(input, "avgInferenceMs", 0.0, 100000.0),
+                            optionalString(input, "evaluationDataset", null));
+                    case "configure_model_rollout" -> modelOperations.configureModelRollout(
+                            actor, id,
+                            optionalString(input, "deploymentStrategy", null),
+                            optionalInteger(input, "canaryPercent", 0, 100),
+                            optionalString(input, "abGroup", null),
+                            optionalInteger(input, "rollbackFromModelId", 1, Integer.MAX_VALUE));
+                    default -> throw new SecurityException("工具未授权");
+                };
+                return ToolResultBlock.text(json.writeValueAsString(Map.of(
+                        "data", data,
+                        "source", name,
+                        "status", "OK",
+                        "businessExecuted", true,
+                        "message", "模型管理操作已执行完成并写入审计日志")));
+            }).subscribeOn(Schedulers.boundedElastic()).timeout(Duration.ofSeconds(20))
+                    .onErrorResume(error -> Mono.just(ToolResultBlock.error(
+                            error instanceof SecurityException || error instanceof org.springframework.security.access.AccessDeniedException ? "当前账号无权执行该模型管理操作"
+                                    : error instanceof com.ruanzhu.doorhandle.common.BusinessException || error instanceof IllegalArgumentException ? error.getMessage()
+                                    : "模型管理操作未能完成，请核对模型状态后重试")));
+        }
+    }
+
+    private class SystemOperationTool implements AgentTool {
+        private final AgentActor actor;
+        private final String name;
+        SystemOperationTool(AgentActor actor, String name) { this.actor = actor; this.name = name; }
+        public String getName() { return name; }
+        public boolean isReadOnly() {
+            return Set.of("list_departments", "list_accounts", "get_personal_profile", "list_profile_change_requests", "list_operations_audit").contains(name);
+        }
+        public String getDescription() {
+            return switch (name) {
+                case "list_departments" -> "查询当前企业的全部组织部门列表。";
+                case "create_department" -> "主管直接新增组织部门并写入业务审计日志。";
+                case "list_accounts" -> "主管分页查询系统登录账号列表、角色、启用状态及关联员工信息（绝不返回任何密码、哈希或密钥）。";
+                case "bind_account_employee" -> "主管将指定登录账号关联到指定工号员工；省略 employeeNumber 或传空字符串表示解除员工绑定。";
+                case "update_account_access" -> "主管直接调整指定登录账号的角色（SUPERVISOR 主管 / INSPECTOR 检测员工）或启停状态（enabled）。";
+                case "get_personal_profile" -> "查看当前登录人关联的个人员工档案资料（工号、姓名、部门、岗位、联系方式、性别、在岗状态）。";
+                case "submit_profile_change_request" -> "员工本人提交个人资料修改申请（修改姓名、联系方式或性别），提交后由主管审批。";
+                case "withdraw_profile_change_request" -> "员工本人撤回尚未审批的个人资料修改申请。";
+                case "list_profile_change_requests" -> "分页查询个人资料修改申请列表（主管可看 team 全企业或 mine 本人；员工仅看本人）。";
+                case "decide_profile_change_request" -> "主管直接审批通过（APPROVE）或驳回（REJECT）员工提交的个人资料修改申请并写入审计日志。";
+                case "list_operations_audit" -> "分页查询系统业务操作审计日志（主管可查企业范围日志，员工仅查本人操作日志），可按业务域 domain 筛选。";
+                default -> "执行系统与组织业务操作";
+            };
+        }
+        public Map<String, Object> getParameters() {
+            var props = new LinkedHashMap<String, Object>();
+            List<String> required;
+            switch (name) {
+                case "list_departments", "get_personal_profile" -> required = List.of();
+                case "create_department" -> {
+                    props.put("name", Map.of("type", "string", "minLength", 1, "maxLength", 64, "description", "新部门名称"));
+                    required = List.of("name");
+                }
+                case "list_accounts" -> {
+                    props.put("keyword", Map.of("type", "string", "maxLength", 64, "description", "可选关键词（用户名或员工姓名）"));
+                    props.put("page", integerSchema(1, 10000, 1));
+                    props.put("size", integerSchema(1, 100, 20));
+                    required = List.of();
+                }
+                case "bind_account_employee" -> {
+                    props.put("username", Map.of("type", "string", "minLength", 1, "maxLength", 64, "description", "目标登录账号用户名"));
+                    props.put("employeeNumber", Map.of("type", "string", "maxLength", 50, "description", "要关联的员工工号；留空或省略表示解绑"));
+                    required = List.of("username");
+                }
+                case "update_account_access" -> {
+                    props.put("username", Map.of("type", "string", "minLength", 1, "maxLength", 64, "description", "目标登录账号用户名"));
+                    props.put("role", Map.of("type", "string", "enum", List.of("SUPERVISOR", "INSPECTOR"), "description", "可选目标角色"));
+                    props.put("enabled", Map.of("type", "boolean", "description", "可选是否启用该账号"));
+                    required = List.of("username");
+                }
+                case "submit_profile_change_request" -> {
+                    props.put("name", Map.of("type", "string", "maxLength", 50, "description", "可选修改后的姓名"));
+                    props.put("contact", Map.of("type", "string", "maxLength", 64, "description", "可选修改后的联系方式"));
+                    props.put("gender", Map.of("type", "string", "enum", List.of("MALE", "FEMALE", "OTHER"), "description", "可选修改后的性别"));
+                    props.put("reason", Map.of("type", "string", "maxLength", 300, "description", "申请修改原因"));
+                    required = List.of();
+                }
+                case "withdraw_profile_change_request" -> {
+                    props.put("requestId", Map.of("type", "string", "minLength", 1, "maxLength", 128, "description", "资料修改申请编号"));
+                    required = List.of("requestId");
+                }
+                case "list_profile_change_requests" -> {
+                    props.put("scope", Map.of("type", "string", "enum", List.of("team", "mine"), "description", "查询范围：主管默认 team，员工仅 mine"));
+                    props.put("status", Map.of("type", "string", "enum", List.of("ALL", "PENDING", "APPROVED", "REJECTED", "WITHDRAWN"), "default", "ALL"));
+                    props.put("page", integerSchema(1, 10000, 1));
+                    props.put("size", integerSchema(1, 100, 20));
+                    required = List.of();
+                }
+                case "decide_profile_change_request" -> {
+                    props.put("requestId", Map.of("type", "string", "minLength", 1, "maxLength", 128, "description", "待审批的资料修改申请编号"));
+                    props.put("decision", Map.of("type", "string", "enum", List.of("APPROVE", "REJECT"), "description", "APPROVE 通过、REJECT 驳回"));
+                    props.put("reason", Map.of("type", "string", "maxLength", 300, "description", "审批意见"));
+                    required = List.of("requestId", "decision");
+                }
+                case "list_operations_audit" -> {
+                    props.put("domain", Map.of("type", "string", "maxLength", 48, "default", "ALL", "description", "可选业务域过滤，如 ALL/DETECTION/DEVICE/EMPLOYEE/MODEL/REPORT/ACCOUNT/DEPARTMENT"));
+                    props.put("page", integerSchema(1, 10000, 1));
+                    props.put("size", integerSchema(1, 50, 20));
+                    required = List.of();
+                }
+                default -> required = List.of();
+            }
+            return Map.of("type", "object", "properties", props, "required", required, "additionalProperties", false);
+        }
+        public Mono<ToolResultBlock> callAsync(ToolCallParam param) {
+            return Mono.fromCallable(() -> {
+                if (systemOperations == null) throw new IllegalStateException("系统组织业务门面未启用");
+                Map<String, Object> input = param.getInput() == null ? Map.of() : param.getInput();
+                @SuppressWarnings("unchecked")
+                var allowed = ((Map<String, Object>) getParameters().get("properties")).keySet();
+                if (!allowed.containsAll(input.keySet())) throw new IllegalArgumentException("工具参数不在白名单中");
+                Object data = switch (name) {
+                    case "list_departments" -> systemOperations.listDepartments(actor);
+                    case "create_department" -> systemOperations.createDepartment(actor, string(input, "name"));
+                    case "list_accounts" -> systemOperations.listAccounts(actor, number(input, "page", 1), number(input, "size", 20), optionalString(input, "keyword", ""));
+                    case "bind_account_employee" -> systemOperations.bindAccountEmployee(actor, string(input, "username"), optionalString(input, "employeeNumber", null));
+                    case "update_account_access" -> systemOperations.updateAccountAccess(actor, string(input, "username"), optionalString(input, "role", null), optionalNullableBoolean(input, "enabled"));
+                    case "get_personal_profile" -> systemOperations.getPersonalProfile(actor);
+                    case "submit_profile_change_request" -> systemOperations.submitProfileChangeRequest(
+                            actor, optionalString(input, "name", null), optionalString(input, "contact", null),
+                            optionalString(input, "gender", null), optionalString(input, "reason", null));
+                    case "withdraw_profile_change_request" -> systemOperations.withdrawProfileChangeRequest(actor, string(input, "requestId"));
+                    case "list_profile_change_requests" -> systemOperations.listProfileChangeRequests(
+                            actor, optionalString(input, "scope", null), option(input, "status", "ALL"), number(input, "page", 1), number(input, "size", 20));
+                    case "decide_profile_change_request" -> systemOperations.decideProfileChangeRequest(
+                            actor, string(input, "requestId"), string(input, "decision"), optionalString(input, "reason", ""));
+                    case "list_operations_audit" -> systemOperations.listOperationsAudit(
+                            actor, option(input, "domain", "ALL"), number(input, "page", 1), number(input, "size", 20));
+                    default -> throw new SecurityException("工具未授权");
+                };
+                return ToolResultBlock.text(json.writeValueAsString(Map.of(
+                        "data", data,
+                        "source", name,
+                        "status", "OK",
+                        "businessExecuted", !isReadOnly(),
+                        "message", isReadOnly() ? "已读取最新系统业务数据" : "系统业务操作已执行完成并写入审计日志")));
+            }).subscribeOn(Schedulers.boundedElastic()).timeout(Duration.ofSeconds(20))
+                    .onErrorResume(error -> Mono.just(ToolResultBlock.error(
+                            error instanceof SecurityException || error instanceof org.springframework.security.access.AccessDeniedException ? "当前账号无权执行该系统业务操作"
+                                    : error instanceof com.ruanzhu.doorhandle.common.BusinessException || error instanceof IllegalArgumentException ? error.getMessage()
+                                    : "系统业务操作未能完成，请核对参数与最新状态后重试")));
         }
     }
 
@@ -550,8 +1074,35 @@ public class BusinessToolkitFactory {
         return result;
     }
 
+    private static Integer optionalInteger(Map<String, Object> input, String key, int min, int max) {
+        if (!input.containsKey(key) || input.get(key) == null) return null;
+        return intInRange(input, key, min, max);
+    }
+
+    private static Double optionalDouble(Map<String, Object> input, String key, double min, double max) {
+        if (!input.containsKey(key) || input.get(key) == null) return null;
+        Object value = input.get(key);
+        if (!(value instanceof Number n) || !Double.isFinite(n.doubleValue())) {
+            throw new IllegalArgumentException(key + " 必须为数字");
+        }
+        double result = n.doubleValue();
+        if (result < min || result > max) throw new IllegalArgumentException(key + " 必须在 " + min + " 至 " + max + " 之间");
+        return result;
+    }
+
+    private static java.math.BigDecimal optionalBigDecimal(Map<String, Object> input, String key, double min, double max) {
+        Double d = optionalDouble(input, key, min, max);
+        return d == null ? null : java.math.BigDecimal.valueOf(d);
+    }
+
     private static boolean optionalBoolean(Map<String, Object> input, String key, boolean fallback) {
         if (!input.containsKey(key) || input.get(key) == null) return fallback;
+        if (!(input.get(key) instanceof Boolean b)) throw new IllegalArgumentException(key + " 必须为布尔值");
+        return b;
+    }
+
+    private static Boolean optionalNullableBoolean(Map<String, Object> input, String key) {
+        if (!input.containsKey(key) || input.get(key) == null) return null;
         if (!(input.get(key) instanceof Boolean b)) throw new IllegalArgumentException(key + " 必须为布尔值");
         return b;
     }

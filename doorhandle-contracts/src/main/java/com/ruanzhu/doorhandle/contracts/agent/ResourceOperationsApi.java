@@ -69,6 +69,28 @@ public interface ResourceOperationsApi {
             String previousStatus,
             String currentStatus) {}
 
+    record EmployeeProfileResult(
+            Long id,
+            String employeeNumber,
+            String name,
+            String employeeType,
+            String department,
+            String status,
+            String gender,
+            String hireDate) {}
+
+    record DeviceProfileResult(
+            Long id,
+            String deviceCode,
+            String modelName,
+            String serialNumber,
+            String stationCode,
+            String status) {}
+
+    record DeleteResult(String resourceType, String identifier, boolean deleted) {}
+
+    record UsageRecordPage(List<Map<String, Object>> records, long total, int page, int size) {}
+
     FieldDispatchList listFieldDispatches(AgentActor actor, String taskType, String status, String keyword);
 
     CollectionDispatchResult dispatchCollection(
@@ -109,4 +131,37 @@ public interface ResourceOperationsApi {
     DeviceAlertActionResult handleDeviceAlert(AgentActor actor, String alertRef, String action, String remark);
 
     EmployeeStatusResult updateEmployeeStatus(AgentActor actor, String employeeNumber, String status);
+
+    default EmployeeProfileResult createEmployee(AgentActor actor, String name, String employeeNumber, String employeeType,
+                                                 String department, String contact, String gender, String hireDate, String status) {
+        throw new UnsupportedOperationException("新增人员未接入");
+    }
+
+    default EmployeeProfileResult updateEmployee(AgentActor actor, String employeeNumber, String name, String employeeType,
+                                                 String department, String contact, String gender, String hireDate, String status) {
+        throw new UnsupportedOperationException("编辑人员未接入");
+    }
+
+    default DeleteResult deleteEmployee(AgentActor actor, String employeeNumber) {
+        throw new UnsupportedOperationException("删除人员未接入");
+    }
+
+    default DeviceProfileResult createDevice(AgentActor actor, String deviceCode, String modelName, String serialNumber,
+                                             String stationCode, String status) {
+        throw new UnsupportedOperationException("新增设备未接入");
+    }
+
+    default DeviceProfileResult updateDevice(AgentActor actor, String deviceCode, String modelName, String serialNumber,
+                                             String stationCode, String status) {
+        throw new UnsupportedOperationException("编辑设备未接入");
+    }
+
+    default DeleteResult deleteDevice(AgentActor actor, String deviceCode) {
+        throw new UnsupportedOperationException("删除设备未接入");
+    }
+
+    default UsageRecordPage listDeviceUsageRecords(AgentActor actor, String deviceCode, String employeeName,
+                                                   String employeeNumber, String status, int page, int size) {
+        throw new UnsupportedOperationException("设备使用记录查询未接入");
+    }
 }

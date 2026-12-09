@@ -32,11 +32,12 @@ public class AgentReportGateway {
     public boolean workflowEnabled(){return draftsEnabled()&&reports!=null&&reports.workflowActionsSupported();}
     public QualityReportAgentApi.Page list(AgentActor actor,int page,int size,String status,String keyword){return reports.list(actor,page,size,status,keyword);}
     public QualityReportAgentApi.Detail get(AgentActor actor,String reportId){return reports.get(actor,reportId);}
+    public List<Map<String,Object>> audit(AgentActor actor,String reportId){return reports.reportAudit(actor,reportId);}
     public QualityReportAgentApi.Detail write(AgentActor actor,String runId,String callId,String tool,Map<String,Object> args){
         if(!draftsEnabled()||runId==null||!runId.matches("[A-Za-z0-9_:.-]{1,128}")||callId==null||!callId.matches("[A-Za-z0-9_:.-]{1,160}"))
             throw new SecurityException("报告写入缺少持久运行上下文");
         boolean isDraft=Set.of("create_report_draft","edit_report_draft").contains(tool);
-        boolean isWorkflow=Set.of("submit_quality_report","withdraw_quality_report","decide_quality_report").contains(tool);
+        boolean isWorkflow=Set.of("submit_quality_report","withdraw_quality_report","decide_quality_report","revise_quality_report").contains(tool);
         if(!isDraft&&!(isWorkflow&&workflowEnabled()))throw new SecurityException("报告写工具未授权");
         if("decide_quality_report".equals(tool))actor.requireSupervisor();
         String requestId=digest(Map.of("runId",runId,"tool",tool,"arguments",args));
@@ -56,6 +57,7 @@ public class AgentReportGateway {
                 case "edit_report_draft"->reports.editDraft(actor,new QualityReportAgentApi.Edit((String)args.get("reportId"),((Number)args.get("expectedVersion")).intValue(),(String)args.get("title"),(String)args.get("narrative")),origin);
                 case "submit_quality_report"->reports.submitReport(actor,(String)args.get("reportId"),((Number)args.get("expectedVersion")).intValue(),origin);
                 case "withdraw_quality_report"->reports.withdrawReport(actor,(String)args.get("reportId"),((Number)args.get("expectedVersion")).intValue(),origin);
+                case "revise_quality_report"->reports.reviseReport(actor,(String)args.get("reportId"),((Number)args.get("expectedVersion")).intValue(),origin);
                 case "decide_quality_report"->reports.decideReport(actor,(String)args.get("reportId"),((Number)args.get("expectedVersion")).intValue(),(String)args.get("decision"),(String)args.get("reason"),origin);
                 default->throw new SecurityException("报告写工具未授权");
             };

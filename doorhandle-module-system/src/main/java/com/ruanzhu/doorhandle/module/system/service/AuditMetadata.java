@@ -32,6 +32,8 @@ final class AuditMetadata {
             String header=servlet.getRequest().getHeader("X-Request-ID");if(header!=null){if(chosen!=null&&!chosen.equals(header))throw new IllegalArgumentException("请求编号与业务命令不一致");chosen=header;}
             if(chosen==null&&servlet.getRequest().getAttribute(CORRELATION) instanceof String existing)chosen=existing;
         }
+        var agentCtx=com.ruanzhu.doorhandle.framework.security.AgentBusinessInvocation.currentMutation();
+        if(chosen==null&&agentCtx!=null&&agentCtx.requestId()!=null)chosen=agentCtx.requestId();
         if(chosen==null)chosen=UUID.randomUUID().toString();if(!chosen.matches("[A-Za-z0-9_-]{1,128}"))throw new IllegalArgumentException("审计请求编号无效");
         if(attributes instanceof org.springframework.web.context.request.ServletRequestAttributes servlet){servlet.getRequest().setAttribute(CORRELATION,chosen);if(servlet.getResponse()!=null)servlet.getResponse().setHeader("X-Request-ID",chosen);}
         return chosen;
@@ -39,7 +41,9 @@ final class AuditMetadata {
     static String requiredRequest(Object preferred) {
         var attributes=org.springframework.web.context.request.RequestContextHolder.getRequestAttributes();
         String header=attributes instanceof org.springframework.web.context.request.ServletRequestAttributes servlet?servlet.getRequest().getHeader("X-Request-ID"):null;
-        if(preferred==null&&header==null)throw new IllegalArgumentException("业务写请求必须提供 requestId 或 X-Request-ID");
+        var agentCtx=com.ruanzhu.doorhandle.framework.security.AgentBusinessInvocation.currentMutation();
+        String agentReq=agentCtx==null?null:agentCtx.requestId();
+        if(preferred==null&&header==null&&agentReq==null)throw new IllegalArgumentException("业务写请求必须提供 requestId 或 X-Request-ID");
         return request(preferred);
     }
     static Long expectedVersion(Object[] arguments) {return expectedVersion(arguments,null);}
@@ -59,6 +63,8 @@ final class AuditMetadata {
             long version=exactRevision(value);
             if(chosen!=null&&chosen!=version)throw new IllegalArgumentException("业务预期版本不一致");chosen=version;
         }
+        var agentCtx=com.ruanzhu.doorhandle.framework.security.AgentBusinessInvocation.currentMutation();
+        if(chosen==null&&agentCtx!=null&&agentCtx.expectedVersion()!=null)chosen=agentCtx.expectedVersion();
         return chosen;
     }
     private static long exactRevision(Object value){

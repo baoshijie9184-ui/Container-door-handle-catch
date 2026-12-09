@@ -24,13 +24,15 @@ public class AgentJournalMiddleware implements MiddlewareBase {
     private Set<String> workbenchTools=Set.of();
     private Set<String> directTools=Set.of();
     public void withDirectTools(Set<String> tools){this.directTools=Set.copyOf(tools);}
-    private boolean detectionRetry, detectionCreation, collectionDispatch, resourceOperations, detectionOperations, reportWorkflow;
+    private boolean detectionRetry, detectionCreation, collectionDispatch, resourceOperations, detectionOperations, reportWorkflow, modelOperations, systemOperations;
     public AgentJournalMiddleware withDetectionCreation(boolean enabled){detectionCreation=enabled;return this;}
     public AgentJournalMiddleware withDetectionRetry(boolean enabled){detectionRetry=enabled;return this;}
     public AgentJournalMiddleware withCollectionDispatch(boolean enabled){collectionDispatch=enabled;return this;}
     public AgentJournalMiddleware withResourceOperations(boolean enabled){resourceOperations=enabled;return this;}
     public AgentJournalMiddleware withDetectionOperations(boolean enabled){detectionOperations=enabled;return this;}
     public AgentJournalMiddleware withReportWorkflow(boolean enabled){reportWorkflow=enabled;return this;}
+    public AgentJournalMiddleware withModelOperations(boolean enabled){modelOperations=enabled;return this;}
+    public AgentJournalMiddleware withSystemOperations(boolean enabled){systemOperations=enabled;return this;}
     public AgentJournalMiddleware withWorkbench(Set<String> tools){this.workbenchTools=Set.copyOf(tools);return this;}
     public AgentJournalMiddleware(AgentJournal.Run run,AgentActor actor) { this(run,actor,false); }
     public AgentJournalMiddleware(AgentJournal.Run run,AgentActor actor,boolean confirmation) {this(run,actor,confirmation,false,false);}
@@ -40,7 +42,8 @@ public class AgentJournalMiddleware implements MiddlewareBase {
     }
     private AgentJournalMiddleware copyFlags(AgentJournalMiddleware target) {
         target.evolution=evolution;target.mcp=mcp;target.detectionRetry=detectionRetry;target.detectionCreation=detectionCreation;
-        target.collectionDispatch=collectionDispatch;target.resourceOperations=resourceOperations;target.detectionOperations=detectionOperations;target.reportWorkflow=reportWorkflow;
+        target.collectionDispatch=collectionDispatch;target.resourceOperations=resourceOperations;target.detectionOperations=detectionOperations;
+        target.reportWorkflow=reportWorkflow;target.modelOperations=modelOperations;target.systemOperations=systemOperations;
         return target;
     }
     public AgentJournalMiddleware child(String callId) { return copyFlags(new AgentJournalMiddleware(run,actor,began,identifier(callId),confirmation,reports,drafts)); }
@@ -105,10 +108,10 @@ public class AgentJournalMiddleware implements MiddlewareBase {
             allowed.addAll(workbenchTools);
             if(agent.getName().equals(RoleAgentCatalog.mainId(actor))) {
                 allowed.addAll(directTools);
-                RoleAgentCatalog.specialists(actor,confirmation,reports,drafts,detectionRetry,detectionCreation,collectionDispatch,resourceOperations,detectionOperations,reportWorkflow).forEach(def->allowed.add("delegate_"+def.id().replace('-','_')));
+                RoleAgentCatalog.specialists(actor,confirmation,reports,drafts,detectionRetry,detectionCreation,collectionDispatch,resourceOperations,detectionOperations,reportWorkflow,modelOperations,systemOperations).forEach(def->allowed.add("delegate_"+def.id().replace('-','_')));
                 if(evolution!=null){allowed.add(com.ruanzhu.doorhandle.module.ai.evolution.SkillEvolutionService.PROPOSE);allowed.add(com.ruanzhu.doorhandle.module.ai.evolution.SkillEvolutionService.LOAD);if(evolution.linksEnabled())allowed.add(com.ruanzhu.doorhandle.module.ai.evolution.SkillLinkProposalTool.NAME);}
                 if(mcp!=null){allowed.add(com.ruanzhu.doorhandle.module.ai.mcp.LocalMcpService.PROPOSE);if(mcp.available(actor))allowed.add(com.ruanzhu.doorhandle.module.ai.mcp.FetchMcpRuntime.TOOL);}
-            } else RoleAgentCatalog.specialists(actor,confirmation,reports,drafts,detectionRetry,detectionCreation,collectionDispatch,resourceOperations,detectionOperations,reportWorkflow).stream().filter(def->def.id().equals(agent.getName())).forEach(def->allowed.addAll(def.tools()));
+            } else RoleAgentCatalog.specialists(actor,confirmation,reports,drafts,detectionRetry,detectionCreation,collectionDispatch,resourceOperations,detectionOperations,reportWorkflow,modelOperations,systemOperations).stream().filter(def->def.id().equals(agent.getName())).forEach(def->allowed.addAll(def.tools()));
             for(var call:input.toolCalls()) {
                 var payload=fields(agent.getName());payload.put("callId",identifier(call.getId()));
                 boolean permitted=allowed.contains(call.getName());

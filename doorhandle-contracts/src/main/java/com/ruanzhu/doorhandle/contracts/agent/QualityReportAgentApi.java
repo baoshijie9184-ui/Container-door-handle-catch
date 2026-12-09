@@ -23,4 +23,6 @@ public interface QualityReportAgentApi {
     default Detail submitReport(AgentActor actor,String reportId,int expectedVersion,Origin origin){throw new UnsupportedOperationException("报告提交未接入");}
     default Detail withdrawReport(AgentActor actor,String reportId,int expectedVersion,Origin origin){throw new UnsupportedOperationException("报告撤回未接入");}
     default Detail decideReport(AgentActor actor,String reportId,int expectedVersion,String decision,String reason,Origin origin){throw new UnsupportedOperationException("报告审批未接入");}
+    default Detail reviseReport(AgentActor actor,String reportId,int expectedVersion,Origin origin){throw new UnsupportedOperationException("报告修订未接入");}
+    default List<Map<String,Object>> reportAudit(AgentActor actor,String reportId){throw new UnsupportedOperationException("报告审计历史未接入");}
 }

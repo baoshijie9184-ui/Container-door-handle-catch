@@ -33,6 +33,16 @@ public class DetectionOperationsApiImpl implements DetectionOperationsApi {
     private final ObjectProvider<TaskStageLedger> stageLedger;
     private final ObjectProvider<DetectionIdentityService> identityService;
     private final ObjectProvider<OperationsAuditApi> operationsAudit;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private DetectionTaskService detectionTaskService;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private DetectionWorkUnitService workUnitService;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private DetectionDuplicateTicketService duplicateTicketService;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private DashboardService dashboardService;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private DetectionExecutionApi executionApi;
 
     public DetectionOperationsApiImpl(
             JdbcTemplate jdbc,
@@ -260,6 +270,303 @@ public class DetectionOperationsApiImpl implements DetectionOperationsApi {
                 normalizedStation,
                 parsedDue == null ? null : parsedDue.toString(),
                 nextFlow);
+    }
+
+    @Override
+    @Transactional
+    @CacheEvict(cacheNames = {"detection-task", "dashboard"}, allEntries = true)
+    public UploadReviewResult submitUploadBatch(AgentActor actor, String taskRef) {
+        BusinessUserDirectory.Identity identity = requireCurrent(actor);
+        DetectionTask batch = resolveUploadBatch(taskRef);
+        Integer rawVersion = jdbc.queryForObject(
+                "SELECT upload_approval_version FROM detection_task WHERE task_id = ?", Integer.class, batch.getTaskId());
+        int version = rawVersion == null ? 0 : rawVersion;
+        var receipt = uploadApproval.submitForActor(identity, batch.getTaskId(), new DetectionUploadApproval.Decision(version, null));
+        return new UploadReviewResult(receipt.taskId(), batch.getUploadNumber(), receipt.uploadApprovalStatus(),
+                receipt.uploadApprovalVersion(), receipt.uploadApprovalReason(), receipt.usable());
+    }
+
+    @Override
+    public TaskActionResult reassignDetectionTask(AgentActor actor, String taskRef, String assignee) {
+        BusinessUserDirectory.Identity identity = requireSupervisor(actor);
+        DetectionTask task = resolveTaskRead(taskRef);
+        Integer unitVersion = jdbc.queryForObject(
+                "SELECT version FROM detection_work_unit WHERE work_unit_id = ? AND strategy = 'OSS_FOLDER' LIMIT 1",
+                Integer.class, task.getTaskId());
+        if (unitVersion == null) throw new BusinessException(404, "未找到该任务的初检派单记录");
+        AgentUserDirectory.Inspector target = resolveDetectionOperator(assignee);
+        AgentActor verified = new AgentActor(identity.userId(), identity.username(), AgentActor.Role.SUPERVISOR);
+        com.ruanzhu.doorhandle.framework.security.AgentBusinessInvocation.runAs(verified, unitVersion.longValue(), () -> {
+            folderBoard.assign(task.getTaskId(), new FolderTaskBoard.Assign(unitVersion,
+                    new FolderTaskBoard.Recipient(target.username(), target.userId(), target.revision())));
+            return Boolean.TRUE;
+        });
+        return new TaskActionResult(task.getTaskId(), displayNumber(task), "REASSIGN_DETECTION", task.getStatus(), task.getFlowStatus(),
+                "已改派初检任务给 " + target.username());
+    }
+
+    @Override
+    public TaskActionResult startDetectionTask(AgentActor actor, String taskRef, Integer modelId, java.math.BigDecimal threshold) {
+        BusinessUserDirectory.Identity identity = requireCurrent(actor);
+        DetectionTask task = resolveTaskRead(taskRef);
+        Integer unitVersion = jdbc.queryForObject(
+                "SELECT version FROM detection_work_unit WHERE work_unit_id = ? AND strategy = 'OSS_FOLDER' LIMIT 1",
+                Integer.class, task.getTaskId());
+        if (unitVersion == null) throw new BusinessException(404, "未找到该任务的初检派单记录");
+        AgentActor verified = toVerifiedActor(identity);
+        com.ruanzhu.doorhandle.framework.security.AgentBusinessInvocation.runAs(verified, unitVersion.longValue(), () -> {
+            folderBoard.start(task.getTaskId(), unitVersion, null, modelId, threshold);
+            return Boolean.TRUE;
+        });
+        return new TaskActionResult(task.getTaskId(), displayNumber(task), "START_DETECTION", "PROCESSING", "DETECTING",
+                "已启动模型检测，请等待检测任务完成");
+    }
+
+    @Override
+    public TaskActionResult retryDetectionTask(AgentActor actor, String taskRef) {
+        BusinessUserDirectory.Identity identity = requireCurrent(actor);
+        DetectionTask task = resolveTaskRead(taskRef);
+        AgentActor verified = toVerifiedActor(identity);
+        if (executionApi != null) {
+            var preview = executionApi.previewRetry(verified, task.getTaskId());
+            String cmdId = "agent-retry-" + UUID.randomUUID();
+            var receipt = executionApi.retry(verified, cmdId, cmdId,
+                    new DetectionExecutionApi.RetryApproval(preview.taskId(), preview.resourceVersion()));
+            return new TaskActionResult(receipt.taskId(), displayNumber(task), "RETRY_DETECTION", receipt.status(), "DETECTING",
+                    "检测任务已重新派发排队执行");
+        }
+        if (detectionTaskService == null) throw new IllegalStateException("检测任务服务未就绪");
+        long ver = task.getVersion() == null ? 0L : task.getVersion().longValue();
+        var resp = com.ruanzhu.doorhandle.framework.security.AgentBusinessInvocation.runAs(verified, ver,
+                () -> detectionTaskService.retryTask(task.getTaskId()));
+        return new TaskActionResult(task.getTaskId(), displayNumber(task), "RETRY_DETECTION",
+                resp == null ? "QUEUED" : resp.getStatus(), resp == null ? "DETECTING" : resp.getFlowStatus(), "已提交重新检测");
+    }
+
+    @Override
+    public TaskActionResult submitQualityReview(AgentActor actor, String taskRef, String conclusion, String severityLevel,
+                                                Integer confirmedDefectCount, Integer falsePositiveCount, String remark) {
+        BusinessUserDirectory.Identity identity = requireCurrent(actor);
+        if (detectionTaskService == null) throw new IllegalStateException("检测任务服务未就绪");
+        DetectionTask task = resolveTaskRead(taskRef);
+        var req = new com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionReviewRequest();
+        req.setReviewConclusion(conclusion);
+        req.setSeverityLevel(severityLevel);
+        req.setConfirmedDefectCount(confirmedDefectCount);
+        req.setFalsePositiveCount(falsePositiveCount);
+        req.setReviewRemark(remark);
+        AgentActor verified = toVerifiedActor(identity);
+        long ver = task.getVersion() == null ? 0L : task.getVersion().longValue();
+        var resp = com.ruanzhu.doorhandle.framework.security.AgentBusinessInvocation.runAs(verified, ver,
+                () -> detectionTaskService.reviewTask(task.getTaskId(), req));
+        return new TaskActionResult(task.getTaskId(), displayNumber(task), "SUBMIT_QUALITY_REVIEW",
+                resp == null ? "REVIEWED" : resp.getReviewStatus(), resp == null ? "CONFIRMED" : resp.getFlowStatus(), "复检结论已提交");
+    }
+
+    @Override
+    public TaskActionResult submitQualityDisposition(AgentActor actor, String taskRef, String action, Boolean recheckRequired, String remark) {
+        BusinessUserDirectory.Identity identity = requireCurrent(actor);
+        if (detectionTaskService == null) throw new IllegalStateException("检测任务服务未就绪");
+        DetectionTask task = resolveTaskRead(taskRef);
+        var req = new com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionDispositionRequest();
+        req.setDispositionAction(action == null ? null : action.trim().toUpperCase(Locale.ROOT));
+        req.setRecheckRequired(recheckRequired);
+        req.setDispositionRemark(remark);
+        AgentActor verified = toVerifiedActor(identity);
+        long ver = task.getVersion() == null ? 0L : task.getVersion().longValue();
+        var resp = com.ruanzhu.doorhandle.framework.security.AgentBusinessInvocation.runAs(verified, ver,
+                () -> detectionTaskService.disposeTask(task.getTaskId(), req));
+        return new TaskActionResult(task.getTaskId(), displayNumber(task), "SUBMIT_DISPOSITION",
+                resp == null ? null : resp.getStatus(), resp == null ? null : resp.getFlowStatus(), "质量处置已完成");
+    }
+
+    @Override
+    public TaskActionResult submitReworkResult(AgentActor actor, String taskRef, String reworkResult, Boolean recheckRequired, String remark) {
+        BusinessUserDirectory.Identity identity = requireCurrent(actor);
+        if (detectionTaskService == null) throw new IllegalStateException("检测任务服务未就绪");
+        DetectionTask task = resolveTaskRead(taskRef);
+        var req = new com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionReworkResultRequest();
+        req.setReworkResult(reworkResult == null || reworkResult.isBlank() ? "FIXED" : reworkResult.trim().toUpperCase(Locale.ROOT));
+        req.setReworkOperator(identity.username());
+        req.setReworkRemark(remark);
+        req.setRecheckRequired(recheckRequired);
+        AgentActor verified = toVerifiedActor(identity);
+        long ver = task.getVersion() == null ? 0L : task.getVersion().longValue();
+        var resp = com.ruanzhu.doorhandle.framework.security.AgentBusinessInvocation.runAs(verified, ver,
+                () -> detectionTaskService.submitReworkResult(task.getTaskId(), req));
+        return new TaskActionResult(task.getTaskId(), displayNumber(task), "SUBMIT_REWORK",
+                resp == null ? null : resp.getStatus(), resp == null ? null : resp.getFlowStatus(), "返工结果已提交");
+    }
+
+    @Override
+    public Map<String, Object> listWorkUnitApplications(AgentActor actor, int page, int size, String keyword) {
+        BusinessUserDirectory.Identity identity = requireCurrent(actor);
+        if (workUnitService == null) throw new IllegalStateException("任务申领服务未就绪");
+        AgentActor verified = toVerifiedActor(identity);
+        return com.ruanzhu.doorhandle.framework.security.AgentBusinessInvocation.runAs(verified, null, () -> {
+            if (identity.supervisor()) {
+                var active = workUnitService.listActive();
+                var history = workUnitService.applicationHistory(Math.max(1, page), Math.max(1, Math.min(size, 50)), keyword, null);
+                Map<String, Object> out = new LinkedHashMap<>();
+                out.put("pending", active.stream().limit(30).map(DetectionOperationsApiImpl::workUnitMap).toList());
+                out.put("historyTotal", history == null ? 0 : history.total());
+                out.put("historyRecords", history == null ? List.of() : history.records());
+                return out;
+            }
+            var mine = workUnitService.listMine(identity.username());
+            return Map.of("records", mine.stream().map(DetectionOperationsApiImpl::workUnitMap).toList(), "total", mine.size());
+        });
+    }
+
+    @Override
+    public Map<String, Object> applyWorkUnit(AgentActor actor, int imageCount, String modelVersion, String remark) {
+        BusinessUserDirectory.Identity identity = requireCurrent(actor);
+        if (workUnitService == null) throw new IllegalStateException("任务申领服务未就绪");
+        var req = new com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionWorkUnitApplyRequest();
+        req.setRequestId(UUID.randomUUID());
+        req.setImageCount(imageCount);
+        req.setStrategy("UNDETECTED_ONLY");
+        req.setModelVersion(modelVersion);
+        req.setRemark(remark);
+        AgentActor verified = toVerifiedActor(identity);
+        var saved = com.ruanzhu.doorhandle.framework.security.AgentBusinessInvocation.runAs(verified, null,
+                () -> workUnitService.apply(req));
+        return workUnitMap(saved);
+    }
+
+    @Override
+    public Map<String, Object> handleWorkUnitApplication(AgentActor actor, String workUnitId, String action, String uploadTaskRef, String reason) {
+        BusinessUserDirectory.Identity identity = requireCurrent(actor);
+        if (workUnitService == null) throw new IllegalStateException("任务申领服务未就绪");
+        String op = action == null ? "" : action.trim().toUpperCase(Locale.ROOT);
+        if (!Set.of("APPROVE", "REJECT", "WITHDRAW").contains(op)) {
+            throw new IllegalArgumentException("处理动作仅支持 APPROVE（通过并派单）、REJECT（驳回）或 WITHDRAW（员工撤回）");
+        }
+        Integer ver = jdbc.queryForObject("SELECT version FROM detection_work_unit WHERE work_unit_id = ? LIMIT 1", Integer.class, workUnitId.trim());
+        if (ver == null) throw new BusinessException(404, "领任务申请不存在：" + workUnitId);
+        AgentActor verified = toVerifiedActor(identity);
+        return com.ruanzhu.doorhandle.framework.security.AgentBusinessInvocation.runAs(verified, ver.longValue(), () -> {
+            if ("APPROVE".equals(op)) {
+                requireSupervisor(actor);
+                DetectionTask batch = resolveUploadBatch(uploadTaskRef);
+                String createdTaskId = folderBoard.dispatchApplication(workUnitId.trim(),
+                        new FolderTaskBoard.ApplicationDispatch(ver, batch.getTaskId()));
+                return Map.of("workUnitId", workUnitId.trim(), "action", "APPROVE", "dispatchedTaskId", createdTaskId,
+                        "uploadNumber", Objects.toString(batch.getUploadNumber(), ""));
+            }
+            var decisionReq = new com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionWorkUnitDecisionRequest(
+                    ver, UUID.randomUUID(), reason);
+            var updated = "REJECT".equals(op)
+                    ? workUnitService.reject(workUnitId.trim(), decisionReq)
+                    : workUnitService.withdraw(workUnitId.trim(), decisionReq);
+            return workUnitMap(updated);
+        });
+    }
+
+    @Override
+    public List<Map<String, Object>> listDuplicateTickets(AgentActor actor) {
+        requireSupervisor(actor);
+        if (duplicateTicketService == null) throw new IllegalStateException("重复检测工单服务未就绪");
+        return duplicateTicketService.listPending().stream().map(t -> {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("ticketId", t.getTicketId());
+            m.put("status", t.getStatus());
+            m.put("sha256", t.getSha256());
+            m.put("leftTaskId", t.getLeftTaskId());
+            m.put("rightTaskId", t.getRightTaskId());
+            m.put("leftFolderName", t.getLeftFolderName());
+            m.put("rightFolderName", t.getRightFolderName());
+            m.put("version", t.getVersion());
+            m.put("createdAt", t.getCreatedAt() == null ? null : t.getCreatedAt().toString());
+            return m;
+        }).toList();
+    }
+
+    @Override
+    public Map<String, Object> resolveDuplicateTicket(AgentActor actor, String ticketId, String resolution, String comparisonResult) {
+        BusinessUserDirectory.Identity identity = requireSupervisor(actor);
+        if (duplicateTicketService == null) throw new IllegalStateException("重复检测工单服务未就绪");
+        var detail = duplicateTicketService.detail(ticketId.trim());
+        int ver = detail.getVersion() == null ? 0 : detail.getVersion();
+        var req = new com.ruanzhu.doorhandle.module.detection.dto.detection.DuplicateTicketResolveRequest();
+        req.setResolution(resolution == null ? "" : resolution.trim().toUpperCase(Locale.ROOT));
+        req.setComparisonResult(comparisonResult == null ? "" : comparisonResult.trim());
+        req.setExpectedVersion(ver);
+        AgentActor verified = toVerifiedActor(identity);
+        var resolved = com.ruanzhu.doorhandle.framework.security.AgentBusinessInvocation.runAs(verified, (long) ver,
+                () -> duplicateTicketService.resolve(ticketId.trim(), req, identity.username()));
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("ticketId", resolved.getTicketId());
+        out.put("status", resolved.getStatus());
+        out.put("resolution", resolved.getResolution());
+        out.put("approvedBy", resolved.getApprovedBy());
+        return out;
+    }
+
+    @Override
+    public Map<String, Object> getDashboardOverview(AgentActor actor, String timeRange) {
+        BusinessUserDirectory.Identity identity = requireCurrent(actor);
+        if (dashboardService == null) throw new IllegalStateException("统计看板服务未就绪");
+        String range = timeRange == null || timeRange.isBlank() ? "month" : timeRange.trim().toLowerCase(Locale.ROOT);
+        if (!Set.of("week", "month", "year").contains(range)) range = "month";
+        final String finalRange = range;
+        AgentActor verified = toVerifiedActor(identity);
+        return com.ruanzhu.doorhandle.framework.security.AgentBusinessInvocation.runAs(verified, null, () -> {
+            DashboardScope scope = identity.supervisor() ? DashboardScope.COMPANY : DashboardScope.ACCOUNT;
+            Map<String, Object> overview = new LinkedHashMap<>();
+            overview.put("stats", dashboardService.getStats());
+            overview.put("detectionDistribution", dashboardService.getDetectionDistribution());
+            overview.put("detectionTrend", dashboardService.getDetectionTrend(finalRange));
+            overview.put("regionSummary", dashboardService.getRegionSummary(scope));
+            overview.put("modelStats", dashboardService.getModelStats(scope));
+            overview.put("qualityDispositionStats", dashboardService.getQualityDispositionStats());
+            overview.put("qualityWorkload", dashboardService.getQualityWorkload());
+            return overview;
+        });
+    }
+
+    private DetectionTask resolveTaskRead(String rawRef) {
+        if (rawRef == null || rawRef.isBlank()) throw new IllegalArgumentException("请提供任务编号（如 JC-001 / FJ-001）或 taskId");
+        String ref = rawRef.trim();
+        String normalized = TaskNumbers.normalize(ref);
+        QueryWrapper<DetectionTask> query = new QueryWrapper<>();
+        if (normalized != null) {
+            String legacy = TaskNumbers.legacyVerification(normalized);
+            query.and(w -> {
+                w.eq("detection_number", normalized).or().eq("verification_number", normalized).or().eq("upload_number", normalized);
+                if (legacy != null) w.or().eq("verification_number", legacy);
+            });
+        } else {
+            query.eq("task_id", ref);
+        }
+        List<DetectionTask> found = taskMapper.selectList(query.orderByDesc("id").last("LIMIT 2"));
+        if (found.isEmpty()) throw new BusinessException(404, "未找到对应的检测任务：" + ref);
+        return found.get(0);
+    }
+
+    private static String displayNumber(DetectionTask task) {
+        if (task.getVerificationNumber() != null) return TaskNumbers.display(task.getVerificationNumber());
+        if (task.getDetectionNumber() != null) return task.getDetectionNumber();
+        if (task.getUploadNumber() != null) return task.getUploadNumber();
+        return task.getTaskId();
+    }
+
+    private static AgentActor toVerifiedActor(BusinessUserDirectory.Identity identity) {
+        return new AgentActor(identity.userId(), identity.username(),
+                identity.supervisor() ? AgentActor.Role.SUPERVISOR : AgentActor.Role.INSPECTOR);
+    }
+
+    private static Map<String, Object> workUnitMap(com.ruanzhu.doorhandle.module.detection.entity.DetectionWorkUnit u) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("workUnitId", u.getWorkUnitId());
+        m.put("applicantUsername", u.getApplicantUserId());
+        m.put("assigneeUsername", u.getAssigneeUserId());
+        m.put("status", u.getStatus());
+        m.put("imageCount", u.getImageCount());
+        m.put("modelVersion", u.getModelVersion());
+        m.put("version", u.getVersion());
+        m.put("remark", u.getRemark());
+        return m;
     }
 
     private DetectionTask resolveUploadBatch(String rawRef) {

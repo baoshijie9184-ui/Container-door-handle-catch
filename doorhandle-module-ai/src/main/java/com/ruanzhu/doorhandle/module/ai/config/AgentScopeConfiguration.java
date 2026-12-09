@@ -33,10 +33,14 @@ public class AgentScopeConfiguration {
             org.springframework.beans.factory.ObjectProvider<com.ruanzhu.doorhandle.module.ai.report.AgentReportGateway> reports,
             org.springframework.beans.factory.ObjectProvider<SystemHealthReadApi> health,
             org.springframework.beans.factory.ObjectProvider<ResourceOperationsApi> resourceOps,
-            org.springframework.beans.factory.ObjectProvider<DetectionOperationsApi> detectionOps) {
+            org.springframework.beans.factory.ObjectProvider<DetectionOperationsApi> detectionOps,
+            org.springframework.beans.factory.ObjectProvider<ModelOperationsApi> modelOps,
+            org.springframework.beans.factory.ObjectProvider<SystemOperationsApi> systemOps) {
         var factory = new BusinessToolkitFactory(detection, resources, models, json, actions.getIfAvailable(),reports.getIfAvailable(),health.getIfAvailable());
         factory.setResourceOperations(resourceOps.getIfAvailable());
         factory.setDetectionOperations(detectionOps.getIfAvailable());
+        factory.setModelOperations(modelOps.getIfAvailable());
+        factory.setSystemOperations(systemOps.getIfAvailable());
         return factory;
     }
 

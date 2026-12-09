@@ -44,6 +44,12 @@ public class ResourceOperationsApiImpl implements ResourceOperationsApi {
     private final DeviceCaptureAlertMapper alertMapper;
     private final BusinessUserDirectory accounts;
     private final ObjectProvider<OperationsAuditApi> operationsAudit;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.ruanzhu.doorhandle.module.device.service.EmployeeService employeeService;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.ruanzhu.doorhandle.module.device.service.DeviceService deviceService;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.ruanzhu.doorhandle.module.device.service.DeviceUsageRecordService usageRecordService;
 
     public ResourceOperationsApiImpl(
             FieldDispatchService fieldDispatchService,
@@ -379,6 +385,183 @@ public class ResourceOperationsApiImpl implements ResourceOperationsApi {
         appendAudit(identity, "EMPLOYEE", "updateEmployeeStatus", String.valueOf(employee.getId()),
                 employee.getVersion() == null ? 1L : employee.getVersion() + 1L);
         return new EmployeeStatusResult(employee.getEmployeeNumber(), employee.getName(), previous, target);
+    }
+
+    @Override
+    public EmployeeProfileResult createEmployee(AgentActor actor, String name, String employeeNumber, String employeeType,
+                                                String department, String contact, String gender, String hireDate, String status) {
+        BusinessUserDirectory.Identity identity = requireSupervisor(actor);
+        if (employeeService == null) throw new IllegalStateException("人员管理服务未就绪");
+        AgentActor verified = new AgentActor(identity.userId(), identity.username(), AgentActor.Role.SUPERVISOR);
+        Employee emp = new Employee();
+        emp.setName(requireToken(name, "请提供员工姓名"));
+        if (employeeNumber != null && !employeeNumber.isBlank()) emp.setEmployeeNumber(employeeNumber.trim());
+        emp.setEmployeeType(requireToken(employeeType, "请提供岗位类型（SUPERVISOR/DETECTION/COLLECTION/MAINTENANCE）").toUpperCase(Locale.ROOT));
+        if (department != null && !department.isBlank()) emp.setDepartment(department.trim());
+        emp.setContact(contact == null ? "" : contact.trim());
+        emp.setGender(gender == null || gender.isBlank() ? "男" : gender.trim());
+        emp.setHireDate(hireDate == null || hireDate.isBlank() ? java.time.LocalDate.now().toString() : hireDate.trim());
+        emp.setStatus(status == null || status.isBlank() ? "ACTIVE" : status.trim().toUpperCase(Locale.ROOT));
+        com.ruanzhu.doorhandle.framework.security.AgentBusinessInvocation.runAs(verified, null, () -> {
+            if (!employeeService.add(emp)) throw new BusinessException(400, "员工新增失败");
+            return emp;
+        });
+        Employee saved = emp.getId() != null ? employeeMapper.selectById(emp.getId()) : emp;
+        return toEmployeeResult(saved == null ? emp : saved);
+    }
+
+    @Override
+    public EmployeeProfileResult updateEmployee(AgentActor actor, String employeeNumber, String name, String employeeType,
+                                                String department, String contact, String gender, String hireDate, String status) {
+        BusinessUserDirectory.Identity identity = requireSupervisor(actor);
+        if (employeeService == null) throw new IllegalStateException("人员管理服务未就绪");
+        String empNo = requireToken(employeeNumber, "请提供待编辑员工工号");
+        Employee existing = employeeMapper.selectOne(new QueryWrapper<Employee>().eq("employee_number", empNo));
+        if (existing == null) throw new IllegalArgumentException("未找到工号为 " + empNo + " 的员工");
+        Employee patch = new Employee();
+        patch.setId(existing.getId());
+        patch.setVersion(existing.getVersion());
+        patch.setEmployeeNumber(existing.getEmployeeNumber());
+        patch.setName(name != null && !name.isBlank() ? name.trim() : existing.getName());
+        patch.setEmployeeType(employeeType != null && !employeeType.isBlank() ? employeeType.trim().toUpperCase(Locale.ROOT) : existing.getEmployeeType());
+        patch.setDepartment(department != null && !department.isBlank() ? department.trim() : existing.getDepartment());
+        patch.setDepartmentId(department != null && !department.isBlank() ? null : existing.getDepartmentId());
+        patch.setContact(contact != null && !contact.isBlank() ? contact.trim() : existing.getContact());
+        patch.setGender(gender != null && !gender.isBlank() ? gender.trim() : existing.getGender());
+        patch.setHireDate(hireDate != null && !hireDate.isBlank() ? hireDate.trim() : existing.getHireDate());
+        patch.setStatus(status != null && !status.isBlank() ? status.trim().toUpperCase(Locale.ROOT) : existing.getStatus());
+        AgentActor verified = new AgentActor(identity.userId(), identity.username(), AgentActor.Role.SUPERVISOR);
+        long ver = existing.getVersion() == null ? 0L : existing.getVersion().longValue();
+        com.ruanzhu.doorhandle.framework.security.AgentBusinessInvocation.runAs(verified, ver, () -> {
+            if (!employeeService.update(patch)) throw new BusinessException(400, "员工更新失败");
+            return Boolean.TRUE;
+        });
+        return toEmployeeResult(employeeMapper.selectById(existing.getId()));
+    }
+
+    @Override
+    public DeleteResult deleteEmployee(AgentActor actor, String employeeNumber) {
+        BusinessUserDirectory.Identity identity = requireSupervisor(actor);
+        if (employeeService == null) throw new IllegalStateException("人员管理服务未就绪");
+        String empNo = requireToken(employeeNumber, "请提供待删除员工工号");
+        Employee existing = employeeMapper.selectOne(new QueryWrapper<Employee>().eq("employee_number", empNo));
+        if (existing == null) throw new IllegalArgumentException("未找到工号为 " + empNo + " 的员工");
+        AgentActor verified = new AgentActor(identity.userId(), identity.username(), AgentActor.Role.SUPERVISOR);
+        long ver = existing.getVersion() == null ? 0L : existing.getVersion().longValue();
+        boolean deleted = com.ruanzhu.doorhandle.framework.security.AgentBusinessInvocation.runAs(
+                verified, ver, () -> employeeService.delete(existing.getId()));
+        return new DeleteResult("EMPLOYEE", empNo, deleted);
+    }
+
+    @Override
+    public DeviceProfileResult createDevice(AgentActor actor, String deviceCode, String modelName, String serialNumber,
+                                            String stationCode, String status) {
+        BusinessUserDirectory.Identity identity = requireSupervisor(actor);
+        if (deviceService == null) throw new IllegalStateException("设备管理服务未就绪");
+        AgentActor verified = new AgentActor(identity.userId(), identity.username(), AgentActor.Role.SUPERVISOR);
+        Device device = new Device();
+        if (deviceCode != null && !deviceCode.isBlank()) device.setDeviceCode(deviceCode.trim());
+        device.setDeviceType(Device.IMAGE_CAPTURE);
+        device.setModelName(modelName == null ? "" : modelName.trim());
+        device.setSerialNumber(serialNumber == null ? "" : serialNumber.trim());
+        if (stationCode != null && !stationCode.isBlank()) device.setStationCode(stationCode.trim());
+        device.setStatus(status == null || status.isBlank() ? "NORMAL" : status.trim().toUpperCase(Locale.ROOT));
+        Device saved = com.ruanzhu.doorhandle.framework.security.AgentBusinessInvocation.runAs(
+                verified, null, () -> deviceService.createDevice(device));
+        return toDeviceResult(saved);
+    }
+
+    @Override
+    public DeviceProfileResult updateDevice(AgentActor actor, String deviceCode, String modelName, String serialNumber,
+                                            String stationCode, String status) {
+        BusinessUserDirectory.Identity identity = requireSupervisor(actor);
+        if (deviceService == null) throw new IllegalStateException("设备管理服务未就绪");
+        String devCode = requireToken(deviceCode, "请提供待编辑设备编号");
+        Device existing = deviceMapper.selectOne(new QueryWrapper<Device>()
+                .eq("device_type", Device.IMAGE_CAPTURE).eq("device_code", devCode));
+        if (existing == null) throw new IllegalArgumentException("未找到编号为 " + devCode + " 的图像采集设备");
+        Device patch = new Device();
+        patch.setId(existing.getId());
+        patch.setVersion(existing.getVersion());
+        patch.setDeviceCode(existing.getDeviceCode());
+        patch.setDeviceType(existing.getDeviceType());
+        patch.setModelName(modelName != null && !modelName.isBlank() ? modelName.trim() : existing.getModelName());
+        patch.setSerialNumber(serialNumber != null && !serialNumber.isBlank() ? serialNumber.trim() : existing.getSerialNumber());
+        patch.setStationCode(stationCode != null && !stationCode.isBlank() ? stationCode.trim() : existing.getStationCode());
+        patch.setStatus(status != null && !status.isBlank() ? status.trim().toUpperCase(Locale.ROOT) : existing.getStatus());
+        patch.setEmployeeId(existing.getEmployeeId());
+        AgentActor verified = new AgentActor(identity.userId(), identity.username(), AgentActor.Role.SUPERVISOR);
+        long ver = existing.getVersion() == null ? 0L : existing.getVersion();
+        Device saved = com.ruanzhu.doorhandle.framework.security.AgentBusinessInvocation.runAs(
+                verified, ver, () -> deviceService.updateDevice(existing.getId(), patch));
+        return toDeviceResult(saved);
+    }
+
+    @Override
+    public DeleteResult deleteDevice(AgentActor actor, String deviceCode) {
+        BusinessUserDirectory.Identity identity = requireSupervisor(actor);
+        if (deviceService == null) throw new IllegalStateException("设备管理服务未就绪");
+        String devCode = requireToken(deviceCode, "请提供待删除设备编号");
+        Device existing = deviceMapper.selectOne(new QueryWrapper<Device>()
+                .eq("device_type", Device.IMAGE_CAPTURE).eq("device_code", devCode));
+        if (existing == null) throw new IllegalArgumentException("未找到编号为 " + devCode + " 的图像采集设备");
+        AgentActor verified = new AgentActor(identity.userId(), identity.username(), AgentActor.Role.SUPERVISOR);
+        long ver = existing.getVersion() == null ? 0L : existing.getVersion();
+        boolean deleted = com.ruanzhu.doorhandle.framework.security.AgentBusinessInvocation.runAs(
+                verified, ver, () -> deviceService.deleteDevice(existing.getId()));
+        return new DeleteResult("DEVICE", devCode, deleted);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public UsageRecordPage listDeviceUsageRecords(AgentActor actor, String deviceCode, String employeeName,
+                                                  String employeeNumber, String status, int page, int size) {
+        Objects.requireNonNull(actor, "需要已认证账号");
+        BusinessUserDirectory.Identity current = accounts.current(actor.userId(), actor.username());
+        if (current == null || current.userId() != actor.userId() || !actor.username().equals(current.username())) {
+            throw new SecurityException("当前账号身份已失效");
+        }
+        if (usageRecordService == null) throw new IllegalStateException("设备使用记录服务未就绪");
+        int safePage = Math.max(1, Math.min(page, 10000));
+        int safeSize = Math.max(1, Math.min(size, 100));
+        String normalizedStatus = status == null || status.isBlank() || "ALL".equalsIgnoreCase(status.trim()) ? null : status.trim().toUpperCase(Locale.ROOT);
+        Map<String, Object> raw = usageRecordService.getDeviceUsageRecords(
+                safePage, safeSize, null, blankToNull(deviceCode), blankToNull(employeeName), blankToNull(employeeNumber), normalizedStatus, null, null);
+        long total = raw.get("total") instanceof Number n ? n.longValue() : 0L;
+        List<Map<String, Object>> records = new ArrayList<>();
+        if (raw.get("records") instanceof List<?> list) {
+            for (Object item : list) {
+                if (item instanceof DeviceUsageRecord r) {
+                    Map<String, Object> row = new LinkedHashMap<>();
+                    row.put("id", r.getId());
+                    row.put("deviceCode", r.getDeviceCode());
+                    row.put("modelName", r.getModelName());
+                    row.put("employeeNumber", r.getEmployeeNumber());
+                    row.put("employeeName", r.getEmployeeName());
+                    row.put("status", r.getStatus());
+                    row.put("collectionNumber", r.getCollectionNumber());
+                    row.put("startTime", r.getStartTime() == null ? null : r.getStartTime().toString());
+                    row.put("endTime", r.getEndTime() == null ? null : r.getEndTime().toString());
+                    row.put("remarks", r.getRemarks());
+                    records.add(row);
+                }
+            }
+        }
+        return new UsageRecordPage(records, total, safePage, safeSize);
+    }
+
+    private static EmployeeProfileResult toEmployeeResult(Employee e) {
+        return new EmployeeProfileResult(e.getId(), e.getEmployeeNumber(), e.getName(), e.getEmployeeType(),
+                e.getDepartment(), e.getStatus(), e.getGender(), e.getHireDate());
+    }
+
+    private static DeviceProfileResult toDeviceResult(Device d) {
+        return new DeviceProfileResult(d.getId(), d.getDeviceCode(), d.getModelName(), d.getSerialNumber(),
+                d.getStationCode(), d.getStatus());
+    }
+
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
     }
 
     private String pickFirstIdleImageCaptureDevice() {

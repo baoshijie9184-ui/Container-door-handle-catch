@@ -60,6 +60,26 @@ public class QualityReportAgentApiImpl implements QualityReportAgentApi {
         var result=reports.decide(id,reportId,new QualityReportDtos.Decision(expectedVersion,decision,reason,preview.confirmationToken(),origin.requestId()));
         link(actor,result,origin);return detail(result);
     }
+    @Override
+    public Detail reviseReport(AgentActor actor,String reportId,int expectedVersion,Origin origin){
+        validate(origin,"revise_quality_report");
+        var result=reports.revise(identity(actor),reportId,new QualityReportDtos.Command(expectedVersion,origin.requestId()));
+        link(actor,result,origin);return detail(result);
+    }
+    @Override
+    public List<Map<String,Object>> reportAudit(AgentActor actor,String reportId){
+        return reports.audit(identity(actor),reportId).stream().map(row->{
+            Map<String,Object> m=new LinkedHashMap<>();
+            m.put("action",row.action());
+            m.put("beforeStatus",row.beforeStatus());
+            m.put("afterStatus",row.afterStatus());
+            m.put("actorUsername",row.actorUsername());
+            m.put("reportVersion",row.reportVersion());
+            m.put("reason",row.reason());
+            m.put("createdAt",row.createdAt()==null?null:row.createdAt().toString());
+            return m;
+        }).toList();
+    }
     private void link(AgentActor actor,QualityReportDtos.View result,Origin origin){
         workflow.origin(actor.userId(),origin.requestId(),result.reportId(),result.version(),result.ownerUserId(),origin.runId(),origin.callId(),origin.tool());
     }

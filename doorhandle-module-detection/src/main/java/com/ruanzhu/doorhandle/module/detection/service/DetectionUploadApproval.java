@@ -239,6 +239,11 @@ public class DetectionUploadApproval {
     }
 
     @Transactional
+    public Receipt submitForActor(BusinessUserDirectory.Identity actor, String id, Decision request) {
+        return transitionForActor(actor, id, request, "PENDING");
+    }
+
+    @Transactional
     public Receipt approveForActor(BusinessUserDirectory.Identity actor, String id, Decision request) {
         return transitionForActor(actor, id, request, "APPROVED");
     }
