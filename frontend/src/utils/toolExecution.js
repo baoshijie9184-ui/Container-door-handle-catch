@@ -308,8 +308,8 @@ export function formatToolIoPayload(raw = '') {
   return trimmed
 }
 
-const UNDERLINE_KEYS = new Set(['filename', 'fileId', 'url', 'taskId', 'taskNumber', 'reportId', 'employeeNumber', 'deviceCode', 'deviceId', 'modelId', 'alertId', 'skillId', 'folderId', 'batchName'])
-const TARGET_KEYS = ['filename', 'fileId', 'url', 'taskNumber', 'taskId', 'batchName', 'folderId', 'reportId', 'employeeName', 'name', 'employeeNumber', 'deviceCode', 'deviceId', 'city', 'portLocation', 'imageCount', 'keyword', 'modelId', 'alertId', 'skillId']
+const UNDERLINE_KEYS = new Set(['filename', 'fileId', 'url', 'taskId', 'taskNumber', 'reportId', 'employeeNumber', 'deviceCode', 'deviceId', 'modelId', 'alertId', 'skillId', 'folderId', 'batchName', 'itemId', 'actionId', 'dispatchId'])
+const TARGET_KEYS = ['filename', 'fileId', 'url', 'taskNumber', 'taskId', 'batchName', 'folderId', 'reportId', 'employeeName', 'name', 'employeeNumber', 'deviceCode', 'deviceId', 'city', 'portLocation', 'imageCount', 'departmentName', 'keyword', 'itemId', 'actionId', 'dispatchId', 'modelId', 'alertId', 'skillId']
 
 export function summarizeToolTarget(tool = {}) {
   const failed = tool.status === 'failed'

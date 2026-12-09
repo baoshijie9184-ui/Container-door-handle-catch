@@ -513,12 +513,17 @@
   white-space:nowrap;
 }
 
-.dsh-io-value {
-  margin:0;
-  padding:8px 12px 8px 0;
+.dsh-io-value,
+.dsh-io-card pre.dsh-io-value {
+  margin:0 !important;
+  padding:8px 12px 8px 0 !important;
+  border:0 !important;
+  border-radius:0 !important;
+  background:transparent !important;
+  box-shadow:none !important;
   max-height:160px;
   overflow-y:auto;
-  overflow-x:auto;
+  overflow-x:hidden;
   font-family:var(--ds-font-family-code);
   font-size:12px;
   line-height:1.58;

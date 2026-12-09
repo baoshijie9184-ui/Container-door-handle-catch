@@ -208,6 +208,12 @@ test('extracts DeepSeek Harness reasoning previews, merges live thinking deltas 
   assert.equal(failedSubTool.errorPreview, '该员工当前无可用采集设备')
   assert.match(formatToolIoPayload('{"name":"陈二"}'), /\n  "name": "陈二"\n/)
 
+  const bgTaskTree = buildHarnessProcessTree([], toolRows([
+    { sequence: 1, type: 'TOOL_COMPLETED', payload: { callId: 'bg-1', tool: 'get_background_task', agent: 'supervisor-main', argsSummary: '{"itemId":"5a464243-f880-38cb"}' } }
+  ]))
+  assert.equal(bgTaskTree[0].target, '5a464243-f880-38cb')
+  assert.equal(bgTaskTree[0].underlineTarget, true)
+
   const meta = buildHarnessTurnMeta(tree, tools, settledRoutes)
   assert.equal(meta.toolCount, 3)
   assert.equal(meta.failedCount, 1)
