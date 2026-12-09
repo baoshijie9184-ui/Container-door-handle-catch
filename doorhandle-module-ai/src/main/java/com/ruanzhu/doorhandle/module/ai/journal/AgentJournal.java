@@ -26,6 +26,7 @@ public interface AgentJournal {
     interface Run {
         String id();
         void event(String type, Map<String, Object> payload);
+        default void liveEvent(String type, Map<String, Object> payload) {}
         void finish(String status);
         void bindCancel(Runnable cancel);
     }

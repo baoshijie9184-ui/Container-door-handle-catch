@@ -89,7 +89,9 @@ public class AgentJournalMiddleware implements MiddlewareBase {
             String requestId=UUID.randomUUID().toString();
             var initial=fields(agent.getName());initial.put("modelRequestId",requestId);run.event("MODEL_STARTED",initial);
             var trace=new com.ruanzhu.doorhandle.module.ai.model.ModelAttemptTrace((type,metadata)->{
-                var payload=fields(agent.getName());payload.putAll(metadata);payload.put("modelRequestId",requestId);run.event(type,payload);
+                var payload=fields(agent.getName());payload.putAll(metadata);payload.put("modelRequestId",requestId);
+                if("MODEL_THINKING_DELTA".equals(type))run.liveEvent(type,payload);
+                else run.event(type,payload);
             });
             return Flux.defer(()->next.apply(input)).doOnNext(event->{
                 if(event instanceof ModelCallEndEvent end) {

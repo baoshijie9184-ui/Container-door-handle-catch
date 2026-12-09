@@ -140,3 +140,107 @@ test('maps employee directory listing tools to query labels',async()=>{
   assert.equal(toolTitle('propose_collection_dispatch'),'生成采集派单提议')
   assert.equal(toolKind('propose_collection_dispatch').kind,'write')
 })
+
+test('extracts DeepSeek Harness reasoning previews, merges live thinking deltas and builds nested tool call trees', async () => {
+  const {
+    INITIAL_VISIBLE_SUBCALLS,
+    extractReasoningPreview,
+    formatToolIoPayload,
+    mergeModelEvents,
+    modelRouteRows,
+    toolRows,
+    buildHarnessProcessTree,
+    buildHarnessTurnMeta,
+    deriveTurnUsageStats
+  } = await import(modulePath)
+
+  assert.equal(INITIAL_VISIBLE_SUBCALLS, 24)
+  assert.equal(
+    extractReasoningPreview('**第一步：核对人员**\n查询陈二在岗状态\n\n**第二步：创建派单**\n正在写入派单参数', true),
+    '第一步：核对人员'
+  )
+  assert.equal(
+    extractReasoningPreview('**第一步：核对人员**\n查询陈二在岗状态\n\n**第二步：创建派单**', false),
+    '第一步：核对人员'
+  )
+
+  const liveModels = [
+    { type: 'MODEL_ATTEMPT_STARTED', agent: 'supervisor-main', modelRequestId: 'req-1', modelId: 'deepseek:chat', provider: 'deepseek', attempt: 1 },
+    { type: 'MODEL_THINKING_DELTA', agent: 'supervisor-main', modelRequestId: 'req-1', modelId: 'deepseek:chat', provider: 'deepseek', attempt: 1, thinkingSummary: '**核对人员**\n先查陈二工号\n\n**准备派单**\n地点武汉市区' },
+    { type: 'MODEL_ATTEMPT_STARTED', agent: 'collection-specialist', parentCallId: 'call-delegate', modelRequestId: 'req-sub', modelId: 'deepseek:chat', provider: 'deepseek', attempt: 1 },
+    { type: 'MODEL_THINKING_DELTA', agent: 'collection-specialist', parentCallId: 'call-delegate', modelRequestId: 'req-sub', modelId: 'deepseek:chat', provider: 'deepseek', attempt: 1, thinkingSummary: '校验采集设备归属' }
+  ]
+  const liveRoutes = modelRouteRows(mergeModelEvents([], liveModels), 'RUNNING')
+  assert.equal(liveRoutes.length, 2)
+  assert.equal(liveRoutes[0].status, 'calling')
+  assert.match(liveRoutes[0].thinkingSummary, /核对人员/)
+  assert.equal(liveRoutes[1].parentCallId, 'call-delegate')
+
+  // Once durable MODEL_ATTEMPT_COMPLETED arrives, live deltas for that attempt deduplicate cleanly
+  const durableModels = [
+    { sequence: 1, type: 'MODEL_ATTEMPT_STARTED', payload: { agent: 'supervisor-main', modelRequestId: 'req-1', modelId: 'deepseek:chat', provider: 'deepseek', attempt: 1 } },
+    { sequence: 2, type: 'MODEL_ATTEMPT_COMPLETED', payload: { agent: 'supervisor-main', modelRequestId: 'req-1', modelId: 'deepseek:chat', provider: 'deepseek', attempt: 1, firstContentMs: 320, durationMs: 910, thinkingSummary: '最终思考摘要：确认陈二可派单' } }
+  ]
+  const mergedAfterDurable = mergeModelEvents(durableModels, liveModels)
+  const settledRoutes = modelRouteRows(mergedAfterDurable, 'COMPLETED')
+  const mainRoutes = settledRoutes.filter(r => r.agent === 'supervisor-main')
+  assert.equal(mainRoutes.length, 1)
+  assert.equal(mainRoutes[0].thinkingSummary, '最终思考摘要：确认陈二可派单')
+  assert.equal(mainRoutes[0].firstContentMs, 320)
+
+  const tools = toolRows([
+    { sequence: 3, type: 'TOOL_STARTED', payload: { callId: 'call-delegate', tool: 'delegate_resource_ops', agent: 'supervisor-main', argsSummary: '{"specialist":"resource-ops","question":"给陈二派武汉市区100张采集单"}' } },
+    { sequence: 4, type: 'TOOL_COMPLETED', payload: { callId: 'sub-1', tool: 'find_employees_by_name', agent: 'resource-ops', parentCallId: 'call-delegate', durationMs: 18, argsSummary: '{"name":"陈二"}', resultSummary: '{"employeeNumber":"COL-007"}' } },
+    { sequence: 5, type: 'TOOL_ERROR', payload: { callId: 'sub-2', tool: 'dispatch_collection_task', agent: 'resource-ops', parentCallId: 'call-delegate', durationMs: 24, argsSummary: '{"employeeName":"陈二","city":"武汉市区","imageCount":100}', resultSummary: '该员工当前无可用采集设备' } },
+    { sequence: 6, type: 'TOOL_COMPLETED', payload: { callId: 'call-delegate', tool: 'delegate_resource_ops', agent: 'supervisor-main', durationMs: 65, resultSummary: '[子助手已返回 42 字]' } }
+  ])
+
+  const tree = buildHarnessProcessTree(settledRoutes, tools, { active: false })
+  assert.equal(tree.length, 2)
+  assert.equal(tree[0].nodeType, 'reasoning')
+  assert.equal(tree[0].hasThinking, true)
+  assert.equal(tree[1].nodeType, 'tool')
+  assert.equal(tree[1].id, 'call-delegate')
+  // Delegate node contains 1 child reasoning step + 2 child tool calls
+  assert.equal(tree[1].children.length, 3)
+  const failedSubTool = tree[1].children.find(c => c.id === 'sub-2')
+  assert.equal(failedSubTool.target, '陈二 · 武汉市区 · 100张')
+  assert.equal(failedSubTool.errorPreview, '该员工当前无可用采集设备')
+  assert.match(formatToolIoPayload('{"name":"陈二"}'), /\n  "name": "陈二"\n/)
+
+  const meta = buildHarnessTurnMeta(tree, tools, settledRoutes)
+  assert.equal(meta.toolCount, 3)
+  assert.equal(meta.failedCount, 1)
+  assert.equal(meta.subagentCount, 1)
+
+  const stats = deriveTurnUsageStats(
+    { modelCompletions: [{ type: 'MODEL_COMPLETED', payload: { inputTokens: 420, outputTokens: 95 } }] },
+    settledRoutes,
+    tools,
+    1850
+  )
+  assert.equal(stats.totalTokens, 515)
+  assert.equal(stats.inputTokens, 420)
+  assert.equal(stats.outputTokens, 95)
+  assert.equal(stats.firstContentMs, 320)
+})
+
+test('Vue and React process timelines share DeepSeek Harness ReasoningRow and IN/OUT ioCard structure', () => {
+  const fs = require('node:fs')
+  const path = require('node:path')
+  const vueNode = fs.readFileSync(path.resolve(__dirname, '../src/components/chat/HarnessProcessNode.vue'), 'utf8')
+  const vueTimeline = fs.readFileSync(path.resolve(__dirname, '../src/components/chat/ToolExecutionTimeline.vue'), 'utf8')
+  const reactTimeline = fs.readFileSync(path.resolve(__dirname, '../../frontend-agent/src/ExecutionTimeline.jsx'), 'utf8')
+
+  for (const src of [vueNode, reactTimeline]) {
+    assert.match(src, /dsh-think-body/)
+    assert.match(src, /dsh-io-card/)
+    assert.match(src, /dsh-io-grid/)
+    assert.match(src, /dsh-subcall-list/)
+    assert.match(src, /展开其余/)
+    assert.match(src, />输入</)
+    assert.match(src, />输出</)
+  }
+  assert.match(vueTimeline, /buildHarnessProcessTree/)
+  assert.match(reactTimeline, /buildHarnessProcessTree/)
+})

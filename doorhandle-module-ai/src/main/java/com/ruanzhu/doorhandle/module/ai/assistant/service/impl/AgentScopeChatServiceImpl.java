@@ -200,12 +200,24 @@ public class AgentScopeChatServiceImpl implements ChatConversationService, Agent
                 if (disconnected.get()) throw new IllegalStateException("聊天通道已关闭");
                 agentEvents.accept(event);
                 if ("TEXT_CHUNK".equals(event.type())) output.accept(ChatStreamEvent.builder().type("chunk").sessionId(sessionId).content(event.text()).build());
-                else if (trace.size() < 200) trace.add(event);
+                else if (!"MODEL_THINKING_DELTA".equals(event.type()) && trace.size() < 200) trace.add(event);
+                if (event.type() != null && event.type().startsWith("MODEL_") && event.modelReceipt() != null
+                        && event.modelReceipt().get("modelRequestId") instanceof String) {
+                    var exec = new LinkedHashMap<String, Object>();
+                    exec.put("type", event.type());
+                    exec.put("agent", Objects.toString(event.agent(), ""));
+                    for (String receiptKey : List.of("modelRequestId", "parentCallId", "modelId", "provider", "model",
+                            "attempt", "durationMs", "firstContentMs", "nextModelId", "failureReason", "httpStatus",
+                            "inputTokens", "outputTokens", "elapsedMs", "thinkingSummary")) {
+                        if (event.modelReceipt().get(receiptKey) != null) exec.put(receiptKey, event.modelReceipt().get(receiptKey));
+                    }
+                    output.accept(ChatStreamEvent.builder().type("model").sessionId(sessionId).execution(exec).build());
+                }
                 if(java.util.Set.of("TOOL_STARTED","TOOL_COMPLETED","TOOL_ERROR","TOOL_CANCELLED").contains(event.type())&&event.callId()!=null&&event.tool()!=null) {
                     var exec=new LinkedHashMap<String,Object>();
                     exec.put("type",event.type());exec.put("callId",event.callId());exec.put("tool",event.tool());exec.put("agent",Objects.toString(event.agent(),""));
                     if(event.modelReceipt()!=null){
-                        for(String receiptKey:List.of("durationMs","argsSummary","resultSummary"))if(event.modelReceipt().get(receiptKey)!=null)exec.put(receiptKey,event.modelReceipt().get(receiptKey));
+                        for(String receiptKey:List.of("durationMs","argsSummary","resultSummary","parentCallId"))if(event.modelReceipt().get(receiptKey)!=null)exec.put(receiptKey,event.modelReceipt().get(receiptKey));
                     }
                     output.accept(ChatStreamEvent.builder().type("tool").sessionId(sessionId).execution(exec).build());
                 }
@@ -218,7 +230,12 @@ public class AgentScopeChatServiceImpl implements ChatConversationService, Agent
                 run = requestId == null ? api.start(actor, sessionId, history, context.text(), consume)
                         : api.start(actor, sessionId, history, context.text(), consume, "AGUI", requestId);
             }
-            holder.set(run); if (run.runId() != null) runId = run.runId(); if (disconnected.get()) run.cancel().run();
+            holder.set(run);
+            if (run.runId() != null) {
+                runId = run.runId();
+                output.accept(ChatStreamEvent.builder().type("run").sessionId(sessionId).execution(Map.of("runId", runId)).build());
+            }
+            if (disconnected.get()) run.cancel().run();
             if (disconnected.get()) throw new CancellationException();
             if(!continuation)sessions.appendUserMessage(tenant, sessionId, restriction == null ? request.getContent() : restriction.summary());
             String reply = run.result().get(Math.max(185,api.maxRunSeconds()+5), TimeUnit.SECONDS);

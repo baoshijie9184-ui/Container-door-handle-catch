@@ -75,12 +75,31 @@ public class RoleAgentController {
                     if(emitted.compareAndSet(false,true))send(emitter,Map.of("type","TEXT_MESSAGE_START","messageId",messageId,"role","assistant"));
                     send(emitter,Map.of("type","TEXT_MESSAGE_CONTENT","messageId",messageId,"delta",event.text()));
                 }
+                if(event.type()!=null&&event.type().startsWith("MODEL_")&&event.modelReceipt()!=null
+                        &&event.modelReceipt().get("modelRequestId") instanceof String){
+                    var modelStep=new java.util.LinkedHashMap<String,Object>();
+                    modelStep.put("eventType",event.type());
+                    modelStep.put("agent",java.util.Objects.toString(event.agent(),""));
+                    for(String key:java.util.List.of("modelRequestId","parentCallId","modelId","provider","model","attempt",
+                            "durationMs","firstContentMs","nextModelId","failureReason","httpStatus","inputTokens","outputTokens",
+                            "elapsedMs","thinkingSummary")){
+                        if(event.modelReceipt().get(key)!=null)modelStep.put(key,event.modelReceipt().get(key));
+                    }
+                    send(emitter,Map.of("type","CUSTOM","name","doorhandle.model-step.v1","value",modelStep));
+                }
                 if(event.callId()!=null&&event.tool()!=null){
                     var receipt=event.modelReceipt();
                     if("TOOL_STARTED".equals(event.type())){
                         send(emitter,Map.of("type","TOOL_CALL_START","toolCallId",event.callId(),"toolCallName",event.tool()));
-                        if(receipt!=null&&receipt.get("argsSummary") instanceof String argsSummary&&!argsSummary.isEmpty())
-                            send(emitter,Map.of("type","CUSTOM","name","doorhandle.tool-summary.v1","value",Map.of("toolCallId",event.callId(),"argsSummary",argsSummary)));
+                        if(receipt!=null){
+                            var summaryValue=new java.util.LinkedHashMap<String,Object>();
+                            summaryValue.put("toolCallId",event.callId());
+                            if(event.agent()!=null&&!event.agent().isEmpty())summaryValue.put("agent",event.agent());
+                            if(receipt.get("argsSummary") instanceof String argsSummary&&!argsSummary.isEmpty())summaryValue.put("argsSummary",argsSummary);
+                            if(receipt.get("parentCallId") instanceof String parentCallId&&!parentCallId.isEmpty())summaryValue.put("parentCallId",parentCallId);
+                            if(summaryValue.size()>1&&(summaryValue.containsKey("argsSummary")||summaryValue.containsKey("parentCallId")))
+                                send(emitter,Map.of("type","CUSTOM","name","doorhandle.tool-summary.v1","value",summaryValue));
+                        }
                         send(emitter,Map.of("type","TOOL_CALL_END","toolCallId",event.callId()));
                     }else if("TOOL_COMPLETED".equals(event.type())){
                         String content=receipt!=null&&receipt.get("resultSummary") instanceof String rs&&!rs.isBlank()?rs:"工具已返回；业务结论以结果为准";

@@ -53,3 +53,38 @@ test('supports comment heartbeats, CR-only framing and multiple assistant messag
   const data=': heartbeat\r\rdata: {"type":"TEXT_MESSAGE_START","messageId":"a"}\r\rdata: {"type":"TEXT_MESSAGE_CONTENT","messageId":"a","delta":"第一段"}\r\rdata: {"type":"TEXT_MESSAGE_END","messageId":"a"}\r\rdata: {"type":"TEXT_MESSAGE_CONTENT","messageId":"b","delta":"第二段"}\r\rdata: {"type":"RUN_FINISHED"}\r\r';
   assert.equal(await readAnswer(response(data)),'第一段\n第二段');
 });
+
+test('captures live model thinking steps and subcall parentCallId without leaking into answer text', () => {
+  let state = initialRunState();
+  state = reduceRunEvent(state, {
+    type: 'CUSTOM',
+    name: 'doorhandle.model-step.v1',
+    value: {
+      eventType: 'MODEL_THINKING_DELTA',
+      agent: 'supervisor-main',
+      modelRequestId: 'req-1',
+      modelId: 'deepseek:chat',
+      attempt: 1,
+      thinkingSummary: '先核对人员信息与在岗状态'
+    }
+  });
+  state = reduceRunEvent(state, { type: 'TOOL_CALL_START', toolCallId: 'sub-call-1', toolCallName: 'find_employees_by_name' });
+  state = reduceRunEvent(state, {
+    type: 'CUSTOM',
+    name: 'doorhandle.tool-summary.v1',
+    value: {
+      toolCallId: 'sub-call-1',
+      agent: 'resource-ops',
+      parentCallId: 'delegate-call-1',
+      argsSummary: '{"name":"陈二"}'
+    }
+  });
+  state = reduceRunEvent(state, { type: 'REASONING_MESSAGE_CONTENT', delta: 'private-raw-reasoning' });
+  assert.equal(state.modelEvents.length, 1);
+  assert.equal(state.modelEvents[0].type, 'MODEL_THINKING_DELTA');
+  assert.equal(state.modelEvents[0].thinkingSummary, '先核对人员信息与在岗状态');
+  assert.equal(state.tools['sub-call-1'].parentCallId, 'delegate-call-1');
+  assert.equal(state.tools['sub-call-1'].agent, 'resource-ops');
+  assert.equal(state.text, '');
+  assert.deepEqual(state.notices, []);
+});

@@ -35,6 +35,7 @@
             <span v-if="row.status === 'failed' && row.type !== 'tool'" class="trajectory-flag">失败</span>
             <span v-if="view.duration && duration(row)" class="trajectory-time">{{ duration(row) }}</span>
           </button>
+          <pre v-if="expanded.has(row.key) && row.thinkingSummary" class="dsh-think-body" style="white-space:pre-wrap;margin:4px 12px 8px 54px">{{ row.thinkingSummary }}</pre>
         </div>
       </template>
       <p v-if="failedRuns" class="trajectory-empty">{{ failedRuns }} 轮执行记录未读取<button type="button" @click="loadRuns(true)">重新读取</button></p>

@@ -32,7 +32,10 @@ class AgentScopeChatServiceImplTest {
     @Test void vueStreamForwardsOnlyActualSanitizedToolReceiptsAndPersistedRunLink()throws Exception{
         when(api.start(any(),anyString(),anyList(),anyString(),any())).thenAnswer(inv->{
             Consumer<AgentConversationApi.Event> events=inv.getArgument(4);
-            events.accept(new AgentConversationApi.Event("TOOL_STARTED","reader","read_workspace_file","SECRET_ARGUMENTS",1,"call-safe"));
+            events.accept(new AgentConversationApi.Event("MODEL_THINKING_DELTA","reader",null,null,1,null,
+                    java.util.Map.of("modelRequestId","req-1","modelId","deepseek:chat","attempt",1,"thinkingSummary","分析文件核对步骤")));
+            events.accept(new AgentConversationApi.Event("TOOL_STARTED","reader","read_workspace_file","SECRET_ARGUMENTS",1,"call-safe",
+                    java.util.Map.of("parentCallId","delegate-1","argsSummary","{\"filename\":\"note.md\"}")));
             events.accept(new AgentConversationApi.Event("TOOL_ERROR","reader","read_workspace_file","SECRET_FAILURE",2,"call-safe"));
             events.accept(new AgentConversationApi.Event("TEXT_CHUNK","reader",null,"已核对记录",3));
             return new AgentConversationApi.Run(CompletableFuture.completedFuture("已核对记录"),()->{},"durable-vue");
@@ -46,8 +49,9 @@ class AgentScopeChatServiceImplTest {
                 .content("{\"sessionId\":\"s1\",\"content\":\"核对记录\"}")).andReturn();
         response.getAsyncResult(10000);
         String body=mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch(response)).andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
-        assertThat(body).contains("event:tool","TOOL_STARTED","TOOL_ERROR","read_workspace_file","call-safe","event:done","durable-vue")
+        assertThat(body).contains("event:run","event:model","MODEL_THINKING_DELTA","分析文件核对步骤","event:tool","TOOL_STARTED","TOOL_ERROR","read_workspace_file","call-safe","delegate-1","event:done","durable-vue")
                 .doesNotContain("SECRET_ARGUMENTS","SECRET_FAILURE");
+        verify(sessions).saveExecutionTrace(any(),eq("s1"),argThat(trace->!trace.contains("MODEL_THINKING_DELTA")));
     }
     @Test void dynamicUiOwnershipReusesCurrentIdentityAndNeverStartsAModel(){
         service.assertOwned(new AgentActor(1,"alice",AgentActor.Role.INSPECTOR),"s1");

@@ -1,6 +1,6 @@
 // A projection of recorded metadata. Missing timing, usage and source text stay missing.
 import { beijingDateTime } from './beijingTime.js'
-const textFields = ['agent', 'tool', 'callId', 'parentCallId', 'scope', 'decision', 'policyVersion', 'result', 'command', 'status', 'skillId', 'sha256', 'modelRequestId', 'modelId', 'provider', 'model', 'failureReason', 'nextModelId', 'purpose', 'inputId', 'argsSummary', 'resultSummary']
+const textFields = ['agent', 'tool', 'callId', 'parentCallId', 'scope', 'decision', 'policyVersion', 'result', 'command', 'status', 'skillId', 'sha256', 'modelRequestId', 'modelId', 'provider', 'model', 'failureReason', 'nextModelId', 'purpose', 'inputId', 'argsSummary', 'resultSummary', 'thinkingSummary']
 const numberFields = ['elapsedMs', 'durationMs', 'inputTokens', 'outputTokens', 'version', 'attempt', 'firstContentMs', 'httpStatus', 'beforeMessages', 'afterMessages', 'beforeChars', 'afterChars']
 export const traceCategories = [
   { value: 'ALL', label: '全部事件' }, { value: 'TOOL', label: '工具调用' },
@@ -15,7 +15,7 @@ const names = {
   RUN_STARTED: '开始运行', RUN_COMPLETED: '运行完成', RUN_FAILED: '运行失败', RUN_ERROR: '运行失败', RUN_CANCELLED: '运行取消', RUN_INTERRUPTED: '运行中断',
   AGENT_STARTED: 'Agent 开始处理', AGENT_COMPLETED: 'Agent 处理完成', AGENT_ERROR: 'Agent 处理异常', AGENT_CANCELLED: 'Agent 已取消', AGENT_YIELDED: 'Agent 已保存进度并等待',
   MODEL_STARTED: '发起模型请求', MODEL_COMPLETED: '模型响应完成', MODEL_ERROR: '模型请求异常', MODEL_CANCELLED: '模型请求取消', MODEL_YIELDED: '任务等待中，未请求模型',
-  MODEL_ATTEMPT_STARTED: '请求候选模型', MODEL_ATTEMPT_COMPLETED: '候选模型响应完成', MODEL_ATTEMPT_ERROR: '候选模型请求失败', MODEL_ATTEMPT_CANCELLED: '候选模型请求取消',
+  MODEL_ATTEMPT_STARTED: '请求候选模型', MODEL_THINKING_DELTA: '候选模型思考增量', MODEL_ATTEMPT_COMPLETED: '候选模型响应完成', MODEL_ATTEMPT_ERROR: '候选模型请求失败', MODEL_ATTEMPT_CANCELLED: '候选模型请求取消',
   MODEL_CANDIDATE_SKIPPED: '跳过熔断模型', MODEL_FALLBACK_SELECTED: '转向备用候选',
   AUTHORIZATION_ALLOWED: '工具角色核验通过', AUTHORIZATION_DENIED: '工具角色核验拒绝',
   TOOL_STARTED: '开始调用工具', TOOL_COMPLETED: '工具执行完成', TOOL_ERROR: '工具执行异常', TOOL_CANCELLED: '工具调用取消',
@@ -104,7 +104,7 @@ export function traceModelRequests(events, runStatus) {
     const p = event.payload
     if (eventCategory(event.type) !== 'MODEL' || !p.modelRequestId) continue
     const key = JSON.stringify([p.agent || '', p.parentCallId || '', p.modelRequestId])
-    if (!requests.has(key)) requests.set(key, { key, requestId: p.modelRequestId, agent: p.agent, events: [] })
+    if (!requests.has(key)) requests.set(key, { key, requestId: p.modelRequestId, agent: p.agent, parentCallId: p.parentCallId, events: [] })
     requests.get(key).events.push(event)
   }
   return [...requests.values()].map(request => {
@@ -118,11 +118,13 @@ export function traceModelRequests(events, runStatus) {
     }
     const attempts = [...candidates.values()].map(candidate => {
       const terminal = [...candidate.events].reverse().find(event => /^(MODEL_ATTEMPT_(COMPLETED|ERROR|CANCELLED)|MODEL_CANDIDATE_SKIPPED)$/.test(event.type))
-      const started = candidate.events.some(event => event.type === 'MODEL_ATTEMPT_STARTED')
+      const started = candidate.events.some(event => event.type === 'MODEL_ATTEMPT_STARTED' || event.type === 'MODEL_THINKING_DELTA')
+      const thinkingEvent = [...candidate.events].reverse().find(event => typeof event.payload.thinkingSummary === 'string' && event.payload.thinkingSummary)
       return { ...candidate, status: terminal ? ({ MODEL_ATTEMPT_COMPLETED: 'SUCCESS', MODEL_ATTEMPT_ERROR: 'ERROR', MODEL_ATTEMPT_CANCELLED: 'CANCELLED', MODEL_CANDIDATE_SKIPPED: 'SKIPPED' })[terminal.type]
         : started ? runStatus === 'RUNNING' ? 'PENDING' : 'INCOMPLETE' : 'RECORDED',
         durationMs: terminal?.payload.durationMs ?? null, firstContentMs: terminal?.payload.firstContentMs ?? null,
         failureReason: terminal?.payload.failureReason, httpStatus: terminal?.payload.httpStatus,
+        thinkingSummary: thinkingEvent?.payload.thinkingSummary,
         firstEvent: candidate.events[0] }
     })
     return { ...request, preferredModel: attempts.find(item=>item.attempt===1)?.modelId, purpose: request.events.some(event=>event.payload.purpose==='CONTEXT_COMPACTION')?'CONTEXT_COMPACTION':null, attempts }

@@ -55,6 +55,17 @@ public class AgentScopeConversationService implements AgentConversationApi {
             public String id(){return stored.id();}
             public void finish(String status){stored.finish(status);}
             public void bindCancel(Runnable cancel){stored.bindCancel(cancel);}
+            public void liveEvent(String type,java.util.Map<String,Object> payload){
+                stored.liveEvent(type,payload);
+                if ("MODEL_THINKING_DELTA".equals(type) && payload.get("modelRequestId") instanceof String) {
+                    long elapsed=payload.get("elapsedMs") instanceof Number number?number.longValue():0;
+                    var receipt = new java.util.LinkedHashMap<String,Object>();
+                    for (String key : java.util.List.of("modelRequestId","parentCallId","modelId","provider","model","attempt","elapsedMs","thinkingSummary")) {
+                        if (payload.get(key) != null) receipt.put(key,payload.get(key));
+                    }
+                    events.accept(new Event(type,java.util.Objects.toString(payload.get("agent"),"agent"),null,null,elapsed,null,receipt));
+                }
+            }
             public void event(String type,java.util.Map<String,Object> payload){
                 stored.event(type,payload);
                 if (type.startsWith("MODEL_") && payload.get("modelRequestId") instanceof String) {
@@ -76,7 +87,7 @@ public class AgentScopeConversationService implements AgentConversationApi {
                 if(java.util.Set.of("TOOL_STARTED","TOOL_COMPLETED","TOOL_ERROR","TOOL_CANCELLED").contains(type)) {
                     long elapsed=payload.get("elapsedMs") instanceof Number number?number.longValue():0;
                     var receipt = new java.util.LinkedHashMap<String,Object>();
-                    for (String key : java.util.List.of("durationMs","argsSummary","resultSummary")) {
+                    for (String key : java.util.List.of("durationMs","argsSummary","resultSummary","parentCallId")) {
                         if (payload.get(key) != null) receipt.put(key,payload.get(key));
                     }
                     events.accept(new Event(type,java.util.Objects.toString(payload.get("agent"),"agent"),

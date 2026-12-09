@@ -1,6 +1,6 @@
 // AG-UI transport only. Tool arguments and reasoning never become answer text.
 export const A2UI_EVENT = 'doorhandle.a2ui.v1';
-export function initialRunState() { return { phase:'connecting', messages:{}, tools:{}, steps:{}, notices:[], text:'' }; }
+export function initialRunState() { return { phase:'connecting', messages:{}, tools:{}, steps:{}, modelEvents:[], notices:[], text:'' }; }
 const id = value => typeof value === 'string' && value.length > 0 && value.length <= 160;
 export function reduceRunEvent(state, event) {
   if (!event || typeof event.type !== 'string') throw Error('事件格式不正确');
@@ -40,12 +40,19 @@ export function reduceRunEvent(state, event) {
       if(id(event.stepName)&&Object.keys(state.steps).length<40) next.steps={...state.steps,[event.stepName]:event.type==='STEP_STARTED'?'running':'finished'};
       break;
     case 'CUSTOM':
-      if(event.name==='doorhandle.tool-summary.v1'&&typeof event.value?.argsSummary==='string'&&Object.hasOwn(state.tools,event.value?.toolCallId))
-        next.tools={...state.tools,[event.value.toolCallId]:{...state.tools[event.value.toolCallId],argsSummary:event.value.argsSummary.slice(0,300)}};
+      if(event.name==='doorhandle.tool-summary.v1'&&Object.hasOwn(state.tools,event.value?.toolCallId)) {
+        const patch={};
+        if(typeof event.value?.argsSummary==='string') patch.argsSummary=event.value.argsSummary.slice(0,300);
+        if(id(event.value?.parentCallId)) patch.parentCallId=event.value.parentCallId;
+        if(id(event.value?.agent)) patch.agent=event.value.agent;
+        if(Object.keys(patch).length) next.tools={...state.tools,[event.value.toolCallId]:{...state.tools[event.value.toolCallId],...patch}};
+      }
       if(event.name==='doorhandle.tool-status.v1'&&['failed','cancelled'].includes(event.value?.status)&&Object.hasOwn(state.tools,event.value?.toolCallId))
         next.tools={...state.tools,[event.value.toolCallId]:{...state.tools[event.value.toolCallId],status:event.value.status,...(typeof event.value.resultSummary==='string'?{result:event.value.resultSummary.slice(0,300)}:{})}};
+      if(event.name==='doorhandle.model-step.v1'&&id(event.value?.modelRequestId)&&typeof event.value?.eventType==='string')
+        next.modelEvents=[...(state.modelEvents||[]),{...event.value,type:event.value.eventType}].slice(-400);
       break;
-    case 'TOOL_CALL_ARGS': case 'REASONING_START': case 'REASONING_END': break;
+    case 'TOOL_CALL_ARGS': case 'REASONING_START': case 'REASONING_END': case 'REASONING_MESSAGE_START': case 'REASONING_MESSAGE_CONTENT': case 'REASONING_MESSAGE_END': break;
     default:
       if(!state.notices.includes(event.type)&&state.notices.length<8) next.notices=[...state.notices,event.type];
   }

@@ -502,13 +502,18 @@ export const useChatAssistantStore = defineStore('chatAssistant', () => {
         },
         {
           onEvent: (type,event) => {
+            if(type==='run'&&typeof event?.execution?.runId==='string'&&event.execution.runId){assistantMsg.runId=event.execution.runId;messages.value=[...messages.value]}
             if(type==='tool'&&event?.execution){assistantMsg.executionEvents=[...(assistantMsg.executionEvents||[]),event.execution].slice(-800);messages.value=[...messages.value]}
+            if(type==='model'&&event?.execution){assistantMsg.modelEvents=[...(assistantMsg.modelEvents||[]),event.execution].slice(-400);messages.value=[...messages.value]}
           },
           onStatus: (status) => {
             assistantMsg.statusText = status
-            if (!assistantMsg.content) {
+            if (!assistantMsg.content && !assistantMsg.runId && !assistantMsg.modelEvents?.length && !assistantMsg.executionEvents?.length) {
               assistantMsg.content = status ? `${status}...` : ''
               assistantMsg.statusPlaceholder = true
+            } else if (assistantMsg.statusPlaceholder && (assistantMsg.runId || assistantMsg.modelEvents?.length || assistantMsg.executionEvents?.length)) {
+              assistantMsg.content = ''
+              assistantMsg.statusPlaceholder = false
             }
             messages.value = [...messages.value]
           },
@@ -522,7 +527,7 @@ export const useChatAssistantStore = defineStore('chatAssistant', () => {
             messages.value = [...messages.value]
           },
           onDone: (messageResponse) => {
-            if(messageResponse?.id && assistantMsg.executionEvents?.length){if(executionCache.size>=80)executionCache.delete(executionCache.keys().next().value);executionCache.set((messageResponse.sessionId||sessionId.value)+'|'+messageResponse.id,{executionEvents:assistantMsg.executionEvents,runId:messageResponse.runId})}
+            if(messageResponse?.id && (assistantMsg.executionEvents?.length || assistantMsg.modelEvents?.length)){if(executionCache.size>=80)executionCache.delete(executionCache.keys().next().value);executionCache.set((messageResponse.sessionId||sessionId.value)+'|'+messageResponse.id,{executionEvents:assistantMsg.executionEvents,modelEvents:assistantMsg.modelEvents,runId:messageResponse.runId})}
             Object.assign(assistantMsg, {
               ...messageResponse,
               streaming: false,

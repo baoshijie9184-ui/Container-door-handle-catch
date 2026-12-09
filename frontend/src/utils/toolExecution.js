@@ -20,14 +20,46 @@ function modelAttemptLabel(attempt) {
   return knownFailures.has(attempt.failureReason) ? modelFailureLabel(attempt.failureReason) : '请求失败'
 }
 
+export function mergeModelEvents(savedModels = [], liveModels = []) {
+  const base = Array.isArray(savedModels) ? savedModels : []
+  const live = Array.isArray(liveModels) ? liveModels : []
+  if (!live.length) return base
+  const completedKeys = new Set()
+  for (const event of base) {
+    const p = event?.payload || {}
+    if (/^MODEL_ATTEMPT_(COMPLETED|ERROR|CANCELLED)$/.test(event?.type) && p.modelRequestId && p.attempt) {
+      completedKeys.add(JSON.stringify([p.agent || '', p.parentCallId || '', p.modelRequestId, p.attempt]))
+    }
+  }
+  let nextSeq = base.reduce((max, item) => Number.isSafeInteger(item?.sequence) && item.sequence > max ? item.sequence : max, 0) + 100000
+  const appended = []
+  for (const raw of live.slice(-400)) {
+    const source = raw?.payload || raw
+    const type = typeof raw?.type === 'string' ? raw.type : typeof source?.eventType === 'string' ? source.eventType : ''
+    if (!type.startsWith('MODEL_') || typeof source?.modelRequestId !== 'string') continue
+    const attemptKey = JSON.stringify([source.agent || '', source.parentCallId || '', source.modelRequestId, source.attempt || 1])
+    if (completedKeys.has(attemptKey)) continue
+    const normalized = normalizeTraceEvents([{ sequence: nextSeq++, type, payload: source }])
+    if (normalized.length) appended.push(normalized[0])
+  }
+  return appended.length ? base.concat(appended) : base
+}
+
 export function modelRouteRows(events = [], phase) {
   return traceModelRequests(events, phase).flatMap(request => {
     const attempts = request.attempts.filter(attempt => /^[A-Za-z0-9:_./-]{1,180}$/.test(attempt.modelId))
     if (!attempts.length) return []
     const label = request.purpose === 'CONTEXT_COMPACTION' ? '上下文压缩' : '模型调用'
     const last = attempts.at(-1)
+    const winner = attempts.find(attempt => attempt.status === 'SUCCESS') || last
+    const thinkingAttempt = [...attempts].reverse().find(attempt => typeof attempt.thinkingSummary === 'string' && attempt.thinkingSummary.trim())
     return [{ key: request.key, label: valid(request.agent) ? label + ' · ' + request.agent : label,
-      seq: request.events[0]?.sequence, agent: valid(request.agent) ? request.agent : '', compaction: request.purpose === 'CONTEXT_COMPACTION',
+      seq: request.events[0]?.sequence, agent: valid(request.agent) ? request.agent : '',
+      parentCallId: valid(request.parentCallId) ? request.parentCallId : '',
+      modelId: winner?.modelId || '',
+      firstContentMs: typeof winner?.firstContentMs === 'number' ? winner.firstContentMs : undefined,
+      thinkingSummary: thinkingAttempt?.thinkingSummary || '',
+      compaction: request.purpose === 'CONTEXT_COMPACTION',
       status: attempts.some(attempt => attempt.status === 'SUCCESS') ? 'returned' : last.status === 'ERROR' ? 'failed' : last.status === 'PENDING' ? 'calling' : last.status === 'CANCELLED' ? 'cancelled' : 'unconfirmed',
       durationMs: attempts.reduce((sum, attempt) => sum + (typeof attempt.durationMs === 'number' ? attempt.durationMs : 0), 0) || undefined,
       recovered: attempts.some(attempt => attempt.attempt > 1 && attempt.status === 'SUCCESS'),
@@ -57,16 +89,18 @@ export function toolRows(events=[],live={}) {
     const previous=rows.get(p.callId);
     const args=cleanSummary(p?.argsSummary,260)||previous?.args||'';
     const result=cleanSummary(p?.resultSummary,300)||previous?.result||'';
-    rows.set(p.callId,{...previous,id:p.callId,name:p.tool,status:states[kind],agent:valid(p.agent)?p.agent:previous?.agent||'',args,result,durationMs:typeof p.durationMs==='number'?p.durationMs:previous?.durationMs,seq:previous?.seq??(Number.isSafeInteger(event?.sequence)?event.sequence:undefined),at:previous?.at||(typeof event?.occurredAt==='string'?event.occurredAt:undefined)});
+    const parentCallId=valid(p?.parentCallId)?p.parentCallId:previous?.parentCallId||'';
+    rows.set(p.callId,{...previous,id:p.callId,name:p.tool,status:states[kind],agent:valid(p.agent)?p.agent:previous?.agent||'',parentCallId,args,result,durationMs:typeof p.durationMs==='number'?p.durationMs:previous?.durationMs,seq:previous?.seq??(Number.isSafeInteger(event?.sequence)?event.sequence:undefined),at:previous?.at||(typeof event?.occurredAt==='string'?event.occurredAt:undefined)});
   }
   for(const item of Object.values(live||{})) {
     if(!valid(item?.id)||!valid(item?.name)||!['calling','awaiting-result','returned','failed','cancelled'].includes(item.status))continue;
     const previous=rows.get(item.id);
-    // An older stream snapshot cannot overwrite a durable terminal receipt.
+    // An older stream frame cannot overwrite a durable terminal receipt.
     if(previous&&['returned','failed','cancelled'].includes(previous.status)&&['calling','awaiting-result'].includes(item.status))continue;
     const liveResult=typeof item.result==='string'&&item.result!==GENERIC_RESULT?item.result.slice(0,1200):'';
     const liveArgs=cleanSummary(item.argsSummary,260);
-    rows.set(item.id,{...previous,id:item.id,name:item.name,status:item.status,args:previous?.args||liveArgs||'',result:previous?.result||liveResult||(typeof item.result==='string'?item.result.slice(0,1200):''),agent:previous?.agent||''});
+    const parentCallId=previous?.parentCallId||(valid(item.parentCallId)?item.parentCallId:'');
+    rows.set(item.id,{...previous,id:item.id,name:item.name,status:item.status,parentCallId,args:previous?.args||liveArgs||'',result:previous?.result||liveResult||(typeof item.result==='string'?item.result.slice(0,1200):''),agent:previous?.agent||(valid(item.agent)?item.agent:'')});
   }
   return Array.from(rows.values()).slice(-200);
 }
@@ -234,4 +268,220 @@ export function processHeading(phase,active,ms) {
   if(active)return '正在处理'+(elapsed?'，已用时 '+elapsed:'')
   const head=['ERROR','error'].includes(phase)?'运行失败':['CANCELLED','cancelled'].includes(phase)?'已停止':phase==='INTERRUPTED'?'等待后台任务':'已完成'
   return head+(elapsed?'，用时 '+elapsed:'')
+}
+
+// DeepSeek Harness process presentation: ReasoningRow + hierarchical ToolCallTree + IN/OUT ioCard + Turn usage pills.
+export const INITIAL_VISIBLE_SUBCALLS = 24
+
+function stripBoldMarkers(line) {
+  return String(line || '').replace(/\*\*/g, '').replace(/^#+\s*/, '').trim()
+}
+
+export function extractReasoningPreview(thinkingText = '', streaming = false) {
+  if (typeof thinkingText !== 'string' || !thinkingText.trim()) return ''
+  const normalized = thinkingText.replace(/\r\n/g, '\n')
+  if (streaming) {
+    const lastBreak = normalized.lastIndexOf('\n\n')
+    if (lastBreak > 0) {
+      const completed = normalized.slice(0, lastBreak).trimEnd()
+      const start = completed.lastIndexOf('\n\n')
+      const paragraph = start >= 0 ? completed.slice(start + 2) : completed
+      const candidate = stripBoldMarkers(firstLine(paragraph))
+      if (candidate) return candidate
+    }
+  }
+  return stripBoldMarkers(firstLine(normalized))
+}
+
+export function formatToolIoPayload(raw = '') {
+  if (typeof raw !== 'string') return ''
+  const trimmed = raw.trim()
+  if (!trimmed || trimmed === '{}' || trimmed === GENERIC_RESULT) return ''
+  if ((trimmed.startsWith('{') && trimmed.endsWith('}')) || (trimmed.startsWith('[') && trimmed.endsWith(']'))) {
+    try {
+      const parsed = JSON.parse(trimmed)
+      return JSON.stringify(parsed, null, 2)
+    } catch {
+      return trimmed
+    }
+  }
+  return trimmed
+}
+
+const UNDERLINE_KEYS = new Set(['filename', 'fileId', 'url', 'taskId', 'taskNumber', 'reportId', 'employeeNumber', 'deviceCode', 'deviceId', 'modelId', 'alertId', 'skillId', 'folderId', 'batchName'])
+const TARGET_KEYS = ['filename', 'fileId', 'url', 'taskNumber', 'taskId', 'batchName', 'folderId', 'reportId', 'employeeName', 'name', 'employeeNumber', 'deviceCode', 'deviceId', 'city', 'portLocation', 'imageCount', 'keyword', 'modelId', 'alertId', 'skillId']
+
+export function summarizeToolTarget(tool = {}) {
+  const failed = tool.status === 'failed'
+  const errorLine = failed && tool.result && tool.result !== GENERIC_RESULT ? firstLine(tool.result) : ''
+  if (tool.args && tool.args !== '{}') {
+    try {
+      const parsed = JSON.parse(tool.args)
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        const parts = []
+        let underline = false
+        for (const key of TARGET_KEYS) {
+          const val = parsed[key]
+          if ((typeof val === 'string' && val.trim()) || (typeof val === 'number' && Number.isFinite(val))) {
+            const text = key === 'imageCount' ? `${val}张` : String(val).trim()
+            if (!parts.includes(text)) {
+              parts.push(text)
+              if (UNDERLINE_KEYS.has(key)) underline = true
+            }
+            if (parts.length >= 3) break
+          }
+        }
+        if (parts.length) return { text: parts.join(' · '), underline: parts.length === 1 && underline, errorLine }
+        if (typeof parsed.question === 'string' && parsed.question.trim()) {
+          const prefix = typeof parsed.specialist === 'string' && parsed.specialist.trim() ? parsed.specialist.trim() + ' · ' : ''
+          return { text: (prefix + parsed.question.trim()).slice(0, 140), underline: false, errorLine }
+        }
+      }
+    } catch {
+      return { text: cleanSummary(tool.args, 120), underline: false, errorLine }
+    }
+    return { text: cleanSummary(tool.args, 120), underline: false, errorLine }
+  }
+  if (!failed) {
+    const res = firstLine(tool.result)
+    if (res && res !== GENERIC_RESULT) return { text: res, underline: false, errorLine: '' }
+  }
+  return { text: tool.agent ? tool.agent : tool.name || '', underline: false, errorLine }
+}
+
+export function buildHarnessProcessTree(routes = [], tools = [], { active = false } = {}) {
+  const allNodes = []
+  const toolMap = new Map()
+  routes.forEach((route, index) => {
+    const running = active && route.status === 'calling'
+    const hasThinking = Boolean(route.thinkingSummary && route.thinkingSummary.trim())
+    const preview = hasThinking
+      ? extractReasoningPreview(route.thinkingSummary, running)
+      : route.text || ''
+    allNodes.push({
+      key: 'model:' + route.key,
+      nodeType: 'reasoning',
+      kind: 'think',
+      icon: 'MagicStick',
+      compaction: Boolean(route.compaction),
+      title: route.compaction ? '上下文已压缩' : '思考',
+      agent: route.agent || '',
+      modelId: route.modelId || '',
+      modelText: route.text || '',
+      thinking: hasThinking ? route.thinkingSummary.trim() : '',
+      hasThinking,
+      preview,
+      status: route.status || 'returned',
+      running,
+      recovered: Boolean(route.recovered),
+      durationMs: route.durationMs,
+      durationText: toolTime(route.durationMs),
+      firstContentMs: route.firstContentMs,
+      parentCallId: route.parentCallId || '',
+      seq: route.seq ?? Number.MAX_SAFE_INTEGER,
+      order: index,
+      route
+    })
+  })
+
+  tools.forEach((tool, index) => {
+    const kind = toolKind(tool.name)
+    const running = ['calling', 'awaiting-result'].includes(tool.status)
+    const targetInfo = summarizeToolTarget(tool)
+    const node = {
+      key: 'tool:' + tool.id,
+      nodeType: 'tool',
+      id: tool.id,
+      name: tool.name,
+      kind: kind.kind,
+      icon: kind.icon,
+      title: toolTitle(tool.name),
+      shortLabel: kind.label,
+      done: kind.done,
+      target: targetInfo.text,
+      underlineTarget: Boolean(targetInfo.underline || ['read', 'write', 'list'].includes(kind.kind)),
+      errorPreview: targetInfo.errorLine,
+      status: tool.status,
+      running,
+      durationMs: tool.durationMs,
+      durationText: toolTime(tool.durationMs),
+      agent: tool.agent || '',
+      inputText: formatToolIoPayload(tool.args),
+      outputText: formatToolIoPayload(tool.result),
+      parentCallId: tool.parentCallId || '',
+      children: [],
+      seq: tool.seq ?? Number.MAX_SAFE_INTEGER,
+      order: routes.length + index,
+      tool
+    }
+    toolMap.set(tool.id, node)
+    allNodes.push(node)
+  })
+
+  allNodes.sort((a, b) => a.seq - b.seq || a.order - b.order)
+
+  const roots = []
+  for (const node of allNodes) {
+    const parentId = node.parentCallId
+    if (parentId && parentId !== node.id && toolMap.has(parentId)) {
+      let cursor = toolMap.get(parentId)
+      let cyclic = false
+      let depth = 0
+      while (cursor && depth++ < 16) {
+        if (cursor === node) { cyclic = true; break }
+        cursor = cursor.parentCallId ? toolMap.get(cursor.parentCallId) : null
+      }
+      if (!cyclic) {
+        toolMap.get(parentId).children.push(node)
+        continue
+      }
+    }
+    roots.push(node)
+  }
+  return roots
+}
+
+export function buildHarnessTurnMeta(treeNodes = [], tools = [], routes = []) {
+  const toolCount = tools.length
+  const failedCount = tools.filter(t => t.status === 'failed').length
+  const subagentCount = tools.filter(t => /^delegate_|^(start_background_task)$/.test(t.name)).length
+  const hasThinking = routes.some(r => r.thinkingSummary && r.thinkingSummary.trim())
+  const parts = []
+  if (hasThinking && !toolCount) parts.push('已思考')
+  if (toolCount > 0) parts.push(`${toolCount} 次工具调用`)
+  if (subagentCount > 0) parts.push(`${subagentCount} 个子助手`)
+  if (failedCount > 0) parts.push(`${failedCount} 次失败`)
+  return {
+    toolCount,
+    failedCount,
+    subagentCount,
+    hasThinking,
+    summaryText: parts.join(' · ')
+  }
+}
+
+export function deriveTurnUsageStats(saved = {}, routes = [], tools = [], elapsedMs = null) {
+  const completions = Array.isArray(saved?.modelCompletions)
+    ? saved.modelCompletions.filter(e => e?.type === 'MODEL_COMPLETED')
+    : []
+  let inputTokens = null
+  let outputTokens = null
+  if (completions.length > 0) {
+    const inList = completions.map(e => (e.payload || e).inputTokens).filter(v => typeof v === 'number' && Number.isFinite(v) && v >= 0)
+    const outList = completions.map(e => (e.payload || e).outputTokens).filter(v => typeof v === 'number' && Number.isFinite(v) && v >= 0)
+    if (inList.length === completions.length) inputTokens = inList.reduce((a, b) => a + b, 0)
+    if (outList.length === completions.length) outputTokens = outList.reduce((a, b) => a + b, 0)
+  }
+  const activeRoute = [...routes].reverse().find(r => r.modelId)
+  const firstTtft = routes.find(r => typeof r.firstContentMs === 'number' && r.firstContentMs >= 0)?.firstContentMs ?? null
+  const totalTokens = inputTokens !== null && outputTokens !== null ? inputTokens + outputTokens : null
+  return {
+    modelId: activeRoute?.modelId || '',
+    inputTokens,
+    outputTokens,
+    totalTokens,
+    firstContentMs: firstTtft,
+    toolCalls: tools.length,
+    durationMs: typeof elapsedMs === 'number' && elapsedMs >= 0 ? elapsedMs : null
+  }
 }

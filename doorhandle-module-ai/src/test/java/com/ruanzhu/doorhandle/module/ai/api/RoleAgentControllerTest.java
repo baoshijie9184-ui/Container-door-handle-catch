@@ -29,6 +29,25 @@ class RoleAgentControllerTest {
         assertThat(body).contains("TOOL_CALL_START","TOOL_CALL_END","TOOL_CALL_RESULT","call-1","get_task_detail","RUN_FINISHED").doesNotContain("SECRET_RESULT");
         assertThat(body.indexOf("RUN_STARTED")).isLessThan(body.indexOf("TOOL_CALL_START"));
     }
+
+    @Test void streamsModelThinkingStepAndToolParentHierarchyInCustomEvents() throws Exception {
+        var factory = mock(RoleAgentFactory.class);
+        var gateway = mock(AgentChatSessionApi.class);
+        when(gateway.start(any(), anyString(), anyString(), anyString(), any())).thenAnswer(inv -> {
+            Consumer<AgentConversationApi.Event> events = inv.getArgument(4);
+            events.accept(new AgentConversationApi.Event("MODEL_THINKING_DELTA", "supervisor-main", null, null, 5, null,
+                    Map.of("modelRequestId", "req-1", "modelId", "deepseek:chat", "attempt", 1, "thinkingSummary", "核对派单参数")));
+            events.accept(new AgentConversationApi.Event("TOOL_STARTED", "resource-ops", "find_employees_by_name", null, 9, "sub-1",
+                    Map.of("parentCallId", "delegate-1", "argsSummary", "{\"name\":\"陈二\"}")));
+            return new AgentChatSessionApi.Run(CompletableFuture.completedFuture(new AgentChatSessionApi.Reply("已完成", "run-1", List.of())), () -> {});
+        });
+        var mvc = MockMvcBuilders.standaloneSetup(new RoleAgentController(factory, gateway)).build();
+        var response = mvc.perform(post("/agui/run").principal(auth()).contentType("application/json")
+                .content("{\"threadId\":\"s1\",\"runId\":\"r1\",\"messages\":[{\"id\":\"m1\",\"role\":\"user\",\"content\":\"问题\"}]}")).andReturn();
+        response.getAsyncResult(10000);
+        String body = mvc.perform(asyncDispatch(response)).andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(body).contains("doorhandle.model-step.v1", "MODEL_THINKING_DELTA", "核对派单参数", "doorhandle.tool-summary.v1", "delegate-1");
+    }
     private UsernamePasswordAuthenticationToken auth(){var roles=List.of(new SimpleGrantedAuthority("ROLE_INSPECTOR"));return new UsernamePasswordAuthenticationToken(new TenantPrincipal(1L,"alice","",roles),null,roles);}
     @Test void onlyCurrentQuestionReachesUnifiedSessionAndFinishedFollowsPersistedReply()throws Exception{
         var factory=mock(RoleAgentFactory.class);when(factory.resolveMainId(any(),any())).thenReturn("employee-main");

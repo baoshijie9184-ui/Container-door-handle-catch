@@ -484,7 +484,7 @@ function App() {
   }
 
   const visibleItems=controlState.run?.runId&&controlState.run.phase!=='IDLE'?[...items,{key:'control-preview',role:'assistant',content:controlState.run.text,runId:controlState.run.runId,controlRun:controlState.run}]:items;
-  const displayedItems=visibleItems.map(item=>{if(typeof item.content!=='string')return item;const files=splitFileReferences(item.content,item.role);if(item.role==='assistant'){const link=skillInstallNavigation(item.content,LOGIN);if(link)return {...item,content:'',cards:[{code:'SkillInstallNavigation',component:SkillInstallLinkBubble,data:link}]};}if(item.loading&&!item.content&&!Object.keys(item.execution?.tools||{}).length&&!item.runId)return item;const messageText=files.ids.length?files.text:(item.text||item.content);const fileRefs=files.ids.length?{ids:files.ids,text:'',sessionId:threadId,base:new URL(API,window.location.href).origin}:null;return {...item,content:'',cards:[{code:'WorkbenchMessage',component:WorkbenchMessageBubble,data:{text:messageText,fileRefs,role:item.role,createdAt:item.createdAt,status:item.msgStatus,execution:item.execution,runId:item.runId,controlRun:item.controlRun,executionClockStatus:item.executionClockStatus,executionSourceWallTimes:item.executionSourceWallTimes,references:item.references||[],sessionId:threadId,businessBase:LOGIN.replace(/#.*$/,''),onFollowUp:question=>sendUiFollowUp(question),surfaces:item.surfaces}}]};});
+  const displayedItems=visibleItems.map(item=>{if(typeof item.content!=='string')return item;const files=splitFileReferences(item.content,item.role);if(item.role==='assistant'){const link=skillInstallNavigation(item.content,LOGIN);if(link)return {...item,content:'',cards:[{code:'SkillInstallNavigation',component:SkillInstallLinkBubble,data:link}]};}const messageText=files.ids.length?files.text:(item.text||item.content);const fileRefs=files.ids.length?{ids:files.ids,text:'',sessionId:threadId,base:new URL(API,window.location.href).origin}:null;return {...item,content:'',loading:false,cards:[{code:'WorkbenchMessage',component:WorkbenchMessageBubble,data:{text:messageText,fileRefs,role:item.role,createdAt:item.createdAt,status:item.msgStatus,execution:item.execution,runId:item.runId,controlRun:item.controlRun,executionClockStatus:item.executionClockStatus,executionSourceWallTimes:item.executionSourceWallTimes,references:item.references||[],sessionId:threadId,businessBase:LOGIN.replace(/#.*$/,''),onFollowUp:question=>sendUiFollowUp(question),surfaces:item.surfaces}}]};});
   const activeSession = sessions.find(session => session.sessionId === threadId);
   const traceHref=TRACE+(threadId?'?sessionId='+encodeURIComponent(threadId):'');
   const actionsHref=ACTIONS+(threadId?'?sessionId='+encodeURIComponent(threadId):'');
@@ -568,7 +568,10 @@ function App() {
           <div ref={transcriptRef} hidden={chatView==='trace'&&!!threadId} className="bubble-list transcript-reading-region" tabIndex={0} role="region" aria-label="对话消息，可在此区域滚动阅读" onScroll={handleTranscriptScroll}>
             {!items.length && !sessionLoading && (
               <div className="chat-welcome">
-                <h2>开始对话</h2>
+                <div className="dsh-hero-headline">
+                  <span className="dsh-hero-mark" aria-hidden="true"><Bot size={20} /></span>
+                  <h2>今天想处理什么任务？</h2>
+                </div>
               </div>
             )}
             {sessionLoading ? <div className="workbench-skeleton" role="status" aria-label="正在加载对话"><Skeleton active paragraph={{rows:4}}/></div> : items.length > 0 && <Bubble.List classNames={{wrapper: 'conversation-transcript', list: 'conversation-messages'}} items={displayedItems} />}

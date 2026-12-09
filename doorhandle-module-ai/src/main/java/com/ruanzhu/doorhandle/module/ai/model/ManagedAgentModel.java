@@ -98,6 +98,8 @@ final class ManagedAgentModel implements Model {
             var terminal = new AtomicBoolean();
             var firstContentMs = new AtomicLong(-1);
             var thinkingBuf = new StringBuilder();
+            var lastThinkingPushNanos = new AtomicLong(0L);
+            var lastThinkingSent = new java.util.concurrent.atomic.AtomicReference<>("");
             String usageId=java.util.UUID.randomUUID().toString();
             var reportedUsage=new java.util.concurrent.atomic.AtomicReference<ChatUsage>();
             var telemetry=new java.util.concurrent.atomic.AtomicReference<ProviderAttemptTelemetry>();
@@ -133,11 +135,32 @@ final class ManagedAgentModel implements Model {
                     .doOnNext(chunk -> {
                         emitted.set(true);
                         firstContentMs.compareAndSet(-1, (System.nanoTime() - started) / 1_000_000);
-                        if (chunk.getContent() != null && thinkingBuf.length() < 2000) {
+                        if (chunk.getContent() != null && thinkingBuf.length() < 2400) {
+                            boolean appended = false;
+                            boolean hasBreak = false;
                             for (var block : chunk.getContent()) {
                                 if (block instanceof ThinkingBlock tb && tb.getThinking() != null && !tb.getThinking().isEmpty()) {
-                                    int remain = 2000 - thinkingBuf.length();
-                                    if (remain > 0) thinkingBuf.append(tb.getThinking(), 0, Math.min(tb.getThinking().length(), remain));
+                                    int remain = 2400 - thinkingBuf.length();
+                                    if (remain > 0) {
+                                        String delta = tb.getThinking();
+                                        thinkingBuf.append(delta, 0, Math.min(delta.length(), remain));
+                                        appended = true;
+                                        if (delta.indexOf('\n') >= 0) hasBreak = true;
+                                    }
+                                }
+                            }
+                            if (appended) {
+                                long nowNanos = System.nanoTime();
+                                long prevNanos = lastThinkingPushNanos.get();
+                                if (prevNanos == 0L || hasBreak || nowNanos - prevNanos >= 120_000_000L) {
+                                    String preview = com.ruanzhu.doorhandle.module.ai.journal.ToolSummaryRedactor.summarizePreview(thinkingBuf.toString(), 2000);
+                                    if (!preview.isEmpty() && !preview.equals(lastThinkingSent.get())) {
+                                        lastThinkingPushNanos.set(nowNanos);
+                                        lastThinkingSent.set(preview);
+                                        var thinkingFields = fields(candidate, index);
+                                        thinkingFields.put("thinkingSummary", preview);
+                                        trace.event("MODEL_THINKING_DELTA", thinkingFields);
+                                    }
                                 }
                             }
                         }
@@ -149,7 +172,7 @@ final class ManagedAgentModel implements Model {
                         recordUsage(ticket.get(),usageTrace,usageId,usageFields(candidate,index,started,firstContentMs.get(),reportedUsage.get(),"COMPLETED"));
                         var doneFields = completedFields(candidate, index, started, firstContentMs.get());
                         if (thinkingBuf.length() > 0) {
-                            String redacted = com.ruanzhu.doorhandle.module.ai.journal.ToolSummaryRedactor.summarizePreview(thinkingBuf.toString(), 1600);
+                            String redacted = com.ruanzhu.doorhandle.module.ai.journal.ToolSummaryRedactor.summarizePreview(thinkingBuf.toString(), 2000);
                             if (!redacted.isEmpty()) doneFields.put("thinkingSummary", redacted);
                         }
                         trace.event("MODEL_ATTEMPT_COMPLETED", doneFields);

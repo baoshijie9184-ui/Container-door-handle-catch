@@ -1,34 +1,37 @@
 <template>
   <div class="msg-list" ref="listRef">
-    <!-- 空状态 / 欢迎 -->
+    <!-- DeepSeek Harness EmptyHero -->
     <div v-if="messages.length === 0" class="msg-empty">
-      <div class="empty-glow"></div>
-      <div class="empty-avatar"><el-icon><ChatDotRound /></el-icon></div>
-      <span class="welcome-eyebrow">{{ SYSTEM_SHORT_NAME }}</span>
-      <h2 class="empty-title">今天，想先解决什么？</h2>
+      <div class="dsh-hero-stack">
+        <div class="dsh-hero-headline">
+          <span class="dsh-hero-mark" aria-hidden="true">
+            <AppIcon name="MagicStick" :size="22" />
+          </span>
+          <h2 class="empty-title">今天想处理什么任务？</h2>
+        </div>
+      </div>
     </div>
 
-    <!-- 消息列表 -->
+    <!-- 消息流 -->
     <template v-for="(item, idx) in messages" :key="item.id || `${item.role}-${item.createdAt}-${idx}`">
       <div
         class="msg-row"
         :data-message-key="buildChatMessageKey(item, idx)"
         :class="item.role === 'user' ? 'is-user' : 'is-assistant'"
       >
-        <!-- 助手头像 -->
-        <div v-if="item.role !== 'user'" class="msg-avatar assistant-avatar">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12 2a4 4 0 0 1 4 4v2a4 4 0 0 1-8 0V6a4 4 0 0 1 4-4z"/>
-            <path d="M8 12h8a4 4 0 0 1 4 4v2a4 4 0 0 1-8 0"/>
-            <path d="M12 12v4"/>
-            <circle cx="8" cy="8" r="1" fill="currentColor"/>
-            <circle cx="16" cy="8" r="1" fill="currentColor"/>
-            <rect x="8" y="16" width="8" height="4" rx="2"/>
-          </svg>
-        </div>
-
         <div class="msg-body">
-          <ToolExecutionTimeline :key="JSON.stringify([sessionId,messageRunId(item)])" v-if="item.role==='assistant' && (messageRunId(item) || item.executionEvents?.length)" :session-id="sessionId" :run-id="messageRunId(item)" :events="item.executionEvents || []" :active="!!item.streaming" :execution-clock-status="item.executionClockStatus" :execution-source-wall-times="item.executionSourceWallTimes" />
+          <ToolExecutionTimeline
+            v-if="item.role === 'assistant' && (messageRunId(item) || item.executionEvents?.length || item.modelEvents?.length || item.streaming)"
+            :key="JSON.stringify([sessionId, messageRunId(item) || idx])"
+            :session-id="sessionId"
+            :run-id="messageRunId(item)"
+            :events="item.executionEvents || []"
+            :model-events="item.modelEvents || []"
+            :active="Boolean(item.streaming)"
+            :execution-clock-status="item.executionClockStatus"
+            :execution-source-wall-times="item.executionSourceWallTimes"
+          />
+
           <!-- PendingAction 卡片 -->
           <ChatPendingActionCard
             v-if="item.messageType === 'PENDING_ACTION'"
@@ -45,49 +48,86 @@
             @send="emit('send', $event)"
           />
 
-          <!-- 普通消息气泡 -->
-          <div v-else class="msg-bubble" :class="item.role">
-            <AgentMarkdown class="msg-content" :text="splitFileReferences(messageBodyContent(item.content),item.role).text" />
-            <ChatFileReferences v-if="splitFileReferences(item.content,item.role).ids.length" :session-id="sessionId" :ids="splitFileReferences(item.content,item.role).ids" />
+          <!-- 消息正文 -->
+          <div
+            v-else-if="item.role === 'user' || hasVisibleAssistantContent(item)"
+            class="msg-bubble"
+            :class="item.role"
+          >
+            <AgentMarkdown
+              v-if="splitFileReferences(messageBodyContent(item.content), item.role).text"
+              class="msg-content"
+              :text="splitFileReferences(messageBodyContent(item.content), item.role).text"
+            />
+            <ChatFileReferences
+              v-if="splitFileReferences(item.content, item.role).ids.length"
+              :session-id="sessionId"
+              :ids="splitFileReferences(item.content, item.role).ids"
+            />
             <div v-if="messageSourceText(item.content)" class="msg-source-strip">
               <span class="msg-source-label">来源</span>
               <span class="msg-source-chip">{{ messageSourceText(item.content) }}</span>
             </div>
           </div>
 
-          <!-- 时间 -->
-          <div class="msg-time" v-if="item.createdAt">
-            {{ formatTime(item.createdAt) }}
+          <!-- 运行态尾栏 / 已完成轮次操作尾栏 (DeepSeek Harness RunningStatus / TurnTailNodeView) -->
+          <div v-if="item.role === 'assistant' && item.streaming" class="dsh-running-tail" role="status" aria-live="polite">
+            <span class="dsh-running-dot" aria-hidden="true" />
+            <span>{{ item.content && !item.statusPlaceholder ? '正在输出回答…' : '深度处理中…' }}</span>
           </div>
-        </div>
 
-        <!-- 用户头像 -->
-        <div v-if="item.role === 'user'" class="msg-avatar user-avatar">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
-            <circle cx="12" cy="7" r="4"/>
-          </svg>
+          <div
+            v-else-if="item.role === 'user'"
+            class="dsh-turn-tail dsh-user-actions"
+          >
+            <span v-if="item.createdAt" class="dsh-turn-time">{{ formatTime(item.createdAt) }}</span>
+            <button
+              v-if="item.content"
+              type="button"
+              class="dsh-action-btn"
+              :aria-label="copiedKey === buildChatMessageKey(item, idx) ? '已复制消息' : '复制消息'"
+              :title="copiedKey === buildChatMessageKey(item, idx) ? '已复制' : '复制'"
+              @click="copyMessage(item, idx)"
+            >
+              <AppIcon :name="copiedKey === buildChatMessageKey(item, idx) ? 'Check' : 'DocumentCopy'" :size="14" />
+            </button>
+          </div>
+
+          <div
+            v-else-if="!item.streaming && (plainCopyText(item) || messageRunId(item) || item.createdAt)"
+            class="dsh-turn-tail"
+          >
+            <button
+              v-if="plainCopyText(item)"
+              type="button"
+              class="dsh-action-btn"
+              :aria-label="copiedKey === buildChatMessageKey(item, idx) ? '已复制正文' : '复制正文'"
+              :title="copiedKey === buildChatMessageKey(item, idx) ? '已复制' : '复制'"
+              @click="copyMessage(item, idx)"
+            >
+              <AppIcon :name="copiedKey === buildChatMessageKey(item, idx) ? 'Check' : 'DocumentCopy'" :size="14" />
+            </button>
+            <a
+              v-if="messageRunId(item)"
+              class="dsh-action-btn"
+              :href="`#/agent/trace?runId=${encodeURIComponent(messageRunId(item))}`"
+              title="查看本轮执行轨迹"
+            >
+              <AppIcon name="Connection" :size="13" />
+              <span>轨迹</span>
+            </a>
+            <span v-if="item.createdAt" class="dsh-turn-time">{{ formatTime(item.createdAt) }}</span>
+          </div>
         </div>
       </div>
     </template>
 
-    <!-- 打字指示器 -->
+    <!-- 独立等待态（非流式兜底） -->
     <div v-if="loading && messages.length > 0 && !messages.some(m => m.streaming)" class="msg-row is-assistant">
-      <div class="msg-avatar assistant-avatar">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M12 2a4 4 0 0 1 4 4v2a4 4 0 0 1-8 0V6a4 4 0 0 1 4-4z"/>
-          <path d="M8 12h8a4 4 0 0 1 4 4v2a4 4 0 0 1-8 0"/>
-          <path d="M12 12v4"/>
-          <circle cx="8" cy="8" r="1" fill="currentColor"/>
-          <circle cx="16" cy="8" r="1" fill="currentColor"/>
-          <rect x="8" y="16" width="8" height="4" rx="2"/>
-        </svg>
-      </div>
       <div class="msg-body">
-        <div class="typing-indicator">
-          <span class="typing-dot"></span>
-          <span class="typing-dot"></span>
-          <span class="typing-dot"></span>
+        <div class="dsh-running-tail" role="status" aria-live="polite">
+          <span class="dsh-running-dot" aria-hidden="true" />
+          <span>深度处理中…</span>
         </div>
       </div>
     </div>
@@ -95,22 +135,22 @@
 </template>
 
 <script setup>
-import {SYSTEM_SHORT_NAME} from '@/utils/systemBrand'
 import { onUnmounted, ref } from 'vue'
-import { ChatDotRound, Search, CircleCheck, DataAnalysis, Guide, TopRight } from '@element-plus/icons-vue'
+import AppIcon from '@/components/AppIcon.vue'
 import ChatBusinessCard from './ChatBusinessCard.vue'
 import AgentMarkdown from './AgentMarkdown.vue'
 import ChatFileReferences from './ChatFileReferences.vue'
-import {splitFileReferences} from '@/utils/chatFileReferences'
-import {beijingClock} from '@/utils/beijingTime'
+import { splitFileReferences } from '@/utils/chatFileReferences'
+import { beijingClock } from '@/utils/beijingTime'
 import AgentResultCards from './AgentResultCards.vue'
 import ChatPendingActionCard from './ChatPendingActionCard.vue'
 import { buildChatMessageKey } from '@/utils/chatMessageNavigation'
-import {messageRunId} from '@/utils/toolExecution'
+import { parseAgentCardEnvelope } from '@/utils/agentCards'
+import { messageRunId } from '@/utils/toolExecution'
 import ToolExecutionTimeline from './ToolExecutionTimeline.vue'
 
 defineProps({
-  sessionId:String,
+  sessionId: String,
   messages: { type: Array, default: () => [] },
   loading: { type: Boolean, default: false },
   confirmingActionIds: { type: Object, default: () => new Set() }
@@ -119,7 +159,9 @@ defineProps({
 const emit = defineEmits(['confirm', 'send'])
 
 const listRef = ref(null)
+const copiedKey = ref('')
 let highlightTimer = null
+let copyTimer = null
 
 const locateMessage = (key) => {
   const target = Array.from(listRef.value?.querySelectorAll('[data-message-key]') || [])
@@ -140,6 +182,7 @@ const locateMessage = (key) => {
 defineExpose({ locateMessage })
 onUnmounted(() => {
   if (highlightTimer) window.clearTimeout(highlightTimer)
+  if (copyTimer) window.clearTimeout(copyTimer)
 })
 
 const handleConfirm = (actionId, confirmed) => {
@@ -157,95 +200,121 @@ const messageBodyContent = (content) => {
   return String(content || '').replace(SOURCE_PATTERN, '').trimEnd()
 }
 
-const formatTime = beijingClock
+function hasVisibleAssistantContent(item) {
+  if (!item || item.statusPlaceholder) return false
+  const split = splitFileReferences(messageBodyContent(item.content), item.role)
+  return Boolean(split.text.trim() || split.ids.length || messageSourceText(item.content))
+}
 
+function plainCopyText(item) {
+  if (!item || item.statusPlaceholder) return ''
+  if (item.messageType === 'AGENT_CARDS') {
+    return parseAgentCardEnvelope(item.content)?.text || ''
+  }
+  if (item.messageType === 'PENDING_ACTION' || item.messageType === 'BUSINESS_CARD') return ''
+  return splitFileReferences(messageBodyContent(item.content), item.role).text.trim()
+}
+
+async function copyMessage(item, idx) {
+  const text = item.role === 'user'
+    ? splitFileReferences(String(item.content || ''), 'user').text.trim()
+    : plainCopyText(item)
+  if (!text) return
+  try {
+    await navigator.clipboard.writeText(text)
+    copiedKey.value = buildChatMessageKey(item, idx)
+    if (copyTimer) window.clearTimeout(copyTimer)
+    copyTimer = window.setTimeout(() => { copiedKey.value = '' }, 1800)
+  } catch {
+    copiedKey.value = ''
+  }
+}
+
+const formatTime = beijingClock
 </script>
 
 <style scoped>
 .msg-list {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 16px;
   min-width: 0;
   max-width: 100%;
 }
 
-/* ── 空状态 ── */
+/* ── DeepSeek Harness EmptyHero ── */
 .msg-empty {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  min-height: 320px;
-  padding: 32px 8px 24px;
+  min-height: 300px;
+  padding: 40px 16px 24px;
   text-align: center;
-  position: relative;
 }
 
-.empty-glow {
-  position: absolute;
-  top: 0;
-  width: 120px;
-  height: 120px;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(79, 110, 247, 0.08) 0%, transparent 70%);
-  pointer-events: none;
-}
-
-.empty-avatar {
-  width: 52px;
-  height: 52px;
-  border-radius: 16px;
-  background: linear-gradient(135deg, #eef2ff, #e0e7ff);
-  color: #2563eb;
+.dsh-hero-stack {
   display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  max-width: 680px;
+}
+
+.dsh-hero-headline {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  margin-bottom: 12px;
-  position: relative;
-  z-index: 1;
+  gap: 10px;
+}
+
+.dsh-hero-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: #f3f5f8;
+  color: #0f1115;
 }
 
 .empty-title {
-  margin: 10px 0 8px;
-  font-size: clamp(21px, 2.1vw, 30px);
-  font-weight: 650;
-  letter-spacing: -.04em;
-  color: #14223a;
-}
-
-.empty-desc {
   margin: 0;
-  font-size: 13px;
-  color: #68768a;
+  font-size: 24px;
+  line-height: 32px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  color: #0f1115;
 }
 
-.welcome-eyebrow { margin-top: 6px; color: #2563eb; letter-spacing: .13em; font-size: 10px; font-weight: 700; }
-.welcome-note { margin-top: 20px; font-size: 11px; color: #68768a; }
-@media (max-width: 540px) { .msg-empty { padding-top: 12px; } }
+@media (max-width: 540px) {
+  .msg-empty { min-height: 220px; padding-top: 16px; }
+  .empty-title { font-size: 20px; line-height: 28px; }
+}
 
 /* ── 消息行 ── */
 .msg-row {
   display: flex;
-  gap: 8px;
-  padding: 2px 0;
+  padding: 0;
   min-width: 0;
   max-width: 100%;
-  animation: msg-in 0.2s ease-out both;
+  animation: msg-in 0.16s ease-out both;
 }
 
 .msg-row.question-locate-highlight {
-  border-radius: 18px;
-  outline: 2px solid rgba(79, 110, 247, 0.42);
+  border-radius: 16px;
+  outline: 2px solid rgba(65, 118, 230, 0.38);
   outline-offset: 4px;
-  background: rgba(79, 110, 247, 0.08);
+  background: rgba(65, 118, 230, 0.06);
   transition: background-color 0.25s ease, outline-color 0.25s ease;
 }
 
 @keyframes msg-in {
   from {
     opacity: 0;
-    transform: translateY(3px);
+    transform: translateY(2px);
   }
   to {
     opacity: 1;
@@ -258,35 +327,13 @@ const formatTime = beijingClock
   .msg-row.question-locate-highlight { transition: none; }
 }
 
-.is-user { flex-direction: row-reverse; }
-.is-assistant { flex-direction: row; }
-
-.msg-avatar {
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  align-self: flex-start;
-  margin-top: 2px;
-}
-
-.assistant-avatar {
-  background: linear-gradient(135deg, #eef2ff, #e0e7ff);
-  color: #2563eb;
-}
-
-.user-avatar {
-  background: linear-gradient(135deg, #dbeafe, #bfdbfe);
-  color: #2563eb;
-}
+.is-user { justify-content: flex-end; }
+.is-assistant { justify-content: flex-start; }
 
 .msg-body {
   flex: 1 1 0%;
   width: 0;
-  max-width: calc(100% - 40px);
+  max-width: 100%;
   min-width: 0;
   display: flex;
   flex-direction: column;
@@ -295,36 +342,32 @@ const formatTime = beijingClock
 .is-user .msg-body { align-items: flex-end; }
 .is-assistant .msg-body { align-items: flex-start; }
 
-.msg-time {
-  font-size: 10px;
-  color: var(--app-text-muted);
-  margin-top: 3px;
-  padding: 0 4px;
-}
-
+/* DeepSeek Harness UserMessageBubble vs unboxed AssistantMarkdown */
 .msg-bubble {
   min-width: 0;
   max-width: 100%;
   box-sizing: border-box;
-  border-radius: 16px;
-  padding: 10px 14px;
-  line-height: 1.6;
-  font-size: 14px;
+  font-size: 14.5px;
+  line-height: 1.72;
   overflow-wrap: anywhere;
 }
 
 .msg-bubble.assistant {
-  padding: 4px 0;
-  background: #ffffff;
-  color: #1e293b;
-  border-bottom-left-radius: 4px;
+  width: 100%;
+  padding: 2px 0;
+  background: transparent;
+  color: #0f1115;
+  border-radius: 0;
   box-shadow: none;
 }
 
 .msg-bubble.user {
-  background: #eff4fc;
-  color: #1e293b;
-  border-bottom-right-radius: 4px;
+  max-width: min(84%, 560px);
+  padding: 10px 16px;
+  border-radius: 20px;
+  background: var(--dsw-specific-bubble, #f3f4f6);
+  color: #0f1115;
+  line-height: 22px;
   box-shadow: none;
 }
 
@@ -339,50 +382,22 @@ const formatTime = beijingClock
   gap: 6px;
   margin-top: 9px;
   padding-top: 8px;
-  border-top: 1px solid rgba(148, 163, 184, 0.18);
+  border-top: 1px solid rgba(15, 23, 42, 0.07);
 }
 
 .msg-source-label {
-  color: #64748b;
-  font-size: 11px;
-  font-weight: 700;
+  color: #7e848e;
+  font-size: 11.5px;
+  font-weight: 500;
 }
 
 .msg-source-chip {
-  padding: 2px 8px;
-  border: 1px solid #d8e5fb;
+  padding: 1px 8px;
+  border: 1px solid rgba(15, 23, 42, 0.08);
   border-radius: 999px;
-  background: var(--app-primary-soft);
-  color: var(--app-primary);
-  font-size: 11px;
-  font-weight: 700;
-}
-
-/* ── 打字指示器 ── */
-.typing-indicator {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 12px 16px;
-  background: #ffffff;
-  border-radius: 16px;
-  border-bottom-left-radius: 4px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
-}
-
-.typing-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #94a3b8;
-  animation: typing-bounce 1.4s ease-in-out infinite;
-}
-
-.typing-dot:nth-child(2) { animation-delay: 0.2s; }
-.typing-dot:nth-child(3) { animation-delay: 0.4s; }
-
-@keyframes typing-bounce {
-  0%, 60%, 100% { transform: translateY(0); opacity: 0.4; }
-  30% { transform: translateY(-5px); opacity: 1; }
+  background: #f8f9fb;
+  color: #525862;
+  font-size: 11.5px;
+  font-weight: 500;
 }
 </style>
