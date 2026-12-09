@@ -236,6 +236,7 @@ class AgentScopeChatServiceImplTest {
         var wb = mock(AgentWorkbenchApi.class);
         ObjectProvider<AgentWorkbenchApi> wbProvider = mock(ObjectProvider.class);
         when(wbProvider.getIfAvailable()).thenReturn(wb);
+        when(wbProvider.getObject()).thenReturn(wb);
         service.setWorkbench(wbProvider);
 
         // 1. 纯寒暄与普通业务查询，模型未调用 save_memory 时不触发记忆写入
