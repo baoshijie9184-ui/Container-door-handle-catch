@@ -209,7 +209,7 @@ public class DetectionCreationService implements DetectionCreationApi {
             task.setSessionId(approved.sessionId());task.bindCreator(actor.userId(),actor.username());task.setCreatedAt(LocalDateTime.now(ZoneOffset.ofHours(8)));task.setUpdatedAt(task.getCreatedAt());
             tasks.insert(task);if(stageLedger!=null){stageLedger.upload(task);stageLedger.detection(task);stageLedger.recordDetector(task,actor.userId());}
             task.setResultOssPrefix(UploadFolders.detection(actor.supervisor(),users.employeeNumber(actor.userId()),task.getDetectionNumber()));
-            if(tasks.updateById(task)!=1)throw new IllegalStateException("检测归档目录保存失败");
+            if(tasks.updateById(task)!=1)throw new IllegalStateException("检测存储目录保存失败");
             stageLedger.capture(task);
             var identity=identities.getIfAvailable();if(identity!=null)identity.recordCreation(task,actor,(String)row.get("request_id"));models.recordUse(approved.model());
             if (UploadFolders.isImagePrefix(prefix)) {

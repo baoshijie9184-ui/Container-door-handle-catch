@@ -15,11 +15,11 @@ const stages = {
   REVIEWING: ['完成复检', '核对缺陷位置和误报，确认后再选择处置方式。', 'Search'],
   CONFIRMED: ['复检已完成', '复检结论已保存，按业务条件选择放行、返工或重新检测。', 'CircleCheck'],
   REWORK_REQUIRED: ['回填返工结果', '先完成返工并记录结果；原处置要求重新检测时不能跳过。', 'Edit'],
-  RECHECK_REQUIRED: ['完成实际重新检测', '当前仍需重新检测，不能直接跳到放行或归档。', 'Refresh'],
+  RECHECK_REQUIRED: ['完成实际重新检测', '当前仍需重新检测，不能直接跳到放行或完成。', 'Refresh'],
   HOLD: ['核对后续处置', '可在业务条件满足后选择后续处置。', 'Clock'],
   RELEASED: ['任务已放行', '可以查看依据和处理记录，报告仍需独立审批。', 'CircleCheck'],
   SCRAPPED: ['已完成隔离处理', '保留原图和处置依据供核查。', 'Document'],
-  ARCHIVED: ['任务已归档', '保留已有记录供查询，不再修改当前质量结论。', 'Document'],
+  ARCHIVED: ['任务已完成', '保留已有记录供查询，不再修改当前质量结论。', 'Document'],
   FAILED: ['核对检测失败原因', '先查看任务错误；结果未知时先核对回执，再决定后续操作。', 'Warning']
 }
 const flow = computed(() => props.task.flowStatus || props.task.result?.flowStatus || '')

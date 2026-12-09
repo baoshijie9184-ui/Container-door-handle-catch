@@ -101,7 +101,7 @@ const alertTypeLabels = { CAPTURE_EXCEPTION: '采集异常', HEARTBEAT_OFFLINE: 
 export const alertStatus = status => Object.hasOwn(alertStatusLabels, status) ? alertStatusLabels[status] : '状态未知'
 export const alertLevel = level => Object.hasOwn(alertLevelLabels, level) ? alertLevelLabels[level] : '级别未知'
 export const alertType = type => Object.hasOwn(alertTypeLabels, type) ? alertTypeLabels[type] : '类型未知'
-const modelStatusLabels = { READY: '待发布', PUBLISHED: '已发布', DISABLED: '已停用', ARCHIVED: '已归档', DRAFT: '草稿' }
+const modelStatusLabels = { READY: '待发布', PUBLISHED: '已发布', DISABLED: '已停用', ARCHIVED: '已下线', DRAFT: '草稿' }
 const deviceStatusLabels = { IN_USE: '使用中', MAINTENANCE: '维护中', IDLE: '空闲', OFFLINE: '离线', ONLINE: '在线', NORMAL: '正常', CONNECTED: '已连接', DISCONNECTED: '未连接', ERROR: '异常', RUNNING: '运行中', STOPPED: '已停止', CAPTURING: '采集中', UNKNOWN: '未知' }
 export const modelStatus = status => Object.hasOwn(modelStatusLabels, status) ? modelStatusLabels[status] : '状态未知'
 export const deviceStatus = status => Object.hasOwn(deviceStatusLabels, status) ? deviceStatusLabels[status] : '未知'

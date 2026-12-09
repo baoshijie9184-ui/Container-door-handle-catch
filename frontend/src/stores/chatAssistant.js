@@ -286,7 +286,7 @@ export const useChatAssistantStore = defineStore('chatAssistant', () => {
     }
   }
 
-  /** 归档会话 */
+  /** 移入历史会话 */
   const archiveCurrentSession = async (sid) => {
     try {
       await archiveSession(sid)
@@ -294,9 +294,9 @@ export const useChatAssistantStore = defineStore('chatAssistant', () => {
       if (sid === sessionId.value && sessions.value.length > 0) {
         await loadSession(sessions.value[0].sessionId, true)
       }
-      ElMessage.success('会话已归档')
+      ElMessage.success('会话已移入历史')
     } catch (err) {
-      console.error('[chat] 归档会话失败:', err)
+      console.error('[chat] 移除会话失败:', err)
       const errMsg = err.response?.data?.message || err.message || '删除会话失败'
       ElMessage.error(errMsg)
     }

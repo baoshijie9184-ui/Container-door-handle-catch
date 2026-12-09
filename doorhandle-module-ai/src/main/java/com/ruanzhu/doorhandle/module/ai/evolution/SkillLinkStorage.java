@@ -100,7 +100,7 @@ public class SkillLinkStorage {
         if("CONTENT_SNAPSHOT".equals(manifest.get("revisionKind"))){
             verifySnapshot(directory.resolve("_source/archive.zip"),manifest.get("archiveSha256"),4194304);
             verifySnapshot(directory.resolve("_source/metadata.json"),manifest.get("metadataSha256"),262144);
-            if(!(manifest.get("archiveBytes") instanceof Number size)||size.longValue()!=Files.size(directory.resolve("_source/archive.zip")))throw fail("技能原始归档长度不一致");
+            if(!(manifest.get("archiveBytes") instanceof Number size)||size.longValue()!=Files.size(directory.resolve("_source/archive.zip")))throw fail("技能原始压缩包长度不一致");
         }
         if(scan(directory).usage().bytes()>5242880)throw fail("技能下载目录超过存储上限");
         String raw=Files.readString(directory.resolve("SKILL.md")).replace("\r\n","\n");int end=raw.indexOf("\n---",4);

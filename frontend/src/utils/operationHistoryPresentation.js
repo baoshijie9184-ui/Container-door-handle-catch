@@ -8,8 +8,8 @@ const actions = {
     LINK_NO_CHANGE: '来源核对无变更', UNINSTALL_LINK: '移除链接登记', REVISE: '修订版本',
     PERSONAL_ENABLE: '启用个人 SOP', PERSONAL_CHECK_FAILED: '个人 SOP 校验未通过',
     EVAL: '规则评测', SUBMIT: '提交独立审核', PUBLISH: '审核发布', REJECT: '审核拒绝',
-    ROLLBACK: '回退发布', ARCHIVE: '停用归档', COMMAND_LOAD: '斜杠命令读取',
-    LOAD: '运行读取', AUTO_ARCHIVE: '自动归档', MARK_STALE: '标记待维护'
+    ROLLBACK: '回退发布', ARCHIVE: '停用下线', COMMAND_LOAD: '斜杠命令读取',
+    LOAD: '运行读取', AUTO_ARCHIVE: '自动下线', MARK_STALE: '标记待维护'
   },
   mcp: {
     PROPOSE: '提出安装', INSTALL: '安装登记', CANCEL_INSTALL: '撤销安装',

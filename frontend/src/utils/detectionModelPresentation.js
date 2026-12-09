@@ -32,7 +32,7 @@ export function modelStrategy(model={}){
 }
 export function modelDefault(value){if(value===true||value===1)return '是';if(value===false||value===0)return '否';return '未记录'}
 export function modelNextStep(model={}){
- if(model.status==='ARCHIVED')return '模型已归档，可核对历史资料与操作记录。'
+ if(model.status==='ARCHIVED')return '模型已下线，可核对历史资料与操作记录。'
  if(model.validationStatus==='FAILED')return '基础校验未通过，请核对文件和校验说明，必要时重新校验。'
  if(model.validationStatus!=='PASSED')return '基础校验结果尚未确认，请先核对文件及检查记录。'
  if(model.status==='PUBLISHED')return '模型已发布，具体任务使用哪个版本仍以检测任务记录为准。'

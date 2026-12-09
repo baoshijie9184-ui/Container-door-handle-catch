@@ -1239,7 +1239,7 @@ const flowStatusText = (status) => {
     PENDING_REVIEW: '待复检',
     REVIEWING: '复检中',
     CONFIRMED: '已确认',
-    ARCHIVED: '已归档',
+    ARCHIVED: '已完成',
     FAILED: '失败'
   }
   return map[status] || status || '--'

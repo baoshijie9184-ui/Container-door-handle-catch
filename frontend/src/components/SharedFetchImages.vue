@@ -1,11 +1,11 @@
 <template>
   <section class="shared-fetch-images" aria-labelledby="shared-fetch-title">
     <header><div class="title"><el-icon><Box /></el-icon><div><h3 id="shared-fetch-title">共享运行镜像</h3><p>主管管理 · 核对全系统引用后回收</p></div></div><el-button :loading="loading" :disabled="busy" @click="refresh"><el-icon><Refresh /></el-icon>刷新核对</el-button></header>
-    <p>当前镜像、仍被账号引用的版本及未退出执行不能回收 许可证独立归档 不按镜像大小推算磁盘释放或费用</p>
+    <p>当前镜像、仍被账号引用的版本及未退出执行不能回收 许可证独立留存 不按镜像大小推算磁盘释放或费用</p>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
     <p v-if="notice" class="notice" role="status">{{ notice }}</p>
     <template v-if="state">
-      <div class="archive-metric"><el-icon><DocumentChecked /></el-icon><span>已保留许可证归档</span><strong>{{ bytes(state.legalArchiveBytes) }}</strong></div>
+      <div class="archive-metric"><el-icon><DocumentChecked /></el-icon><span>已保留许可证文件</span><strong>{{ bytes(state.legalArchiveBytes) }}</strong></div>
       <p v-if="state.writesEnabled===false" class="notice">新回收已暂停 仍可查看历史及只读核对原回收结果</p>
       <p v-if="state.cleanupAllowed!==true" class="notice">当前环境仅能观察共享镜像 不开放宿主镜像删除</p>
       <TransitionGroup name="image-row" tag="div" class="images">
@@ -14,7 +14,7 @@
           <code class="digest">{{ item.image }}</code>
           <div class="metrics"><span>镜像逻辑大小 <b>{{ bytes(item.imageBytes) }}</b></span><span>运行器观察 <b>{{ item.present===true?'镜像存在':item.present===false?'镜像不存在':'未知' }}</b></span></div>
           <dl class="references"><div v-for="(value,key) in item.references || {}" :key="key"><dt>{{ referenceLabel(key) }}</dt><dd>{{ typeof value==='number'?value:'未知' }}</dd></div></dl>
-          <p v-if="item.archiveSha256" class="legal"><el-icon><CircleCheck /></el-icon>许可证归档摘要 <code>{{ item.archiveSha256 }}</code></p>
+          <p v-if="item.archiveSha256" class="legal"><el-icon><CircleCheck /></el-icon>许可证文件摘要 <code>{{ item.archiveSha256 }}</code></p>
           <p v-if="item.state!=='ACTIVE'&&item.state!=='REMOVED'">已封存新引用 结果未核实前保留记录 不自动重试删除</p>
           <footer><time v-if="item.updatedAt">{{ beijingDateTime(item.updatedAt) }}</time><div class="actions"><el-button v-if="item.canRequestCleanup" type="primary" :disabled="busy" @click="act(item,'cleanup')"><el-icon><Delete /></el-icon>回收无引用镜像</el-button><el-button v-if="!['ACTIVE','REMOVED'].includes(item.state)" :disabled="busy" @click="act(item,'reconcile')"><el-icon><Search /></el-icon>只读核对结果</el-button></div></footer>
         </article>
@@ -51,7 +51,7 @@ async function act(item,action){
   const command={image:item.image,expectedRevision:item.revision,requestId:crypto.randomUUID(),confirmed:true}
   busy.value=true;error.value='';notice.value='';promptOpen=true
   try{
-    await ElMessageBox.confirm(action==='cleanup'?'回收这个共享 Fetch 镜像。服务器会再次核对所有账号的引用，独立归档许可证，再提交一次删除；结果未知时不会自动重做。':'只查询原运行器回执与现存资源，不重新归档，也不再次发送删除请求。',action==='cleanup'?'确认回收无引用镜像':'确认只读核对',{confirmButtonText:action==='cleanup'?'确认回收':'只读核对',cancelButtonText:'取消',closeOnClickModal:false})
+    await ElMessageBox.confirm(action==='cleanup'?'回收这个共享 Fetch 镜像。服务器会再次核对所有账号的引用，独立留存许可证，再提交一次删除；结果未知时不会自动重做。':'只查询原运行器回执与现存资源，不重新留存，也不再次发送删除请求。',action==='cleanup'?'确认回收无引用镜像':'确认只读核对',{confirmButtonText:action==='cleanup'?'确认回收':'只读核对',cancelButtonText:'取消',closeOnClickModal:false})
     promptOpen=false;if(!mounted)return
     await request.post(`/api/agent/mcp/fetch/shared-images/${action}`,command,{headers:{'X-MCP-Action':'update'},timeout:180000})
     if(mounted){notice.value=`操作已提交 请以刷新后的核对状态为准 请求编号 ${command.requestId}`;await refresh()}

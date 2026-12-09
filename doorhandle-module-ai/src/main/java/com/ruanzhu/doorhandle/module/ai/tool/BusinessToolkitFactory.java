@@ -309,7 +309,7 @@ public class BusinessToolkitFactory {
                     + "必须先通过 find_employees_by_name 或 list_employees 核实在岗采集员工工号 employeeNumber，"
                     + "再通过 list_devices 选取一台状态为正常/空闲（NORMAL/IDLE）的图像采集设备编号 deviceCode，并提供目标采集张数 targetCount（1~100000）。"
                     + "可选传入任务标题 title（未传时按采集地点自动生成）、采集城市 city（标准中国城市名如“武汉市”）、采集地点 portLocation（如“武汉市区”）、"
-                    + "优先级 priority（NORMAL/HIGH/URGENT，默认 NORMAL）、计划完成日期 dueDate（YYYY-MM-DD）及备注 remarks。"
+                    + "计划完成日期 dueDate（YYYY-MM-DD）及备注 remarks。"
                     + "只保存 PENDING 待确认提议，不立即创建派单或占用设备；须由主管在确认卡片点击批准后才生成 CJ 采集派单号。";
         }
         public boolean isReadOnly() { return false; }
@@ -321,7 +321,6 @@ public class BusinessToolkitFactory {
             properties.put("title", Map.of("type", "string", "maxLength", 120, "description", "可选采集任务标题，如“武汉市区门把手采集任务”"));
             properties.put("city", Map.of("type", "string", "maxLength", 32, "description", "可选采集城市（标准中国城市名，如“武汉市”“上海市”）"));
             properties.put("portLocation", Map.of("type", "string", "maxLength", 80, "description", "可选具体采集地点，如“武汉市区”“前湾港区 A1 产线”"));
-            properties.put("priority", Map.of("type", "string", "enum", List.of("NORMAL", "HIGH", "URGENT"), "default", "NORMAL", "description", "优先级：NORMAL 普通、HIGH 高优先、URGENT 紧急"));
             properties.put("dueDate", Map.of("type", "string", "pattern", "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", "description", "可选计划完成日期 YYYY-MM-DD"));
             properties.put("remarks", Map.of("type", "string", "maxLength", 400, "description", "可选补充备注"));
             return Map.of("type", "object", "additionalProperties", false,
@@ -414,7 +413,6 @@ public class BusinessToolkitFactory {
                     props.put("title", Map.of("type", "string", "maxLength", 120, "description", "可选任务标题"));
                     props.put("city", Map.of("type", "string", "maxLength", 32, "description", "可选采集城市，如“武汉市”"));
                     props.put("portLocation", Map.of("type", "string", "maxLength", 80, "description", "可选具体采集地点，如“武汉市区”"));
-                    props.put("priority", Map.of("type", "string", "enum", List.of("NORMAL", "HIGH", "URGENT"), "default", "NORMAL"));
                     props.put("dueDate", Map.of("type", "string", "pattern", "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", "description", "可选计划完成日期 YYYY-MM-DD"));
                     props.put("remarks", Map.of("type", "string", "maxLength", 400, "description", "可选备注"));
                     required = List.of("employeeNumber", "targetCount");
@@ -424,7 +422,6 @@ public class BusinessToolkitFactory {
                     props.put("deviceCode", Map.of("type", "string", "pattern", "^[A-Za-z0-9_-]{1,64}$", "description", "待维修图像采集设备编号，如 CAM-001"));
                     props.put("faultSummary", Map.of("type", "string", "minLength", 1, "maxLength", 240, "description", "故障现象或维修内容"));
                     props.put("title", Map.of("type", "string", "maxLength", 120, "description", "可选维修任务标题"));
-                    props.put("priority", Map.of("type", "string", "enum", List.of("NORMAL", "HIGH", "URGENT"), "default", "HIGH"));
                     props.put("dueDate", Map.of("type", "string", "pattern", "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"));
                     props.put("remarks", Map.of("type", "string", "maxLength", 400));
                     props.put("markFaultIfNeeded", Map.of("type", "boolean", "default", true, "description", "若设备当前为空闲正常状态，是否自动先标记为故障再派维修单，默认 true"));
@@ -648,7 +645,7 @@ public class BusinessToolkitFactory {
                 case "retry_detection_task" -> "重新执行已完成、失败或需重检的检测任务（沿用原图与模型配置），立即触发后台重新检测并写入审计日志。";
                 case "assign_quality_review" -> "主管直接将已完成初检的任务（JC 编号或 taskId）分派给另一名独立检测员工进行复检（立即生效并生成 FJ 编号、写入审计日志；服务端严格校验复检人与初检人不可为同一人）。assignee 可传员工姓名、工号或登录账号。";
                 case "submit_quality_review" -> "提交指定任务的独立人工复检结论（PASS 正常放行 / CONFIRMED_DEFECT 确认缺陷 / FALSE_POSITIVE 误报 / NEEDS_RECHECK 需二次复查），可附确认缺陷数、误报数与复检备注。";
-                case "submit_quality_disposition" -> "对已完成复检的任务提交质量处置决定（RELEASE 放行 / REWORK 返工 / SCRAP 报废 / ARCHIVE 归档），可指定返工后是否需要复查及处置说明。";
+                case "submit_quality_disposition" -> "对已完成复检的任务提交质量处置决定（RELEASE 放行 / REWORK 返工 / SCRAP 隔离处理 / ARCHIVE 完成闭环），可指定返工后是否需要复查及处置说明。";
                 case "submit_rework_result" -> "提交返工任务的返工结果（FIXED 已修复 / SCRAPPED 已报废 / RECHECK_NEEDED 需复查）与返工备注。";
                 case "list_work_unit_applications" -> "查询检测任务申领列表（主管查看企业待审批与历史申领分页；员工查看本人申领记录）。";
                 case "apply_work_unit" -> "检测员工提交新的检测任务申领（指定期望图片张数 imageCount、可选模型版本与备注）。";
@@ -852,7 +849,7 @@ public class BusinessToolkitFactory {
         public boolean isReadOnly() { return false; }
         public String getDescription() {
             return switch (name) {
-                case "update_model_lifecycle" -> "主管直接执行检测模型生命周期操作：PUBLISH 发布、SET_DEFAULT 设为默认检测模型、DISABLE 停用、ARCHIVE 归档、VALIDATE 校验或 DELETE 删除模型，立即生效并写入审计日志。";
+                case "update_model_lifecycle" -> "主管直接执行检测模型生命周期操作：PUBLISH 发布、SET_DEFAULT 设为默认检测模型、DISABLE 停用、ARCHIVE 下线、VALIDATE 校验或 DELETE 删除模型，立即生效并写入审计日志。";
                 case "update_model_info" -> "主管直接修改检测模型的名称、版本号或更新说明，未传字段保持原值并写入审计日志。";
                 case "record_model_evaluation" -> "主管直接登记或更新检测模型的 Precision、Recall、mAP、F1、平均推理耗时（ms）及评估数据集信息。";
                 case "configure_model_rollout" -> "主管直接配置检测模型的发布策略（SINGLE / CANARY / AB_TEST / SHADOW 等）、灰度流量比例（0~100）、A/B 分组或回滚来源模型 ID。";
@@ -1293,7 +1290,7 @@ public class BusinessToolkitFactory {
             case "REWORK_REQUIRED" -> "待返工";
             case "RECHECK_REQUIRED" -> "待重新检测";
             case "RELEASED" -> "已放行";
-            case "ARCHIVED" -> "已归档";
+            case "ARCHIVED" -> "已完成";
             case "CANCELLED" -> "已取消";
             default -> flowStatus;
         };

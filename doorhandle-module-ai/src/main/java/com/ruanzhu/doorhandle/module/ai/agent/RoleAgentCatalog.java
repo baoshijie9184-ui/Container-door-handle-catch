@@ -70,7 +70,7 @@ public final class RoleAgentCatalog {
                 modelTools.addAll(List.of("update_model_lifecycle", "update_model_info", "record_model_evaluation", "configure_model_rollout"));
             }
             result.add(new Definition("model-ops",
-                    modelOps ? "检测模型全生命周期管理：查询模型列表与运行指标，直接发布、设为默认、停用、归档、校验或删除模型，更新模型信息、登记评估指标及配置灰度/A-B/回滚策略"
+                    modelOps ? "检测模型全生命周期管理：查询模型列表与运行指标，直接发布、设为默认、停用、下线、校验或删除模型，更新模型信息、登记评估指标及配置灰度/A-B/回滚策略"
                              : "检测模型目录、登记评估指标和发布配置查询，不推断实际灰度流量或执行发布",
                     List.copyOf(modelTools)));
 
@@ -173,7 +173,7 @@ public final class RoleAgentCatalog {
                 +"主管要求给某人派采集单/外勤采集任务时，委派给 resource-management：先用 find_employees_by_name 核实在岗采集人员工号（若出现同名则列出编号追问），若目录提供 dispatch_collection_task 则直接调用完成派单（未指定设备时可省略 deviceCode 自动分配空闲图像采集设备，或先查 list_devices 指定）并返回生成的 CJ 派单号与领用设备；若仅有 propose_collection_dispatch 则生成待确认卡片。"
                 +"主管要求派发设备维修单、查询/推进/完成/取消采集或维修派单、新增/编辑/删除人员或设备、分配或归还设备、查询设备使用记录、调整设备状态、确认或解决设备告警、调整员工状态时，委派给 resource-management 直接调用对应业务工具完成办理并回报回执，不要推脱让用户回传统页面操作。"
                 +"用户要求查询/提交/审批上传批次（SC）、派发/改派/启动/重跑初检任务（SC→JC）、分派复检（JC→FJ）、提交复检结论/质量处置/返工结果、提交/审批/撤回检测任务申领、查询或处理重复检测工单时，委派给 detection-quality（主管）或 detection-task/quality-review（员工）直接办理。"
-                +"主管要求发布/设为默认/停用/归档/校验/删除检测模型、修改模型信息、登记评估指标或配置灰度/回滚策略时，委派给 model-ops 直接办理。"
+                +"主管要求发布/设为默认/停用/下线/校验/删除检测模型、修改模型信息、登记评估指标或配置灰度/回滚策略时，委派给 model-ops 直接办理。"
                 +"用户要求查看首页总览统计、检测趋势、六分类缺陷分布、地区或模型统计时，委派给 department-analytics（主管）或 personal-analytics（员工）调用 get_dashboard_overview。"
                 +"用户要求查询/新增部门、查询账号列表、关联/解绑账号员工、调整账号角色/启停、查看/提交/撤回/审批个人资料修改申请、查询系统审计日志时，委派给 system-admin（主管）或 personal-account（员工）直接办理。"
                 +"用户要求起草、修改、修订、提交或撤回本人质检报告、查看报告审批历史，或主管要求审批通过/驳回他人待审批报告时，委派给 report-assistant 先核对报告最新版本再直接调用对应工具完成办理。"

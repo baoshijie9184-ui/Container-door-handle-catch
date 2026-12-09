@@ -2,7 +2,7 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const { importFrontendModule, readFrontendFile } = require('./helpers/project-source.cjs')
 
-test('详细数据仅展示当前状态及之前的业务链路与归档目录', async () => {
+test('详细数据仅展示当前状态及之前的业务链路与存储目录', async () => {
   const { filterStagesUpTo, filterStageFoldersUpTo } = await importFrontendModule('src', 'utils', 'taskDetailStages.js')
   const fullChain = ['CJ-343', 'SC-343', 'JC-R2-343', 'JY-343']
   assert.deepEqual(filterStagesUpTo(fullChain, 'SC-343'), ['CJ-343', 'SC-343'])
@@ -145,18 +145,22 @@ test('界面不暴露数据库人员 ID 与“快照”等开发术语', () => {
     path.resolve(__dirname, '..', '..', 'frontend-agent', 'src')
   ]
   const matches = []
+  const archiveMatches = []
   function walk(dir) {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
       const full = path.join(dir, entry.name)
       if (entry.isDirectory()) walk(full)
       else if (/\.(vue|js|jsx|ts|tsx)$/.test(entry.name) && !/\.test\.[a-z]+$/.test(entry.name)) {
         const text = fs.readFileSync(full, 'utf8')
-        if (text.includes('快照')) matches.push(path.relative(path.resolve(__dirname, '..', '..'), full))
+        const rel = path.relative(path.resolve(__dirname, '..', '..'), full)
+        if (text.includes('快照')) matches.push(rel)
+        if (text.includes('归档')) archiveMatches.push(rel)
       }
     }
   }
   roots.forEach(walk)
   assert.deepEqual(matches, [], `前端界面源码不应包含“快照”一词: ${matches.join(', ')}`)
+  assert.deepEqual(archiveMatches, [], `前端界面源码不应包含“归档”一词: ${archiveMatches.join(', ')}`)
 })
 
 test('流程节点与文件清单统一中文化结论、移除严重等级并包含复检标注图', async () => {

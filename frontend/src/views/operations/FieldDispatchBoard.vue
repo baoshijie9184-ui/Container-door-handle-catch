@@ -179,14 +179,6 @@
             </template>
           </el-table-column>
 
-          <el-table-column label="优先级" width="84">
-            <template #default="{ row }">
-              <el-tag :type="priorityTagType(row.priority)" effect="light" size="small">
-                {{ priorityLabel(row.priority) }}
-              </el-tag>
-            </template>
-          </el-table-column>
-
           <el-table-column label="计划完成" width="118">
             <template #default="{ row }">
               <span class="date-text">{{ row.dueDate || '未指定' }}</span>
@@ -213,7 +205,7 @@
           <el-table-column label="操作" width="238" fixed="right">
             <template #default="{ row }">
               <div class="row-actions">
-                <span v-if="row.source === 'UPLOAD_REGISTER'" class="terminal-text">{{ row.uploadNumber ? '已归档' : '上传中' }}</span>
+                <span v-if="row.source === 'UPLOAD_REGISTER'" class="terminal-text">{{ row.uploadNumber ? '已完成' : '上传中' }}</span>
                 <template v-else-if="row.status === 'ASSIGNED' || row.status === 'IN_PROGRESS'">
                   <el-button
                     link
@@ -234,7 +226,7 @@
                   </el-button>
                 </template>
                 <span v-else class="terminal-text">
-                  {{ row.status === 'COMPLETED' ? '已完成归档' : '任务已取消' }}
+                  {{ row.status === 'COMPLETED' ? '已完成' : '任务已取消' }}
                 </span>
               </div>
             </template>
@@ -369,10 +361,15 @@
             />
           </el-form-item>
 
-          <el-form-item v-else label="优先级" prop="priority">
-            <el-select v-model="form.priority" class="full-width" :disabled="submitting">
-              <el-option v-for="item in priorityOptions" :key="item.value" :label="item.label" :value="item.value" />
-            </el-select>
+          <el-form-item label="计划完成日期" prop="dueDate">
+            <el-date-picker
+              v-model="form.dueDate"
+              type="date"
+              value-format="YYYY-MM-DD"
+              placeholder="选择计划完成日期（可选）"
+              class="full-width"
+              :disabled="submitting"
+            />
           </el-form-item>
         </div>
 
@@ -387,25 +384,6 @@
             :disabled="submitting"
           />
         </el-form-item>
-
-        <div class="form-row-two">
-          <el-form-item v-if="isCollection" label="优先级" prop="priority">
-            <el-select v-model="form.priority" class="full-width" :disabled="submitting">
-              <el-option v-for="item in priorityOptions" :key="item.value" :label="item.label" :value="item.value" />
-            </el-select>
-          </el-form-item>
-
-          <el-form-item label="计划完成日期" prop="dueDate">
-            <el-date-picker
-              v-model="form.dueDate"
-              type="date"
-              value-format="YYYY-MM-DD"
-              placeholder="选择计划完成日期（可选）"
-              class="full-width"
-              :disabled="submitting"
-            />
-          </el-form-item>
-        </div>
 
         <el-form-item label="补充备注" prop="remarks">
           <el-input

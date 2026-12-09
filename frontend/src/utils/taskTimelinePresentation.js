@@ -13,7 +13,7 @@ const REVIEW_CONCLUSIONS = {
 }
 const DISPOSITION_ACTIONS = {
   RELEASE: '正常放行', REWORK: '返工处理', RECHECK: '安排重新检测',
-  HOLD: '待进一步处置', SCRAP: '隔离处理', ARCHIVE: '归档保存'
+  HOLD: '待进一步处置', SCRAP: '隔离处理', ARCHIVE: '完成留存'
 }
 const REWORK_RESULTS = {
   FIXED: '已修复', SCRAPPED: '已隔离处理', RECHECK_NEEDED: '需重新检测'

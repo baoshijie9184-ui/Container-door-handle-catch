@@ -15,7 +15,7 @@ const FLOW_STATUS_TEXT = {
   RELEASED: '已放行',
   SCRAPPED: '已隔离处理',
   HOLD: '待进一步处置',
-  ARCHIVED: '已归档',
+  ARCHIVED: '已完成',
   FAILED: '失败'
 }
 

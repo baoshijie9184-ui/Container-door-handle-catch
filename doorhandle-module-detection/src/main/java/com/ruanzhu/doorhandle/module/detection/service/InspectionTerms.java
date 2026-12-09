@@ -39,7 +39,7 @@ public final class InspectionTerms {
             case "RECHECK" -> "安排重新检测";
             case "HOLD" -> "待进一步处置";
             case "SCRAP" -> "隔离处理";
-            case "ARCHIVE" -> "归档保存";
+            case "ARCHIVE" -> "完成留存";
             default -> code.trim();
         };
     }
@@ -91,7 +91,7 @@ public final class InspectionTerms {
             case "HOLD" -> "待进一步处置";
             case "RELEASED" -> "已放行";
             case "SCRAPPED" -> "已隔离处理";
-            case "ARCHIVED" -> "已归档";
+            case "ARCHIVED" -> "已完成";
             case "FAILED" -> "检测异常";
             default -> code.trim();
         };

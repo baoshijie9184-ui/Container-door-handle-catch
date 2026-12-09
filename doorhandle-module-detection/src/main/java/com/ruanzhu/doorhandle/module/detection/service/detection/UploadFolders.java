@@ -49,7 +49,7 @@ public final class UploadFolders {
 
     public static String attempt(String prefix,String runId) {
         if (runId==null || !runId.matches("[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}"))
-            throw new IllegalArgumentException("无效归档运行编号");
+            throw new IllegalArgumentException("无效批次运行编号");
         return prefix+"runs/"+runId+"/";
     }
 

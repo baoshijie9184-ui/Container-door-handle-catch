@@ -638,7 +638,7 @@ public class FolderTaskBoard {
         Object archive = row.remove("reviewArchiveJson");
         if (archive != null) {
             try { row.put("reviewArchive",json.readTree(archive.toString())); }
-            catch (java.io.IOException invalid) { throw new BusinessException(409,"复检归档信息无法读取"); }
+            catch (java.io.IOException invalid) { throw new BusinessException(409,"复检存储信息无法读取"); }
         }
         if (row.get("uploadNumber") instanceof String upload) {
             if ("OSS_FOLDER".equals(row.get("taskType"))) {

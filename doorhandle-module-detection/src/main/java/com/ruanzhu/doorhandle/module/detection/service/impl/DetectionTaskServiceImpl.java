@@ -132,7 +132,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
                 task.getDetectionNumber());
         ossStorageService.ensureOwnerFolders(archive);
         task.setResultOssPrefix(repeatedAttempt ? UploadFolders.attempt(archive,task.getDispatchId()) : archive);
-        if(detectionTaskMapper.updateById(task)!=1)throw new BusinessException("检测归档目录保存失败");
+        if(detectionTaskMapper.updateById(task)!=1)throw new BusinessException("检测存储目录保存失败");
         if(outbox!=null){
             task.setStatus("QUEUED");task.setStage("QUEUED");
             if(detectionTaskMapper.updateById(task)!=1)throw new BusinessException("检测排队状态保存失败");
@@ -1094,7 +1094,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
                     }
                 }
             } catch (JsonProcessingException ex) {
-                log.warn("解析复检归档 JSON 失败: taskId={}", task.getTaskId(), ex);
+                log.warn("解析复检存储 JSON 失败: taskId={}", task.getTaskId(), ex);
             }
         }
         return stageLedger == null ? null : stageLedger.reviewArchive(task);
@@ -1377,13 +1377,13 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
     @com.ruanzhu.doorhandle.contracts.agent.BusinessMutation(domain="DETECTION",action="advanceTaskFlow",supervisorOnly=true)
     public DetectionTaskProgressResponse advanceTaskFlow(String taskId, String targetFlowStatus) {
         if (!accessPolicy.isAdmin(SecurityContextHolder.getContext().getAuthentication())) {
-            throw new BusinessException(403, "仅主管可以归档任务");
+            throw new BusinessException(403, "仅主管可以完结任务");
         }
         DetectionTask task = getTaskForQualityMutation(taskId);
         String normalizedTarget = normalizeFlowStatus(targetFlowStatus);
         DetectionQualityWorkflow.assertGenericTransition(task, normalizedTarget);
         if (normalizedTarget.equals(task.getFlowStatus())) {
-            return buildProgressResponse(task, "任务已经归档，未再次变更");
+            return buildProgressResponse(task, "任务已经完成，未再次变更");
         }
 
         task.setFlowStatus(normalizedTarget);

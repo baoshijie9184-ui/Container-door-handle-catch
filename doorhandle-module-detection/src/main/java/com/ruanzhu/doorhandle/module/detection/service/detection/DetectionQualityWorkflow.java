@@ -101,19 +101,19 @@ public final class DetectionQualityWorkflow {
 
     private static String archiveReason(DetectionTask task) {
         if (!ready(task) || !Set.of("RELEASED", "SCRAPPED").contains(value(task.getFlowStatus()))) {
-            return "仅已放行的任务可以归档，未完成事项须先处理";
+            return "仅已放行的任务可以完成闭环，未完成事项须先处理";
         }
         if (!"REVIEWED".equals(task.getReviewStatus()) || task.getReviewedAt() == null
                 || !"DISPOSED".equals(task.getDispositionStatus()) || task.getDisposedAt() == null) {
-            return "缺少完整复检或处置记录，不能归档";
+            return "缺少完整复检或处置记录，不能完成闭环";
         }
-        if (Boolean.TRUE.equals(task.getRecheckRequired())) return "仍有重新检测要求，不能归档";
+        if (Boolean.TRUE.equals(task.getRecheckRequired())) return "仍有重新检测要求，不能完成闭环";
         if ("RELEASED".equals(task.getFlowStatus()) && (!"RELEASE".equals(task.getDispositionAction())
                 || !RELEASE_CONCLUSIONS.contains(value(task.getReviewConclusion())))) {
-            return "放行状态与复检、处置记录不一致，不能归档";
+            return "放行状态与复检、处置记录不一致，不能完成闭环";
         }
         if ("SCRAPPED".equals(task.getFlowStatus()) && !"SCRAP".equals(task.getDispositionAction())) {
-            return "终结状态与处置记录不一致，不能归档";
+            return "终结状态与处置记录不一致，不能完成闭环";
         }
         return "";
     }
@@ -157,7 +157,7 @@ public final class DetectionQualityWorkflow {
 
     public static void assertGenericTransition(DetectionTask task, String target) {
         if (!"ARCHIVED".equals(target)) {
-            throw new BusinessException(409, "状态必须由分派、复检、处置或重新检测产生，通用流转仅支持已闭环任务归档");
+            throw new BusinessException(409, "状态必须由分派、复检、处置或重新检测产生，通用流转仅支持已闭环任务完成");
         }
         if (!"ARCHIVED".equals(task.getFlowStatus())) require(archiveReason(task));
     }

@@ -50,7 +50,7 @@ public interface ModelService {
     ModelInfo disableModel(Integer modelId);
 
     /**
-     * 归档模型
+     * 下线模型
      */
     ModelInfo archiveModel(Integer modelId);
 

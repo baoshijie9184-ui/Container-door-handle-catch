@@ -28,7 +28,7 @@ public interface ChatSessionService {
     /** 读取当前用户会话最近一次真实 AgentScope 执行轨迹。 */
     ConversationTraceResponse getExecutionTrace(String username, String sessionId);
 
-    /** 归档会话 */
+    /** 移入历史会话 */
     void archiveSession(String username, String sessionId);
 
     /** 删除会话 */

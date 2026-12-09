@@ -45,7 +45,6 @@
         <dt>采集城市</dt><dd>{{ action.collectionDispatch.command.city || '未指定' }}</dd>
         <dt>采集地点</dt><dd>{{ action.collectionDispatch.command.portLocation || '未指定' }}</dd>
         <dt>目标张数</dt><dd>{{ action.collectionDispatch.command.targetCount }} 张</dd>
-        <dt>优先级</dt><dd>{{ priorityLabel(action.collectionDispatch.command.priority) }}</dd>
         <dt>计划完成</dt><dd>{{ action.collectionDispatch.command.dueDate || '未指定' }}</dd>
         <template v-if="action.collectionDispatch.command.remarks"><dt>补充备注</dt><dd>{{ action.collectionDispatch.command.remarks }}</dd></template>
         <template v-if="action.collectionDispatchResult"><dt>采集派单号</dt><dd><strong>{{ action.collectionDispatchResult.dispatchId }}</strong></dd></template>

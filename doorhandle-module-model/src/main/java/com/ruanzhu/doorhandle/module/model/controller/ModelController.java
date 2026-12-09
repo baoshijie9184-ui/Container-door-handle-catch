@@ -155,8 +155,8 @@ public class ModelController {
             return Result.success(modelService.archiveModel(modelId));
         } catch (Exception e) {
             if(mutationProtectionEnabled)throw originalFailure(e);
-            log.error("归档模型异常: {}", e.getMessage(), e);
-            return Result.error(500, "归档模型失败: " + e.getMessage());
+            log.error("下线模型异常: {}", e.getMessage(), e);
+            return Result.error(500, "下线模型失败: " + e.getMessage());
         }
     }
 

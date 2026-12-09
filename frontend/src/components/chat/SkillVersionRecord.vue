@@ -6,7 +6,7 @@
     <section class="skill-version-tools"><h4><AppIcon name="Key" :size="15" />工具范围</h4><p>{{ Array.isArray(version.tools)?version.tools.length?version.tools.join('、'):'正文参考，不新增工具':'工具清单未记录' }}</p></section>
     <details class="skill-version-source"><summary><AppIcon name="Document" :size="15" />来源与核验资料</summary>
       <template v-if="['LINK','EXTERNAL_UPLOAD'].includes(evidence.sourceType)">
-        <dl><dt>来源地址</dt><dd>{{ evidence.sourceUrl||'未记录' }}</dd><dt>版本依据</dt><dd>{{ evidence.revisionKind==='CONTENT_SNAPSHOT'?'内容归档':'固定来源版本' }}</dd><dt>版本标识</dt><dd>{{ evidence.commit||evidence.sourceVersion||'未记录' }}</dd><dt>清单摘要</dt><dd>{{ evidence.manifestSha256||evidence.packageSha256||'未记录' }}</dd></dl>
+        <dl><dt>来源地址</dt><dd>{{ evidence.sourceUrl||'未记录' }}</dd><dt>版本依据</dt><dd>{{ evidence.revisionKind==='CONTENT_SNAPSHOT'?'固定内容副本':'固定来源版本' }}</dd><dt>版本标识</dt><dd>{{ evidence.commit||evidence.sourceVersion||'未记录' }}</dd><dt>清单摘要</dt><dd>{{ evidence.manifestSha256||evidence.packageSha256||'未记录' }}</dd></dl>
         <details v-for="(text,path) in licenses" :key="path" class="skill-license"><summary>{{ path }} · 许可证与版权原文</summary><pre tabindex="0" :aria-label="path+' 许可证原文'">{{ text }}</pre></details>
       </template>
       <template v-else><dl><dt>来源类型</dt><dd>{{ evidence.sourceType==='RUN'?'本人授权运行':evidence.sourceType||'未记录' }}</dd><dt>成功工具记录</dt><dd>{{ Array.isArray(evidence.tools)?evidence.tools.join('、')||'无已记录工具':'未记录' }}</dd><dt>完成时间</dt><dd>{{ time(evidence.completedAt) }}</dd></dl></template>

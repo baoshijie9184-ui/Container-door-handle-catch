@@ -126,7 +126,7 @@
               <el-dropdown v-if="isSupervisor" trigger="click" :disabled="controlsBusy || modelUncertain(row.modelId)" @command="command=>handleRowCommand(row,command)"><el-button size="small" :disabled="controlsBusy || modelUncertain(row.modelId)" :aria-label="'模型 '+row.modelId+' 的更多操作'">更多<AppIcon name="ArrowDown" :size="12" /></el-button><template #dropdown><el-dropdown-menu>
                 <el-dropdown-item command="edit">编辑版本资料</el-dropdown-item><el-dropdown-item command="rollout">配置登记策略</el-dropdown-item>
                 <el-dropdown-item v-if="!['PUBLISHED','ARCHIVED'].includes(row.status)" command="publish" divided>发布模型</el-dropdown-item><el-dropdown-item v-if="modelDefault(row.isDefault)==='否'&&row.status==='PUBLISHED'" command="set-default">设为默认模型</el-dropdown-item>
-                <el-dropdown-item v-if="row.status!=='ARCHIVED'" command="validate">重新基础校验</el-dropdown-item><el-dropdown-item v-if="row.status==='PUBLISHED'" command="disable">停用模型</el-dropdown-item><el-dropdown-item v-if="row.status!=='ARCHIVED'" command="archive">归档模型</el-dropdown-item>
+                <el-dropdown-item v-if="row.status!=='ARCHIVED'" command="validate">重新基础校验</el-dropdown-item><el-dropdown-item v-if="row.status==='PUBLISHED'" command="disable">停用模型</el-dropdown-item><el-dropdown-item v-if="row.status!=='ARCHIVED'" command="archive">下线模型</el-dropdown-item>
                 <el-dropdown-item command="delete" divided :disabled="knownCount(row.usageCount)!==0||modelDefault(row.isDefault)!=='否'" :title="knownCount(row.usageCount)!==0?'使用次数未核对或已有使用记录':modelDefault(row.isDefault)!=='否'?'默认状态未核对或仍为默认模型':'删除登记，文件保留待回收'"><span class="model-delete-menu"><AppIcon name="Delete" :size="14" />删除登记</span></el-dropdown-item>
               </el-dropdown-menu></template></el-dropdown>
             </div>
@@ -341,7 +341,7 @@ const statusLabelMap = {
   READY: '待发布',
   PUBLISHED: '已发布',
   DISABLED: '已停用',
-  ARCHIVED: '已归档',
+  ARCHIVED: '已下线',
   DRAFT: '草稿'
 }
 
@@ -519,7 +519,7 @@ const lifecycleActionMap = {
   'set-default': { url: 'set-default', success: '默认模型已切换' },
   validate: { url: 'validate', success: '重新校验完成' },
   disable: { url: 'disable', success: '停用成功' },
-  archive: { url: 'archive', success: '归档成功' }
+  archive: { url: 'archive', success: '下线成功' }
 }
 async function handleRowCommand(row,command){
   if(!isSupervisor.value || controlsBusy.value || modelUncertain(row.modelId))return
@@ -530,7 +530,7 @@ async function handleRowCommand(row,command){
   const snapshot=JSON.stringify([row.modelName,row.version,row.status,row.isDefault,row.usageCount])
   const title=`${row.modelName || '未命名模型'} · 版本 ${row.version || '未记录'}（ID ${modelId}）`
   if(command==='delete' && (knownCount(row.usageCount)!==0 || modelDefault(row.isDefault)!=='否'))return
-  const prompts={delete:`删除 ${title} 的登记？文件会保留待回收，不在此物理删除。`,publish:`发布 ${title}？具体任务使用哪个模型以任务记录为准。`,'set-default':`将 ${title} 登记为默认检测模型？请确认版本与基础校验结果。`,disable:`停用 ${title}？请先核对该模型是否仍被业务使用。`,archive:`归档 ${title}？请先核对历史使用与后续模型选择。`}
+  const prompts={delete:`删除 ${title} 的登记？文件会保留待回收，不在此物理删除。`,publish:`发布 ${title}？具体任务使用哪个模型以任务记录为准。`,'set-default':`将 ${title} 登记为默认检测模型？请确认版本与基础校验结果。`,disable:`停用 ${title}？请先核对该模型是否仍被业务使用。`,archive:`下线 ${title}？请先核对历史使用与后续模型选择。`}
   if(prompts[command]){
     try{await ElMessageBox.confirm(prompts[command],'核对模型操作',{type:['delete','disable','archive'].includes(command)?'warning':'info',confirmButtonText:command==='delete'?'删除登记':'确认操作',cancelButtonText:'保留当前状态'})}catch{return}
     if(!currentAccount(scope) || !isSupervisor.value || mutationBusy.value)return

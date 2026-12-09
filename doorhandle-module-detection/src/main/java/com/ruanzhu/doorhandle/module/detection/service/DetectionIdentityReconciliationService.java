@@ -73,7 +73,7 @@ public class DetectionIdentityReconciliationService {
         if(sourceMode.equals("ACTIVE")&&!mode.equals("ACTIVE"))throw bad(503,"身份授权与来源模式不一致");
         long total=jdbc.queryForObject("SELECT COUNT(*) FROM detection_task",Long.class);
         if(total>maxTasks)throw bad(413,"任务量超过单次一致快照报告上限，未生成部分报告");
-        if(jdbc.queryForObject("SELECT COUNT(*) FROM ("+DetectionIdentityPersistence.REPORTS+") identity_reports",Long.class)>=maxReports)throw bad(409,"核对报告已达到保存上限，请先按运维流程归档");
+        if(jdbc.queryForObject("SELECT COUNT(*) FROM ("+DetectionIdentityPersistence.REPORTS+") identity_reports",Long.class)>=maxReports)throw bad(409,"核对报告已达到保存上限，请先按运维流程清理留存");
         var previous=jdbc.queryForList("SELECT id,request_id,dataset_sha256,task_count,issue_count FROM ("+DetectionIdentityPersistence.REPORTS+") identity_reports WHERE protocol=? ORDER BY id DESC LIMIT 1",PROTOCOL);
         Long previousId=previous.isEmpty()?null:number(previous.get(0).get("id"));
         var stats=new TreeMap<String,Object>();stats.put("protocol",PROTOCOL);stats.put("scope","ENTERPRISE");stats.put("isolation","REPEATABLE_READ");

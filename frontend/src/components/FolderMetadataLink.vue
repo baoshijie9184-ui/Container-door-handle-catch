@@ -25,11 +25,11 @@
         <summary>{{ Number(metadata.canReadTask) ? '存储信息' : '任务编号' }}</summary>
         <dl class="metadata-fields">
           <div><dt>任务编号</dt><dd><code><TaskNumber :task-id="metadata.taskId" :number="number || metadata.taskNumber" /></code></dd></div>
-          <div v-for="archive in visibleStageFolders" :key="archive.number" class="full"><dt>{{ archive.number }} 归档目录</dt><dd><code>{{ archive.prefix }}</code></dd></div>
+          <div v-for="archive in visibleStageFolders" :key="archive.number" class="full"><dt>{{ archive.number }} 存储目录</dt><dd><code>{{ archive.prefix }}</code></dd></div>
           <div v-if="Number(metadata.canReadTask) && !visibleStageFolders.length"><dt>{{ metadata.prefix?.startsWith('detection/') || metadata.prefix?.startsWith('CDHC/') ? 'OSS 原图目录' : '原图存储路径' }}</dt><dd><code>{{ metadata.prefix || '未登记' }}</code></dd></div>
           <div v-if="metadata.metadataOssKey"><dt>上传元数据</dt><dd><code>{{ metadata.metadataOssKey }}</code></dd></div>
           <div v-if="showDetectionArchive && metadata.detectionMetadataKey"><dt>初次检测元数据</dt><dd><code>{{ metadata.detectionMetadataKey }}</code></dd></div>
-          <div v-if="showReviewArchive && metadata.reviewArchive?.prefix && !hasReviewStageFolder"><dt>复检归档目录</dt><dd><code>{{ metadata.reviewArchive.prefix }}</code></dd></div>
+          <div v-if="showReviewArchive && metadata.reviewArchive?.prefix && !hasReviewStageFolder"><dt>复检存储目录</dt><dd><code>{{ metadata.reviewArchive.prefix }}</code></dd></div>
           <div v-if="showReviewArchive && metadata.reviewArchive?.metadataKey"><dt>复检元数据</dt><dd><code>{{ metadata.reviewArchive.metadataKey }}</code></dd></div>
         </dl>
       </details>

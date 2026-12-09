@@ -109,7 +109,7 @@ public class ModelServiceImpl implements ModelService {
             throw new BusinessException("要删除的模型不存在");
         }
         if (defaultInt(modelInfo.getUsageCount()) > 0) {
-            throw new BusinessException("已被任务引用的模型不允许删除，请改为停用或归档");
+            throw new BusinessException("已被任务引用的模型不允许删除，请改为停用或下线");
         }
 
         var journal=fileJournals.getIfAvailable();
@@ -131,7 +131,7 @@ public class ModelServiceImpl implements ModelService {
     public ModelInfo publishModel(Integer modelId) {
         ModelInfo modelInfo = requireModel(modelId);
         if ("ARCHIVED".equals(modelInfo.getStatus())) {
-            throw new BusinessException("已归档模型不能直接发布");
+            throw new BusinessException("已下线模型不能直接发布");
         }
         if (!"PASSED".equals(modelInfo.getValidationStatus())) {
             throw new BusinessException("模型校验未通过，不能发布");
@@ -184,7 +184,7 @@ public class ModelServiceImpl implements ModelService {
         modelInfo.setStatus("ARCHIVED");
         modelInfo.setIsDefault(Boolean.FALSE);
         saveModel(modelInfo);
-        recordOperation(modelId, "ARCHIVE", "归档模型");
+        recordOperation(modelId, "ARCHIVE", "下线模型");
         return modelInfo;
     }
 

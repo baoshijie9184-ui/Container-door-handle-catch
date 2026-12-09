@@ -33,6 +33,9 @@ test('FieldDispatchBoard clarifies supervisor device return and keeps form conci
   assert.doesNotMatch(dispatch, /开始执行/)
   assert.doesNotMatch(dispatch, /采集派单总数|已上传记录（SC）/)
   assert.match(dispatch, /<section v-if="!isCollection" class="kpi-grid"/)
+  assert.doesNotMatch(dispatch, /label="优先级"/)
+  assert.doesNotMatch(dispatch, /已完成归档|已归档/)
+  assert.match(dispatch, /row\.status === 'COMPLETED' \? '已完成' : '任务已取消'/)
 })
 
 test('Employee management removes manual device allocation and device management supports FAULT and NORMAL statuses', () => {
