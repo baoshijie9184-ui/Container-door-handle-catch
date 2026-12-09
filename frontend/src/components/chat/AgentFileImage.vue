@@ -9,7 +9,6 @@
     <div v-else ref="viewportElement" class="file-image-viewport" :class="{ 'is-actual': mode==='actual' }" tabindex="0" :aria-label="mode==='actual' ? '实际像素预览，可使用方向键滚动图像' : '适应窗口的图像预览'" :aria-busy="!dimensions">
       <img :key="requestKey" ref="imageElement" class="file-image-content" :src="src" :alt="name || '会话资料预览图'" :style="mode==='actual' && dimensions ? {width:dimensions.width+'px'} : undefined" @load="loaded" @error="imageFailed" />
     </div>
-    <p v-if="dimensions && !failed" class="file-image-note">{{ mode==='actual' ? '实际像素显示，可在图像区域内横向或纵向滚动。' : '适应窗口会缩小大图，可切换实际像素查看细节。' }}<span v-if="kind==='pdf'">像素尺寸属于当前页面预览图，不是原 PDF 的页面尺寸。</span></p>
   </section>
 </template>
 <script setup>

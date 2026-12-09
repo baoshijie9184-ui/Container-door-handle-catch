@@ -1,20 +1,16 @@
 <template>
   <section v-if="record" class="audit-record-details">
-    <div class="audit-detail-summary"><span class="audit-detail-icon"><AppIcon :name="delivery?'Download':'DocumentChecked'" :size="23" /></span><div><strong>{{ auditDomainLabel(record.domain) }}</strong><p>{{ delivery?'文件响应记录':'业务变更记录' }} · {{ auditScopeLabel(record.scope) }}</p></div><StatusBadge :domain="delivery?'delivery':'audit'" :code="delivery?record.state:record.result" /></div>
-    <p v-if="delivery" class="audit-detail-guidance" role="note">{{ deliveryStateHint(record.state) }}</p>
-    <p v-else class="audit-detail-guidance">审计反映登记时的操作结果；资源后续可能已变化，请到原业务页面核对当前状态。</p>
+    <div class="audit-detail-summary"><span class="audit-detail-icon"><AppIcon name="DocumentChecked" :size="23" /></span><div><strong>{{ auditDomainLabel(record.domain) }}</strong><p>业务变更记录 · {{ auditScopeLabel(record.scope) }}</p></div><StatusBadge domain="audit" :code="record.result" /></div>
     <div class="record-details">
       <section v-for="group in groups" :key="group.id" class="record-details-group" :aria-label="group.label">
         <h3 class="record-details-heading"><AppIcon :name="group.icon" :size="15" />{{ group.label }}</h3>
         <RecordedFactList :fields="group.fields" />
       </section>
       <details class="record-details-identifiers">
-        <summary><AppIcon name="DocumentCopy" :size="15" /><span>{{ delivery ? '核对响应、文件与请求编号' : '核对审计与请求编号' }}</span><AppIcon class="record-details-chevron" name="ArrowDown" :size="13" /></summary>
+        <summary><AppIcon name="DocumentCopy" :size="15" /><span>核对审计与请求编号</span><AppIcon class="record-details-chevron" name="ArrowDown" :size="13" /></summary>
         <RecordedFactList :fields="identifiers" />
       </details>
     </div>
-    <details v-if="delivery" class="audit-byte-explanation"><summary>如何理解写出字节</summary><p>字节数是服务端已返回的写调用计数下界，不是浏览器接收字节或流量账单。206 响应可能为部分或多段内容，计数可能包含多段边界及错误响应，不能当作文件净字节。</p></details>
-    <p class="audit-snapshot-note">以上来自当前已加载的记录明细，未重新读取业务资源，不包含文件正文或私有地址。</p>
     <router-link v-if="auditPageLink(record.domain)" :to="auditPageLink(record.domain)" class="audit-source-link"><AppIcon name="ArrowRight" :size="15" />打开对应业务列表</router-link>
   </section>
 </template>

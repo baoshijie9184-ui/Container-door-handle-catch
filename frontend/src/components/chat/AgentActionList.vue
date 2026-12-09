@@ -26,7 +26,6 @@
     <article v-for="action in section.pagedItems" :key="action.actionId" class="action-card" :data-operation="action.operation" :data-status="action.status" :aria-busy="busy.has(action.actionId)">
       <header><strong><AppIcon name="Lock" :size="16" />{{ action.operation === 'CREATE_DETECTION' ? '创建检测任务' : action.operation === 'RETRY_DETECTION' ? '重新检测任务' : action.operation === 'DISPATCH_COLLECTION_TASK' ? '新建采集派单' : '分派复检任务' }}</strong><StatusBadge domain="confirmation" :code="action.status" :label="['RETRY_DETECTION', 'CREATE_DETECTION'].includes(action.operation) && action.status === 'SUCCEEDED' ? '已提交检测' : action.operation === 'DISPATCH_COLLECTION_TASK' && action.status === 'SUCCEEDED' ? '已派发采集单' : labels[action.status]" /></header>
       <p class="action-review-meta">业务操作确认 · 提议 V{{ action.version }}<span v-if="action.status === 'PENDING'"> · 有效至 {{ beijingDateTime(action.expiresAt ?? null) || '时间未记录' }}</span></p>
-      <p v-if="action.status === 'PENDING'" class="action-impact"><AppIcon name="Warning" :size="16" /><span>{{ action.creation ? '确认将复制本卡片的已授权图片并创建检测任务。' : action.operation === 'RETRY_DETECTION' ? '确认将提交新的检测，并重置当前检测结果以及复检和处置记录。' : action.operation === 'DISPATCH_COLLECTION_TASK' ? '确认将给指定采集人员派发外勤采集单，并同步登记关联采集设备领用（设备状态将变更为使用中）。' : '确认将修改下方任务的复检分派信息。' }}请核对本卡片参数，计划批准或普通回答不代替此处确认。</span></p>
       <DetectionProposalImages v-if="action.retry" :task-id="action.retry.taskId" :count="action.retry.imageCount" :proposal-version="action.version" :refresh-key="generation" />
       <template v-if="action.creation">
         <ProposalImageGallery :images="action.creation.images" :scope-key="action.actionId + ':' + action.version" label="拟检测原图" />
@@ -38,7 +37,6 @@
           <dt>提议版本</dt><dd>{{ action.creation.resourceVersion }}</dd>
           <template v-if="action.creationResult"><dt>检测任务</dt><dd><TaskNumber :resolve="false" :task-id="action.creationResult.taskId" :number="action.creationResult.taskNumber" /></dd></template>
         </dl>
-        <p class="action-note">仅检测本卡片列出的会话上传或已关联业务原图 不自动复检、放行或审批报告</p>
       </template>
       <dl v-else-if="action.operation === 'DISPATCH_COLLECTION_TASK' && action.collectionDispatch">
         <dt>任务标题</dt><dd>{{ action.collectionDispatch.command.title }}</dd>
@@ -63,9 +61,9 @@
         <template v-if="action.execution"><dt>新派发编号</dt><dd>{{ action.execution.dispatchId }}</dd></template>
       </dl>
       <AgentAssignmentReview v-else-if="action.command && action.before" :key="action.actionId+':'+action.version" :action="action" />
-      <p v-if="action.creation && action.status === 'EXECUTING'" class="action-note">已保存批准 正在准备检测文件 可刷新核对状态 不要重复提交</p>
-      <p v-if="['RETRY_DETECTION', 'CREATE_DETECTION'].includes(action.operation) && action.status === 'SUCCEEDED'" class="action-note">已受理新的检测派发 不表示检测已完成 请到检测记录查看实际进度</p>
-      <p v-if="action.operation === 'DISPATCH_COLLECTION_TASK' && action.status === 'SUCCEEDED'" class="action-note">已生成外勤采集单并完成设备领用登记 可到「采集派单」页面查看进度或确认归还</p>
+      <p v-if="action.creation && action.status === 'EXECUTING'" class="action-note">已保存批准 正在准备检测文件</p>
+      <p v-if="['RETRY_DETECTION', 'CREATE_DETECTION'].includes(action.operation) && action.status === 'SUCCEEDED'" class="action-note">已受理新的检测派发</p>
+      <p v-if="action.operation === 'DISPATCH_COLLECTION_TASK' && action.status === 'SUCCEEDED'" class="action-note">已生成外勤采集单并完成设备领用登记</p>
       <p v-if="action.reasonCode" class="action-note">{{ action.creation && action.reasonCode === 'EXECUTION_NEEDS_REVIEW' ? '图片传输或检测创建结果待核对 不会自动重传或重复提交' : reasons[action.reasonCode] || '操作未执行 请重新核对任务并生成提议' }}</p>
       <router-link v-if="agentCreationReviewSession(action)" class="action-review-link"
         :to="{path:'/agent/actions',query:{sessionId:agentCreationReviewSession(action)},hash:'#creation-review'}">打开原会话核对</router-link>

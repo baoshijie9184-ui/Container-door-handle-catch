@@ -131,7 +131,7 @@ test('all paginated views and list components use unified AppPagination, default
   const audit = fs.readFileSync(path.join(__dirname, '../src/views/OperationsAudit.vue'), 'utf8')
   assert.match(audit, /useDefaultPageSize/)
   assert.match(audit, /changeBusinessPage/)
-  assert.match(audit, /changeDeliveryPage/)
+  assert.doesNotMatch(audit, /文件交付记录|审计范围与文件响应说明|changeDeliveryPage|\/api\/operations\/audit\/deliveries/)
 
   const clientComposable = fs.readFileSync(path.join(__dirname, '../src/composables/useClientPagination.js'), 'utf8')
   assert.match(clientComposable, /useDefaultPageSize/)

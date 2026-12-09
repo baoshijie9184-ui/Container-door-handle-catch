@@ -1,7 +1,6 @@
 <template>
   <section class="page-shell historical-ledger">
-    <PageHero :title="scope === 'all' ? '全部历史检测记录' : '历史检测记录'" icon="Tickets"
-      description="早期导入的历史记录仅保留检测汇总，未保存原图和结果文件。">
+    <PageHero :title="scope === 'all' ? '全部历史检测记录' : '历史检测记录'" icon="Tickets">
       <template #actions>
         <div v-if="isSupervisor" class="ledger-scope" role="group" aria-label="记录查看范围">
           <el-button :type="scope === 'mine' ? 'primary' : 'default'" :aria-pressed="scope === 'mine'"
@@ -18,8 +17,7 @@
         <h2>历史记录</h2>
         <span>{{ loading ? '正在读取…' : error ? '本次读取失败' : total === null ? '' : `共 ${total} 条` }}</span>
       </div>
-      <el-alert v-if="error && records.length" :title="error + '；下方保留上次已读取的记录。'" type="error" :closable="false" />
-      <TableReadHint v-if="records.length" />
+      <el-alert v-if="error && records.length" :title="error" type="error" :closable="false" />
       <el-table :data="records" row-key="id" role="region" aria-label="历史检测记录" :scrollbar-tabindex="0" v-loading="loading">
         <template #empty>
           <CollectionEmptyState :loading="loading" :error="error"

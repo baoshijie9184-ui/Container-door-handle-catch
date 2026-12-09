@@ -101,7 +101,7 @@ export function SubAgentsPanel({state,client,sessionId,base='',onTasks,onRefresh
   if(!state.enabled||state.capabilities?.children===false)return <p className="sp-empty" role="status">当前环境未启用子智能体视图。</p>;
   const row=item=><SubAgentRow key={item.id} item={item} state={state} client={client} choice={recoveryChoices[item.id]||'KEEP'} busy={busy} onChoice={updateChoice} onResume={resumeChild} onCancel={cancelChild} now={now} base={base} open={openId===item.id} onToggle={()=>setOpenId(openId===item.id?'':item.id)} onTasks={onTasks}/>;
   return <section className="sp-agents" aria-label="子智能体">
-    <div className="sp-toolbar"><span>专业委派产生的子智能体</span><button type="button" disabled={busy} aria-label="刷新子智能体" title="刷新" onClick={onRefresh}><RefreshCw size={14} aria-hidden="true"/></button></div>
+    <div className="sp-toolbar"><span>子智能体</span><button type="button" disabled={busy} aria-label="刷新子智能体" title="刷新" onClick={onRefresh}><RefreshCw size={14} aria-hidden="true"/></button></div>
     {(actionError||state.error)&&<p className="sp-error" role="alert">{actionError||state.error}</p>}
     <h3 className="sp-group">已开启 · {active.length}</h3>
     {active.length?<ul className="sp-list">{active.map(row)}</ul>:<p className="sp-muted">没有已开启的子智能体</p>}

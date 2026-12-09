@@ -44,7 +44,7 @@ export default function AgentActionAudit({ actionId, revision, operation, scopeK
     <Button className="action-audit-toggle" type="text" disabled={disabled} aria-expanded={open} aria-controls={panelId} onClick={toggle}><ClipboardCheck size={15} aria-hidden="true"/>{open ? '收起审计' : '查看审计'}</Button>
     {open && <section id={panelId} className="action-audit-panel" aria-busy={loading} aria-labelledby={panelId + '-title'}>
       <header className="action-audit-heading"><strong id={panelId + '-title'}>操作审计时间线</strong><Button size="small" loading={loading} disabled={disabled} onClick={load}><RefreshCw size={14} aria-hidden="true"/>重新读取</Button></header>
-      <p className="action-audit-hint">提议 <code>{actionId}</code> · V{revision}。仅展示本次已读审计；读取失败不代表业务操作失败。</p>
+      <p className="action-audit-hint">提议 <code>{actionId}</code> · V{revision}</p>
       {loading && <p className="action-audit-read-state" role="status">{records ? '正在读取，当前保留上次审计记录。' : '正在读取原操作的审计记录…'}</p>}
       {error && <p className="action-audit-error" role="alert">{error}</p>}
       {records && <><p className="action-audit-count">本次已读取 {records.length.toLocaleString('zh-CN')} 条</p>
@@ -52,7 +52,7 @@ export default function AgentActionAudit({ actionId, revision, operation, scopeK
           <div className="action-audit-event-heading"><strong>{actionAuditEvent(event.eventType)}</strong><StatusBadge domain="confirmation" code={event.result} label={actionAuditResult(event.result, operation)}/></div>
           <p className="action-audit-event-meta"><time>{formatTime(event.occurredAt)}</time><span>{actionAuditRole(event.actorRole)}</span></p>
           {event.reasonCode && <p className="action-audit-reason">{actionAuditReason(event.reasonCode)}</p>}
-        </li>)}</ol> : !loading && !error && <p className="action-audit-empty">本次未读到审计事件，可重新读取核对。不据此判断原操作没有执行。</p>}
+        </li>)}</ol> : !loading && !error && <p className="action-audit-empty">暂无审计记录</p>}
       </>}
     </section>}
   </div>;

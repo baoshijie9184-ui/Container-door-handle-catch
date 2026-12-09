@@ -18,9 +18,6 @@
    <summary v-if="group.history">历史任务 <span>{{ group.rows.length }}</span></summary>
    <article v-for="item in group.rows" :key="item.id" :data-kind="item.kind">
     <header><span class="wb-kind-icon"><AppIcon :name="workbenchKind(item.kind).icon" :size="18" /></span><strong>{{ workbenchTitle(item) }}</strong><StatusBadge :domain="item.kind==='CONTEXT'?'contextRecord':item.kind==='TASKS'?'checklistRecord':'task'" :code="item.kind==='CONTEXT'?contextStatusCode(item):item.status" :label="['CONTEXT','TASKS'].includes(item.kind)?undefined:workbenchInteractionStatus(item) || status[item.status]" /></header>
-    <p v-if="isWorkbenchToolReview(item)" class="wb-purpose"><AppIcon name="Lock" :size="14" />决定仅适用于本次调用，业务审批仍按原流程</p>
-    <p v-else-if="item.kind==='QUESTION'" class="wb-purpose"><AppIcon name="ChatDotRound" :size="14" />补充任务信息，回答不等于业务授权</p>
-    <p v-if="item.kind==='PLAN'" class="wb-purpose"><AppIcon name="DocumentChecked" :size="14" />审阅执行范围，业务操作仍需单独确认</p>
     <a v-if="workbenchManagementPath(item,sessionId)" :href="'/#'+workbenchManagementPath(item,sessionId)">打开原任务页面</a>
     <WorkbenchInteractionRecord v-if="['PLAN','QUESTION'].includes(item.kind)" :key="item.id+':'+item.revision+':body'" :item="item" part="body" />
     <pre v-else-if="item.data.text && item.kind!=='CONTEXT'" tabindex="0" aria-label="工作记录正文">{{ item.data.text }}</pre>
@@ -40,7 +37,7 @@
     </details>
    </article>
    </component>
-   <div v-if="!rowGroups.length" class="wb-empty"><AppIcon :name="emptyView.icon" :size="24" /><strong>{{ emptyView.title }}</strong><p v-if="emptyView.description">{{ emptyView.description }}</p></div>
+   <div v-if="!rowGroups.length" class="wb-empty"><AppIcon :name="emptyView.icon" :size="24" /><strong>{{ emptyView.title }}</strong></div>
   </template>
  </section>
  <div v-else class="agent-workbench compact-workbench">

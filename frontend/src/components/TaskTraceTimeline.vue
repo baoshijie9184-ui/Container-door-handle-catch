@@ -4,10 +4,8 @@
       <AppIcon name="Clock" :size="16" />流程节点
       <span class="timeline-count-pill">{{ groups ? '共 ' + count.toLocaleString('zh-CN') + ' 个' : '数量未返回' }}</span>
     </h4>
-    <p class="trace-timeline-note">展示本任务已发生的关键业务节点与操作记录；任务流转与报告审批分别留档。</p>
     <section v-for="group in groups || []" :key="group.key" class="trace-timeline-group" :aria-label="group.label" :data-unknown="group.key === 'undated'">
       <h5>{{ group.label }}<span>{{ group.rows.length }} 项</span></h5>
-      <p v-if="group.key === 'undated'" class="trace-timeline-note">以下节点时间未完整记录，按原始顺序展示。</p>
       <ol>
         <li v-for="row in group.rows" :key="row.key">
           <span class="trace-timeline-icon"><AppIcon :name="row.icon" :size="15" /></span>

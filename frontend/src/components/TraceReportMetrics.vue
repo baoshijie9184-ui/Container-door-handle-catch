@@ -1,13 +1,11 @@
 <template>
   <section class="trace-metric-summary" aria-label="关联任务统计">
-    <p class="trace-scope-note"><AppIcon name="Lock" :size="15" />只统计当前账号可访问的关联任务；统计摘要不代表检测报告已审批。</p>
     <dl class="trace-metric-grid">
       <div v-for="metric in metrics" :key="metric.label" :data-tone="metric.tone || 'primary'">
         <dt><AppIcon :name="metric.icon" :size="16" />{{ metric.label }}</dt>
         <dd>{{ metric.value }}<small v-if="metric.value!=='—'&&metric.unit">{{ metric.unit }}</small></dd>
       </div>
     </dl>
-    <p class="trace-metric-note">缺陷按目标计数，一张图片可含多个缺陷；每百张图的缺陷数不等同缺陷图片占比。任务闭环率按关联任务数计算，分母为空或零时显示 —。</p>
   </section>
 </template>
 

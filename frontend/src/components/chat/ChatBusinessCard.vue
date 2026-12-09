@@ -6,10 +6,9 @@
       </span>
       <div>
         <div class="business-title">{{ payload.title || '业务卡片' }}</div>
-        <div class="business-desc">{{ payload.description || '已为你整理相关业务入口。' }}</div>
+        <div v-if="payload.description" class="business-desc">{{ payload.description }}</div>
       </div>
     </div>
-    <p class="business-snapshot-note"><AppIcon name="Clock" :size="15" /><span>消息中的历史记录 · {{ historicalTime(message.createdAt) }}<br/>以下内容保留当时回答，当前数据和可用操作请进入业务页面重新核对。</span></p>
 
     <template v-if="isQualityQueue || isBatchTrace || isWorkOrderTrace || isAgentHealth">
       <div v-if="sources.length" class="source-strip">

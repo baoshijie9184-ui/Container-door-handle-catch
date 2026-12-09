@@ -107,7 +107,6 @@
           :placeholder="hasExistingCredential ? '••••••••••••••••••••••••••••••' : '请输入 API 密钥'"
         />
         <p v-if="hasExistingCredential && !cleanApiKey(form.apiKey)" class="dsh-key-status ok">使用已保存的 API key。</p>
-        <p v-else class="dsh-key-status muted">密钥仅保存在服务端加密存储中，浏览器不会缓存。</p>
 
         <div v-if="testResult" class="dsh-probe-pill" :class="testResult.ok ? 'ok' : 'err'">
           <span>{{ testResult.ok ? '✓' : '✕' }} {{ testResult.message }}</span>
@@ -201,7 +200,6 @@
           <div class="dsh-inline-toggle">
             <div>
               <span class="dsh-sub-label">完整 URL</span>
-              <small>开启后直接使用上方地址发请求，不再自动拼接 <code>/chat/completions</code></small>
             </div>
             <el-switch v-model="form.fullUrl" :disabled="form.upstreamFormat === 'GEMINI_NATIVE'" />
           </div>
@@ -214,7 +212,6 @@
         <div class="dsh-catalog-head">
           <div>
             <div class="dsh-label">模型目录</div>
-            <p class="dsh-catalog-sub">可点击右侧「获取可用模型」勾选，或手动添加并设置思考程度</p>
           </div>
           <div class="dsh-head-links">
             <button
@@ -235,7 +232,7 @@
         </div>
 
         <div v-if="!form.models.length" class="dsh-empty-catalog">
-          暂未添加模型，点击右上角「获取可用模型」或下方「+ 添加模型」。
+          暂未添加模型
         </div>
 
         <div v-else class="dsh-model-rows">

@@ -5,7 +5,6 @@
         <span class="cc-page-icon" aria-hidden="true"><AppIcon name="Finished" :size="18" /></span>
         <div>
           <h2>助手操作确认</h2>
-          <p>集中审阅智能体发起的业务写操作草稿、检测核对单与高影响确认记录</p>
         </div>
       </div>
     </header>

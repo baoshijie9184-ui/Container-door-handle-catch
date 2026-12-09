@@ -1,6 +1,6 @@
 <template>
   <div class="page-shell usage-page">
-    <PageHero title="设备使用记录" description="按领用时间展示设备使用记录。" icon="Clock">
+    <PageHero title="设备使用记录" icon="Clock">
       <template #actions>
         <el-button :loading="loading" @click="refreshRecords"><AppIcon name="Refresh" :size="16" />刷新记录</el-button>
         <el-button v-if="deviceCodeFromRoute || deviceIdFromRoute" @click="backToDeviceList"><AppIcon name="ArrowLeft" :size="16" />返回设备列表</el-button>
@@ -43,7 +43,6 @@
       <p class="management-applied-query">已查询范围：{{ appliedDescription }}</p>
       <el-alert v-if="listError && records.length" :title="listError + '；下方保留先前读取的记录，请重新查询核对。'" type="error" show-icon :closable="false" />
       <el-button v-if="listError && records.length" class="management-retry" :loading="loading" @click="retryRecords"><AppIcon name="Refresh" :size="14" />重读上次请求</el-button>
-      <TableReadHint v-if="records.length" />
       <el-table :scrollbar-tabindex="0" role="region" aria-label="设备使用记录" :data="records" v-loading="loading" row-key="id" border style="width: 100%">
         <template #empty>
           <CollectionEmptyState :loading="loading" :error="listError" :filtered="!!hasFilters" empty-title="暂无设备使用记录" :empty-description="deviceIdFromRoute ? '当前设备与已查询条件下未找到使用记录。' : '设备使用登记后，可在这里查看使用人与归还情况。'" @retry="retryRecords" @reset="resetFilters" />
@@ -103,11 +102,9 @@
 
     <!-- 新增记录弹窗 -->
     <el-dialog class="usage-create-dialog" append-to-body v-model="dialogVisible" title="新增设备使用记录" width="min(560px,94vw)" :close-on-click-modal="!createLoading" :close-on-press-escape="!createLoading" :show-close="!createLoading">
-      <p class="usage-form-note">保存会登记一条使用中记录，并更新设备状态与使用员工。先填写，再核对关系变化；不代表设备已在线或检测任务已经开始。</p>
       <el-alert v-if="optionsError" :title="optionsError" type="error" show-icon :closable="false" /><el-button v-if="optionsError" :loading="optionsLoading" @click="loadOptions">重新读取选项</el-button>
       <el-alert v-if="createError" :title="createError" type="error" show-icon :closable="false" />
       <p v-if="optionsLoading" role="status" class="usage-form-note">正在读取当前账号可选择的设备与员工…</p>
-      <p v-else-if="optionsLoaded&&!optionsError" class="usage-form-note">本次读取 {{ deviceOptions.length }} 个设备、{{ employeeOptions.length }} 位员工，每类最多 999 项。搜索仅在本次候选内进行，未找到时请先核对原资料。</p>
       <el-form v-if="!createProposal" :model="createForm" :rules="createRules" ref="createFormRef" label-position="top" scroll-to-error :disabled="createLoading||!optionsLoaded||!!optionsError" @submit.prevent="prepareCreate">
         <el-form-item label="选择设备" prop="deviceId">
           <el-select v-model="createForm.deviceId" aria-label="请选择设备" placeholder="请选择设备" style="width:100%" filterable>
@@ -129,7 +126,7 @@
       <Transition name="usage-review"><section v-if="createProposal" ref="proposalRef" tabindex="-1" class="usage-create-review" aria-label="核对使用登记及设备关系变化">
         <h3><AppIcon name="DocumentChecked" :size="18" />核对登记与设备变更</h3>
         <dl class="usage-detail-facts"><dt>目标设备</dt><dd>{{ createProposal.deviceLabel }}</dd><dt>登记使用员工</dt><dd>{{ createProposal.employeeLabel }}</dd><dt>当前设备使用员工</dt><dd>{{ createProposal.ownerLabel }}</dd><dt>当前设备状态</dt><dd><StatusBadge domain="device" :code="createProposal.deviceStatus" /></dd><dt>实际开始时间</dt><dd>{{ formatDateTime(createProposal.payload.startTime) }}</dd><dt>备注</dt><dd>{{ createProposal.payload.remarks || '未填写' }}</dd></dl>
-        <el-alert :type="createProposal.reassign ? 'warning' : 'info'" :title="createProposal.reassign ? '保存将更换设备登记的当前使用员工，并将设备状态改为使用中；不会为原员工自动登记归还。' : '保存将设备状态更新为使用中，并登记所选员工；不是检测任务提交或在线确认。'" show-icon :closable="false" />
+        <el-alert v-if="createProposal.reassign" type="warning" title="保存将更换设备当前使用员工，并将设备状态改为使用中。" show-icon :closable="false" />
       </section></Transition>
       <p v-if="createLoading" role="status" class="usage-form-note">{{ createPhase==='SENDING' ? '正在等待保存回执，请勿重复提交' : '正在验证输入并核对当前设备与人员资料，尚未发送保存' }}</p>
       <template #footer>
@@ -140,7 +137,7 @@
       </template>
     </el-dialog>
     <el-dialog class="usage-detail-dialog" append-to-body v-model="detailVisible" title="设备使用记录详情" width="min(720px,94vw)">
-      <template v-if="selectedRecord"><div class="usage-detail-heading"><AppIcon name="Monitor" :size="25" /><div><strong>{{ usageDeviceLabel(selectedRecord) }}</strong><p>使用记录 {{ selectedRecord.id??'未记录' }}</p></div><StatusBadge domain="usage" :code="selectedRecord.status" :label="getStatusLabel(selectedRecord.status)" /></div><p class="usage-form-note">设备和员工信息按记录创建时的登记资料展示，可能与当前资料不同。</p>
+      <template v-if="selectedRecord"><div class="usage-detail-heading"><AppIcon name="Monitor" :size="25" /><div><strong>{{ usageDeviceLabel(selectedRecord) }}</strong><p>使用记录 {{ selectedRecord.id??'未记录' }}</p></div><StatusBadge domain="usage" :code="selectedRecord.status" :label="getStatusLabel(selectedRecord.status)" /></div>
        <dl class="usage-detail-facts"><template v-for="field in detailFacts" :key="field.label"><dt>{{ field.label }}</dt><dd>{{ field.value }}</dd></template></dl>
        <ResourceChangeHistory v-if="userStore.capabilities?.changeHistory" resource-type="DEVICE_USAGE" :resource-id="selectedRecord.id" domain="DEVICE_USAGE" compact />
       </template>

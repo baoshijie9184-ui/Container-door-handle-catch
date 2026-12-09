@@ -50,7 +50,6 @@ function SideChatThread({chat,sessionsBase,api,agentId,onBack,onChanged}){
       <button type="button" aria-label="返回侧边聊天列表" title="返回列表" onClick={onBack}><ArrowLeft size={16} aria-hidden="true"/></button>
       <strong title={displayTitle}>{displayTitle}</strong>
     </header>
-    <p className="sp-note">继承主对话截至回复 #{chat.forkMessageId||'—'} 的内容；这里的提问不会写入主对话。</p>
     <div ref={list} className="sp-messages" tabIndex={0} role="region" aria-label="侧边聊天消息">
       {loading?<p className="sp-muted" role="status">正在读取…</p>:messages.map(item=><div key={item.key} className={'sp-msg sp-msg-'+item.role}>
         {item.role==='assistant'?<AgentMarkdown text={item.text||item.content||''}/>:<p>{item.text||item.content}</p>}
@@ -88,7 +87,6 @@ export function SideChatPanel({sessionId,sessions=[],messages=[],workbench,sessi
     finally{setCreating(false)}
   }
   return <section className="sp-chats" aria-label="侧边聊天">
-    <p className="sp-note">从主对话最近一条已保存的回复分出，在这里追问细节或尝试其他思路，不影响主对话。</p>
     <button type="button" className="sp-new-chat" disabled={!!disabledReason||creating} title={disabledReason||'新建侧边聊天'} onClick={create}><Plus size={15} aria-hidden="true"/>{creating?'正在创建…':'新建侧边聊天'}</button>
     {disabledReason&&<p className="sp-muted">{disabledReason}</p>}
     {error&&<p className="sp-error" role="alert">{error}</p>}

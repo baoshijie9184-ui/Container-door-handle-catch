@@ -1,6 +1,6 @@
 <template>
   <div class="page-shell personal-profile-page">
-    <PageHero :title="supervisor ? '个人资料审批' : '个人信息'" icon="User" :description="supervisor ? undefined : '个人资料修改经主管审批后生效。'">
+    <PageHero :title="supervisor ? '个人资料审批' : '个人信息'" icon="User">
       <template #actions><el-button :loading="loading" :disabled="saving" @click="load()"><AppIcon name="Refresh" :size="16" />刷新记录</el-button></template>
     </PageHero>
     <el-alert v-if="error" :title="error" type="error" :closable="false" show-icon />
@@ -9,7 +9,6 @@
     <section v-if="!supervisor && profile" class="table-panel profile-official">
       <div class="collection-heading"><h2>当前正式资料</h2><el-button type="primary" :disabled="loading || saving || !!error || pending" @click="openForm()">申请修改</el-button></div>
       <dl class="profile-facts"><div v-for="item in facts" :key="item.label"><dt>{{ item.label }}</dt><dd>{{ item.value || '未填写' }}</dd></div></dl>
-      <p class="profile-note">工号、人员类别、部门、入职日期及在岗状态由主管维护。</p>
       <el-alert v-if="pending" title="已有申请待主管审核。" type="warning" :closable="false" show-icon />
     </section>
     <section class="table-panel">
@@ -28,7 +27,7 @@
     </section>
 
     <el-dialog v-model="formOpen" title="申请修改个人信息" width="min(600px,94vw)" :close-on-click-modal="false" :show-close="!saving" :close-on-press-escape="!saving">
-      <p class="profile-note">{{ profile?.employeeNumber }} · 审核通过后才更新正式资料。</p>
+      <p v-if="profile?.employeeNumber" class="profile-note">{{ profile.employeeNumber }}</p>
       <el-form ref="formRef" :model="form" :rules="rules" label-position="top" :disabled="saving || uncertain" @submit.prevent="submit">
         <el-form-item label="姓名" prop="name"><el-input v-model="form.name" maxlength="50" /></el-form-item>
         <el-form-item label="性别"><el-select v-model="form.gender"><el-option label="未填写" value="" /><el-option label="男" value="男" /><el-option label="女" value="女" /></el-select></el-form-item>

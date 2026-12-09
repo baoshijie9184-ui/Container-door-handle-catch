@@ -2,22 +2,20 @@
   <el-button v-if="isSupervisor" :icon="FolderChecked" @click="open">文件记录</el-button>
   <el-drawer v-model="visible" title="模型文件记录" size="min(960px, 100vw)">
     <div class="model-files">
-      <p class="model-files-note">按请求编号核对上传结果。删除模型登记会保留文件，这里不执行物理删除。</p>
       <el-form class="model-files-query" label-position="top" @submit.prevent="load">
         <el-form-item label="请求编号">
           <el-input v-model="requestId" clearable maxlength="128" placeholder="留空查看最近 50 条" aria-label="文件操作请求编号" />
         </el-form-item>
         <el-button native-type="submit" type="primary" :loading="loading" :icon="Search">查询</el-button>
       </el-form>
-      <p v-if="appliedRequest!==null" class="model-files-note">本次已查询：{{ appliedRequest || '最近记录' }}，每类最多返回 50 条，不代表全部历史。</p>
+      <p v-if="appliedRequest!==null" class="model-files-note">本次已查询：{{ appliedRequest || '最近记录' }}</p>
       <p v-if="queryDirty" class="model-files-note" role="status">请求编号已修改，尚未执行新的查询。</p>
       <p v-if="error" role="alert" class="model-files-error">{{ error }}</p>
       <p v-if="loading&&!result" role="status" class="model-files-note">正在读取文件记录…</p>
-      <el-alert v-if="result && !result.enabled" title="文件意图登记尚未启用，历史文件不会自动补造记录" type="info" :closable="false" show-icon />
+      <el-alert v-if="result && !result.enabled" title="文件意图登记尚未启用" type="info" :closable="false" show-icon />
       <template v-if="result?.enabled">
         <el-tabs>
           <el-tab-pane :label="`上传记录（${result.uploads.length}）`">
-            <TableReadHint v-if="result.uploads.length" />
             <el-table :scrollbar-tabindex="0" role="region" aria-label="已查询的模型上传文件记录" :data="pagedUploads" row-key="fileId" v-loading="loading" empty-text="没有符合条件的上传记录">
               <el-table-column label="状态" min-width="155"><template #default="{row}"><StatusBadge domain="modelFile" :code="row.state" /></template></el-table-column>
               <el-table-column prop="requestId" label="请求编号" min-width="230" />
@@ -37,10 +35,8 @@
               @current-change="setUploadsPage"
               @size-change="setUploadsPageSize"
             />
-            <p class="model-files-note">预留状态可能包含未完成、部分写入或回执丢失，不能解释为没有文件。文件就绪不等于模型已登记。</p>
           </el-tab-pane>
           <el-tab-pane :label="`保留文件（${result.retained.length}）`">
-            <TableReadHint v-if="result.retained.length" />
             <el-table :scrollbar-tabindex="0" role="region" aria-label="已查询的模型保留文件记录" :data="pagedRetained" row-key="retentionId" v-loading="loading" empty-text="没有符合条件的保留记录">
               <el-table-column label="状态" min-width="155"><template #default="{row}"><StatusBadge domain="modelFile" :code="row.state" /></template></el-table-column>
               <el-table-column prop="modelId" label="原模型编号" min-width="100" />
@@ -59,7 +55,6 @@
               @current-change="setRetainedPage"
               @size-change="setRetainedPageSize"
             />
-            <p class="model-files-note">旧文件缺少已登记摘要时显示“旧文件待核对”。保留记录不是文件仍然存在或已成功回收的证明。</p>
           </el-tab-pane>
         </el-tabs>
       </template>

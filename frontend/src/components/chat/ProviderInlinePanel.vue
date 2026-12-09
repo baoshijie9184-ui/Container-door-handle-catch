@@ -91,7 +91,6 @@
       <div class="dsh-field">
         <label class="dsh-label" :for="`dsh-key-${providerKey}`">
           <span>API 密钥</span>
-          <span class="dsh-help-badge" title="密钥仅保存在服务端加密存储中，浏览器不会缓存；留空则沿用已保存的密钥">?</span>
         </label>
         <el-input
           :id="`dsh-key-${providerKey}`"
@@ -107,10 +106,7 @@
           使用已保存的 API key。
         </p>
         <p v-else-if="cleanApiKey(form.apiKey)" class="dsh-key-status pending">
-          已输入新密钥，点击下方「保存」后立即生效。
-        </p>
-        <p v-else class="dsh-key-status muted">
-          尚未保存 API key，请输入后点击下方「保存」。
+          待保存新密钥
         </p>
 
         <div v-if="testResult" class="dsh-probe-pill" :class="testResult.ok ? 'ok' : 'err'">
@@ -216,7 +212,6 @@
           <div class="dsh-inline-toggle">
             <div>
               <span class="dsh-sub-label">完整 URL</span>
-              <small>开启后直接使用上方地址发请求，不再自动拼接 <code>/chat/completions</code></small>
             </div>
             <el-switch v-model="form.fullUrl" :disabled="saving || busy || form.upstreamFormat === 'GEMINI_NATIVE'" />
           </div>
@@ -230,7 +225,7 @@
           <div>
             <div class="dsh-label">模型目录</div>
             <p class="dsh-catalog-sub">
-              {{ form.models.length ? `已配置 ${form.models.length} 个模型，其中 ${form.models.filter(m => m.enabled).length} 个已启用` : '暂未配置模型，可点击右侧一键获取' }}
+              {{ form.models.length ? `已配置 ${form.models.length} 个模型，其中 ${form.models.filter(m => m.enabled).length} 个已启用` : '暂未配置模型' }}
             </p>
           </div>
           <div class="dsh-catalog-head-actions">
@@ -253,7 +248,7 @@
         </div>
 
         <div v-if="!form.models.length" class="dsh-empty-catalog">
-          模型选择器中将不显示该供应商模型；点击右上角「获取可用模型」勾选，或点击下方「+ 添加模型」。
+          暂未配置模型
         </div>
 
         <div v-else class="dsh-model-rows">

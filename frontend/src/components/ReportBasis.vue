@@ -1,17 +1,14 @@
 <template>
   <section class="report-basis" aria-label="本版报告检测依据">
-    <p class="report-basis-scope"><AppIcon name="DocumentCopy" :size="16" />以下为本版报告保存的任务依据，未重新读取任务当前状态。</p>
     <div class="report-basis-groups">
       <section v-for="group in groups" :key="group.title" class="report-basis-group">
         <h4><AppIcon :name="group.icon" :size="17" />{{ group.title }}</h4>
-        <p class="report-basis-group-note">{{ group.note }}</p>
         <dl><div v-for="field in group.fields" :key="field.key"><dt>{{ field.label }}</dt><dd>
           <StatusBadge v-if="field.domain" :domain="field.domain" :code="sourceValue(field.key)" />
           <template v-else>{{ display(field) }}</template>
         </dd></div></dl>
       </section>
     </div>
-    <p class="report-basis-note">复检结论、任务处置与报告审批分别记录；以上为本版报告依据，不代表任务已放行。</p>
   </section>
 </template>
 

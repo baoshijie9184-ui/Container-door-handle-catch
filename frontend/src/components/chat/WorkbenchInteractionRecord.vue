@@ -7,12 +7,10 @@
         <AgentMarkdown v-else-if="record.format === 'markdown'" class="wb-record-markdown" :text="record.text" :convert-skill-links="false" />
         <p v-else>{{ record.text }}</p>
       </div>
-      <p v-if="record.long" class="wb-record-reading-hint"><AppIcon name="Rank" :size="13" />完整内容保留在上方阅读区，可聚焦后用方向键滚动</p>
       <details v-if="record.format === 'markdown'" class="wb-record-source">
         <summary><AppIcon name="Document" :size="14" />查看计划原文</summary>
         <pre tabindex="0" :aria-label="'计划原文，版本 '+(item.revision ?? '未记录')">{{ record.text }}</pre>
       </details>
-      <p v-if="record.note" class="wb-record-reading-hint">{{ record.note }}</p>
     </section>
   </div>
 </template>

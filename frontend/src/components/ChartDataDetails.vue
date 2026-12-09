@@ -1,8 +1,7 @@
 <template>
  <details class="chart-data-details">
   <summary><AppIcon name="DataAnalysis" :size="15" /><span>{{ title }}</span><small>{{ loading?'正在读取':readError?'本次读取未完成':loaded?(countLabel || '共 '+rows.length.toLocaleString('zh-CN')+' 项'):'尚未读取' }}</small><AppIcon name="ArrowDown" :size="13" class="chart-data-chevron" /></summary>
-  <p v-if="readError" class="chart-data-error" role="status">{{ readError }}{{ rows.length?' 下方仅供核对，可能包含先前读取的值或缺失字段。':'' }}</p>
-  <p class="chart-data-basis">使用已读取的统计值，不额外查询；图例显隐不改变明细范围。缺失数量显示“—”，不代表零。</p>
+  <p v-if="readError" class="chart-data-error" role="status">{{ readError }}</p>
   <div v-if="rows.length" class="chart-data-scroll" tabindex="0" role="region" :aria-label="title+'，可在此区域滚动查看'">
    <table><caption>{{ scope || '统计范围尚未记录' }}</caption><thead><tr><th v-for="column in columns" :key="column.key" scope="col" :class="{'is-numeric':column.numeric}">{{ column.label }}</th></tr></thead><tbody><tr v-for="(row,index) in rows" :key="index"><td v-for="column in columns" :key="column.key" :class="{'is-numeric':column.numeric}">{{ value(row,column) }}</td></tr></tbody></table>
   </div>

@@ -8,7 +8,6 @@
       <summary><AppIcon name="DocumentCopy" :size="15" /><span>核对调用编号与内容摘要</span><AppIcon class="record-details-chevron" name="ArrowDown" :size="13" /></summary>
       <RecordedFactList :fields="identifiers" />
     </details>
-    <p class="record-details-note">以上仅为本事件登记的字段，缺失耗时和用量不按零计算；不从当前配置补造历史信息。</p>
   </div>
 </template>
 

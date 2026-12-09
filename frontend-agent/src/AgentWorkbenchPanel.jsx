@@ -82,8 +82,6 @@ export function AgentWorkbenchPanel({sessionId,base='',client,state,messages=[],
   const managementPath=workbenchManagementPath(item,sessionId);
   return <article key={item.id} data-kind={item.kind}>
     <header><span className="wb-kind-icon"><WorkbenchIcon name={workbenchKind(item.kind).icon}/></span><strong>{workbenchTitle(item)}</strong><StatusBadge domain={item.kind==='CONTEXT'?'contextRecord':item.kind==='TASKS'?'checklistRecord':'task'} code={item.kind==='CONTEXT'?contextStatusCode(item):item.status} label={['CONTEXT','TASKS'].includes(item.kind)?undefined:workbenchInteractionStatus(item)||workbenchStatus[item.status]} /></header>
-    {item.kind==='QUESTION'&&item.status==='PENDING'&&<p className="wb-purpose"><MessageSquare size={14} aria-hidden="true"/>{isWorkbenchToolReview(item)?'决定仅适用于本次调用，业务审批仍按原流程':'补充任务信息，回答不等于业务授权'}</p>}
-    {item.kind==='PLAN'&&item.status==='PENDING'&&<p className="wb-purpose"><FileCheck size={14} aria-hidden="true"/>审阅执行范围，业务操作仍需单独确认</p>}
     {managementPath&&<a href={base+'/#'+managementPath}>打开原任务页面</a>}
     {['PLAN','QUESTION'].includes(item.kind)?<WorkbenchInteractionRecord key={item.id+':'+item.revision+':body'} item={item} part="body"/>:item.data.text&&item.kind!=='CONTEXT'&&<pre tabIndex={0} aria-label="工作记录正文">{item.data.text}</pre>}
     {item.kind==='EXECUTION'&&item.data.result&&<p className="wb-output">{item.data.result}</p>}
@@ -115,14 +113,13 @@ export function AgentWorkbenchPanel({sessionId,base='',client,state,messages=[],
   {activeHistory&&<h3 className="wb-view-title">{workbenchHistoryLabels[tab]}</h3>}
   {!!state.notifications?.length&&<ul className="wb-notifications" aria-live="polite" aria-label="工作台状态变化">{state.notifications.map(item=><li key={item.id}>{item.text}</li>)}</ul>}
   {(error||state.error)&&<p role="alert" className="wb-error">{error||state.error}</p>}
-  {tab==='RECOVERY'&&<p className="wb-note">仅能恢复已保存检查点的任务；未保存检查点的历史任务只能查看记录，无法续跑。</p>}
   {tab==='FORK'?<AgentForkPanel key={sessionId} sessionId={sessionId} messages={messages} lineage={state.lineage} known={state.loaded} loading={state.loading} readError={state.error} busy={busy} onSource={onSource||onFork} onFork={async id=>{const result=await run(()=>client.fork(id));if(result)onFork?.(result.sessionId)}}/>:<>
    {rows.map(renderRecord)}
    {tab==='TASK'&&groups.history.length>0&&<details key={sessionId} className="wb-history">
     <summary>历史记录（{groups.history.length}）</summary>
     {groups.history.map(renderRecord)}
    </details>}
-   {!rows.length&&<div className="wb-empty"><WorkbenchIcon name={empty.icon} size={22}/><strong>{empty.title}</strong>{empty.description&&<p>{empty.description}</p>}</div>}
+   {!rows.length&&<div className="wb-empty"><WorkbenchIcon name={empty.icon} size={22}/><strong>{empty.title}</strong></div>}
   </>}
  </section>
 }

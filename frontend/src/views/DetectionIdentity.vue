@@ -6,14 +6,10 @@
       <div><el-icon><DocumentChecked /></el-icon><span>{{ previewError&&state ? '上次读取的预览' : '当前预览' }}<strong>{{ state ? rows.length : '—' }} 条关联</strong></span></div>
       <div><el-icon><CircleCheck /></el-icon><span>本次选择<strong>{{ selected.length }} 条</strong></span></div>
     </div>
-    <el-alert title="同名账号只是候选，不证明历史归属。账号删除、改名或名称重用时，请核对业务资料后明确选择目标。" type="info" :closable="false" show-icon />
-    <el-alert v-if="state?.sourceEvidenceEnabled && state.sourceMode !== 'ACTIVE'" title="当前正在收集身份来源，尚未切换为来源保护。旧记录不会自动获得来源，请完成必要回填后明确启用。" type="info" :closable="false" show-icon />
-    <el-alert v-if="state?.missingNameReviewEnabled" title="缺失名称可按核实资料单独确认。请填写资料编号并逐条勾选；服务器保留原空名称，不自动补写，也不会读取编号指向的外部资料。" type="warning" :closable="false" show-icon />
-    <el-alert v-if="state && !state.reviewEnabled" title="当前仅提供预览，尚未启用身份回填确认。完成部署配置并重新读取后才能提交，不使用缺少目标账号资料的旧请求。" type="warning" :closable="false" show-icon />
+    <el-alert v-if="state && !state.reviewEnabled" title="当前仅提供预览，尚未启用身份回填确认。" type="warning" :closable="false" show-icon />
     <el-alert v-if="error" :title="error" :type="pending ? 'warning' : 'error'" :closable="false" show-icon />
     <section v-if="pending" class="receipt-panel" aria-live="polite">
       <strong>原确认结果需要核对</strong><p>请求编号 <code>{{ pending.payload.requestId }}</code></p>
-      <p>未查到回执也可能仍在处理中。保留原请求和内容，不能据此再次创建一批映射。</p>
       <el-button :disabled="busy" :icon="Search" @click="checkReceipt">只读核对回执</el-button>
       <el-button v-if="pending.state === 'NOT_RECORDED_YET'" :disabled="busy" @click="retryOriginal">确认重试原请求</el-button>
     </section>
@@ -21,7 +17,7 @@
     <div class="preview-toolbar"><el-checkbox v-model="includeAligned" :disabled="busy || !!pending" @change="refresh">同时核对已有 ID 关联</el-checkbox><span v-if="state">预览版本 {{ state.revision }}</span></div>
     <label for="identity-task-query" class="identity-query-label">任务编号</label>
     <form class="receipt-search task-search" @submit.prevent="searchTask"><el-input id="identity-task-query" v-model="taskFilter" maxlength="128" clearable :disabled="busy || confirming || !!pending" placeholder="输入任务编号，留空查看全部" aria-label="身份预览任务编号" @clear="searchTask"/><el-button :disabled="busy || confirming || !!pending" :icon="Search" native-type="submit">定位任务</el-button><el-button v-if="taskFilter" :disabled="busy || confirming || !!pending" @click="focusTask('')">显示全部</el-button></form>
-    <div class="preview-toolbar"><h3>账号归属核对</h3><span>{{ state ? `本页 ${rows.length} 条，不代表全部待映射记录` : '预览尚未读取' }}</span></div>
+    <div class="preview-toolbar"><h3>账号归属核对</h3><span>{{ state ? `本页 ${rows.length} 条` : '预览尚未读取' }}</span></div>
     <p v-if="previewError&&rows.length" class="identity-preview-note" role="status">当前保留上次预览。请重新读取成功后再选择和确认映射。</p>
     <div class="mapping-table"><el-table :scrollbar-tabindex="0" role="region" aria-label="待核对账号关联" :data="pagedRows" v-loading="busy" :row-key="row => row.taskId + ':' + row.role" @selection-change="selectionChanged">
       <template #empty><CollectionEmptyState :loading="busy" :error="previewError" :filtered="!!taskFilter" empty-title="本页暂无待处理关联" empty-description="这里只显示当前预览页；可调整核对范围，或读取后续页面。" @retry="refresh" @reset="focusTask('')" /></template>
@@ -36,11 +32,9 @@
     <el-checkbox v-model="acknowledged" class="acknowledgement" :disabled="busy || !!pending">我已核对选中记录的历史归属，明确将其关联到所选账号；同名候选本身不是证据</el-checkbox>
     <p v-if="!canApply" class="identity-preview-note">{{ previewError ? '请先重新读取身份预览' : pending ? '请先核对上一批请求回执' : !state?.reviewEnabled ? '当前预览尚不允许提交映射' : !selected.length ? '为记录选择目标账号及核对依据后，再勾选需要确认的记录' : !acknowledged ? '请阅读并勾选历史归属确认' : '所选记录尚有未核实内容，请逐条核对' }}</p>
     <div class="actions"><el-button type="primary" :icon="DocumentChecked" :disabled="!canApply" @click="apply">确认选中映射{{ selected.length ? `（${selected.length} 条）` : '' }}</el-button><el-button v-if="state?.hasMore" :disabled="busy || !!pending" @click="next">查看下一页</el-button><el-button v-if="state?.mode !== 'ACTIVE' || (state?.sourceEvidenceEnabled && state.sourceMode !== 'ACTIVE')" :disabled="busy || confirming || !!pending || !state?.reviewEnabled" @click="activate">{{ state?.mode === 'ACTIVE' ? '核对完成，启用来源保护' : '核对完成，启用 ID 授权' }}</el-button></div>
-    <p>未选择或无法核实的记录保持原状。启用授权前，服务器检查全部任务的创建人和责任人；历史报告与原显示名称不会被改写。</p>
     <section v-if="state?.reviewEnabled || receiptQuery || pending" class="receipt-history">
       <div class="preview-toolbar"><h3>回填批次与回执</h3><el-button :loading="historyBusy" :icon="Refresh" @click="loadHistory(true)">刷新批次</el-button></div>
       <form class="receipt-search" @submit.prevent="lookupReceipt"><el-input v-model="receiptQuery" maxlength="128" clearable placeholder="输入原请求编号，只读核对结果" aria-label="回填请求编号"/><el-button :loading="receiptBusy" :icon="Search" native-type="submit">核对回执</el-button></form>
-      <p>刷新页面只恢复编号并读取回执，不重发映射或恢复旧确认授权。未查到记录不代表原请求已终止。</p>
       <el-alert v-if="historyError" :title="historyError" type="warning" :closable="false"/>
       <el-alert v-if="receiptError" :title="receiptError" type="warning" :closable="false"/>
       <div class="mapping-table"><el-table :scrollbar-tabindex="0" role="region" aria-label="历史关联批次" :data="pagedBatches" :aria-busy="historyBusy"><template #empty><CollectionEmptyState :loading="historyBusy" :error="historyError" empty-title="暂无已提交批次" empty-description="完成一次明确确认并取得回执后，可在这里查看映射依据。" @retry="loadHistory(true)" /></template><el-table-column prop="requestId" label="请求编号" min-width="260"/><el-table-column label="确认账号" min-width="160"><template #default="{row}">{{ row.actorName }}</template></el-table-column><el-table-column prop="applied" label="条数" width="75"/><el-table-column prop="revision" label="版本" width="80"/><el-table-column label="时间" min-width="185"><template #default="{row}">{{ formatTime(row.createdAt) }}</template></el-table-column><el-table-column label="明细" width="80"><template #default="{row}"><el-button link type="primary" @click="showBatch(row.requestId)"><AppIcon name="Search" :size="16" />查看</el-button></template></el-table-column></el-table>

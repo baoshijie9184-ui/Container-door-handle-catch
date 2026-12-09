@@ -88,8 +88,7 @@ export function SessionHistory({ sessions, selectedId, disabled, currentTaskActi
   }
 
   return <>
-    <div className="session-search"><Input maxLength={200} onKeyDown={event=>{if(event.key==='Escape' && query){event.stopPropagation();setQuery('');}}} aria-label="搜索已加载会话" aria-describedby="session-history-search-scope" placeholder="搜索会话标题或摘要" value={query} onChange={event => setQuery(event.target.value)} prefix={<Search size={15} aria-hidden="true"/>} allowClear={{ clearIcon: <X size={13} aria-hidden="true"/> }}/></div>
-    <p id="session-history-search-scope" className="session-search-scope">仅搜索当前账号已加载的标题和摘要</p>
+    <div className="session-search"><Input maxLength={200} onKeyDown={event=>{if(event.key==='Escape' && query){event.stopPropagation();setQuery('');}}} aria-label="搜索已加载会话" placeholder="搜索会话标题或摘要" value={query} onChange={event => setQuery(event.target.value)} prefix={<Search size={15} aria-hidden="true"/>} allowClear={{ clearIcon: <X size={13} aria-hidden="true"/> }}/></div>
     <div className="session-list-heading"><span>{query.trim() ? `匹配 ${count} 条` : '对话历史'}</span><Button type="text" title="重新读取会话列表" aria-label="重新读取会话列表" disabled={disabled || saving} loading={loading} onClick={onRefresh} icon={<RefreshCw size={14} aria-hidden="true"/>}/></div>
     {operationError && !editing && <p className="session-operation-error" role="alert">{operationError}</p>}
     {error && groups.length > 0 && <p className="session-operation-error" role="alert">{error} 请重新读取，当前列表可能不是最新状态。</p>}
@@ -111,11 +110,10 @@ export function SessionHistory({ sessions, selectedId, disabled, currentTaskActi
           {session.sourceSessionId && <button className="session-source-link" type="button" disabled={disabled} title="返回来源会话" onClick={() => onSelect(session.sourceSessionId)}><GitBranch size={12} aria-hidden="true"/>分支来源</button>}
         </div>)}
       </section>)}
-      {!groups.length && <div className="session-history-empty"><Search size={24} aria-hidden="true"/><strong>{loading ? '正在读取会话' : error ? '会话暂不可读取' : query.trim() ? '没有匹配的会话' : '暂无会话历史'}</strong><p>{error || (query.trim() ? '可以缩短关键词，或清空搜索查看已加载的会话' : '新建对话，开始检测与复检工作')}</p>{error ? <Button size="small" disabled={disabled || saving || loading} onClick={onRefresh}>重新读取</Button> : query.trim() && <Button size="small" onClick={() => setQuery('')}>清空搜索</Button>}</div>}
+      {!groups.length && <div className="session-history-empty"><Search size={24} aria-hidden="true"/><strong>{loading ? '正在读取会话' : error ? '会话暂不可读取' : query.trim() ? '没有匹配的会话' : '暂无会话历史'}</strong>{error && <p>{error}</p>}{error ? <Button size="small" disabled={disabled || saving || loading} onClick={onRefresh}>重新读取</Button> : query.trim() && <Button size="small" onClick={() => setQuery('')}>清空搜索</Button>}</div>}
     </div>
     <Modal title="重命名会话" open={!!editing} onCancel={() => { if (!saving) setEditing(null); }} onOk={() => save(editing, 'title', { title: title.trim() })} okText="保存名称" cancelText="关闭" confirmLoading={saving} okButtonProps={{ disabled: !title.trim() || title.trim() === editing?.title || uncertain || disabled }} cancelButtonProps={{ disabled: saving }} closable={!saving} maskClosable={!saving} keyboard={!saving} transitionName={reducedMotion ? '' : 'ant-zoom'} maskTransitionName={reducedMotion ? '' : 'ant-fade'} destroyOnClose>
       <label className="session-title-label" htmlFor="session-title-editor">会话名称</label><Input id="session-title-editor" autoFocus value={title} maxLength={SESSION_TITLE_MAX_LENGTH} showCount disabled={saving || uncertain} onChange={event => setTitle(event.target.value)} onPressEnter={() => { if (title.trim() && !uncertain && !disabled && title.trim() !== editing?.title) save(editing, 'title', { title: title.trim() }); }}/>
-      <p className="session-dialog-note">仅修改会话名称，历史消息和分支关系保留。{currentTaskActive ? '当前任务继续按原要求执行。' : ''}</p>
       {operationError && <p className="session-operation-error" role="alert">{operationError}</p>}
     </Modal>
   </>;

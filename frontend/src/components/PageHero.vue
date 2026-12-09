@@ -2,7 +2,7 @@
   <section class="page-hero ui-page-heading">
     <span class="ui-page-symbol"><AppIcon :name="icon || presentation.icon" :size="24" /></span>
     <slot>
-      <div class="ui-page-copy"><h1 class="page-hero-title">{{ title || presentation.title }}</h1><p v-if="description" class="page-hero-text">{{ description }}</p></div>
+      <div class="ui-page-copy"><h1 class="page-hero-title">{{ title || presentation.title }}</h1></div>
     </slot>
     <div v-if="$slots.actions" class="panel-actions"><slot name="actions" /></div>
   </section>

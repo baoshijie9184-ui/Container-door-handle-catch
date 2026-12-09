@@ -17,7 +17,6 @@
       show-icon
       :closable="false"
     />
-    <TableReadHint v-if="records.length" />
     <el-table v-loading="loading" :data="records" row-key="id" :scrollbar-tabindex="0" role="region" aria-label="采集告警记录">
       <template #empty>
         <CollectionEmptyState

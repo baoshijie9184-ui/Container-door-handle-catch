@@ -100,7 +100,6 @@
           <div class="panel-header">
             <div>
               <h3 ref="trendHeading" tabindex="-1" class="app-panel-title">检测量统计</h3>
-              <p class="app-panel-subtitle">{{ volumeDimension === 'time' ? `企业汇总 · ${trendScopeLabel} · 按任务创建日期` : '企业累计 · 按检测模型分布' }}</p>
             </div>
             <div class="volume-header-controls">
               <div class="volume-dim-switch" role="tablist" aria-label="检测量统计维度">
@@ -121,7 +120,6 @@
             <el-radio-button value="targets">目标分布</el-radio-button>
           </el-radio-group>
           <div ref="detectionTrendChartRef" class="chart" role="img" :aria-label="`${trendScopeLabel}检测趋势：${trendMetric === 'targets' ? '各类已记录目标数' : '任务图片数'}`" :aria-busy="trendLoading"></div>
-          <p class="dashboard-data-note">{{ trendMetric === 'targets' ? '仅含分类记录完整的任务。' : '无完成记录的时段显示为“—”。' }}</p>
           <ChartDataDetails title="查看趋势数据" :columns="trendColumns" :rows="chartReadouts.trend.rows" :scope="chartReadouts.trend.scope || trendScopeLabel" :loaded="chartReadouts.trend.loaded" :loading="trendLoading" :read-error="failedSections.includes('检测趋势')?'趋势统计暂不可读取。':''" />
         </div>
         <div v-show="volumeDimension === 'model'" class="volume-panel-pane">
@@ -137,7 +135,6 @@
           <div class="panel-header">
             <div>
               <h3 class="app-panel-title">复检修正统计</h3>
-              <p class="app-panel-subtitle">企业累计 · 模型识别 → 人工修正</p>
             </div>
             <router-link class="correction-panel-link" :to="{ path: '/inspection/history', query: { reviewStage: 'DONE' } }">
               已复检记录<AppIcon name="ArrowRight" :size="14" />
@@ -185,7 +182,6 @@
               </li>
             </ul>
           </div>
-          <p v-else class="dashboard-data-note">当前人工修正以框位微调或增删为主，尚未产生改类记录。</p>
 
           <div v-if="dashboardExtraCorrections.length || (reviewCorrectionStats.boxAdjustedCount || 0) > 0" class="dashboard-extra-corrections">
             <span
@@ -209,7 +205,7 @@
           <div class="panel-header">
             <div>
               <h3 class="app-panel-title">城市图片采集量</h3>
-              <p class="app-panel-subtitle">批量采集 · 按登记城市<span v-if="chartReadouts.region.unassignedTasks"> · 城市待确认 {{ chartReadouts.region.unassignedImages.toLocaleString('zh-CN') }} 张（{{ chartReadouts.region.unassignedTasks }} 个任务）</span></p>
+              <p v-if="chartReadouts.region.unassignedTasks" class="app-panel-subtitle">城市待确认 {{ chartReadouts.region.unassignedImages.toLocaleString('zh-CN') }} 张（{{ chartReadouts.region.unassignedTasks }} 个任务）</p>
             </div>
           </div>
         </template>
@@ -223,11 +219,10 @@
           <div class="panel-header">
             <div>
               <h3 class="app-panel-title">检测结果分布</h3>
-              <p class="app-panel-subtitle">企业汇总 · 六类检测目标与三类维修类别</p>
             </div>
           </div>
         </template>
-        <div ref="detectionDistributionChartRef" class="chart" role="img" aria-label="六类检测目标与对应三类维修类别累计分布，不代表复检结果"></div>
+        <div ref="detectionDistributionChartRef" class="chart" role="img" aria-label="六类检测目标与对应三类维修类别累计分布"></div>
         <div v-if="chartReadouts.distribution.maintenance.length" class="distribution-maintenance-strip" aria-label="对应三类维修类别汇总">
           <div v-for="group in chartReadouts.distribution.maintenance" :key="group.code" class="dist-maint-item" :data-action="group.code">
             <div class="dist-maint-head">

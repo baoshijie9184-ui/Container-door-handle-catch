@@ -58,7 +58,6 @@
         <div class="panel-header">
           <div>
             <h3 class="app-panel-title">基本信息</h3>
-            <p class="app-panel-subtitle">设备登记状态</p>
           </div>
         </div>
       </template>
@@ -117,7 +116,6 @@
         <div class="panel-header">
           <div>
             <h3 class="app-panel-title">采集记录</h3>
-            <p class="app-panel-subtitle">最近 50 条</p>
           </div>
           <el-button size="small" @click="fetchCollectionRecords" :loading="collectionLoading"><AppIcon name="Refresh" :size="14" />刷新</el-button>
         </div>

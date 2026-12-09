@@ -27,7 +27,6 @@
           <strong>历史提问</strong>
           <span>当前会话 · {{ questions.length }} 条</span>
         </header>
-        <p class="question-nav-help">方向键选择 · Enter 定位 · Escape 关闭</p>
         <div class="question-nav-list">
           <button
             v-for="(question, index) in questions"

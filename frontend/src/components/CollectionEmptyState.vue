@@ -25,7 +25,7 @@ const props = defineProps({
   emptyTitle: { type: String, default: '暂无记录' },
   emptyDescription: { type: String, default: '' }
 })
-const description = computed(() => props.error || (props.filtered ? props.filteredDescription : props.emptyDescription))
+const description = computed(() => props.error)
 defineEmits(['retry', 'reset'])
 </script>
 

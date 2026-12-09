@@ -10,8 +10,7 @@
    <p class="file-preview-meta"><AppIcon :name="composerAttachment(previewFile).icon" :size="18" /><span>{{ composerAttachment(previewFile).type }}</span><span>{{ composerAttachment(previewFile).size }}</span></p>
    <p v-if="error" class="chat-reference-preview-error" role="alert">{{ error }}</p>
    <p v-if="busy" role="status">正在读取文件，请稍候</p>
-   <nav v-if="previewKind==='pdf'" ref="pdfNavigation" tabindex="-1" class="chat-file-pages" aria-label="PDF 页码"><button type="button" :disabled="busy||previewPage===1" @click="open(previewFile,previewPage-1)">上一页</button><span role="status">第 {{ previewPage }} / {{ previewPages }} 页</span><button type="button" :disabled="busy||previewPage===previewPages" @click="open(previewFile,previewPage+1)">下一页</button><small>页面预览 · Agent 仅可读取文字层</small></nav>
-   <p class="chat-reference-preview-note">预览不执行文件内容；HTML/SVG 仅展示源码，PDF 显示页面图片。</p>
+   <nav v-if="previewKind==='pdf'" ref="pdfNavigation" tabindex="-1" class="chat-file-pages" aria-label="PDF 页码"><button type="button" :disabled="busy||previewPage===1" @click="open(previewFile,previewPage-1)">上一页</button><span role="status">第 {{ previewPage }} / {{ previewPages }} 页</span><button type="button" :disabled="busy||previewPage===previewPages" @click="open(previewFile,previewPage+1)">下一页</button></nav>
    <AgentFileImage v-if="previewOpen&&['image','pdf'].includes(previewKind)" :src="previewUrl" :name="previewFile?.name" :kind="previewKind" :busy="busy" downloadable /><pre v-else-if="previewOpen" class="chat-file-preview-text" tabindex="0" aria-label="附件文本或源码预览">{{ previewText }}</pre>
    <template #footer><div class="file-preview-actions"><el-button @click="previewOpen=false">关闭预览</el-button><el-button type="primary" :disabled="busy || !previewFile" @click="download(previewFile)"><AppIcon name="Download" :size="15" />下载原文件</el-button></div></template>
   </el-dialog>

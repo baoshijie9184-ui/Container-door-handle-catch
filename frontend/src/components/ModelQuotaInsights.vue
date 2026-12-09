@@ -41,12 +41,7 @@
             :aria-selected="chartMetric === 'cost'"
             @click="selectMetric('cost')"
           >
-            <span class="cc-metric-label">
-              总成本
-              <el-tooltip content="按内置参考单价估算（新增输入 + 缓存命中折扣 + 输出），未定价模型不计入；实际账单以供应商后台为准" placement="top">
-                <span class="cc-help-dot" aria-label="成本估算说明" @click.stop>?</span>
-              </el-tooltip>
-            </span>
+            <span class="cc-metric-label">总成本</span>
             <strong class="cc-metric-val">{{ formatCost(agg.costUsd, currency) }}</strong>
           </button>
 
@@ -70,12 +65,7 @@
             :aria-selected="chartMetric === 'tokens'"
             @click="selectMetric('tokens')"
           >
-            <span class="cc-metric-label">
-              真实消耗 Tokens
-              <el-tooltip content="周期内已结算的总 Token 消耗（输入 + 输出，含缓存命中部分）" placement="top">
-                <span class="cc-help-dot" aria-label="Tokens 统计说明" @click.stop>?</span>
-              </el-tooltip>
-            </span>
+            <span class="cc-metric-label">真实消耗 Tokens</span>
             <strong class="cc-metric-val" data-stat="tokens">{{ formatCompactTokens(agg.tokens) }}</strong>
           </button>
 
@@ -87,12 +77,7 @@
             :aria-selected="chartMetric === 'cacheRate'"
             @click="selectMetric('cacheRate')"
           >
-            <span class="cc-metric-label">
-              缓存命中率
-              <el-tooltip content="缓存命中 Token ÷ 总输入 Token（越高表示多轮上下文复用越充分，响应越快且成本更低）" placement="top">
-                <span class="cc-help-dot" aria-label="缓存命中率说明" @click.stop>?</span>
-              </el-tooltip>
-            </span>
+            <span class="cc-metric-label">缓存命中率</span>
             <strong class="cc-metric-val">{{ agg.inputTokens ? agg.cacheHitRate + '%' : '—' }}</strong>
           </button>
         </div>
@@ -249,22 +234,8 @@
               <th v-if="visibleCols.freshInput" class="num">新增输入</th>
               <th v-if="visibleCols.output" class="num">输出</th>
               <th v-if="visibleCols.cached" class="num">缓存命中</th>
-              <th v-if="visibleCols.speed" class="num">
-                <span class="th-help">
-                  速度
-                  <el-tooltip content="生成阶段输出速率 ≈ 输出 Tokens ÷ (总耗时 - 首字耗时)；极短单包响应显示 —" placement="top">
-                    <span class="cc-help-dot sm">?</span>
-                  </el-tooltip>
-                </span>
-              </th>
-              <th v-if="visibleCols.ttft" class="num">
-                <span class="th-help">
-                  首字
-                  <el-tooltip content="TTFT（Time To First Token）：从发起请求到收到首段响应内容的耗时" placement="top">
-                    <span class="cc-help-dot sm">?</span>
-                  </el-tooltip>
-                </span>
-              </th>
+              <th v-if="visibleCols.speed" class="num">速度</th>
+              <th v-if="visibleCols.ttft" class="num">首字</th>
             </tr>
           </thead>
           <tbody>

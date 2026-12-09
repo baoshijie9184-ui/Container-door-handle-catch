@@ -51,7 +51,7 @@
 
     <p v-if="!canUpload && userStore.identity" role="status">图片上传由主管或检测人员办理。</p>
     <el-card v-if="canUpload" class="upload-card" shadow="never">
-      <template #header><h2 class="upload-card-title">新建图片上传</h2><p v-if="userStore.role !== 'SUPERVISOR'" class="upload-next-step">上传后到「我的上传记录」提交使用申请，主管批准后可检测。</p></template>
+      <template #header><h2 class="upload-card-title">新建图片上传</h2></template>
       <el-form label-position="top" @submit.prevent>
         <section aria-label="本次上传图片">
           <input

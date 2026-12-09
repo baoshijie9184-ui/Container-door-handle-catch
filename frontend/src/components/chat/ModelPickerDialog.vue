@@ -11,8 +11,6 @@
     @update:model-value="emit('update:modelValue', $event)"
   >
     <div class="dsh-picker-body">
-      <p class="dsh-picker-desc">以下是模型提供商的可用模型，勾选的模型即为模型列表。</p>
-
       <div class="dsh-picker-toolbar">
         <el-input
           v-model="search"

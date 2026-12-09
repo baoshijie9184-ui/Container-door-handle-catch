@@ -102,7 +102,6 @@
             </div>
           </dl>
           <div v-if="cached" class="task-trace-cache-row">
-            <span>这里只清除本机任务缓存，后端记录继续保留。</span>
             <el-button type="danger" plain size="small" :disabled="cacheBusy" @click="$emit('remove-cache', detail.taskId)"><AppIcon name="Delete" :size="14" />清除本机任务缓存</el-button>
           </div>
         </details>
@@ -114,7 +113,6 @@
             <span class="disclosure-count">{{ fileRows.length.toLocaleString('zh-CN') }} 条</span>
             <AppIcon name="ArrowDown" :size="14" class="task-trace-chevron" />
           </summary>
-          <p class="task-trace-files-note">原图与标注图的逐张对照请直接查看上方「图片对照」。</p>
           <div class="task-trace-files">
             <el-table :scrollbar-tabindex="0" role="region" aria-label="本次返回的原图与标注文件记录" :data="pagedFileRows" size="small" empty-text="本次没有返回可展示文件记录">
               <el-table-column prop="type" label="类型" width="90" />

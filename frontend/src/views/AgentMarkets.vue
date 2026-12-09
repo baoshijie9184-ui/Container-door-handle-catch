@@ -5,7 +5,6 @@
         <span class="cc-page-icon" aria-hidden="true"><AppIcon name="Compass" :size="18" /></span>
         <div>
           <h2 id="market-title">资源市场</h2>
-          <p>浏览收录的 Agent（智能体）、MCP（工具协议）与 Skill（技能）外部生态平台，查看核对来源与接入条件</p>
         </div>
       </div>
       <div class="cc-page-actions">
@@ -16,14 +15,12 @@
       </div>
     </header>
 
-    <section class="market-intro" aria-label="资源目录与本系统的关系">
+    <section class="market-intro" aria-label="资源目录">
       <div class="market-catalog-summary"><AppIcon name="Compass" :size="22" /><div><strong>{{ catalog ? `${markets.length} 个收录平台` : loading ? '正在读取资源目录' : '平台数量尚未读取' }}</strong><p>{{ catalog?.verifiedOn ? `目录核对日期 ${catalog.verifiedOn}` : '核对日期尚未读取' }}<span v-if="catalog?.version"> · 目录版本 {{ catalog.version }}</span></p></div></div>
-      <p class="integration-note">外部平台 · 许可与收费见来源详情</p>
       <div class="market-management-links">
         <router-link to="/agent/skills"><AppIcon name="Collection" :size="18" /><span><strong>Skill 安装与审核</strong></span><AppIcon name="ArrowRight" :size="15" /></router-link>
         <router-link to="/agent/mcp"><AppIcon name="Connection" :size="18" /><span><strong>固定 Fetch MCP</strong></span><AppIcon name="ArrowRight" :size="15" /></router-link>
       </div>
-      <details class="market-integration-help"><summary>如何将资源用于当前系统</summary><ul><li>Skill：当前支持公开 GitHub 目录、skills.sh 技能详情和魔搭 Skill 链接。下载后仍需评测、独立审核及发布，不执行包内脚本。</li><li>MCP：当前管理入口仅支持已登记的固定 Fetch，不支持从市场任意注册 MCP 服务。</li><li>Agent：产品、模板与托管应用需分别核对部署及兼容方式，目录不提供一键导入。</li></ul></details>
     </section>
 
     <section class="market-filters" aria-label="市场筛选">
@@ -68,10 +65,9 @@
           <p>{{ cap.note || '接入条件尚未记录，请核对来源。' }}</p>
           <div class="capability-links"><template v-for="link in cap.links" :key="link.url"><a v-if="safeUrl(link.url)" :href="safeUrl(link.url)" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer" :aria-label="`${selected.name} ${link.label}（${linkHost(link.url)}），新窗口打开`"><span class="market-external-label">{{ link.label }}<small>{{ linkHost(link.url) }}</small></span><AppIcon name="TopRight" :size="14" /></a><span v-else class="market-link-unavailable">{{ link.label }}（入口不可用）</span></template></div>
         </section>
-        <p class="detail-note"><AppIcon name="Lock" :size="16" />链接技能需在「技能管理」安装。</p>
         <a v-if="safeUrl(selected.sourceUrl)" class="market-source-link" :href="safeUrl(selected.sourceUrl)" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer" :aria-label="`${selected.name}的目录核对来源（${linkHost(selected.sourceUrl)}），新窗口打开`"><span class="market-external-label">查看目录核对来源<small>{{ linkHost(selected.sourceUrl) }}</small></span><AppIcon name="TopRight" :size="15" /></a><p v-else class="market-link-unavailable">核对来源入口未记录</p>
       </template>
-      <template #footer><el-button @click="selected = null">关闭说明</el-button></template>
+      <template #footer><el-button @click="selected = null">关闭</el-button></template>
     </el-dialog>
   </section>
 </template>

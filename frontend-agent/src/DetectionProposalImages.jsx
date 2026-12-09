@@ -33,6 +33,6 @@ export function DetectionProposalImages({ taskId, count, proposalVersion, base =
     {loading && <p className="proposal-originals-note" role="status">{images.length ? '正在读取，当前保留上次读取的原图资料。' : '正在读取原图资料…'}</p>}
     {error && <p className="proposal-originals-error" role="alert">{error}</p>}
     <ProposalImageGallery images={images} scopeKey={scope} base={base} label="任务原图"/>
-    {images.length > 0 ? <p className="proposal-originals-note">本次返回 {images.length.toLocaleString('zh-CN')} 张预览，{Number.isSafeInteger(count) && count >= 0 ? `提议共 ${count.toLocaleString('zh-CN')} 张` : '提议图片总数未记录'}。检测范围仍以原卡片及其版本为准。</p> : snapshot?.scope === scope && !loading && !error && <p className="proposal-originals-note">本次没有返回可预览原图。请到检测记录核对，不能据此认为原任务没有图片。</p>}
+    {images.length > 0 ? <p className="proposal-originals-note">已加载 {images.length.toLocaleString('zh-CN')} 张预览{Number.isSafeInteger(count) && count >= 0 ? ` / 提议共 ${count.toLocaleString('zh-CN')} 张` : ''}</p> : snapshot?.scope === scope && !loading && !error && <p className="proposal-originals-note">暂无可预览原图</p>}
   </section>;
 }

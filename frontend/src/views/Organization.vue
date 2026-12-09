@@ -15,22 +15,21 @@
         <div><span>员工状态</span><strong><StatusBadge v-if="mine.employeeStatus" domain="employee" :code="mine.employeeStatus" :label="statusLabel(mine.employeeStatus)" /><span v-else>{{ mine.employeeId==null?'尚未关联':'状态未记录' }}</span></strong></div>
         <div><span>业务数据范围</span><strong>{{ scopeLabel(mine.dataScope) }}</strong></div>
       </div>
-      <p v-if="mine" class="organization-scope-note"><AppIcon name="Lock" :size="15" />私人会话、记忆和操作确认按账号隔离。</p>
-      <el-alert v-if="error&&mine" :title="error+'；保留先前读取的身份，请刷新核对。'" type="error" :closable="false" show-icon />
-      <CollectionEmptyState v-if="!mine" :loading="loading" :error="error" empty-title="身份尚未读取" empty-description="读取成功后显示员工关联及业务范围，不根据空资料推断账号权限。" @retry="retryLoad" />
+      <el-alert v-if="error&&mine" :title="error" type="error" :closable="false" show-icon />
+      <CollectionEmptyState v-if="!mine" :loading="loading" :error="error" empty-title="身份尚未读取" @retry="retryLoad" />
     </section>
 
     <template v-if="isSupervisor">
       <section class="toolbar-panel" aria-labelledby="organization-department-heading">
         <div class="section-heading"><h2 id="organization-department-heading" ref="departmentHeadingRef" tabindex="-1"><AppIcon name="Collection" :size="19" />部门 / 班组 <small>{{ departmentsLoaded?'已读取 '+departments.length+' 个':'数量待核对' }}</small></h2><el-button type="primary" :disabled="loading||saving||!!error||!!departmentReadError" @click="openDepartment"><AppIcon name="Plus" :size="16" />新增部门</el-button></div>
-        <el-alert v-if="departmentReadError&&departments.length" :title="departmentReadError+'；保留先前读取的部门。'" type="error" :closable="false" />
+        <el-alert v-if="departmentReadError&&departments.length" :title="departmentReadError" type="error" :closable="false" />
         <template v-if="departments.length">
-          <label v-if="departments.length>6 || departmentQuery" class="department-local-query"><span><AppIcon name="Search" :size="14" />查找已读取部门</span><el-input ref="departmentSearchRef" v-model="departmentQuery" maxlength="200" clearable aria-label="按名称或编号查找本次已读取的部门" aria-describedby="organization-department-scope" placeholder="部门名称或 ID" /></label>
-          <p id="organization-department-scope" class="department-query-scope" :role="departmentQuery.trim() ? 'status' : undefined">{{ departmentQuery.trim() ? '匹配 '+departmentMatches.length+' / 已读取 '+departments.length+' 个部门。' : '这里只显示当前已读取的部门登记。' }}查找不重新读取或修改部门，也不改变人员关联。</p>
-          <div v-if="departmentMatches.length" class="department-read-region" :class="{'is-scrollable':departmentMatches.length>8}" :tabindex="departmentMatches.length>8 ? 0 : undefined" :role="departmentMatches.length>8 ? 'region' : undefined" :aria-label="departmentMatches.length>8 ? '本次已读取部门清单，可使用方向键滚动' : undefined"><ul class="department-tags" role="list"><li v-for="d in departmentMatches" :key="d.id" class="organization-department"><AppIcon name="Collection" :size="16" /><span>{{ d.name||'部门名称未记录' }}</span><small>部门 ID {{ d.id }}</small><ResourceMutationSummary v-if="userStore.capabilities?.changeHistory" :latest="departmentChanges[String(d.id)]" :revision="d.version" resource-type="DEPARTMENT" :resource-id="d.id" domain="ORGANIZATION" /></li></ul></div>
-          <CollectionEmptyState v-else filtered filtered-title="本次已读部门中没有匹配项" filtered-description="可按完整名称、部分名称或部门编号查找；不会自动新增部门。" @reset="clearDepartmentQuery" />
+          <label v-if="departments.length>6 || departmentQuery" class="department-local-query"><span><AppIcon name="Search" :size="14" />查找已读取部门</span><el-input ref="departmentSearchRef" v-model="departmentQuery" maxlength="200" clearable aria-label="按名称或编号查找本次已读取的部门" placeholder="部门名称或 ID" /></label>
+          <p v-if="departmentQuery.trim()" id="organization-department-scope" class="department-query-scope" role="status">匹配 {{ departmentMatches.length }} / {{ departments.length }} 个部门</p>
+          <div v-if="departmentMatches.length" class="department-read-region" :class="{'is-scrollable':departmentMatches.length>8}" :tabindex="departmentMatches.length>8 ? 0 : undefined" :role="departmentMatches.length>8 ? 'region' : undefined"><ul class="department-tags" role="list"><li v-for="d in departmentMatches" :key="d.id" class="organization-department"><AppIcon name="Collection" :size="16" /><span>{{ d.name||'部门名称未记录' }}</span><small>部门 ID {{ d.id }}</small><ResourceMutationSummary v-if="userStore.capabilities?.changeHistory" :latest="departmentChanges[String(d.id)]" :revision="d.version" resource-type="DEPARTMENT" :resource-id="d.id" domain="ORGANIZATION" /></li></ul></div>
+          <CollectionEmptyState v-else filtered filtered-title="本次已读部门中没有匹配项" @reset="clearDepartmentQuery" />
         </template>
-        <CollectionEmptyState v-else :loading="loading" :error="departmentReadError||error" empty-title="尚未登记部门" empty-description="新增部门后，可在员工资料中选择关联；创建部门不会自动分配人员。" @retry="retryLoad" />
+        <CollectionEmptyState v-else :loading="loading" :error="departmentReadError||error" empty-title="尚未登记部门" @retry="retryLoad" />
       </section>
       <section class="table-panel">
         <form class="account-toolbar" @submit.prevent="search">
@@ -40,10 +39,8 @@
           <el-button v-if="keyword.trim()" @click="resetSearch">清空筛选</el-button>
         </form>
         <div class="collection-heading"><span>{{ total==null?'匹配总数尚未核对':'匹配 '+total+' 个账号' }} · 当前已加载 {{ accountsLoaded?accounts.length:'—' }} 个</span><span>当前查询 {{ accountsLoaded ? appliedKeyword||'全部账号' : '尚未完成读取' }}</span></div>
-        <p v-if="!canEditLoginAccess" class="organization-query-note" role="status">当前运行配置暂不支持调整账号登录权限。</p>
-        <p v-if="accountsLoaded&&keyword.trim()!==appliedKeyword" class="organization-query-note" role="status">账号条件已修改，列表仍为上次查询结果，点击查询后更新。</p>
-        <el-alert v-if="accountError&&accounts.length" :title="accountError+'；下方保留先前读取的账号，请重新核对。'" type="error" :closable="false" />
-        <TableReadHint v-if="accounts.length" />
+        <p v-if="accountsLoaded&&keyword.trim()!==appliedKeyword" class="organization-query-note" role="status">账号条件已修改，点击查询后更新。</p>
+        <el-alert v-if="accountError&&accounts.length" :title="accountError" type="error" :closable="false" />
         <el-table :scrollbar-tabindex="0" role="region" aria-label="账号与人员关联" :data="accounts" v-loading="loading" row-key="userId">
           <template #empty><CollectionEmptyState :loading="loading" :error="accountError||error" :filtered="!!appliedKeyword" empty-title="暂无可查看账号" empty-description="这里只显示当前账号有权限查看的关联记录。" @retry="retryLoad" @reset="resetSearch" /></template>
           <el-table-column label="登录账号" min-width="175"><template #default="{row}"><div class="organization-account-cell"><strong>{{ row.username||'账号名称未记录' }}</strong><small>{{ roleLabel(row.role) }}</small></div></template></el-table-column>
@@ -71,8 +68,6 @@
             <el-option v-for="e in employeeOptions" :key="e.id" :value="e.id" :label="`${e.name||'姓名未记录'} / ${e.employeeNumber||'编号未记录'} / ${e.department||'部门未记录'}`" />
           </el-select>
         </el-form-item>
-        <p class="muted">清空员工后保存可解除关联。一个员工只能关联一个账号，账号角色和任务归属按原规则生效。</p>
-        <p v-if="bindingChanged" class="organization-binding-change"><AppIcon :name="selectedEmployee==null?'Warning':'Connection'" :size="16" />{{ selectedEmployee==null?'将解除此账号的员工关联，不删除员工资料或历史记录。':'将更新此账号的员工关联，请核对上方所选姓名与工号。' }}</p>
         <p v-if="!bindingRevisionKnown" class="organization-binding-change">关联版本尚未核对，请关闭并刷新账号列表后再操作。</p>
         <p v-if="bindingUncertain" class="organization-binding-change">保存结果尚未确认，请先关闭并核对账号列表，不直接重复提交。</p>
         <el-alert v-if="employeeError" :title="employeeError" type="error" :closable="false" /><el-button v-if="employeeError" :disabled="saving||bindingUncertain" :loading="employeeLoading" @click="findEmployees(lastEmployeeQuery)">重新读取员工</el-button>
@@ -82,7 +77,6 @@
     </el-dialog>
     <el-dialog class="organization-dialog" append-to-body v-model="departmentDialog" title="新增部门 / 班组" width="min(480px, 94vw)" :close-on-click-modal="!saving" :close-on-press-escape="!saving" :show-close="!saving">
       <el-form label-position="top" @submit.prevent="createDepartment"><el-form-item label="部门 / 班组名称"><el-input v-model="departmentName" placeholder="填写部门或班组名称" maxlength="100" show-word-limit :disabled="saving||departmentUncertain" /></el-form-item></el-form>
-      <p class="muted">创建后可在人员资料中选择该部门。</p>
       <el-alert v-if="departmentError" :title="departmentError" :type="departmentUncertain ? 'warning' : 'error'" :closable="false" /><p v-if="departmentUncertain" class="organization-binding-change">创建结果尚未核对，请先读取部门列表，避免重复创建。</p>
       <template #footer><el-button :disabled="saving" @click="departmentDialog = false"><AppIcon name="Close" :size="16" />关闭</el-button><el-button v-if="departmentUncertain" @click="departmentDialog=false;refresh()">关闭并核对部门</el-button><el-button v-else type="primary" :disabled="loading||!!error||!!departmentReadError||!departmentName.trim()" :loading="saving" @click="createDepartment">创建部门</el-button></template>
     </el-dialog>

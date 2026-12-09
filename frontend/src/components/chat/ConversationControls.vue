@@ -7,7 +7,6 @@
    <el-button v-if="state.run?.local&&state.run.runId" size="small" type="danger" plain :disabled="busy" @click="command('cancel')">取消任务</el-button>
    <el-button size="small" :icon="Refresh" :disabled="busy" @click="client.poll()">刷新</el-button>
   </div></div>
-  <details class="control-help"><summary>执行说明</summary><p class="control-note">暂停在安全切点生效，当前调用可能继续完成；仅在服务进程存活期间继续。排队输入 15 分钟有效，失败不自动重试。</p></details>
   <details v-if="receipts.length" class="control-help"><summary>最近交付记录</summary><p v-for="item in receipts" :key="item.id" class="control-receipt"><span>{{ item.mode==='NEXT_STEP'?'补充要求':'消息' }}</span><StatusBadge domain="queuedInput" :code="item.status" :label="inputStatusLabels[item.status]" /><small>{{ item.id.slice(0,8) }}</small></p></details>
   <p v-if="error||state.error" class="control-error" role="alert">{{ error||state.error }}</p>
   <p v-if="state.queueEnabled===false" class="queue-preference">消息排队已关闭，已有消息继续处理<button type="button" @click="client.setQueueEnabled(true)">开启排队</button></p>
@@ -39,7 +38,6 @@
   </section>
 
   <el-dialog v-model="editing" class="queue-edit-dialog" title="编辑待处理消息" width="min(520px,calc(100vw - 32px))" append-to-body :close-on-click-modal="false" :close-on-press-escape="!busy" :show-close="!busy">
-   <p class="control-edit-note">{{ editItem?.mode==='NEXT_STEP'?'此消息将在当前任务的安全切点交付':'此消息排到后续轮次处理' }}。保存失败时保留草稿，不会自动重试。</p>
    <el-input v-model="editText" type="textarea" :rows="4" :disabled="busy" show-word-limit :maxlength="editItem?.mode==='NEXT_STEP'?4000:8000" aria-label="待处理消息内容"/>
    <p v-if="editStale&&!busy" role="status" class="control-error">原消息已变化、交付或尚未读取，请先复制编辑内容，再关闭并核对当前队列。</p>
    <p v-if="error||state.error" class="control-error" role="alert">{{ error||state.error }}</p>

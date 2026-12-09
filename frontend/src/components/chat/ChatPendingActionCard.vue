@@ -7,7 +7,6 @@
       <span class="pending-label">历史待确认操作</span>
     </div>
     <div class="pending-content">{{ message.content }}</div>
-    <p class="pending-note">此处保留旧版操作记录，不在聊天中执行。请到对应业务页面重新核对。</p>
     <div class="pending-actions">
       <button type="button" class="pending-btn confirm" disabled title="旧版操作不可在聊天中执行">
         <AppIcon name="Document" :size="14" />

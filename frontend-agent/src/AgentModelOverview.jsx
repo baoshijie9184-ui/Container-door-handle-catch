@@ -396,12 +396,6 @@ export default function AgentModelOverview({
                   </li>
                 ))}
               </ul>
-              {catalog.reportsEnabled === true && reportsHref && (
-                <p className="agent-service-note">
-                  可查询授权报告{catalog.reportDraftsEnabled === true ? '并保存本人草稿' : ''}，提交与审批在
-                  <a href={reportsHref}>报告与审批</a>进行。
-                </p>
-              )}
             </>
           ) : (
             !catalogLoading && !catalogError && <p className="agent-service-note">能力目录尚未读取</p>

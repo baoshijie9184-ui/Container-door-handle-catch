@@ -4,8 +4,8 @@
     <p v-if="loading" class="proposal-originals-note" role="status">{{ images.length ? '正在读取，当前保留上次读取的原图资料。' : '正在读取原图资料…' }}</p>
     <p v-if="error" class="proposal-originals-error" role="alert">{{ error }}</p>
     <ProposalImageGallery :images="images" :scope-key="JSON.stringify([taskId, proposalVersion])" label="任务原图" />
-    <p v-if="images.length" class="proposal-originals-note">本次返回 {{ images.length.toLocaleString('zh-CN') }} 张预览，{{ Number.isSafeInteger(count) && count >= 0 ? `提议共 ${count.toLocaleString('zh-CN')} 张` : '提议图片总数未记录' }}。检测范围仍以原卡片及其版本为准。</p>
-    <p v-else-if="hasLoaded && !loading && !error" class="proposal-originals-note">本次没有返回可预览原图。请到检测记录核对，不能据此认为原任务没有图片。</p>
+    <p v-if="images.length" class="proposal-originals-note">已返回 {{ images.length.toLocaleString('zh-CN') }} 张预览<template v-if="Number.isSafeInteger(count) && count >= 0">（共 {{ count.toLocaleString('zh-CN') }} 张）</template></p>
+    <p v-else-if="hasLoaded && !loading && !error" class="proposal-originals-note">暂无可预览原图</p>
   </section>
 </template>
 <script setup>

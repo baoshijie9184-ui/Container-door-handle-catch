@@ -5,7 +5,6 @@
         <span class="cc-page-icon" aria-hidden="true"><AppIcon name="Document" :size="18" /></span>
         <div>
           <h2>提示词与个人记忆</h2>
-          <p>管理跨会话自动注入的长期记忆偏好、检索开关与生命周期清理记录</p>
         </div>
       </div>
       <div class="cc-page-actions">
@@ -27,7 +26,6 @@
           <div class="cc-settings-row">
             <div class="cc-settings-row-copy">
               <strong>允许助手读取长期记忆</strong>
-              <small>开启后，对话会自动检索本人有效记忆作为个性化上下文提示</small>
             </div>
             <div class="cc-settings-row-control">
               <el-switch v-model="form.readEnabled" aria-label="允许读取长期记忆" :disabled="busy" />
@@ -36,7 +34,6 @@
           <div class="cc-settings-row">
             <div class="cc-settings-row-copy">
               <strong>自动保存新的长期记忆</strong>
-              <small>对话结束后由记忆提炼模型自动归纳稳定偏好；关闭后保留已有记忆</small>
             </div>
             <div class="cc-settings-row-control">
               <el-switch v-model="form.saveEnabled" aria-label="自动保存长期记忆" :disabled="busy" />
@@ -44,10 +41,8 @@
           </div>
           <div class="cc-settings-row">
             <div class="cc-settings-row-copy">
-              <small v-if="changed" role="status">设置尚未保存，保存后同时适用于主站与独立工作台。</small>
-              <small v-else-if="settings.saveEnabled && !form.saveEnabled" role="status">关闭后保留已有记忆，已开始的保存会继续。</small>
-              <small v-else-if="settings.clockStatus==='UNRESOLVED'">历史时区未确认，仍可保存当前设置。</small>
-              <small v-else>当前策略已同步生效。</small>
+              <small v-if="changed" role="status">设置尚未保存</small>
+              <small v-else>已同步生效</small>
             </div>
             <div class="cc-settings-row-control">
               <button type="button" class="cc-btn cc-btn-primary" :disabled="loading || busy || !changed" @click="saveSettings">
@@ -61,17 +56,16 @@
       </div>
     </section>
     <section class="memory-list" aria-label="本人已保存记忆" v-loading="loading">
-      <div class="memory-list-heading"><h3><AgentSectionIcon kind="memory" small />已保存记忆</h3><span>{{ loading && !items.length ? '正在读取' : listError && !items.length ? '读取未完成' : `已读取 ${items.length} 条` }}{{ items.length && hasMore ? '，还有更多' : '' }}</span></div><p>编辑或删除前请核对正文 原聊天记录继续保留 如需停止后续提取 请关闭自动保存</p>
+      <div class="memory-list-heading"><h3><AgentSectionIcon kind="memory" small />已保存记忆</h3><span>{{ loading && !items.length ? '正在读取' : listError && !items.length ? '读取未完成' : `已读取 ${items.length} 条` }}{{ items.length && hasMore ? '，还有更多' : '' }}</span></div>
       <CollectionEmptyState v-if="!items.length" :loading="loading" :error="listError" empty-title="暂无已保存记忆" @retry="refresh" />
-      <p v-if="listError&&items.length" class="memory-error" role="alert">{{ listError }} · 已显示记录不代表全部记忆，请稍后重新读取。</p>
-      <div v-if="items.length||memoryQuery" class="memory-local-search"><label for="memory-local-query">查找已读取记忆<el-input id="memory-local-query" v-model="memoryQuery" clearable maxlength="200" placeholder="正文、记忆编号或来源会话" aria-label="仅查找本页已读取记忆，不调用模型"><template #prefix><AppIcon name="Search" :size="16" /></template></el-input></label><p role="status">{{ memoryQuery.trim() ? '匹配 '+visibleItems.length+' / 已读取 '+items.length+' 条' : '当前查找范围为本页已读取的 '+items.length+' 条' }}<span>查找不会读取更多记忆或运行相似分析。</span></p></div>
+      <p v-if="listError&&items.length" class="memory-error" role="alert">{{ listError }}</p>
+      <div v-if="items.length||memoryQuery" class="memory-local-search"><label for="memory-local-query">查找已读取记忆<el-input id="memory-local-query" v-model="memoryQuery" clearable maxlength="200" placeholder="正文、记忆编号或来源会话" aria-label="查找本页已读取记忆"><template #prefix><AppIcon name="Search" :size="16" /></template></el-input></label><p v-if="memoryQuery.trim()" role="status">匹配 {{ visibleItems.length }} / {{ items.length }} 条</p></div>
       <TransitionGroup name="memory" tag="div">
         <MemoryRecord v-for="item in pagedVisibleItems" :key="item.id" :item="item" :clock="clock" :disabled="busy||loading||editor.visible||policy.visible" @similar="duplicatePanel.open($event)" @policy="openPolicy" @edit="edit" @remove="remove" />
       </TransitionGroup>
       <div v-if="items.length&&memoryQuery.trim()&&!visibleItems.length" class="memory-no-match"><AppIcon name="Search" :size="20" /><p>已读取的记忆中没有匹配项</p><el-button text type="primary" @click="memoryQuery=''">清空查找</el-button></div>
       <AppPagination v-if="visibleTotal > 0" :current-page="memoryPage" :page-size="memoryPageSize" :total="visibleTotal" :loading="loading" :scroll-to-top="false" @current-change="setMemoryPage" @size-change="setMemoryPageSize" />
       <div v-if="hasMore" class="memory-pagination"><span>已读取 {{ items.length }} 条{{ memoryQuery.trim() ? ' · 当前匹配 '+visibleItems.length+' 条' : '' }} · 还有更多记忆</span><el-button :loading="loading" :disabled="loading||busy||editor.visible||policy.visible" @click="loadMore">读取更多</el-button></div>
-      <p v-if="items.length">列表变化后可刷新重新核对 编辑或删除完成后回到首批记录</p>
     </section>
     <MemoryDuplicateReview ref="duplicatePanel" :read-enabled="settings?.readEnabled===true" @updated="refresh" />
     <section class="memory-receipt-reviews" aria-label="待核对回执">
@@ -111,7 +105,6 @@
       <p v-else-if="!lifecycleHistory.length">尚无已读取的有效期与清理记录</p>
       <article v-for="entry in pagedLifecycleHistory" :key="entry.memoryId" class="memory-history-entry"><div class="memory-item-status"><StatusBadge domain="memoryLifecycle" :code="memoryLifecycleCode(entry,clock)" /><StatusBadge domain="memoryCleanup" :code="entry.cleanupState" /></div><small class="memory-record-id">记忆 {{ entry.memoryId }}</small><p v-if="entry.expiresAt">{{ memoryTime(entry.expiresAt) }} 到期</p></article>
       <AppPagination v-if="lifecycleTotal > 0" :current-page="lifecyclePage" :page-size="lifecyclePageSize" :total="lifecycleTotal" :loading="loading" :scroll-to-top="false" compact @current-change="setLifecyclePage" @size-change="setLifecyclePageSize" />
-      <p>到期后停止供助手检索 只有勾选自动清理并确认才会删除这条记忆 聊天与历史记录继续保留</p>
     </details>
     <details class="memory-audit">
       <summary><AppIcon name="DocumentChecked" :size="16" />本人最近操作记录</summary>
@@ -119,21 +112,20 @@
       <p v-else-if="loading&&!audit.length">正在读取操作记录…</p><p v-else-if="!audit.length">暂无已读取的操作记录</p>
       <div v-for="record in pagedAudit" :key="record.id" class="memory-audit-entry"><div><strong>{{ action(record.action) }}</strong><small>{{ record.clockStatus==='UNRESOLVED'&&!record.createdAt?'历史时区未确认':memoryTime(record.createdAt) }}</small></div><StatusBadge domain="memoryAudit" :code="record.outcome" /></div>
       <AppPagination v-if="auditTotal > 0" :current-page="auditPage" :page-size="auditPageSize" :total="auditTotal" :loading="loading" :scroll-to-top="false" compact @current-change="setAuditPage" @size-change="setAuditPageSize" />
-      <p>操作记录不保存记忆正文</p>
     </details>
     <el-dialog v-model="policy.visible" title="记忆有效期与停用" class="memory-policy-dialog" width="min(640px, calc(100vw - 32px))" append-to-body :close-on-click-modal="false" :close-on-press-escape="!busy" :show-close="!busy" :before-close="closeEditor">
       <p class="memory-original" tabindex="0" aria-label="设置有效期的记忆完整原文">{{ policy.item?.memory }}</p>
       <template v-if="!policy.preview">
         <label class="memory-policy-field">检索状态<el-select v-model="policy.state" aria-label="记忆检索状态" :disabled="busy"><el-option label="正常使用" value="ACTIVE"/><el-option label="停用错误或重复记忆" value="EXCLUDED"/></el-select></label>
-        <label class="memory-policy-field">有效期<input v-model="policy.expiry" type="datetime-local" aria-label="记忆有效期" :disabled="busy"/></label><p>留空表示长期保留 停用与过期的记忆不会进入后续检索 已进入上下文的内容无法撤回</p>
-        <el-checkbox v-model="policy.autoDelete" :disabled="busy">到期后自动删除这条记忆</el-checkbox><p>需要有效期并再次确认 不选择时仅停止检索 以后仍可延长有效期或手动删除</p>
+        <label class="memory-policy-field">有效期<input v-model="policy.expiry" type="datetime-local" aria-label="记忆有效期" :disabled="busy"/></label>
+        <el-checkbox v-model="policy.autoDelete" :disabled="busy">到期后自动删除这条记忆</el-checkbox>
       </template>
-      <div v-else class="memory-policy-preview"><p>检索状态 {{ policy.state==='ACTIVE'?'正常使用':'停用' }}</p><p>有效期 {{ policy.expiry?policy.expiry.replace('T',' '):'长期保留' }}</p><p>{{ policy.autoDelete?'到期后自动删除这条记忆 删除后无法在此恢复 聊天与历史记录继续保留':'到期不自动删除 仍可在个人记忆页管理' }}</p></div>
+      <div v-else class="memory-policy-preview"><p>检索状态 {{ policy.state==='ACTIVE'?'正常使用':'停用' }}</p><p>有效期 {{ policy.expiry?policy.expiry.replace('T',' '):'长期保留' }}</p><p>{{ policy.autoDelete?'到期后自动删除':'到期不自动删除' }}</p></div>
       <p v-if="policy.error" class="memory-error" role="alert">{{ policy.error }}</p><p v-if="!validPolicy&&!policy.needsReload">有效期须在未来十年内 自动删除需要有效期</p>
       <template #footer><div class="memory-editor-buttons"><el-button :disabled="busy" @click="policy.visible=false"><AppIcon name="Close" :size="16" />取消</el-button><el-button v-if="policy.needsReload" :loading="busy" @click="reloadPolicy">重新读取当前版本</el-button><template v-else><el-button v-if="policy.preview" :disabled="busy" @click="policy.preview=false">返回修改</el-button><el-button v-if="!policy.preview" type="primary" :disabled="busy||!validPolicy" @click="policy.preview=true">预览设置</el-button><el-button v-else type="primary" :loading="busy" :disabled="!validPolicy" @click="savePolicy">确认设置</el-button></template></div></template>
     </el-dialog>
     <el-dialog v-model="editor.visible" title="编辑长期记忆" class="memory-edit-dialog" width="min(640px, calc(100vw - 32px))" append-to-body :close-on-click-modal="false" :close-on-press-escape="!busy" :show-close="!busy" :before-close="closeEditor">
-      <p>修改影响后续长期记忆检索 原聊天记录继续保留</p><p v-if="editor.item?.lifecycle?.state==='EXCLUDED'||editor.item?.lifecycle?.expiresAt&&businessTimestamp(editor.item.lifecycle.expiresAt)<=clock">这条记忆已停用或到期 修改正文不会自动恢复 请通过有效期与停用重新确认</p>
+      <p v-if="editor.item?.lifecycle?.state==='EXCLUDED'||editor.item?.lifecycle?.expiresAt&&businessTimestamp(editor.item.lifecycle.expiresAt)<=clock">这条记忆已停用或到期</p>
       <h4>当前原文</h4><p class="memory-original" tabindex="0" aria-label="修改前的完整记忆正文">{{ editor.item?.memory }}</p>
       <h4>{{ editor.preview?'待保存正文':'修改正文' }}</h4>
       <p v-if="editor.preview" class="memory-preview" tabindex="0" aria-label="待确认保存的完整记忆正文">{{ editor.memory.trim() }}</p>

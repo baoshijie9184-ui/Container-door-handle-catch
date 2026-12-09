@@ -8,7 +8,6 @@
       </summary>
       <div class="review-history-content">
         <header>
-          <p>从记忆卡片选择「查找相似」可开始分析。查看历史不会再次调用模型。</p>
           <el-button size="small" :loading="historyLoading" @click="history"><AppIcon name="Refresh" :size="15" />读取最近分析</el-button>
         </header>
         <p v-if="historyError" role="alert" class="review-error">{{ historyError }}</p>
@@ -19,32 +18,29 @@
     <el-dialog v-model="visible" title="相似记忆审阅" width="min(960px, calc(100vw - 32px))" class="memory-review-dialog" append-to-body :close-on-click-modal="false" :close-on-press-escape="!saving" :show-close="!saving" :before-close="close">
       <p v-if="error" role="alert" class="review-error">{{ error }}</p>
       <template v-if="!review">
-        <p v-if="!readEnabled" role="status">请先在个人记忆中核对并保存「允许读取长期记忆」设置，再开始分析。</p>
-        <p>本次会使用已配置的记忆模型比较最多五组候选 不会自动修改或删除记忆</p>
+        <p v-if="!readEnabled" role="status">请先在个人记忆中开启「允许读取长期记忆」</p>
         <pre v-if="source" class="review-text" tabindex="0" aria-label="准备比较的原记忆全文">{{ source.memory }}</pre>
-        <p>相似并不代表重复 请特别核对批次 时间 数值 否定词和适用范围 已关闭助手读取时不能发起 AI 对比</p>
         <el-button type="primary" :loading="saving" :disabled="!readEnabled||!source||!!startId" @click="begin">开始分析</el-button>
         <el-button v-if="startId" :disabled="saving" @click="load(startId)">读取原分析结果</el-button>
       </template>
       <template v-else>
         <div class="review-toolbar"><StatusBadge domain="memoryReview" :code="review.status" :label="status(review.status)" /><el-button :disabled="saving" @click="load(review.id)"><AppIcon name="Refresh" :size="15" />读取结果核对</el-button></div>
-        <p v-if="review.status==='RUNNING'">正在后台分析 关闭后可从最近分析继续查看 不会重复发起</p>
-        <p v-if="['FAILED','INTERRUPTED'].includes(review.status)">本次未完成 请核对服务后重新发起分析 不会自动重试模型</p>
+        <p v-if="review.status==='RUNNING'">正在后台分析…</p>
+        <p v-if="['FAILED','INTERRUPTED'].includes(review.status)">本次未完成，请重新发起分析</p>
         <p v-if="review.sourceStale" class="review-error">原记忆已变化 停用或到期 本次建议失效 请重新分析</p>
-        <p v-if="review.judgmentStatus==='UNAVAILABLE'" role="alert">模型暂未给出可核对的判断 候选仍保留 请自行对比 不表示没有重复</p>
-        <p v-if="review.status==='READY'&&!review.candidates.length">本次近邻范围内没有可展示候选 不代表全库没有重复</p>
+        <p v-if="review.judgmentStatus==='UNAVAILABLE'" role="alert">模型暂未给出判断，请自行对比候选</p>
+        <p v-if="review.status==='READY'&&!review.candidates.length">暂无候选记录</p>
         <TransitionGroup name="review" tag="div">
           <article v-for="pair in review.candidates" :key="pair.id" class="review-pair">
-            <div class="review-relation-heading"><h4>关系建议</h4><StatusBadge domain="memoryRelation" :code="pair.label" :label="label(pair.label)" /></div><p>建议仅供审阅 停用前请比较两条完整正文</p>
+            <div class="review-relation-heading"><h4>关系建议</h4><StatusBadge domain="memoryRelation" :code="pair.label" :label="label(pair.label)" /></div>
             <p v-if="pair.stale" class="review-error">候选已变化 停用或到期 不能继续使用原建议</p>
             <div class="review-grid"><section><h4>原记忆</h4><pre class="review-text" tabindex="0" aria-label="本次对比的原记忆全文">{{ review.source?.memory||'当前版本不可用于此审阅' }}</pre><small v-if="review.source?.sourceSessionId">来源会话 {{ review.source.sourceSessionId }}</small></section><section><h4>候选记忆</h4><pre class="review-text" tabindex="0" aria-label="本次对比的候选记忆全文">{{ pair.item?.memory||'当前版本不可用于此审阅' }}</pre><small v-if="pair.item?.sourceSessionId">来源会话 {{ pair.item.sourceSessionId }}</small></section></div>
             <p v-if="decision(pair.id)">{{ choiceLabel(decision(pair.id).choice) }} · 已记录</p>
             <div v-else class="review-actions"><el-button :disabled="disabled(pair)" @click="propose(pair,'KEEP_SOURCE')">保留原记忆 停用候选</el-button><el-button :disabled="disabled(pair)" @click="propose(pair,'KEEP_CANDIDATE')">保留候选 停用原记忆</el-button><el-button :disabled="disabled(pair)" @click="propose(pair,'KEEP_BOTH')">保留两条</el-button></div>
           </article>
         </TransitionGroup>
-        <p v-if="review.status==='READY'">候选来自本人账号最多二十条向量近邻 范围有限 不将相似度当作判断准确率</p>
-        <p v-if="review.status==='READY'" class="review-usage"><template v-if="review.modelCalled===false">本次仅做精确文本比对 未调用语义模型</template><template v-else>记忆模型 {{ review.modelName||'未提供' }} · 模型耗时 {{ review.modelMillis==null?'未知':review.modelMillis+' ms' }} · 输入 Token {{ review.inputTokens??'未知' }} · 输出 Token {{ review.outputTokens??'未知' }} · 总 Token {{ review.totalTokens??'未知' }} · {{ review.usageSource==='PROVIDER'?'供应商报告值 不等同费用账单':'供应商未提供用量 不按零计算' }}</template></p>
-        <section v-if="pending" class="review-confirm" aria-label="审阅处理预览"><h4>请确认 {{ choiceLabel(pending.choice) }}</h4><p>停用只影响后续长期记忆检索 原正文 聊天和已有有效期继续保留 可以在记忆卡片中恢复</p><el-button :disabled="saving" @click="pending=null">返回对比</el-button><el-button type="primary" :loading="saving" @click="confirm">确认处理</el-button></section>
+        <p v-if="review.status==='READY'" class="review-usage"><template v-if="review.modelCalled===false">精确文本比对</template><template v-else>记忆模型 {{ review.modelName||'未提供' }} · 模型耗时 {{ review.modelMillis==null?'未知':review.modelMillis+' ms' }} · 输入 Token {{ review.inputTokens??'未知' }} · 输出 Token {{ review.outputTokens??'未知' }} · 总 Token {{ review.totalTokens??'未知' }}</template></p>
+        <section v-if="pending" class="review-confirm" aria-label="审阅处理预览"><h4>请确认 {{ choiceLabel(pending.choice) }}</h4><el-button :disabled="saving" @click="pending=null">返回对比</el-button><el-button type="primary" :loading="saving" @click="confirm">确认处理</el-button></section>
       </template>
       <template #footer><el-button :disabled="saving" @click="visible=false">关闭</el-button></template>
     </el-dialog>

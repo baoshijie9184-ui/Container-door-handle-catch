@@ -5,7 +5,6 @@
         <span class="cc-page-icon" aria-hidden="true"><AppIcon name="Collection" :size="18" /></span>
         <div>
           <h2>Skills（技能管理）</h2>
-          <p>从公开链接安装外部技能，或基于已授权运行提炼个人 SOP（标准作业流程）并提交规则审核</p>
         </div>
       </div>
       <div class="cc-page-actions">
@@ -20,7 +19,6 @@
       </div>
     </header>
     <p v-if="error" role="alert" class="error">{{ error }}</p>
-    <AgentLifecycleGuide label="个人 SOP（标准作业流程）与链接技能使用流程" :steps="skillStages" />
 
     <nav class="cc-underline-tabs" role="tablist" aria-label="技能分区">
       <button type="button" role="tab" :aria-selected="skillTab === 'installed'" :class="{ active: skillTab === 'installed' }" @click="skillTab = 'installed'">
@@ -37,10 +35,8 @@
     <section v-show="skillTab === 'link'" class="source-panel link-install-panel">
       <h3><AgentSectionIcon kind="skills" small />从链接安装 Skill（技能包）</h3>
       <dl v-if="storageStatus" class="skill-storage-metrics"><div><dt>本人存储</dt><dd>{{ mib(storageStatus.usedBytes) }} / {{ mib(storageStatus.quotaBytes) }} MiB（兆字节）</dd></div><div><dt>已登记文件</dt><dd>{{ storageStatus.files ?? '—' }}</dd></div><div><dt>下载预留</dt><dd>{{ mib(storageStatus.reservedBytes) }} MiB（兆字节）</dd></div></dl>
-      <p>支持公开 GitHub（代码托管平台）目录、skills.sh（技能目录）技能详情和魔搭 Skill（技能）链接；下载到本人后端存储后，再评测并提交独立审核。</p>
       <div class="skill-link-form"><label class="skill-link-source">来源链接<el-input v-model="linkUrl" aria-label="Skill（技能）来源链接" placeholder="https://github.com/组织/仓库/tree/main/skills/技能名" maxlength="1000" /></label><el-tag class="skill-link-role" effect="plain" round :type="linkRole ? 'primary' : 'info'">本人角色：{{ linkRole ? roleLabel(linkRole) : '正在核对' }}</el-tag><el-button type="primary" :disabled="busy || !linkUrl.trim() || !linksEnabled || !linkRole" :loading="linkBusy" @click="installLink"><AppIcon name="Download" :size="16" />确认下载为私人草稿</el-button></div>
       <p v-if="!linksEnabled && !linkError" class="detail-note">链接安装状态尚未核对，读取成功后才能下载。</p>
-      <p>Git（版本库）来源固定提交，魔搭原生归档保存内容归档；脚本和附件只存档，不执行，也不自动启用。</p>
       <p v-if="linkError" class="error" role="alert">{{ linkError }}</p>
       <el-table :scrollbar-tabindex="0" role="region" aria-label="本人 Skill 下载记录" v-if="downloads.length" :data="pagedDownloads" row-key="download_id">
         <el-table-column label="来源" min-width="200"><template #default="{ row }"><span class="download-source">{{ row.source_url }}</span></template></el-table-column>
@@ -53,7 +49,6 @@
 
     <section v-show="skillTab === 'sources'" class="source-panel">
       <h3><AgentSectionIcon kind="skills" small />本人经验来源</h3>
-      <p>授权已完成运行的工具记录后，即可基于该运行编写脱敏个人 SOP（标准作业流程）。</p>
       <div class="cc-source-row">
         <el-select v-model="sourceRunId" placeholder="选择本人已完成运行" aria-label="本人来源运行"><el-option v-for="run in runs" :key="run.runId" :value="run.runId" :label="skillTime(run.startedAt) + ' · ' + run.runId" /></el-select>
         <el-button :disabled="!sourceRunId || busy" @click="capture">授权提炼此运行</el-button>
@@ -96,23 +91,20 @@
     <el-dialog v-model="detailOpen" class="learned-skill-dialog" append-to-body :title="linkedLatest ? '链接技能详情与审核' : '技能详情'" width="min(880px, 96vw)" :close-on-click-modal="false" :close-on-press-escape="!busy" :show-close="!busy">
       <template v-if="selected">
         <div class="skill-detail-heading"><span><AppIcon name="Collection" :size="24" /></span><div><h3>{{ selected.name }}</h3><p>{{ roleLabel(selected.targetRole) }} · 修订号 {{ selected.revision??'未记录' }} · 实际加载 {{ knownCount(selected.useCount)??'—' }}</p></div><StatusBadge domain="skillMaintenance" :code="skillMaintenance(selected).code" /></div>
-        <p class="skill-published-context">当前发布 {{ activeVisibleVersion(selected)?.evidence?.sourceType === 'EXTERNAL_UPLOAD' ? '历史上传记录，已停止加载' : selected.activeVersion ? 'v' + selected.activeVersion : '无已发布版本' }}。{{ personalLatest ? '个人 SOP 通过规则校验后仅本人可用。' : '各版本的评测与发布记录可在下方查看。' }}</p>
-        <el-alert v-if="latest?.evidence.sourceType === 'LINK'" title="当前仅审核与读取正文 脚本和附件不执行 不授予额外工具权限" type="info" :closable="false" />
-        <el-alert v-if="externalLatest" title="外部上传功能已移除 此记录仅供历史查看或停用" type="info" :closable="false" />
+        <p class="skill-published-context">当前发布 {{ activeVisibleVersion(selected)?.evidence?.sourceType === 'EXTERNAL_UPLOAD' ? '历史记录' : selected.activeVersion ? 'v' + selected.activeVersion : '无已发布版本' }}</p>
         <SkillVersionRecord v-for="version in selected.versions" :key="version.version" :version="version" :active="version.version===selected.activeVersion&&version.evidence?.sourceType!=='EXTERNAL_UPLOAD'" :latest="version.version===latest?.version" />
         <el-button v-if="owned && latest?.evidence.sourceType === 'LINK' && selected.lifecycle !== 'ARCHIVED'" type="danger" :disabled="busy" @click="uninstallLink">卸载此链接技能</el-button>
         <section v-if="latest?.evidence.sourceType === 'LINK'" class="version-tools">
           <el-button v-if="owned && selected.targetRole === linkRole" :disabled="busy || !linksEnabled || latest.status === 'SUBMITTED'" @click="openUpgrade">下载原技能的新版本</el-button>
-          <p v-else-if="owned && linkRole" class="detail-note">历史记录适用{{ roleLabel(selected.targetRole) }}。如需在当前角色使用，可从来源链接安装。</p>
           <template v-if="selected.versions.length > 1">
             <el-select v-model="compareFrom" aria-label="比较旧版本"><el-option v-for="v in selected.versions" :key="v.version" :label="'旧版本 v'+v.version" :value="v.version" /></el-select>
             <el-select v-model="compareTo" aria-label="比较新版本"><el-option v-for="v in selected.versions" :key="v.version" :label="'新版本 v'+v.version" :value="v.version" /></el-select>
             <el-button :disabled="busy || compareFrom === compareTo" @click="compareVersions">查看版本差异</el-button>
           </template>
         </section>
-        <h4 class="skill-detail-section-title"><AppIcon name="DocumentChecked" :size="17" />规则评测</h4><p class="skill-detail-note">规则校验覆盖授权来源、适用工具和内容范围。</p><p v-if="!selected.evaluations.length">尚无已登记的规则评测</p>
+        <h4 class="skill-detail-section-title"><AppIcon name="DocumentChecked" :size="17" />规则评测</h4><p v-if="!selected.evaluations.length">尚无已登记的规则评测</p>
         <article v-for="(evaluation, index) in selected.evaluations" :key="index" class="skill-rule-record"><header><strong>版本 {{ evaluation.version_no??'未记录' }}</strong><StatusBadge domain="skillRule" :code="skillRuleState(evaluation.result?.passed)" /></header><details><summary>查看逐项规则</summary><ul><li v-for="(passed, rule) in evaluation.result?.checks||{}" :key="rule"><span :title="rule">{{ skillRuleLabel(rule) }}</span><StatusBadge domain="skillRule" :code="skillRuleState(passed)" /></li></ul></details></article>
-        <details class="skill-audit-history"><summary><AppIcon name="DocumentCopy" :size="16" />操作审计（{{ selected.audit.length }} 条已读取）</summary><AgentOperationHistory :records="selected.audit" kind="skill" label="当前 Skill 可见版本的操作记录" scope-note="记录当前可见版本的实际操作。" /></details>
+        <details class="skill-audit-history"><summary><AppIcon name="DocumentCopy" :size="16" />操作审计（{{ selected.audit.length }} 条已读取）</summary><AgentOperationHistory :records="selected.audit" kind="skill" label="当前 Skill 可见版本的操作记录" /></details>
         <div v-if="owned && latest && !externalLatest" class="actions">
           <el-button v-if="linkedLatest && ['DRAFT','EVALUATED'].includes(latest?.status)" :disabled="busy" @click="perform('eval')">运行规则 Eval（自动评测）</el-button>
           <el-button v-if="linkedLatest && latest?.status === 'EVALUATED'" type="primary" :disabled="busy" @click="perform('submit')">提交独立审核</el-button>
@@ -135,7 +127,6 @@
       <p v-else-if="dialogError" class="error" role="alert">{{ dialogError }}</p>
     </el-dialog>
     <el-dialog v-model="upgradeOpen" class="learned-skill-dialog" append-to-body title="下载原技能的新版本" width="min(680px,94vw)" :close-on-click-modal="false" :close-on-press-escape="!upgradeBusy" :show-close="!upgradeBusy">
-      <p>新包必须来自原仓库的同一技能目录 可以更换分支或固定提交 新版本仍需评测和独立审核 现有发布版本继续使用</p>
       <el-input v-model="upgradeUrl" :disabled="upgradeBusy" aria-label="技能升级来源链接" placeholder="原技能目录的分支或固定提交链接" maxlength="1000" />
       <p v-if="upgradeError" role="alert" class="error">{{ upgradeError }}</p>
       <template #footer><el-button :disabled="upgradeBusy" @click="upgradeOpen=false"><AppIcon name="Close" :size="16" />取消</el-button><el-button type="primary" :loading="upgradeBusy" :disabled="!upgradeUrl.trim()" @click="startUpgrade">确认下载新版本</el-button></template>

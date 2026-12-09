@@ -45,9 +45,8 @@
       <p v-if="listLoaded" class="report-applied-query" :class="{ 'sr-only':!appliedQuery.keyword && !appliedQuery.status && appliedPage === 1 }">
         已读取范围：{{ !appliedQuery.keyword && !appliedQuery.status ? '全部报告' : '' }}{{ appliedQuery.keyword ? `关键词“${appliedQuery.keyword}”` : '' }}{{ appliedQuery.keyword && appliedQuery.status ? ' · ' : '' }}{{ appliedQuery.status ? states[appliedQuery.status] || '指定状态' : '' }}{{ appliedPage > 1 ? ` · 第 ${appliedPage} 页` : '' }}
       </p>
-      <el-alert v-if="error && records.length" :title="error + '；下方保留先前读取的记录，请重新查询核对。'" type="error" show-icon :closable="false" />
-      <TableReadHint v-if="records.length" id="report-table-scroll-hint" class="report-table-hint" />
-      <el-table :scrollbar-tabindex="0" role="region" aria-label="检测报告记录" :aria-describedby="records.length ? 'report-table-scroll-hint' : undefined" :data="records" v-loading="loading" row-key="reportId">
+      <el-alert v-if="error && records.length" :title="error" type="error" show-icon :closable="false" />
+      <el-table :scrollbar-tabindex="0" role="region" aria-label="检测报告记录" :data="records" v-loading="loading" row-key="reportId">
         <template #empty>
           <CollectionEmptyState
             :loading="loading" :error="error"
@@ -115,7 +114,7 @@
           <TaskNumber :resolve="false" v-else :task-id="form.taskId" :number="detail?.taskNumber" />
           <p v-if="editorFieldError?.field === 'taskId'" id="quality-report-task-error" class="report-field-error" role="alert">{{ editorFieldError.message }}</p>
         </el-form-item>
-        <p id="report-editor-source-note" class="report-editor-help"><template v-if="editingId">此草稿关联的任务编号固定。</template><template v-else>可从<router-link :to="{path:'/inspection/history',query:form.taskId.trim()?{keyword:form.taskId.trim()}:{}}">检测记录</router-link>查找已完成任务。</template></p></section>
+        </section>
         <section class="report-editor-section" aria-labelledby="report-editor-content-heading"><h3 id="report-editor-content-heading"><AppIcon name="Edit" :size="18" />标题与意见</h3>
         <div class="report-stage-quick-bar">
           <span>报告阶段前缀：</span>
@@ -164,7 +163,6 @@
           <el-alert v-if="detail.decisionReason" :title="`审批意见：${detail.decisionReason}`" :type="detail.status === 'APPROVED' ? 'success' : 'warning'" :closable="false" />
           <p v-if="detail.deciderUsername" class="muted">审批账号 {{ detail.deciderUsername }} · {{ reportTime(detail.decidedAt) }}</p>
           <dl class="report-identity-strip"><div><dt>编写账号</dt><dd>{{ detail.ownerUsername || '未记录' }}</dd></div><div><dt>依据任务</dt><dd><TaskNumber :resolve="false" :task-id="detail.taskId" :number="detail.taskNumber" /></dd></div><div><dt>报告编号</dt><dd>{{ detail.reportId }}</dd></div></dl>
-          <div class="report-next-step"><AppIcon name="DocumentChecked" :size="17" /><p>{{ reportNextStep }}</p></div>
           <p v-if="detail.previousReportId" class="muted">修订自报告 {{ detail.previousReportId }}</p>
           <h3>编写意见</h3>
           <p class="narrative">{{ detail.narrative || '未记录编写意见' }}</p>
@@ -181,8 +179,6 @@
               <span v-else-if="!reportDeliveryDisabled && events.some(item=>['FAILED','RETRY'].includes(item.deliveryStatus))"> · 有待核对的发送记录</span>
             </summary>
             <div class="detail-heading">
-              <p class="muted" v-if="reportDeliveryDisabled">本站未启用报告事件投递。下方显示已保存的发送和接收记录。</p>
-              <p class="muted" v-else>投递失败后会重试，审批决定不受影响。</p>
               <el-button size="small" :disabled="busy" :loading="eventsLoading" @click="loadEvents(detail.reportId)"><AppIcon name="Refresh" :size="15" />刷新同步状态</el-button>
             </div>
             <el-alert v-if="eventsError" :title="eventsError" type="error" :closable="false" />
@@ -197,8 +193,7 @@
           <ResourceChangeHistory v-if="userStore.capabilities?.changeHistory === true" resource-type="QUALITY_REPORT" :resource-id="detail.reportId" domain="QUALITY_REPORT" compact />
           <h3><AppIcon name="DocumentCopy" :size="18" />操作记录<span class="report-section-count">本次读取 {{ audits.length }} 条</span></h3>
           <el-table class="report-audit-table" :scrollbar-tabindex="0" role="region" aria-label="报告操作记录" :data="audits" max-height="260"><el-table-column prop="actorUsername" label="操作账号" min-width="140" /><el-table-column label="操作" min-width="90"><template #default="{ row }">{{ auditLabels[row.action] || row.action }}</template></el-table-column><el-table-column prop="reportVersion" label="版本" width="65" /><el-table-column label="来源" min-width="150"><template #default="{ row }"><router-link v-if="row.runId" :to="{ path: '/agent/trace', query: { runId: row.runId } }">助手运行轨迹</router-link><span v-else>业务页面</span></template></el-table-column><el-table-column prop="reason" label="意见" min-width="160" /><el-table-column label="时间" min-width="190"><template #default="{ row }">{{ row.clockStatus==='UNRESOLVED' && !row.createdAt ? '历史时区未确认' : reportTime(row.createdAt) }}</template></el-table-column></el-table>
-          <div class="report-audit-mobile" role="region" aria-label="报告操作记录，可聚焦后使用方向键滚动" tabindex="0">
-            <p v-if="audits.length" class="report-audit-reading-hint">可用方向键滚动记录。</p>
+          <div class="report-audit-mobile" role="region" aria-label="报告操作记录" tabindex="0">
             <ol v-if="audits.length">
               <li v-for="(row,index) in audits" :key="row.id ?? index">
                 <header><strong><AppIcon :name="auditIcons[row.action] || 'Document'" :size="15" />{{ auditLabels[row.action] || row.action || '操作未记录' }}</strong><span>版本 {{ knownCount(row.reportVersion) ?? '未记录' }}</span></header>
@@ -225,13 +220,11 @@
     </el-dialog>
 
     <el-dialog v-model="transitionVisible" class="report-scroll-dialog" :title="transition === 'submit' ? '提交主管审批' : '撤回报告申请'" width="min(480px, 94vw)" append-to-body :close-on-click-modal="!busy" :close-on-press-escape="!busy" :show-close="!busy">
-      <p>{{ transition === 'submit' ? '提交后锁定本版意见和检测依据。' : '撤回后保留提交记录，可创建修订草稿。' }}</p>
       <div v-if="detail" class="report-operation-context"><strong>{{ detail.title }}</strong><p>版本 {{ detail.version }} · 编写账号 {{ detail.ownerUsername }}</p><small>依据任务 <TaskNumber :resolve="false" :task-id="detail.taskId" :number="detail.taskNumber" /></small></div>
       <template #footer><el-alert v-if="transitionError" class="report-dialog-feedback" :title="transitionError" type="warning" show-icon :closable="false" /><el-button :disabled="busy" @click="transitionVisible = false"><AppIcon name="Close" :size="16" />取消</el-button><el-button type="primary" :loading="busy" @click="runCommand(transition)">确认{{ transition === 'submit' ? '提交' : '撤回' }}</el-button></template>
     </el-dialog>
 
     <el-dialog v-model="decisionVisible" class="report-scroll-dialog" :title="decision === 'APPROVE' ? '报告审批通过' : '驳回报告'" width="min(700px, 94vw)" append-to-body :close-on-click-modal="!busy" :close-on-press-escape="!busy" :show-close="!busy">
-      <p class="report-dialog-note"><AppIcon name="Lock" :size="16" />此次审批仅针对报告。</p>
       <el-form label-position="top"><el-form-item label="审批意见" required><el-input v-model="reason" type="textarea" :rows="3" maxlength="500" show-word-limit aria-label="填写本次审批依据与意见" placeholder="填写本次审批依据与意见" :disabled="busy || !!preview" /></el-form-item></el-form>
       <div v-if="preview" class="approval-preview">
         <h3>确认审批内容</h3><p>{{ preview.report.title }} · 版本 {{ preview.report.version }}</p>

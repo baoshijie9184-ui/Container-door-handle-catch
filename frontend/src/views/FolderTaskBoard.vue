@@ -169,7 +169,6 @@
         </el-form-item>
         <el-form-item label="检测人员（工号 / 姓名）">
           <QualityAssigneePicker v-model="recipient.username" v-model:user-id="recipient.userId" v-model:revision="recipient.revision" include-supervisors account-label="检测人员（工号 / 姓名）" :disabled="busy"/>
-          <p class="dispatch-duty-note">可派发给在岗检测员工或主管本人，支持输入工号或姓名查找</p>
         </el-form-item>
         <el-alert v-if="saveError" type="error" :title="saveError" :closable="false"/>
       </el-form>
@@ -179,9 +178,7 @@
       :close-on-click-modal="false" :show-close="!approvalBusy" :close-on-press-escape="!approvalBusy">
       <el-form v-if="approval" label-position="top" @submit.prevent="saveUploadApproval">
         <p class="approval-summary">{{ recordFolderLabel(approval.row) }} · {{ approval.row.totalImages }} 张图片</p>
-        <p v-if="approval.action === 'approve'" class="dispatch-duty-note">审批通过后，该上传记录可用于检测派单。</p>
-        <p v-else-if="approval.action === 'submit'" class="dispatch-duty-note">提交后由主管审批，继续使用这个图片文件夹。</p>
-        <el-form-item v-else label="退回原因" required>
+        <el-form-item v-if="approval.action === 'reject'" label="退回原因" required>
           <el-input v-model="approvalReason" type="textarea" :rows="3" maxlength="500" show-word-limit :disabled="approvalBusy"/>
         </el-form-item>
         <el-alert v-if="approvalError" :title="approvalError" type="error" :closable="false"/>

@@ -5,18 +5,6 @@
       <div>
         <span class="industrial-kicker">Detection Workspace</span>
         <h1 class="page-hero-title">检测工作台</h1>
-        <p class="page-hero-text">
-          这一版已经切到“OSS 直传原图 + Java 编排任务 + 远程 FastAPI 检测 + OSS 回传结果”的新链路。
-        </p>
-        <div class="detection-flow-chips">
-          <span class="metric-chip">OSS 原图直传</span>
-          <span class="metric-chip">远程模型推理</span>
-          <span class="metric-chip">复检闭环</span>
-        </div>
-      </div>
-      <div class="hero-side-note">
-        <strong>操作建议</strong>
-        <span>单图检测走本地直传接口；批量检测先上传到 OSS，再触发远程检测任务。</span>
       </div>
     </section>
 

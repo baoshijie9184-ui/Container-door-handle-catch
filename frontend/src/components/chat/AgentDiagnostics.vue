@@ -7,8 +7,7 @@
       <template v-else-if="healthLoaded && health">
         <div class="diagnostics-mode"><StatusBadge domain="agentMode" :code="health.mode" /><span>{{ agentConfigText(health.framework,'框架未记录') }}</span></div>
         <dl class="diagnostics-model agent-service-facts"><div><dt>服务默认候选</dt><dd>{{ agentConfigText(health.defaultModel) }}</dd></div></dl>
-        <p class="diagnostics-note">实际调用模型见执行轨迹。</p>
-        <details class="diagnostics-flags"><summary>查看记录与报告配置</summary><dl><div><dt>运行日志</dt><dd>{{ enabledLabel(health.runJournalEnabled) }}</dd></div><div><dt>报告能力</dt><dd>{{ enabledLabel(health.reportsEnabled) }}</dd></div><div><dt>报告草稿</dt><dd>{{ enabledLabel(health.reportDraftsEnabled) }}</dd></div></dl><p class="diagnostics-note">配置开启不代替账号权限、业务条件或人工确认，也不表示供应商当前可连通。</p></details>
+        <details class="diagnostics-flags"><summary>查看记录与报告配置</summary><dl><div><dt>运行日志</dt><dd>{{ enabledLabel(health.runJournalEnabled) }}</dd></div><div><dt>报告能力</dt><dd>{{ enabledLabel(health.reportsEnabled) }}</dd></div><div><dt>报告草稿</dt><dd>{{ enabledLabel(health.reportDraftsEnabled) }}</dd></div></dl></details>
       </template>
       <p v-else class="diagnostics-note">{{ loading ? '服务配置读取中…' : '服务配置尚未读取，可点击下方重新读取。' }}</p>
     </section>

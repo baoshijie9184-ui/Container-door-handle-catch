@@ -10,10 +10,9 @@
         <header><div><span class="model-route-attempt-number">候选 {{ attempt.attempt }}</span><strong>{{ attempt.modelId || '候选编号未记录' }}</strong></div><StatusBadge domain="traceExecution" :code="attempt.status" :label="traceStatus(attempt.status)" /></header>
         <dl><div><dt>供应商接入</dt><dd>{{ attempt.provider || '未记录' }}</dd></div><div><dt>请求模型名</dt><dd>{{ attempt.model || '未记录' }}</dd></div><template v-if="attempt.status !== 'SKIPPED'"><div><dt>模型耗时</dt><dd>{{ traceDuration(attempt.durationMs) }}</dd></div><div><dt>首段内容耗时</dt><dd>{{ traceDuration(attempt.firstContentMs) }}</dd></div></template></dl>
         <p v-if="attempt.failureReason" class="model-route-failure">{{ modelFailureLabel(attempt.failureReason) }}<span v-if="attempt.httpStatus != null"> · HTTP {{ attempt.httpStatus }}</span></p>
-        <p v-if="attempt.status === 'SKIPPED'" class="model-route-note">此候选已跳过，不把跳过记录当作一次已完成的模型请求。</p>
         <button type="button" class="model-route-event-link" :disabled="!attempt.firstEvent" :aria-label="`查看候选 ${attempt.attempt} ${attempt.modelId || ''} 的事件记录`" @click="$emit('inspect', attempt.firstEvent)">查看候选事件<AppIcon name="ArrowRight" :size="14" /></button>
       </section>
-      <p v-if="!request.attempts.length" class="model-route-note">此逻辑请求尚无候选记录，可能尚未补读到对应事件。</p>
+      <p v-if="!request.attempts.length" class="model-route-note">尚无候选记录</p>
       <div v-for="event in fallbacks(request)" :key="event.sequence" class="model-route-fallback"><AppIcon name="Refresh" :size="16" /><div><strong>已记录备用选择</strong><p><code>{{ event.payload.modelId || '原候选未记录' }}</code><AppIcon name="ArrowRight" :size="13" /><code>{{ event.payload.nextModelId || '备用候选未记录' }}</code></p><p>{{ modelFailureLabel(event.payload.failureReason) }}</p><button type="button" class="model-route-event-link" @click="$emit('inspect', event)">查看切换事件<AppIcon name="ArrowRight" :size="14" /></button></div></div>
     </article>
     <CollectionEmptyState v-if="!visible.length" :filtered="!!query.trim()" :loading="loading" empty-title="当前没有可展示的模型请求" empty-description="这里只搜索已加载的调用记录，不查询供应商或补造历史模型。" @reset="query = ''" />

@@ -108,7 +108,6 @@
         <div class="panel-header">
           <div>
             <h3 class="app-panel-title">当前领用设备</h3>
-            <p class="app-panel-subtitle">按当前派单领用关系只读展示。</p>
           </div>
           <el-button size="small" :loading="deviceLoading" @click="fetchAssignedDevices"><AppIcon name="Refresh" :size="15" />刷新关系</el-button>
         </div>
@@ -153,7 +152,6 @@
         <div class="panel-header">
           <div>
             <h3 class="app-panel-title">采集记录</h3>
-            <p class="app-panel-subtitle">按登记姓名匹配，最多 50 条。同名或更名请核对。</p>
           </div>
           <el-button size="small" @click="fetchCollectionRecords" :loading="collectionLoading"><AppIcon name="Refresh" :size="16" />刷新</el-button>
         </div>

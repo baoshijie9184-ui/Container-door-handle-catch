@@ -1,7 +1,7 @@
 <template>
   <div class="quality-guidance" :data-attention="needsAttention" :data-tone="flow === 'FAILED' ? 'danger' : needsAttention ? 'warning' : 'info'">
     <span class="quality-guidance-icon"><AppIcon :name="icon" :size="15" /></span>
-    <div><strong>{{ heading }}</strong><p>{{ explanation }}</p></div>
+    <div><strong>{{ heading }}</strong></div>
   </div>
 </template>
 <script setup>

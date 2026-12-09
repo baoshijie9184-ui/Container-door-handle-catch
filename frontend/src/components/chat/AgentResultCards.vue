@@ -2,13 +2,12 @@
   <section class="agent-result" aria-label="助手业务结果">
     <AgentMarkdown class="result-answer" :text="envelope?.text || '此卡片消息无法解析 请重新查询'" />
     <template v-if="envelope?.cards.length">
-      <p class="result-freshness-note">回答保留生成时的内容，下方卡片按当前权限重新读取。</p>
       <header class="result-heading">
-        <span><AppIcon name="Collection" :size="16" />业务卡片<span class="result-read-count">已有 {{ views.length }} / {{ envelope.cards.length }} 张回执</span></span>
+        <span><AppIcon name="Collection" :size="16" />业务卡片<span class="result-read-count">{{ views.length }} / {{ envelope.cards.length }}</span></span>
         <el-button size="small" :loading="loading" @click="refresh"><AppIcon name="Refresh" :size="14" />重新读取</el-button>
       </header>
       <p v-if="error" class="result-read-feedback" data-tone="warning" role="alert"><AppIcon name="Warning" :size="16" /><span>{{ error }}</span></p>
-      <p v-else class="result-read-feedback" :data-tone="loading ? 'loading' : 'info'" role="status"><AppIcon :name="loading ? 'Connection' : 'DocumentChecked'" :size="16" /><span>{{ loading ? views.length ? '正在重新核对，以下仍为上次读取的数据。' : '正在按当前账号权限读取业务数据。' : '下方为最近一次读取的数据，业务操作仍需进入对应页面核对。' }}</span></p>
+      <p v-else-if="loading" class="result-read-feedback" data-tone="loading" role="status"><AppIcon name="Connection" :size="16" /><span>正在读取业务数据…</span></p>
       <TransitionGroup name="result-card" tag="div" class="result-cards">
         <article v-for="(card, index) in views" :key="index + ':' + card.tool" class="result-card" :aria-busy="loading">
           <header><span class="result-card-symbol"><AppIcon :name="cardIcon(card)" :size="19" /></span><div class="result-card-heading"><strong>{{ cardTitle(card) }}</strong><small>{{ cardScope(card.scope) || '访问范围未返回' }}</small></div><StatusBadge domain="cardRead" :code="card.status" /></header>
@@ -37,7 +36,6 @@
               <dl class="card-device-states"><div v-for="field in cardDeviceFields" :key="field.key"><dt>{{ field.label }}</dt><dd><StatusBadge :domain="field.domain" :code="device[field.key]" /></dd></div></dl>
               <a class="record-action" :href="cardRoute('DEVICES', device.deviceId)">查看设备</a>
             </div>
-            <p class="card-note">状态来自本次读取的设备记录，不是持续监控或当前健康证明。</p>
           </template>
           <template v-else-if="card.type === 'DEVICE_ALERTS'">
             <div v-for="alert in card.items || []" :key="alert.alertId" class="card-record">
@@ -49,7 +47,6 @@
               <a v-if="cardRoute('DEVICES', alert.deviceId)" class="record-action" :href="cardRoute('DEVICES', alert.deviceId)">查看设备</a>
               <p v-else>设备关联已不可用</p>
             </div>
-            <p class="card-note">按告警记录展示 不代表设备当前仍故障或已修复</p>
           </template>
           <template v-else-if="card.type === 'MODELS'">
             <div v-for="model in card.items || []" :key="model.modelId" class="card-record">
@@ -62,13 +59,12 @@
             <div v-for="item in card.items || []" :key="item.model.modelId" class="card-record model-operation">
               <a :href="cardRoute('MODEL_OPERATIONS', String(item.model.modelId))">{{ item.model.name || '模型 ' + item.model.modelId }}</a>
               <p>版本 {{ item.model.version || '未记录' }} · {{ modelStatus(item.model.status) }}</p>
-              <div class="card-metrics operation-metrics"><div v-for="metric in modelOperationMetrics(item)" :key="metric.label"><strong>{{ metric.value }}</strong><span>{{ metric.label }} 登记值</span></div></div>
+              <div class="card-metrics operation-metrics"><div v-for="metric in modelOperationMetrics(item)" :key="metric.label"><strong>{{ metric.value }}</strong><span>{{ metric.label }}</span></div></div>
               <details v-if="modelOperationLegacyMetrics(item).length" class="operation-disclosure"><summary>其他历史指标</summary><dl class="operation-details"><div v-for="metric in modelOperationLegacyMetrics(item)" :key="metric.label"><dt>{{ metric.label }}</dt><dd>{{ metric.value }}</dd></div></dl></details>
               <details class="operation-disclosure"><summary>查看发布配置与登记信息</summary>
                 <dl class="operation-details"><div v-for="row in modelOperationDetails(item)" :key="row.label"><dt>{{ row.label }}</dt><dd>{{ row.value }}</dd></div></dl>
               </details>
               <p v-if="item.invalidFields?.length" class="result-error">部分登记字段异常 请到模型页面核对</p>
-              <p class="card-note">指标为登记值，未检出率排除执行失败，Normal 检出也算检出。FPS 评估环境见模型详情；发布策略为配置记录，实际分流尚未核验。</p>
               <a class="record-action" :href="cardRoute('MODEL_OPERATIONS', String(item.model.modelId))">查看模型</a>
             </div>
           </template>

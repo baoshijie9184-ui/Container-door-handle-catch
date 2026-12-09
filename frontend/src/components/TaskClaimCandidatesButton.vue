@@ -1,7 +1,6 @@
 <template>
   <el-button v-if="user.role==='SUPERVISOR' && user.capabilities?.mutations===true" size="small" link type="primary" :disabled="!eligible" @click="open">领取候选</el-button>
   <el-dialog v-model="visible" title="授权任务领取候选" width="560px" :close-on-click-modal="false" :close-on-press-escape="!busy" :show-close="!busy" append-to-body>
-    <p class="candidate-note">仅所选在岗检测员工可以看到并领取此任务，领取成功后自动撤销其他候选资格</p>
     <el-select v-model="selected" multiple filterable remote clearable :multiple-limit="16" :remote-method="search" :loading="loading" :disabled="busy||!!pending||conflict" aria-label="任务领取候选检测员工" placeholder="搜索工号或姓名选择检测员工（至多 16 人）" @visible-change="value=>value&&search('')">
       <el-option v-for="option in options" :key="option.userId" :value="option.userId" :label="formatCandidateLabel(option)">
         <div class="candidate-option-row">
@@ -13,7 +12,6 @@
         </div>
       </el-option>
     </el-select>
-    <p class="candidate-note">清空选择并提交可撤销所有领取候选</p>
     <p v-if="notice" role="alert" class="candidate-error">{{ notice }}</p>
     <template #footer>
       <el-button :disabled="busy" @click="visible=false">保留原状态</el-button>

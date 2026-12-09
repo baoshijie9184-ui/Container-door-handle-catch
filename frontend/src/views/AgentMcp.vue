@@ -5,7 +5,6 @@
         <span class="cc-page-icon" aria-hidden="true"><AppIcon name="Connection" :size="18" /></span>
         <div>
           <h2>MCP（模型上下文协议）工具</h2>
-          <p>管理隔离 Fetch（网页抓取）工具的安装、连接核验、版本回退与退出清理回执</p>
         </div>
       </div>
       <div class="cc-page-actions">
@@ -20,34 +19,24 @@
       </div>
     </header>
     <p v-if="error&&state" class="error" role="alert">{{ error }}</p>
-    <AgentLifecycleGuide label="Fetch 安装与使用说明" :steps="mcpStages" />
     <CollectionEmptyState v-if="!state" :loading="loading" :error="error" empty-title="MCP 状态尚未读取" @retry="refresh" />
     <template v-if="state">
-      <p v-if="state.writesEnabled===false" class="execution-panel" role="status">MCP 新安装和新执行已暂停 可以查看历史、停用工具、取消安装及核对原执行退出</p>
+      <p v-if="state.writesEnabled===false" class="execution-panel" role="status">MCP 新安装和新执行已暂停</p>
       <article class="server-card"><div class="server-title"><el-icon><Connection /></el-icon><h3>{{ state.name }}</h3><StatusBadge domain="mcpInstallation" :code="state.status" :label="statusLabel(state.status)" /><StatusBadge v-if="state.status==='INSTALLED' && typeof state.enabled==='boolean'" domain="mcpEnabled" :code="state.enabled ? 'ENABLED' : 'DISABLED'" /></div>
-        <p class="server-purpose">仅可读取你指定的公开网页。</p>
-        <details class="agent-technical-disclosure"><summary><AppIcon name="Document" :size="15" />版本、来源与存储说明<AppIcon name="ArrowDown" :size="13" class="technical-chevron" /></summary><p>固定版本 {{ state.version }} · MIT（开源许可） · {{ protocolLabel(state.transport) }}</p><p>本人文件目录 <code>{{ state.directory }}</code></p><p v-if="state.transport==='STREAMABLE_HTTP'">通过 AI 网关调用隔离容器 本人目录保存版本登记 包与许可证保留在固定运行镜像中</p><p v-else>包与依赖、隔离 Python（脚本运行环境）、版本清单及许可证保留在本人后端 Agent（智能体）目录 其他账号独立安装</p></details><p v-if="state.requiresMigration" class="error">运行环境已更新 请重新确认固定版本后启用</p>
-        <p v-if="state.status==='PENDING_CONFIRM'">等待确认来源和许可证，确认后开始安装。</p>
-        <p v-if="state.status==='INSTALLING'" role="status">正在后台准备运行环境并检查 MCP 握手 安装后仍需主动启用 可稍后刷新</p>
-        <p v-if="state.status==='INSTALLING'&&state.installQueue==='DURABLE'&&state.installPhase==='QUEUED'" role="status">已保存安装任务，正在等待执行；服务重启后可在确认有效期内恢复等待任务。</p>
-        <p v-if="state.status==='INSTALLING'&&state.installQueue==='DURABLE'&&state.installPhase==='RUNNING'" role="status">已开始执行安装；若服务中断，不会自动重复安装。超时后请核对状态，再重新确认。</p>
-        <p v-if="state.status==='CANCELLED'" role="status">本次安装登记已撤销，不会自动启用。后台执行会尽力中断，已有文件保留；重新安装需再次确认来源与许可证。</p>
-        <p v-if="state.status==='UNINSTALLED'" role="status">本人安装登记已移除，助手不能调用此工具。已有文件与审计保留，未释放磁盘空间；再次使用需重新确认安装。</p>
-        <p v-if="state.errorCode" class="error">{{ state.errorCode }} · {{ state.status==='INSTALLED'?'上次安装未启用 已保留原版本 请核对后手动启用':'安装未完成 不会自动启用 请刷新核对' }}</p>
+        <p v-if="state.requiresMigration" class="error">运行环境已更新 请重新确认固定版本后启用</p>
+        <p v-if="state.status==='PENDING_CONFIRM'">等待确认来源和许可证</p>
+        <p v-if="state.status==='INSTALLING'" role="status">正在后台准备运行环境并检查 MCP 握手</p>
+        <p v-if="state.errorCode" class="error">{{ state.errorCode }} · {{ state.status==='INSTALLED'?'上次安装未启用 已保留原版本':'安装未完成' }}</p>
         <div class="actions"><el-button v-if="state.status!=='INSTALLING'&&(['NOT_INSTALLED','PENDING_CONFIRM','ERROR','CANCELLED','UNINSTALLED'].includes(state.status)||state.requiresMigration||state.upgradeAvailable)" type="primary" :disabled="busy||state.writesEnabled===false||hasPendingExits" @click="openInstall">{{ state.status==='INSTALLED'?'升级到已批准版本':'安装到我的 Agent 目录' }}</el-button><el-button v-if="state.status==='INSTALLING'&&state.operationId" :disabled="busy" @click="cancelInstallation">取消本次安装</el-button><el-button v-if="state.status==='INSTALLED'&&!state.requiresMigration" :disabled="busy||state.writesEnabled===false" @click="probe">核验 MCP 连接</el-button><el-button v-if="state.status==='INSTALLED'&&(state.enabled||!state.requiresMigration)" :type="state.enabled?'default':'primary'" :disabled="busy||(!state.enabled&&(state.writesEnabled===false||hasPendingExits))" @click="toggle">{{ state.enabled?'停用本人 MCP':'启用本人 MCP' }}</el-button><el-button v-if="state.status==='INSTALLED'&&state.operationId&&state.registrationRemovalSupported===true" :disabled="busy||state.enabled||hasPendingExits" @click="removeRegistration">移除安装登记</el-button></div>
-        <p v-if="hasPendingExits" role="status">请先在「执行与退出回执」核对执行状态，再安装、启用或移除 MCP。</p>
-        <p v-if="state.status==='INSTALLED'&&state.enabled&&state.registrationRemovalSupported===true">移除安装登记前，请先停用本人 MCP</p>
-        <p v-if="state.status==='INSTALLED'&&!state.requiresMigration">{{ state.enabled?'已启用 后续助手可读取你明确提供的公开网页':'尚未启用 助手不能调用' }} · 调用结束会请求清理运行环境 退出与清理结果以执行回执为准</p>
+        <p v-if="hasPendingExits" role="status">请先在「执行与退出回执」核对执行状态，再操作 MCP。</p>
         <p v-if="probeResult" role="status">{{ probeResult }}</p>
         <a :href="state.sourceUrl" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">查看魔搭服务详情</a>
       </article>
       <section v-if="state.lifecycle?.supported" class="execution-panel" aria-labelledby="mcp-versions-heading">
         <div class="execution-heading"><h3 id="mcp-versions-heading"><el-icon><Collection /></el-icon>版本与存储</h3><el-tag>仅使用已批准发布包</el-tag></div>
         <dl class="storage-metrics"><div><dt>实际文件</dt><dd>{{ bytesLabel(state.lifecycle.storedBytes) }}</dd></div><div><dt>计入额度</dt><dd>{{ bytesLabel(state.lifecycle.chargedBytes) }} / {{ bytesLabel(state.lifecycle.quotaBytes) }}</dd></div><div><dt>待核对预留</dt><dd>{{ bytesLabel(state.lifecycle.reservedBytes) }}</dd></div></dl>
-        <p>未确认安装退出时保留安装额度 清理保留历史审计及共享镜像中的许可证</p>
-        <p v-if="state.transport==='STDIO'">本地安装分别核对 Java 写入阶段与安装子进程 连接检查也须确认退出 未核实前不能启用或清理</p>
         <p v-if="state.releaseCatalog?.image">目标运行镜像 <code>{{ state.releaseCatalog.image }}</code></p>
-        <el-empty v-if="!state.lifecycle.items?.length" description="尚无历史版本记录 升级前会保存当前版本" />
+        <el-empty v-if="!state.lifecycle.items?.length" description="尚无历史版本记录" />
         <TransitionGroup name="execution" tag="div" class="execution-list">
           <article v-for="item in pagedLifecycleItems" :key="item.installationId" class="execution-card">
             <div class="execution-heading"><strong>Fetch {{ item.packageVersion||'版本未记录' }}</strong><div class="mcp-version-state"><span v-if="item.current===true" class="mcp-version-pointer">当前登记</span><span v-else-if="item.retainedForRollback===true" class="mcp-version-pointer">回退保留</span><StatusBadge domain="mcpVersion" :code="item.state" /></div></div>
@@ -66,8 +55,7 @@
       </section>
       <section v-if="state.executionReceipts?.supported" class="execution-panel" aria-labelledby="mcp-exit-heading">
         <div class="execution-heading"><h3 id="mcp-exit-heading"><el-icon><ShieldCheck /></el-icon>执行与退出回执</h3><span class="mcp-pending-count" :data-pending="knownCount(state.executionReceipts.pendingCount)>0"><AppIcon :name="knownCount(state.executionReceipts.pendingCount)>0?'Clock':'Document'" :size="14" />{{ knownCount(state.executionReceipts.pendingCount)==null?'占用数量尚未核对':knownCount(state.executionReceipts.pendingCount)>0?`${knownCount(state.executionReceipts.pendingCount)} 项仍占用执行额度`:'当前记录无待核对占用' }}</span></div>
-        <p>退出与执行资源清理分别记录 刷新只读取状态 不会重新抓取网页 服务重启后仍可核对</p>
-        <CollectionEmptyState v-if="!Array.isArray(state.executionReceipts.items)||!state.executionReceipts.items.length" :empty-title="Array.isArray(state.executionReceipts.items)?'尚无已登记的执行回执':'执行回执列表尚未核对'" empty-description="只查看当前账号已返回的记录，不根据空列表推断文件或进程已经清理。" />
+        <CollectionEmptyState v-if="!Array.isArray(state.executionReceipts.items)||!state.executionReceipts.items.length" :empty-title="Array.isArray(state.executionReceipts.items)?'尚无已登记的执行回执':'执行回执列表尚未核对'" />
         <TransitionGroup name="execution" tag="div" class="execution-list">
           <article v-for="item in pagedExecutionReceipts" :key="item.executionId" class="execution-card" :class="{'needs-review':item.state==='NEEDS_REVIEW'}">
             <div class="execution-heading"><strong>{{ item.purpose==='INSTALL_PROBE'?'安装连接检查':item.purpose==='PROBE'?'连接检查':['CALL','FETCH'].includes(item.purpose)?'网页抓取':'已登记执行' }}</strong><StatusBadge domain="mcpExecution" :code="item.state" /></div>
@@ -78,13 +66,12 @@
         </TransitionGroup>
         <AppPagination v-if="receiptsTotal > 0" :current-page="receiptsPage" :page-size="receiptsPageSize" :total="receiptsTotal" :loading="loading" :scroll-to-top="false" compact @current-change="setReceiptsPage" @size-change="setReceiptsPageSize" />
       </section>
-      <p v-else-if="state.transport==='STDIO'">当前 Stdio 未启用持久退出证明 关闭连接不代表已核实进程退出</p>
-      <details v-if="state.manifest" class="files-panel mcp-manifest"><summary><AppIcon name="Files" :size="17" />运行文件清单与许可证</summary><p>包摘要 {{ state.manifest.packageSha256||'未记录' }}</p><el-table :scrollbar-tabindex="0" role="region" aria-label="固定 Fetch 运行文件清单" :data="pagedManifestArtifacts"><el-table-column prop="name" label="依赖" min-width="160"/><el-table-column prop="version" label="固定版本" min-width="130"/><el-table-column prop="path" label="包内相对路径" min-width="230"/></el-table><AppPagination v-if="artifactsTotal > 0" :current-page="artifactsPage" :page-size="artifactsPageSize" :total="artifactsTotal" :scroll-to-top="false" compact @current-change="setArtifactsPage" @size-change="setArtifactsPageSize" /><p>许可证/版权文件 {{ Array.isArray(state.manifest.licenses)?state.manifest.licenses.length:'数量未核对' }} · 依赖摘要保存在安装清单，网关模式的依赖包与许可证保留在固定运行镜像内。</p></details>
-      <section class="mcp-operation-history"><h3><AppIcon name="DocumentCopy" :size="18" />本人操作审计</h3><AgentOperationHistory :records="state.audit" kind="mcp" label="本人固定 Fetch 操作记录" scope-note="仅显示本账号的固定 Fetch 记录。安装、启用、调用及退出清理分别记录；历史回执不代表当前状态。" /></section>
+      <details v-if="state.manifest" class="files-panel mcp-manifest"><summary><AppIcon name="Files" :size="17" />运行文件清单与许可证</summary><p>包摘要 {{ state.manifest.packageSha256||'未记录' }}</p><el-table :scrollbar-tabindex="0" role="region" aria-label="固定 Fetch 运行文件清单" :data="pagedManifestArtifacts"><el-table-column prop="name" label="依赖" min-width="160"/><el-table-column prop="version" label="固定版本" min-width="130"/><el-table-column prop="path" label="包内相对路径" min-width="230"/></el-table><AppPagination v-if="artifactsTotal > 0" :current-page="artifactsPage" :page-size="artifactsPageSize" :total="artifactsTotal" :scroll-to-top="false" compact @current-change="setArtifactsPage" @size-change="setArtifactsPageSize" /></details>
+      <section class="mcp-operation-history"><h3><AppIcon name="DocumentCopy" :size="18" />本人操作审计</h3><AgentOperationHistory :records="state.audit" kind="mcp" label="本人固定 Fetch 操作记录" /></section>
     </template>
     <SharedFetchImages v-if="state?.sharedImageManagementSupported===true" />
     <el-dialog v-model="installOpen" append-to-body class="local-mcp-dialog" title="确认安装 Fetch MCP" width="min(720px,94vw)" :close-on-click-modal="false" :show-close="!busy">
-      <template v-if="state"><p>安装 mcp-server-fetch {{ state.version }}。网关模式登记已核对的隔离运行镜像，本地模式创建专属 Python 环境。两者都检查 MCP 握手，安装完成保持未启用。</p><p v-if="state.lifecycle?.supported&&state.status==='INSTALLED'">升级会停用当前工具并保存原版本 失败时恢复原登记 保持停用 等待本人核对</p><p>存储 {{ state.directory }}/installs/安装编号</p><p>此处仅安装已核对的固定 Fetch 包 不执行自定义命令</p><a href="https://pypi.org/project/mcp-server-fetch/2026.10.10/" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">核对版本与许可</a><el-checkbox v-model="licenseAccepted" :disabled="busy">我确认安装此固定版本并已核对 MIT 许可证</el-checkbox></template>
+      <template v-if="state"><p>安装 mcp-server-fetch {{ state.version }}</p><p>存储 {{ state.directory }}/installs/安装编号</p><a href="https://pypi.org/project/mcp-server-fetch/2026.10.10/" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">核对版本与许可</a><el-checkbox v-model="licenseAccepted" :disabled="busy">我确认安装此固定版本并已核对 MIT 许可证</el-checkbox></template>
       <p v-if="dialogError" class="error" role="alert">{{ dialogError }}</p>
       <template #footer><el-button :disabled="busy" @click="installOpen=false"><AppIcon name="Close" :size="16" />取消</el-button><el-button type="primary" :disabled="!licenseAccepted" :loading="busy" @click="install">确认安装</el-button></template>
     </el-dialog>

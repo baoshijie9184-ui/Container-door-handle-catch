@@ -3,7 +3,6 @@
     <header class="stage-reports-head">
       <div>
         <h4><AppIcon name="Document" :size="17" />检测与复检报告</h4>
-        <p class="stage-reports-hint">初次检测与人工复检完成后分别上传对应报告，并可在此直接查阅。</p>
       </div>
       <div class="stage-reports-head-actions">
         <el-button size="small" :loading="loading" @click="loadReports"><AppIcon name="Refresh" :size="14" />刷新报告</el-button>

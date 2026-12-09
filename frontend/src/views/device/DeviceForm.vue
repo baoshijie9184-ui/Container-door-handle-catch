@@ -8,7 +8,7 @@
       <ManagedFormFeedback :phase="phase" :dirty="dirty" :loaded="loaded" :is-edit="isEdit" :resource-id="deviceId" :resource-code="form.deviceCode" :version="form.version" :receipt="receipt" :permission-error="permissionError" :load-error="loadError" :save-error="saveError" :validation-error="validationError" :lookup-notice="lookupNotice" :can-reload="supervisor && isEdit && !!deviceId" @reload="reload" />
       <el-form id="device-maintenance-form" ref="formRef" :model="form" :rules="rules" label-position="top" scroll-to-error :disabled="disabled" @submit.prevent="submit">
         <section class="managed-form-section" aria-labelledby="device-identity-heading">
-          <div class="managed-form-section-heading"><AppIcon name="Monitor" :size="19" /><div><h2 id="device-identity-heading">设备识别信息</h2><p>型号和序列号见设备铭牌。</p></div></div>
+          <div class="managed-form-section-heading"><AppIcon name="Monitor" :size="19" /><div><h2 id="device-identity-heading">设备识别信息</h2></div></div>
           <div class="device-form-grid">
             <el-form-item label="采集设备编号"><output class="info-code">{{ form.deviceCode || '保存后自动分配' }}</output></el-form-item>
             <el-form-item label="设备型号" prop="modelName"><el-input v-model="form.modelName" placeholder="填写实物型号或登记型号" /></el-form-item>
@@ -16,10 +16,10 @@
           </div>
         </section>
         <section class="managed-form-section" aria-labelledby="device-state-heading">
-          <div class="managed-form-section-heading"><AppIcon name="Operation" :size="19" /><div><h2 id="device-state-heading">状态与维护</h2><p>此处登记人工维护状态。</p></div></div>
+          <div class="managed-form-section-heading"><AppIcon name="Operation" :size="19" /><div><h2 id="device-state-heading">状态与维护</h2></div></div>
           <div class="device-form-grid">
             <el-form-item label="设备状态" prop="status"><el-select v-model="form.status" popper-class="business-select-popper" placeholder="选择业务状态"><el-option v-for="item in statusOptions" :key="item.value" :label="item.label" :value="item.value" /></el-select></el-form-item>
-            <el-form-item label="最后维护时间" prop="lastMaintenanceDate"><el-date-picker v-model="form.lastMaintenanceDate" popper-class="business-date-popper" type="datetime" placeholder="选择实际维护时间" value-format="YYYY-MM-DDTHH:mm:ss" /><p class="managed-field-help">仅更新维护时间登记，不自动生成维护工单。</p></el-form-item>
+            <el-form-item label="最后维护时间" prop="lastMaintenanceDate"><el-date-picker v-model="form.lastMaintenanceDate" popper-class="business-date-popper" type="datetime" placeholder="选择实际维护时间" value-format="YYYY-MM-DDTHH:mm:ss" /></el-form-item>
           </div>
         </section>
       </el-form>

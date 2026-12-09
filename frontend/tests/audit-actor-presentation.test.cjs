@@ -1,6 +1,6 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { readFrontendFile } = require('./helpers/project-source.cjs')
+const { readFrontendFile, readProjectFile } = require('./helpers/project-source.cjs')
 
 const moduleUrl = code => 'data:text/javascript;base64,' + Buffer.from(code).toString('base64')
 const auditPresentationModule = import(moduleUrl(
@@ -63,4 +63,29 @@ test('audit and account views no longer render raw numeric account ID columns or
   const detectionIdentity = readFrontendFile('src', 'views', 'DetectionIdentity.vue')
   assert.ok(!detectionIdentity.includes('记录账号 ID {{ row.source.actor_user_id }}'))
   assert.ok(!detectionIdentity.includes('（ID ${row.userId}，'))
+})
+
+test('operations audit removes file delivery records and system UI suppresses explanatory disclosures', () => {
+  const operationsAudit = readFrontendFile('src', 'views', 'OperationsAudit.vue')
+  for (const removed of ['文件交付记录', '审计范围与文件响应说明', '不用于流量计费', '/api/operations/audit/deliveries', 'changeDeliveryPage']) {
+    assert.ok(!operationsAudit.includes(removed), `OperationsAudit must not include ${removed}`)
+  }
+
+  const auditDetails = readFrontendFile('src', 'components', 'AuditRecordDetails.vue')
+  assert.ok(!auditDetails.includes('如何理解写出字节'))
+  assert.ok(!auditDetails.includes('audit-detail-guidance'))
+
+  const pageHero = readFrontendFile('src', 'components', 'PageHero.vue')
+  assert.doesNotMatch(pageHero.match(/<template>[\s\S]*<\/template>/)[0], /page-hero-text/)
+
+  const tableReadHint = readFrontendFile('src', 'components', 'TableReadHint.vue')
+  assert.ok(!tableReadHint.includes('横向滚动或用方向键查看更多列'))
+
+  const lifecycleGuide = readFrontendFile('src', 'components', 'chat', 'AgentLifecycleGuide.vue')
+  assert.ok(!lifecycleGuide.includes('操作流程说明'))
+
+  const vueControls = readFrontendFile('src', 'components', 'chat', 'ConversationControls.vue')
+  const reactControls = readProjectFile('frontend-agent', 'src', 'ConversationControls.jsx')
+  assert.ok(!vueControls.includes('执行说明'))
+  assert.ok(!reactControls.includes('执行说明'))
 })

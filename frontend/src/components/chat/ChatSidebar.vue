@@ -441,7 +441,6 @@
     </template>
       <!-- 创建/编辑项目弹窗：折叠侧栏时保留正在核对的内容 -->
       <el-dialog v-model="showProjectModal" :title="editingProject ? '编辑会话项目' : '创建会话项目'" class="chat-project-dialog" append-to-body width="min(480px,94vw)" :close-on-click-modal="false" :close-on-press-escape="!projectBusy" :show-close="!projectBusy" :before-close="beforeProjectClose">
-        <p class="chat-project-note">项目用于整理本人的会话，不改变任务、业务资料或工具权限。</p>
         <el-form id="chat-project-form" label-position="top" :disabled="projectBusy||projectUncertain" @submit.prevent="handleSaveProject">
           <el-form-item label="项目名称" required><el-input v-model="projectForm.name" aria-label="会话项目名称" placeholder="填写便于查找的名称" maxlength="50" show-word-limit /></el-form-item>
           <el-form-item label="项目描述"><el-input v-model="projectForm.description" type="textarea" aria-label="项目描述，可选" placeholder="补充用途或范围，可留空" maxlength="200" :rows="3" show-word-limit /></el-form-item>

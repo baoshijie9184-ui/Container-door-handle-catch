@@ -3,7 +3,6 @@
     <header class="change-history-heading">
       <div>
         <h2><AppIcon name="DocumentChecked" :size="17" />{{ compact ? '修改记录' : '多人协同修改记录' }}</h2>
-        <p>按当前资源权限查询 操作时身份和历史原值分别保留</p>
       </div>
       <el-button :loading="loading" @click="reload"><AppIcon name="Refresh" :size="14" />核对最新记录</el-button>
     </header>
@@ -43,7 +42,7 @@
         </div>
       </li>
     </ol>
-    <CollectionEmptyState v-else :loading="loading" :error="error" empty-title="暂无可查看的修改记录" empty-description="只展示当前账号有权限读取的已提交操作 旧记录不会补造历史原值" @retry="reload" />
+    <CollectionEmptyState v-else :loading="loading" :error="error" empty-title="暂无可查看的修改记录" @retry="reload" />
     <AppPagination
       v-if="loaded && rows.length > 0"
       :current-page="historyPage"
@@ -80,7 +79,6 @@
       <template #footer><el-button @click="detailOpen = false">关闭详情</el-button></template>
     </el-dialog>
   </section>
-  <p v-else-if="!compact && user.isAuthenticated" class="change-history-note" role="status">本站未启用字段修改历史。可以查看下方的业务操作记录。</p>
 </template>
 <script setup>
 import { ref, reactive, computed, watch, onBeforeUnmount } from 'vue'

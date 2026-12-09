@@ -219,7 +219,6 @@
                 <div class="cc-settings-row">
                   <div class="cc-settings-row-copy">
                     <strong>默认对话模型</strong>
-                    <small>新发起的对话与任务默认调用此模型</small>
                   </div>
                   <div class="cc-settings-row-control">
                     <el-select v-model="editor.defaultModel" :disabled="busy" aria-label="默认模型" class="cc-select-wide">
@@ -230,7 +229,6 @@
                 <div class="cc-settings-row">
                   <div class="cc-settings-row-copy">
                     <strong>记忆提炼模型</strong>
-                    <small>用于后台提炼个人工作记忆；更换时保存将自动完成结构化格式检查</small>
                   </div>
                   <div class="cc-settings-row-control">
                     <el-select v-model="editor.memoryModel" :disabled="busy" aria-label="提炼候选模型" class="cc-select-wide">
@@ -247,7 +245,6 @@
                 <div class="cc-settings-row">
                   <div class="cc-settings-row-copy">
                     <strong>单次请求总超时（毫秒）</strong>
-                    <small>范围 1,000 – 3,600,000 ms</small>
                   </div>
                   <div class="cc-settings-row-control">
                     <el-input-number v-model="editor.timeoutMs" :min="1000" :max="3600000" :step="1000" :disabled="busy" />
@@ -256,7 +253,6 @@
                 <div class="cc-settings-row">
                   <div class="cc-settings-row-copy">
                     <strong>首响应超时阈值（毫秒）</strong>
-                    <small>超过该时长未返回首段内容将按备用策略处理</small>
                   </div>
                   <div class="cc-settings-row-control">
                     <el-input-number v-model="editor.firstTokenTimeoutMs" :min="1000" :max="editor.timeoutMs" :step="1000" :disabled="busy" />
@@ -265,7 +261,6 @@
                 <div class="cc-settings-row">
                   <div class="cc-settings-row-copy">
                     <strong>最大输出 Token（词元）</strong>
-                    <small>单轮响应的最大生成 Token（词元）上限（16 – 65,536）</small>
                   </div>
                   <div class="cc-settings-row-control">
                     <el-input-number v-model="editor.maxOutputTokens" :min="16" :max="65536" :disabled="busy" />
@@ -280,7 +275,6 @@
                 <div class="cc-settings-row">
                   <div class="cc-settings-row-copy">
                     <strong>供应商备用切换</strong>
-                    <small>{{ allowedFallbackModels ? '自动切换仅可使用共享免费层型号' : '主模型限流或熔断时按下方顺序自动切换' }}</small>
                   </div>
                   <div class="cc-settings-row-control">
                     <el-switch v-model="editor.fallbackEnabled" :disabled="busy" aria-label="启用备用模型" />

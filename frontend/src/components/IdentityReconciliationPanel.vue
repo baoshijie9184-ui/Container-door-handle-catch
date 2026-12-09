@@ -3,12 +3,11 @@
     <header class="reconciliation-header">
       <div class="panel-heading">
         <span class="panel-icon"><el-icon aria-hidden="true"><DocumentChecked /></el-icon></span>
-        <div><h3 :id="`${panelId}-title`">历史身份核对摘要</h3><p>对照任务关联与来源记录，核对迁移前后的差异</p></div>
+        <div><h3 :id="`${panelId}-title`">历史身份核对摘要</h3></div>
       </div>
       <el-button type="primary" :loading="creating" :disabled="!canCreate" @click="create">生成核对摘要</el-button>
     </header>
-    <p class="snapshot-note">摘要记录观察时的状态。生成摘要不修改任务归属；处理差异前，仍需重新预览并核对当前权限。</p>
-    <el-alert v-if="!enabled" title="当前环境尚未启用历史核对。已有请求编号可保留，待服务可用后查询。" type="info" :closable="false" show-icon />
+    <el-alert v-if="!enabled" title="当前环境尚未启用历史核对。" type="info" :closable="false" show-icon />
     <p v-else-if="!canCreate && !creating" class="generation-note" role="status">{{ original ? '请先核对保留的原生成请求，再生成新的摘要。' : disabled ? '请等待当前预览或确认操作结束。' : !sourceProtection ? '启用身份来源记录后，才能生成核对摘要。' : !Number.isSafeInteger(revision) || revision < 0 ? '请先重新读取任务预览，取得有效控制版本。' : '正在读取核对结果，请稍候。' }}</p>
     <form class="report-lookup" @submit.prevent="lookup">
       <label :for="`${panelId}-request`">按原请求编号查询</label>
@@ -34,10 +33,9 @@
         <div class="request-metadata"><dt>请求编号</dt><dd><code>{{ report.requestId }}</code></dd></div>
       </dl>
       <div class="reason-summary" aria-label="差异原因统计"><el-tag v-for="(count, reason) in report.summary.reasonCounts" :key="reason" :type="count > 0 ? 'warning' : 'info'" effect="light">{{ reasons[reason] || reason }} {{ countText(count) }}</el-tag></div>
-      <p v-if="report.summary.comparison?.available" class="comparison-note">与上次观察比较：新增 {{ countText(report.summary.comparison.newIssueRows) }}，变化 {{ countText(report.summary.comparison.changedIssueRows) }}，相同 {{ countText(report.summary.comparison.unchangedIssueRows) }}，上次差异本次未再观察到 {{ countText(report.summary.comparison.previousIssuesNotObserved) }}。未再观察到也可能是记录删除或范围变化，不能据此认定已修复。</p>
+      <p v-if="report.summary.comparison?.available" class="comparison-note">与上次观察比较：新增 {{ countText(report.summary.comparison.newIssueRows) }}，变化 {{ countText(report.summary.comparison.changedIssueRows) }}，相同 {{ countText(report.summary.comparison.unchangedIssueRows) }}，上次差异本次未再观察到 {{ countText(report.summary.comparison.previousIssuesNotObserved) }}。</p>
       <el-collapse class="snapshot-evidence"><el-collapse-item title="查看资料摘要与对照编号" name="evidence"><p>资料摘要 <code>{{ report.datasetDigest }}</code></p><p>上次请求 <code>{{ report.summary.comparison?.previousRequestId || '没有同协议对照' }}</code></p><p>资料变化 {{ changes[report.summary.datasetChanged] || '未知' }}</p></el-collapse-item></el-collapse>
       <div class="section-heading detail-heading"><h4>核对差异明细</h4><span>{{ items.length ? `已读取 ${items.length.toLocaleString('zh-CN')} 条${itemsMore ? '，还有后续明细' : ''}` : itemsBusy ? '正在读取明细' : '本次读取范围' }}</span></div>
-      <p>重新预览任务后再确认归属。旧摘要中的目标账号与确认不能直接用于当前写入。</p>
       <div class="report-table"><el-table :data="pagedItems" :aria-busy="itemsBusy">
         <template #empty><CollectionEmptyState :loading="itemsBusy" :error="itemsError" empty-title="本次记录没有差异明细" empty-description="这里只展示本次观察的差异，当前任务授权仍需单独核对。" @retry="loadItems(true)" /></template>
         <el-table-column label="任务 / 职责" min-width="200"><template #default="{ row }"><strong>{{ roles[row.identity_role] || '职责未记录' }}</strong><code>{{ row.task_id }}</code><el-button link type="primary" :disabled="disabled" :aria-label="`重新预览任务 ${row.task_id} 的${roles[row.identity_role] || '身份'}关联`" @click="$emit('focus-task', row.task_id)">重新预览此任务</el-button></template></el-table-column>
@@ -49,7 +47,7 @@
       <div v-if="items.length && (itemsBusy || itemsError)" class="read-feedback" :role="itemsError ? 'alert' : 'status'"><span>{{ itemsBusy ? '正在读取差异明细，当前保留已读记录。' : itemsError }}</span><el-button v-if="itemsError && !itemsBusy" size="small" :icon="Refresh" @click="loadItems(true)">重新读取明细</el-button></div>
       <el-button v-if="itemsMore" :loading="itemsBusy" @click="loadItems(false)">继续读取明细</el-button>
     </section>
-    <div class="report-history-heading"><div><h4>已保存的观察</h4><p>{{ history.length ? `已读取 ${history.length.toLocaleString('zh-CN')} 次观察${historyMore ? '，可继续读取更早记录' : ''}` : '按观察时间倒序读取，不代表实时授权状态' }}</p></div><el-button :loading="historyBusy" :disabled="!enabled" :icon="Refresh" @click="loadHistory(true)">刷新列表</el-button></div>
+    <div class="report-history-heading"><div><h4>已保存的观察</h4><p v-if="history.length">已读取 {{ history.length.toLocaleString('zh-CN') }} 次观察</p></div><el-button :loading="historyBusy" :disabled="!enabled" :icon="Refresh" @click="loadHistory(true)">刷新列表</el-button></div>
     <div class="report-table"><el-table :data="pagedHistory" :aria-busy="historyBusy">
       <template #empty><CollectionEmptyState :loading="historyBusy" :error="historyError" :empty-title="enabled ? '暂无已保存的观察' : '当前未启用核对摘要'" :empty-description="enabled ? '生成一次核对摘要后，可在这里回看当时的差异。' : '已有原请求编号仍可在上方查询，不会自动生成或重试。'" @retry="loadHistory(true)" /></template>
       <el-table-column prop="requestId" label="请求编号" min-width="250" />

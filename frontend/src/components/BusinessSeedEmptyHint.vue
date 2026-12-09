@@ -2,9 +2,6 @@
   <div class="business-seed-empty-hint">
     <span class="empty-hint-symbol"><AppIcon name="Files" :size="25" /></span>
     <p class="business-seed-empty-hint__title">{{ title }}</p>
-    <p class="business-seed-empty-hint__desc">
-      {{ description }}
-    </p>
   </div>
 </template>
 
@@ -16,7 +13,7 @@ defineProps({
   },
   description: {
     type: String,
-    default: '当前范围暂无记录。可以调整筛选条件，或创建新的业务记录后刷新。'
+    default: '当前范围暂无记录'
   }
 })
 </script>

@@ -86,11 +86,10 @@
 
     <section class="table-panel">
       <div class="collection-heading"><h2><AppIcon name="Collection" :size="18" />模型记录</h2><span>{{ loading ? '正在读取…' : listError ? '本次读取失败' : total==null?'总数尚未核对':`匹配 ${total} 条` }}</span></div>
-      <p class="management-applied-query">已查询范围：{{ appliedDescription }}。本页统计不代表全部模型统计。</p>
+      <p class="management-applied-query">已查询范围：{{ appliedDescription }}</p>
       <p v-if="filtersDirty" class="management-query-note" role="status">筛选已改，点击查询更新结果。</p>
       <el-button v-if="listError && modelList.length" class="management-retry" :loading="loading" @click="retryModelList"><AppIcon name="Refresh" :size="14" />重读上次请求</el-button>
-      <el-alert v-if="listError && modelList.length" :title="listError + '；下方保留先前读取的记录，请重新查询核对。'" type="error" show-icon :closable="false" />
-      <TableReadHint v-if="modelList.length" />
+      <el-alert v-if="listError && modelList.length" :title="listError" type="error" show-icon :closable="false" />
       <el-table :scrollbar-tabindex="0" role="region" aria-label="检测模型记录" row-key="modelId" :data="modelList" v-loading="loading" border style="width: 100%">
         <template #empty>
           <CollectionEmptyState :loading="loading" :error="listError" :filtered="listLoaded ? Object.keys(appliedFilters).length>0 : !!hasSearch" empty-title="暂无检测模型" :empty-description="isSupervisor?'可调整筛选条件查看其他模型版本。':'当前账号可查看已登记模型，需要新增时请联系主管。'" @retry="retryModelList" @reset="resetSearch" />
@@ -156,7 +155,6 @@
       width="min(680px,94vw)"
       :close-on-click-modal="!editSubmitting" :close-on-press-escape="!editSubmitting" :show-close="!editSubmitting"
     >
-      <p class="model-list-note">可更新版本名称与说明。</p>
       <el-alert v-if="editError" :title="editError" :type="editUncertain ? 'warning' : 'error'" :closable="false" />
       <p v-if="editUncertain" class="model-list-note">保存结果尚未核对，请先关闭并刷新列表或详情，当前表单不重复提交。</p>
       <el-form ref="modelFormRef" :model="modelForm" label-position="top" :rules="rules" :disabled="editSubmitting||editUncertain" @submit.prevent="submitForm">
@@ -216,7 +214,7 @@
     </el-drawer>
 
     <el-dialog class="model-maintenance-dialog" v-model="evaluationDialogVisible" title="训练与评估资料" width="min(620px,94vw)" :close-on-click-modal="!mlopsSubmitting" :close-on-press-escape="!mlopsSubmitting" :show-close="!mlopsSubmitting">
-      <p class="model-command-context">{{ activeMlopsLabel }}</p><p class="model-list-note">登记已有训练和评估结果，不在此运行训练、评测或测速。输入 0 至 1 的数值，例如 0.6774 显示为 67.74%；留空不补零。请注明 val / test 数据集，AP50、AP75 不能填入 AP。新增训练、计数和 FPS 字段留空表示保留已有登记，不会清除。</p><el-alert v-if="mlopsError" :title="mlopsError" :type="mlopsUncertain ? 'warning' : 'error'" :closable="false" /><p v-if="mlopsUncertain" class="model-list-note">结果尚未确认，请先关闭并刷新详情核对，不直接重复保存。</p>
+      <p class="model-command-context">{{ activeMlopsLabel }}</p><el-alert v-if="mlopsError" :title="mlopsError" :type="mlopsUncertain ? 'warning' : 'error'" :closable="false" /><p v-if="mlopsUncertain" class="model-list-note">结果尚未确认，请先关闭并刷新详情核对，不直接重复保存。</p>
       <el-form :model="evaluationForm" label-position="top" :disabled="mlopsSubmitting||mlopsUncertain" @submit.prevent="submitEvaluation" class="model-metrics-form">
         <el-form-item label="训练图片数量（原始训练集，不含重复增强）">
           <el-input-number v-model="evaluationForm.trainingImageCount" :min="1" :max="2147483647" :precision="0" aria-label="训练图片数量" style="width:100%" />
@@ -232,14 +230,14 @@
         </el-form-item>
         <el-form-item label="成功评估图片数（排除执行失败）"><el-input-number v-model="evaluationForm.evaluationImageCount" :min="0" :max="2147483647" :precision="0" aria-label="成功评估图片数" style="width:100%" /></el-form-item>
         <el-form-item label="整图未检出图片数（所有类别均未检出）"><el-input-number v-model="evaluationForm.noDetectionImageCount" :min="0" :max="2147483647" :precision="0" aria-label="整图未检出图片数" style="width:100%" /></el-form-item>
-        <p class="model-list-note" role="status">整图未检出率：{{ modelNoDetection(evaluationForm).value }} · {{ modelNoDetection(evaluationForm).description }}。Normal 检出也算检出；两项计数一起登记，比例自动计算。</p>
+        <p class="model-list-note" role="status">整图未检出率：{{ modelNoDetection(evaluationForm).value }}</p>
         <el-form-item label="实测每秒检测图片速度 FPS（张/秒）"><el-input-number v-model="evaluationForm.inferenceFps" :min="0.0001" :max="MODEL_FPS_MAX" :precision="4" aria-label="实测每秒检测图片速度 FPS" style="width:100%" /></el-form-item>
-        <details class="operation-disclosure"><summary>其他历史指标（兼容已有登记）</summary><p class="model-list-note">已有数值仍保留，非当前主评估指标；不要用 AP 代填。</p><el-form-item v-for="[key,label] in modelLegacyMetricFields" :key="key" :label="label"><el-input-number v-model="evaluationForm[key]" :min="0" :max="1" :step="0.0001" :precision="4" style="width:100%" /></el-form-item></details>
+        <details class="operation-disclosure"><summary>其他历史指标</summary><el-form-item v-for="[key,label] in modelLegacyMetricFields" :key="key" :label="label"><el-input-number v-model="evaluationForm[key]" :min="0" :max="1" :step="0.0001" :precision="4" style="width:100%" /></el-form-item></details>
         <el-form-item label="平均推理耗时（毫秒）">
           <el-input-number v-model="evaluationForm.avgInferenceMs" :min="0" :precision="0" style="width: 100%" />
         </el-form-item>
         <el-form-item label="评估环境与兼容性说明（有 FPS 时必填）">
-          <el-input v-model="evaluationForm.compatibilityNote" type="textarea" :rows="3" maxlength="500" show-word-limit aria-label="评估环境与兼容性说明" placeholder="记录 PyTorch 版本、CPU/GPU 型号、输入尺寸、batch、样本数、阈值、计时是否包含预处理和后处理" />
+          <el-input v-model="evaluationForm.compatibilityNote" type="textarea" :rows="3" maxlength="500" show-word-limit aria-label="评估环境与兼容性说明" placeholder="记录 PyTorch 版本、CPU/GPU 型号、输入尺寸、batch、样本数、阈值" />
         </el-form-item>
       </el-form>
       <template #footer>
@@ -249,7 +247,7 @@
     </el-dialog>
 
     <el-dialog class="model-maintenance-dialog" v-model="rolloutDialogVisible" title="配置模型登记策略" width="min(560px,94vw)" :close-on-click-modal="!mlopsSubmitting" :close-on-press-escape="!mlopsSubmitting" :show-close="!mlopsSubmitting">
-      <p class="model-command-context">{{ activeMlopsLabel }}</p><p class="model-list-note">原登记：{{ modelStrategy(activeMlopsSnapshot||{}) }}。以下为拟保存配置；保存不代表实际流量分配、推理切换或服务器部署已经完成。</p><el-alert v-if="mlopsError" :title="mlopsError" :type="mlopsUncertain ? 'warning' : 'error'" :closable="false" /><p v-if="mlopsUncertain" class="model-list-note">结果尚未确认，请先关闭并刷新详情核对，不直接重复保存。</p>
+      <p class="model-command-context">{{ activeMlopsLabel }} · 原登记：{{ modelStrategy(activeMlopsSnapshot||{}) }}</p><el-alert v-if="mlopsError" :title="mlopsError" :type="mlopsUncertain ? 'warning' : 'error'" :closable="false" /><p v-if="mlopsUncertain" class="model-list-note">结果尚未确认，请先关闭并刷新详情核对，不直接重复保存。</p>
       <el-form :model="rolloutForm" label-position="top" :disabled="mlopsSubmitting||mlopsUncertain" @submit.prevent="submitRollout">
         <el-form-item label="部署策略">
           <el-select v-model="rolloutForm.deploymentStrategy" style="width: 100%">

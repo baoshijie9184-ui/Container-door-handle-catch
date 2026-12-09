@@ -4,7 +4,7 @@
     <Transition name="action-audit">
       <section v-if="open" :id="panelId" class="action-audit-panel" :aria-busy="loading" :aria-labelledby="`${panelId}-title`">
         <header class="action-audit-heading"><strong :id="`${panelId}-title`">操作审计时间线</strong><el-button size="small" :loading="loading" :disabled="disabled" @click="load"><AppIcon name="Refresh" :size="14" />重新读取</el-button></header>
-        <p class="action-audit-hint">提议 <code>{{ actionId }}</code> · V{{ revision }}。仅展示本次已读审计；读取失败不代表业务操作失败。</p>
+        <p class="action-audit-hint">提议 <code>{{ actionId }}</code> · V{{ revision }}</p>
         <p v-if="loading" class="action-audit-read-state" role="status">{{ records ? '正在读取，当前保留上次审计记录。' : '正在读取原操作的审计记录…' }}</p>
         <p v-if="error" class="action-audit-error" role="alert">{{ error }}</p>
         <template v-if="records">
@@ -16,7 +16,7 @@
               <p v-if="event.reasonCode" class="action-audit-reason">{{ actionAuditReason(event.reasonCode) }}</p>
             </li>
           </ol>
-          <p v-else-if="!loading && !error" class="action-audit-empty">本次未读到审计事件，可重新读取核对。不据此判断原操作没有执行。</p>
+          <p v-else-if="!loading && !error" class="action-audit-empty">暂无审计记录</p>
         </template>
       </section>
     </Transition>

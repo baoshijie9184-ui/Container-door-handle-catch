@@ -2,7 +2,6 @@
   <section v-if="rows.length || error || (availability && (!quietUnavailable || !compact))" class="detection-transfer-reviews" :class="{'is-unavailable':compact}" aria-label="检测创建结果核对">
     <details v-if="availability" class="transfer-availability"><summary><AppIcon name="DocumentChecked" :size="15" />检测创建核对暂不可用</summary><p role="status">{{ availabilityMessage }}</p><el-button size="small" :loading="loading" :disabled="hasCurrentWrite()" @click="refresh">重新读取能力与状态</el-button></details>
     <header v-if="!compact" class="transfer-heading"><strong><AppIcon name="DocumentChecked" :size="17" />检测创建结果核对</strong><el-button size="small" :loading="loading" :disabled="hasCurrentWrite()" @click="refresh">刷新状态</el-button></header>
-    <p v-if="!compact" class="transfer-intro">核对原创建命令的文件与回执，再决定是否完成创建。此处不重新上传图片。</p>
     <p v-if="loading" class="transfer-read-note" role="status">{{ rows.length ? '正在读取，当前保留上次读取记录；读取完成前不能提交处置。' : '正在读取核对状态；读取完成前不能提交处置。' }}</p>
     <p v-if="error" role="alert" class="transfer-error">{{ error }}</p>
     <p v-if="(error || availability) && lastRequest" class="transfer-read-note">操作请求 {{ operationNames[lastRequest.action] }} · 请求 <code>{{ lastRequest.requestId }}</code>。请保留编号核对，不会自动重发。</p>
@@ -20,7 +19,6 @@
       <a v-if="row.status === 'QUEUED'" class="transfer-task-link" :href="cardRoute('TASKS', row.taskId)" target="_blank" rel="noopener noreferrer">查看检测任务<AppIcon name="TopRight" :size="14" /></a>
       <details class="transfer-evidence"><summary>编号与核对依据</summary><dl><dt>创建命令</dt><dd><code>{{ row.commandId }}</code></dd><dt>命令版本</dt><dd>V{{ row.revision }}</dd><dt>核对记录</dt><dd><code>{{ row.checkId || '尚未记录' }}</code></dd><template v-if="typeof row.reasonCode === 'string' && row.reasonCode"><dt>原因代码</dt><dd><code>{{ row.reasonCode }}</code></dd></template></dl></details>
       <template v-if="row.status === 'NEEDS_REVIEW'">
-        <p class="transfer-cost-note"><AppIcon name="Warning" :size="15" /><span>只读核对会读取目标图片并计算摘要，可能产生存储读取和流量费用。不会重传图片，完成创建仍需本人确认。</span></p>
         <div class="transfer-buttons">
           <el-button :loading="busy.get(row.commandId)?.action === 'CHECK'" :disabled="!verified || busy.has(row.commandId) || !canCheckTransfer(row)" @click="send(row, 'CHECK')"><AppIcon name="Search" :size="14" />只读核对</el-button>
           <el-button type="primary" :disabled="!verified || busy.has(row.commandId) || !row.canFinalize" @click="choose(row, 'FINALIZE')">完成原创建</el-button>
@@ -33,7 +31,6 @@
         <div class="transfer-decision-actions"><el-button :type="decision.action === 'ABANDON' ? 'danger' : 'primary'" :disabled="!verified || busy.has(row.commandId) || !transferDecisionMatches(decision, row)" @click="send(row, decision.action)">确认{{ decision.action === 'FINALIZE' ? '完成创建' : '终止' }}</el-button><el-button @click="decision = null">返回核对</el-button></div>
       </div>
     </article>
-    <p v-if="rows.length" class="transfer-intro">本次读取 {{ transferCount(rows.length) }} 条，接口最多返回 20 条；此处不代表全部创建历史。</p>
   </section>
 </template>
 <script setup>

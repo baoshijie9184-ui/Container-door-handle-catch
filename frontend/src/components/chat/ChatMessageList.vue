@@ -6,7 +6,6 @@
       <div class="empty-avatar"><el-icon><ChatDotRound /></el-icon></div>
       <span class="welcome-eyebrow">{{ SYSTEM_SHORT_NAME }}</span>
       <h2 class="empty-title">今天，想先解决什么？</h2>
-      <p class="welcome-note">输入 / 查看可用命令和技能</p>
     </div>
 
     <!-- 消息列表 -->

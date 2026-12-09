@@ -45,7 +45,6 @@
       <header class="plugins-header">
         <div>
           <h2>{{ currentTabMeta.title }}</h2>
-          <p>{{ currentTabMeta.subtitle }}</p>
         </div>
         <div class="plugins-header-actions">
           <el-button :loading="loading" @click="loadAll">
@@ -84,7 +83,6 @@
               <el-option label="仅看已停用" value="disabled" />
             </el-select>
           </div>
-          <p class="plugin-group-desc">由 Agent（智能体）预设按会话组成</p>
 
           <div v-if="sessionOpen" class="plugin-grid">
             <article
@@ -131,7 +129,6 @@
               <span class="plugin-group-count">{{ filteredToolPlugins.length }}</span>
             </button>
           </div>
-          <p class="plugin-group-desc">按当前账号角色授权的业务查询、委派与扩展工具</p>
 
           <div v-if="toolsOpen" class="plugin-grid" v-loading="loading && !toolPlugins.length">
             <article
@@ -179,7 +176,6 @@
             <span class="plugin-group-title">已发布斜杠技能</span>
             <router-link to="/agent/skills" class="plugin-manage-link">前往技能管理 →</router-link>
           </div>
-          <p class="plugin-group-desc">在对话或轨迹输入框中输入 <code>/</code> 即可调用以下技能与内置命令</p>
           <div class="plugin-grid">
             <article v-for="cmd in pagedCommands" :key="cmd.name" class="plugin-card">
               <div class="plugin-card-head is-static">
@@ -203,7 +199,6 @@
             <span class="plugin-group-title">MCP（工具协议）外部工具连接</span>
             <router-link to="/agent/mcp" class="plugin-manage-link">前往 MCP（工具协议）配置 →</router-link>
           </div>
-          <p class="plugin-group-desc">受控接入当前账号已配置的 MCP（模型上下文协议）扩展服务</p>
           <div class="plugin-grid">
             <article class="plugin-card" :class="{ 'is-disabled': !mcpEnabled }">
               <div class="plugin-card-head is-static">
@@ -228,7 +223,6 @@
             <span class="plugin-group-title">当前可用对话模型</span>
             <router-link to="/agent/model-quotas" class="plugin-manage-link">{{ isSupervisor ? '查看用量统计 →' : '查看我的用量 →' }}</router-link>
           </div>
-          <p class="plugin-group-desc">当前账号在智能对话中可选择的模型列表</p>
           <div class="plugin-grid">
             <article v-for="m in pagedModels" :key="m.id || m.modelId" class="plugin-card" :class="{ 'is-disabled': m.available === false }">
               <div class="plugin-card-head is-static">
@@ -254,7 +248,6 @@
           <div class="plugin-group-header">
             <span class="plugin-group-title">主助手与专业子智能体</span>
           </div>
-          <p class="plugin-group-desc">系统按当前账号角色（{{ isSupervisor ? '企业主管' : '一线员工' }}）自动组合主助手与专业委派智能体</p>
           <div class="plugin-grid">
             <article v-if="catalog?.mainAgent" class="plugin-card">
               <div class="plugin-card-head is-static">

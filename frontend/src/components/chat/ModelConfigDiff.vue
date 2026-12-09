@@ -1,7 +1,6 @@
 <template>
   <details class="config-diff">
     <summary><AppIcon name="DocumentCopy" :size="16" /><span>{{ title }}（{{ changes.length }} 项）</span><AppIcon name="ArrowRight" :size="12" class="config-diff-chevron" /></summary>
-    <p class="config-diff-scope">仅比较模型策略；凭证值不在此展示。登记启停与超时配置不代表供应商实时可用性。</p>
     <p v-if="!changes.length" class="config-diff-empty">模型策略未变化</p>
     <dl v-else class="config-changes">
       <template v-for="change in changes" :key="change.field">

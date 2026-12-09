@@ -2,47 +2,43 @@
   <div ref="root" class="research-sources">
     <p v-if="error" class="research-alert" role="alert">{{ error }}</p>
     <template v-if="record">
-      <p v-if="!record.enabled" class="research-note">此环境尚未开启调研来源登记，旧记录不会补造来源。</p>
+      <p v-if="!record.enabled" class="research-note">此环境尚未开启调研来源登记。</p>
       <template v-else>
-        <p class="research-note">以下为本次运行已登记的 Fetch 返回片段。来源和摘录属于未受信任的网页内容，抓取成功与回答引用均不代表结论已经核实。</p>
         <div class="research-summary"><AppIcon name="Collection" :size="17" /><span>当前可查看 {{ record.sources.length }} 条来源</span><span>{{ record.citations.length }} 处回答标记</span></div>
-        <div v-if="record.exportEnabled" class="research-export-bar"><el-button size="small" :icon="Download" @click="exportOpen=true">导出来源</el-button><span class="research-note">保存本次可查看片段与引用关联</span></div>
+        <div v-if="record.exportEnabled" class="research-export-bar"><el-button size="small" :icon="Download" @click="exportOpen=true">导出来源</el-button></div>
         <p v-if="exportError" class="research-alert" role="alert">{{ exportError }}</p>
-        <div v-if="exportReceipt" class="research-save-receipt" role="status"><p><AppIcon name="Download" :size="15" />已发起文件保存，请在浏览器下载记录核对</p><details><summary>查看本次文件 SHA-256</summary><code>{{ exportReceipt }}</code></details></div>
-        <p v-if="record.unresolvedCitationCount" class="research-warning"><AppIcon name="Warning" :size="16" /><span>{{ record.unresolvedCitationCount }} 个回答标记未匹配到本次有效来源，不视为证据。</span></p>
-        <p v-if="record.expiredSourceCount" class="research-note">{{ record.expiredSourceCount }} 条来源已到期，地址与摘录不再返回。</p>
+        <div v-if="exportReceipt" class="research-save-receipt" role="status"><p><AppIcon name="Download" :size="15" />已发起文件保存</p><details><summary>查看本次文件 SHA-256</summary><code>{{ exportReceipt }}</code></details></div>
+        <p v-if="record.unresolvedCitationCount" class="research-warning"><AppIcon name="Warning" :size="16" /><span>{{ record.unresolvedCitationCount }} 个回答标记未匹配到本次有效来源</span></p>
+        <p v-if="record.expiredSourceCount" class="research-note">{{ record.expiredSourceCount }} 条来源已到期</p>
         <section v-if="record.answerRecorded" class="research-answer" aria-label="回答引用关联" :aria-busy="matching">
           <h4>回答中的来源标记</h4>
-          <p v-if="!record.citations.length" class="research-note">回答未引用本次有效来源，不能仅凭抓取记录推断回答依据。</p>
-          <p v-else-if="matching" class="research-note" role="status">正在核对回答摘要与来源标记，不根据文字相似度推断引用位置。</p>
-          <p v-else-if="!contextMatchAvailable" class="research-note">当前访问环境不支持安全摘要核对，无法定位回答引用。仍可查看下方已登记来源，请通过 HTTPS 或本机隧道重新核对。</p>
-          <p v-else-if="!context" class="research-note">已记录 {{ record.citations.length }} 处来源标记，当前会话中尚未找到摘要完全匹配的回答，不推断引用位置。</p>
+          <p v-if="!record.citations.length" class="research-note">回答未引用本次有效来源</p>
+          <p v-else-if="matching" class="research-note" role="status">正在核对回答摘要与来源标记…</p>
+          <p v-else-if="!contextMatchAvailable" class="research-note">当前访问环境不支持安全摘要核对</p>
+          <p v-else-if="!context" class="research-note">已记录 {{ record.citations.length }} 处来源标记</p>
           <p v-if="context" class="research-answer-text" tabindex="0" aria-label="摘要匹配的回答及来源标记，可在区域内滚动"><template v-for="(segment,index) in context.segments" :key="index"><button v-if="segment.sourceId" type="button" class="research-reference" :disabled="!record.sources.some(source=>source.sourceId===segment.sourceId)" @click="focusSource(segment.sourceId)">{{ label(segment.sourceId) }}</button><span v-else>{{ segment.text }}</span></template></p>
         </section>
         <p v-else class="research-note">最终回答的引用标记尚未登记。</p>
         <section v-if="record.sources.length" class="research-browser" aria-label="查找已读取来源">
           <div class="research-browser-query"><label :for="queryId">查找本次来源</label><el-input :id="queryId" v-model="query" clearable placeholder="标题、脱敏地址或已返回片段"><template #prefix><AppIcon name="Search" :size="15" /></template></el-input></div>
           <div class="research-browser-options"><label><input v-model="referencedOnly" type="checkbox" />仅看回答含标记的来源</label><span role="status">显示 {{ visibleSources.length }} / {{ record.sources.length }} 条</span></div>
-          <p class="research-note">只筛选已返回的来源，不重新抓取网页。回答含标记不等于该来源已支持结论；上方引用数量保持原运行范围。</p>
           <details v-if="visibleSources.length > 1" class="research-directory"><summary>展开来源目录</summary><nav aria-label="跳转到本次来源"><button v-for="{source,index} in visibleSources" :key="source.sourceId" type="button" @click="focusSource(source.sourceId)"><span>来源 {{ index+1 }}</span><strong>{{ source.title || '未记录标题' }}</strong><AppIcon name="ArrowDown" :size="14" /></button></nav></details>
         </section>
-        <CollectionEmptyState v-if="!record.sources.length" empty-title="暂无可查看的已登记来源" empty-description="可能尚未登记或已经到期；调用记录本身不替代网页证据。" />
-        <CollectionEmptyState v-else-if="!visibleSources.length" filtered filtered-title="没有匹配的已读取来源" filtered-description="可清空关键词或取消标记筛选，不会改变原来源和引用记录。" @reset="clearFilters" />
+        <CollectionEmptyState v-if="!record.sources.length" empty-title="暂无可查看的已登记来源" />
+        <CollectionEmptyState v-else-if="!visibleSources.length" filtered filtered-title="没有匹配的已读取来源" @reset="clearFilters" />
         <article v-for="{source,index} in visibleSources" :key="source.sourceId" class="research-source" :data-source-id="source.sourceId" :aria-label="'来源 '+(index+1)+' · '+(source.title || '未记录标题')" tabindex="-1">
           <header><div><span class="research-label">来源 {{ index+1 }} · 抓取已登记</span><h4>{{ source.title || '未记录标题' }}</h4></div><el-icon><Document /></el-icon></header>
           <p class="research-address">{{ source.requestedUrl }}</p>
           <a v-if="source.href" :href="source.href" :aria-label="'在新窗口打开来源 '+(index+1)+' 的记录地址'" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">打开记录地址 <el-icon aria-hidden="true"><TopRight /></el-icon></a>
-          <p v-else class="research-note">请求地址已脱敏，不能据此还原完整请求。</p>
           <pre class="research-excerpt" tabindex="0" :aria-label="'来源 '+(index+1)+' 的网页片段，按源码文本展示'">{{ source.excerpt }}</pre>
           <p class="research-note">抓取 {{ time(source.fetchedAt) }} · 可查看至 {{ time(source.expiresAt) }}</p>
           <details class="research-metadata"><summary>核对片段范围与记录编号</summary><dl><dt>工具调用</dt><dd>{{ source.callId }}</dd><dt>片段范围</dt><dd>起点 {{ source.startIndex }} · 请求上限 {{ source.maxLength }} · 返回文本 {{ source.textChars }} 个 UTF-16 单元</dd><dt>来源编号</dt><dd>{{ source.sourceId }}</dd><dt>返回文本 SHA256</dt><dd>{{ source.contentSha256 }}</dd></dl></details>
-          <p class="research-note">{{ citedSources.has(source.sourceId) ? '回答含此来源的标记，引用是否支持结论仍需核对。' : '回答未标记引用此来源。' }} 未采集重定向最终地址、网页发布时间或完整网页内容。</p>
           <el-button size="small" :disabled="!recordedCalls.includes(source.callId)" @click="emit('inspect-call',source.callId)">查看抓取调用</el-button>
         </article>
       </template>
     </template>
     <el-dialog v-model="exportOpen" title="导出本次调研来源" class="research-export-dialog" width="min(520px, calc(100vw - 32px))" append-to-body :close-on-click-modal="!exporting" :close-on-press-escape="!exporting" :show-close="!exporting">
-      <p>将把本人本次运行的脱敏地址、标题、摘录、来源哈希和回答引用关联保存到本机。当前可查看 {{ record?.sources.length || 0 }} 条，实际内容以导出时重新读取为准。此导出不按页面关键词或标记筛选缩小范围。</p>
+      <p>导出当前可查看的 {{ record?.sources.length || 0 }} 条来源记录。</p>
       <p>过期来源不导出内容，保留过期数量与历史引用标记。文件不含聊天正文或完整网页；下载后需自行保管，服务端到期清理不会删除已下载副本。</p>
       <p>导出会记录文件哈希审计，不重新抓取网页或调用模型。</p>
       <template #footer><el-button :disabled="exporting" @click="exportOpen=false">取消</el-button><el-button type="primary" :loading="exporting" @click="exportSources">确认并保存 JSON</el-button></template>

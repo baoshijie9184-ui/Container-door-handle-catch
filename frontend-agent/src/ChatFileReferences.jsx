@@ -78,8 +78,7 @@ export function ChatFileReferences({data}) {
       <p className="file-preview-meta"><ReferenceIcon file={preview?.file || {}}/><span>{composerAttachment(preview?.file).type}</span><span>{composerAttachment(preview?.file).size}</span></p>
       {error && <p className="chat-reference-preview-error" role="alert">{error}</p>}
       {busy && <p role="status">正在读取文件，请稍候</p>}
-      {preview?.kind === 'pdf' && <nav ref={pdfNavigation} tabIndex={-1} className="chat-file-pages" aria-label="PDF 页码"><button type="button" disabled={busy || preview.page === 1} onClick={() => read(preview.file,false,preview.page - 1)}>上一页</button><span role="status">第 {preview.page} / {preview.pages} 页</span><button type="button" disabled={busy || preview.page === preview.pages} onClick={() => read(preview.file,false,preview.page + 1)}>下一页</button><small>页面预览 · Agent 仅可读取文字层</small></nav>}
-      <p className="chat-reference-preview-note">预览不执行文件内容；HTML/SVG 仅展示源码，PDF 显示页面图片。</p>
+      {preview?.kind === 'pdf' && <nav ref={pdfNavigation} tabIndex={-1} className="chat-file-pages" aria-label="PDF 页码"><button type="button" disabled={busy || preview.page === 1} onClick={() => read(preview.file,false,preview.page - 1)}>上一页</button><span role="status">第 {preview.page} / {preview.pages} 页</span><button type="button" disabled={busy || preview.page === preview.pages} onClick={() => read(preview.file,false,preview.page + 1)}>下一页</button></nav>}
       {['image','pdf'].includes(preview?.kind) ? <AgentFileImage src={preview.url} name={preview.file?.name} kind={preview.kind} busy={busy} downloadable/> : preview&&<pre className="chat-file-preview-text" tabIndex={0} aria-label="附件文本或源码预览">{preview.text}</pre>}
     </Modal>
   </>;

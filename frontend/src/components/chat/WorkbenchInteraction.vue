@@ -8,8 +8,7 @@
         </label>
         <p class="wb-input-hint">{{ text.length }} / {{ WORKBENCH_RESPONSE_LIMIT }} 字符</p>
       </details>
-      <p class="wb-decision-scope"><AppIcon name="DocumentChecked" :size="15" />批准当前 V{{ item.revision ?? '未知' }} 执行范围，检测、分派等业务确认仍独立进行</p>
-      <p v-if="text.trim()" class="wb-input-hint">修订意见尚未提交；批准计划仍按当前正文执行。</p>
+      <p v-if="text.trim()" class="wb-input-hint">修订意见尚未提交</p>
       <div class="wb-actions">
         <button type="button" class="wb-button-primary" :disabled="busy" @click="command('approve-plan')"><AppIcon name="CircleCheck" :size="14" />批准计划</button>
         <button type="button" :disabled="busy || !text.trim() || text.length > WORKBENCH_RESPONSE_LIMIT" @click="command('revise-plan', { feedback: text })"><AppIcon name="Edit" :size="14" />要求修订</button>
@@ -33,9 +32,9 @@
             <span>{{ option }}</span>
           </label>
         </div>
-        <p v-else class="wb-note">问题类型或选项不完整，请刷新核对；不会猜测回答。</p>
+        <p v-else class="wb-note">问题类型或选项不完整，请刷新核对。</p>
       </fieldset>
-      <p class="wb-input-hint">{{ type === 'MULTIPLE' ? `已选择 ${Array.isArray(value) ? value.length : 0} 项 · ` : '' }}提交后继续原任务，回答不授予业务操作权限</p>
+      <p v-if="type === 'MULTIPLE'" class="wb-input-hint">已选择 {{ Array.isArray(value) ? value.length : 0 }} 项</p>
       <div class="wb-actions"><button type="submit" class="wb-button-primary" :disabled="busy || !ready"><AppIcon name="ChatDotRound" :size="14" />提交回答</button><button type="button" class="wb-button-quiet" :disabled="busy" @click="command('cancel')"><AppIcon name="Close" :size="14" />取消问题</button></div>
     </form>
   </div>

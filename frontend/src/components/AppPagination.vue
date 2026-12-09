@@ -74,7 +74,6 @@
                 <small v-if="option === systemDefaultPageSize">系统默认</small>
               </button>
             </div>
-            <p class="default-size-tip">保存后自动应用于所有新打开的列表页，并立即更新当前列表。</p>
           </div>
         </el-popover>
       </template>

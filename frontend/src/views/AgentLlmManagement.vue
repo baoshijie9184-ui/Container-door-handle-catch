@@ -5,7 +5,6 @@
         <span class="cc-usage-icon" aria-hidden="true"><AppIcon name="DataAnalysis" :size="18" /></span>
         <div>
           <h1>{{ supervisor ? '用量统计' : '我的用量' }}</h1>
-          <p>{{ supervisor ? '按供应商与模型统计调用消耗、请求日志与响应性能' : '查看本人模型调用消耗、趋势与请求日志' }}</p>
         </div>
       </div>
       <div class="cc-usage-actions">

@@ -1,17 +1,14 @@
 <template>
   <section class="recent-execution" aria-label="本会话最近保存的执行" :aria-busy="loading">
     <header class="recent-execution-heading"><h3><AppIcon name="Operation" :size="17" />最近执行</h3><el-button size="small" :loading="loading" :disabled="!sessionId" @click="$emit('refresh')"><AppIcon name="Refresh" :size="14" />重新读取</el-button></header>
-    <p class="recent-execution-scope">只读取当前会话保存的执行记录，刷新不会重新执行任务。</p>
     <el-alert v-if="error" :title="error" type="error" show-icon :closable="false" />
     <template v-else-if="loaded && trace && hasRecord">
       <div class="recent-execution-summary"><StatusBadge domain="task" :code="trace.status || 'UNKNOWN'" :label="traceStatus(trace.status)" /><span>{{ events.length }} 个已保存事件</span></div>
       <p class="recent-execution-time">记录更新 {{ traceTime(trace.updatedAt) }}</p>
       <ol v-if="visibleEvents.length" class="recent-execution-events"><li v-for="event in visibleEvents" :key="event.sequence" :data-tone="eventTone(event.type)"><span class="recent-event-symbol"><AppIcon :name="eventIcon(event.type)" :size="15" /></span><div><strong>{{ eventTitle(event) }}</strong><span>{{ event.payload.tool || event.payload.agent || '运行事件' }}</span><small>距运行开始 {{ traceDuration(event.payload.elapsedMs) }}</small></div></li></ol>
-      <p v-else class="recent-execution-note">本条记录未保存事件明细，不能据此判断工具是否执行。</p>
       <details class="recent-execution-identifiers"><summary>运行标识与框架</summary><dl><div><dt>运行编号</dt><dd>{{ trace.runId || '未记录' }}</dd></div><div><dt>记录框架</dt><dd>{{ trace.framework || '未记录' }}</dd></div></dl></details>
     </template>
-    <div v-else class="recent-execution-empty"><AppIcon :name="loading ? 'Connection' : 'Operation'" :size="25" /><strong>{{ loading ? '正在读取会话记录' : loaded ? '本次未读到已保存的执行' : '执行记录尚未读取' }}</strong><p>{{ loading ? '读取完成后显示状态与事件' : '可重新读取或打开执行记录；暂无记录不代表业务从未发生。' }}</p></div>
-    <p class="recent-execution-note">{{ visibleEvents.length ? '展示最近 8 个有效事件，' : '' }}事件记录与业务操作回执分别核对，完整日志和来源请打开执行记录。</p>
+    <div v-else class="recent-execution-empty"><AppIcon :name="loading ? 'Connection' : 'Operation'" :size="25" /><strong>{{ loading ? '正在读取会话记录' : loaded ? '暂无已保存的执行' : '执行记录尚未读取' }}</strong></div>
     <router-link class="recent-execution-link" :to="traceRoute" @click="$emit('navigate')">打开执行记录<AppIcon name="ArrowRight" :size="15" /></router-link>
   </section>
 </template>

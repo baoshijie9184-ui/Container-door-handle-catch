@@ -47,7 +47,6 @@
         @size-change="setRunsPageSize"
       />
       <el-button v-if="state.hasMoreRuns" :loading="state.historyLoading" @click="loadHistory(true)">加载更早运行</el-button>
-      <p class="trace-history-note"><el-icon><Lock /></el-icon>主站与独立 Agent 共用本人运行日志</p>
     </aside>
 
     <div
@@ -76,7 +75,6 @@
         <a v-if="state.selectedRun?.sessionId" :href="chatLink" class="trace-chat-link">返回会话 <el-icon><TopRight /></el-icon></a>
       </header>
       <p v-if="pageError || state.detailError" class="trace-error trace-inline-alert" role="alert">{{ pageError || state.detailError }}</p>
-      <p v-if="!journalEnabled && !initializing" class="trace-note trace-inline-alert">{{ journalKnown?'持久运行日志未启用':'运行日志能力尚未核对' }}，仅展示当前会话已有摘要；历史对话不会补造调用节点或耗时。</p>
       <template v-if="state.selectedRun || (!journalEnabled && events.length)">
         <div class="trace-run-overview">
           <div class="trace-overview-heading"><h3>{{ state.selectedRun?.mainAgent || store.agentHealth?.framework || '智能助手' }}</h3><button v-if="state.selectedRun" class="trace-copy-id" type="button" @click="copyRunId" title="复制运行编号"><el-icon><CopyDocument /></el-icon>{{ state.selectedRun.runId }}</button></div>
@@ -86,7 +84,6 @@
             <div><span>模型逻辑请求</span><strong>{{ formatCount(summary.modelRequests) }}<small> 次已记录开始</small></strong><small>{{ formatCount(summary.modelAttempts) }} 次候选调用 · {{ formatCount(summary.fallbackSelections) }} 次备用选择</small></div>
             <div><span>已加载完成事件的 Token</span><strong>{{ formatCount(tokenTotal) }}</strong><small>{{ formatCount(summary.usageRecords) }} / {{ formatCount(summary.completedModels) }} 条含用量</small><small v-if="summary.completedModels">输入 {{ formatCount(summary.inputTokens) }} / 输出 {{ formatCount(summary.outputTokens) }}</small></div>
           </div>
-          <p class="trace-note">用量仅来自当前已加载的模型完成事件，任一完成事件缺少对应值时该项合计显示未知；未记录的候选消耗及供应商内部重试不计入，不能作为账单。</p>
           <p class="trace-note">{{ traceTime(journalEnabled ? state.selectedRun?.startedAt : store.executionTrace?.updatedAt) }}<template v-if="state.selectedRun?.endedAt"> → {{ traceTime(state.selectedRun.endedAt) }}</template><span v-if="summary.denied"> · {{ formatCount(summary.denied) }} 次角色核验拒绝</span></p>
         </div>
         <div class="trace-view-tabs" role="group" aria-label="执行视图">
@@ -120,10 +117,9 @@
           </section>
 
           <section v-else-if="activeTab === 'results'" class="trace-results" aria-label="关联结果">
-            <h4>本次运行关联的业务结果</h4><p class="trace-note">仅展示消息中明确记录相同 runId 的卡片；刷新卡片会按当前账号重新核对业务权限。</p>
+            <h4>本次运行关联的业务结果</h4>
             <AgentResultCards v-for="message in linkedCards" :key="message.id" :message="message" />
-            <CollectionEmptyState v-if="!linkedCards.length" :loading="state.messagesLoading" :error="state.messagesError" empty-title="未找到明确关联的结果卡片" empty-description="只按消息中记录的运行编号关联，不根据消息时间推测归属。" @retry="refresh" />
-            <div class="trace-evidence-note"><el-icon><Document /></el-icon><div><strong>调用记录与调研来源</strong><p>原始事件只展示调用元数据，不包含工具参数与返回正文。已登记的脱敏地址、片段及引用关联在“调研来源”中单独查看；发生 Fetch 调用不代表已有来源证据或结论已经核实。</p><el-button text type="primary" size="small" @click="activeTab='sources'">查看已登记来源</el-button></div></div>
+            <CollectionEmptyState v-if="!linkedCards.length" :loading="state.messagesLoading" :error="state.messagesError" empty-title="未找到明确关联的结果卡片" @retry="refresh" />
           </section>
 
           <section v-else-if="activeTab === 'sources'" aria-label="调研来源">
@@ -134,32 +130,30 @@
           </section>
 
           <section v-else-if="activeTab === 'models'" aria-label="模型路由">
-            <h4>实际模型调用</h4><p class="trace-note">按模型请求编号展示已记录的候选调用、备用选择和熔断跳过。候选序号不等于供应商 HTTP 重试次数；SDK 内部重试尚未单独采集。</p><p class="trace-note">供应商标识对应系统接入配置，openai 也可指自定义 Responses 上游。模型名为适配器请求的名称，供应商内部转发未采集。</p>
-            <CollectionEmptyState v-if="!modelRequests.length" :loading="state.eventsLoading||state.detailLoading" :error="state.eventsError||state.detailError" empty-title="暂无调用级模型记录" empty-description="不从当前默认配置推断历史使用的模型；旧摘要可能未采集请求编号。" @retry="refresh" />
+            <h4>实际模型调用</h4>
+            <CollectionEmptyState v-if="!modelRequests.length" :loading="state.eventsLoading||state.detailLoading" :error="state.eventsError||state.detailError" empty-title="暂无调用级模型记录" @retry="refresh" />
             <TraceModelRequests v-else :key="state.selectedRun?.runId || 'legacy'" :requests="modelRequests" :loading="state.eventsLoading || state.detailLoading" @inspect="inspect" />
           </section>
 
           <section v-else-if="activeTab === 'messages'" aria-label="会话上下文">
-            <p class="trace-note">展示所属会话的消息上下文，可能包含多次运行；消息时间不用于推断本次运行的输入与回答。</p>
             <p v-if="state.messagesError&&displayedMessages.length" class="trace-error" role="alert">{{ state.messagesError }}</p>
             <ChatMessageList v-if="displayedMessages.length" :messages="displayedMessages" />
-            <CollectionEmptyState v-else :loading="state.messagesLoading" :error="state.messagesError" empty-title="没有可展示的会话上下文" empty-description="专业子执行可能没有独立聊天记录，可返回所属主会话查看。" @retry="refresh" />
+            <CollectionEmptyState v-else :loading="state.messagesLoading" :error="state.messagesError" empty-title="没有可展示的会话上下文" @retry="refresh" />
           </section>
 
           <section v-else aria-label="原始事件">
-            <p class="trace-note">当前已加载的白名单元数据。缺失字段保持缺失，不展示提示词、思考正文或凭证。</p>
             <pre class="trace-json" tabindex="0" role="region" aria-label="已加载的原始事件元数据">{{ JSON.stringify(events, null, 2) }}</pre>
           </section>
 
           <div class="trace-load-footer">
             <p v-if="state.eventsError" class="trace-error" role="alert">{{ state.eventsError }}</p>
             <el-button v-if="journalEnabled && (state.hasMoreEvents || state.eventsError)" :loading="state.eventsLoading" @click="reader.loadMore()">补读后续事件</el-button>
-            <span v-if="journalEnabled" class="trace-note">{{ complete ? '当前记录已读全' : '事件未读全，导出暂不可用' }} · 补读不会重新执行模型或工具</span>
+            <span v-if="journalEnabled" class="trace-note">{{ complete ? '当前记录已读全' : '事件未读全，导出暂不可用' }}</span>
           </div>
           <AgentActionList v-if="state.selectedRun" :key="state.selectedRun.runId" :run-id="state.selectedRun.runId" />
         </div>
       </template>
-      <div v-else class="trace-idle"><el-icon><Connection /></el-icon><h3>{{ initializing || state.detailLoading ? '正在读取执行记录' : !journalKnown ? '请先核对运行日志状态' : !journalEnabled ? '暂无已读取的会话摘要' : '选择一次运行，查看执行过程' }}</h3><p>模型请求、工具调用与权限事件以服务器记录为依据，可通过刷新记录重新核对。</p></div>
+      <div v-else class="trace-idle"><el-icon><Connection /></el-icon><h3>{{ initializing || state.detailLoading ? '正在读取执行记录' : !journalKnown ? '请先核对运行日志状态' : !journalEnabled ? '暂无已读取的会话摘要' : '选择一次运行，查看执行过程' }}</h3></div>
     </section>
 
     <Transition name="trace-inspector">
@@ -170,10 +164,7 @@
         <template v-if="selectedCall"><h4>同次工具调用</h4><p class="trace-note"><StatusBadge domain="traceExecution" :code="selectedCall.status" :label="traceStatus(selectedCall.status)" /> · 耗时 {{ traceDuration(selectedCall.durationMs) }}</p><button v-for="event in selectedCall.events" :key="event.sequence" class="trace-related-event" type="button" @click="inspect(event)"><span>#{{ event.sequence }} {{ eventTitle(event) }}</span><el-icon><ArrowRight /></el-icon></button></template>
         <template v-if="selectedModelRequest"><h4>同次模型逻辑请求</h4><button v-for="event in selectedModelRequest.events" :key="event.sequence" class="trace-related-event" type="button" @click="inspect(event)"><span>#{{ event.sequence }} {{ eventTitle(event) }}</span><el-icon><ArrowRight /></el-icon></button></template>
         <template v-if="parentCandidates.length"><h4>上级委派调用</h4><button v-for="call in parentCandidates" :key="call.key" class="trace-related-event" type="button" @click="inspect(call.events[0])">{{ call.tool }}<el-icon><TopRight /></el-icon></button></template>
-        <p v-else-if="selectedEvent.payload.parentCallId" class="trace-note">已记录父调用编号，对应节点尚未加载或未记录；不会按工具名称推测关联。</p>
-        <div v-if="eventCategory(selectedEvent.type)==='AUTHORIZATION'" class="trace-evidence-note"><p>角色核验通过仅表示允许调用工具，具体业务资源权限仍由服务端再次校验。</p></div>
-        <h4>记录中的运行配置</h4><RecordedFactList :fields="[{label:'记录的默认模型',value:state.selectedRun?.defaultModel || '未记录'},{label:'策略版本',value:state.selectedRun?.policyVersion || '未记录'}]" /><p class="trace-note">只使用本次运行记录，不从当前配置推测实际供应商或备用模型。</p>
-        <details v-if="store.agentHealth?.defaultModel" class="trace-config-reference"><summary>当前服务配置，仅供对照</summary><p class="trace-note">当前默认模型：{{ store.agentHealth.defaultModel }}。这不是本次运行的历史记录。</p></details>
+        <h4>记录中的运行配置</h4><RecordedFactList :fields="[{label:'记录的默认模型',value:state.selectedRun?.defaultModel || '未记录'},{label:'策略版本',value:state.selectedRun?.policyVersion || '未记录'}]" />
       </aside>
     </Transition>
   </section>
