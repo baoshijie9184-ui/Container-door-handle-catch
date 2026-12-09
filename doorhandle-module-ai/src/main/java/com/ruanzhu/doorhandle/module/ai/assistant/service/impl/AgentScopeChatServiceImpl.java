@@ -51,6 +51,8 @@ public class AgentScopeChatServiceImpl implements ChatConversationService, Agent
     private ObjectProvider<MessageExecutionLinks> executionLinks;
     @org.springframework.beans.factory.annotation.Autowired public void setExecutionLinks(ObjectProvider<MessageExecutionLinks> links){this.executionLinks=links;}
     private ObjectProvider<AgentWorkbenchApi> workbench;
+    private AgentMemoryIntents memoryIntents;
+    @org.springframework.beans.factory.annotation.Autowired(required=false) public void setMemoryIntents(AgentMemoryIntents intents){this.memoryIntents=intents;}
     @org.springframework.beans.factory.annotation.Autowired public void setWorkbench(ObjectProvider<AgentWorkbenchApi> workbench){this.workbench=workbench;}
 
     private AgentActor actor(String username) {
@@ -252,10 +254,8 @@ public class AgentScopeChatServiceImpl implements ChatConversationService, Agent
             if(links!=null)links.bind(tenant,sessionId,saved.getId(),run.runId());
             if(workbench!=null&&workbench.getIfAvailable()!=null&&saved.getId()!=null)workbench.getObject().turnSaved(actor,sessionId,saved.getId(),run.runId());
             try {
-                // Personal facts come from the user's message. Generated answers and retrieved
-                // business context must not become assertions attributed to the user.
-                if(usePrivateContext)memory.addMemoryAsync(tenant, sessionId, request.getContent(),
-                        Map.of("source", "agentscope-chat", "timestamp", System.currentTimeMillis(),"turn_id",saved.getId()!=null?saved.getId():run.runId()));
+                dispatchMemories(actor, tenant, sessionId, key, request.getContent(), restriction == null, usePrivateContext,
+                        run.runId(), saved.getId() != null ? saved.getId() : run.runId());
             } catch (RuntimeException error) { log.warn("对话记忆保存失败：errorType={}", error.getClass().getSimpleName()); }
             state = "COMPLETED";
             return saved;
@@ -269,11 +269,46 @@ public class AgentScopeChatServiceImpl implements ChatConversationService, Agent
             throw new BusinessException("智能助手执行失败，请稍后重试");
         } finally {
             var run = holder.get(); if (run != null && !run.result().isDone()) run.cancel().run();
+            if (memoryIntents != null && run != null && !"COMPLETED".equals(state)) memoryIntents.discard(run.runId());
             if (!trace.isEmpty()) try {
                 sessions.saveExecutionTrace(tenant, sessionId, json.writeValueAsString(Map.of("framework", "AgentScope", "runId", runId,
                         "status", state, "updatedAt", LocalDateTime.now().toString(), "events", trace)));
             } catch (Exception error) { log.warn("会话执行轨迹保存失败：errorType={}", error.getClass().getSimpleName()); }
             active.remove(key);
+        }
+    }
+    /**
+     * 是否提炼记忆由模型通过 save_memory 判断；用户明确要求记住时即使模型漏调也提炼用户原话。
+     * 回答保存后才派发写入；本轮仍在等待后台任务或补充信息时先暂存，避免执行中触发记忆服务写锁。
+     */
+    private void dispatchMemories(AgentActor actor, TenantContext tenant, String sessionId, String key, String userText,
+                                  boolean permitted, boolean privateContext, String runId, Object turnId) {
+        var contents = new ArrayList<String>(memoryIntents == null ? List.of() : memoryIntents.take(runId));
+        if (!permitted) return;
+        // Personal facts come from the user's message. Generated answers and retrieved
+        // business context must not become assertions attributed to the user.
+        if (contents.isEmpty() && privateContext && AgentMemoryIntents.explicitRequest(userText)) contents.add(userText);
+        if (waitingPhase(actor, sessionId) != null) {
+            if (memoryIntents != null) memoryIntents.defer(key, contents);
+            return;
+        }
+        if (memoryIntents != null) {
+            var pending = memoryIntents.takeDeferred(key);
+            for (int i = pending.size() - 1; i >= 0; i--) if (!contents.contains(pending.get(i))) contents.add(0, pending.get(i));
+        }
+        for (int i = 0; i < contents.size(); i++) {
+            Object turn = i == 0 ? turnId : turnId + ":" + i;
+            memory.addMemoryAsync(tenant, sessionId, contents.get(i),
+                    Map.of("source", "agentscope-chat", "timestamp", System.currentTimeMillis(), "turn_id", turn));
+        }
+    }
+    private String waitingPhase(AgentActor actor, String sessionId) {
+        try {
+            var api = workbench == null ? null : workbench.getIfAvailable();
+            return api == null ? null : api.waitingPhase(actor, sessionId);
+        } catch (RuntimeException error) {
+            log.warn("工作台等待状态读取失败：errorType={}", error.getClass().getSimpleName());
+            return null;
         }
     }
     private ReferenceContext referenceContext(AgentActor actor, TenantContext tenant, String sessionId, String query) {

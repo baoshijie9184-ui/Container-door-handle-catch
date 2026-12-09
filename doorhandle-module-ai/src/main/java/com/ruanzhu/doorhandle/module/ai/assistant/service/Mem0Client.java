@@ -384,18 +384,23 @@ public class Mem0Client {
             throw new org.springframework.web.server.ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "记忆服务暂不可用；操作结果需要刷新核对");
         }
     }
+    private static final long[] READ_RETRY_DELAYS_MS = {200L, 600L};
     private ResponseEntity<JsonNode> exchangeBridge(String path, HttpEntity<?> request) {
         var client = restTemplate();
         String url = serviceUrl + path;
         boolean read = path.equals("/memories/owned/list") || path.equals("/memories/owned/get");
-        try {
-            return client.exchange(url, HttpMethod.POST, request, JsonNode.class);
-        } catch (HttpServerErrorException error) {
-            if (!read || !Set.of(502, 503, 504).contains(error.getStatusCode().value())) throw error;
-        } catch (ResourceAccessException error) {
-            if (!read || Thread.currentThread().isInterrupted()) throw error;
+        for (int attempt = 0; ; attempt++) {
+            try {
+                return client.exchange(url, HttpMethod.POST, request, JsonNode.class);
+            } catch (HttpServerErrorException error) {
+                if (!read || !Set.of(502, 503, 504).contains(error.getStatusCode().value()) || attempt >= READ_RETRY_DELAYS_MS.length) throw error;
+            } catch (ResourceAccessException error) {
+                if (!read || Thread.currentThread().isInterrupted() || attempt >= READ_RETRY_DELAYS_MS.length) throw error;
+            }
+            // 只读请求在记忆服务短暂繁忙时退避重试，写入和治理请求不自动重做。
+            try { Thread.sleep(READ_RETRY_DELAYS_MS[attempt]); }
+            catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); throw new ResourceAccessException("记忆读取已中断"); }
         }
-        return client.exchange(url, HttpMethod.POST, request, JsonNode.class);
     }
     private HttpHeaders bridgeHeaders() {
         var headers = new HttpHeaders(); headers.setContentType(MediaType.APPLICATION_JSON);

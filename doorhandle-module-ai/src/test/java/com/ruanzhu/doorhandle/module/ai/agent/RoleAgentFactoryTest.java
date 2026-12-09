@@ -178,6 +178,49 @@ class RoleAgentFactoryTest {
         assertThatThrownBy(() -> factory.create(employee, "supervisor-main")).isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> factory.create(employee, "model-ops")).isInstanceOf(AccessDeniedException.class);
     }
+    @Test void modelJudgedMemoryIsRecordedForTheRunAndOnlyAdvertisedWithTheRegistry() {
+        var model=mock(Model.class);when(model.getModelName()).thenReturn("memory-fixture");var step=new java.util.concurrent.atomic.AtomicInteger();
+        when(model.stream(anyList(),anyList(),any())).thenAnswer(inv->{
+            io.agentscope.core.message.ContentBlock block=switch(step.getAndIncrement()){
+                case 0->io.agentscope.core.message.ToolUseBlock.builder().id("memory-1").name(RoleAgentFactory.SAVE_MEMORY_TOOL).input(java.util.Map.of("content","用户希望验收资料默认导出为 PDF")).content("{\"content\":\"用户希望验收资料默认导出为 PDF\"}").build();
+                default->io.agentscope.core.message.TextBlock.builder().text("已提交记忆提炼").build();
+            };
+            return reactor.core.publisher.Flux.just(io.agentscope.core.model.ChatResponse.builder().content(java.util.List.of(block)).build());
+        });
+        var settings=new AgentScopeProperties();settings.setWorkspace(workspace.toString());
+        var factory=new RoleAgentFactory(settings,new BusinessToolkitFactory(mock(DetectionAgentReadApi.class),mock(ResourceAgentReadApi.class),mock(ModelAgentReadApi.class),new ObjectMapper()),id->model);
+        var run=mock(com.ruanzhu.doorhandle.module.ai.journal.AgentJournal.Run.class);when(run.id()).thenReturn("run-mem");
+        try(var agent=(io.agentscope.harness.agent.HarnessAgent)factory.create(employee,null,new com.ruanzhu.doorhandle.module.ai.journal.AgentJournalMiddleware(run,employee))){
+            assertThat(agent.getToolkit().getToolNames()).doesNotContain(RoleAgentFactory.SAVE_MEMORY_TOOL);
+        }
+        var intents=new com.ruanzhu.doorhandle.module.ai.assistant.service.AgentMemoryIntents();factory.setMemoryIntents(intents);
+        try(var agent=(io.agentscope.harness.agent.HarnessAgent)factory.create(employee,null,new com.ruanzhu.doorhandle.module.ai.journal.AgentJournalMiddleware(run,employee))){
+            assertThat(agent.getToolkit().getToolNames()).contains(RoleAgentFactory.SAVE_MEMORY_TOOL);
+            assertThat(agent.call("请记住我的验收资料默认导出为 PDF").block(java.time.Duration.ofSeconds(10)).getTextContent()).contains("已提交");
+        }
+        assertThat(intents.take("run-mem")).containsExactly("用户希望验收资料默认导出为 PDF");
+        verify(run,never()).event(eq("AUTHORIZATION_DENIED"),any());
+    }
+    @Test void simpleRosterQueryCompletesInTheSameTurnThroughOneSpecialistTool() {
+        var model=mock(Model.class);when(model.getModelName()).thenReturn("roster-fixture");var step=new java.util.concurrent.atomic.AtomicInteger();
+        when(model.stream(anyList(),anyList(),any())).thenAnswer(inv->{
+            io.agentscope.core.message.ContentBlock block=switch(step.getAndIncrement()){
+                case 0->io.agentscope.core.message.ToolUseBlock.builder().id("delegate-roster").name("delegate_resource_management").input(java.util.Map.of("question","采集人员有哪些")).content("{\"question\":\"采集人员有哪些\"}").build();
+                case 1->io.agentscope.core.message.ToolUseBlock.builder().id("roster").name("list_employees").input(java.util.Map.of("employeeType","COLLECTION","status","ALL")).content("{\"employeeType\":\"COLLECTION\",\"status\":\"ALL\"}").build();
+                default->io.agentscope.core.message.TextBlock.builder().text("当前采集人员：陈二").build();
+            };
+            return reactor.core.publisher.Flux.just(io.agentscope.core.model.ChatResponse.builder().content(java.util.List.of(block)).build());
+        });
+        var resources=mock(ResourceAgentReadApi.class);
+        when(resources.employees(eq(supervisor),any())).thenReturn(new ResourceAgentReadApi.EmployeeMatches(java.util.List.of(),0,1,50));
+        var settings=new AgentScopeProperties();settings.setWorkspace(workspace.toString());
+        var factory=new RoleAgentFactory(settings,new BusinessToolkitFactory(mock(DetectionAgentReadApi.class),resources,mock(ModelAgentReadApi.class),new ObjectMapper()),id->model);
+        try(var agent=(io.agentscope.harness.agent.HarnessAgent)factory.create(supervisor,null)){
+            assertThat(agent.call("采集人员有哪些").block(java.time.Duration.ofSeconds(10)).getTextContent()).contains("陈二");
+        }
+        verify(resources).employees(eq(supervisor),argThat(query->query.employeeType().equals("COLLECTION")));
+        assertThat(step.get()).isEqualTo(4);
+    }
     @Test void mainAgentsHaveOnlyFourExplicitDelegatesAndNeverShareInstances() {
         try (var models = mockStatic(ModelRegistry.class)) {
             models.when(() -> ModelRegistry.resolve(anyString())).thenReturn(mock(Model.class));

@@ -46,7 +46,8 @@ public final class PersistentContextMiddleware implements MiddlewareBase {
         var state=RuntimeContext.resolveAgentState(context==null?RuntimeContext.empty():context,react);if(state==null)return Flux.error(new IllegalStateException("上下文状态不可用"));
         var system=input.messages().stream().filter(m->m.getRole()==MsgRole.SYSTEM).toList();var conversation=input.messages().stream().filter(m->m.getRole()!=MsgRole.SYSTEM).toList();
         Mono<List<Msg>> prepared;
-        if(initialized.get()){store.assertTaskReadable(actor,session,scope.contextTask());store.validateMessages(actor,session,new HashSet<>(List.of(key,runtimeKey)),conversation);prepared=Mono.just(conversation);}
+        boolean verified = false;
+        if(initialized.get()){store.assertTaskReadable(actor,session,scope.contextTask());store.validateMessages(actor,session,new HashSet<>(List.of(key,runtimeKey)),conversation);verified=true;prepared=Mono.just(conversation);}
         else{
             Mono<List<Msg>> prefix=key.equals("main")?history(context,agent.getName()):Mono.just(List.of());
             prepared=prefix.map(previous->{var messages=new ArrayList<>(previous);messages.addAll(boot.initial());
@@ -58,16 +59,18 @@ public final class PersistentContextMiddleware implements MiddlewareBase {
                 store.initialized(actor,session,key,scope.contextTask(),()->{store.recordSeed(actor,session,key,scope.contextTask(),scope.runId(),List.copyOf(seedSources));scope.persistContext(agent,context);});initialized.set(true);return List.copyOf(messages);
             });
         }
-        if(compactor!=null)prepared=prepared.flatMap(messages->{
+        if(compactor!=null){verified=false;prepared=prepared.flatMap(messages->{
             var prior=store.load(actor,session,runtimeKey);long expected=prior==null?store.revision(actor,session,runtimeKey):prior.revision();
             return compactor.compact(context,messages,agent.getName(),candidate->{
             var refs=new ArrayList<Source>(store.collect(messages.subList(0,candidate.cutoff())));refs.addAll(store.inheritedSources(actor,session,messages.subList(0,candidate.cutoff())));refs.addAll(store.taskSources(actor,session,scope.contextTask()));if(prior!=null)refs.addAll(prior.sources());
             long covered=(prior==null?0:prior.covered())+candidate.cutoff()-(prior==null?0:1);
             var saved=store.save(actor,session,runtimeKey,scope.runId(),expected,covered,DurableContextStore.hash(store.write(messages.stream().map(Msg::getTextContent).toList())),candidate.summary(),candidate.messages().get(0),refs,messages.subList(0,candidate.cutoff()));
             candidate.messages().set(0,saved.message());
-        }).map(result->result.isPresent()?result.get().messages():messages);});
+        }).map(result->result.isPresent()?result.get().messages():messages);});}
+        final boolean alreadyVerified = verified;
         return prepared.flatMapMany(messages->{
-            store.assertTaskReadable(actor,session,scope.contextTask());store.validateMessages(actor,session,new HashSet<>(List.of(key,runtimeKey)),messages);state.contextMutable().clear();state.contextMutable().addAll(messages);
+            if(!alreadyVerified){store.assertTaskReadable(actor,session,scope.contextTask());store.validateMessages(actor,session,new HashSet<>(List.of(key,runtimeKey)),messages);}
+            state.contextMutable().clear();state.contextMutable().addAll(messages);
             var actual=new ArrayList<>(system);actual.addAll(messages);return next.apply(new ReasoningInput(actual,input.tools(),input.options()));
         });
     });}

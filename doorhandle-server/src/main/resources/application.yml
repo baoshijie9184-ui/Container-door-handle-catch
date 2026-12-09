@@ -324,6 +324,7 @@ agentscope:
     files: ${AGENT_WORKBENCH_FILES:false}
     forks: ${AGENT_WORKBENCH_FORKS:true}
     children: ${AGENT_WORKBENCH_CHILDREN:true}
+    async-delegation: ${AGENT_WORKBENCH_ASYNC_DELEGATION:false}
     jobs: ${AGENT_WORKBENCH_JOBS:true}
     usage: ${AGENT_WORKBENCH_USAGE:true}
     recovery: ${AGENT_WORKBENCH_RECOVERY:true}

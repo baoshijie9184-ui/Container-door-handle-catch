@@ -37,7 +37,15 @@ final class ContextProvenance {
         if(output.getState()!=null&&Set.of("ERROR","FAILED").contains(output.getState().name()))return List.of();
         var result=new LinkedHashSet<Source>();inputs(result,tool,input);String text=text(output);lexical(result,text);
         boolean proposal=Set.of("propose_quality_assignment","propose_detection_retry","propose_detection_creation","propose_collection_dispatch").contains(tool);
-        boolean child=tool.equals("start_background_task")||tool.equals("get_background_task")||tool.startsWith("delegate_");
+        boolean child=tool.equals("start_background_task")||tool.equals("get_background_task");
+        if(tool.startsWith("delegate_")){
+            if(text.stripLeading().startsWith("{"))try{
+                var root=json.readTree(text);
+                if(root!=null&&root.isObject()&&"CHILD".equals(root.path("kind").asText())&&root.path("id").isTextual())add(result,"CHILD",root,"id");
+            }catch(com.fasterxml.jackson.core.JsonProcessingException ignored){}
+            if(result.size()>2000)throw new IllegalStateException("工具来源超过本轮上限，未保存残缺来源");
+            return List.copyOf(result);
+        }
         if(!BUSINESS.contains(tool)&&!proposal&&!child&&!Set.of("list_workspace_files","create_artifact").contains(tool))return List.copyOf(result);
         try{
             var root=json.readTree(text);if(root==null||!root.isObject())throw new IllegalStateException("工具来源结构缺失");

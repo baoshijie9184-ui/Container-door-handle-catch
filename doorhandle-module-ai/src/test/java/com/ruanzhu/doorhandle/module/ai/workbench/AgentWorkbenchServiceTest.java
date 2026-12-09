@@ -356,19 +356,30 @@ class AgentWorkbenchServiceTest {
         var delegate=mock(AgentTool.class);
         when(delegate.getName()).thenReturn("delegate_detection_task");
         when(delegate.isReadOnly()).thenReturn(true);
+        when(delegate.callAsync(any())).thenReturn(reactor.core.publisher.Mono.just(ToolResultBlock.text("同步查询结果：共 5 张图片")));
         toolkit.registerAgentTool(delegate);
         scope.install(toolkit);
 
-        assertThat(toolkit.getToolNames()).contains("delegate_detection_task","ask_user_question","update_task_list")
+        assertThat(toolkit.getToolNames()).contains("delegate_detection_task","start_background_task","ask_user_question","update_task_list")
                 .doesNotContain("submit_plan");
         assertThat(scope.resolveReply("直接返回查询结果")).isEqualTo("直接返回查询结果");
         assertThat(scope.waiting()).isFalse();
         var input=Map.<String,Object>of("question","查询已授权的任务");
         var call=ToolCallParam.builder().toolUseBlock(new ToolUseBlock("read-task",delegate.getName(),input)).input(input).build();
-        assertThat(toolkit.getTool(delegate.getName()).callAsync(call).block()).isNotNull();
+        var syncResult=toolkit.getTool(delegate.getName()).callAsync(call).block();
+        assertThat(syncResult).isNotNull();
+        assertThat(syncResult.getOutput().toString()).contains("同步查询结果");
+        verify(delegate).callAsync(any());
+        assertThat(scope.waiting()).isFalse();
+        assertThat(service.waitingPhase(alice,"s1")).isNull();
+        assertThat(service.list(alice,"s1")).noneMatch(row->row.kind().equals("CHILD")||row.kind().equals("PLAN"));
+
+        // 模型自主判断属于长任务时，仍可显式调用 start_background_task 启动后台子任务。
+        var bgInput=Map.<String,Object>of("specialist","detection-task","question","批量扫描整批图片文件夹并生成汇总");
+        var bgCall=ToolCallParam.builder().toolUseBlock(new ToolUseBlock("bg-task","start_background_task",bgInput)).input(bgInput).build();
+        assertThat(toolkit.getTool("start_background_task").callAsync(bgCall).block()).isNotNull();
         assertThat(service.waitingPhase(alice,"s1")).isEqualTo("WAITING_CHILD");
         assertThat(item("CHILD").status()).isEqualTo("QUEUED");
-        assertThat(service.list(alice,"s1")).noneMatch(row->row.kind().equals("PLAN"));
         commitBoundary(scope);
         scope.release();
     }

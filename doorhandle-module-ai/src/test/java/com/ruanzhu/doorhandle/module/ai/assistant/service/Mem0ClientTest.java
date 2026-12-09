@@ -17,7 +17,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.*;
 
 class Mem0ClientTest {
-    @Test void onlyOwnedReadsRetryOnceOnTemporaryBridgeFailures() throws Exception {
+    @Test void onlyOwnedReadsRetryWithBackoffOnTemporaryBridgeFailures() throws Exception {
         var owner = new TenantContext(42L, "alice");
         var replies = new java.util.concurrent.LinkedBlockingQueue<Integer>();
         var calls = new java.util.concurrent.CopyOnWriteArrayList<String>();
@@ -43,7 +43,7 @@ class Mem0ClientTest {
             ReflectionTestUtils.setField(client, "enabled", true);
             ReflectionTestUtils.setField(client, "bridgeToken", "fixture");
             ReflectionTestUtils.setField(client, "serviceUrl", "http://127.0.0.1:" + server.getAddress().getPort());
-            replies.addAll(List.of(503, 200, 502, 200, 504, 503, 404, 503));
+            replies.addAll(List.of(503, 200, 502, 200, 504, 503, 503, 404, 503));
             assertThat(client.listOwned(owner, 10, 0).items()).isEmpty();
             assertThat(client.getOwned(owner, "mine").digest()).isEqualTo(digest);
             assertThatThrownBy(() -> client.getOwned(owner, "mine")).isInstanceOfSatisfying(
@@ -53,7 +53,7 @@ class Mem0ClientTest {
             assertThatThrownBy(() -> client.deleteOwned(owner, "mine", digest)).isInstanceOfSatisfying(
                     org.springframework.web.server.ResponseStatusException.class, e -> assertThat(e.getStatusCode().value()).isEqualTo(503));
             assertThat(replies).isEmpty();
-            assertThat(calls).containsExactlyElementsOf(List.of("list","list","get","get","get","get","get","delete")
+            assertThat(calls).containsExactlyElementsOf(List.of("list","list","get","get","get","get","get","get","delete")
                     .stream().map(op -> "/memories/owned/" + op + ":" + owner.mem0UserId()).toList());
         } finally {
             server.stop(0);

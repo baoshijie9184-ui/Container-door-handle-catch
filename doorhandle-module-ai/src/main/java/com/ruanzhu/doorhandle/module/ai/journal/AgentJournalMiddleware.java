@@ -23,7 +23,8 @@ public class AgentJournalMiddleware implements MiddlewareBase {
     private com.ruanzhu.doorhandle.module.ai.mcp.LocalMcpService mcp;
     private Set<String> workbenchTools=Set.of();
     private Set<String> directTools=Set.of();
-    public void withDirectTools(Set<String> tools){this.directTools=Set.copyOf(tools);}
+    public void withDirectTools(Set<String> tools){var merged=new HashSet<>(this.directTools);merged.addAll(tools);this.directTools=Set.copyOf(merged);}
+    public void addDirectTool(String tool){if(tool==null||tool.isBlank())return;var merged=new HashSet<>(this.directTools);merged.add(tool);this.directTools=Set.copyOf(merged);}
     private boolean detectionRetry, detectionCreation, collectionDispatch, resourceOperations, detectionOperations, reportWorkflow, modelOperations, systemOperations;
     public AgentJournalMiddleware withDetectionCreation(boolean enabled){detectionCreation=enabled;return this;}
     public AgentJournalMiddleware withDetectionRetry(boolean enabled){detectionRetry=enabled;return this;}
@@ -130,6 +131,7 @@ public class AgentJournalMiddleware implements MiddlewareBase {
                 payload.put("scope",actor.supervisor()?"SINGLE_ENTERPRISE":"OWNED_OR_ASSIGNED");
                 if(Set.of(com.ruanzhu.doorhandle.module.ai.evolution.SkillEvolutionService.PROPOSE,com.ruanzhu.doorhandle.module.ai.evolution.SkillEvolutionService.LOAD).contains(call.getName()))payload.put("policyVersion",com.ruanzhu.doorhandle.module.ai.evolution.SkillEvolutionService.POLICY);
                 if(Set.of(com.ruanzhu.doorhandle.module.ai.mcp.LocalMcpService.PROPOSE,com.ruanzhu.doorhandle.module.ai.mcp.FetchMcpRuntime.TOOL).contains(call.getName())){payload.put("policyVersion",com.ruanzhu.doorhandle.module.ai.mcp.LocalMcpService.POLICY);payload.put("scope","USER_PRIVATE_MCP_PUBLIC_WEB");}
+                if(com.ruanzhu.doorhandle.module.ai.agent.RoleAgentFactory.SAVE_MEMORY_TOOL.equals(call.getName())){payload.put("policyVersion","user-memory-v1");payload.put("scope","CURRENT_ACCOUNT");}
                 run.event(permitted?"AUTHORIZATION_ALLOWED":"AUTHORIZATION_DENIED",payload);
                 if(!permitted)throw new AccessDeniedException("工具没有当前角色权限");
                 if(evolution!=null&&com.ruanzhu.doorhandle.module.ai.evolution.SkillEvolutionService.LOAD.equals(call.getName()))evolution.assertReadable(actor,call.getInput());

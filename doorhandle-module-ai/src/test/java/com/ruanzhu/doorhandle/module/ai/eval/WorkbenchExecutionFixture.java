@@ -79,7 +79,7 @@ final class WorkbenchExecutionFixture implements AutoCloseable {
         doAnswer(inv->{owned(inv.getArgument(0),inv.getArgument(1));return null;}).when(app).assertOwned(any(),anyString());
         when(app.externalJobs(any(),anyString())).thenReturn(List.of());
         var provider=mock(ObjectProvider.class);when(provider.getObject()).thenReturn(app);
-        var settings=new WorkbenchProperties();settings.setEnabled(true);settings.setFiles(false);settings.setForks(false);
+        var settings=new WorkbenchProperties();settings.setEnabled(true);settings.setFiles(false);settings.setForks(false);settings.setAsyncDelegation(true);
         workbench=new AgentWorkbenchService(new WorkbenchStore(jdbc,tx,json),settings,users,provider,factory,journal);
         org.springframework.test.util.ReflectionTestUtils.invokeMethod(workbench,"validate");
         conversations=new AgentScopeConversationService(factory,registry,properties,journal);conversations.setWorkbench(workbench);

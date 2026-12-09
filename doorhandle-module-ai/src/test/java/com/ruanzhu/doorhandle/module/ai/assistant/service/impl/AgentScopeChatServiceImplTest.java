@@ -132,7 +132,7 @@ class AgentScopeChatServiceImplTest {
         var answer=service.handleUserMessage("alice",request());
         var envelope=new ObjectMapper().readValue(answer.getContent(),AgentCards.Envelope.class);
         assertThat(envelope.text()).isEqualTo("查询完成");assertThat(envelope.cards()).containsExactly(ref);assertThat(envelope.runId()).isEqualTo("run-1");
-        verify(memory).addMemoryAsync(any(),eq("s1"),eq("查询任务"),anyMap());
+        verify(memory, never()).addMemoryAsync(any(), anyString(), anyString(), anyMap());
     }
     @Test void restoredCardAnswerIsWithheldWhenTheFallbackHasNoProvenanceReader() throws Exception {
         var message=new ChatMessageResponse();message.setRole("assistant");message.setMessageType("AGENT_CARDS");
@@ -211,7 +211,7 @@ class AgentScopeChatServiceImplTest {
         when(sessions.appendAssistantMessage(any(),eq("s1"),eq("统一回答"),eq("TEXT"),eq("AGENTSCOPE"),isNull())).thenReturn(saved);
         var run=service.start(new AgentActor(1,"alice",AgentActor.Role.INSPECTOR),"s1","request-1","当前问题",event->{});
         assertThat(run.result().get().text()).isEqualTo("统一回答");assertThat(run.result().get().runId()).isEqualTo("durable-1");assertThat(run.result().get().messageId()).isEqualTo(41L);assertThat(saved.getRunId()).isEqualTo("durable-1");verify(sessions).appendUserMessage(any(),eq("s1"),eq("当前问题"));verify(sessions).appendAssistantMessage(any(),eq("s1"),eq("统一回答"),eq("TEXT"),eq("AGENTSCOPE"),isNull());
-        verify(memory).addMemoryAsync(any(),eq("s1"),eq("当前问题"),anyMap());
+        verify(memory, never()).addMemoryAsync(any(), anyString(), anyString(), anyMap());
         var savedOrder=inOrder(sessions,links);
         savedOrder.verify(sessions).appendAssistantMessage(any(),eq("s1"),eq("统一回答"),eq("TEXT"),eq("AGENTSCOPE"),isNull());
         savedOrder.verify(links).bind(eq(new com.ruanzhu.doorhandle.framework.security.TenantContext(1L,"alice")),eq("s1"),eq(41L),eq("durable-1"));
@@ -229,6 +229,42 @@ class AgentScopeChatServiceImplTest {
         verify(memory).addMemoryAsync(any(),eq("s1"),eq(input.getContent()),argThat(metadata->
                 metadata.get("turn_id").equals(42L)&&metadata.get("source").equals("agentscope-chat")));
         verify(sessions).appendAssistantMessage(any(),eq("s1"),contains("CSV"),eq("TEXT"),eq("AGENTSCOPE"),isNull());
+    }
+    @Test void modelDecidedMemoriesDispatchAfterTurnAndDeferWhileWaitingForBackgroundChild(){
+        var intents = new AgentMemoryIntents();
+        service.setMemoryIntents(intents);
+        var wb = mock(AgentWorkbenchApi.class);
+        ObjectProvider<AgentWorkbenchApi> wbProvider = mock(ObjectProvider.class);
+        when(wbProvider.getIfAvailable()).thenReturn(wb);
+        service.setWorkbench(wbProvider);
+
+        // 1. 纯寒暄与普通业务查询，模型未调用 save_memory 时不触发记忆写入
+        var greeting = request(); greeting.setContent("你好");
+        when(api.start(any(), anyString(), anyList(), anyString(), any())).thenReturn(
+                new AgentConversationApi.Run(CompletableFuture.completedFuture("你好，有什么可以帮您？"), () -> {}, "run-greet"));
+        when(sessions.appendAssistantMessage(any(), any(), any(), any(), any(), any())).thenAnswer(inv -> {
+            var s = new ChatMessageResponse(); s.setId(50L); s.setContent(inv.getArgument(2)); return s;
+        });
+        service.handleUserMessage("alice", greeting);
+        verify(memory, never()).addMemoryAsync(any(), anyString(), anyString(), anyMap());
+
+        // 2. 模型判断需要记住且当前处于 WAITING_CHILD 时先暂存，不提前触发 Mem0 写锁
+        when(wb.waitingPhase(any(), eq("s1"))).thenReturn("WAITING_CHILD");
+        var deferredInput = request(); deferredInput.setContent("以后默认按武汉市区统计，顺便跑个长任务");
+        when(api.start(any(), anyString(), anyList(), anyString(), any())).thenAnswer(inv -> {
+            intents.record("run-wait", "用户默认按武汉市区统计");
+            return new AgentConversationApi.Run(CompletableFuture.completedFuture("后台任务已排队"), () -> {}, "run-wait");
+        });
+        service.handleUserMessage("alice", deferredInput);
+        verify(memory, never()).addMemoryAsync(any(), anyString(), anyString(), anyMap());
+
+        // 3. 续跑完成且不再等待后，统一派发暂存的模型记忆
+        when(wb.waitingPhase(any(), eq("s1"))).thenReturn(null);
+        when(api.start(any(), anyString(), anyList(), anyString(), any())).thenReturn(
+                new AgentConversationApi.Run(CompletableFuture.completedFuture("长任务已完成"), () -> {}, "run-done"));
+        var cont = request(); cont.setContent("后台任务已结束");
+        service.handleQueuedMessage("alice", cont, "cont-1", "WORKBENCH");
+        verify(memory).addMemoryAsync(any(), eq("s1"), eq("用户默认按武汉市区统计"), anyMap());
     }
     @Test void longKnowledgeReferenceCannotTruncateTheAccountPreference(){
         settings.setRagEnabled(true);

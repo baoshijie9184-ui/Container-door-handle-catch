@@ -59,7 +59,8 @@ public class AgentScopeConfiguration {
             AgentModelService models,org.springframework.beans.factory.ObjectProvider<com.ruanzhu.doorhandle.module.ai.evolution.SkillEvolutionService> evolution,
             org.springframework.beans.factory.ObjectProvider<com.ruanzhu.doorhandle.module.ai.mcp.LocalMcpService> mcp,
             org.springframework.beans.factory.ObjectProvider<com.ruanzhu.doorhandle.module.ai.context.DurableContextStore> contexts,
-            com.ruanzhu.doorhandle.contracts.security.BusinessUserDirectory users) {
-        var factory=new RoleAgentFactory(properties, toolkits, models::resolve,evolution.getIfAvailable(),mcp.getIfAvailable(),users);factory.setVersionedModels(models::resolveAt,models::currentDefault);factory.setDurableContexts(contexts.getIfAvailable());return factory;
+            com.ruanzhu.doorhandle.contracts.security.BusinessUserDirectory users,
+            org.springframework.beans.factory.ObjectProvider<com.ruanzhu.doorhandle.module.ai.assistant.service.AgentMemoryIntents> memoryIntents) {
+        var factory=new RoleAgentFactory(properties, toolkits, models::resolve,evolution.getIfAvailable(),mcp.getIfAvailable(),users);factory.setVersionedModels(models::resolveAt,models::currentDefault);factory.setDurableContexts(contexts.getIfAvailable());factory.setMemoryIntents(memoryIntents.getIfAvailable());return factory;
     }
 }
