@@ -7,7 +7,7 @@ const sections = [
   ['/quality/reports', '检测报告审批', 'DocumentChecked', '审批中心'],
   ['/profile-approvals', '个人资料审批', 'User', '审批中心'],
   ['/personal-profile', '个人信息', 'User', '资源与模型'],
-  ['/inspection/tasks', '任务列表', 'Tickets', '检测业务'],
+  ['/inspection/tasks', '个人检测任务', 'Tickets', '检测业务'],
   ['/inspection/uploads', '上传记录', 'FolderOpened', '记录中心'],
   ['/inspection/history', '检测记录', 'DocumentCopy', '记录中心'],
   ['/inspection', '检测工作台', 'Picture', '检测业务'],

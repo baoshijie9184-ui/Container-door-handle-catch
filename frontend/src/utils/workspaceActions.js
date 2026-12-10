@@ -7,10 +7,10 @@ export const productionDispatch = {
 
 // The visible navigation groups are the source of pages for the current account.
 const keywords = {
-  '/inspection/tasks': '任务总表 我的任务 接单 派发检测 复检任务 待我复检 OSS 图片文件夹推理 进度',
+  '/inspection/tasks': '个人检测任务 我的任务 接单 派发检测 复检任务 待我复检 OSS 图片文件夹推理 进度',
   '/operations/collection-dispatch': '图片采集 采集派发任务',
   '/inspection/uploads/dispatch': '可派单 分配初次检测任务 分配复检任务 派发检测 批次审批 批准使用',
-  '/inspection/tasks/verification': '任务总表 复检任务 复检派单 办理复检 复检列表 核对模型结果',
+  '/inspection/tasks/verification': '个人检测任务 复检任务 复检派单 办理复检 复检列表 核对模型结果',
   '/operations/maintenance-dispatch': '设备维修派发 维修工单',
   '/inspection/uploads/mine': '我的上传 个人上传记录 我上传的图片 我的上传历史 本人上传',
   '/inspection/uploads/all': '图片上传记录 全部上传 按工号查询 上传历史 已上传图片 OSS 原图文件夹 上传批次 上传人',

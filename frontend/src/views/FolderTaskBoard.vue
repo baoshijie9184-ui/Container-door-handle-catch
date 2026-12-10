@@ -6,7 +6,7 @@
         <h1>{{ uploadsOnly || taskList ? route.meta.title : inboxTitle || boardTitle }}</h1>
       </div>
       <nav class="board-links" aria-label="相关操作">
-        <router-link v-if="supervisor && (uploadsOnly || taskList)" to="/inspection/tasks"><AppIcon name="Tickets" :size="16"/>任务总表</router-link>
+        <router-link v-if="supervisor && (uploadsOnly || taskList)" to="/inspection/tasks"><AppIcon name="Tickets" :size="16"/>个人检测任务</router-link>
         <router-link v-if="!supervisor && uploadsOnly && user.identity?.employeeType === 'DETECTION'" class="new-upload" to="/upload"><AppIcon name="Upload" :size="16"/>上传图片文件夹</router-link>
         <router-link v-if="employeeTasks" to="/inspection/history"><AppIcon name="DocumentCopy" :size="16"/>检测记录</router-link>
         <router-link v-if="!supervisor && uploadsOnly" :to="employeeScopeLink(true)"><AppIcon name="Tickets" :size="16"/>我的待办</router-link>
@@ -225,7 +225,7 @@ const historyLedger=computed(()=>Boolean(route.meta.historyLedger))
 const awaitingDispatch=computed(()=>Boolean(route.meta.awaitingDispatch))
 const reviewingUploads=computed(()=>supervisor.value && awaitingDispatch.value && route.query.review==='1')
 const uploadsOnly=computed(()=>Boolean(uploadScope.value))
-const boardTitle=computed(()=>supervisor.value ? '任务总表' : '我的任务')
+const boardTitle=computed(()=>'个人检测任务')
 const taskList=computed(()=>route.meta.taskList)
 const verificationList=computed(()=>taskList.value==='verification')
 const inbox=computed(()=>!uploadsOnly.value && !supervisor.value && employeeInbox(route.query))

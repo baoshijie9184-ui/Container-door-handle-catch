@@ -61,7 +61,7 @@ const routes = [
       {
         path: 'inspection/tasks', name: 'folderTaskBoard',
         component: () => import('../views/FolderTaskBoard.vue'),
-        meta: { title: '任务总表', requiresAuth: true }
+        meta: { title: '个人检测任务', requiresAuth: true }
       },
       {
         path: 'inspection/tasks/detection',
