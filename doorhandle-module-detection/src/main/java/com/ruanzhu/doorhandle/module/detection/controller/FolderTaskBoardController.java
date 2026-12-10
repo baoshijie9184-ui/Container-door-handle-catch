@@ -30,7 +30,11 @@ public class FolderTaskBoardController {
     public Result<FolderTaskBoard.PageRows> list(@RequestParam(required=false) String phase,@RequestParam(required=false) String keyword,
             @RequestParam(required=false) String directory, @RequestParam(defaultValue="false") boolean inbox, @RequestParam(defaultValue="false") boolean uploadsOnly,
             @RequestParam(required=false) String assignedTaskId, @RequestParam(required=false) String taskList, @RequestParam(required=false) String inboxKind,
+            @RequestParam(defaultValue="false") boolean mineOnly,
             @RequestParam(defaultValue="1") @Min(1) int page,@RequestParam(defaultValue="5") @Min(1) @Max(100) int size){
+        if (mineOnly) {
+            return Result.success(board.list(phase,keyword,directory,inbox,uploadsOnly,assignedTaskId,taskList,inboxKind,true,page,size));
+        }
         return Result.success(board.list(phase,keyword,directory,inbox,uploadsOnly,assignedTaskId,taskList,inboxKind,page,size));
     }
     @GetMapping("/uploads")

@@ -296,6 +296,7 @@ async function load(quiet=false){
       params.directory=directory.value || undefined
       params.assignedTaskId=assignedTaskId.value || undefined
       params.taskList=taskList.value
+      if(!taskList.value)params.mineOnly=true
     }
     const result=data(await api.get(uploadsOnly.value ? url+'/uploads' : url,{params}))
     if(generation!==read)return

@@ -68,4 +68,16 @@ class FolderTaskBoardControllerTest {
         verify(mockedBoard).list(isNull(), isNull(), isNull(), eq(false), eq(false), isNull(), isNull(), isNull(), eq(1), eq(5));
         verify(mockedBoard).uploads(isNull(), isNull(), isNull(), isNull(), eq(false), isNull(), eq(1), eq(5));
     }
+
+    @org.junit.jupiter.api.Test
+    void boardPassesMineOnlyFlagForPersonalTasks() throws Exception {
+        var mockedBoard = mock(FolderTaskBoard.class);
+        when(mockedBoard.list(isNull(), isNull(), isNull(), eq(false), eq(false), isNull(), isNull(), isNull(), eq(true), eq(1), eq(5)))
+                .thenReturn(new FolderTaskBoard.PageRows(0L, java.util.List.of()));
+        var http = MockMvcBuilders.standaloneSetup(new FolderTaskBoardController(mockedBoard, approval)).build();
+        http.perform(get("/api/detection/board").param("mineOnly", "true"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(200));
+        verify(mockedBoard).list(isNull(), isNull(), isNull(), eq(false), eq(false), isNull(), isNull(), isNull(), eq(true), eq(1), eq(5));
+    }
 }

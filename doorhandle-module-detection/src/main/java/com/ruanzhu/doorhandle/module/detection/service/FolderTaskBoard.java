@@ -108,14 +108,25 @@ public class FolderTaskBoard {
         """;
 
     public PageRows list(String phase, String keyword, String directory, boolean inbox, boolean uploadsOnly, String assignedTaskId, String taskList, String inboxKind, int page, int size) {
+        return list(phase, keyword, directory, inbox, uploadsOnly, assignedTaskId, taskList, inboxKind, false, page, size);
+    }
+
+    public PageRows list(String phase, String keyword, String directory, boolean inbox, boolean uploadsOnly, String assignedTaskId, String taskList, String inboxKind, boolean mineOnly, int page, int size) {
         var actor = users.authenticated();
         var scope = access.currentSqlScope("t.");
         var args = new MapSqlParameterSource(scope.parameters()).addValue("actor",actor.userId()).addValue("username",actor.username());
         String qualityAssignee = access.qualityAssigneeSql("t.",":actor",":username");
-        boolean includeAwaitingUploads = !uploadsOnly && !inbox && actor.supervisor() && !"verification".equals(taskList);
+        boolean includeAwaitingUploads = !uploadsOnly && !inbox && !mineOnly && actor.supervisor() && !"verification".equals(taskList);
         String boardListPhase = boardListPhaseSql("t.", includeAwaitingUploads);
         String boardPhase = phaseFromListPhaseSql(boardListPhase, false);
         String where = " WHERE ("+scope.predicate()+" OR w.assignee_user_id=CAST(:actor AS CHAR))";
+        if (mineOnly) {
+            String personalTask = "(w.assignee_user_id=CAST(:actor AS CHAR)"
+                    + " OR " + qualityAssignee
+                    + " OR t.reviewer_user_id=:actor"
+                    + " OR (t.reviewer_user_id IS NULL AND BINARY t.reviewer=BINARY :username))";
+            where += " AND " + personalTask;
+        }
         if (!uploadsOnly) {
             String hiddenUpload = includeAwaitingUploads
                     ? "(" + UPLOAD_TYPES + " AND t.status IN ('UPLOADING','UPLOADED') AND COALESCE(t.processed_images,0)=0 AND NOT " + AWAITING_UPLOAD + ")"
