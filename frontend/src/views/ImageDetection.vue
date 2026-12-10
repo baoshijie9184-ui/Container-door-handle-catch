@@ -54,6 +54,11 @@
                   <router-link v-else to="/inspection/tasks">个人检测任务</router-link>
                   查看或分配任务。
                 </p>
+                <dl v-if="selectedFolderTask" class="single-submission-summary folder-selected-summary">
+                  <div><dt>任务编号</dt><dd>{{ selectedFolderTask.detectionNumber || selectedFolderTask.taskNumber || selectedFolderTask.uploadNumber }}</dd></div>
+                  <div><dt>原图张数</dt><dd>{{ selectedFolderTask.totalImages ?? '—' }} 张</dd></div>
+                  <div><dt>当前状态</dt><dd>{{ selectedFolderTask.modelStatus === 'FAILED' ? '检测异常（可重试）' : '待初次检测' }}</dd></div>
+                </dl>
                 <el-form-item label="选择模型与推理参数">
                   <DetectionCallFields v-model="folderCallSelection" fallback="沿用工单模型" :fallback-threshold="0.5" :disabled="folderSubmitting" />
                 </el-form-item>
@@ -500,7 +505,7 @@ async function loadFolderTasks() {
   folderTasksLoading.value = true
   folderTasksError.value = ''
   try {
-    const res = await request.get('/api/detection/board', { params: { mineOnly: true, page: 1, size: 50 } })
+    const res = await captureAccountRequest().get('/api/detection/board', { params: { mineOnly: true, page: 1, size: 50 } })
     if (res.data?.code !== 200) throw new Error(res.data?.message || '无法读取待检测任务')
     const items = Array.isArray(res.data?.data?.items) ? res.data.data.items : []
     folderTasks.value = items.filter(row => Number(row.mine) && ['READY', 'FAILED'].includes(row.modelStatus) && row.flow !== 'RECHECK_REQUIRED')
@@ -527,7 +532,7 @@ async function handleFolderDetection() {
   folderSubmitting.value = true
   try {
     const { modelId, threshold, name } = folderCallSelection.value || {}
-    const res = await request.post(`/api/detection/board/${encodeURIComponent(row.taskId)}/start`, null, {
+    const res = await captureAccountRequest().post(`/api/detection/board/${encodeURIComponent(row.taskId)}/start`, null, {
       params: { version: row.assignmentVersion, modelId, threshold }
     })
     if (res.data?.code !== 200) throw new Error(res.data?.message || '启动图片文件夹检测失败')
@@ -1418,6 +1423,9 @@ async function validateCollaborationAccess(){
 }
 .folder-workspace-submit {
   margin-top: 6px;
+}
+.folder-selected-summary {
+  margin: -4px 0 14px;
 }
 .folder-submission-card {
   display: flex;
