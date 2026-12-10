@@ -176,6 +176,22 @@
       </el-form>
       <template #footer><el-button :disabled="busy" @click="dialog=false">取消</el-button><el-button type="primary" :loading="busy" :disabled="!canSubmit" @click="save">{{ target ? '确认改派' : '确认分配' }}</el-button></template>
     </el-dialog>
+    <el-dialog v-model="startDialog" :title="startTarget?.modelStatus === 'FAILED' ? '重试检测' : '开始检测'" width="min(560px, 95vw)" destroy-on-close
+      :close-on-click-modal="false" :show-close="!busy" :close-on-press-escape="!busy">
+      <el-form v-if="startTarget" label-position="top" @submit.prevent="confirmStart">
+        <el-form-item label="当前任务">
+          <strong>{{ recordFolderLabel(startTarget) }}</strong>
+          <small v-if="startTarget.uploadNumber" class="batch-detector">{{ stageChain(startTarget) }}</small>
+        </el-form-item>
+        <el-form-item label="推理模型与参数">
+          <DetectionCallFields v-model="callSelection" fallback="沿用工单模型" :disabled="busy" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button :disabled="busy" @click="startDialog=false">取消</el-button>
+        <el-button type="primary" :loading="busy" @click="confirmStart">{{ startTarget?.modelStatus === 'FAILED' ? '确认重试检测' : '确认开始检测' }}</el-button>
+      </template>
+    </el-dialog>
     <el-dialog v-model="approvalDialog" :title="approvalTitle" width="min(460px, 95vw)" destroy-on-close
       :close-on-click-modal="false" :show-close="!approvalBusy" :close-on-press-escape="!approvalBusy">
       <el-form v-if="approval" label-position="top" @submit.prevent="saveUploadApproval">
@@ -270,6 +286,7 @@ const employeeTasks = computed(() => !supervisor.value && !uploadsOnly.value)
 const hasCallOptions = computed(() => !uploadsOnly.value && rows.value.some(row => Number(row.mine) &&
   ['READY','FAILED'].includes(row.modelStatus) && row.flow !== 'RECHECK_REQUIRED'))
 const callSelection=ref(null)
+const startDialog=ref(false), startTarget=ref(null)
 const dialog=ref(false),target=ref(null),recipient=ref({}),busy=ref(false),saveError=ref(''),requestId=ref('')
 const sourceUpload=ref(null)
 const approval=ref(null),approvalDialog=ref(false),approvalReason=ref(''),approvalBusy=ref(false),approvalError=ref('')
@@ -440,13 +457,22 @@ async function save(){
     }
   }catch(e){saveError.value=message(e)}finally{busy.value=false}
 }
-async function start(row){
+function start(row){
   if(busy.value)return
+  startTarget.value=row
+  callSelection.value=null
+  startDialog.value=true
+}
+async function confirmStart(){
+  const row=startTarget.value
+  if(!row || busy.value)return
   busy.value=true
   const origin=route.fullPath
   try {
-    const {modelId, threshold} = row.modelStatus==='READY' && callSelection.value || {}
+    const {modelId, threshold} = callSelection.value || {}
     data(await api.post(url+'/'+row.taskId+'/start',null,{params:{version:row.assignmentVersion,modelId,threshold}}))
+    startDialog.value=false
+    startTarget.value=null
     if(route.fullPath!==origin)return
     ElMessage.success('检测任务已提交')
     if(inbox.value)await router.push({path:'/inspection/tasks',query:{inbox:'0',assignedTaskId:row.taskId}})
@@ -481,7 +507,7 @@ watch(listPath,()=>{
   }
   const filterKey=JSON.stringify([route.path,phase.value,keyword.value,directory.value,assignedTaskId.value,uploadScope.value,awaitingDispatch.value,reviewingUploads.value,inbox.value,inboxKind.value,route.query.uploader||''])
   query.value=keyword.value;uploaderInput.value=uploadScope.value==='team' && typeof route.query.uploader==='string' ? route.query.uploader : ''
-  dialog.value=false;approvalDialog.value=false;inlineAction.value=null;error.value=''
+  dialog.value=false;startDialog.value=false;approvalDialog.value=false;inlineAction.value=null;error.value=''
   if(filterKey!==lastFilterKey){rows.value=[];total.value=0;totalLoaded.value=false;lastFilterKey=filterKey}
   load()
 },{immediate:true})
