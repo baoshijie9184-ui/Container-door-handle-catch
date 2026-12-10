@@ -21,10 +21,10 @@ public interface UserMapper extends BaseMapper<User> {
     java.util.List<String> findQualityAssignees(@Param("keyword") String keyword);
 
     @Select("SELECT u.username FROM users u "
-            + "LEFT JOIN employee e ON e.id = u.employee_id "
-            + "WHERE u.enabled = 1 "
-            + "AND ((UPPER(u.role) IN ('INSPECTOR','OPERATOR') AND e.status = 'ACTIVE' AND e.employee_type = 'DETECTION') "
-            + "  OR (UPPER(u.role) IN ('SUPERVISOR','ADMIN') AND (e.id IS NULL OR (e.status = 'ACTIVE' AND e.employee_type IN ('SUPERVISOR','DETECTION'))))) "
+            + "INNER JOIN employee e ON e.id = u.employee_id "
+            + "WHERE u.enabled = 1 AND e.status = 'ACTIVE' "
+            + "AND ((UPPER(u.role) IN ('INSPECTOR','OPERATOR') AND e.employee_type = 'DETECTION') "
+            + "  OR (UPPER(u.role) IN ('SUPERVISOR','ADMIN') AND e.employee_type IN ('SUPERVISOR','DETECTION'))) "
             + "AND (#{keyword} = '' "
             + "  OR LOCATE(LOWER(#{keyword}), LOWER(u.username)) > 0 "
             + "  OR LOCATE(LOWER(#{keyword}), LOWER(COALESCE(e.employee_number, ''))) > 0 "

@@ -73,8 +73,8 @@ public class QualityAssigneeDirectoryImpl implements QualityAssigneeDirectory {
                 var profile = employeeByUserId.get(account.userId());
                 if (bindings != null && employees != null) {
                     if (includeSupervisors && supervisorAccount) {
-                        if (profile != null && (!"ACTIVE".equals(profile.status())
-                                || !java.util.Set.of("SUPERVISOR", "DETECTION").contains(profile.employeeType()))) {
+                        if (profile == null || !"ACTIVE".equals(profile.status())
+                                || !java.util.Set.of("SUPERVISOR", "DETECTION").contains(profile.employeeType())) {
                             continue;
                         }
                     } else if (profile == null || !"ACTIVE".equals(profile.status()) || !"DETECTION".equals(profile.employeeType())) {
