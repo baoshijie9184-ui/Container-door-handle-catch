@@ -1,5 +1,5 @@
 <template>
-  <div class="task-stage">
+  <div class="task-stage" :class="{ 'is-compact': compact }">
     <StatusBadge :domain="badgeDomain"
       :code="badgeCode" :historical-self-review="verification && row.historicalSelfReview" :label="stageLabel">
       {{ status }}<span v-if="employee" class="stage-person">（{{ name }}{{ name && number ? ' · ' : '' }}<span v-if="number" class="stage-employee-number">{{ number }}）</span><template v-else>）</template></span>
@@ -50,6 +50,10 @@ const verificationMissedImages = computed(() => verificationMissedImageCount(pro
 .task-stage { display:grid; justify-items:start; align-content:start; min-width:0; gap:4px; }
 .task-stage :deep(.business-status) { white-space:normal; }
 .task-stage :deep(.business-status span) { overflow-wrap:anywhere; }
+.task-stage.is-compact { display:flex; align-items:center; min-width:0; max-width:100%; }
+.task-stage.is-compact :deep(.business-status) { white-space:nowrap; max-width:100%; overflow:hidden; text-overflow:ellipsis; }
+.task-stage.is-compact :deep(.business-status > span) { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.task-stage.is-compact .stage-person { display:inline; }
 .stage-person { display:inline-block; max-width:100%; }
 .stage-employee-number { white-space:nowrap; }
 .task-stage small { color:var(--app-text-secondary); font-size:15.5px; line-height:1.5; }

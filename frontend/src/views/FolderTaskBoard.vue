@@ -14,7 +14,6 @@
       </nav>
     </header>
     <InspectionFlowNav v-if="supervisor" class="board-flow" />
-    <DetectionCallFields v-if="supervisor && hasCallOptions" v-model="callSelection" fallback="沿用工单模型" :disabled="busy" />
     <section class="board-panel" :aria-label="historyLedger ? '检测记录' : uploadsOnly ? '上传记录' : '任务列表'">
       <div v-if="uploadsOnly && !historyLedger" class="upload-navigation">
         <nav class="upload-scopes" aria-label="上传记录范围">
@@ -50,16 +49,12 @@
             <el-button native-type="submit" type="primary" plain>查询</el-button>
           </form>
         </div>
-        <div v-if="employeeTasks" class="employee-board-options">
-          <details v-if="inboxKind !== 'verification'" :open="!!phase">
+        <div v-if="employeeTasks && inboxKind !== 'verification'" class="employee-board-options">
+          <details :open="!!phase">
             <summary>阶段筛选<span v-if="phase">{{ listPhases[phase] }}</span></summary>
             <div class="phases" role="group" aria-label="按任务阶段筛选">
               <button v-for="(label,key) in listPhases" :key="key" type="button" :aria-pressed="phase===key" @click="filter(key)">{{ label }}</button>
             </div>
-          </details>
-          <details v-if="hasCallOptions">
-            <summary>检测参数<span>{{ callSelection?.name || (callSelection?.threshold != null ? '已选阈值' : '沿用工单设置') }}</span></summary>
-            <DetectionCallFields v-model="callSelection" fallback="沿用工单模型" :disabled="busy" />
           </details>
         </div>
         <div v-if="error" class="board-error" role="alert">
@@ -75,13 +70,20 @@
             <router-link v-else-if="inbox && !keyword && !phase" :to="employeeScopeLink(false)">查看全部任务</router-link>
           </template>
         </div>
-        <el-table v-else ref="boardTable" class="board-table" :data="rows" row-key="taskId" style="width: 100%">
-          <el-table-column label="图片文件夹" :min-width="uploadsOnly ? 220 : 260"><template #default="{row}">
-            <strong class="folder-name" :title="recordFolderLabel(row)">{{ recordFolderLabel(row) }}</strong>
-            <div class="folder-metadata">
-              <span v-if="uploadsOnly">{{ row.totalImages ?? '—' }} 张图片</span>
-              <span v-else-if="!supervisor && row.registeredAt">登记 {{ beijingDateTime(row.registeredAt).slice(0, 16) }}</span>
-              <FolderMetadataLink :task-id="row.taskId" :number="row.taskNumber" /> <span v-if="row.uploadNumber" class="stage-chain" aria-label="业务环节编号" :title="stageChain(row)">{{ stageChain(row) }}</span>
+        <el-table v-else ref="boardTable" class="board-table" :class="{ 'is-single-line': !uploadsOnly }" :data="rows" row-key="taskId" style="width: 100%">
+          <el-table-column label="图片文件夹" :min-width="uploadsOnly ? 220 : 280"><template #default="{row}">
+            <template v-if="uploadsOnly">
+              <strong class="folder-name" :title="recordFolderLabel(row)">{{ recordFolderLabel(row) }}</strong>
+              <div class="folder-metadata">
+                <span>{{ row.totalImages ?? '—' }} 张图片</span>
+                <FolderMetadataLink :task-id="row.taskId" :number="row.taskNumber" /> <span v-if="row.uploadNumber" class="stage-chain" aria-label="业务环节编号" :title="stageChain(row)">{{ stageChain(row) }}</span>
+                <TaskNumber v-else-if="!row.taskNumber" :task-id="row.taskId" />
+              </div>
+            </template>
+            <div v-else class="folder-inline-row" :title="[recordFolderLabel(row), stageChain(row)].filter(Boolean).join(' · ')">
+              <strong class="folder-name">{{ recordFolderLabel(row) }}</strong>
+              <FolderMetadataLink :task-id="row.taskId" :number="row.taskNumber" />
+              <span v-if="row.uploadNumber" class="stage-chain-inline" aria-label="业务环节编号">{{ stageChain(row) }}</span>
               <TaskNumber v-else-if="!row.taskNumber" :task-id="row.taskId" />
             </div>
           </template></el-table-column>
@@ -105,13 +107,13 @@
             <small v-if="verificationStatus(row).person" class="batch-detector">{{ verificationStatus(row).person }}</small>
             <small v-if="verificationStatus(row).progress" class="batch-progress" :title="verificationStatus(row).progress">{{ verificationStatus(row).progress }}</small>
           </template></el-table-column>
-          <el-table-column v-if="!uploadsOnly" :label="inboxKind==='detection' ? '图片文件夹推理' : '初次检测任务状态'" min-width="220"><template #default="{row}">
-            <TaskBoardStage :row="row" />
+          <el-table-column v-if="!uploadsOnly" :label="inboxKind==='detection' ? '图片文件夹推理' : '初次检测任务状态'" min-width="210"><template #default="{row}">
+            <TaskBoardStage :row="row" compact />
           </template></el-table-column>
-          <el-table-column v-if="!uploadsOnly && inboxKind!=='detection'" label="复检" min-width="220"><template #default="{row}">
-            <TaskBoardStage :row="row" verification />
+          <el-table-column v-if="!uploadsOnly && inboxKind!=='detection'" label="复检" min-width="200"><template #default="{row}">
+            <TaskBoardStage :row="row" verification compact />
           </template></el-table-column>
-          <el-table-column label="操作" :width="uploadsOnly ? 300 : 260"><template #default="{row}">
+          <el-table-column label="操作" :width="uploadsOnly ? 300 : 280"><template #default="{row}">
             <TaskBoardActions v-bind="rowActions(row)" @start="start" @assign="openAssign" @dispatch="openNew" @recheck="startRecheck" @approval="openUploadApproval" @reassign-review="openReviewAssign" />
           </template></el-table-column>
         </el-table>
@@ -595,10 +597,22 @@ onBeforeUnmount(()=>{
 
 .board-table :deep(th.el-table__cell) { background:var(--app-surface-muted); font-size:17px; }
 .board-table :deep(td.el-table__cell) { padding:10px 0; }
+.board-table.is-single-line :deep(td.el-table__cell) { padding:8px 0; }
+.board-table.is-single-line :deep(.el-table__cell .cell) { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.board-table.is-single-line :deep(.row-actions) { flex-wrap:nowrap; gap:6px 10px; }
 .board-table :deep(.el-table__cell .cell) { padding-inline:12px; }
 .board-panel small { color:var(--app-text-secondary); font-size:16px; line-height:1.5; }
 .board-table small { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .folder-name { display:block; font-size:18px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.folder-inline-row {
+  display:flex; align-items:center; gap:8px; flex-wrap:nowrap; min-width:0; overflow:hidden;
+}
+.folder-inline-row .folder-name { font-size:16px; flex:0 1 auto; min-width:0; }
+.folder-inline-row :deep(.metadata-link) { flex:none; }
+.stage-chain-inline {
+  flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  color:var(--app-text-secondary); font-size:14px;
+}
 .folder-metadata {
   display:flex; align-items:center; gap:0 12px; flex-wrap:wrap; margin-top:3px;
   color:var(--app-text-secondary); font-size:16px;
