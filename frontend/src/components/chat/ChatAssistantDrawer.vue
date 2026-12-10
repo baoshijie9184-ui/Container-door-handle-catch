@@ -104,12 +104,12 @@
           />
 
           <!-- 输入区 -->
-          <div v-if="showTaskPanel && pendingToolReview && !contextOpen && !isTraceView" class="composer-guidance-anchor">
+          <div v-if="showTaskPanel && pendingToolReview && !contextOpen" class="composer-guidance-anchor">
             <div class="composer-guidance" role="status">
               <button type="button" @click="contextOpen=true">查看待审查的工具调用</button>
             </div>
           </div>
-           <ChatComposer v-show="!isTraceView" ref="composerRef" :active="fullScreen || chatStore.visible" :loading="chatStore.loading || chatStore.openingFirstSession" :session-id="chatStore.sessionId" :run="controlState.run" :workbench-items="workbenchItems" :model-locked="Boolean(sendingToAgent || chatStore.loading || isRunBlockingComposer(controlState.run) || pendingToolReview)" @send="handleSend" @stop="conversationControlsRef?.cancel()"><template #queue><ConversationControls v-if="chatStore.sessionId" ref="conversationControlsRef" :session-id="chatStore.sessionId" @snapshot="controlState=$event" @refresh="chatStore.refreshControlHistory" @user-cancelled="userCancelledRunId = $event || '__cancelled__'"><template #navigation><ChatQuestionNavigator inline :questions="questionItems" :active-key="activeQuestionKey" :reset-key="`${chatStore.sessionId}-${chatStore.visible}`" @locate="handleLocateQuestion" /></template></ConversationControls></template></ChatComposer>
+           <ChatComposer ref="composerRef" :active="fullScreen || chatStore.visible" :loading="chatStore.loading || chatStore.openingFirstSession" :session-id="chatStore.sessionId" :run="controlState.run" :workbench-items="workbenchItems" :model-locked="Boolean(sendingToAgent || chatStore.loading || isRunBlockingComposer(controlState.run) || pendingToolReview)" @send="handleSend" @stop="conversationControlsRef?.cancel()"><template #queue><ConversationControls v-if="chatStore.sessionId" ref="conversationControlsRef" :session-id="chatStore.sessionId" @snapshot="controlState=$event" @refresh="chatStore.refreshControlHistory" @user-cancelled="userCancelledRunId = $event || '__cancelled__'"><template #navigation><ChatQuestionNavigator inline :questions="questionItems" :active-key="activeQuestionKey" :reset-key="`${chatStore.sessionId}-${chatStore.visible}`" @locate="handleLocateQuestion" /></template></ConversationControls></template></ChatComposer>
         </div>
         <button v-if="contextOpen&&!contextDocked" class="context-scrim" type="button" tabindex="-1" aria-label="收起工作面板遮罩" @click="closeContext"></button>
         <Transition name="workspace-context">
