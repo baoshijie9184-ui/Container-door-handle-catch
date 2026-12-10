@@ -109,8 +109,8 @@ public class AgentJournalMiddleware implements MiddlewareBase {
         return Flux.defer(()->{
             var allowed=new HashSet<String>();
             allowed.addAll(workbenchTools);
+            allowed.addAll(directTools);
             if(agent.getName().equals(RoleAgentCatalog.mainId(actor))) {
-                allowed.addAll(directTools);
                 RoleAgentCatalog.specialists(actor,confirmation,reports,drafts,detectionRetry,detectionCreation,collectionDispatch,resourceOperations,detectionOperations,reportWorkflow,modelOperations,systemOperations).forEach(def->allowed.add("delegate_"+def.id().replace('-','_')));
                 if(evolution!=null){allowed.add(com.ruanzhu.doorhandle.module.ai.evolution.SkillEvolutionService.PROPOSE);allowed.add(com.ruanzhu.doorhandle.module.ai.evolution.SkillEvolutionService.LOAD);if(evolution.linksEnabled())allowed.add(com.ruanzhu.doorhandle.module.ai.evolution.SkillLinkProposalTool.NAME);}
                 if(mcp!=null){allowed.add(com.ruanzhu.doorhandle.module.ai.mcp.LocalMcpService.PROPOSE);if(mcp.available(actor))allowed.add(com.ruanzhu.doorhandle.module.ai.mcp.FetchMcpRuntime.TOOL);}

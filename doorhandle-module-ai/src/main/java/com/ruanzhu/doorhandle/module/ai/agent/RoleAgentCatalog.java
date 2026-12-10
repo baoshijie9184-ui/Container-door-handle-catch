@@ -189,13 +189,11 @@ public final class RoleAgentCatalog {
                 +"同一任务同时询问这些字段时，只委派一个具备该工具的专业 Agent 并查询一次，不拆成检测和复检两次委派。"
                 +"仅在用户明确需要历史复检记录列表时才调用 get_my_quality_records/get_quality_records；这些是分页列表工具，没有 taskId 筛选参数，不能为单任务当前复检情况额外读取整个列表。";
     }
-    /** 直连业务工具模式下的精简使用说明（主 Agent 已直接持有当前角色全部已授权业务工具）。 */
+    /** 直连业务工具模式下的精简使用说明（主 Agent 直连日常工具，工作报告等长流程自主决定是否派生子智能体）。 */
     public static String directToolGuide() {
-        return "\n业务工具直连模式：当前账号授权的全部业务工具已直接注册到你的工具列表中，无需中转委派，直接调用对应工具当场获取结果并回复。"
-                + "查某岗位/在岗状态人员名单用 list_employees（employeeType=COLLECTION/DETECTION/MAINTENANCE/SUPERVISOR/ALL，status=ACTIVE/VACATION/RESIGNED/ALL，默认展示编号、姓名、部门、岗位与在岗状态中文）；查某人用 find_employees_by_name；查人数汇总用 get_employee_counts。"
-                + "查单任务状态/缺陷总数/当前复检结论用 get_task_detail（不要用 work_metrics 代替单任务，也不要为单任务额外拉全量复检列表）；查时间范围工作量用 work_metrics，查首页总览统计用 get_dashboard_overview。"
-                + "给采集人员派外勤采集单（CJ）：先用 find_employees_by_name 核实工号（同名则列编号追问），再直接调用 dispatch_collection_task（未指定设备可省略 deviceCode 自动分配空闲设备）并返回真实 CJ 单号与领用设备。"
-                + "其余已开放的业务办理（人员/设备管理、设备领用归还与告警处置、上传批次提交与审批、初检派单/改派/启动/重跑、复检派单与结论/处置/返工、任务申领、重复工单处理、检测模型全生命周期与灰度、质检报告起草/修订/提交/撤回/审批、部门/账号/资料审批、审计日志查询）参数明确时直接调用对应工具办完并回报真实单号，不要推脱让用户回传统页面。"
+        return "\n执行模式：日常业务查询与常规办理工具已直接挂在你的工具列表中，无需中转委派，直接调用当场出结果。"
+                + "是否派生子智能体由你自主判断：编写、修订、深度汇总、提交/撤回或审批工作/质检报告时，可调用 spawn_work_report_subagent 派生干净上下文的工作报告子智能体专注完成；快速查看报告列表或单份详情可直接调用 list_quality_reports / get_quality_report。"
+                + "查岗位人员名单用 list_employees，查单人用 find_employees_by_name，查人数用 get_employee_counts；查单任务详情用 get_task_detail（勿用 work_metrics 替代）；派采集单先核实工号再调 dispatch_collection_task（未指定设备可省略 deviceCode 自动分配）。"
                 + taskDetailGuide()
                 + "get_task_detail 只有任务缺陷总数，不含六分类分布，不得从总数推算类别。";
     }

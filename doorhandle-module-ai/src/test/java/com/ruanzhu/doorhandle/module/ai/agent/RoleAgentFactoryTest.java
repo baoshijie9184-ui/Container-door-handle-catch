@@ -259,6 +259,47 @@ class RoleAgentFactoryTest {
         verify(run,never()).event(eq("AUTHORIZATION_DENIED"),any());
         assertThat(step.get()).isEqualTo(2);
     }
+    @Test void workbenchDirectModeExposesCustomWorkReportSubagentWithFocusedToolkit() {
+        var reports=mock(com.ruanzhu.doorhandle.module.ai.report.AgentReportGateway.class);
+        when(reports.draftsEnabled()).thenReturn(true);
+        when(reports.workflowEnabled()).thenReturn(true);
+        when(reports.list(eq(supervisor),anyInt(),anyInt(),any(),any())).thenReturn(new QualityReportAgentApi.Page(java.util.List.of(),0,1,20));
+        var model=mock(Model.class);when(model.getModelName()).thenReturn("report-subagent-fixture");var step=new java.util.concurrent.atomic.AtomicInteger();
+        when(model.stream(anyList(),anyList(),any())).thenAnswer(inv->{
+            io.agentscope.core.message.ContentBlock block=switch(step.getAndIncrement()){
+                case 0->io.agentscope.core.message.ToolUseBlock.builder().id("spawn-report-1").name(RoleAgentFactory.WORK_REPORT_SUBAGENT_TOOL).input(java.util.Map.of("task","汇总近期质检报告")).content("{\"task\":\"汇总近期质检报告\"}").build();
+                case 1->io.agentscope.core.message.ToolUseBlock.builder().id("list-rep-1").name("list_quality_reports").input(java.util.Map.of()).content("{}").build();
+                case 2->io.agentscope.core.message.TextBlock.builder().text("工作报告子智能体汇总完成：当前共 0 份报告").build();
+                default->io.agentscope.core.message.TextBlock.builder().text("已由工作报告子智能体完成汇总：当前共 0 份报告").build();
+            };
+            return reactor.core.publisher.Flux.just(io.agentscope.core.model.ChatResponse.builder().content(java.util.List.of(block)).build());
+        });
+        var settings=new AgentScopeProperties();settings.setWorkspace(workspace.toString());
+        var factory=new RoleAgentFactory(settings,new BusinessToolkitFactory(mock(DetectionAgentReadApi.class),mock(ResourceAgentReadApi.class),mock(ModelAgentReadApi.class),new ObjectMapper(),null,reports),id->model);
+        var scope=mock(com.ruanzhu.doorhandle.module.ai.workbench.AgentWorkbenchService.Scope.class);
+        when(scope.asyncDelegation()).thenReturn(false);
+        when(scope.runId()).thenReturn("run-rep-1");
+        when(scope.sdkSession()).thenReturn("sdk-rep-1");
+        when(scope.prompt()).thenReturn("");
+        when(scope.toolNames()).thenReturn(java.util.Set.of());
+        var stateStore=mock(com.ruanzhu.doorhandle.module.ai.workbench.JdbcWorkbenchStateStore.class);
+        when(stateStore.get(any(),any(),any(),any())).thenReturn(java.util.Optional.empty());
+        when(stateStore.getVersioned(any(),any(),any(),any())).thenReturn(new io.agentscope.core.state.VersionedState<>(null,0));
+        when(scope.stateStore()).thenReturn(stateStore);
+        when(scope.awaitToolApproval(any(),any(),any(),any())).thenReturn(reactor.core.publisher.Mono.empty());
+        when(scope.onAgent(any(),any(),any(),any())).thenAnswer(inv->((java.util.function.Function<io.agentscope.core.middleware.AgentInput,reactor.core.publisher.Flux<io.agentscope.core.event.AgentEvent>>)inv.getArgument(3)).apply(inv.getArgument(2)));
+        when(scope.onReasoning(any(),any(),any(),any())).thenAnswer(inv->((java.util.function.Function<io.agentscope.core.middleware.ReasoningInput,reactor.core.publisher.Flux<io.agentscope.core.event.AgentEvent>>)inv.getArgument(3)).apply(inv.getArgument(2)));
+        when(scope.onModelCall(any(),any(),any(),any())).thenAnswer(inv->((java.util.function.Function<io.agentscope.core.middleware.ModelCallInput,reactor.core.publisher.Flux<io.agentscope.core.event.AgentEvent>>)inv.getArgument(3)).apply(inv.getArgument(2)));
+        when(scope.onActing(any(),any(),any(),any())).thenAnswer(inv->((java.util.function.Function<io.agentscope.core.middleware.ActingInput,reactor.core.publisher.Flux<io.agentscope.core.event.AgentEvent>>)inv.getArgument(3)).apply(inv.getArgument(2)));
+        var run=mock(com.ruanzhu.doorhandle.module.ai.journal.AgentJournal.Run.class);when(run.id()).thenReturn("run-rep-1");
+        try(var agent=(io.agentscope.harness.agent.HarnessAgent)factory.create(supervisor,null,new com.ruanzhu.doorhandle.module.ai.journal.AgentJournalMiddleware(run,supervisor,false,true,true),null,null,null,scope)){
+            assertThat(agent.getToolkit().getToolNames()).contains(RoleAgentFactory.WORK_REPORT_SUBAGENT_TOOL,"list_quality_reports","get_quality_report")
+                    .doesNotContain("create_report_draft","edit_report_draft","decide_quality_report");
+            assertThat(agent.call("帮我写一份近期质检工作汇总报告").block(java.time.Duration.ofSeconds(10)).getTextContent()).contains("0 份报告");
+        }
+        verify(reports).list(eq(supervisor),anyInt(),anyInt(),any(),any());
+        verify(run,never()).event(eq("AUTHORIZATION_DENIED"),any());
+    }
     @Test void mainAgentsHaveOnlyFourExplicitDelegatesAndNeverShareInstances() {
         try (var models = mockStatic(ModelRegistry.class)) {
             models.when(() -> ModelRegistry.resolve(anyString())).thenReturn(mock(Model.class));
