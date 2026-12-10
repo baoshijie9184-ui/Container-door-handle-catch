@@ -113,38 +113,6 @@
             <el-button type="danger" plain size="small" :disabled="cacheBusy" @click="$emit('remove-cache', detail.taskId)"><AppIcon name="Delete" :size="14" />清除本机任务缓存</el-button>
           </div>
         </details>
-
-        <details class="task-trace-disclosure" open>
-          <summary>
-            <AppIcon name="Files" :size="15" />
-            <span>原图与标注文件清单</span>
-            <span class="disclosure-count">{{ fileRows.length.toLocaleString('zh-CN') }} 条</span>
-            <AppIcon name="ArrowDown" :size="14" class="task-trace-chevron" />
-          </summary>
-          <div class="task-trace-files">
-            <el-table :scrollbar-tabindex="0" role="region" aria-label="本次返回的原图与标注文件记录" :data="pagedFileRows" size="small" empty-text="本次没有返回可展示文件记录">
-              <el-table-column prop="type" label="类型" width="125" />
-              <el-table-column label="文件名" min-width="280"><template #default="{ row }">{{ row.imageName || '名称未记录' }}</template></el-table-column>
-              <el-table-column label="存储对象标识" min-width="260"><template #default="{ row }"><code>{{ row.objectKey || '未记录' }}</code></template></el-table-column>
-              <el-table-column label="原预览" width="100">
-                <template #default="{ row }">
-                  <a v-if="previewUrl(row)" :href="previewUrl(row)" :aria-label="'打开原预览：' + (row.imageName || '名称未记录')" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">打开<AppIcon name="TopRight" :size="13" /></a>
-                  <span v-else class="unavailable-text">不可用</span>
-                </template>
-              </el-table-column>
-            </el-table>
-            <AppPagination
-              v-if="fileRowsTotal > 0"
-              :current-page="fileRowsPage"
-              :page-size="fileRowsPageSize"
-              :total="fileRowsTotal"
-              :scroll-to-top="false"
-              compact
-              @current-change="setFileRowsPage"
-              @size-change="setFileRowsPageSize"
-            />
-          </div>
-        </details>
       </div>
     </template>
   </div>
@@ -154,9 +122,7 @@ import ResourceChangeHistory from './ResourceChangeHistory.vue'
 import NoDetectionSummary from './NoDetectionSummary.vue'
 import { computed, ref, watch } from 'vue'
 import AppIcon from './AppIcon.vue'
-import AppPagination from './AppPagination.vue'
 import StatusBadge from './StatusBadge.vue'
-import { useClientPagination } from '@/composables/useClientPagination'
 import CollectionEmptyState from './CollectionEmptyState.vue'
 import ModelMaintenanceSummary from './ModelMaintenanceSummary.vue'
 import ReviewCorrectionSummary from './ReviewCorrectionSummary.vue'
@@ -167,7 +133,6 @@ import TaskTraceTimeline from './TaskTraceTimeline.vue'
 import { uploadBatchLocation } from '@/utils/workspaceActions'
 import { knownCount } from '@/utils/countPresentation'
 import { beijingDateTime } from '@/utils/beijingTime'
-import { buildTraceEvidenceRows } from '@/utils/qualityRecords'
 import { evidencePreviewUrl } from '@/utils/evidencePresentation'
 
 const props = defineProps({ detail: Object, loading: Boolean, error: String, cached: Boolean, cacheBusy: Boolean })
@@ -183,16 +148,6 @@ const sections = [
 ]
 const count = value => knownCount(value)?.toLocaleString('zh-CN') ?? '—'
 const time = value => value ? beijingDateTime(value) || '时间格式未知' : '未记录'
-const fileRows = computed(() => buildTraceEvidenceRows(props.detail))
-const {
-  page: fileRowsPage,
-  pageSize: fileRowsPageSize,
-  total: fileRowsTotal,
-  items: pagedFileRows,
-  setPage: setFileRowsPage,
-  setPageSize: setFileRowsPageSize
-} = useClientPagination(fileRows)
-const previewUrl = evidencePreviewUrl
 const resultLink = computed(() => evidencePreviewUrl({ previewUrl: props.detail?.resultJsonUrl }))
 const reviewResultLink = computed(() => evidencePreviewUrl({ previewUrl: props.detail?.reviewJsonUrl }))
 const headingMeta = computed(() => {
@@ -537,26 +492,6 @@ defineExpose({
 }
 .task-trace-panel a:hover {
   text-decoration: underline;
-}
-.task-trace-files-note {
-  margin: 12px 0;
-  font-size: 12px;
-  line-height: 1.7;
-  color: var(--app-text-secondary, #475569);
-}
-.task-trace-files {
-  min-width: 0;
-  overflow: auto;
-  border: 1px solid var(--surface-line, #e4e9f0);
-  border-radius: 8px;
-}
-.task-trace-files :deep(.cell) {
-  line-height: 1.7;
-  overflow-wrap: anywhere;
-}
-.unavailable-text {
-  color: var(--app-text-muted, #94a3b8);
-  font-size: 12px;
 }
 .task-trace-panel :is(button, summary, a, section[tabindex]):focus-visible {
   outline: 2px solid var(--app-primary, #2563eb);
