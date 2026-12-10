@@ -168,16 +168,31 @@ public class RoleAgentFactory {
                     (type,fields)->{if(audit!=null)audit.recordContext(type,fields);if(workbench!=null)workbench.recordContext(type,fields);}));
         }
         Toolkit mainToolkit = new Toolkit();
-        for (var definition : definitions(actor)) mainToolkit.registerAgentTool(new DelegateTool(actor, definition, model, middleware,cards,selected,workbench));
+        boolean directBusinessMode = workbench != null && !workbench.asyncDelegation();
+        Set<String> fastTools=Set.of();
+        if (directBusinessMode) {
+            String runId = middleware instanceof AgentJournalMiddleware audit ? audit.runId() : workbench.runId();
+            var approval = activeSkill == null && workbench.fastHumanInput() != null
+                    ? new com.ruanzhu.doorhandle.module.ai.action.AgentActionService.ApprovalContext(workbench.fastHumanInput()) : null;
+            var registeredDirect = new java.util.LinkedHashSet<String>();
+            for (var definition : definitions(actor)) {
+                var tk = toolkits.create(actor, definition, runId, cards, approval);
+                for (String toolName : tk.getToolNames()) {
+                    if (registeredDirect.add(toolName)) mainToolkit.registerAgentTool(tk.getTool(toolName));
+                }
+            }
+            if (middleware instanceof AgentJournalMiddleware audit) audit.withDirectTools(registeredDirect);
+        } else {
+            for (var definition : definitions(actor)) mainToolkit.registerAgentTool(new DelegateTool(actor, definition, model, middleware,cards,selected,workbench));
+            if(workbench!=null&&activeSkill==null&&workbench.fastHumanInput()!=null&&middleware instanceof AgentJournalMiddleware audit){
+                var approval=new com.ruanzhu.doorhandle.module.ai.action.AgentActionService.ApprovalContext(workbench.fastHumanInput());
+                fastTools=toolkits.installFastTools(mainToolkit,actor,audit.runId(),cards,approval);
+                audit.withDirectTools(fastTools);
+            }
+        }
         if(evolution!=null&&middleware instanceof com.ruanzhu.doorhandle.module.ai.journal.AgentJournalMiddleware audit)mainToolkit.registerAgentTool(new com.ruanzhu.doorhandle.module.ai.evolution.SkillProposalTool(evolution,actor,audit.runId()));
         if(mcp!=null&&middleware instanceof com.ruanzhu.doorhandle.module.ai.journal.AgentJournalMiddleware audit){mainToolkit.registerAgentTool(mcp.proposalTool(actor,audit.runId()));if(mcp.available(actor))mainToolkit.registerAgentTool(mcp.fetchTool(actor,audit.runId()));}
         if(evolution!=null&&evolution.linksEnabled())mainToolkit.registerAgentTool(new com.ruanzhu.doorhandle.module.ai.evolution.SkillLinkProposalTool());
-        Set<String> fastTools=Set.of();
-        if(workbench!=null&&activeSkill==null&&workbench.fastHumanInput()!=null&&middleware instanceof AgentJournalMiddleware audit){
-            var approval=new com.ruanzhu.doorhandle.module.ai.action.AgentActionService.ApprovalContext(workbench.fastHumanInput());
-            fastTools=toolkits.installFastTools(mainToolkit,actor,audit.runId(),cards,approval);
-            audit.withDirectTools(fastTools);
-        }
         boolean memoryTool=memoryIntents!=null&&middleware instanceof AgentJournalMiddleware;
         if(memoryTool){var audit=(AgentJournalMiddleware)middleware;mainToolkit.registerAgentTool(new SaveMemoryTool(audit.runId()));audit.addDirectTool(SAVE_MEMORY_TOOL);}
         if(workbench!=null)workbench.install(mainToolkit);
@@ -186,7 +201,7 @@ public class RoleAgentFactory {
         if(repository!=null&&!repository.getAllSkills().isEmpty())allowedTools.add(com.ruanzhu.doorhandle.module.ai.evolution.SkillEvolutionService.LOAD);
         mainMiddlewares.add(toolAccess(actor, allowedTools, taskQuery, middleware,workbench));
         var builder = HarnessAgent.builder().agentId(id).name(id).model(model)
-                .sysPrompt(properties.getSystemPrompt() + (workbench==null?"":workbench.prompt()) + RoleAgentCatalog.routingGuide(definitions(actor)) + RoleAgentCatalog.executionGuide(actor) + "\n你是" + id + "。你的核心价值是帮用户直接完成授权范围内的业务操作与信息汇总，减少重复点传统页面。"
+                .sysPrompt(properties.getSystemPrompt() + (workbench==null?"":workbench.prompt()) + (directBusinessMode ? RoleAgentCatalog.directToolGuide() : RoleAgentCatalog.routingGuide(definitions(actor))) + RoleAgentCatalog.executionGuide(actor) + "\n你是" + id + "。你的核心价值是帮用户直接完成授权范围内的业务操作与信息汇总，减少重复点传统页面。"
                         + ((resourceOperationsEnabled()||detectionOperationsEnabled()||modelOperationsEnabled()||systemOperationsEnabled())
                             ? (actor.supervisor()
                                 ? "你拥有完整的主管全功能业务执行工具：只要主管指令清晰，可以直接通过专业助手完成人员与设备增删改查、在岗状态修改、外勤采集派单、设备维修派单、派单状态推进/完成/取消、设备领用与归还、使用记录查询、告警确认与解决、上传批次审批、初检派单/改派/启动/重跑、独立复检派单、复检结论/质量处置/返工结果提交、任务申领审批、重复检测工单处理、检测模型发布/设默认/停用/下线/校验/删除/编辑/评估与灰度配置、部门管理、账号员工绑定与角色启停、个人资料修改审批、系统审计日志与首页总览统计；执行后立即返回真实业务单号与结果，不要推脱让用户回传统页面手动操作。"

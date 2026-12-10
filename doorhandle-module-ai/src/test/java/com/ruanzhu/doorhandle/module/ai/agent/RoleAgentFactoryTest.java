@@ -221,6 +221,43 @@ class RoleAgentFactoryTest {
         verify(resources).employees(eq(supervisor),argThat(query->query.employeeType().equals("COLLECTION")));
         assertThat(step.get()).isEqualTo(4);
     }
+    @Test void workbenchDirectModeCallsBusinessToolDirectlyInTwoModelSteps() {
+        var model=mock(Model.class);when(model.getModelName()).thenReturn("direct-roster-fixture");var step=new java.util.concurrent.atomic.AtomicInteger();
+        when(model.stream(anyList(),anyList(),any())).thenAnswer(inv->{
+            io.agentscope.core.message.ContentBlock block=switch(step.getAndIncrement()){
+                case 0->io.agentscope.core.message.ToolUseBlock.builder().id("direct-roster").name("list_employees").input(java.util.Map.of("employeeType","COLLECTION","status","ALL")).content("{\"employeeType\":\"COLLECTION\",\"status\":\"ALL\"}").build();
+                default->io.agentscope.core.message.TextBlock.builder().text("当前采集人员：陈二").build();
+            };
+            return reactor.core.publisher.Flux.just(io.agentscope.core.model.ChatResponse.builder().content(java.util.List.of(block)).build());
+        });
+        var resources=mock(ResourceAgentReadApi.class);
+        when(resources.employees(eq(supervisor),any())).thenReturn(new ResourceAgentReadApi.EmployeeMatches(java.util.List.of(),0,1,50));
+        var settings=new AgentScopeProperties();settings.setWorkspace(workspace.toString());
+        var factory=new RoleAgentFactory(settings,new BusinessToolkitFactory(mock(DetectionAgentReadApi.class),resources,mock(ModelAgentReadApi.class),new ObjectMapper()),id->model);
+        var scope=mock(com.ruanzhu.doorhandle.module.ai.workbench.AgentWorkbenchService.Scope.class);
+        when(scope.asyncDelegation()).thenReturn(false);
+        when(scope.runId()).thenReturn("run-direct-1");
+        when(scope.sdkSession()).thenReturn("sdk-direct-1");
+        when(scope.prompt()).thenReturn("");
+        when(scope.toolNames()).thenReturn(java.util.Set.of());
+        var stateStore=mock(com.ruanzhu.doorhandle.module.ai.workbench.JdbcWorkbenchStateStore.class);
+        when(stateStore.get(anyString(),anyString(),anyString(),any())).thenReturn(java.util.Optional.empty());
+        when(scope.stateStore()).thenReturn(stateStore);
+        when(scope.awaitToolApproval(any(),any(),any(),any())).thenReturn(reactor.core.publisher.Mono.empty());
+        when(scope.onAgent(any(),any(),any(),any())).thenAnswer(inv->((java.util.function.Function<io.agentscope.core.middleware.AgentInput,reactor.core.publisher.Flux<io.agentscope.core.event.AgentEvent>>)inv.getArgument(3)).apply(inv.getArgument(2)));
+        when(scope.onReasoning(any(),any(),any(),any())).thenAnswer(inv->((java.util.function.Function<io.agentscope.core.middleware.ReasoningInput,reactor.core.publisher.Flux<io.agentscope.core.event.AgentEvent>>)inv.getArgument(3)).apply(inv.getArgument(2)));
+        when(scope.onModelCall(any(),any(),any(),any())).thenAnswer(inv->((java.util.function.Function<io.agentscope.core.middleware.ModelCallInput,reactor.core.publisher.Flux<io.agentscope.core.event.AgentEvent>>)inv.getArgument(3)).apply(inv.getArgument(2)));
+        when(scope.onActing(any(),any(),any(),any())).thenAnswer(inv->((java.util.function.Function<io.agentscope.core.middleware.ActingInput,reactor.core.publisher.Flux<io.agentscope.core.event.AgentEvent>>)inv.getArgument(3)).apply(inv.getArgument(2)));
+        var run=mock(com.ruanzhu.doorhandle.module.ai.journal.AgentJournal.Run.class);when(run.id()).thenReturn("run-direct-1");
+        try(var agent=(io.agentscope.harness.agent.HarnessAgent)factory.create(supervisor,null,new com.ruanzhu.doorhandle.module.ai.journal.AgentJournalMiddleware(run,supervisor),null,null,null,scope)){
+            assertThat(agent.getToolkit().getToolNames()).contains("list_employees","get_task_detail")
+                    .doesNotContain("delegate_resource_management","delegate_detection_quality");
+            assertThat(agent.call("采集人员有哪些").block(java.time.Duration.ofSeconds(10)).getTextContent()).contains("陈二");
+        }
+        verify(resources).employees(eq(supervisor),argThat(query->query.employeeType().equals("COLLECTION")));
+        verify(run,never()).event(eq("AUTHORIZATION_DENIED"),any());
+        assertThat(step.get()).isEqualTo(2);
+    }
     @Test void mainAgentsHaveOnlyFourExplicitDelegatesAndNeverShareInstances() {
         try (var models = mockStatic(ModelRegistry.class)) {
             models.when(() -> ModelRegistry.resolve(anyString())).thenReturn(mock(Model.class));
