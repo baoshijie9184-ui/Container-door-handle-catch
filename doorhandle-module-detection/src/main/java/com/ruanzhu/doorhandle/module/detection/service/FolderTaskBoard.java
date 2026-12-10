@@ -134,7 +134,7 @@ public class FolderTaskBoard {
             where += " AND (t.task_type IS NULL OR NOT " + hiddenUpload + ")";
             if (includeAwaitingUploads) where += " AND " + FORMAL_VERIFICATION_ONLY;
         }
-        String otherDetector = "CAST(jc.payload_json->>'$.detectorUserId' AS UNSIGNED) <> :actor";
+        String otherDetector = "1=1";
         String columns = COLUMNS+", CASE WHEN "+otherDetector+" THEN 1 ELSE 0 END AS independentVerifier"+", CASE WHEN "+qualityAssignee+" THEN 1 ELSE 0 END AS qualityMine, "
                 +"CASE WHEN "+TaskStageLedger.HISTORICAL_SELF_REVIEW+" THEN 1 ELSE 0 END AS historicalSelfReview, "
                 +boardPhase+" AS phase, "+boardListPhase+" AS listPhase";

@@ -17,6 +17,21 @@ class DetectionClaimCandidatesTest {
         var json=new com.fasterxml.jackson.databind.ObjectMapper().valueToTree(response.getBody());
         assertThat(json.path("data").get(0).path("userId").isTextual()).isTrue();assertThat(json.path("data").get(0).path("userId").asText()).isEqualTo("9007199254740993");
     }
+    @Test void reviewCandidatesIncludeAndTagInitialDetector() {
+        var accounts=mock(com.ruanzhu.doorhandle.contracts.security.QualityAssigneeDirectory.class);
+        var verification=mock(com.ruanzhu.doorhandle.module.detection.service.IndependentVerification.class);
+        String rev="a".repeat(64);
+        when(verification.detector("det_task_1")).thenReturn(28L);
+        when(accounts.search("")).thenReturn(List.of(
+                new com.ruanzhu.doorhandle.contracts.security.QualityAssigneeDirectory.Option("DET-001",28L,rev,"DET-001","张三","检测部一组"),
+                new com.ruanzhu.doorhandle.contracts.security.QualityAssigneeDirectory.Option("DET-002",29L,rev,"DET-002","李四","检测部二组")));
+        var options=new com.ruanzhu.doorhandle.module.detection.controller.DetectionRuntimeController(null,accounts,verification).assignees("","det_task_1").getBody().getData();
+        assertThat(options).hasSize(2);
+        assertThat(options.get(0).username()).isEqualTo("DET-001");
+        assertThat(options.get(0).initialDetector()).isTrue();
+        assertThat(options.get(1).username()).isEqualTo("DET-002");
+        assertThat(options.get(1).initialDetector()).isFalse();
+    }
     @Test void canonicalAccountIdsRetainLongPrecisionAndUseNumericOrder(){
         assertThat(DetectionClaimCandidates.canonical(List.of("9223372036854775807","2","10"))).containsExactly("2","10","9223372036854775807");
         assertThat(DetectionClaimCandidates.encode(List.of())).isNull();

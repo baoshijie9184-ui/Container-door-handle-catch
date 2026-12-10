@@ -23,6 +23,7 @@
           <span class="assignee-option-main">
             <strong class="assignee-option-code">{{ option.employeeNumber || option.username }}</strong>
             <span v-if="option.employeeName" class="assignee-option-name">{{ option.employeeName }}</span>
+            <span v-if="option.initialDetector" class="assignee-option-initial">（初次检测任务）</span>
             <span
               v-if="option.employeeNumber && option.username && option.employeeNumber !== option.username"
               class="assignee-option-account"
@@ -75,7 +76,8 @@ const placeholderText = computed(() => {
 
 function formatOptionLabel(option) {
   const code = option?.employeeNumber || option?.username || ''
-  return code + (option?.employeeName ? ' · ' + option.employeeName : '')
+  const name = option?.employeeName ? ' · ' + option.employeeName : ''
+  return code + name + (option?.initialDetector ? '（初次检测任务）' : '')
 }
 
 const selectedProofText = computed(() => {
@@ -224,6 +226,12 @@ onBeforeUnmount(() => {
 .assignee-option-account {
   color: var(--app-text-muted, #687080);
   font-size: 16px;
+  white-space: nowrap;
+}
+.assignee-option-initial {
+  color: var(--app-primary, #2563eb);
+  font-size: 14px;
+  font-weight: 500;
   white-space: nowrap;
 }
 .assignee-option-dept {

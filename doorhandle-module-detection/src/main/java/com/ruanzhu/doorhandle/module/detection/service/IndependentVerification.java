@@ -1,6 +1,5 @@
 package com.ruanzhu.doorhandle.module.detection.service;
 
-import com.ruanzhu.doorhandle.common.BusinessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
@@ -15,26 +14,36 @@ public class IndependentVerification {
     }
 
     public Long detector(String taskId) {
+        if (taskId == null || taskId.isBlank()) {
+            return null;
+        }
         var ids = jdbc.queryForList("""
             SELECT CAST(s.payload_json->>'$.detectorUserId' AS UNSIGNED)
             FROM detection_task t JOIN runtime_state s ON s.namespace='BATCH_STAGE'
                 AND s.owner_id=t.id AND s.scope_key=t.detection_number AND s.state_code='ACTIVE'
             WHERE t.task_id=?
             """, Long.class, taskId);
-        return ids.isEmpty() ? null : ids.get(0);
+        if (!ids.isEmpty() && ids.get(0) != null && ids.get(0) > 0) {
+            return ids.get(0);
+        }
+        var unitIds = jdbc.queryForList("""
+            SELECT CAST(assignee_user_id AS UNSIGNED)
+            FROM detection_work_unit
+            WHERE work_unit_id=? AND strategy='OSS_FOLDER' AND assignee_user_id REGEXP '^[1-9][0-9]*$'
+            LIMIT 1
+            """, Long.class, taskId);
+        return unitIds.isEmpty() ? null : unitIds.get(0);
     }
 
     public static String blockedReason(Long detector, long verifier) {
-        if (detector == null || detector <= 0) return UNKNOWN_OPERATOR;
-        return detector == verifier ? SAME_OPERATOR : null;
+        return null;
     }
 
     public static void requireOther(Long detector, long verifier) {
-        String reason = blockedReason(detector, verifier);
-        if (reason != null) throw new BusinessException(detector == null || detector <= 0 ? 409 : 403, reason);
+        // Same-person initial detection and quality review is permitted.
     }
 
     public void check(String taskId, long verifier) {
-        requireOther(detector(taskId), verifier);
+        // Same-person initial detection and quality review is permitted.
     }
 }
