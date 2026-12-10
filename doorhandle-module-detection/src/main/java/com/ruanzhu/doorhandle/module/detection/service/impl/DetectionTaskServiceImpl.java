@@ -1925,7 +1925,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
     private java.util.Map<String, Object> buildReportModelSection(DetectionTask task) {
         java.util.Map<String, Object> model = new LinkedHashMap<>();
         model.put("modelId", task.getModelId());
-        model.put("modelVersion", task.getModelVersion());
+        model.put("modelVersion", resolveDisplayModelName(task));
         model.put("threshold", task.getThreshold());
         return model;
     }

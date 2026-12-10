@@ -83,10 +83,10 @@
         <p v-if="workUnitSummary && failedSections.includes('工作单元')" role="status">本次刷新失败，显示上次统计。</p>
         <details class="duplicate-detail">
           <summary>重复图片复查<span>{{ knownCount(duplicateSummary?.activeCount)?.toLocaleString('zh-CN') ?? '—' }} 项未完成</span></summary>
-          <p v-if="duplicateSummary?.activeCount === 0">暂无未完成的复查工单。</p>
+          <p v-if="duplicateSummary?.activeCount === 0">暂无未完成的复查任务。</p>
           <DashboardStageCounts v-else-if="duplicateSummary" :summary="duplicateSummary" type="duplicate" />
-          <p v-else>复查工单数据尚未加载成功。</p>
-          <p v-if="duplicateSummary && failedSections.includes('复查工单')" role="status">本次刷新失败，显示上次统计。</p>
+          <p v-else>复查任务数据尚未加载成功。</p>
+          <p v-if="duplicateSummary && failedSections.includes('复查任务')" role="status">本次刷新失败，显示上次统计。</p>
         </details>
       </section>
       <CollaborationTodos ref="employeeTodosRef" :show-refresh="false" />
@@ -395,11 +395,11 @@ const duplicateSummary = ref(null)
 async function fetchDuplicateSummary() {
   try {
     const response = await getDuplicateSummary()
-    if (response.data?.code !== 200 || !response.data?.data?.counts) throw new Error('复查工单统计异常')
+    if (response.data?.code !== 200 || !response.data?.data?.counts) throw new Error('复查任务统计异常')
     duplicateSummary.value = response.data.data
-    failedSections.value = failedSections.value.filter(item => item !== '复查工单')
+    failedSections.value = failedSections.value.filter(item => item !== '复查任务')
   } catch {
-    if (!failedSections.value.includes('复查工单')) failedSections.value.push('复查工单')
+    if (!failedSections.value.includes('复查任务')) failedSections.value.push('复查任务')
   }
 }
 

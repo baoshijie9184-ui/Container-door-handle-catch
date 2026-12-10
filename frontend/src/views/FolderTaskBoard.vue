@@ -184,7 +184,7 @@
           <small v-if="startTarget.uploadNumber" class="batch-detector">{{ stageChain(startTarget) }}</small>
         </el-form-item>
         <el-form-item label="推理模型与参数">
-          <DetectionCallFields v-model="callSelection" fallback="沿用工单模型" :disabled="busy" />
+          <DetectionCallFields v-model="callSelection" fallback="使用默认模型" :disabled="busy" />
         </el-form-item>
       </el-form>
       <template #footer>

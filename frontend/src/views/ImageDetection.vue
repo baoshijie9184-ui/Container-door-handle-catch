@@ -60,7 +60,7 @@
                   <div><dt>当前状态</dt><dd>{{ selectedFolderTask.modelStatus === 'FAILED' ? '检测异常（可重试）' : '待初次检测' }}</dd></div>
                 </dl>
                 <el-form-item label="选择模型与推理参数">
-                  <DetectionCallFields v-model="folderCallSelection" fallback="沿用工单模型" :fallback-threshold="0.5" :disabled="folderSubmitting" />
+                  <DetectionCallFields v-model="folderCallSelection" fallback="使用默认模型" :fallback-threshold="0.5" :disabled="folderSubmitting" />
                 </el-form-item>
                 <div class="folder-workspace-submit">
                   <el-button
@@ -539,7 +539,7 @@ async function handleFolderDetection() {
     folderSubmission.value = {
       taskId: row.taskId,
       taskLabel: row.detectionNumber || row.taskNumber || row.uploadNumber || row.taskId,
-      modelLabel: name || '沿用工单模型',
+      modelLabel: name || '使用默认模型',
       threshold: threshold ?? 0.5
     }
     ElMessage.success('图片文件夹检测任务已提交')

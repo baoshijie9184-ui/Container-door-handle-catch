@@ -1,5 +1,5 @@
 <template>
-  <ul class="stage-counts" :aria-label="type === 'work' ? '当前工作单元各阶段数量' : '未完成复查工单各阶段数量'">
+  <ul class="stage-counts" :aria-label="type === 'work' ? '当前工作单元各阶段数量' : '未完成复查任务各阶段数量'">
     <li v-for="row in rows" :key="row.key">
       <span>{{ row.label }}</span><span class="stage-track" aria-hidden="true"><i v-if="row.count !== null" :style="{width: (largest ? row.count * 100 / largest : 0) + '%'}"></i></span>
       <strong>{{ row.count?.toLocaleString('zh-CN') ?? '—' }}</strong>
