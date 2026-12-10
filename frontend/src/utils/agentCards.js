@@ -68,7 +68,7 @@ export function modelOperationMetrics(item) {
   const invalidCounts = ['evaluationImageCount','noDetectionImageCount'].some(field=>invalidOperationField(item,field))
   return [...modelPrimaryMetricFields.map(([field, label]) => ({
     label, value: operationNumber(item, field, evaluation[field], 1, value => (value * 100).toFixed(2) + '%'),
-  })), {label:'整图未检出率',value:invalidCounts?'需核对':modelNoDetection(evaluation).value},
+  })), {label:'漏检率',value:invalidCounts?'需核对':modelNoDetection(evaluation).value},
     {label:'实测 FPS',value:operationNumber(item,'inferenceFps',evaluation.inferenceFps,99999999.9999,value=>value.toLocaleString('zh-CN',{maximumFractionDigits:4})+' 张/秒',false,0.0001)}]
 }
 export function modelOperationLegacyMetrics(item) {

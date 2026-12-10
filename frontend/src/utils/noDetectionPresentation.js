@@ -4,7 +4,7 @@ import { knownCount } from './countPresentation.js'
 export function noDetectionSummary(result) {
   const status = String(result?.status || '').toUpperCase()
   const pending = ['READY', 'PENDING', 'QUEUED', 'DETECTING', 'RUNNING'].includes(status)
-  const waiting = { value: '待完成', description: '检测结束后计算整图未检出率。' }
+  const waiting = { value: '待完成', description: '检测结束后计算漏检率。' }
   const stats = result?.statistics
   if (!stats || typeof stats !== 'object' || Array.isArray(stats)) {
     return pending ? waiting : { value: '未记录', description: '结果未提供整图未检出计数，不能从置信度推算。' }

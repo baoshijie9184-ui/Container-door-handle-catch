@@ -14,7 +14,7 @@
     <section class="model-detail-group">
       <h4><AppIcon name="DataAnalysis" :size="17" />效果评估资料</h4>
       <dl class="model-detail-metrics model-primary-metrics"><div v-for="[key,label] in metrics" :key="key"><dt>{{ label }}</dt><dd :class="{'is-unknown':modelMetricNumber(model[key])==null}">{{ modelMetricNumber(model[key])==null ? '待核对' : modelMetric(model[key]) }}</dd></div></dl>
-      <dl class="model-detail-metrics model-fact-metrics"><div><dt>整图未检出率（漏检率）</dt><dd>{{ emptyImages.value }}</dd></div><div><dt>实测速度 FPS</dt><dd>{{ modelFps(model.inferenceFps) }}</dd></div></dl>
+      <dl class="model-detail-metrics model-fact-metrics"><div><dt>漏检率</dt><dd>{{ emptyImages.value }}</dd></div><div><dt>实测速度 FPS</dt><dd>{{ modelFps(model.inferenceFps) }}</dd></div></dl>
       <dl class="model-detail-facts"><dt>训练图片数量</dt><dd>{{ modelTrainingImages(model.trainingImageCount) }}</dd><dt>训练完成日期</dt><dd>{{ modelTime(model.trainingCompletedAt) }}</dd></dl>
       <details v-if="legacyMetrics.length" class="model-storage-details"><summary><AppIcon name="Document" :size="15" />其他历史指标<AppIcon class="model-storage-chevron" name="ArrowDown" :size="13" /></summary><dl class="model-detail-metrics"><div v-for="[key,label] in legacyMetrics" :key="key"><dt>{{ label }}</dt><dd>{{ modelMetricNumber(model[key])==null ? '待核对' : modelMetric(model[key]) }}</dd></div></dl></details>
       <dl class="model-detail-facts"><dt>评估数据集</dt><dd>{{ model.evaluationDataset || '未记录' }}</dd><dt>登记的平均耗时</dt><dd>{{ modelMilliseconds(model.avgInferenceMs) }}</dd><dt>资料状态</dt><dd><StatusBadge domain="modelEvaluation" :code="model.mlopsStatus" /></dd></dl>

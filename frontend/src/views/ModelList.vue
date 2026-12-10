@@ -230,7 +230,7 @@
         </el-form-item>
         <el-form-item label="成功评估图片数（排除执行失败）"><el-input-number v-model="evaluationForm.evaluationImageCount" :min="0" :max="2147483647" :precision="0" aria-label="成功评估图片数" style="width:100%" /></el-form-item>
         <el-form-item label="整图未检出图片数（所有类别均未检出）"><el-input-number v-model="evaluationForm.noDetectionImageCount" :min="0" :max="2147483647" :precision="0" aria-label="整图未检出图片数" style="width:100%" /></el-form-item>
-        <p class="model-list-note" role="status">整图未检出率：{{ modelNoDetection(evaluationForm).value }}</p>
+        <p class="model-list-note" role="status">漏检率：{{ modelNoDetection(evaluationForm).value }}</p>
         <el-form-item label="实测每秒检测图片速度 FPS（张/秒）"><el-input-number v-model="evaluationForm.inferenceFps" :min="0.0001" :max="MODEL_FPS_MAX" :precision="4" aria-label="实测每秒检测图片速度 FPS" style="width:100%" /></el-form-item>
         <details class="operation-disclosure"><summary>其他历史指标</summary><el-form-item v-for="[key,label] in modelLegacyMetricFields" :key="key" :label="label"><el-input-number v-model="evaluationForm[key]" :min="0" :max="1" :step="0.0001" :precision="4" style="width:100%" /></el-form-item></details>
         <el-form-item label="平均推理耗时（毫秒）">

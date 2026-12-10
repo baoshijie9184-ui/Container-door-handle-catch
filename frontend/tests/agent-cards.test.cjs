@@ -96,7 +96,7 @@ test('registered metric formatting preserves zero and missing values and rejects
   const { modelOperationMetrics, modelOperationLegacyMetrics } = await modulePromise
   const values = item => Object.fromEntries(modelOperationMetrics(item).map(row => [row.label, row.value]))
   assert.deepEqual(values({ evaluation: { precisionScore: 0, recallScore: 1, mapScore: .925, f1Score: null } }), {
-    'mAP（AP）': '92.50%', '整图未检出率': '未记录', '实测 FPS': '未记录',
+    'mAP（AP）': '92.50%', '漏检率': '未记录', '实测 FPS': '未记录',
   })
   for (const value of [-.1, 1.1, Infinity, NaN, '0.9']) assert.equal(values({ evaluation: { mapScore: value } })['mAP（AP）'], '需核对')
   assert.equal(values({ evaluation: { mapScore: null }, invalidFields: ['mapScore'] })['mAP（AP）'], '需核对')
@@ -104,7 +104,7 @@ test('registered metric formatting preserves zero and missing values and rejects
   assert.deepEqual(modelOperationLegacyMetrics({ evaluation: { precisionScore: 0, recallScore: 1, f1Score: null } }), [
     { label: 'Precision', value: '0.00%' }, { label: 'Recall', value: '100.00%' },
   ])
-  assert.equal(values({ evaluation: { evaluationImageCount: 100, noDetectionImageCount: 2, inferenceFps: 12.5 } })['整图未检出率'], '2.00%')
+  assert.equal(values({ evaluation: { evaluationImageCount: 100, noDetectionImageCount: 2, inferenceFps: 12.5 } })['漏检率'], '2.00%')
   assert.equal(values({ evaluation: { inferenceFps: 0 } })['实测 FPS'], '需核对')
 })
 

@@ -1,7 +1,7 @@
 <template>
   <section class="no-detection-summary" aria-label="整图未检出统计">
     <div class="no-detection-heading">
-      <span><AppIcon name="Picture" :size="16" />整图未检出率</span>
+      <span><AppIcon name="Picture" :size="16" />漏检率</span>
       <strong>{{ summary.value }}</strong>
     </div>
     <p v-if="summary.value === '待核对'" role="status">{{ summary.description }}</p>
