@@ -1135,7 +1135,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
                 .deviceName(task.getDeviceName())
                 .imageFolderName(task.folderNumberOrName())
                 .modelId(task.getModelId())
-                .modelVersion(task.getModelVersion())
+                .modelVersion(resolveDisplayModelName(task))
                 .threshold(task.getThreshold())
                 .totalImages(defaultInt(task.getTotalImages()))
                 .successfulImages(defaultInt(task.getSuccessfulImages()))
@@ -1859,12 +1859,29 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
                 .toList();
     }
 
+    private String resolveDisplayModelName(DetectionTask task) {
+        if (task != null && task.getModelId() != null && modelInfoMapper != null) {
+            try {
+                ModelInfo info = modelInfoMapper.selectByModelId(task.getModelId());
+                if (info != null && StringUtils.hasText(info.getModelName())) {
+                    return info.getModelName();
+                }
+            } catch (Exception ignored) {
+                // fallback to recorded modelVersion
+            }
+        }
+        return task == null ? null : task.getModelVersion();
+    }
+
     private List<DetectionTraceEvent> buildTraceTimeline(DetectionTask task) {
         List<DetectionTraceEvent> events = new ArrayList<>();
+        String taskRef = StringUtils.hasText(task.getDetectionNumber()) ? task.getDetectionNumber()
+                : StringUtils.hasText(task.getUploadNumber()) ? task.getUploadNumber()
+                : task.getImageFolderName();
         addTraceEvent(events, "CREATED", "任务创建", task.getCreatedAt(), task.getCreatedBy(),
-                "生成批次 " + safeText(task.getBatchNo()) + " 与工单 " + safeText(task.getWorkOrderNo()));
+                "创建任务 " + safeText(taskRef));
         addTraceEvent(events, "DISPATCHED", "开始初次检测", task.getStartedAt(), "检测服务",
-                "模型版本 " + safeText(task.getModelVersion()) + " 开始推理");
+                "模型 " + safeText(resolveDisplayModelName(task)) + " 开始推理");
         addTraceEvent(events, "FINISHED", "初次检测完成", task.getFinishedAt(), "检测服务",
                 "成功 " + defaultInt(task.getSuccessfulImages()) + " 张，失败 " + defaultInt(task.getFailedImages()) + " 张");
         addTraceEvent(events, "ASSIGNED", "复检派单", task.getAssignedAt(), task.getAssignee(),

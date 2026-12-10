@@ -78,7 +78,6 @@
               <a v-if="legacyTaskRoute(task.taskId)" class="task-id" :href="legacyTaskRoute(task.taskId)"><TaskNumber :task-id="task.taskId" :number="task.taskNumber" /></a><span v-else class="task-id">任务编号未记录或不可用</span>
             </div>
             <div class="task-meta">
-              <span>工单 {{ task.workOrderNo || '未知' }}</span>
               <span>设备 {{ task.deviceName || '未知' }}</span>
               <span>缺陷 {{ count(task.defectCount) }}</span>
             </div>
@@ -97,7 +96,6 @@
             <a v-if="task.href" class="task-id" :href="task.href"><TaskNumber :task-id="task.taskId" :number="task.taskNumber" /></a><span v-else class="task-id"><TaskNumber :task-id="task.taskId" :number="task.taskNumber" /></span>
           </div>
           <div class="task-meta">
-            <span>工单 {{ task.workOrderNo }}</span>
             <span>批次 {{ task.batchNo }}</span>
             <span>责任人 {{ task.assignee }}</span>
           </div>

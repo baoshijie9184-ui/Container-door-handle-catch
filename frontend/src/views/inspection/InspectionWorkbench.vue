@@ -147,7 +147,6 @@
                   </div>
                   <div class="task-item-capture">
                     <span v-if="task.batchNo">批次：{{ task.batchNo }}</span>
-                    <span v-if="task.workOrderNo">工单：{{ task.workOrderNo }}</span>
                     <span v-if="task.flowStatus">流转：{{ flowStatusText(task.flowStatus) }}</span>
                     <span v-if="task.reviewStatus">复检：{{ reviewStatusText(task.reviewStatus) }}</span>
                   </div>
@@ -538,7 +537,6 @@
             <el-descriptions-item label="任务编号"><code><TaskNumber :task-id="traceDetail.taskId" :number="traceDetail.taskNumber" /></code></el-descriptions-item>
             <el-descriptions-item label="工作流">{{ traceDetail.workflowUuid || '--' }}</el-descriptions-item>
             <el-descriptions-item label="批次">{{ traceDetail.batchNo || '--' }}</el-descriptions-item>
-            <el-descriptions-item label="工单">{{ traceDetail.workOrderNo || '--' }}</el-descriptions-item>
             <el-descriptions-item label="流转状态">{{ flowStatusText(traceDetail.flowStatus) }}</el-descriptions-item>
             <el-descriptions-item label="检测状态">{{ traceDetail.status || '--' }}</el-descriptions-item>
             <el-descriptions-item label="采集日期">{{ traceDetail.captureDate || '--' }}</el-descriptions-item>
