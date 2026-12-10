@@ -7,8 +7,8 @@
       </el-select>
     </label>
     <label>置信度阈值
-      <el-input-number :model-value="modelValue?.threshold ?? fallbackThreshold" :min="0" :max="1"
-        :step="0.0001" :precision="4" :controls="false" :disabled="disabled" placeholder="沿用工单阈值"
+      <el-input-number :model-value="modelValue?.threshold ?? fallbackThreshold" :min="0.3" :max="0.8"
+        :step="0.01" :precision="2" :controls="false" :disabled="disabled"
         aria-label="置信度阈值" @update:model-value="setThreshold" />
     </label>
     <p v-if="error" role="alert">{{ error }} <el-button link type="primary" :disabled="loading" @click="load">重新读取</el-button></p>
@@ -23,7 +23,7 @@ const props = defineProps({
   modelValue: Object,
   disabled: Boolean,
   fallback: { type: String, default: '使用默认模型' },
-  fallbackThreshold: { type: Number, default: null },
+  fallbackThreshold: { type: Number, default: 0.5 },
 })
 const emit = defineEmits(['update:modelValue'])
 const { rows, loading, error, load } = useModelCalls()

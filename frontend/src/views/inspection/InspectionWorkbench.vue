@@ -29,7 +29,7 @@
               </el-form-item>
 
               <el-form-item label="置信度阈值">
-                <el-slider v-model="form.threshold" :min="0" :max="1" :step="0.01" />
+                <el-slider v-model="form.threshold" :min="0.3" :max="0.8" :step="0.01" />
                 <div class="threshold-text">当前阈值：{{ Math.round(form.threshold * 100) }}%</div>
               </el-form-item>
 

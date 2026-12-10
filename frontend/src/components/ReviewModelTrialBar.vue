@@ -27,9 +27,9 @@
           <el-input-number
             v-model="threshold"
             size="small"
-            :min="0"
-            :max="1"
-            :step="0.05"
+            :min="0.3"
+            :max="0.8"
+            :step="0.01"
             :precision="2"
             :controls="false"
             :disabled="running"
