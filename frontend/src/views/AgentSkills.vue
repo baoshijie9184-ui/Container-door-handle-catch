@@ -44,7 +44,7 @@
         <el-table-column label="操作" width="120"><template #default="{ row }"><el-button v-if="row.skill_id" text @click="select({skillId:row.skill_id})">查看私人草稿</el-button><el-button v-if="['ERROR','NO_CHANGE','CLEANUP_ERROR'].includes(row.status)" text :disabled="busy" @click="cleanupDownload(row)">清理下载缓存</el-button><span v-else-if="row.status==='PURGED'">已清理文件</span></template></el-table-column>
       </el-table>
       <AppPagination v-if="downloadsTotal > 0" :current-page="downloadsPage" :page-size="downloadsPageSize" :total="downloadsTotal" :scroll-to-top="false" compact @current-change="setDownloadsPage" @size-change="setDownloadsPageSize" />
-      <details v-if="storageCommands.length"><summary>本人存储清理记录</summary><p v-for="command in storageCommands" :key="command.request_id">{{ command.download_id }} · {{ command.status }} · 已核实清理 {{ command.removed_files }} 文件 {{ mib(command.removed_bytes) }} MiB</p></details>
+      <details v-if="storageCommands.length"><summary>本人存储清理记录</summary><p v-for="command in storageCommands" :key="command.request_id">{{ command.download_id }} · {{ downloadLabel(command.status) }} · 已核实清理 {{ command.removed_files }} 文件 {{ mib(command.removed_bytes) }} MiB</p></details>
     </section>
 
     <section v-show="skillTab === 'sources'" class="source-panel">

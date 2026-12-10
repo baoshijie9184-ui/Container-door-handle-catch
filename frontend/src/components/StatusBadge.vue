@@ -1,5 +1,5 @@
 <template>
-  <span class="business-status" :data-tone="presentation.tone" :title="presentation.label + (presentation.code ? ' · ' + presentation.code : '')">
+  <span class="business-status" :data-tone="presentation.tone" :title="presentation.label">
     <AppIcon :name="presentation.icon" :size="13" /><span><slot>{{ presentation.label }}</slot></span>
   </span>
 </template>

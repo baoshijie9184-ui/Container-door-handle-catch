@@ -108,7 +108,7 @@
             <span>缺陷 {{ count(task.defectCount) }}</span>
           </div>
           <p v-if="task.primaryDefectType && task.primaryDefectType !== '未知'" class="task-defect">
-            主要缺陷：{{ task.primaryDefectType }}
+            主要缺陷：{{ defectTypeLabel(task.primaryDefectType) }}
           </p>
         </article>
       </div>
@@ -158,6 +158,18 @@ const props = defineProps({
 defineEmits(['send'])
 const router=useRouter()
 const historicalTime=value=>value?beijingDateTime(value)||'时间格式未知':'时间未记录'
+const DEFECT_TYPE_LABELS = {
+  Normal: '正常',
+  Bent: '弯曲',
+  Deformed: '形变',
+  Rusty: '锈蚀',
+  Missing: '缺失',
+  Compromised: '结构损伤'
+}
+const defectTypeLabel = value => {
+  const key = typeof value === 'string' ? value.trim() : ''
+  return DEFECT_TYPE_LABELS[key] || key || '未知'
+}
 const count=value=>knownCount(value)?.toLocaleString('zh-CN')??'未记录'
 const legacyValue=value=>typeof value==='string'&&value.trim()?value:typeof value==='number'&&Number.isFinite(value)?value.toLocaleString('zh-CN'):'未记录'
 const objectRows=value=>Array.isArray(value)?value.filter(row=>row&&typeof row==='object'&&!Array.isArray(row)):[]

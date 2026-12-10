@@ -223,7 +223,8 @@ const domains = {
     REVIEWING: entry('复检中', 'info', 'Search'), CONFIRMED: entry('已确认', 'info', 'CircleCheck'),
     REWORK_REQUIRED: entry('待返工', 'warning', 'Clock'), RECHECK_REQUIRED: entry('待重新检测', 'warning', 'Clock'),
     RELEASED: entry('已放行', 'success', 'CircleCheck'), HOLD: entry('待进一步处置', 'warning', 'Clock'),
-    SCRAPPED: entry('已隔离处理', 'danger', 'Warning'), ARCHIVED: entry('已完成'), FAILED: entry('失败', 'danger', 'Warning')
+    SCRAPPED: entry('已隔离处理', 'danger', 'Warning'), ARCHIVED: entry('已完成', 'success', 'CircleCheck'),
+    CLOSED: entry('已完成', 'success', 'CircleCheck'), FAILED: entry('失败', 'danger', 'Warning')
   },
   audit: {
     PREPARED: entry('已准备', 'info', 'DocumentChecked'), STARTED: entry('已开始', 'info', 'Connection'), ACKNOWLEDGED: entry('已收到回执', 'info', 'DocumentChecked'),

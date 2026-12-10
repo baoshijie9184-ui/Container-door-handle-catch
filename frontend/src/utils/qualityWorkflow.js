@@ -16,6 +16,7 @@ const FLOW_STATUS_TEXT = {
   SCRAPPED: '已隔离处理',
   HOLD: '待进一步处置',
   ARCHIVED: '已完成',
+  CLOSED: '已完成',
   FAILED: '失败'
 }
 
