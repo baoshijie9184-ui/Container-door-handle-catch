@@ -457,7 +457,7 @@ const navGroups = [
     advanced: true,
     items: [
       { path: '/agent/skills', label: '技能管理', icon: 'Collection', advanced: true, desc: '经验提炼、安装与审核发布' },
-      { path: '/agent/mcp', label: 'MCP 工具', icon: 'Connection', advanced: true, desc: '安装和管理本人 Fetch 工具' },
+      { path: '/agent/mcp', label: 'MCP', icon: 'Connection', advanced: true, desc: '管理本人 MCP 服务' },
       { path: '/agent/markets', label: '资源市场', icon: 'Compass', advanced: true, desc: '发现 Agent、MCP 与 Skill' }
     ]
   },
@@ -521,7 +521,7 @@ const agentNavigation = computed(() => {
     pick('/agent/model-config', '供应商', 'Key')
   ].filter(Boolean)
   const core = [
-    pick('/agent/mcp', 'MCP 工具', 'Connection'),
+    pick('/agent/mcp', 'MCP', 'Connection'),
     pick('/agent/skills', '技能管理', 'Collection'),
     pick('/agent/plugins', '插件', 'Operation'),
     pick('/agent/memory', '个人记忆', 'Document'),

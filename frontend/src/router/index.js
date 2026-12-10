@@ -258,7 +258,7 @@ const routes = [
       },
       {path:'agent/memory',name:'agentMemory',component:()=>import('../views/AgentMemory.vue'),meta:{title:'个人记忆',requiresAuth:true}},
       {path:'agent/plugins',name:'agentPlugins',component:()=>import('../views/AgentPlugins.vue'),meta:{title:'内置插件',requiresAuth:true,icon:'Operation'}},
-      { path:'agent/mcp',name:'agentMcp',component:()=>import('../views/AgentMcp.vue'),meta:{title:'MCP 工具',requiresAuth:true,icon:'Operation'} },
+      { path:'agent/mcp',name:'agentMcp',component:()=>import('../views/AgentMcp.vue'),meta:{title:'MCP',requiresAuth:true,icon:'Operation'} },
       {
         path: 'test-upload',
         name: 'testUpload',

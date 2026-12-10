@@ -25,7 +25,7 @@ const sections = [
   ['/agent/markets', '资源市场', 'Search', '智能助手'],
   ['/agent/memory', '个人记忆', 'Collection', '智能助手'],
   ['/agent/plugins', '内置插件', 'Operation', '智能助手'],
-  ['/agent/mcp', 'MCP 工具', 'Operation', '智能助手'],
+  ['/agent/mcp', 'MCP', 'Operation', '智能助手'],
   ['/agent/model-config', '模型配置', 'Tickets', '智能助手'],
   ['/agent/model-quotas', '用量统计', 'DataAnalysis', '智能助手'],
   ['/upload', '图片上传', 'Upload', '检测业务'],
