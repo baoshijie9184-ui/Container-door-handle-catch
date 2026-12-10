@@ -88,7 +88,15 @@ test('检测记录复用全站五阶段摘要、双单号链与初检/复检报�
   const revTemplate = buildStageReportTemplate(reviewed, 'REVIEW')
   assert.match(revTemplate.title, /^【复检报告】/)
   assert.match(revTemplate.narrative, /人工确认缺陷数：5，误报数：1/)
+  assert.match(revTemplate.narrative, /初次检测报告（一并提交）/)
   assert.equal(classifyReportStage({ title: revTemplate.title, source: { reviewStatus: 'REVIEWED' } }), 'REVIEW')
+
+  const revWithInitial = buildStageReportTemplate(reviewed, 'REVIEW', {
+    title: initTemplate.title,
+    narrative: '初检记录正文内容'
+  })
+  assert.match(revWithInitial.narrative, /初检记录正文内容/)
+  assert.match(revWithInitial.narrative, /原初检报告：/)
 })
 
 test('任务详情集成双阶段报告上传与查阅组件，检测记录与上传记录共用五阶段筛选定义', () => {

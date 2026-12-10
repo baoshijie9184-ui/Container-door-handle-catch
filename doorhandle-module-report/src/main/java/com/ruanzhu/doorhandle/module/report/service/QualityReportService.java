@@ -144,6 +144,7 @@ public class QualityReportService {
         actor=current(actor);var row=authorized(actor,id,true);owner(actor,row);
         String digest=commandDigest("SUBMIT",id,request);var repeated=repeat(actor,request.requestId(),digest);if(repeated!=null)return repeated;
         version(row,request.expectedVersion());state(row,"DRAFT");
+        if(isInitialDetectionReportTitle(row.title()))fail(409,"初次检测报告无需单独审批，请在复检完成后连同复检报告一并提交审批");
         var task=reportTask(actor,row,true);eligible(task);sameSource(row,task);
         String snapshot=snapshotDigest(row);
         reports.jdbc().update("UPDATE quality_report SET status='SUBMITTED',snapshot_sha256=?,submitted_at=?,version=version+1,updated_at=? WHERE report_id=?",snapshot,now(),now(),id);
@@ -391,7 +392,6 @@ public class QualityReportService {
         boolean initialComplete="COMPLETED".equals(task.getStatus())&&number(task.getTotalImages())>0&&number(task.getFailedImages())==0
                 &&number(task.getSuccessfulImages())==number(task.getTotalImages())&&number(task.getProcessedImages())==number(task.getTotalImages());
         if(!initialComplete)fail(409,"报告依据尚有未完成的检测、复检或重新检测事项");
-        if(isInitialDetectionReportTitle(row.title()))return;
         if(!"REVIEWED".equals(task.getReviewStatus())||Set.of("RECHECK","NEEDS_RECHECK").contains(Objects.toString(task.getReviewConclusion(),""))
                 ||Boolean.TRUE.equals(task.getRecheckRequired())||"REWORK_REQUIRED".equals(task.getFlowStatus()))fail(409,"报告依据尚有未完成的检测、复检或重新检测事项");
     }

@@ -138,7 +138,7 @@ const REVIEW_CONCLUSION_LABELS = {
   PASS: '正常放行'
 }
 
-export function buildStageReportTemplate(detail, stage) {
+export function buildStageReportTemplate(detail, stage, initialReport = null) {
   const row = detail || {}
   const folder = row.imageFolderName || row.folderName || row.taskNumber || row.taskId || '初次检测任务'
   const jc = formatStageNumber(row.detectionNumber || row.taskNumber || row.taskId || '')
@@ -151,6 +151,19 @@ export function buildStageReportTemplate(detail, stage) {
   if (stage === 'REVIEW') {
     const title = `【复检报告】${folder}${fj ? `（${fj}）` : ''}`.slice(0, 120)
     const conclusion = REVIEW_CONCLUSION_LABELS[row.reviewConclusion] || row.reviewConclusion || '待补充'
+    const initialSection = initialReport?.narrative?.trim()
+      ? [
+          `\n## 初次检测报告（一并提交）`,
+          initialReport.title ? `- 原初检报告：${initialReport.title}` : null,
+          initialReport.narrative.trim()
+        ].filter(Boolean)
+      : [
+          `\n## 初次检测报告（一并提交）`,
+          `- 初检编号：${jc || '—'}`,
+          row.modelVersion ? `- 检测模型：${row.modelVersion}` : null,
+          `- 图片统计：共 ${total} 张（成功 ${success} 张，失败 ${failed} 张）`,
+          `- 模型初检缺陷总数：${defects}`
+        ].filter(Boolean)
     const lines = [
       `## 复检任务概览`,
       `- 关联编号：${jc || '—'}${fj ? ` → ${fj}` : ''}`,
@@ -158,9 +171,10 @@ export function buildStageReportTemplate(detail, stage) {
       `- 复检结论：${conclusion}`,
       `- 人工确认缺陷数：${row.confirmedDefectCount ?? 0}，误报数：${row.falsePositiveCount ?? 0}`,
       row.reviewer ? `- 复检人员：${row.reviewer}` : null,
-      row.reviewRemark ? `\n## 复检核对说明\n${row.reviewRemark}` : `\n## 复检核对说明\n已完成人工复检核对，结论及缺陷数量已确认。`
+      row.reviewRemark ? `\n## 复检核对说明\n${row.reviewRemark}` : `\n## 复检核对说明\n已完成人工复检核对，结论及缺陷数量已确认。`,
+      ...initialSection
     ].filter(Boolean)
-    return { title, narrative: lines.join('\n') }
+    return { title, narrative: lines.join('\n').slice(0, 10000) }
   }
 
   const title = `【初检报告】${folder}${jc ? `（${jc}）` : ''}`.slice(0, 120)
@@ -171,7 +185,7 @@ export function buildStageReportTemplate(detail, stage) {
     row.modelVersion ? `- 检测模型：${row.modelVersion}` : null,
     `- 图片统计：共 ${total} 张（成功 ${success} 张，失败 ${failed} 张）`,
     `- 模型初检缺陷总数：${defects}`,
-    `\n## 初检说明\n已完成初次模型检测，待安排人工复检校核。`
+    `\n## 初检说明\n已完成初次模型检测（本报告仅作留档，无需单独审批，待复检完成后连同复检报告一并提交审批）。`
   ].filter(Boolean)
   return { title, narrative: lines.join('\n') }
 }

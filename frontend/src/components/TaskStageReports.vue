@@ -39,7 +39,7 @@
           {{ slot.missingHint }}
         </p>
 
-        <form v-if="editingStage === slot.stage" class="stage-upload-form" @submit.prevent="saveReport(true)">
+        <form v-if="editingStage === slot.stage" class="stage-upload-form" @submit.prevent="saveReport(slot.stage === 'REVIEW')">
           <div class="upload-file-row">
             <label class="file-import-btn">
               <AppIcon name="Upload" :size="14" />导入本地报告文件（.md / .txt）
@@ -58,8 +58,13 @@
           <el-alert v-if="submitError" :title="submitError" type="error" :closable="false" show-icon />
           <div class="upload-form-actions">
             <el-button size="small" :disabled="submitting" @click="closeUploadForm">取消</el-button>
-            <el-button size="small" :loading="submitting && submitMode === 'draft'" :disabled="submitting" @click="saveReport(false)">保存草稿</el-button>
-            <el-button size="small" type="primary" :loading="submitting && submitMode === 'submit'" :disabled="submitting" native-type="submit">上传并提交审批</el-button>
+            <template v-if="slot.stage === 'INITIAL'">
+              <el-button size="small" type="primary" :loading="submitting && submitMode === 'draft'" :disabled="submitting" native-type="submit">保存初检报告</el-button>
+            </template>
+            <template v-else>
+              <el-button size="small" :loading="submitting && submitMode === 'draft'" :disabled="submitting" @click="saveReport(false)">保存草稿</el-button>
+              <el-button size="small" type="primary" :loading="submitting && submitMode === 'submit'" :disabled="submitting" native-type="submit">上传并一并提交审批</el-button>
+            </template>
           </div>
         </form>
 
@@ -67,7 +72,7 @@
           <li v-for="(report, idx) in slot.reports" :key="report.reportId" class="slot-report-item">
             <div class="report-item-top">
               <strong class="report-item-title">{{ report.title }}</strong>
-              <el-tag :type="reportStatusType[report.status] || 'info'" size="small">{{ reportStatusLabel[report.status] || report.status }}</el-tag>
+              <el-tag :type="itemStatusTag(slot.stage, report).type" size="small">{{ itemStatusTag(slot.stage, report).label }}</el-tag>
             </div>
             <div class="report-item-meta">
               <span>编号：<code>{{ report.reportId }}</code></span>
@@ -83,10 +88,10 @@
             </details>
             <div class="report-item-actions">
               <router-link :to="{ path: '/quality/reports', query: { relatedTaskId: detail.taskId, reportId: report.reportId } }">
-                前往审批与详情<AppIcon name="ArrowRight" :size="13" />
+                {{ slot.stage === 'INITIAL' ? '查看报告详情' : '前往审批与详情' }}<AppIcon name="ArrowRight" :size="13" />
               </router-link>
               <el-button
-                v-if="report.status === 'DRAFT' && report.ownerUsername === userStore.username"
+                v-if="slot.stage === 'REVIEW' && report.status === 'DRAFT' && report.ownerUsername === userStore.username"
                 link
                 type="primary"
                 size="small"
@@ -175,13 +180,29 @@ watch(() => props.detail?.taskId, () => {
   void loadReports()
 }, { immediate: true })
 
-function stageStatusTag(stageDone, list) {
+function stageStatusTag(stage, stageDone, list, relatedReviewList = []) {
+  if (stage === 'INITIAL') {
+    if (relatedReviewList.some(r => r.status === 'APPROVED')) return { type: 'success', label: '已随复检审批' }
+    if (relatedReviewList.some(r => r.status === 'SUBMITTED')) return { type: 'warning', label: '已随复检提交审批' }
+    if (list.length > 0) return { type: 'success', label: '已留档 · 免单独审批' }
+    if (stageDone) return { type: 'info', label: '待上传留档' }
+    return { type: 'info', label: '等待阶段完成' }
+  }
   if (list.some(r => r.status === 'APPROVED')) return { type: 'success', label: '已审批' }
   if (list.some(r => r.status === 'SUBMITTED')) return { type: 'warning', label: '已上传 · 待审批' }
   if (list.some(r => r.status === 'DRAFT')) return { type: 'info', label: '已有草稿' }
   if (list.some(r => r.status === 'REJECTED')) return { type: 'danger', label: '已退回 · 需重传' }
   if (stageDone) return { type: 'warning', label: '待上传报告' }
   return { type: 'info', label: '等待阶段完成' }
+}
+
+function itemStatusTag(stage, report) {
+  if (stage === 'INITIAL' && report.status === 'DRAFT') {
+    if (reviewReports.value.some(r => r.status === 'APPROVED')) return { type: 'success', label: '已随复检审批' }
+    if (reviewReports.value.some(r => r.status === 'SUBMITTED')) return { type: 'warning', label: '已随复检提交' }
+    return { type: 'success', label: '已留档 · 免单独审批' }
+  }
+  return { type: reportStatusType[report.status] || 'info', label: reportStatusLabel[report.status] || report.status }
 }
 
 const initialReports = computed(() => reports.value.filter(r => classifyReportStage(r) === 'INITIAL'))
@@ -200,9 +221,9 @@ const slots = computed(() => {
       canUpload: initialDone && mutable,
       uploadLabel: '上传初检报告',
       waitHint: '初次模型检测完成后可上传初次检测报告。',
-      missingHint: '初次检测已完成，请上传对应的初次检测报告以便留档与后续复检核对。',
+      missingHint: '初次检测已完成，可上传初次检测报告留档（无需单独审批，复检完成后连同复检报告一并提交审批）。',
       reports: initialReports.value,
-      statusTag: stageStatusTag(initialDone, initialReports.value)
+      statusTag: stageStatusTag('INITIAL', initialDone, initialReports.value, reviewReports.value)
     },
     {
       stage: 'REVIEW',
@@ -212,15 +233,15 @@ const slots = computed(() => {
       canUpload: reviewDone && mutable,
       uploadLabel: '上传复检报告',
       waitHint: '人工复检完成后可上传复检报告。',
-      missingHint: '人工复检已完成，请上传对应的复检报告并提交主管审批。',
+      missingHint: '人工复检已完成，请上传复检报告并连同初次检测报告一并提交主管审批。',
       reports: reviewReports.value,
-      statusTag: stageStatusTag(reviewDone, reviewReports.value)
+      statusTag: stageStatusTag('REVIEW', reviewDone, reviewReports.value)
     }
   ]
 })
 
 function openUploadForm(stage) {
-  const template = buildStageReportTemplate(props.detail, stage)
+  const template = buildStageReportTemplate(props.detail, stage, stage === 'REVIEW' ? initialReports.value[0] : null)
   draft.title = template.title
   draft.narrative = template.narrative
   importedFileName.value = ''
@@ -274,12 +295,15 @@ async function saveReport(alsoSubmit) {
       narrative,
       requestId: makeRequestId('rpt_create')
     }, { headers }))
-    if (alsoSubmit && created?.reportId) {
+    const shouldSubmit = alsoSubmit && editingStage.value !== 'INITIAL'
+    if (shouldSubmit && created?.reportId) {
       unwrap(await request.post(`/api/detection/reports/${encodeURIComponent(created.reportId)}/submit`, {
         expectedVersion: created.version,
         requestId: makeRequestId('rpt_submit')
       }, { headers }))
-      ElMessage.success(`${editingStage.value === 'REVIEW' ? '复检报告' : '初次检测报告'}已上传并提交审批`)
+      ElMessage.success('复检报告（含初次检测报告）已上传并提交审批')
+    } else if (editingStage.value === 'INITIAL') {
+      ElMessage.success('初次检测报告已保存留档，复检完成后将连同复检报告一并提交审批')
     } else {
       ElMessage.success('报告草稿已保存，可在详情中随时查看或提交审批')
     }

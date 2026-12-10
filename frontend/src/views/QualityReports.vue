@@ -161,6 +161,7 @@
         <template v-if="detail">
           <header class="report-detail-heading"><h2>{{ detail.title }}</h2><div><StatusBadge domain="report" :code="detail.status" :label="states[detail.status]" /><span class="report-version">版本 {{ detail.version }}</span></div></header>
           <el-alert v-if="detail.decisionReason" :title="`审批意见：${detail.decisionReason}`" :type="detail.status === 'APPROVED' ? 'success' : 'warning'" :closable="false" />
+          <el-alert v-else-if="detailIsInitialReport && detail.status === 'DRAFT'" title="初次检测报告仅作留档，无需单独审批；复检完成后将连同复检报告一并提交审批。" type="info" :closable="false" />
           <p v-if="detail.deciderUsername" class="muted">审批账号 {{ detail.deciderUsername }} · {{ reportTime(detail.decidedAt) }}</p>
           <dl class="report-identity-strip"><div><dt>编写账号</dt><dd>{{ detail.ownerUsername || '未记录' }}</dd></div><div><dt>依据任务</dt><dd><TaskNumber :resolve="false" :task-id="detail.taskId" :number="detail.taskNumber" /></dd></div><div><dt>报告编号</dt><dd>{{ detail.reportId }}</dd></div></dl>
           <p v-if="detail.previousReportId" class="muted">修订自报告 {{ detail.previousReportId }}</p>
@@ -209,7 +210,7 @@
         <div class="report-dialog-actions">
           <el-button :disabled="busy" @click="detailVisible=false">关闭详情</el-button>
           <template v-if="detail">
-            <template v-if="own && detail.status === 'DRAFT'"><el-button :disabled="busy" @click="openEdit"><AppIcon name="Edit" :size="15" />编辑草稿</el-button><el-button type="primary" :loading="busy" @click="openTransition('submit')"><AppIcon name="DocumentChecked" :size="15" />提交主管审批</el-button></template>
+            <template v-if="own && detail.status === 'DRAFT'"><el-button :disabled="busy" @click="openEdit"><AppIcon name="Edit" :size="15" />编辑草稿</el-button><el-button v-if="!detailIsInitialReport" type="primary" :loading="busy" @click="openTransition('submit')"><AppIcon name="DocumentChecked" :size="15" />提交主管审批</el-button></template>
             <el-button v-if="own && detail.status === 'SUBMITTED'" :disabled="busy" @click="openTransition('withdraw')">撤回申请</el-button>
             <el-button v-if="own && ['APPROVED', 'REJECTED', 'WITHDRAWN'].includes(detail.status)" :loading="busy" :type="detail.status === 'REJECTED' ? 'primary' : 'default'" @click="runCommand('revise')">创建修订草稿</el-button>
             <template v-if="isSupervisor && !own && detail.status === 'SUBMITTED'"><el-button type="primary" :disabled="busy" @click="openDecision('APPROVE')">审批通过</el-button><el-button type="danger" plain :disabled="busy" @click="openDecision('REJECT')">驳回报告</el-button></template>
@@ -259,6 +260,7 @@ import ReportBasis from '../components/ReportBasis.vue'
 import ReportSnapshotIdentity from '../components/ReportSnapshotIdentity.vue'
 import { knownCount } from '../utils/countPresentation'
 import { clampPage } from '../utils/pagination'
+import { classifyReportStage } from '../utils/detectionRecordStages'
 import { useDefaultPageSize } from '../composables/useDefaultPageSize'
 
 const { defaultPageSize } = useDefaultPageSize()
@@ -301,6 +303,7 @@ function reportDeliveryLabel(status) {
   if (status === 'FAILED') return '发送失败'
 }
 const own = computed(() => detail.value?.ownerUserId != null && String(detail.value.ownerUserId) === String(userStore.identity?.userId))
+const detailIsInitialReport = computed(() => Boolean(detail.value) && classifyReportStage(detail.value) === 'INITIAL')
 const approvalOnly = computed(() => isSupervisor.value && route.query.awaitingMyApproval === '1')
 const relatedTaskId = computed(() => typeof route.query.relatedTaskId === 'string' ? route.query.relatedTaskId : '')
 const emptyApprovalQueue = computed(() => approvalOnly.value && listLoaded.value && total.value === 0
