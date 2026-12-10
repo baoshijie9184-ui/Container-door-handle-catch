@@ -126,6 +126,11 @@ detection:
     enabled: ${DETECTION_AGENT_CREATION_ENABLED:false}
   commands:
     enabled: ${DETECTION_EXECUTION_COMMANDS_ENABLED:false}
+  recovery:
+    enabled: ${DETECTION_STALE_RECOVERY_ENABLED:true}
+    stale-detecting-timeout: ${DETECTION_STALE_TIMEOUT:30m}
+    initial-delay-ms: ${DETECTION_STALE_INITIAL_DELAY_MS:15000}
+    poll-interval-ms: ${DETECTION_STALE_POLL_MS:60000}
   identity:
     enabled: ${DETECTION_STABLE_IDENTITY_ENABLED:false}
     assignment-binding-enabled: ${DETECTION_ASSIGNMENT_BINDING_ENABLED:false}

@@ -23,12 +23,16 @@
           <span class="assignee-option-main">
             <strong class="assignee-option-code">{{ option.employeeNumber || option.username }}</strong>
             <span v-if="option.employeeName" class="assignee-option-name">{{ option.employeeName }}</span>
+            <span v-if="option.recommended" class="assignee-option-recommended">推荐</span>
             <span
               v-if="option.employeeNumber && option.username && option.employeeNumber !== option.username"
               class="assignee-option-account"
             >{{ option.username }}</span>
           </span>
-          <span class="assignee-option-dept">{{ option.department || (includeSupervisors ? '检测人员' : '检测员工') }}</span>
+          <span class="assignee-option-meta">
+            <span v-if="Number.isFinite(option.activeTaskCount)" class="assignee-option-load">在办 {{ option.activeTaskCount }} 项</span>
+            <span class="assignee-option-dept">{{ option.department || (includeSupervisors ? '检测人员' : '检测员工') }}</span>
+          </span>
         </div>
       </el-option>
     </el-select>
@@ -224,6 +228,33 @@ onBeforeUnmount(() => {
 .assignee-option-account {
   color: var(--app-text-muted, #687080);
   font-size: 16px;
+  white-space: nowrap;
+}
+.assignee-option-recommended {
+  flex: none;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #e6f6ec;
+  color: #157347;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+.assignee-option-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+.assignee-option-load {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #f3f5f8;
+  color: #4b5563;
+  font-size: 14px;
+  line-height: 1.5;
   white-space: nowrap;
 }
 .assignee-option-dept {
