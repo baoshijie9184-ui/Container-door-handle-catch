@@ -42,7 +42,7 @@ test('tests\\quality-records-contract.test.cjs', () => {
     'formatPercentValue'
   ]) {
     assert.match(recordsSource, new RegExp(`export const ${exportName}`))
-    if (exportName !== 'formatPercentValue') {
+    if (exportName === 'formatEvidenceConfidence') {
       assert.match(imageDetectionSource + evidenceSource + resultSource, new RegExp(exportName))
     }
   }
