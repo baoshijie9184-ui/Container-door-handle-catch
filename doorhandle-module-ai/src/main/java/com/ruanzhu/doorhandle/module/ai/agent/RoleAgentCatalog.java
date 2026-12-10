@@ -38,9 +38,9 @@ public final class RoleAgentCatalog {
         if (actor.supervisor()) {
             var dqTools = new java.util.ArrayList<>(List.of("search_detection_tasks", "get_task_detail", "get_quality_records"));
             if (detectionOps) {
-                dqTools.addAll(List.of("list_upload_batches", "review_upload_batch", "dispatch_detection_task", "reassign_detection_task",
-                        "start_detection_task", "retry_detection_task", "assign_quality_review", "submit_quality_review",
-                        "submit_quality_disposition", "submit_rework_result", "list_work_unit_applications", "handle_work_unit_application",
+                dqTools.addAll(List.of("list_upload_batches", "manage_upload_batch", "dispatch_detection_task",
+                        "operate_detection_task", "assign_quality_review", "submit_quality_stage",
+                        "list_work_unit_applications", "handle_work_unit_application",
                         "list_duplicate_tickets", "resolve_duplicate_ticket"));
             } else if (confirmation) {
                 dqTools.add("propose_quality_assignment");
@@ -52,9 +52,9 @@ public final class RoleAgentCatalog {
 
             var resTools = new java.util.ArrayList<>(List.of("get_employee_counts", "list_employees", "find_employees_by_name", "list_devices", "list_device_alerts", "get_device_alert", "get_system_health"));
             if (resourceOps) {
-                resTools.addAll(List.of("list_field_dispatches", "dispatch_collection_task", "dispatch_maintenance_task", "update_field_dispatch_status",
-                        "assign_device", "release_device", "update_device_status", "handle_device_alert", "update_employee_status",
-                        "create_employee", "update_employee", "delete_employee", "create_device", "update_device", "delete_device", "list_device_usage_records"));
+                resTools.addAll(List.of("list_field_dispatches", "list_device_usage_records",
+                        "dispatch_collection_task", "dispatch_maintenance_task", "update_field_dispatch_status",
+                        "handle_device_alert", "manage_employee", "manage_device"));
             } else if (collectionDispatch) {
                 resTools.add("propose_collection_dispatch");
             }
@@ -67,7 +67,7 @@ public final class RoleAgentCatalog {
 
             var modelTools = new java.util.ArrayList<>(List.of("list_models", "get_model_operations"));
             if (modelOps) {
-                modelTools.addAll(List.of("update_model_lifecycle", "update_model_info", "record_model_evaluation", "configure_model_rollout"));
+                modelTools.add("manage_detection_model");
             }
             result.add(new Definition("model-ops",
                     modelOps ? "检测模型全生命周期管理：查询模型列表与运行指标，直接发布、设为默认、停用、下线、校验或删除模型，更新模型信息、登记评估指标及配置灰度/A-B/回滚策略"
@@ -83,13 +83,13 @@ public final class RoleAgentCatalog {
             if (systemOps) {
                 result.add(new Definition("system-admin",
                         "组织部门、账号权限、个人资料审批与系统审计日志管理：查询/新增部门，分页查登录账号，关联或解绑账号与员工，修改账号角色或启停状态，审批员工个人资料修改申请，查询系统业务审计日志",
-                        List.of("list_departments", "create_department", "list_accounts", "bind_account_employee",
-                                "update_account_access", "list_profile_change_requests", "decide_profile_change_request", "list_operations_audit")));
+                        List.of("list_departments", "create_department", "list_accounts", "manage_account",
+                                "list_profile_change_requests", "manage_profile_request", "list_operations_audit")));
             }
         } else {
             var dtTools = new java.util.ArrayList<>(List.of("get_my_detection_tasks", "get_task_detail"));
             if (detectionOps) {
-                dtTools.addAll(List.of("list_upload_batches", "submit_upload_batch", "start_detection_task", "retry_detection_task",
+                dtTools.addAll(List.of("list_upload_batches", "manage_upload_batch", "operate_detection_task",
                         "list_work_unit_applications", "apply_work_unit", "handle_work_unit_application"));
             }
             result.add(new Definition("detection-task",
@@ -99,7 +99,7 @@ public final class RoleAgentCatalog {
 
             var qrTools = new java.util.ArrayList<>(List.of("get_my_quality_records", "get_task_detail"));
             if (detectionOps) {
-                qrTools.addAll(List.of("submit_quality_review", "submit_quality_disposition", "submit_rework_result"));
+                qrTools.add("submit_quality_stage");
             }
             result.add(new Definition("quality-review",
                     detectionOps ? "本人复检与返工业务办理：查复检历史、提交独立复检结论、提交质量处置意见、提交返工完成结果"
@@ -122,11 +122,11 @@ public final class RoleAgentCatalog {
             if (systemOps) {
                 result.add(new Definition("personal-account",
                         "本人资料与系统记录办理：查看企业部门与本人档案、提交或撤回个人资料修改申请、查询本人业务审计日志",
-                        List.of("list_departments", "get_personal_profile", "submit_profile_change_request",
-                                "withdraw_profile_change_request", "list_profile_change_requests", "list_operations_audit")));
+                        List.of("list_departments", "get_personal_profile", "manage_profile_request",
+                                "list_profile_change_requests", "list_operations_audit")));
             }
         }
-        if(retry) {
+        if(retry && !detectionOps) {
             String target=actor.supervisor()?"detection-quality":"detection-task";
             for(int i=0;i<result.size();i++)if(result.get(i).id().equals(target)) {
                 var current=result.get(i);var tools=new java.util.ArrayList<>(current.tools());tools.add("propose_detection_retry");

@@ -61,20 +61,18 @@ class AgentBusinessOperationsToolsTest {
                 "dispatch_collection_task",
                 "dispatch_maintenance_task",
                 "update_field_dispatch_status",
-                "assign_device",
-                "release_device",
-                "update_device_status",
                 "handle_device_alert",
-                "update_employee_status");
+                "manage_employee",
+                "manage_device");
         var dqDef = supDefs.stream().filter(d -> d.id().equals("detection-quality")).findFirst().orElseThrow();
-        assertThat(dqDef.tools()).contains("list_upload_batches", "review_upload_batch", "dispatch_detection_task", "assign_quality_review");
+        assertThat(dqDef.tools()).contains("list_upload_batches", "manage_upload_batch", "dispatch_detection_task", "operate_detection_task", "assign_quality_review", "submit_quality_stage");
         var repDef = supDefs.stream().filter(d -> d.id().equals("report-assistant")).findFirst().orElseThrow();
         assertThat(repDef.tools()).contains("submit_quality_report", "withdraw_quality_report", "decide_quality_report");
 
         var empDefs = RoleAgentCatalog.specialists(employee, false, true, true, false, false, false, true, true, true);
         assertThat(empDefs).allSatisfy(def -> assertThat(def.tools()).doesNotContain(
                 "dispatch_collection_task", "dispatch_maintenance_task", "handle_device_alert",
-                "review_upload_batch", "dispatch_detection_task", "assign_quality_review", "decide_quality_report"));
+                "manage_employee", "manage_device", "dispatch_detection_task", "assign_quality_review", "decide_quality_report"));
         var empReport = empDefs.stream().filter(d -> d.id().equals("report-assistant")).findFirst().orElseThrow();
         assertThat(empReport.tools()).contains("submit_quality_report", "withdraw_quality_report");
         assertThatThrownBy(() -> toolkits.create(employee, resDef, "run-1")).isInstanceOf(SecurityException.class);
@@ -222,10 +220,10 @@ class AgentBusinessOperationsToolsTest {
         var resDef = supDefs.stream().filter(d -> d.id().equals("resource-management")).findFirst().orElseThrow();
         var supReportDef = supDefs.stream().filter(d -> d.id().equals("report-assistant")).findFirst().orElseThrow();
 
-        assertThat(modelDef.tools()).contains("update_model_lifecycle", "update_model_info", "record_model_evaluation", "configure_model_rollout");
-        assertThat(sysDef.tools()).contains("list_departments", "create_department", "list_accounts", "bind_account_employee",
-                "update_account_access", "list_profile_change_requests", "decide_profile_change_request", "list_operations_audit");
-        assertThat(resDef.tools()).contains("create_employee", "update_employee", "delete_employee", "create_device", "update_device", "delete_device", "list_device_usage_records");
+        assertThat(modelDef.tools()).contains("manage_detection_model");
+        assertThat(sysDef.tools()).contains("list_departments", "create_department", "list_accounts", "manage_account",
+                "list_profile_change_requests", "manage_profile_request", "list_operations_audit");
+        assertThat(resDef.tools()).contains("manage_employee", "manage_device", "list_device_usage_records");
         assertThat(supReportDef.tools()).contains("get_report_audit_trail", "revise_quality_report", "decide_quality_report");
 
         // Employee gets full personal & authorized workflow tools, never supervisor-only tools
@@ -234,13 +232,13 @@ class AgentBusinessOperationsToolsTest {
         var empPaDef = empDefs.stream().filter(d -> d.id().equals("personal-analytics")).findFirst().orElseThrow();
         var empRepDef = empDefs.stream().filter(d -> d.id().equals("report-assistant")).findFirst().orElseThrow();
 
-        assertThat(empPersonalDef.tools()).contains("get_personal_profile", "submit_profile_change_request", "withdraw_profile_change_request", "list_operations_audit");
-        assertThat(empQrDef.tools()).contains("submit_quality_review", "submit_quality_disposition", "submit_rework_result");
+        assertThat(empPersonalDef.tools()).contains("get_personal_profile", "manage_profile_request", "list_operations_audit");
+        assertThat(empQrDef.tools()).contains("submit_quality_stage");
         assertThat(empPaDef.tools()).contains("get_dashboard_overview");
         assertThat(empRepDef.tools()).contains("get_report_audit_trail", "revise_quality_report");
         assertThat(empDefs).allSatisfy(def -> assertThat(def.tools()).doesNotContain(
-                "create_department", "list_accounts", "update_account_access", "decide_profile_change_request",
-                "update_model_lifecycle", "create_employee", "delete_employee", "create_device", "delete_device"));
+                "create_department", "list_accounts", "manage_account",
+                "manage_detection_model", "manage_employee", "manage_device"));
 
         // RBAC enforcement: employee cannot instantiate supervisor system-admin or model-ops
         assertThatThrownBy(() -> toolkits.create(employee, sysDef, "run-rbac-1")).isInstanceOf(SecurityException.class);
@@ -248,11 +246,11 @@ class AgentBusinessOperationsToolsTest {
 
         // Execute tools across all 5 modules
         var modelTk = toolkits.create(supervisor, modelDef, "run-m1");
-        assertThat(extractText(modelTk.getTool("update_model_lifecycle")
-                .callAsync(ToolCallParam.builder().input(Map.of("modelId", 7, "action", "SET_DEFAULT")).build())
+        assertThat(extractText(modelTk.getTool("manage_detection_model")
+                .callAsync(ToolCallParam.builder().input(Map.of("action", "LIFECYCLE", "modelId", 7, "lifecycleAction", "SET_DEFAULT")).build())
                 .block(Duration.ofSeconds(5)))).contains("SET_DEFAULT").contains("\"businessExecuted\":true");
-        assertThat(extractText(modelTk.getTool("configure_model_rollout")
-                .callAsync(ToolCallParam.builder().input(Map.of("modelId", 7, "deploymentStrategy", "CANARY", "canaryPercent", 25, "abGroup", "B", "rollbackFromModelId", 6)).build())
+        assertThat(extractText(modelTk.getTool("manage_detection_model")
+                .callAsync(ToolCallParam.builder().input(Map.of("action", "ROLLOUT", "modelId", 7, "deploymentStrategy", "CANARY", "canaryPercent", 25, "abGroup", "B", "rollbackFromModelId", 6)).build())
                 .block(Duration.ofSeconds(5)))).contains("CANARY").contains("\"businessExecuted\":true");
 
         var sysTk = toolkits.create(supervisor, sysDef, "run-s1");
@@ -261,8 +259,8 @@ class AgentBusinessOperationsToolsTest {
                 .block(Duration.ofSeconds(5)))).contains("质量复检部").contains("\"businessExecuted\":true");
 
         var resTk = toolkits.create(supervisor, resDef, "run-r1");
-        assertThat(extractText(resTk.getTool("create_employee")
-                .callAsync(ToolCallParam.builder().input(Map.of("name", "赵六", "employeeNumber", "COL-009", "employeeType", "COLLECTION", "department", "采集部")).build())
+        assertThat(extractText(resTk.getTool("manage_employee")
+                .callAsync(ToolCallParam.builder().input(Map.of("action", "CREATE", "name", "赵六", "employeeNumber", "COL-009", "employeeType", "COLLECTION", "department", "采集部")).build())
                 .block(Duration.ofSeconds(5)))).contains("COL-009").contains("\"businessExecuted\":true");
 
         var empPersonalTk = toolkits.create(employee, empPersonalDef, "run-ep1");
@@ -270,13 +268,13 @@ class AgentBusinessOperationsToolsTest {
         assertThat(extractText(empPersonalTk.getTool("get_personal_profile")
                 .callAsync(ToolCallParam.builder().input(Map.of()).build())
                 .block(Duration.ofSeconds(5)))).contains("DET-001").contains("\"businessExecuted\":false");
-        assertThat(extractText(empPersonalTk.getTool("submit_profile_change_request")
-                .callAsync(ToolCallParam.builder().input(Map.of("contact", "13800138000", "reason", "更换手机号")).build())
+        assertThat(extractText(empPersonalTk.getTool("manage_profile_request")
+                .callAsync(ToolCallParam.builder().input(Map.of("action", "SUBMIT", "contact", "13800138000", "reason", "更换手机号")).build())
                 .block(Duration.ofSeconds(5)))).contains("req-1").contains("\"businessExecuted\":true");
 
         var empQrTk = toolkits.create(employee, empQrDef, "run-qr1");
-        assertThat(extractText(empQrTk.getTool("submit_quality_review")
-                .callAsync(ToolCallParam.builder().input(Map.of("taskRef", "FJ-005", "conclusion", "PASS", "confirmedDefectCount", 0, "falsePositiveCount", 0, "remark", "核验无误")).build())
+        assertThat(extractText(empQrTk.getTool("submit_quality_stage")
+                .callAsync(ToolCallParam.builder().input(Map.of("stage", "REVIEW", "taskRef", "FJ-005", "conclusion", "PASS", "confirmedDefectCount", 0, "falsePositiveCount", 0, "remark", "核验无误")).build())
                 .block(Duration.ofSeconds(5)))).contains("FJ-005").contains("\"businessExecuted\":true");
 
         var empPaTk = toolkits.create(employee, empPaDef, "run-pa1");
