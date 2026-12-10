@@ -8,8 +8,8 @@
       </div>
       <template #actions>
         <div v-if="activeTab === 'workspace'" class="detection-entry-actions" role="navigation" aria-label="图片检测方式">
-          <router-link class="upload-route detection-entry-btn is-active" to="/inspection/workbench"><AppIcon name="Picture" :size="16" />单图检测</router-link>
-          <router-link v-if="folderInferenceRoute" class="upload-route detection-entry-btn" :to="folderInferenceRoute"><AppIcon name="FolderOpened" :size="16" />图片文件夹检测</router-link>
+          <button type="button" class="upload-route detection-entry-btn" :class="{ 'is-active': workspaceMode === 'single' }" @click="workspaceMode = 'single'"><AppIcon name="Picture" :size="16" />单图检测</button>
+          <button v-if="folderInferenceRoute" type="button" class="upload-route detection-entry-btn" :class="{ 'is-active': workspaceMode === 'folder' }" @click="openFolderWorkspace"><AppIcon name="FolderOpened" :size="16" />图片文件夹检测</button>
         </div>
         <router-link v-else-if="activeTab === 'history' && (userStore.role === 'SUPERVISOR' || userStore.identity?.employeeType === 'DETECTION')" class="upload-route" to="/upload"><AppIcon name="Upload" :size="16" />批量上传图片</router-link>
       </template>
@@ -17,7 +17,70 @@
 
     <el-tabs v-model="activeTab" class="workspace-tabs" :class="{'single-test-tabs':activeTab === 'workspace'}" @tab-change="handleTabChange">
       <el-tab-pane name="workspace" label="图片检测">
-        <div class="workspace-grid">
+        <div v-show="workspaceMode === 'folder'" class="workspace-grid">
+          <el-card class="detection-card detection-input-card" shadow="never">
+            <template #header>
+              <div class="single-mode-header">
+                <h2 class="detection-card-heading"><AppIcon name="FolderOpened" :size="19" />图片文件夹检测</h2>
+                <div class="folder-workspace-header-actions">
+                  <el-button size="small" :loading="folderTasksLoading" @click="loadFolderTasks"><AppIcon name="Refresh" :size="14" />刷新待检任务</el-button>
+                  <router-link class="upload-route folder-workspace-link" to="/inspection/tasks">前往个人检测任务</router-link>
+                </div>
+              </div>
+            </template>
+            <div class="folder-detection-workspace">
+              <el-form label-position="top" @submit.prevent="handleFolderDetection">
+                <el-form-item label="选择待检测图片文件夹任务">
+                  <el-select
+                    v-model="selectedFolderTaskId"
+                    :loading="folderTasksLoading"
+                    :disabled="folderSubmitting || !folderTasks.length"
+                    placeholder="请选择已分配给本人的待检测任务"
+                    filterable
+                    style="width: 100%"
+                  >
+                    <el-option
+                      v-for="item in folderTasks"
+                      :key="item.taskId"
+                      :value="item.taskId"
+                      :label="formatFolderTaskOption(item)"
+                    />
+                  </el-select>
+                </el-form-item>
+                <p v-if="folderTasksError" class="folder-workspace-error" role="alert">{{ folderTasksError }}</p>
+                <p v-else-if="!folderTasksLoading && !folderTasks.length" class="folder-workspace-empty">
+                  当前名下没有待启动的图片文件夹检测任务，可前往
+                  <router-link v-if="['SUPERVISOR', 'ADMIN'].includes(userStore.role)" to="/inspection/uploads/dispatch">检测派单</router-link>
+                  <router-link v-else to="/inspection/tasks">个人检测任务</router-link>
+                  查看或分配任务。
+                </p>
+                <el-form-item label="选择模型与推理参数">
+                  <DetectionCallFields v-model="folderCallSelection" fallback="沿用工单模型" :fallback-threshold="0.5" :disabled="folderSubmitting" />
+                </el-form-item>
+                <div class="folder-workspace-submit">
+                  <el-button
+                    type="primary"
+                    :disabled="!selectedFolderTask"
+                    :loading="folderSubmitting"
+                    @click="handleFolderDetection"
+                  >
+                    <el-icon><VideoPlay /></el-icon>
+                    {{ selectedFolderTask?.modelStatus === 'FAILED' ? '重试图片文件夹检测' : '开始图片文件夹检测' }}
+                  </el-button>
+                </div>
+              </el-form>
+              <div v-if="folderSubmission" class="folder-submission-card">
+                <dl class="single-submission-summary">
+                  <div><dt>已提交任务</dt><dd>{{ folderSubmission.taskLabel }}</dd></div>
+                  <div><dt>检测模型</dt><dd>{{ folderSubmission.modelLabel }}</dd></div>
+                  <div><dt>置信度阈值</dt><dd>{{ formatEvidenceConfidence(folderSubmission.threshold) }}</dd></div>
+                </dl>
+                <router-link class="upload-route folder-workspace-link" :to="{ path: '/inspection/tasks', query: { assignedTaskId: folderSubmission.taskId } }">查看检测进度</router-link>
+              </div>
+            </div>
+          </el-card>
+        </div>
+        <div v-show="workspaceMode === 'single'" class="workspace-grid">
           <el-card class="detection-card detection-input-card" shadow="never">
             <template #header>
               <div class="single-mode-header">
@@ -415,6 +478,74 @@ const folderInferenceRoute = computed(() => {
   if (userStore.identity?.employeeType === 'DETECTION') return folderInferenceLocation(false)
   return null
 })
+const workspaceMode = ref('single')
+const folderTasks = ref([])
+const folderTasksLoading = ref(false)
+const folderTasksError = ref('')
+const selectedFolderTaskId = ref('')
+const folderCallSelection = ref(null)
+const folderSubmitting = ref(false)
+const folderSubmission = ref(null)
+const selectedFolderTask = computed(() => folderTasks.value.find(item => item.taskId === selectedFolderTaskId.value) || null)
+
+function formatFolderTaskOption(item) {
+  const num = item.detectionNumber || item.taskNumber || item.uploadNumber || item.taskId
+  const images = item.totalImages != null ? ` · ${item.totalImages} 张` : ''
+  const status = item.modelStatus === 'FAILED' ? '（失败可重试）' : '（待初次检测）'
+  return `${num}${images}${status}`
+}
+
+async function loadFolderTasks() {
+  if (folderTasksLoading.value) return
+  folderTasksLoading.value = true
+  folderTasksError.value = ''
+  try {
+    const res = await request.get('/api/detection/board', { params: { mineOnly: true, page: 1, size: 50 } })
+    if (res.data?.code !== 200) throw new Error(res.data?.message || '无法读取待检测任务')
+    const items = Array.isArray(res.data?.data?.items) ? res.data.data.items : []
+    folderTasks.value = items.filter(row => Number(row.mine) && ['READY', 'FAILED'].includes(row.modelStatus) && row.flow !== 'RECHECK_REQUIRED')
+    if (!folderTasks.value.some(row => row.taskId === selectedFolderTaskId.value)) {
+      selectedFolderTaskId.value = folderTasks.value[0]?.taskId || ''
+    }
+  } catch (e) {
+    folderTasks.value = []
+    selectedFolderTaskId.value = ''
+    folderTasksError.value = e?.response?.data?.message || e?.message || '读取待检测任务失败，请刷新重试'
+  } finally {
+    folderTasksLoading.value = false
+  }
+}
+
+function openFolderWorkspace() {
+  workspaceMode.value = 'folder'
+  loadFolderTasks()
+}
+
+async function handleFolderDetection() {
+  const row = selectedFolderTask.value
+  if (!row || folderSubmitting.value) return
+  folderSubmitting.value = true
+  try {
+    const { modelId, threshold, name } = folderCallSelection.value || {}
+    const res = await request.post(`/api/detection/board/${encodeURIComponent(row.taskId)}/start`, null, {
+      params: { version: row.assignmentVersion, modelId, threshold }
+    })
+    if (res.data?.code !== 200) throw new Error(res.data?.message || '启动图片文件夹检测失败')
+    folderSubmission.value = {
+      taskId: row.taskId,
+      taskLabel: row.detectionNumber || row.taskNumber || row.uploadNumber || row.taskId,
+      modelLabel: name || '沿用工单模型',
+      threshold: threshold ?? 0.5
+    }
+    ElMessage.success('图片文件夹检测任务已提交')
+    await loadFolderTasks()
+  } catch (e) {
+    ElMessage.error(e?.response?.data?.message || e?.message || '启动图片文件夹检测失败')
+  } finally {
+    folderSubmitting.value = false
+  }
+}
+
 const singleMode = ref('compare')
 const comparisonBusy = ref(false)
 const comparisonScope = computed(() => JSON.stringify([userStore.identity?.userId, userStore.username, userStore.role, userStore.isAuthenticated]))
@@ -1252,4 +1383,51 @@ async function validateCollaborationAccess(){
 .single-submission-summary dd { margin:4px 0 0; color:var(--app-text); font-size:12px; line-height:1.8; overflow-wrap:anywhere; }
 .detection-input-note button:focus-visible { outline:2px solid var(--app-primary); outline-offset:3px; }
 @media(max-width:480px) { .single-submission-summary { grid-template-columns:minmax(0,1fr); } }
+.detection-entry-btn {
+  cursor: pointer;
+  font: inherit;
+}
+.folder-workspace-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.folder-workspace-link {
+  padding: 5px 12px;
+  font-size: 13.5px;
+}
+.folder-detection-workspace {
+  display: grid;
+  gap: 16px;
+  max-width: 760px;
+}
+.folder-workspace-error {
+  margin: -6px 0 12px;
+  color: var(--app-danger, #c53030);
+  font-size: 14px;
+}
+.folder-workspace-empty {
+  margin: -6px 0 14px;
+  color: var(--app-text-secondary);
+  font-size: 14px;
+}
+.folder-workspace-empty a {
+  color: var(--app-primary);
+  text-decoration: none;
+  font-weight: 600;
+}
+.folder-workspace-submit {
+  margin-top: 6px;
+}
+.folder-submission-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--app-surface-muted, #f6f8fb);
+  border: 1px solid var(--app-border);
+}
 </style>
