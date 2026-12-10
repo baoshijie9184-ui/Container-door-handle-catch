@@ -113,7 +113,7 @@
           <el-table-column v-if="!uploadsOnly && inboxKind!=='detection'" label="复检" min-width="200"><template #default="{row}">
             <TaskBoardStage :row="row" verification compact />
           </template></el-table-column>
-          <el-table-column label="操作" :width="uploadsOnly ? 300 : 280"><template #default="{row}">
+          <el-table-column label="操作" :width="uploadsOnly ? 300 : 260"><template #default="{row}">
             <TaskBoardActions v-bind="rowActions(row)" @start="start" @assign="openAssign" @dispatch="openNew" @recheck="startRecheck" @approval="openUploadApproval" @reassign-review="openReviewAssign" />
           </template></el-table-column>
         </el-table>
