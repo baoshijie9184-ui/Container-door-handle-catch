@@ -48,7 +48,7 @@
         初次检测派单
       </el-button>
       <el-button v-if="Number(row.mine) && row.flow !== 'RECHECK_REQUIRED' && ['READY','FAILED'].includes(row.modelStatus)" size="small" type="primary" :disabled="busy" @click="emit('start', row)">
-        {{ row.modelStatus === 'FAILED' ? '重试图片文件夹推理' : '开始图片文件夹推理' }}
+        {{ row.modelStatus === 'FAILED' ? '重试检测' : '开始检测' }}
       </el-button>
       <el-button v-if="supervisor && row.taskType === 'OSS_FOLDER' && row.modelStatus === 'READY'" size="small" @click="emit('assign', row)">改派检测</el-button>
       <template v-if="canReview(row)">

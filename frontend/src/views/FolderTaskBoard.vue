@@ -596,11 +596,16 @@ onBeforeUnmount(()=>{
 .board-empty p { margin:0; }
 .board-empty a { display:inline-flex; align-items:center; min-height:40px; color:var(--app-primary); text-decoration:none; }
 
-.board-table :deep(th.el-table__cell) { background:var(--app-surface-muted); font-size:17px; }
+.board-table :deep(th.el-table__cell) { background:var(--app-surface-muted); font-size:15px; }
 .board-table :deep(td.el-table__cell) { padding:10px 0; }
+.board-table.is-single-line :deep(th.el-table__cell) { font-size:14px; font-weight:600; padding:9px 0; }
 .board-table.is-single-line :deep(td.el-table__cell) { padding:8px 0; }
 .board-table.is-single-line :deep(.el-table__cell .cell) { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-.board-table.is-single-line :deep(.row-actions) { flex-wrap:nowrap; gap:6px 10px; }
+.board-table.is-single-line :deep(td.el-table__cell:last-child .cell) { overflow:visible; }
+.board-table.is-single-line :deep(.row-actions) { flex-wrap:nowrap; gap:6px 8px; }
+.board-table.is-single-line :deep(.row-actions a),
+.board-table.is-single-line :deep(.row-actions > button:not(.el-button)) { min-height:30px; font-size:14px; }
+.board-table.is-single-line :deep(.row-actions .el-button) { min-height:30px; padding:4px 10px; font-size:13.5px; }
 .board-table :deep(.el-table__cell .cell) { padding-inline:12px; }
 .board-panel small { color:var(--app-text-secondary); font-size:16px; line-height:1.5; }
 .board-table small { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -608,11 +613,11 @@ onBeforeUnmount(()=>{
 .folder-inline-row {
   display:flex; align-items:center; gap:8px; flex-wrap:nowrap; min-width:0; overflow:hidden;
 }
-.folder-inline-row .folder-name { font-size:16px; flex:0 1 auto; min-width:0; }
-.folder-inline-row :deep(.metadata-link) { flex:none; }
+.folder-inline-row .folder-name { font-size:15px; flex:0 1 auto; min-width:0; }
+.folder-inline-row :deep(.metadata-link) { flex:none; font-size:13.5px; }
 .stage-chain-inline {
   flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
-  color:var(--app-text-secondary); font-size:14px;
+  color:var(--app-text-secondary); font-size:13.5px;
 }
 .folder-metadata {
   display:flex; align-items:center; gap:0 12px; flex-wrap:wrap; margin-top:3px;
