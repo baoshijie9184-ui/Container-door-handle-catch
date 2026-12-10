@@ -241,7 +241,8 @@ class RoleAgentFactoryTest {
         when(scope.prompt()).thenReturn("");
         when(scope.toolNames()).thenReturn(java.util.Set.of());
         var stateStore=mock(com.ruanzhu.doorhandle.module.ai.workbench.JdbcWorkbenchStateStore.class);
-        when(stateStore.get(anyString(),anyString(),anyString(),any())).thenReturn(java.util.Optional.empty());
+        when(stateStore.get(any(),any(),any(),any())).thenReturn(java.util.Optional.empty());
+        when(stateStore.getVersioned(any(),any(),any(),any())).thenReturn(new io.agentscope.core.state.VersionedState<>(null,0));
         when(scope.stateStore()).thenReturn(stateStore);
         when(scope.awaitToolApproval(any(),any(),any(),any())).thenReturn(reactor.core.publisher.Mono.empty());
         when(scope.onAgent(any(),any(),any(),any())).thenAnswer(inv->((java.util.function.Function<io.agentscope.core.middleware.AgentInput,reactor.core.publisher.Flux<io.agentscope.core.event.AgentEvent>>)inv.getArgument(3)).apply(inv.getArgument(2)));
