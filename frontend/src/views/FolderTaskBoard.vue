@@ -19,7 +19,7 @@
       <div v-if="uploadsOnly && !historyLedger" class="upload-navigation">
         <nav class="upload-scopes" aria-label="上传记录范围">
           <router-link v-if="supervisor" to="/inspection/uploads/dispatch" custom v-slot="{ href, navigate }">
-            <a :href="href" :aria-current="awaitingDispatch && !reviewingUploads ? 'page' : undefined" @click="navigate">可派单上传</a>
+            <a :href="href" :aria-current="awaitingDispatch && !reviewingUploads ? 'page' : undefined" @click="navigate">可派单</a>
           </router-link>
           <router-link v-if="supervisor" :to="{path:'/inspection/uploads/dispatch',query:{review:'1'}}" custom v-slot="{ href, navigate }">
             <a :href="href" :aria-current="reviewingUploads ? 'page' : undefined" @click="navigate">待审批上传</a>
@@ -256,7 +256,7 @@ const query=ref(''),uploaderInput=ref(''),total=ref(0),totalLoaded=ref(false),ro
 const boardIcon=computed(()=>historyLedger.value ? 'DocumentCopy' : uploadsOnly.value ? 'FolderOpened' : verificationList.value || inboxKind.value==='verification' ? 'CircleCheck' : 'Tickets')
 const emptyMessage=computed(()=>{
   if(reviewingUploads.value)return '没有符合条件的待审批上传记录。'
-  if(awaitingDispatch.value)return '没有符合条件的可派单上传记录。'
+  if(awaitingDispatch.value)return '没有符合条件的可派单记录。'
   if(inbox.value && !keyword.value && !phase.value) {
     return { detection:'当前没有待你处理的图片文件夹推理任务。', verification:'当前没有分派给你的复检任务。' }[inboxKind.value] || '当前没有待你处理的任务。'
   }
