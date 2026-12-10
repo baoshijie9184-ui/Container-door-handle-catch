@@ -528,10 +528,7 @@ const agentNavigation = computed(() => {
     pick('/agent/chat', '会话', 'ChatDotRound'),
     pick('/agent/model-quotas', '用量统计', 'DataAnalysis', false, { hub: 'agent' })
   ].filter(Boolean)
-  const extra = [
-    pick('/agent/trace', '执行记录', 'Tickets', true),
-    pick('/agent/actions', '操作确认', 'Finished', true)
-  ].filter(Boolean)
+  const extra = []
   return { providers, core, extra }
 })
 const agentProviderNavigation = computed(() => agentNavigation.value.providers)
