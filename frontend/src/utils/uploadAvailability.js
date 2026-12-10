@@ -63,9 +63,11 @@ export function initialDetectionStatus(row) {
     return { label: '初次检测完成', person: detector, progress: initialProgressText(row), available: false, done: true, muted: false }
   }
   if (listPhase === 'DETECTING'
-    || ['DETECTING', 'RUNNING', 'QUEUED'].includes(modelStatus)
-    || (dispatched && (!modelStatus || ['READY', 'UPLOADED', 'PENDING'].includes(modelStatus)))) {
+    || ['DETECTING', 'RUNNING', 'QUEUED'].includes(modelStatus)) {
     return { label: '初次检测中', person: detector, progress: '', available: false, done: false, muted: false }
+  }
+  if (dispatched && (!modelStatus || ['READY', 'UPLOADED', 'PENDING'].includes(modelStatus))) {
+    return { label: '待初次检测', person: detector, progress: '', available: false, done: false, muted: false }
   }
   if (listPhase === 'FAILED' || modelStatus === 'FAILED') {
     return { label: '检测失败', person: detector, progress: initialProgressText(row), available: false, done: false, muted: false }
@@ -145,8 +147,11 @@ export function availabilityLabel(row) {
   if (['WAITING_CHECK', 'MODEL_DONE', 'FOLLOW_UP'].includes(listPhase) || ['COMPLETED', 'PARTIAL_FAILED'].includes(modelStatus)) {
     return '初次检测完成'
   }
-  if (listPhase === 'DETECTING' || ['DETECTING', 'RUNNING', 'QUEUED'].includes(modelStatus) || (dispatched && (!modelStatus || ['READY', 'UPLOADED', 'PENDING'].includes(modelStatus)))) {
+  if (listPhase === 'DETECTING' || ['DETECTING', 'RUNNING', 'QUEUED'].includes(modelStatus)) {
     return `初次检测中${formatOperator(row.detectorName, row.detectorEmployeeNumber)}`
+  }
+  if (dispatched && (!modelStatus || ['READY', 'UPLOADED', 'PENDING'].includes(modelStatus))) {
+    return `待初次检测${formatOperator(row.detectorName, row.detectorEmployeeNumber)}`
   }
   if (listPhase === 'FAILED' || modelStatus === 'FAILED') return '检测失败'
   if (listPhase === 'CANCELLED' || modelStatus === 'CANCELLED') return '已取消'

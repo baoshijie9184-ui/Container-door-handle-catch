@@ -34,8 +34,8 @@ test('检测记录复用全站五阶段摘要、双单号链与初检/复检报�
   assert.equal(summarizeRecordStage(readyUpload).label, '待初次检测')
 
   const dispatchedReady = { taskId: 'det-99', taskType: 'OSS_FOLDER', status: 'READY' }
-  assert.equal(summarizeRecordStage(dispatchedReady).key, 'DETECTING')
-  assert.equal(summarizeRecordStage(dispatchedReady).label, '初次检测中')
+  assert.equal(summarizeRecordStage(dispatchedReady).key, 'READY')
+  assert.equal(summarizeRecordStage(dispatchedReady).label, '待初次检测')
 
   const initialOnly = {
     taskId: 'det-100',

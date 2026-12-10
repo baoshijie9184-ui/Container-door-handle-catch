@@ -35,7 +35,7 @@
       </template>
       <template v-else>
         <router-link v-if="row.myDetectionTaskId && ['READY','FAILED'].includes(row.myDetectionStatus)" class="next-action"
-          :to="{ path: '/inspection/tasks', query: { assignedTaskId: row.myDetectionTaskId } }">前往图片文件夹推理</router-link>
+          :to="{ path: '/inspection/tasks', query: { assignedTaskId: row.myDetectionTaskId } }">前往开始检测</router-link>
         <router-link v-else-if="row.myDetectionTaskId && row.myDetectionStatus !== 'CANCELLED'" :to="assignedTrace(row.myDetectionTaskId)">
           {{ ['COMPLETED','PARTIAL_FAILED'].includes(row.myDetectionStatus) ? '查看检测结果' : '查看检测进度' }}
         </router-link>
@@ -63,7 +63,7 @@
         <template v-if="canOperateQuality">
           <router-link v-if="row.flow === 'REWORK_REQUIRED'" class="next-action" :to="actionLink(row.taskId, 'rework')">登记返工结果</router-link>
           <template v-else-if="row.flow === 'RECHECK_REQUIRED'">
-            <el-button type="primary" size="small" :disabled="busy || !!row.recheckBlockedReason" @click="emit('recheck', row)">重新运行模型检测</el-button>
+            <el-button type="primary" size="small" :disabled="busy || !!row.recheckBlockedReason" @click="emit('recheck', row)">重新检测</el-button>
             <small v-if="row.recheckBlockedReason" class="action-note">{{ row.recheckBlockedReason }}</small>
           </template>
           <router-link v-else-if="row.flow === 'HOLD' || row.flow === 'CONFIRMED'" class="next-action"

@@ -107,7 +107,7 @@
             <small v-if="verificationStatus(row).person" class="batch-detector">{{ verificationStatus(row).person }}</small>
             <small v-if="verificationStatus(row).progress" class="batch-progress" :title="verificationStatus(row).progress">{{ verificationStatus(row).progress }}</small>
           </template></el-table-column>
-          <el-table-column v-if="!uploadsOnly" :label="inboxKind==='detection' ? '图片文件夹推理' : '初次检测任务状态'" min-width="210"><template #default="{row}">
+          <el-table-column v-if="!uploadsOnly" :label="inboxKind==='detection' ? '待检测任务' : '初次检测任务状态'" min-width="210"><template #default="{row}">
             <TaskBoardStage :row="row" compact />
           </template></el-table-column>
           <el-table-column v-if="!uploadsOnly && inboxKind!=='detection'" label="复检" min-width="200"><template #default="{row}">
@@ -137,7 +137,7 @@
                 <div v-if="row.uploadApprovalStatus === 'REJECTED' && row.uploadApprovalReason"><dt>退回原因</dt><dd>{{ row.uploadApprovalReason }}</dd></div>
               </template>
               <template v-else>
-                <div><dt>{{ inboxKind==='detection' ? '图片文件夹推理' : '初次检测任务状态' }}</dt><dd><TaskBoardStage :row="row" /></dd></div>
+                <div><dt>{{ inboxKind==='detection' ? '待检测任务' : '初次检测任务状态' }}</dt><dd><TaskBoardStage :row="row" /></dd></div>
                 <div v-if="inboxKind!=='detection'"><dt>复检</dt><dd><TaskBoardStage :row="row" verification /></dd></div>
               </template>
             </dl>
@@ -260,7 +260,7 @@ const emptyMessage=computed(()=>{
   if(reviewingUploads.value)return '没有符合条件的待审批上传记录。'
   if(awaitingDispatch.value)return '没有符合条件的可派单记录。'
   if(inbox.value && !keyword.value && !phase.value) {
-    return { detection:'当前没有待你处理的图片文件夹推理任务。', verification:'当前没有分派给你的复检任务。' }[inboxKind.value] || '当前没有待你处理的任务。'
+    return { detection:'当前没有待你处理的检测任务。', verification:'当前没有分派给你的复检任务。' }[inboxKind.value] || '当前没有待你处理的任务。'
   }
   if(historyLedger.value)return '没有符合条件的检测记录。'
   if(uploadsOnly.value && uploadScope.value==='mine' && !keyword.value && !phase.value)return '你还没有上传记录。'
@@ -448,7 +448,7 @@ async function start(row){
     const {modelId, threshold} = row.modelStatus==='READY' && callSelection.value || {}
     data(await api.post(url+'/'+row.taskId+'/start',null,{params:{version:row.assignmentVersion,modelId,threshold}}))
     if(route.fullPath!==origin)return
-    ElMessage.success('图片文件夹推理任务已提交')
+    ElMessage.success('检测任务已提交')
     if(inbox.value)await router.push({path:'/inspection/tasks',query:{inbox:'0',assignedTaskId:row.taskId}})
     else await load()
   }
@@ -459,7 +459,7 @@ async function startRecheck(row){
   busy.value=true
   const origin=route.fullPath
   try {
-    await ElMessageBox.confirm('将沿用此任务的原图和检测参数重新检测，当前检测结果、复检结论和处置状态将重置。', '重新运行模型检测', {
+    await ElMessageBox.confirm('将沿用此任务的原图和检测参数重新检测，当前检测结果、复检结论和处置状态将重置。', '重新检测', {
       confirmButtonText:'确认重新检测', cancelButtonText:'取消', type:'warning'
     })
     if(route.fullPath!==origin)return

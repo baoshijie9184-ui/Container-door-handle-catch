@@ -26,7 +26,7 @@ const flow = computed(() => props.task.flowStatus || props.task.result?.flowStat
 const guidance = computed(() => {
   const status = props.task.status || props.task.result?.status
   if (flow.value === 'PENDING_DETECTION' && status === 'READY') {
-    return ['待员工启动检测', '受派检测员工可在「我的任务」点击「开始图片文件夹推理」。', 'Clock']
+    return ['待员工启动检测', '受派检测员工可在「个人检测任务」点击「开始检测」。', 'Clock']
   }
   if (flow.value === 'PENDING_DETECTION' && status === 'QUEUED') {
     return ['已进入检测队列', '检测服务将按队列顺序处理，可以在任务列表查看进度。', 'Clock']

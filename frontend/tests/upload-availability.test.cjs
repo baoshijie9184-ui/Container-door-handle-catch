@@ -21,9 +21,9 @@ test('批次可用状态和角色操作保持一致',async()=>{
   assert.deepEqual(initialDetectionStatus(readyRow),{label:'待初次检测',person:'',progress:'',available:true,done:false,muted:false})
   assert.deepEqual(verificationStatus(readyRow),{label:'未开始复检',person:'',progress:'',done:false,muted:true})
   const detectingRow={usable:false,availabilityReason:'DISPATCHED',dispatched:true,effectiveModelStatus:'READY',detectorName:'张三',detectorEmployeeNumber:'DET-001'}
-  assert.equal(availabilityLabel(detectingRow),'初次检测中（张三 · DET-001）')
+  assert.equal(availabilityLabel(detectingRow),'待初次检测（张三 · DET-001）')
   assert.equal(initialDetectorLabel(detectingRow),'')
-  assert.deepEqual(initialDetectionStatus(detectingRow),{label:'初次检测中',person:'张三 · DET-001',progress:'',available:false,done:false,muted:false})
+  assert.deepEqual(initialDetectionStatus(detectingRow),{label:'待初次检测',person:'张三 · DET-001',progress:'',available:false,done:false,muted:false})
   assert.deepEqual(verificationStatus(detectingRow),{label:'未开始复检',person:'',progress:'',done:false,muted:true})
   assert.equal(availabilityLabel({usable:false,availabilityReason:'INELIGIBLE',effectiveListPhase:'DETECTING',effectiveModelStatus:'DETECTING',detectorName:'林涛',detectorEmployeeNumber:'DET-073'}),'初次检测中（林涛 · DET-073）')
   const waitReviewRow={usable:false,availabilityReason:'INELIGIBLE',effectiveListPhase:'WAITING_CHECK',effectiveModelStatus:'COMPLETED',effectiveReviewStatus:'PENDING',detectorName:'张三',detectorEmployeeNumber:'DET-001',effectiveProcessedImages:744,effectiveTotalImages:744,noDetectionImages:12}

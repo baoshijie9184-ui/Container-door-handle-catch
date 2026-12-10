@@ -60,7 +60,7 @@ export function summarizeRecordStage(task) {
   const hasReviewedAt = Boolean(task?.reviewedAt)
 
   if (taskType === 'OSS_FOLDER' && ['READY', 'PENDING', 'UPLOADING'].includes(status)) {
-    return { key: 'DETECTING', label: DETECTION_LIFECYCLE_PHASES.DETECTING, tone: 'primary', initialDone: false, reviewDone: false, reviewConclusion: '' }
+    return { key: 'READY', label: DETECTION_LIFECYCLE_PHASES.READY, tone: 'info', initialDone: false, reviewDone: false, reviewConclusion: '' }
   }
   if (status === 'FAILED' && flow === 'RECHECK_REQUIRED') {
     return { key: 'MODEL_DONE', label: DETECTION_LIFECYCLE_PHASES.MODEL_DONE, tone: 'warning', initialDone: true, reviewDone: false, reviewConclusion: '' }
