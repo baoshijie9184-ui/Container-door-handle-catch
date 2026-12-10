@@ -167,9 +167,19 @@
           </dl>
 
           <div v-if="dashboardTransitionRows.length" class="dashboard-transition-section">
-            <h4 class="dashboard-transition-heading">类别修正明细</h4>
-            <ul class="dashboard-transition-list" aria-label="模型识别到人工修正的类别数量排行">
-              <li v-for="row in dashboardTransitionRows" :key="row.key" class="dashboard-transition-row">
+            <div class="dashboard-transition-header">
+              <h4 class="dashboard-transition-heading">类别修正明细</h4>
+              <button
+                v-if="dashboardTransitionRows.length > 5"
+                type="button"
+                class="dashboard-transition-toggle"
+                @click="showAllTransitions = !showAllTransitions"
+              >
+                {{ showAllTransitions ? '收起' : `查看全部 (${dashboardTransitionRows.length})` }}
+              </button>
+            </div>
+            <ul class="dashboard-transition-list" :class="{ 'is-expanded': showAllTransitions }" aria-label="模型识别到人工修正的类别数量排行">
+              <li v-for="row in visibleDashboardTransitionRows" :key="row.key" class="dashboard-transition-row">
                 <div class="transition-row-top">
                   <span class="transition-pair">
                     <span class="transition-from">{{ row.fromName }}</span>
@@ -183,18 +193,19 @@
             </ul>
           </div>
 
-          <div v-if="dashboardExtraCorrections.length || (reviewCorrectionStats.boxAdjustedCount || 0) > 0" class="dashboard-extra-corrections">
-            <span
-              v-for="item in dashboardExtraCorrections"
-              :key="item.key"
-              class="extra-correction-pill"
-              :class="'kind-' + item.kind"
+          <div v-if="dashboardExtraSummary.length" class="dashboard-extra-grid">
+            <div
+              v-for="group in dashboardExtraSummary"
+              :key="group.key"
+              class="extra-summary-cell"
+              :class="'kind-' + group.kind"
             >
-              {{ item.text }} × {{ formatNumber(item.count) }}
-            </span>
-            <span v-if="(reviewCorrectionStats.boxAdjustedCount || 0) > 0" class="extra-correction-pill kind-box">
-              仅调框位置 × {{ formatNumber(reviewCorrectionStats.boxAdjustedCount) }}
-            </span>
+              <div class="extra-summary-head">
+                <span class="extra-summary-label">{{ group.label }}</span>
+                <strong class="extra-summary-value">{{ formatNumber(group.total) }}<small>处</small></strong>
+              </div>
+              <p v-if="group.detail" class="extra-summary-detail" :title="group.fullDetail">{{ group.detail }}</p>
+            </div>
           </div>
         </div>
       </el-card>
@@ -444,6 +455,7 @@ const modelStats = ref([])
 const modelStatsLoading = ref(false)
 const reviewCorrectionStats = ref(null)
 const reviewCorrectionLoading = ref(false)
+const showAllTransitions = ref(false)
 const hasDashboardReviewCorrections = computed(() => hasReviewCorrections(reviewCorrectionStats.value))
 const dashboardCorrectionItems = computed(() => formatReviewCorrectionItems(reviewCorrectionStats.value))
 const dashboardTransitionRows = computed(() => {
@@ -451,7 +463,32 @@ const dashboardTransitionRows = computed(() => {
   const peak = Math.max(1, ...rows.map(item => Number(item.count) || 0))
   return rows.map(item => ({ ...item, width: `${Math.max(8, Math.round(((Number(item.count) || 0) / peak) * 100))}%` }))
 })
+const visibleDashboardTransitionRows = computed(() =>
+  showAllTransitions.value ? dashboardTransitionRows.value : dashboardTransitionRows.value.slice(0, 5)
+)
 const dashboardExtraCorrections = computed(() => dashboardCorrectionItems.value.filter(item => item.kind !== 'transition'))
+const dashboardExtraSummary = computed(() => {
+  const stats = reviewCorrectionStats.value
+  if (!stats) return []
+  const groups = []
+  const removedItems = dashboardExtraCorrections.value.filter(item => item.kind === 'removed')
+  const addedItems = dashboardExtraCorrections.value.filter(item => item.kind === 'added')
+  const formatSub = items => items.slice(0, 2).map(item => `${item.text.replace(/^(移除|新增)\s*/, '')} ${item.count}`).join(' · ')
+  const formatFull = items => items.map(item => `${item.text.replace(/^(移除|新增)\s*/, '')} ${item.count}`).join(' · ')
+  const removedTotal = Number(stats.removedCount) || removedItems.reduce((sum, i) => sum + (Number(i.count) || 0), 0)
+  const addedTotal = Number(stats.addedCount) || addedItems.reduce((sum, i) => sum + (Number(i.count) || 0), 0)
+  const boxTotal = Number(stats.boxAdjustedCount) || 0
+  if (removedTotal > 0) {
+    groups.push({ key: 'removed', kind: 'removed', label: '移除误检', total: removedTotal, detail: formatSub(removedItems), fullDetail: formatFull(removedItems) })
+  }
+  if (addedTotal > 0) {
+    groups.push({ key: 'added', kind: 'added', label: '新增漏检', total: addedTotal, detail: formatSub(addedItems), fullDetail: formatFull(addedItems) })
+  }
+  if (boxTotal > 0) {
+    groups.push({ key: 'box', kind: 'box', label: '仅调框位置', total: boxTotal, detail: '边界微调', fullDetail: '仅调整标注框位置或尺寸' })
+  }
+  return groups
+})
 const trendLoading = ref(false)
 const trendScopeLabel = computed(() => ({ week: '近 7 天，按日', month: '近 12 个月，按月', year: '全部年份，按年' })[detectionTimeRange.value])
 let trendRequestGeneration = 0
@@ -1648,19 +1685,25 @@ button.highlight-card { text-align:left; font:inherit; color:inherit; cursor:poi
 .dashboard-corrections-body {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
   flex: 1 1 auto;
 }
 .dashboard-correction-kpis {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
+  gap: 0;
   margin: 0;
-  padding: 12px;
+  padding: 12px 6px;
   border-radius: 12px;
   background: linear-gradient(180deg, #f8fbff 0%, #f1f6fe 100%);
   border: 1px solid #dbe6f6;
   font-variant-numeric: tabular-nums;
+}
+.dashboard-correction-kpis > div {
+  padding: 0 12px;
+}
+.dashboard-correction-kpis > div + div {
+  border-left: 1px solid #dbe6f6;
 }
 .dashboard-correction-kpis dt {
   font-size: 12px;
@@ -1686,25 +1729,46 @@ button.highlight-card { text-align:left; font:inherit; color:inherit; cursor:poi
   display: grid;
   gap: 10px;
 }
+.dashboard-transition-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
 .dashboard-transition-heading {
   margin: 0;
   font-size: 13px;
   font-weight: 600;
   color: var(--app-text-secondary);
 }
+.dashboard-transition-toggle {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--app-primary);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.dashboard-transition-toggle:hover {
+  text-decoration: underline;
+}
 .dashboard-transition-list {
   display: grid;
-  gap: 11px;
+  gap: 12px;
   margin: 0;
   padding: 0;
   list-style: none;
+  font-variant-numeric: tabular-nums;
+}
+.dashboard-transition-list.is-expanded {
   max-height: 240px;
   overflow-y: auto;
-  font-variant-numeric: tabular-nums;
+  padding-right: 4px;
 }
 .dashboard-transition-row {
   display: grid;
-  gap: 5px;
+  gap: 6px;
 }
 .transition-row-top {
   display: flex;
@@ -1748,14 +1812,70 @@ button.highlight-card { text-align:left; font:inherit; color:inherit; cursor:poi
   border-radius: inherit;
   background: linear-gradient(90deg, #2563eb 0%, #3b82f6 100%);
 }
-.dashboard-extra-corrections {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 7px;
+.dashboard-extra-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
   margin-top: auto;
-  padding-top: 10px;
+  padding-top: 12px;
   border-top: 1px solid var(--app-border);
   font-variant-numeric: tabular-nums;
+}
+.extra-summary-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 9px 10px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  min-width: 0;
+}
+.extra-summary-cell.kind-removed {
+  background: #fef6f6;
+  border-color: #f8dada;
+}
+.extra-summary-cell.kind-added {
+  background: #f3fbf7;
+  border-color: #cfeeda;
+}
+.extra-summary-cell.kind-box {
+  background: #f6f8fb;
+  border-color: #e2e8f0;
+}
+.extra-summary-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px;
+}
+.extra-summary-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--app-text-secondary);
+  white-space: nowrap;
+}
+.extra-summary-cell.kind-removed .extra-summary-value { color: #c53030; }
+.extra-summary-cell.kind-added .extra-summary-value { color: #15803d; }
+.extra-summary-cell.kind-box .extra-summary-value { color: #334155; }
+.extra-summary-value {
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.extra-summary-value small {
+  margin-left: 1px;
+  font-size: 11px;
+  font-weight: 500;
+  opacity: 0.75;
+}
+.extra-summary-detail {
+  margin: 0;
+  font-size: 11.5px;
+  color: var(--app-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .extra-correction-pill {
   display: inline-flex;
