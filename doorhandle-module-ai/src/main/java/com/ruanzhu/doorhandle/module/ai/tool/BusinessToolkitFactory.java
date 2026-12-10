@@ -377,23 +377,23 @@ public class BusinessToolkitFactory {
         public boolean isReadOnly() { return "list_field_dispatches".equals(name) || "list_device_usage_records".equals(name); }
         public String getDescription() {
             return switch (name) {
-                case "list_field_dispatches" -> "主管查询产线外勤采集派单（COLLECTION，CJ 编号）或设备维修派单（MAINTENANCE，MNT 编号）列表及各状态汇总，支持按状态（ASSIGNED/IN_PROGRESS/COMPLETED/CANCELLED）和关键词筛选。";
-                case "dispatch_collection_task" -> "主管直接给在岗采集人员派发外勤采集单并绑定一台空闲图像采集设备，立即生成 CJ 采集派单号并写入审计日志。先核实在岗采集员工工号 employeeNumber；若用户未指定设备，可省略 deviceCode 由系统自动分配一台空闲采集设备；提供目标采集张数 targetCount（1~100000），可选 title、city、portLocation、priority、dueDate、remarks。";
-                case "dispatch_maintenance_task" -> "主管直接给在岗维修人员派发设备维修单（生成 MNT 维修派单号并写入审计日志）。需提供在岗维修员工工号 employeeNumber、设备编号 deviceCode 与故障现象 faultSummary；若设备当前空闲且未标记故障，默认自动先标记故障并转入维修中状态。";
-                case "update_field_dispatch_status" -> "主管直接更新采集派单（CJ）或设备维修派单（MNT）状态为 IN_PROGRESS（进行中）、COMPLETED（已完成）或 CANCELLED（已取消），完成或取消时自动归还并释放设备。";
-                case "assign_device" -> "主管直接将空闲图像采集设备分配给在岗员工并登记设备领用记录与审计日志。";
-                case "release_device" -> "主管直接归还并解除当前已领用设备的员工绑定，将设备恢复为空闲正常状态并写入审计日志。";
-                case "update_device_status" -> "主管直接调整图像采集设备状态（NORMAL 正常空闲、MAINTENANCE 维护中、FAULT 故障、OFFLINE 离线）并写入审计日志。";
-                case "handle_device_alert" -> "主管直接确认（ACKNOWLEDGE）或解决（RESOLVE）采集异常告警，支持传告警主键 alertId 或告警编号 alertCode（如 ALERT-...）及处置备注 remark，写入审计日志。";
-                case "update_employee_status" -> "主管直接修改员工在岗状态为 ACTIVE（在岗）或 VACATION（休假）并写入审计日志；如需变更为离职请使用 update_employee。";
-                case "create_employee" -> "主管直接新增员工档案（录入姓名、工号、岗位、部门、联系方式、性别、入职日期与状态），写入业务审计日志。";
-                case "update_employee" -> "主管直接更新员工档案信息（姓名、岗位、部门、联系方式、性别、入职日期、在岗/休假/离职状态），未传字段保持原值并写入审计日志。";
-                case "delete_employee" -> "主管按员工工号直接删除无关联占用冲突的员工档案并写入审计日志。";
-                case "create_device" -> "主管直接登记新增图像采集设备（设备编号、型号、序列号、工位、状态）并写入审计日志。";
-                case "update_device" -> "主管按设备编号直接编辑图像采集设备型号、序列号、工位或状态，未传字段保持原值并写入审计日志。";
-                case "delete_device" -> "主管按设备编号直接删除空闲无占用的图像采集设备并写入审计日志。";
-                case "list_device_usage_records" -> "分页查询图像采集设备的领用与归还使用记录，支持按设备编号、员工姓名、员工工号及状态筛选。";
-                default -> "执行资源管理业务操作";
+                case "list_field_dispatches" -> "查外勤采集(CJ)或维修(MNT)派单列表及汇总。";
+                case "dispatch_collection_task" -> "派发外勤采集单(CJ)，需在岗采集工号与目标张数；省略 deviceCode 自动分配空闲设备。";
+                case "dispatch_maintenance_task" -> "派发设备维修单(MNT)，需维修工号、设备编号与故障现象。";
+                case "update_field_dispatch_status" -> "更新 CJ/MNT 派单状态(进行中/完成/取消)，完成或取消自动归还设备。";
+                case "assign_device" -> "分配空闲采集设备给在岗员工。";
+                case "release_device" -> "归还设备并恢复空闲。";
+                case "update_device_status" -> "修改设备状态(正常/维护/故障/离线)。";
+                case "handle_device_alert" -> "确认或解决采集告警(传 alertId 或 alertCode)。";
+                case "update_employee_status" -> "修改员工在岗/休假状态(离职用 update_employee)。";
+                case "create_employee" -> "新增员工档案。";
+                case "update_employee" -> "更新员工档案(含离职)，未传字段保持原值。";
+                case "delete_employee" -> "按工号删除无占用员工档案。";
+                case "create_device" -> "新增采集设备。";
+                case "update_device" -> "按设备编号更新设备信息，未传字段保持原值。";
+                case "delete_device" -> "按设备编号删除空闲设备。";
+                case "list_device_usage_records" -> "分页查设备领用归还记录。";
+                default -> "执行资源管理操作";
             };
         }
         public Map<String, Object> getParameters() {
@@ -401,78 +401,78 @@ public class BusinessToolkitFactory {
             List<String> required;
             switch (name) {
                 case "list_field_dispatches" -> {
-                    props.put("taskType", Map.of("type", "string", "enum", List.of("COLLECTION", "MAINTENANCE"), "default", "COLLECTION", "description", "派单类型：COLLECTION 采集派单、MAINTENANCE 设备维修派单"));
-                    props.put("status", Map.of("type", "string", "enum", List.of("ALL", "ASSIGNED", "IN_PROGRESS", "COMPLETED", "CANCELLED"), "default", "ALL", "description", "派单状态筛选"));
-                    props.put("keyword", Map.of("type", "string", "maxLength", 80, "description", "可选关键词（派单号、姓名、工号、设备号或地点）"));
+                    props.put("taskType", Map.of("type", "string", "enum", List.of("COLLECTION", "MAINTENANCE"), "default", "COLLECTION"));
+                    props.put("status", Map.of("type", "string", "enum", List.of("ALL", "ASSIGNED", "IN_PROGRESS", "COMPLETED", "CANCELLED"), "default", "ALL"));
+                    props.put("keyword", Map.of("type", "string", "maxLength", 80));
                     required = List.of();
                 }
                 case "dispatch_collection_task" -> {
-                    props.put("employeeNumber", Map.of("type", "string", "pattern", "^[A-Za-z0-9_-]{1,50}$", "description", "在岗采集人员工号，如 COL-002"));
+                    props.put("employeeNumber", Map.of("type", "string", "pattern", "^[A-Za-z0-9_-]{1,50}$"));
                     props.put("deviceCode", Map.of("type", "string", "pattern", "^[A-Za-z0-9_-]{1,64}$", "description", "可选空闲图像采集设备编号，如 CAM-001；省略时系统自动分配一台空闲设备"));
-                    props.put("targetCount", Map.of("type", "integer", "minimum", 1, "maximum", 100000, "description", "目标采集张数（1 至 100000）"));
-                    props.put("title", Map.of("type", "string", "maxLength", 120, "description", "可选任务标题"));
-                    props.put("city", Map.of("type", "string", "maxLength", 32, "description", "可选采集城市，如“武汉市”"));
-                    props.put("portLocation", Map.of("type", "string", "maxLength", 80, "description", "可选具体采集地点，如“武汉市区”"));
-                    props.put("dueDate", Map.of("type", "string", "pattern", "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", "description", "可选计划完成日期 YYYY-MM-DD"));
-                    props.put("remarks", Map.of("type", "string", "maxLength", 400, "description", "可选备注"));
+                    props.put("targetCount", Map.of("type", "integer", "minimum", 1, "maximum", 100000));
+                    props.put("title", Map.of("type", "string", "maxLength", 120));
+                    props.put("city", Map.of("type", "string", "maxLength", 32));
+                    props.put("portLocation", Map.of("type", "string", "maxLength", 80));
+                    props.put("dueDate", Map.of("type", "string", "pattern", "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"));
+                    props.put("remarks", Map.of("type", "string", "maxLength", 400));
                     required = List.of("employeeNumber", "targetCount");
                 }
                 case "dispatch_maintenance_task" -> {
-                    props.put("employeeNumber", Map.of("type", "string", "pattern", "^[A-Za-z0-9_-]{1,50}$", "description", "在岗维修人员工号，如 MNT-001"));
-                    props.put("deviceCode", Map.of("type", "string", "pattern", "^[A-Za-z0-9_-]{1,64}$", "description", "待维修图像采集设备编号，如 CAM-001"));
-                    props.put("faultSummary", Map.of("type", "string", "minLength", 1, "maxLength", 240, "description", "故障现象或维修内容"));
-                    props.put("title", Map.of("type", "string", "maxLength", 120, "description", "可选维修任务标题"));
+                    props.put("employeeNumber", Map.of("type", "string", "pattern", "^[A-Za-z0-9_-]{1,50}$"));
+                    props.put("deviceCode", Map.of("type", "string", "pattern", "^[A-Za-z0-9_-]{1,64}$"));
+                    props.put("faultSummary", Map.of("type", "string", "minLength", 1, "maxLength", 240));
+                    props.put("title", Map.of("type", "string", "maxLength", 120));
                     props.put("dueDate", Map.of("type", "string", "pattern", "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"));
                     props.put("remarks", Map.of("type", "string", "maxLength", 400));
-                    props.put("markFaultIfNeeded", Map.of("type", "boolean", "default", true, "description", "若设备当前为空闲正常状态，是否自动先标记为故障再派维修单，默认 true"));
+                    props.put("markFaultIfNeeded", Map.of("type", "boolean", "default", true));
                     required = List.of("employeeNumber", "deviceCode", "faultSummary");
                 }
                 case "update_field_dispatch_status" -> {
-                    props.put("dispatchId", Map.of("type", "string", "pattern", "^[A-Za-z0-9_-]{1,120}$", "description", "采集或维修派单编号，如 CJ-001 或 MNT-..."));
-                    props.put("status", Map.of("type", "string", "enum", List.of("IN_PROGRESS", "COMPLETED", "CANCELLED"), "description", "目标状态：IN_PROGRESS 进行中、COMPLETED 已完成、CANCELLED 已取消"));
-                    props.put("note", Map.of("type", "string", "maxLength", 300, "description", "可选完成或取消说明"));
+                    props.put("dispatchId", Map.of("type", "string", "pattern", "^[A-Za-z0-9_-]{1,120}$"));
+                    props.put("status", Map.of("type", "string", "enum", List.of("IN_PROGRESS", "COMPLETED", "CANCELLED")));
+                    props.put("note", Map.of("type", "string", "maxLength", 300));
                     required = List.of("dispatchId", "status");
                 }
                 case "assign_device" -> {
-                    props.put("deviceCode", Map.of("type", "string", "pattern", "^[A-Za-z0-9_-]{1,64}$", "description", "空闲设备编号，如 CAM-001"));
-                    props.put("employeeNumber", Map.of("type", "string", "pattern", "^[A-Za-z0-9_-]{1,50}$", "description", "在岗员工工号"));
+                    props.put("deviceCode", Map.of("type", "string", "pattern", "^[A-Za-z0-9_-]{1,64}$"));
+                    props.put("employeeNumber", Map.of("type", "string", "pattern", "^[A-Za-z0-9_-]{1,50}$"));
                     required = List.of("deviceCode", "employeeNumber");
                 }
                 case "release_device" -> {
-                    props.put("deviceCode", Map.of("type", "string", "pattern", "^[A-Za-z0-9_-]{1,64}$", "description", "需归还的设备编号"));
-                    props.put("remark", Map.of("type", "string", "maxLength", 300, "description", "可选归还备注"));
+                    props.put("deviceCode", Map.of("type", "string", "pattern", "^[A-Za-z0-9_-]{1,64}$"));
+                    props.put("remark", Map.of("type", "string", "maxLength", 300));
                     required = List.of("deviceCode");
                 }
                 case "update_device_status" -> {
-                    props.put("deviceCode", Map.of("type", "string", "pattern", "^[A-Za-z0-9_-]{1,64}$", "description", "设备编号"));
-                    props.put("status", Map.of("type", "string", "enum", List.of("NORMAL", "MAINTENANCE", "FAULT", "OFFLINE"), "description", "目标状态"));
+                    props.put("deviceCode", Map.of("type", "string", "pattern", "^[A-Za-z0-9_-]{1,64}$"));
+                    props.put("status", Map.of("type", "string", "enum", List.of("NORMAL", "MAINTENANCE", "FAULT", "OFFLINE")));
                     props.put("remark", Map.of("type", "string", "maxLength", 300));
                     required = List.of("deviceCode", "status");
                 }
                 case "handle_device_alert" -> {
                     props.put("alertRef", Map.of("type", "string", "minLength", 1, "maxLength", 80, "description", "告警主键 ID 或告警编号（如 ALERT-...）"));
-                    props.put("action", Map.of("type", "string", "enum", List.of("ACKNOWLEDGE", "RESOLVE"), "description", "ACKNOWLEDGE 确认告警、RESOLVE 解决告警"));
-                    props.put("remark", Map.of("type", "string", "maxLength", 300, "description", "可选处置备注"));
+                    props.put("action", Map.of("type", "string", "enum", List.of("ACKNOWLEDGE", "RESOLVE")));
+                    props.put("remark", Map.of("type", "string", "maxLength", 300));
                     required = List.of("alertRef", "action");
                 }
                 case "update_employee_status" -> {
-                    props.put("employeeNumber", Map.of("type", "string", "pattern", "^[A-Za-z0-9_-]{1,50}$", "description", "员工工号"));
-                    props.put("status", Map.of("type", "string", "enum", List.of("ACTIVE", "VACATION"), "description", "目标状态：ACTIVE 在岗、VACATION 休假"));
+                    props.put("employeeNumber", Map.of("type", "string", "pattern", "^[A-Za-z0-9_-]{1,50}$"));
+                    props.put("status", Map.of("type", "string", "enum", List.of("ACTIVE", "VACATION")));
                     required = List.of("employeeNumber", "status");
                 }
                 case "create_employee" -> {
-                    props.put("name", Map.of("type", "string", "minLength", 1, "maxLength", 50, "description", "员工姓名"));
-                    props.put("employeeNumber", Map.of("type", "string", "pattern", "^[A-Za-z0-9_-]{1,50}$", "description", "员工工号（唯一，如 COL-009）"));
-                    props.put("employeeType", Map.of("type", "string", "enum", List.of("SUPERVISOR", "DETECTION", "COLLECTION", "MAINTENANCE"), "default", "DETECTION", "description", "岗位类型"));
-                    props.put("department", Map.of("type", "string", "maxLength", 64, "description", "所属部门名称"));
-                    props.put("contact", Map.of("type", "string", "maxLength", 64, "description", "可选联系方式"));
-                    props.put("gender", Map.of("type", "string", "enum", List.of("MALE", "FEMALE", "OTHER"), "description", "可选性别"));
-                    props.put("hireDate", Map.of("type", "string", "pattern", "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", "description", "可选入职日期 YYYY-MM-DD"));
+                    props.put("name", Map.of("type", "string", "minLength", 1, "maxLength", 50));
+                    props.put("employeeNumber", Map.of("type", "string", "pattern", "^[A-Za-z0-9_-]{1,50}$"));
+                    props.put("employeeType", Map.of("type", "string", "enum", List.of("SUPERVISOR", "DETECTION", "COLLECTION", "MAINTENANCE"), "default", "DETECTION"));
+                    props.put("department", Map.of("type", "string", "maxLength", 64));
+                    props.put("contact", Map.of("type", "string", "maxLength", 64));
+                    props.put("gender", Map.of("type", "string", "enum", List.of("MALE", "FEMALE", "OTHER")));
+                    props.put("hireDate", Map.of("type", "string", "pattern", "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"));
                     props.put("status", Map.of("type", "string", "enum", List.of("ACTIVE", "VACATION", "RESIGNED"), "default", "ACTIVE"));
                     required = List.of("name", "employeeNumber");
                 }
                 case "update_employee" -> {
-                    props.put("employeeNumber", Map.of("type", "string", "pattern", "^[A-Za-z0-9_-]{1,50}$", "description", "目标员工工号"));
+                    props.put("employeeNumber", Map.of("type", "string", "pattern", "^[A-Za-z0-9_-]{1,50}$"));
                     props.put("name", Map.of("type", "string", "maxLength", 50));
                     props.put("employeeType", Map.of("type", "string", "enum", List.of("SUPERVISOR", "DETECTION", "COLLECTION", "MAINTENANCE")));
                     props.put("department", Map.of("type", "string", "maxLength", 64));
@@ -483,19 +483,19 @@ public class BusinessToolkitFactory {
                     required = List.of("employeeNumber");
                 }
                 case "delete_employee" -> {
-                    props.put("employeeNumber", Map.of("type", "string", "pattern", "^[A-Za-z0-9_-]{1,50}$", "description", "需删除的员工工号"));
+                    props.put("employeeNumber", Map.of("type", "string", "pattern", "^[A-Za-z0-9_-]{1,50}$"));
                     required = List.of("employeeNumber");
                 }
                 case "create_device" -> {
-                    props.put("deviceCode", Map.of("type", "string", "pattern", "^[A-Za-z0-9_-]{1,64}$", "description", "设备编号（唯一，如 CAM-009）"));
-                    props.put("modelName", Map.of("type", "string", "maxLength", 100, "description", "设备型号"));
-                    props.put("serialNumber", Map.of("type", "string", "maxLength", 100, "description", "出厂序列号"));
-                    props.put("stationCode", Map.of("type", "string", "maxLength", 64, "description", "可选工位编号"));
+                    props.put("deviceCode", Map.of("type", "string", "pattern", "^[A-Za-z0-9_-]{1,64}$"));
+                    props.put("modelName", Map.of("type", "string", "maxLength", 100));
+                    props.put("serialNumber", Map.of("type", "string", "maxLength", 100));
+                    props.put("stationCode", Map.of("type", "string", "maxLength", 64));
                     props.put("status", Map.of("type", "string", "enum", List.of("NORMAL", "MAINTENANCE", "FAULT", "OFFLINE"), "default", "NORMAL"));
                     required = List.of("deviceCode");
                 }
                 case "update_device" -> {
-                    props.put("deviceCode", Map.of("type", "string", "pattern", "^[A-Za-z0-9_-]{1,64}$", "description", "目标设备编号"));
+                    props.put("deviceCode", Map.of("type", "string", "pattern", "^[A-Za-z0-9_-]{1,64}$"));
                     props.put("modelName", Map.of("type", "string", "maxLength", 100));
                     props.put("serialNumber", Map.of("type", "string", "maxLength", 100));
                     props.put("stationCode", Map.of("type", "string", "maxLength", 64));
@@ -503,13 +503,13 @@ public class BusinessToolkitFactory {
                     required = List.of("deviceCode");
                 }
                 case "delete_device" -> {
-                    props.put("deviceCode", Map.of("type", "string", "pattern", "^[A-Za-z0-9_-]{1,64}$", "description", "需删除的设备编号"));
+                    props.put("deviceCode", Map.of("type", "string", "pattern", "^[A-Za-z0-9_-]{1,64}$"));
                     required = List.of("deviceCode");
                 }
                 case "list_device_usage_records" -> {
-                    props.put("deviceCode", Map.of("type", "string", "maxLength", 64, "description", "可选设备编号筛选"));
-                    props.put("employeeName", Map.of("type", "string", "maxLength", 50, "description", "可选员工姓名筛选"));
-                    props.put("employeeNumber", Map.of("type", "string", "maxLength", 50, "description", "可选员工工号筛选"));
+                    props.put("deviceCode", Map.of("type", "string", "maxLength", 64));
+                    props.put("employeeName", Map.of("type", "string", "maxLength", 50));
+                    props.put("employeeNumber", Map.of("type", "string", "maxLength", 50));
                     props.put("status", Map.of("type", "string", "enum", List.of("ALL", "IN_USE", "RETURNED"), "default", "ALL"));
                     props.put("page", integerSchema(1, 10000, 1));
                     props.put("size", integerSchema(1, 100, 20));
@@ -636,24 +636,24 @@ public class BusinessToolkitFactory {
         }
         public String getDescription() {
             return switch (name) {
-                case "list_upload_batches" -> "分页查询已上传图片批次（SC 编号），可筛选是否可派单上传（awaitingDispatch，含待分配初次检测任务和待分配复检任务）与审批状态（ALL/DRAFT/PENDING/APPROVED/REJECTED），返回批次号、目录名、图片数、审批状态和是否已派单。";
-                case "submit_upload_batch" -> "将本人草稿或被退回的图片上传批次（SC 编号或 taskId）正式提交主管审批。";
-                case "review_upload_batch" -> "主管直接审批通过（APPROVE）或退回（REJECT）员工提交的待审批图片上传批次（传 SC 编号或 taskId，退回时需填原因 reason），写入审计日志。";
-                case "dispatch_detection_task" -> "主管直接将已审批可用且尚未派单的上传批次（SC 编号或 taskId）派单给在岗检测员工执行初检（立即生成 JC 编号并写入审计日志）。assignee 可传员工姓名、工号或登录账号。";
-                case "reassign_detection_task" -> "主管将已派发但尚未开始检测的初检任务改派给另一名在岗检测员。";
-                case "start_detection_task" -> "启动指定待检测任务（JC 编号或 taskId）的模型检测执行，可选指定检测模型 modelId 与置信度阈值 threshold（0~1）。";
-                case "retry_detection_task" -> "重新执行已完成、失败或需重检的检测任务（沿用原图与模型配置），立即触发后台重新检测并写入审计日志。";
-                case "assign_quality_review" -> "主管直接将已完成初检的任务（JC 编号或 taskId）分派给另一名独立检测员工进行复检（立即生效并生成 FJ 编号、写入审计日志；服务端严格校验复检人与初检人不可为同一人）。assignee 可传员工姓名、工号或登录账号。";
-                case "submit_quality_review" -> "提交指定任务的独立人工复检结论（PASS 正常放行 / CONFIRMED_DEFECT 确认缺陷 / FALSE_POSITIVE 误报 / NEEDS_RECHECK 需二次复查），可附确认缺陷数、误报数与复检备注。";
-                case "submit_quality_disposition" -> "对已完成复检的任务提交质量处置决定（RELEASE 放行 / REWORK 返工 / SCRAP 隔离处理 / ARCHIVE 完成闭环），可指定返工后是否需要复查及处置说明。";
-                case "submit_rework_result" -> "提交返工任务的返工结果（FIXED 已修复 / SCRAPPED 已报废 / RECHECK_NEEDED 需复查）与返工备注。";
-                case "list_work_unit_applications" -> "查询检测任务申领列表（主管查看企业待审批与历史申领分页；员工查看本人申领记录）。";
-                case "apply_work_unit" -> "检测员工提交新的检测任务申领（指定期望图片张数 imageCount、可选模型版本与备注）。";
-                case "handle_work_unit_application" -> "处理检测任务申领：主管传 APPROVE（需同时提供待派 uploadTaskRef 批次号）自动审批并派发任务，或传 REJECT 驳回；员工可传 WITHDRAW 撤回本人未处理申领。";
-                case "list_duplicate_tickets" -> "主管查询当前待处理的重复检测图片工单列表。";
-                case "resolve_duplicate_ticket" -> "主管处理重复检测工单，指定裁定方案（KEEP_LEFT 保留左侧 / KEEP_RIGHT 保留右侧 / KEEP_BOTH 均保留 / IGNORE 忽略）及核对说明。";
-                case "get_dashboard_overview" -> "获取首页工作台综合统计总览，包含总体统计、六分类缺陷分布、检测趋势（week/month/year）、地区采集统计、模型使用统计、复检处置统计与待办工作量。";
-                default -> "执行检测业务流转操作";
+                case "list_upload_batches" -> "分页查上传批次(SC)，可筛选可派单(awaitingDispatch)与审批状态。";
+                case "submit_upload_batch" -> "提交本人上传批次(SC/taskId)审批。";
+                case "review_upload_batch" -> "审批通过或退回上传批次(退回需填 reason)。";
+                case "dispatch_detection_task" -> "将已审批上传批次(SC)派发初检任务(JC)，assignee 传姓名/工号/账号。";
+                case "reassign_detection_task" -> "改派未开始的初检任务。";
+                case "start_detection_task" -> "启动待检测任务(JC/taskId)模型检测。";
+                case "retry_detection_task" -> "重跑指定检测任务。";
+                case "assign_quality_review" -> "将已初检任务(JC)分派另一名独立检测员复检(FJ)。";
+                case "submit_quality_review" -> "提交独立复检结论(放行/确认缺陷/误报/需复查)。";
+                case "submit_quality_disposition" -> "提交复检后质量处置(放行/返工/隔离/闭环)。";
+                case "submit_rework_result" -> "提交返工结果(已修复/已报废/需复查)。";
+                case "list_work_unit_applications" -> "查检测任务申领列表。";
+                case "apply_work_unit" -> "提交检测任务申领。";
+                case "handle_work_unit_application" -> "审批/驳回/撤回任务申领(APPROVE 需传 uploadTaskRef)。";
+                case "list_duplicate_tickets" -> "查待处理重复检测工单。";
+                case "resolve_duplicate_ticket" -> "裁定重复检测工单。";
+                case "get_dashboard_overview" -> "获取首页综合统计总览(趋势/缺陷六分类/地区/模型/复检/待办)。";
+                default -> "执行检测业务操作";
             };
         }
         public Map<String, Object> getParameters() {
@@ -661,7 +661,7 @@ public class BusinessToolkitFactory {
             List<String> required;
             switch (name) {
                 case "list_upload_batches" -> {
-                    props.put("awaitingDispatch", Map.of("type", "boolean", "default", false, "description", "是否仅看可派单上传批次（含待分配初次检测任务和待分配复检任务）"));
+                    props.put("awaitingDispatch", Map.of("type", "boolean", "default", false));
                     props.put("approvalStatus", Map.of("type", "string", "enum", List.of("ALL", "DRAFT", "PENDING", "APPROVED", "REJECTED"), "default", "ALL"));
                     props.put("keyword", Map.of("type", "string", "maxLength", 80));
                     props.put("page", integerSchema(1, 10000, 1));
@@ -680,19 +680,19 @@ public class BusinessToolkitFactory {
                 }
                 case "dispatch_detection_task" -> {
                     props.put("uploadTaskRef", Map.of("type", "string", "minLength", 1, "maxLength", 128, "description", "已上传且可用的批次短号（如 SC-001）或 taskId"));
-                    props.put("assignee", Map.of("type", "string", "minLength", 1, "maxLength", 64, "description", "受派初检人员的登录账号、工号或姓名"));
+                    props.put("assignee", Map.of("type", "string", "minLength", 1, "maxLength", 64));
                     props.put("remark", Map.of("type", "string", "maxLength", 300));
                     required = List.of("uploadTaskRef", "assignee");
                 }
                 case "reassign_detection_task" -> {
                     props.put("taskRef", Map.of("type", "string", "minLength", 1, "maxLength", 128, "description", "待检测任务短号（如 JC-001）或 taskId"));
-                    props.put("assignee", Map.of("type", "string", "minLength", 1, "maxLength", 64, "description", "改派目标检测员的登录账号、工号或姓名"));
+                    props.put("assignee", Map.of("type", "string", "minLength", 1, "maxLength", 64));
                     required = List.of("taskRef", "assignee");
                 }
                 case "start_detection_task" -> {
                     props.put("taskRef", Map.of("type", "string", "minLength", 1, "maxLength", 128, "description", "待检测任务短号（如 JC-001）或 taskId"));
                     props.put("modelId", Map.of("type", "integer", "minimum", 1, "maximum", 2147483647, "description", "可选检测模型 ID，省略则使用默认模型"));
-                    props.put("threshold", Map.of("type", "number", "minimum", 0, "maximum", 1, "description", "可选检测置信度阈值（0~1）"));
+                    props.put("threshold", Map.of("type", "number", "minimum", 0, "maximum", 1));
                     required = List.of("taskRef");
                 }
                 case "retry_detection_task" -> {
@@ -701,32 +701,32 @@ public class BusinessToolkitFactory {
                 }
                 case "assign_quality_review" -> {
                     props.put("taskRef", Map.of("type", "string", "minLength", 1, "maxLength", 128, "description", "检测任务短号（如 JC-001）或 taskId"));
-                    props.put("assignee", Map.of("type", "string", "minLength", 1, "maxLength", 64, "description", "独立复检员工的登录账号、工号或姓名"));
-                    props.put("qualityStation", Map.of("type", "string", "maxLength", 64, "description", "可选工位备注"));
-                    props.put("dueAt", Map.of("type", "string", "maxLength", 19, "description", "可选截止时间 YYYY-MM-DDTHH:mm:ss"));
-                    props.put("remark", Map.of("type", "string", "maxLength", 500, "description", "可选分派备注"));
+                    props.put("assignee", Map.of("type", "string", "minLength", 1, "maxLength", 64));
+                    props.put("qualityStation", Map.of("type", "string", "maxLength", 64));
+                    props.put("dueAt", Map.of("type", "string", "maxLength", 19));
+                    props.put("remark", Map.of("type", "string", "maxLength", 500));
                     required = List.of("taskRef", "assignee");
                 }
                 case "submit_quality_review" -> {
                     props.put("taskRef", Map.of("type", "string", "minLength", 1, "maxLength", 128, "description", "任务短号（JC-001/FJ-001）或 taskId"));
-                    props.put("conclusion", Map.of("type", "string", "enum", List.of("PASS", "NORMAL_RELEASE", "CONFIRMED_DEFECT", "DEFECT_CONFIRMED", "FALSE_POSITIVE", "NEEDS_RECHECK", "RECHECK_REQUIRED"), "description", "复检结论"));
-                    props.put("confirmedDefectCount", Map.of("type", "integer", "minimum", 0, "maximum", 100000, "description", "可选确认缺陷数"));
-                    props.put("falsePositiveCount", Map.of("type", "integer", "minimum", 0, "maximum", 100000, "description", "可选确认误报数"));
-                    props.put("remark", Map.of("type", "string", "maxLength", 500, "description", "可选复检意见说明"));
+                    props.put("conclusion", Map.of("type", "string", "enum", List.of("PASS", "NORMAL_RELEASE", "CONFIRMED_DEFECT", "DEFECT_CONFIRMED", "FALSE_POSITIVE", "NEEDS_RECHECK", "RECHECK_REQUIRED")));
+                    props.put("confirmedDefectCount", Map.of("type", "integer", "minimum", 0, "maximum", 100000));
+                    props.put("falsePositiveCount", Map.of("type", "integer", "minimum", 0, "maximum", 100000));
+                    props.put("remark", Map.of("type", "string", "maxLength", 500));
                     required = List.of("taskRef", "conclusion");
                 }
                 case "submit_quality_disposition" -> {
                     props.put("taskRef", Map.of("type", "string", "minLength", 1, "maxLength", 128, "description", "任务短号（JC-001/FJ-001）或 taskId"));
-                    props.put("action", Map.of("type", "string", "enum", List.of("RELEASE", "REWORK", "SCRAP", "ARCHIVE"), "description", "处置方式"));
-                    props.put("recheckRequired", Map.of("type", "boolean", "description", "可选：返工后是否需重新检测"));
-                    props.put("remark", Map.of("type", "string", "maxLength", 500, "description", "可选处置说明"));
+                    props.put("action", Map.of("type", "string", "enum", List.of("RELEASE", "REWORK", "SCRAP", "ARCHIVE")));
+                    props.put("recheckRequired", Map.of("type", "boolean"));
+                    props.put("remark", Map.of("type", "string", "maxLength", 500));
                     required = List.of("taskRef", "action");
                 }
                 case "submit_rework_result" -> {
                     props.put("taskRef", Map.of("type", "string", "minLength", 1, "maxLength", 128, "description", "返工任务短号或 taskId"));
-                    props.put("reworkResult", Map.of("type", "string", "enum", List.of("FIXED", "SCRAPPED", "RECHECK_NEEDED"), "default", "FIXED", "description", "返工结果"));
-                    props.put("recheckRequired", Map.of("type", "boolean", "description", "可选：是否需要复检"));
-                    props.put("remark", Map.of("type", "string", "maxLength", 500, "description", "可选返工说明"));
+                    props.put("reworkResult", Map.of("type", "string", "enum", List.of("FIXED", "SCRAPPED", "RECHECK_NEEDED"), "default", "FIXED"));
+                    props.put("recheckRequired", Map.of("type", "boolean"));
+                    props.put("remark", Map.of("type", "string", "maxLength", 500));
                     required = List.of("taskRef");
                 }
                 case "list_work_unit_applications" -> {
@@ -736,27 +736,27 @@ public class BusinessToolkitFactory {
                     required = List.of();
                 }
                 case "apply_work_unit" -> {
-                    props.put("imageCount", Map.of("type", "integer", "minimum", 1, "maximum", 10000, "description", "申领目标图片张数"));
-                    props.put("modelVersion", Map.of("type", "string", "maxLength", 64, "description", "可选期望模型版本"));
-                    props.put("remark", Map.of("type", "string", "maxLength", 300, "description", "可选申领备注"));
+                    props.put("imageCount", Map.of("type", "integer", "minimum", 1, "maximum", 10000));
+                    props.put("modelVersion", Map.of("type", "string", "maxLength", 64));
+                    props.put("remark", Map.of("type", "string", "maxLength", 300));
                     required = List.of("imageCount");
                 }
                 case "handle_work_unit_application" -> {
-                    props.put("workUnitId", Map.of("type", "string", "minLength", 1, "maxLength", 128, "description", "任务申领编号 workUnitId"));
-                    props.put("action", Map.of("type", "string", "enum", List.of("APPROVE", "REJECT", "WITHDRAW"), "description", "APPROVE 批准并派单、REJECT 驳回、WITHDRAW 撤回"));
-                    props.put("uploadTaskRef", Map.of("type", "string", "maxLength", 128, "description", "APPROVE 时必填：关联派发给申请人的可用上传批次号（如 SC-001）"));
-                    props.put("reason", Map.of("type", "string", "maxLength", 300, "description", "驳回或撤回原因"));
+                    props.put("workUnitId", Map.of("type", "string", "minLength", 1, "maxLength", 128));
+                    props.put("action", Map.of("type", "string", "enum", List.of("APPROVE", "REJECT", "WITHDRAW")));
+                    props.put("uploadTaskRef", Map.of("type", "string", "maxLength", 128));
+                    props.put("reason", Map.of("type", "string", "maxLength", 300));
                     required = List.of("workUnitId", "action");
                 }
                 case "list_duplicate_tickets" -> required = List.of();
                 case "resolve_duplicate_ticket" -> {
-                    props.put("ticketId", Map.of("type", "string", "minLength", 1, "maxLength", 128, "description", "重复检测工单编号 ticketId"));
-                    props.put("resolution", Map.of("type", "string", "enum", List.of("KEEP_LEFT", "KEEP_RIGHT", "KEEP_BOTH", "IGNORE"), "description", "裁定方式"));
-                    props.put("comparisonResult", Map.of("type", "string", "maxLength", 500, "description", "核对说明"));
+                    props.put("ticketId", Map.of("type", "string", "minLength", 1, "maxLength", 128));
+                    props.put("resolution", Map.of("type", "string", "enum", List.of("KEEP_LEFT", "KEEP_RIGHT", "KEEP_BOTH", "IGNORE")));
+                    props.put("comparisonResult", Map.of("type", "string", "maxLength", 500));
                     required = List.of("ticketId", "resolution");
                 }
                 case "get_dashboard_overview" -> {
-                    props.put("timeRange", Map.of("type", "string", "enum", List.of("week", "month", "year"), "default", "month", "description", "趋势时间范围：week 近一周、month 近一月、year 近一年"));
+                    props.put("timeRange", Map.of("type", "string", "enum", List.of("week", "month", "year"), "default", "month"));
                     required = List.of();
                 }
                 default -> required = List.of();
@@ -849,10 +849,10 @@ public class BusinessToolkitFactory {
         public boolean isReadOnly() { return false; }
         public String getDescription() {
             return switch (name) {
-                case "update_model_lifecycle" -> "主管直接执行检测模型生命周期操作：PUBLISH 发布、SET_DEFAULT 设为默认检测模型、DISABLE 停用、ARCHIVE 下线、VALIDATE 校验或 DELETE 删除模型，立即生效并写入审计日志。";
-                case "update_model_info" -> "主管直接修改检测模型的名称、版本号或更新说明，未传字段保持原值并写入审计日志。";
-                case "record_model_evaluation" -> "主管直接登记或更新检测模型的 Precision、Recall、mAP、F1、平均推理耗时（ms）及评估数据集信息。";
-                case "configure_model_rollout" -> "主管直接配置检测模型的发布策略（SINGLE / CANARY / AB_TEST / SHADOW 等）、灰度流量比例（0~100）、A/B 分组或回滚来源模型 ID。";
+                case "update_model_lifecycle" -> "执行检测模型发布/设默认/停用/下线/校验/删除。";
+                case "update_model_info" -> "修改检测模型名称、版本或说明。";
+                case "record_model_evaluation" -> "登记检测模型评估指标与推理耗时。";
+                case "configure_model_rollout" -> "配置检测模型发布策略、灰度比例、A/B 或回滚来源。";
                 default -> "执行检测模型管理操作";
             };
         }
@@ -861,8 +861,8 @@ public class BusinessToolkitFactory {
             List<String> required;
             switch (name) {
                 case "update_model_lifecycle" -> {
-                    props.put("modelId", Map.of("type", "integer", "minimum", 1, "maximum", 2147483647, "description", "检测模型正整数 ID"));
-                    props.put("action", Map.of("type", "string", "enum", List.of("PUBLISH", "SET_DEFAULT", "DISABLE", "ARCHIVE", "VALIDATE", "DELETE"), "description", "生命周期操作类型"));
+                    props.put("modelId", Map.of("type", "integer", "minimum", 1, "maximum", 2147483647));
+                    props.put("action", Map.of("type", "string", "enum", List.of("PUBLISH", "SET_DEFAULT", "DISABLE", "ARCHIVE", "VALIDATE", "DELETE")));
                     required = List.of("modelId", "action");
                 }
                 case "update_model_info" -> {
@@ -884,7 +884,7 @@ public class BusinessToolkitFactory {
                 }
                 case "configure_model_rollout" -> {
                     props.put("modelId", Map.of("type", "integer", "minimum", 1, "maximum", 2147483647));
-                    props.put("deploymentStrategy", Map.of("type", "string", "maxLength", 40, "description", "发布策略，如 FULL / CANARY / AB_TEST / SHADOW"));
+                    props.put("deploymentStrategy", Map.of("type", "string", "maxLength", 40));
                     props.put("canaryPercent", Map.of("type", "integer", "minimum", 0, "maximum", 100));
                     props.put("abGroup", Map.of("type", "string", "maxLength", 40));
                     props.put("rollbackFromModelId", Map.of("type", "integer", "minimum", 1, "maximum", 2147483647));
@@ -946,18 +946,18 @@ public class BusinessToolkitFactory {
         }
         public String getDescription() {
             return switch (name) {
-                case "list_departments" -> "查询当前企业的全部组织部门列表。";
-                case "create_department" -> "主管直接新增组织部门并写入业务审计日志。";
-                case "list_accounts" -> "主管分页查询系统登录账号列表、角色、启用状态及关联员工信息（绝不返回任何密码、哈希或密钥）。";
-                case "bind_account_employee" -> "主管将指定登录账号关联到指定工号员工；省略 employeeNumber 或传空字符串表示解除员工绑定。";
-                case "update_account_access" -> "主管直接调整指定登录账号的角色（SUPERVISOR 主管 / INSPECTOR 检测员工）或启停状态（enabled）。";
-                case "get_personal_profile" -> "查看当前登录人关联的个人员工档案资料（工号、姓名、部门、岗位、联系方式、性别、在岗状态）。";
-                case "submit_profile_change_request" -> "员工本人提交个人资料修改申请（修改姓名、联系方式或性别），提交后由主管审批。";
-                case "withdraw_profile_change_request" -> "员工本人撤回尚未审批的个人资料修改申请。";
-                case "list_profile_change_requests" -> "分页查询个人资料修改申请列表（主管可看 team 全企业或 mine 本人；员工仅看本人）。";
-                case "decide_profile_change_request" -> "主管直接审批通过（APPROVE）或驳回（REJECT）员工提交的个人资料修改申请并写入审计日志。";
-                case "list_operations_audit" -> "分页查询系统业务操作审计日志（主管可查企业范围日志，员工仅查本人操作日志），可按业务域 domain 筛选。";
-                default -> "执行系统与组织业务操作";
+                case "list_departments" -> "查企业组织部门列表。";
+                case "create_department" -> "新增组织部门。";
+                case "list_accounts" -> "分页查登录账号与关联员工(不含密码/密钥)。";
+                case "bind_account_employee" -> "关联或解绑登录账号与员工(省略工号为解绑)。";
+                case "update_account_access" -> "修改登录账号角色或启停状态。";
+                case "get_personal_profile" -> "查本人关联员工档案。";
+                case "submit_profile_change_request" -> "提交本人资料修改申请。";
+                case "withdraw_profile_change_request" -> "撤回本人未审批资料修改申请。";
+                case "list_profile_change_requests" -> "分页查个人资料修改申请。";
+                case "decide_profile_change_request" -> "审批通过或驳回资料修改申请。";
+                case "list_operations_audit" -> "分页查业务操作审计日志。";
+                default -> "执行系统与组织操作";
             };
         }
         public Map<String, Object> getParameters() {
@@ -966,52 +966,52 @@ public class BusinessToolkitFactory {
             switch (name) {
                 case "list_departments", "get_personal_profile" -> required = List.of();
                 case "create_department" -> {
-                    props.put("name", Map.of("type", "string", "minLength", 1, "maxLength", 64, "description", "新部门名称"));
+                    props.put("name", Map.of("type", "string", "minLength", 1, "maxLength", 64));
                     required = List.of("name");
                 }
                 case "list_accounts" -> {
-                    props.put("keyword", Map.of("type", "string", "maxLength", 64, "description", "可选关键词（用户名或员工姓名）"));
+                    props.put("keyword", Map.of("type", "string", "maxLength", 64));
                     props.put("page", integerSchema(1, 10000, 1));
                     props.put("size", integerSchema(1, 100, 20));
                     required = List.of();
                 }
                 case "bind_account_employee" -> {
-                    props.put("username", Map.of("type", "string", "minLength", 1, "maxLength", 64, "description", "目标登录账号用户名"));
+                    props.put("username", Map.of("type", "string", "minLength", 1, "maxLength", 64));
                     props.put("employeeNumber", Map.of("type", "string", "maxLength", 50, "description", "要关联的员工工号；留空或省略表示解绑"));
                     required = List.of("username");
                 }
                 case "update_account_access" -> {
-                    props.put("username", Map.of("type", "string", "minLength", 1, "maxLength", 64, "description", "目标登录账号用户名"));
-                    props.put("role", Map.of("type", "string", "enum", List.of("SUPERVISOR", "INSPECTOR"), "description", "可选目标角色"));
-                    props.put("enabled", Map.of("type", "boolean", "description", "可选是否启用该账号"));
+                    props.put("username", Map.of("type", "string", "minLength", 1, "maxLength", 64));
+                    props.put("role", Map.of("type", "string", "enum", List.of("SUPERVISOR", "INSPECTOR")));
+                    props.put("enabled", Map.of("type", "boolean"));
                     required = List.of("username");
                 }
                 case "submit_profile_change_request" -> {
-                    props.put("name", Map.of("type", "string", "maxLength", 50, "description", "可选修改后的姓名"));
-                    props.put("contact", Map.of("type", "string", "maxLength", 64, "description", "可选修改后的联系方式"));
-                    props.put("gender", Map.of("type", "string", "enum", List.of("MALE", "FEMALE", "OTHER"), "description", "可选修改后的性别"));
-                    props.put("reason", Map.of("type", "string", "maxLength", 300, "description", "申请修改原因"));
+                    props.put("name", Map.of("type", "string", "maxLength", 50));
+                    props.put("contact", Map.of("type", "string", "maxLength", 64));
+                    props.put("gender", Map.of("type", "string", "enum", List.of("MALE", "FEMALE", "OTHER")));
+                    props.put("reason", Map.of("type", "string", "maxLength", 300));
                     required = List.of();
                 }
                 case "withdraw_profile_change_request" -> {
-                    props.put("requestId", Map.of("type", "string", "minLength", 1, "maxLength", 128, "description", "资料修改申请编号"));
+                    props.put("requestId", Map.of("type", "string", "minLength", 1, "maxLength", 128));
                     required = List.of("requestId");
                 }
                 case "list_profile_change_requests" -> {
-                    props.put("scope", Map.of("type", "string", "enum", List.of("team", "mine"), "description", "查询范围：主管默认 team，员工仅 mine"));
+                    props.put("scope", Map.of("type", "string", "enum", List.of("team", "mine")));
                     props.put("status", Map.of("type", "string", "enum", List.of("ALL", "PENDING", "APPROVED", "REJECTED", "WITHDRAWN"), "default", "ALL"));
                     props.put("page", integerSchema(1, 10000, 1));
                     props.put("size", integerSchema(1, 100, 20));
                     required = List.of();
                 }
                 case "decide_profile_change_request" -> {
-                    props.put("requestId", Map.of("type", "string", "minLength", 1, "maxLength", 128, "description", "待审批的资料修改申请编号"));
-                    props.put("decision", Map.of("type", "string", "enum", List.of("APPROVE", "REJECT"), "description", "APPROVE 通过、REJECT 驳回"));
-                    props.put("reason", Map.of("type", "string", "maxLength", 300, "description", "审批意见"));
+                    props.put("requestId", Map.of("type", "string", "minLength", 1, "maxLength", 128));
+                    props.put("decision", Map.of("type", "string", "enum", List.of("APPROVE", "REJECT")));
+                    props.put("reason", Map.of("type", "string", "maxLength", 300));
                     required = List.of("requestId", "decision");
                 }
                 case "list_operations_audit" -> {
-                    props.put("domain", Map.of("type", "string", "maxLength", 48, "default", "ALL", "description", "可选业务域过滤，如 ALL/DETECTION/DEVICE/EMPLOYEE/MODEL/REPORT/ACCOUNT/DEPARTMENT"));
+                    props.put("domain", Map.of("type", "string", "maxLength", 48, "default", "ALL"));
                     props.put("page", integerSchema(1, 10000, 1));
                     props.put("size", integerSchema(1, 50, 20));
                     required = List.of();
@@ -1110,19 +1110,19 @@ public class BusinessToolkitFactory {
         public String getName() { return name; }
         public String getDescription() {
             return switch (name) {
-                case "get_task_detail" -> "按 taskId 或 SC-001、JC-001、FJ-001 短号一次查询授权任务的处理状态、进度、缺陷总数、当前复检状态、复检结论、业务链路编号（collectionNumber/uploadNumber/detectionNumber/verificationNumber）、初检派单归属（detectorAssignee）、复检归属（reviewAssignee）及任务记录中的设备名称。同一任务当前复检情况无需再查询复检历史列表；不含六分类分布或实时设备状态";
-                case "get_my_work_metrics", "get_department_work_metrics" -> "按任务创建时间统计最近 days 天的任务数、图片数和缺陷数量；缺陷数量不能当作缺陷图片数计算不良率";
-                case "get_my_quality_records", "get_quality_records" -> "分页查询已登记复检状态的记录，包含历史记录，不等同于待办队列";
-                case "find_employees_by_name" -> "按完整姓名查询人员登记资料，返回员工编号、部门、岗位、在岗状态及入职日期。两种账号都可查询。每页 10 条；total=0 表示未查到同名记录，多人同名时按员工编号分别列出。SUPERVISOR=主管、DETECTION=检测、COLLECTION=采集、MAINTENANCE=维修；ACTIVE=在岗、VACATION=休假、RESIGNED=离职。";
-                case "list_employees" -> "按岗位与在岗状态分页查询人员名单，返回员工编号、姓名、部门、岗位、在岗状态及入职日期（不含联系方式等隐私字段）。两种账号都可查询。employeeType 可选 ALL/SUPERVISOR/DETECTION/COLLECTION/MAINTENANCE（采集=COLLECTION、检测=DETECTION、维修=MAINTENANCE、主管=SUPERVISOR），status 可选 ALL/ACTIVE/VACATION/RESIGNED（在岗=ACTIVE、休假=VACATION、离职=RESIGNED），默认均为 ALL，每页默认 50 条（最大 100）。问“当前采集/检测/维修人员有哪些”时优先传对应 employeeType 查询。";
-                case "get_employee_counts" -> "读取人员管理页当前登记人数。total 为全部登记员工（含离职），active 为在岗，vacation 为休假，resigned 为离职。问有多少员工时回答登记总数并列出三种状态。此工具只返回总体人数。查某个人时用 find_employees_by_name，查某岗位人员名单用 list_employees。";
-                case "list_devices" -> "主管分页查询设备在线及 PLC、相机、采集状态";
-                case "list_device_alerts" -> "主管按状态、级别、设备主键查询数据库最新入库的采集告警摘要，默认 OPEN 未处理、级别 ALL。按主键降序游标分页；有更多时用 nextCursor 作为下一次 beforeId，保持其他筛选一致。如需确认或解决告警，请调用 handle_device_alert。";
-                case "get_device_alert" -> "主管按告警数据库主键 alertId 查询当前状态摘要，编号 alertCode 不能代替主键。如需确认或解决告警，请调用 handle_device_alert。";
-                case "list_models" -> "主管分页查询模型名称、版本、状态及是否默认，不返回模型文件路径";
-                case "get_model_operations" -> "主管按检测模型主键 modelId 查询当前登记的 Precision/Recall/mAP/F1、平均推理耗时、评估数据集、校验/MLOps 状态、发布策略、配置灰度比例、A/B 分组、回滚来源和登记使用次数。只读，不运行评估或发布/回滚，不属于 LLM 供应商管理。指标是登记值而非在线实测，策略是配置而非分流已生效的证据。null 表示未记录或异常字段已隐藏，零是有效值；存在 invalidFields 时提示核对。没有评估协议、数据集版本和在线分流证据时不能推断模型优劣或线上流量。";
-                case "get_system_health" -> "主管查询单体应用已接入的存活、就绪、磁盘、数据库、Redis 固定 Actuator 探针摘要。无参数，只读，不执行修复、SSH、Shell 或容器操作。checkedAt/expiresAt 是服务端检查时间及缓存有效期，最多复用 30 秒；status 只汇总 components，不能称全部服务健康。notMonitored 明确列出无实际探针的组件，配置启用不能当作可用。UNKNOWN、超时、繁忙、未注册或读取失败均不能解释为健康，也不能仅凭本结果推断故障根因。";
-                default -> "分页查询当前身份可见的检测任务（已自动去重已派单的上传批次记录），返回业务链路编号、初检归属 detectorAssignee 与复检归属 reviewAssignee";
+                case "get_task_detail" -> "按 taskId 或 SC/JC/FJ 短号查单任务状态、进度、缺陷总数、当前复检状态/结论与归属(不含六分类分布)。";
+                case "get_my_work_metrics", "get_department_work_metrics" -> "统计最近 days 天任务数、图片数与缺陷数(缺陷数不等于缺陷图片数)。";
+                case "get_my_quality_records", "get_quality_records" -> "分页查历史复检记录列表。";
+                case "find_employees_by_name" -> "按完整姓名查员工登记资料，同名按工号分别列出。";
+                case "list_employees" -> "按岗位(COLLECTION/DETECTION/MAINTENANCE/SUPERVISOR/ALL)与在岗状态分页查人员名单。";
+                case "get_employee_counts" -> "查登记员工总人数及在岗/休假/离职人数。";
+                case "list_devices" -> "分页查设备在线及 PLC/相机/采集状态。";
+                case "list_device_alerts" -> "游标分页查采集告警摘要(默认 OPEN，用 nextCursor 翻页)。";
+                case "get_device_alert" -> "按告警主键 alertId 查告警详情。";
+                case "list_models" -> "分页查检测模型列表及默认标识。";
+                case "get_model_operations" -> "按检测模型主键 modelId 查登记评估指标与发布策略配置(非线上实测/LLM 供应商)。";
+                case "get_system_health" -> "查单体应用 Actuator 探针摘要(只读，notMonitored 项无探针)。";
+                default -> "分页查授权检测任务列表(含业务短号与初检/复检归属)。";
             };
         }
         public boolean isReadOnly() { return true; }
@@ -1132,13 +1132,13 @@ public class BusinessToolkitFactory {
             if (name.equals("get_system_health") || name.equals("get_employee_counts")) {
                 properties = Map.of();
             } else if (name.equals("find_employees_by_name")) {
-                properties = Map.of("name", Map.of("type", "string", "minLength", 1, "maxLength", 50, "description", "人员完整姓名"),
+                properties = Map.of("name", Map.of("type", "string", "minLength", 1, "maxLength", 50),
                         "page", integerSchema(1, 10000, 1));
                 required = List.of("name");
             } else if (name.equals("list_employees")) {
                 properties = Map.of(
-                        "employeeType", Map.of("type", "string", "enum", List.of("ALL", "SUPERVISOR", "DETECTION", "COLLECTION", "MAINTENANCE"), "default", "ALL", "description", "岗位筛选：ALL 全部、COLLECTION 采集、DETECTION 检测、MAINTENANCE 维修、SUPERVISOR 主管"),
-                        "status", Map.of("type", "string", "enum", List.of("ALL", "ACTIVE", "VACATION", "RESIGNED"), "default", "ALL", "description", "在岗状态筛选：ALL 全部、ACTIVE 在岗、VACATION 休假、RESIGNED 离职"),
+                        "employeeType", Map.of("type", "string", "enum", List.of("ALL", "SUPERVISOR", "DETECTION", "COLLECTION", "MAINTENANCE"), "default", "ALL"),
+                        "status", Map.of("type", "string", "enum", List.of("ALL", "ACTIVE", "VACATION", "RESIGNED"), "default", "ALL"),
                         "page", integerSchema(1, 10000, 1),
                         "size", integerSchema(1, 100, 50));
             } else if (name.equals("get_task_detail")) {
