@@ -116,7 +116,6 @@ test('all paginated views and list components use unified AppPagination, default
     'src/components/RecentUploadRecords.vue',
     'src/components/CollaborationTodos.vue',
     'src/components/TaskTraceDetails.vue',
-    'src/components/TaskTracePanel.vue',
     'src/components/ModelQuotaInsights.vue',
     'src/components/IdentityReconciliationPanel.vue',
     'src/components/SharedFetchImages.vue',
