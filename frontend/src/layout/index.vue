@@ -401,7 +401,8 @@ const navGroups = [
     items: [
       { path: '/inspection/tasks', label: '个人检测任务', desc: '受派检测和复检' },
       { path: '/upload', label: '上传图片', desc: '批量上传原图', detectionEmployeeOnly: true },
-      { path: '/inspection/workbench', label: '图片检测', desc: '单图检测与图片文件夹检测入口' }
+      { path: '/inspection/workbench', label: '图片检测', desc: '单图检测与图片文件夹检测入口' },
+      { path: '/inspection/review', label: '人工复检', desc: '逐图核对标注框并提交复检结论' }
     ]
   },
   {

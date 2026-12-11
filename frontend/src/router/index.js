@@ -92,6 +92,12 @@ const routes = [
         meta: { title: '图片检测', requiresAuth: true, detectionTab: 'workspace' }
       },
       {
+        path: 'inspection/review',
+        name: 'qualityReviewWorkspace',
+        component: () => import('../views/inspection/QualityReviewWorkspace.vue'),
+        meta: { title: '人工复检', requiresAuth: true }
+      },
+      {
         path: 'inspection/history',
         name: 'inspectionHistory',
         component: () => import('../views/FolderTaskBoard.vue'),

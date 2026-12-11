@@ -52,12 +52,12 @@
       </el-button>
       <el-button v-if="supervisor && row.taskType === 'OSS_FOLDER' && row.modelStatus === 'READY'" size="small" @click="emit('assign', row)">改派检测</el-button>
       <template v-if="canReview(row)">
+        <el-button v-if="row.qualityAssignee && ownsQualityWork(row, username)" size="small" type="primary" :disabled="busy"
+          @click="router.push({ path: '/inspection/review', query: { taskId: row.taskId } })">开始复检</el-button>
         <el-button v-if="supervisor && !row.qualityAssignee" size="small" type="primary" plain :disabled="busy"
           @click="router.push(actionLink(row.taskId, 'assign'))">分派复检任务</el-button>
         <el-button v-else-if="supervisor && row.qualityAssignee" size="small" :disabled="busy"
           @click="router.push(actionLink(row.taskId, 'assign'))">改派复检</el-button>
-        <el-button v-else-if="!supervisor && row.qualityAssignee && ownsQualityWork(row, username) && Number(row.independentVerifier)" size="small" type="primary" plain :disabled="busy"
-          @click="router.push(actionLink(row.taskId, 'review'))">办理复检</el-button>
       </template>
       <template v-if="row.listPhase === 'FOLLOW_UP'">
         <template v-if="canOperateQuality">
