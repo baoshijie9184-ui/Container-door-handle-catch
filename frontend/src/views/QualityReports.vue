@@ -302,7 +302,7 @@ const emptyApprovalQueue = computed(() => approvalOnly.value && listLoaded.value
   && !records.value.length && !requestedQuery.keyword && !loading.value && !error.value)
 const reportNextStep = computed(() => {
   const state = detail.value?.status
-  if (state === 'DRAFT') return own.value ? '核对编写意见和检测依据后，可提交主管审批。' : '报告尚为草稿，需编写人提交后才能进入审批。'
+  if (state === 'DRAFT') return own.value ? '核对编写意见和检测依据后，可提交主管审核。' : '报告已保存（待提交），需编写人提交后才能进入审核。'
   if (state === 'SUBMITTED') return own.value ? (isSupervisor.value ? '由其他主管审批。如需修改，先撤回申请。' : '需要修改时，先撤回申请，再创建修订草稿。') : isSupervisor.value ? '核对检测依据和编写意见，再填写审批决定。' : '等待主管审批。'
   if (state === 'APPROVED') return own.value ? '可导出当前版本，或创建修订草稿。' : '可导出当前版本。任务处置在检测记录中查看。'
   if (state === 'REJECTED') return '编写人可根据审批意见创建修订草稿。'

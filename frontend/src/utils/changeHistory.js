@@ -18,6 +18,13 @@ export function newerResourceChange(item, openedVersion) {
   if (before === null || after === null || BigInt(before) > 9223372036854775807n || BigInt(after) > 9223372036854775807n) return null
   return BigInt(after) > BigInt(before) ? item : null
 }
+const STATUS_VALUE_LABELS = {
+  DRAFT: '已保存（待提交）',
+  SUBMITTED: '待审批',
+  APPROVED: '审批通过',
+  REJECTED: '已驳回',
+  WITHDRAWN: '已撤回'
+}
 export function changeValue(change, side) {
   if (change.redacted) return '内容已受保护'
   if (side === 'before' && change.operation === 'ADD' || side === 'after' && change.operation === 'REMOVE') return '字段不存在'
@@ -27,6 +34,9 @@ export function changeValue(change, side) {
   if (value === '') return '空字符串'
   if (value === false) return '否'
   if (value === true) return '是'
+  if (typeof value === 'string' && change.field === 'status' && Object.hasOwn(STATUS_VALUE_LABELS, value)) {
+    return STATUS_VALUE_LABELS[value]
+  }
   return typeof value === 'object' ? JSON.stringify(value, null, 2) : String(value)
 }
 export function resourceHistoryLink(resourceType, resourceId, domain) {

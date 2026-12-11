@@ -437,7 +437,7 @@ const navGroups = [
     label: '我的申请',
     icon: DocumentAdd,
     items: [
-      { path: '/quality/reports', label: '我的检测报告', desc: '编写个人草稿并提交主管审批', inspectorOnly: true }
+      { path: '/quality/reports', label: '我的检测报告', desc: '查看已保存与已提交的检测报告', inspectorOnly: true }
     ]
   },
   {

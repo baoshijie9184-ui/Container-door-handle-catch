@@ -26,7 +26,7 @@
             <div v-for="report in card.items || []" :key="report.reportId" class="card-record">
               <a :href="cardRoute('REPORTS', report.reportId)">{{ report.title || '未命名报告' }}</a>
               <p><StatusBadge domain="report" :code="report.status" :label="reportStatus(report.status)" /> · 版本 {{ cardVersion(report.version) }} · 任务 <TaskNumber :resolve="false" :task-id="report.taskId" :number="report.taskNumber" /></p>
-              <p v-if="report.status === 'DRAFT'" class="draft-note">私人草稿尚未提交或审批 请到报告页面核对</p>
+              <p v-if="report.status === 'DRAFT'" class="draft-note">已保存（待提交），尚未送主管审核</p>
               <a class="record-action" :href="cardRoute('REPORTS', report.reportId)">查看报告</a>
             </div>
           </template>
