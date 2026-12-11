@@ -20,6 +20,7 @@
               <a :href="cardRoute('TASKS', task.taskId)"><TaskNumber :task-id="task.taskId" :number="task.taskNumber" /></a>
               <p><StatusBadge domain="detection" :code="task.status" /> · 已处理 / 总图片 {{ cardCount(task.processedImages) }} / {{ cardCount(task.totalImages) }} · 缺陷 {{ cardCount(task.defectCount) }}</p>
               <p>设备 {{ task.deviceName || '未记录' }} · <StatusBadge domain="review" :code="task.reviewStatus" :historical-self-review="task.historicalSelfReview" /></p>
+              <a class="record-action" :href="cardRoute('TASKS', task.taskId)">查看详情与检测标注图</a>
             </div>
           </template>
           <template v-else-if="card.type === 'REPORTS'">
