@@ -1,0 +1,235 @@
+<template>
+  <transition name="bg-upload-slide">
+    <aside
+      v-if="visible"
+      class="bg-upload-banner"
+      :class="`is-${status}`"
+      role="status"
+      aria-live="polite"
+      aria-label="后台图片上传进度"
+    >
+      <div class="bg-upload-head">
+        <span class="bg-upload-title">
+          <AppIcon :name="statusIcon" :size="16" />
+          <strong>{{ statusTitle }}</strong>
+        </span>
+        <button
+          v-if="status !== 'running'"
+          type="button"
+          class="bg-upload-close"
+          aria-label="关闭上传提示"
+          @click="uploadStore.dismissBackgroundUploadNotice()"
+        >
+          <AppIcon name="Close" :size="14" />
+        </button>
+      </div>
+
+      <p class="bg-upload-batch">{{ batchLabel }}<span v-if="totalCount"> · 共 {{ totalCount }} 张</span></p>
+      <el-progress
+        v-if="status === 'running'"
+        :percentage="progressPercent"
+        :stroke-width="6"
+        class="bg-upload-progress"
+      />
+      <p class="bg-upload-msg">{{ liveMessage }}</p>
+
+      <div class="bg-upload-actions">
+        <el-button
+          v-if="status === 'running' && route.path !== '/upload'"
+          size="small"
+          plain
+          @click="router.push('/upload')"
+        >查看上传页</el-button>
+        <el-button
+          v-if="status === 'running'"
+          size="small"
+          type="primary"
+          plain
+          @click="askAssistantProgress"
+        >询问助手进度</el-button>
+        <el-button
+          v-if="status === 'completed'"
+          size="small"
+          type="primary"
+          @click="goUploadRecords"
+        >查看上传记录</el-button>
+        <el-button
+          v-if="status === 'failed'"
+          size="small"
+          type="warning"
+          @click="router.push('/upload')"
+        >前往处理</el-button>
+      </div>
+    </aside>
+  </transition>
+</template>
+
+<script setup>
+import { computed } from 'vue'
+import { storeToRefs } from 'pinia'
+import { useRoute, useRouter } from 'vue-router'
+import AppIcon from './AppIcon.vue'
+import { useUploadStore, useTaskStore } from '@/stores/detectionTask'
+import { useUserStore } from '@/stores/user'
+import { useChatAssistantStore } from '@/stores/chatAssistant'
+
+const route = useRoute()
+const router = useRouter()
+const uploadStore = useUploadStore()
+const taskStore = useTaskStore()
+const userStore = useUserStore()
+const chatAssistantStore = useChatAssistantStore()
+
+const { uploadingToOss, activeUploadTaskId, backgroundUploadNotice } = storeToRefs(uploadStore)
+const { taskList } = storeToRefs(taskStore)
+
+const activeTask = computed(() => {
+  const id = activeUploadTaskId.value || backgroundUploadNotice.value.taskId
+  return id ? taskList.value.find(item => item.taskId === id) || null : null
+})
+
+const status = computed(() => {
+  if (uploadingToOss.value) return 'running'
+  return backgroundUploadNotice.value.status || 'idle'
+})
+
+const visible = computed(() => {
+  if (status.value === 'running') return route.path !== '/upload'
+  return backgroundUploadNotice.value.visible && ['completed', 'failed'].includes(status.value)
+})
+
+const statusTitle = computed(() => ({
+  running: '后台上传运行中',
+  completed: '图片上传已完成',
+  failed: '后台上传待处理'
+}[status.value] || '上传状态'))
+
+const statusIcon = computed(() => ({
+  running: 'Upload',
+  completed: 'CircleCheck',
+  failed: 'Warning'
+}[status.value] || 'Upload'))
+
+const batchLabel = computed(() =>
+  activeTask.value?.uploadNumber
+  || backgroundUploadNotice.value.uploadNumber
+  || activeTask.value?.folderName
+  || backgroundUploadNotice.value.folderName
+  || '当前图片批次'
+)
+
+const totalCount = computed(() =>
+  Number(activeTask.value?.imageCount || backgroundUploadNotice.value.totalCount || 0)
+)
+
+const progressPercent = computed(() =>
+  Math.min(100, Math.max(0, Number(activeTask.value?.progressPercent ?? 0)))
+)
+
+const liveMessage = computed(() => {
+  if (status.value === 'running') {
+    return activeTask.value?.message || backgroundUploadNotice.value.message || '正在后台上传原图，无需停留等待…'
+  }
+  return backgroundUploadNotice.value.message || activeTask.value?.message || ''
+})
+
+function askAssistantProgress() {
+  chatAssistantStore.open()
+}
+
+function goUploadRecords() {
+  const keyword = activeTask.value?.uploadNumber || backgroundUploadNotice.value.uploadNumber || ''
+  const target = userStore.role === 'SUPERVISOR' ? '/inspection/uploads/all' : '/inspection/uploads/mine'
+  uploadStore.dismissBackgroundUploadNotice()
+  router.push({ path: target, query: keyword ? { keyword } : {} })
+}
+</script>
+
+<style scoped>
+.bg-upload-banner {
+  position: fixed;
+  right: 22px;
+  bottom: 24px;
+  z-index: 45;
+  width: min(340px, calc(100vw - 28px));
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  box-shadow: 0 12px 32px -12px rgba(15, 23, 42, 0.22);
+  display: grid;
+  gap: 8px;
+}
+.bg-upload-banner.is-running {
+  border-color: #93c5fd;
+  background: linear-gradient(180deg, #f8fbff 0%, #ffffff 100%);
+}
+.bg-upload-banner.is-completed {
+  border-color: #86efac;
+  background: linear-gradient(180deg, #f0fdf4 0%, #ffffff 100%);
+}
+.bg-upload-banner.is-failed {
+  border-color: #fcd34d;
+  background: linear-gradient(180deg, #fffbeb 0%, #ffffff 100%);
+}
+.bg-upload-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.bg-upload-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13.5px;
+  color: var(--app-text, #0f172a);
+}
+.bg-upload-banner.is-running .bg-upload-title .el-icon { color: var(--app-primary, #2563eb); }
+.bg-upload-banner.is-completed .bg-upload-title .el-icon { color: #16a34a; }
+.bg-upload-banner.is-failed .bg-upload-title .el-icon { color: #d97706; }
+.bg-upload-close {
+  border: 0;
+  background: transparent;
+  color: var(--app-text-muted, #64748b);
+  cursor: pointer;
+  padding: 2px;
+  display: grid;
+  place-items: center;
+  border-radius: 4px;
+}
+.bg-upload-close:hover { background: #f1f5f9; color: var(--app-text, #0f172a); }
+.bg-upload-batch {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--app-text, #0f172a);
+  overflow-wrap: anywhere;
+}
+.bg-upload-batch span {
+  font-weight: 400;
+  color: var(--app-text-secondary, #475569);
+}
+.bg-upload-msg {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--app-text-secondary, #475569);
+}
+.bg-upload-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 2px;
+}
+.bg-upload-slide-enter-active,
+.bg-upload-slide-leave-active {
+  transition: opacity 180ms ease, transform 180ms ease;
+}
+.bg-upload-slide-enter-from,
+.bg-upload-slide-leave-to {
+  opacity: 0;
+  transform: translateY(10px);
+}
+</style>

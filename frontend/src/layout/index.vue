@@ -138,6 +138,7 @@
     </div>
 
     <WorkspaceFinder ref="finder" :groups="visibleNavGroups" :role="userStore.role" />
+    <BackgroundUploadBanner />
     <ChatAssistantEdgeHandle v-if="!isAgentChatRoute" :open="chatAssistantStore.visible" @open="handleOpenAssistant" />
     <ChatAssistantDrawer v-if="!isAgentChatRoute" />
   </div>
@@ -156,6 +157,7 @@ import ChatAssistantDrawer from '@/components/chat/ChatAssistantDrawer.vue'
 import ChatAssistantEdgeHandle from '@/components/chat/ChatAssistantEdgeHandle.vue'
 import ChatAssistantLauncher from '@/components/chat/ChatAssistantLauncher.vue'
 import WorkspaceFinder from '@/components/WorkspaceFinder.vue'
+import BackgroundUploadBanner from '@/components/BackgroundUploadBanner.vue'
 import { productionDispatch } from '@/utils/workspaceActions.js'
 import {
   AGENT_RAIL_COLLAPSED_STORAGE_KEY,

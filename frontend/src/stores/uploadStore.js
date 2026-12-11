@@ -6,7 +6,7 @@ import { resourceVersion, mutationHeaders, responseResourceVersion } from '../ut
 import { createUiRequestId } from '../utils/requestIdentity'
 import { createOssBatchUploader, isPostPolicyValid } from '../utils/ossDirectUpload'
 import { classifyPresignFailure, reconcileDefectiveFiles } from '../utils/uploadPipelineStateMachine'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElNotification } from 'element-plus'
 import { useTaskStore } from './taskStore'
 
 const CONCURRENCY = 8
@@ -15,13 +15,93 @@ export const useUploadStore = defineStore('upload', () => {
   const uploadingToOss = ref(false)
   const activeUploadTaskId = ref(null)
   const draftCreationState = ref({ status: 'idle', error: '' })
+  const backgroundUploadNotice = ref({
+    visible: false,
+    status: 'idle',
+    taskId: '',
+    uploadNumber: '',
+    folderName: '',
+    totalCount: 0,
+    message: ''
+  })
   const activeBatchPolicies = new Map()
   const activeDraftSessions = new Map()
+
+  function dismissBackgroundUploadNotice() {
+    backgroundUploadNotice.value = {
+      visible: false,
+      status: 'idle',
+      taskId: '',
+      uploadNumber: '',
+      folderName: '',
+      totalCount: 0,
+      message: ''
+    }
+  }
+
+  function notifyBackgroundStarted(task) {
+    if (!task) return
+    const label = task.uploadNumber || task.folderName || task.taskId
+    const totalCount = Number(task.imageCount || 0)
+    backgroundUploadNotice.value = {
+      visible: true,
+      status: 'running',
+      taskId: task.taskId,
+      uploadNumber: task.uploadNumber || '',
+      folderName: task.folderName || label,
+      totalCount,
+      message: '上传任务已在后台运行，您可自由切换页面继续工作，无需等待。'
+    }
+    ElNotification.info({
+      title: '图片上传已转入后台运行',
+      message: `「${label}」（共 ${totalCount} 张）正在后台上传，您可自由切换页面或随时询问智能助手进度，完成后将主动通知您。`,
+      duration: 6000
+    })
+  }
+
+  function notifyBackgroundCompleted(task, totalCount) {
+    if (!task) return
+    const label = task.uploadNumber || task.folderName || task.taskId
+    backgroundUploadNotice.value = {
+      visible: true,
+      status: 'completed',
+      taskId: task.taskId,
+      uploadNumber: task.uploadNumber || '',
+      folderName: task.folderName || label,
+      totalCount,
+      message: `已完成 ${totalCount} 张原图上传与完整性校验。`
+    }
+    ElNotification.success({
+      title: '图片上传任务已完成',
+      message: `「${label}」（共 ${totalCount} 张）已全部上传并校验完成，可前往上传记录查看或派单。`,
+      duration: 0
+    })
+  }
+
+  function notifyBackgroundFailed(task, reason) {
+    const label = task?.uploadNumber || task?.folderName || task?.taskId || '当前上传批次'
+    const text = reason || task?.error || task?.message || '上传暂未完成，请返回上传页继续处理'
+    backgroundUploadNotice.value = {
+      visible: true,
+      status: 'failed',
+      taskId: task?.taskId || '',
+      uploadNumber: task?.uploadNumber || '',
+      folderName: task?.folderName || label,
+      totalCount: Number(task?.imageCount || 0),
+      message: text
+    }
+    ElNotification.warning({
+      title: '后台上传需要处理',
+      message: `「${label}」上传未完成：${text}`,
+      duration: 0
+    })
+  }
 
   accountSession.onReset(() => {
     uploadingToOss.value = false
     activeUploadTaskId.value = null
     draftCreationState.value = { status: 'idle', error: '' }
+    dismissBackgroundUploadNotice()
     activeBatchPolicies.clear()
     activeDraftSessions.clear()
   })
@@ -589,7 +669,7 @@ export const useUploadStore = defineStore('upload', () => {
       activeDraftSessions.delete(taskId)
       activeBatchPolicies.delete(taskId)
       taskStore.saveTaskList(account, { immediate: true })
-      ElMessage.success(`上传与元数据落盘已完成，共 ${totalCount} 张原图`)
+      notifyBackgroundCompleted(task, totalCount)
       return true
     } catch (error) {
       if (!accountSession.current(account)) return false
@@ -639,6 +719,8 @@ export const useUploadStore = defineStore('upload', () => {
       // 阶段 1：创建（或复用）草稿
       const draft = await createOrReuseDraft(filesData, captureInfo, metadata, onRegistered, account)
       if (!draft || !current()) return
+      const taskStore = useTaskStore()
+      notifyBackgroundStarted(taskStore.taskList.find(item => item.taskId === draft.taskId))
 
       // 阶段 2：申请预签名
       const presigned = await requestPresignStage(
@@ -646,18 +728,30 @@ export const useUploadStore = defineStore('upload', () => {
         draft.boundTargets.map(t => t.objectKey),
         account
       )
-      if (!presigned || !current()) return
+      if (!presigned || !current()) {
+        if (current()) notifyBackgroundFailed(taskStore.taskList.find(item => item.taskId === draft.taskId))
+        return
+      }
 
       // 阶段 3：并发直传文件（含自动重签补传）
       const uploadedOk = await transferStage(draft.taskId, draft.boundTargets, presigned, account)
-      if (!uploadedOk || !current()) return
+      if (!uploadedOk || !current()) {
+        if (current()) notifyBackgroundFailed(taskStore.taskList.find(item => item.taskId === draft.taskId))
+        return
+      }
 
       // 阶段 4：内容确认与字节完整性校验
       const verifiedOk = await verifyContentStage(draft.taskId, account)
-      if (!verifiedOk || !current()) return
+      if (!verifiedOk || !current()) {
+        if (current()) notifyBackgroundFailed(taskStore.taskList.find(item => item.taskId === draft.taskId))
+        return
+      }
 
       // 阶段 5：完善元数据后置落盘
-      await finalizeMetadataStage(draft.taskId, account, metadata)
+      const finalizedOk = await finalizeMetadataStage(draft.taskId, account, metadata)
+      if (!finalizedOk && current()) {
+        notifyBackgroundFailed(taskStore.taskList.find(item => item.taskId === draft.taskId))
+      }
     } catch (error) {
       if (!current()) return
       console.error('五阶段上传流程异常:', error)
@@ -935,6 +1029,8 @@ export const useUploadStore = defineStore('upload', () => {
     uploadingToOss,
     activeUploadTaskId,
     draftCreationState,
+    backgroundUploadNotice,
+    dismissBackgroundUploadNotice,
     hasInMemoryFiles,
     resetDraftCreationState,
     uploadBatchToOss,
