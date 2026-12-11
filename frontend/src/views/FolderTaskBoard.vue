@@ -158,7 +158,7 @@
         />
     </section>
     <TaskDialogs v-if="dialogRequest" :key="dialogRequest.action + ':' + dialogRequest.taskId" :board-request="dialogRequest" @dismiss="closeAction" />
-    <el-dialog v-model="dialog" :title="target ? '改派检测人员' : '分配初次检测任务'" width="min(620px, 95vw)" destroy-on-close :close-on-click-modal="false" :show-close="!busy" :close-on-press-escape="!busy">
+    <el-dialog v-model="dialog" :title="target ? '改派初次检测员工' : '分配初次检测任务'" width="min(620px, 95vw)" destroy-on-close :close-on-click-modal="false" :show-close="!busy" :close-on-press-escape="!busy">
       <el-form label-position="top" @submit.prevent>
         <el-form-item v-if="sourceUpload" label="原图文件夹">
           <strong>{{ recordFolderLabel(sourceUpload, 'SC') }}</strong><FolderMetadataLink :task-id="sourceUpload.taskId" :number="sourceUpload.uploadNumber" />
@@ -166,11 +166,11 @@
         <el-form-item v-else-if="target" label="当前任务">
           <strong>{{ recordFolderLabel(target) }}</strong>
           <small v-if="target.detectorName || target.detectorEmployeeNumber" class="batch-detector">
-            当前检测人员：{{ [target.detectorName, target.detectorEmployeeNumber].filter(Boolean).join(' · ') }}
+            当前初次检测员工：{{ [target.detectorName, target.detectorEmployeeNumber].filter(Boolean).join(' · ') }}
           </small>
         </el-form-item>
-        <el-form-item label="检测人员（工号 / 姓名）">
-          <QualityAssigneePicker v-model="recipient.username" v-model:user-id="recipient.userId" v-model:revision="recipient.revision" include-supervisors account-label="检测人员（工号 / 姓名）" :disabled="busy"/>
+        <el-form-item label="初次检测员工（工号 / 姓名）">
+          <QualityAssigneePicker v-model="recipient.username" v-model:user-id="recipient.userId" v-model:revision="recipient.revision" include-supervisors account-label="初次检测员工（工号 / 姓名）" :disabled="busy"/>
         </el-form-item>
         <el-alert v-if="saveError" type="error" :title="saveError" :closable="false"/>
       </el-form>
@@ -443,7 +443,7 @@ async function save(){
     const isReassign = Boolean(target.value)
     const assignedToSelf = String(recipient.value.userId) === String(user.identity?.userId)
       || recipient.value.username === user.username
-    dialog.value=false;ElMessage.success((isReassign ? '检测人员已改派给 ' : '初次检测任务已派单给 ')+assignedName)
+    dialog.value=false;ElMessage.success((isReassign ? '初次检测员工已改派给 ' : '初次检测任务已派单给 ')+assignedName)
     if (!isReassign && assignedToSelf && taskId) {
       await router.push({ path: '/inspection/tasks', query: { assignedTaskId: taskId } })
     } else if (uploadsOnly.value) {

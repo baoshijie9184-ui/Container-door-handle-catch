@@ -162,7 +162,7 @@
           <header class="report-detail-heading"><h2>{{ detail.title }}</h2><div><StatusBadge domain="report" :code="detail.status" :label="states[detail.status]" /><span class="report-version">版本 {{ detail.version }}</span></div></header>
           <el-alert v-if="detail.decisionReason" :title="`审批意见：${detail.decisionReason}`" :type="detail.status === 'APPROVED' ? 'success' : 'warning'" :closable="false" />
           <el-alert v-else-if="detailIsInitialReport && detail.status === 'DRAFT'" title="初次检测报告仅作留档，无需单独审批；复检完成后将连同复检报告一并提交审批。" type="info" :closable="false" />
-          <p v-if="detail.deciderUsername" class="muted">审批账号 {{ detail.deciderUsername }} · {{ reportTime(detail.decidedAt) }}</p>
+          <p v-if="detail.deciderUsername" class="muted">报告审批人员 {{ detail.deciderUsername }} · {{ reportTime(detail.decidedAt) }}</p>
           <dl class="report-identity-strip"><div><dt>编写账号</dt><dd>{{ detail.ownerUsername || '未记录' }}</dd></div><div><dt>依据任务</dt><dd><TaskNumber :resolve="false" :task-id="detail.taskId" :number="detail.taskNumber" /></dd></div><div><dt>报告编号</dt><dd>{{ detail.reportId }}</dd></div></dl>
           <p v-if="detail.previousReportId" class="muted">修订自报告 {{ detail.previousReportId }}</p>
           <h3>编写意见</h3>

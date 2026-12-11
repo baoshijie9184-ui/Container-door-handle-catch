@@ -170,7 +170,7 @@ export function buildStageReportTemplate(detail, stage, initialReport = null) {
       `- 图片文件夹：${folder}`,
       `- 复检结论：${conclusion}`,
       `- 人工确认缺陷数：${row.confirmedDefectCount ?? 0}，误报数：${row.falsePositiveCount ?? 0}`,
-      row.reviewer ? `- 复检人员：${row.reviewer}` : null,
+      row.reviewer ? `- 复检员工：${row.reviewer}` : null,
       row.reviewRemark ? `\n## 复检核对说明\n${row.reviewRemark}` : `\n## 复检核对说明\n已完成人工复检核对，结论及缺陷数量已确认。`,
       ...initialSection
     ].filter(Boolean)

@@ -201,7 +201,7 @@ public class QualityReportService {
         StringBuilder text=new StringBuilder("# 已审批检测报告\n\n");
         text.append("报告编号：").append(row.reportId()).append("\n\n标题：").append(plain(InspectionTerms.reportTitle(row.title()))).append("\n\n")
                 .append("任务：").append(Objects.toString(reportTaskNumber(row),"未登记")).append("\n\n编写账号：").append(row.ownerUsername())
-                .append("\n\n提交时间：").append(row.submittedAt()).append("\n\n审批账号：").append(row.deciderUsername())
+                .append("\n\n提交时间：").append(row.submittedAt()).append("\n\n报告审批人员：").append(row.deciderUsername())
                 .append("\n\n审批时间：").append(row.decidedAt()).append("\n\n审批意见：").append(plain(row.decisionReason()))
                 .append("\n\n快照 SHA-256：").append(row.snapshotSha256()).append("\n\n## 检测依据（提交时快照）\n\n");
         source.forEach((key,value)->text.append("- ").append(SOURCE_LABELS.getOrDefault(key,key)).append("：").append(plain(exportSourceValue(key,value))).append("\n"));
@@ -253,7 +253,7 @@ public class QualityReportService {
             Map.entry("title","报告标题"),Map.entry("status","报告状态"),Map.entry("taskId","检测任务"),
             Map.entry("previousReportId","原报告"),Map.entry("ownerUserId","编写账号"),Map.entry("narrativeSha256","编写意见内容摘要"),
             Map.entry("sourceSha256","检测依据摘要"),Map.entry("snapshotSha256","提交快照摘要"),
-            Map.entry("deciderUsername","审批账号"),Map.entry("decisionReason","审批意见"));
+            Map.entry("deciderUsername","报告审批人员"),Map.entry("decisionReason","审批意见"));
     private static Map<String,Object> historyFields(Row row){
         var fields=new LinkedHashMap<String,Object>();fields.put("title",row.title());fields.put("status",row.status());
         fields.put("taskId",row.taskId());fields.put("previousReportId",row.previousReportId());fields.put("ownerUserId",Long.toString(row.ownerUserId()));

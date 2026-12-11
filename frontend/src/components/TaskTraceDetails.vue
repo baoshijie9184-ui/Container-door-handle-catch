@@ -75,7 +75,7 @@
             <dd v-if="detail.reviewStatus === 'REVIEWED'" class="numeric-dd">{{ qualityReviewCountText(detail.reviewStatus, detail.confirmedDefectCount) }} / {{ qualityReviewCountText(detail.reviewStatus, detail.falsePositiveCount) }}</dd>
             <dd v-else>{{ qualityReviewCountText(detail.reviewStatus) }}</dd>
           </div>
-          <div><dt>复检人</dt><dd>{{ detail.reviewer || '未记录' }}</dd></div>
+          <div><dt>复检员工</dt><dd>{{ detail.reviewer || '未记录' }}</dd></div>
           <div><dt>复检时间</dt><dd class="numeric-dd">{{ time(detail.reviewedAt) }}</dd></div>
         </template>
         <div v-if="detail.reviewRemark" class="trace-detail-wide"><dt>复检备注</dt><dd class="detail-remark-box">{{ detail.reviewRemark }}</dd></div>

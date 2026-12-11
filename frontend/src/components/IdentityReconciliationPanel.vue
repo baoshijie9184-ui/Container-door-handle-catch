@@ -84,7 +84,7 @@ function resetItems() { itemsGeneration++; items.value = []; itemsBusy.value = f
 const history = ref([]), historyBusy = ref(false), historyMore = ref(false), historyCursor = ref(0), historyError = ref('')
 const { page: itemsPage, pageSize: itemsPageSize, total: itemsTotal, items: pagedItems, setPage: setItemsPage, setPageSize: setItemsPageSize } = useClientPagination(items)
 const { page: historyPage, pageSize: historyPageSize, total: historyTotal, items: pagedHistory, setPage: setHistoryPage, setPageSize: setHistoryPageSize } = useClientPagination(history)
-const roles = { created: '创建人', assignee: '处理人', reviewer: '复检人', disposition: '处置人', rework: '返工人' }
+const roles = { created: '创建人', assignee: '复检员工', reviewer: '复检员工', disposition: '处置人', rework: '返工人' }
 const reasons = { MISSING_NAME: '缺少名称', UNMAPPED: '尚未映射', INVALID_ID: '账号编号无效', SNAPSHOT_MISMATCH: '登记名称不一致', ACCOUNT_UNAVAILABLE: '账号已不可用', STALE_BINDING: '残留身份关联', SOURCE_UNVERIFIED: '来源待核对', SOURCE_INVALID: '来源异常', SOURCE_MISMATCH: '来源与任务不一致' }
 const changes = { UNKNOWN: '没有对照', UNCHANGED: '摘要一致', CHANGED: '摘要发生变化' }
 const validId = value => typeof value === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(value)

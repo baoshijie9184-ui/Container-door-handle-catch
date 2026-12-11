@@ -29,7 +29,7 @@
               class="assignee-option-account"
             >{{ option.username }}</span>
           </span>
-          <span class="assignee-option-dept">{{ option.department || (includeSupervisors ? '检测人员' : '检测员工') }}</span>
+          <span class="assignee-option-dept">{{ option.department || '检测员工' }}</span>
         </div>
       </el-option>
     </el-select>
@@ -52,7 +52,7 @@ const props = defineProps({
   revision: String,
   disabled: Boolean,
   includeSupervisors: Boolean,
-  accountLabel: { type: String, default: '复检人账号' }
+  accountLabel: { type: String, default: '复检员工' }
 })
 const emit = defineEmits(['update:modelValue', 'update:userId', 'update:revision'])
 
