@@ -576,6 +576,21 @@ public class FieldDispatchService {
         }
         map.putIfAbsent("dispatchId", row.get("scope_key"));
         map.put("status", row.get("state_code"));
+        if ("COMPLETED".equals(row.get("state_code"))) {
+            Object completedAt = map.get("completedAt");
+            if (completedAt == null || String.valueOf(completedAt).isBlank() || "null".equals(String.valueOf(completedAt))) {
+                Object fallback = map.get("updatedAt");
+                if (fallback == null || String.valueOf(fallback).isBlank()) fallback = map.get("createdAt");
+                if (fallback == null && row.get("updated_at") instanceof java.sql.Timestamp ts) {
+                    fallback = ts.toInstant().toString();
+                } else if (fallback == null && row.get("updated_at") instanceof java.time.LocalDateTime ldt) {
+                    fallback = ldt.atOffset(java.time.ZoneOffset.UTC).toInstant().toString();
+                }
+                if (fallback != null) {
+                    map.put("completedAt", String.valueOf(fallback));
+                }
+            }
+        }
         if (row.get("revision") instanceof Number rev) {
             map.put("revision", rev.longValue());
         }

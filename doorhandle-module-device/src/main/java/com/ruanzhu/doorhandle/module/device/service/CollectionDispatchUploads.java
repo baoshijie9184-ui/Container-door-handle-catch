@@ -47,6 +47,9 @@ public class CollectionDispatchUploads implements CollectionUploadRegister {
             record.put("taskType", "COLLECTION");
             record.put("title", "图片采集");
             record.put("status", record.get("uploadNumber") == null ? "IN_PROGRESS" : "COMPLETED");
+            if (record.get("uploadNumber") != null) {
+                record.put("completedAt", record.get("createdAt"));
+            }
         }
         return byNumber;
     }

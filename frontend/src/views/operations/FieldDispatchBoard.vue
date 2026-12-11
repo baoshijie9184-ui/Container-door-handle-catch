@@ -202,6 +202,12 @@
             </template>
           </el-table-column>
 
+          <el-table-column v-if="isCollection" label="完成时间" width="168">
+            <template #default="{ row }">
+              <span class="date-text">{{ row.status === 'COMPLETED' && row.completedAt ? formatDispatchTime(row.completedAt) : '—' }}</span>
+            </template>
+          </el-table-column>
+
           <el-table-column label="操作" width="238" fixed="right">
             <template #default="{ row }">
               <div class="row-actions">
