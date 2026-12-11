@@ -35,13 +35,13 @@
     <section v-show="skillTab === 'link'" class="source-panel link-install-panel">
       <h3><AgentSectionIcon kind="skills" small />从链接安装 Skill（技能包）</h3>
       <dl v-if="storageStatus" class="skill-storage-metrics"><div><dt>本人存储</dt><dd>{{ mib(storageStatus.usedBytes) }} / {{ mib(storageStatus.quotaBytes) }} MiB（兆字节）</dd></div><div><dt>已登记文件</dt><dd>{{ storageStatus.files ?? '—' }}</dd></div><div><dt>下载预留</dt><dd>{{ mib(storageStatus.reservedBytes) }} MiB（兆字节）</dd></div></dl>
-      <div class="skill-link-form"><label class="skill-link-source">来源链接<el-input v-model="linkUrl" aria-label="Skill（技能）来源链接" placeholder="https://github.com/组织/仓库/tree/main/skills/技能名" maxlength="1000" /></label><el-tag class="skill-link-role" effect="plain" round :type="linkRole ? 'primary' : 'info'">本人角色：{{ linkRole ? roleLabel(linkRole) : '正在核对' }}</el-tag><el-button type="primary" :disabled="busy || !linkUrl.trim() || !linksEnabled || !linkRole" :loading="linkBusy" @click="installLink"><AppIcon name="Download" :size="16" />确认下载为私人草稿</el-button></div>
+      <div class="skill-link-form"><label class="skill-link-source">来源链接<el-input v-model="linkUrl" aria-label="Skill（技能）来源链接" placeholder="https://github.com/组织/仓库/tree/main/skills/技能名" maxlength="1000" /></label><el-tag class="skill-link-role" effect="plain" round :type="linkRole ? 'primary' : 'info'">本人角色：{{ linkRole ? roleLabel(linkRole) : '正在核对' }}</el-tag><el-button type="primary" :disabled="busy || !linkUrl.trim() || !linksEnabled || !linkRole" :loading="linkBusy" @click="installLink"><AppIcon name="Download" :size="16" />确认下载并保存</el-button></div>
       <p v-if="!linksEnabled && !linkError" class="detail-note">链接安装状态尚未核对，读取成功后才能下载。</p>
       <p v-if="linkError" class="error" role="alert">{{ linkError }}</p>
-      <el-table :scrollbar-tabindex="0" role="region" aria-label="本人 Skill 下载记录" v-if="downloads.length" :data="pagedDownloads" row-key="download_id">
+      <el-table :scrollbar-tabindex="0" role="region" aria-label="本人 Skill 下载记录" v-if="downloads.length" :data="pagedDownloads" row-key="download_id" border>
         <el-table-column label="来源" min-width="200"><template #default="{ row }"><span class="download-source">{{ row.source_url }}</span></template></el-table-column>
         <el-table-column label="下载状态" min-width="210"><template #default="{ row }"><StatusBadge domain="skillDownload" :code="row.status" :label="downloadLabel(row.status)" /><small v-if="row.error_code">{{ downloadError(row.error_code) }}</small></template></el-table-column>
-        <el-table-column label="操作" width="120"><template #default="{ row }"><el-button v-if="row.skill_id" text @click="select({skillId:row.skill_id})">查看私人草稿</el-button><el-button v-if="['ERROR','NO_CHANGE','CLEANUP_ERROR'].includes(row.status)" text :disabled="busy" @click="cleanupDownload(row)">清理下载缓存</el-button><span v-else-if="row.status==='PURGED'">已清理文件</span></template></el-table-column>
+        <el-table-column label="操作" width="120"><template #default="{ row }"><el-button v-if="row.skill_id" text @click="select({skillId:row.skill_id})">查看已保存技能</el-button><el-button v-if="['ERROR','NO_CHANGE','CLEANUP_ERROR'].includes(row.status)" text :disabled="busy" @click="cleanupDownload(row)">清理下载缓存</el-button><span v-else-if="row.status==='PURGED'">已清理文件</span></template></el-table-column>
       </el-table>
       <AppPagination v-if="downloadsTotal > 0" :current-page="downloadsPage" :page-size="downloadsPageSize" :total="downloadsTotal" :scroll-to-top="false" compact @current-change="setDownloadsPage" @size-change="setDownloadsPageSize" />
       <details v-if="storageCommands.length"><summary>本人存储清理记录</summary><p v-for="command in storageCommands" :key="command.request_id">{{ command.download_id }} · {{ downloadLabel(command.status) }} · 已核实清理 {{ command.removed_files }} 文件 {{ mib(command.removed_bytes) }} MiB</p></details>
@@ -63,8 +63,8 @@
           <button type="button" :class="{ active: skillGroup === 'review' }" :aria-pressed="skillGroup === 'review'" :disabled="busy" @click="switchSkillGroup('review')">待审核的链接技能</button>
         </div>
       </div>
-      <el-table :scrollbar-tabindex="0" role="region" :aria-label="skillGroup==='review'?'待我审核的技能':'可查看的技能记录'" :data="pagedSkills" row-key="skillId" v-loading="skillLoading">
-        <template #empty><CollectionEmptyState :loading="skillLoading" :error="skillError" :empty-title="skillCursor?'本批记录未能显示':skillGroup==='review'?'暂无待我审核的技能':'暂无可查看的技能'" :empty-description="skillCursor?'可读取下一批记录。':skillGroup==='review'?'这里显示其他账号提交的链接技能。':'可从链接下载私人草稿，或授权已有运行经验后编写。'" @retry="refreshSkills()" /></template>
+      <el-table :scrollbar-tabindex="0" role="region" :aria-label="skillGroup==='review'?'待我审核的技能':'可查看的技能记录'" :data="pagedSkills" row-key="skillId" v-loading="skillLoading" border>
+        <template #empty><CollectionEmptyState :loading="skillLoading" :error="skillError" :empty-title="skillCursor?'本批记录未能显示':skillGroup==='review'?'暂无待我审核的技能':'暂无可查看的技能'" :empty-description="skillCursor?'可读取下一批记录。':skillGroup==='review'?'这里显示其他账号提交的链接技能。':'可从链接下载并保存技能，或授权已有运行经验后编写。'" @retry="refreshSkills()" /></template>
         <el-table-column label="技能" min-width="240"><template #default="{row}"><div class="skill-list-name"><strong>{{ row.name||'技能名称未记录' }}</strong><small v-if="latestVisibleVersion(row)?.description" class="skill-list-desc">{{ latestVisibleVersion(row).description }}</small><small>最新可见版本 v{{ latestVisibleVersion(row)?.version??'未记录' }}</small></div></template></el-table-column>
         <el-table-column label="目标角色" width="100"><template #default="{ row }">{{ roleLabel(row.targetRole) }}</template></el-table-column>
         <el-table-column label="最新版本状态" min-width="145"><template #default="{ row }"><StatusBadge domain="skillVersion" :code="latestVisibleVersion(row)?.status" :label="stateLabel(latestVisibleVersion(row)?.status)" /></template></el-table-column>
@@ -187,7 +187,7 @@ let upgradeRequestId='', upgradeRevision=0, upgradeSkillId=''
 let downloadTimer=null, downloadGeneration=0, stopped=false
 let generation=0, skillGeneration=0, requestId=''
 const roleLabel=role=>role==='SUPERVISOR'?'主管':'员工'
-const stateLabel=status=>({DRAFT:'私人草稿',EVALUATED:'规则通过',SUBMITTED:'待主管审核',APPROVED:'已审核',REJECTED:'已驳回'}[status]||'无可见版本')
+const stateLabel=status=>({DRAFT:'已保存（待提交）',EVALUATED:'规则通过',SUBMITTED:'待主管审核',APPROVED:'已审核',REJECTED:'已驳回'}[status]||'无可见版本')
 async function refresh(){await Promise.all([refreshContext(),refreshSkills()])}
 async function refreshContext(){if(stopped)return;const n=++generation;loading.value=true;error.value='';try{const [identity,sourceList,history]=await Promise.all([request.get('/api/organization/me'),request.get('/api/agent/skills/sources'),request.get('/api/agent/runs',{params:{limit:50}})]);if(n!==generation)return;if(!Array.isArray(sourceList.data)||!Array.isArray(history.data))throw Error('技能来源未完整返回');mine.value=identity.data.data;sources.value=sourceList.data;runs.value=history.data.filter(run=>run.status==='COMPLETED')}catch(e){if(n===generation)error.value=e.response?.data?.message||'技能来源尚未启用或服务暂不可用'}finally{if(n===generation)loading.value=false}}
 async function refreshSkills(before=null){
