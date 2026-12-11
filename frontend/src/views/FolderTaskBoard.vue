@@ -371,7 +371,7 @@ function reportApprovalPresentation(row) {
   if (s === 'APPROVED') return { type: 'success', label: '审核通过', person: row?.latestReportDecider || '' }
   if (s === 'SUBMITTED') return { type: 'warning', label: '待主管审核', person: '' }
   if (s === 'REJECTED') return { type: 'danger', label: '审核退回', person: row?.latestReportDecider || '' }
-  if (s === 'DRAFT') return { type: 'info', label: '报告草稿', person: '' }
+  if (s === 'DRAFT') return { type: 'info', label: '已保存（待提交）', person: '' }
   if (row?.reviewStatus === 'REVIEWED') return { type: 'warning', label: '待提交报告', person: '' }
   return { type: 'info', label: '未开始审核', person: '' }
 }

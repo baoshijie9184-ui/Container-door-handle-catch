@@ -92,7 +92,7 @@ const domains = {
     SCRAP: entry('隔离处理', 'danger', 'Warning')
   },
   report: {
-    DRAFT: entry('草稿'), SUBMITTED: entry('待审批', 'warning', 'Clock'),
+    DRAFT: entry('已保存（待提交）'), SUBMITTED: entry('待审批', 'warning', 'Clock'),
     APPROVED: entry('已批准', 'success', 'CircleCheck'), REJECTED: entry('已驳回', 'danger', 'Close'),
     WITHDRAWN: entry('已撤回'), CANCELLED: entry('已取消')
   },

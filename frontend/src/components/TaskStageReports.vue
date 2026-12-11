@@ -51,7 +51,7 @@
           <el-alert v-if="submitError" :title="submitError" type="error" :closable="false" show-icon />
           <div class="fill-form-actions">
             <el-button size="small" :disabled="submitting" @click="closeReportForm">取消</el-button>
-            <el-button size="small" :loading="submitting && submitMode === 'draft'" :disabled="submitting" @click="saveReport(false)">保存草稿</el-button>
+            <el-button size="small" :loading="submitting && submitMode === 'draft'" :disabled="submitting" @click="saveReport(false)">保存</el-button>
             <el-button
               v-if="slot.stage === 'INITIAL'"
               size="small"
@@ -219,7 +219,7 @@ const draft = reactive({ title: '', narrative: '' })
 let loadGen = 0
 
 const isSupervisor = computed(() => userStore.role === 'SUPERVISOR')
-const reportStatusLabel = { DRAFT: '草稿', SUBMITTED: '待主管审核', APPROVED: '审核通过', REJECTED: '已退回', WITHDRAWN: '已撤回' }
+const reportStatusLabel = { DRAFT: '已保存（待提交）', SUBMITTED: '待主管审核', APPROVED: '审核通过', REJECTED: '已退回', WITHDRAWN: '已撤回' }
 const reportStatusType = { DRAFT: 'info', SUBMITTED: 'warning', APPROVED: 'success', REJECTED: 'danger', WITHDRAWN: 'info' }
 const time = value => value ? beijingDateTime(value) || '时间格式未知' : '未记录'
 
@@ -297,7 +297,7 @@ function stageStatusTag(stage, stageDone, list, relatedReviewList = []) {
   }
   if (list.some(r => r.status === 'APPROVED')) return { type: 'success', label: '审核通过' }
   if (list.some(r => r.status === 'SUBMITTED')) return { type: 'warning', label: '已提交 · 待主管审核' }
-  if (list.some(r => r.status === 'DRAFT')) return { type: 'info', label: '已保存草稿' }
+  if (list.some(r => r.status === 'DRAFT')) return { type: 'info', label: '已保存（待提交）' }
   if (list.some(r => r.status === 'REJECTED')) return { type: 'danger', label: '已退回 · 需修改重提' }
   if (stageDone) return { type: 'warning', label: '待填写（必填）' }
   return { type: 'info', label: '等待复检完成' }
@@ -329,7 +329,7 @@ const slots = computed(() => {
       editableDraft: initialDraft,
       fillLabel: '填写初检报告',
       waitHint: '初次模型检测完成后可在线填写初次检测报告（必填）。',
-      missingHint: '初次检测已完成，请在线填写初次检测报告（必填，支持保存草稿与提交；复检提交时将一并送主管审核）。',
+      missingHint: '初次检测已完成，请在线填写初次检测报告（必填，支持保存与提交；复检提交时将一并送主管审核）。',
       reports: initialReports.value,
       statusTag: stageStatusTag('INITIAL', initialDone, initialReports.value, reviewReports.value)
     },
@@ -407,9 +407,9 @@ async function saveReport(alsoSubmit, confirmInitial = false) {
       }, { headers }))
       ElMessage.success('复检报告（含初次检测报告）已提交，已推送主管审核')
     } else if (editingStage.value === 'INITIAL') {
-      ElMessage.success(confirmInitial ? '初次检测报告已提交，待复检完成后将一并送主管审核' : '初次检测报告草稿已保存')
+      ElMessage.success(confirmInitial ? '初次检测报告已提交，待复检完成后将一并送主管审核' : '初次检测报告已保存')
     } else {
-      ElMessage.success('复检报告草稿已保存，可随时编辑或提交主管审核')
+      ElMessage.success('复检报告已保存（待提交），可随时编辑或提交主管审核')
     }
     closeReportForm()
     await loadReports()

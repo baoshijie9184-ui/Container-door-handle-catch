@@ -62,7 +62,7 @@ public class ReviewImageArchive {
             record ArchivedEntry(String source, String key, ReviewAnnotations.Exported rendered) {}
             if (!activeSources.isEmpty()) {
                 var report = annotations.loadReport(task);
-                int threads=Math.min(6, activeSources.size());
+                int threads=Math.min(16, activeSources.size());
                 String basePrefix=prefix;
                 ExecutorService pool=Executors.newFixedThreadPool(threads);
                 try {

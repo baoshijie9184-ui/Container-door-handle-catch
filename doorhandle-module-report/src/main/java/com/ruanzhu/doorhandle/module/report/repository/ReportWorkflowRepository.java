@@ -92,7 +92,7 @@ public final class ReportWorkflowRepository {
         return jdbc.query("""
                 SELECT a.*,o.run_id AS origin_run,o.payload_json AS origin_payload FROM audit_event a
                 LEFT JOIN workflow_instance o ON o.kind='REPORT_AGENT_ORIGIN' AND o.resource_type='QUALITY_REPORT'
-                  AND o.resource_id=a.resource_id AND o.resource_revision=a.revision AND o.actor_user_id=a.actor_user_id AND a.action IN ('CREATE','EDIT')
+                  AND o.resource_id=a.resource_id AND o.resource_revision=a.revision AND o.actor_user_id=a.actor_user_id AND a.action IN ('CREATE','EDIT','SUBMIT','WITHDRAW','REVISE','APPROVE','REJECT')
                 WHERE a.kind='QUALITY_REPORT' AND a.resource_type='QUALITY_REPORT' AND a.resource_id=? ORDER BY a.id DESC LIMIT 100
                 """,(r,n)->{
             if(r.getInt("payload_version")!=1)throw new IllegalStateException("Unsupported report audit payload");

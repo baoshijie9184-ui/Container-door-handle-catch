@@ -241,7 +241,7 @@
               :disabled="submitting"
               @click="saveReportDraft"
             >
-              保存报告草稿
+              保存复检报告
             </el-button>
             <el-button
               v-if="!reviewReportLocked"
@@ -584,7 +584,7 @@ async function saveReportDraft() {
   submitError.value = ''
   try {
     await upsertReviewReportDraft()
-    ElMessage.success('复检报告草稿已保存')
+    ElMessage.success('复检报告已保存（待提交）')
     await loadTaskReports(detail.value.taskId)
   } catch (err) {
     submitError.value = err?.response?.data?.message || err?.message || '复检报告保存失败，请重试'

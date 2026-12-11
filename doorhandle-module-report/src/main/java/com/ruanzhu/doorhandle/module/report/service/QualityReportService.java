@@ -300,7 +300,7 @@ public class QualityReportService {
         return authorized(actor,id,lock,false);
     }
     private Row authorized(Identity actor,String id,boolean lock,boolean importedExport) {
-        if (!readableReportId(id) || (lock && !importedExport && !nativeReportId(id))) fail(404,"报告不存在或无访问权限");
+        if (!readableReportId(id)) fail(404,"报告不存在或无访问权限");
         var row=reports.get(id,lock);
         if(row==null||(row.ownerUserId()!=actor.userId()&&(!actor.supervisor()||"DRAFT".equals(row.status()))))fail(404,"报告不存在或无访问权限");
         reportTask(actor,row,lock&&!importedExport);return row;

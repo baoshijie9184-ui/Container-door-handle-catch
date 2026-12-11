@@ -53,7 +53,7 @@ final class DetectionOperationTools implements AgentTool {
             case "manage_upload_batch" -> "操作上传批次(SC)：SUBMIT 提交审批(员工) / APPROVE 批准 / REJECT 退回(主管，退回需填 reason)。";
             case "dispatch_detection_task" -> "将已审批上传批次(SC)派发初检任务(JC)，assignee 传姓名/工号/账号。";
             case "operate_detection_task" -> "操作检测任务(JC)：START 启动检测 / RETRY 重跑检测 / REASSIGN 改派初检员(需 assignee)。";
-            case "assign_quality_review" -> "将已初检任务(JC)分派另一名独立检测员复检(FJ)。";
+            case "assign_quality_review" -> "将已初检任务(JC)分派复检员工或主管复检(FJ)。";
             case "submit_quality_stage" -> "提交复检/处置/返工结果：stage=REVIEW(复检结论)/DISPOSITION(质量处置)/REWORK(返工结果)。";
             case "list_work_unit_applications" -> "查检测任务申领列表。";
             case "apply_work_unit" -> "提交检测任务申领。";
@@ -205,7 +205,7 @@ final class DetectionOperationTools implements AgentTool {
                 default -> throw new SecurityException("工具未授权");
             };
             return ok(json, name, data, isReadOnly(), "已读取最新业务数据", "检测业务操作已执行完成并写入审计日志");
-        }).subscribeOn(Schedulers.boundedElastic()).timeout(Duration.ofSeconds(25))
+        }).subscribeOn(Schedulers.boundedElastic()).timeout(isReadOnly() ? Duration.ofSeconds(25) : Duration.ofSeconds(180))
                 .onErrorResume(error -> Mono.just(ToolResultBlock.error(
                         error instanceof SecurityException || error instanceof org.springframework.security.access.AccessDeniedException ? "当前账号无权执行该检测业务操作"
                                 : error instanceof DetectionAssignmentApi.IndependentReviewerRequired || error instanceof com.ruanzhu.doorhandle.common.BusinessException || error instanceof IllegalArgumentException ? error.getMessage()

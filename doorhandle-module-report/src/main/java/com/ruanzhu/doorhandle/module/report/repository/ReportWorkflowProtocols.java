@@ -19,7 +19,7 @@ public final class ReportWorkflowProtocols {
         return WorkflowProtocols.defaults()
                 .with(new WorkflowProtocol<>(WorkflowKind.REPORT_COMMAND,1,CommandV1.class,Set.of("COMPLETED"),Set.of("COMPLETED"),Map.of(),p->text(p.responseJson(),2_000_000)))
                 .with(new WorkflowProtocol<>(WorkflowKind.REPORT_AGENT_ORIGIN,1,AgentOriginV1.class,Set.of("COMPLETED"),Set.of("COMPLETED"),Map.of(),p->{
-                    text(p.callId(),160);if(!Set.of("create_report_draft","edit_report_draft").contains(p.toolName()))throw new IllegalArgumentException("Invalid report tool");
+                    text(p.callId(),160);if(!Set.of("create_report_draft","edit_report_draft","submit_quality_report","withdraw_quality_report","revise_quality_report","decide_quality_report").contains(p.toolName()))throw new IllegalArgumentException("Invalid report tool");
                 }))
                 .with(new WorkflowProtocol<>(WorkflowKind.REPORT_CONFIRMATION,1,ConfirmationV1.class,Set.of("PENDING"),Set.of("USED","EXPIRED"),Map.of("PENDING",Set.of("USED","EXPIRED")),p->{sha(p.snapshotSha256());sha(p.decisionSha256());}))
                 .with(new WorkflowProtocol<>(WorkflowKind.REPORT_DELIVERY,1,DeliveryV1.class,Set.of("PENDING"),Set.of("DELIVERED"),Map.of(

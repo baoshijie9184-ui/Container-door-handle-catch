@@ -81,8 +81,8 @@
       <AppPagination v-if="total!==null" :current-page="page" :page-size="pageSize" :total="total" :loading="loading" :disabled="!!error" @current-change="loadAppliedPage" @size-change="changePageSize" />
     </section>
 
-    <el-dialog v-model="editorVisible" class="report-scroll-dialog report-editor-dialog" :title="editingId ? '编辑个人草稿' : '新建报告草稿'" width="min(650px, 94vw)" append-to-body :close-on-click-modal="!busy" :close-on-press-escape="!busy" :show-close="!busy">
-      <p v-if="editingId" class="report-editor-version">草稿版本 {{ knownCount(editingVersion) ?? '未记录' }}</p>
+    <el-dialog v-model="editorVisible" class="report-scroll-dialog report-editor-dialog" :title="editingId ? '编辑已保存报告' : '填写检测报告'" width="min(650px, 94vw)" append-to-body :close-on-click-modal="!busy" :close-on-press-escape="!busy" :show-close="!busy">
+      <p v-if="editingId" class="report-editor-version">当前版本 {{ knownCount(editingVersion) ?? '未记录' }}</p>
       <el-form id="quality-report-editor-form" label-position="top" @submit.prevent="saveDraft">
         <section class="report-editor-section" aria-labelledby="report-editor-source-heading"><h3 id="report-editor-source-heading"><AppIcon name="Tickets" :size="18" />报告依据</h3>
         <el-form-item label="检测任务编号" required>
@@ -142,7 +142,7 @@
         <el-alert v-else-if="editorError" class="report-dialog-feedback" :title="editorError" type="error" :closable="false" />
         <div class="report-dialog-actions">
           <el-button :disabled="busy" @click="editorVisible = false"><AppIcon name="Close" :size="16" />取消</el-button>
-          <el-button type="primary" native-type="submit" form="quality-report-editor-form" :loading="busy" :disabled="reportConflict"><AppIcon name="DocumentChecked" :size="16" />保存草稿</el-button>
+          <el-button type="primary" native-type="submit" form="quality-report-editor-form" :loading="busy" :disabled="reportConflict"><AppIcon name="DocumentChecked" :size="16" />保存报告</el-button>
         </div>
       </template>
     </el-dialog>
@@ -202,9 +202,9 @@
         <div class="report-dialog-actions">
           <el-button :disabled="busy" @click="detailVisible=false">关闭详情</el-button>
           <template v-if="detail">
-            <template v-if="own && detail.status === 'DRAFT'"><el-button :disabled="busy" @click="openEdit"><AppIcon name="Edit" :size="15" />编辑草稿</el-button><el-button v-if="!detailIsInitialReport" type="primary" :loading="busy" @click="openTransition('submit')"><AppIcon name="DocumentChecked" :size="15" />提交主管审批</el-button></template>
+            <template v-if="own && detail.status === 'DRAFT'"><el-button :disabled="busy" @click="openEdit"><AppIcon name="Edit" :size="15" />编辑报告</el-button><el-button v-if="!detailIsInitialReport" type="primary" :loading="busy" @click="openTransition('submit')"><AppIcon name="DocumentChecked" :size="15" />提交主管审核</el-button></template>
             <el-button v-if="own && detail.status === 'SUBMITTED'" :disabled="busy" @click="openTransition('withdraw')">撤回申请</el-button>
-            <el-button v-if="own && ['APPROVED', 'REJECTED', 'WITHDRAWN'].includes(detail.status)" :loading="busy" :type="detail.status === 'REJECTED' ? 'primary' : 'default'" @click="runCommand('revise')">创建修订草稿</el-button>
+            <el-button v-if="own && ['APPROVED', 'REJECTED', 'WITHDRAWN'].includes(detail.status)" :loading="busy" :type="detail.status === 'REJECTED' ? 'primary' : 'default'" @click="runCommand('revise')">创建修订版</el-button>
             <template v-if="isSupervisor && !own && detail.status === 'SUBMITTED'"><el-button type="primary" :disabled="busy" @click="openDecision('APPROVE')">审批通过</el-button><el-button type="danger" plain :disabled="busy" @click="openDecision('REJECT')">驳回报告</el-button></template>
             <template v-if="detail.status === 'APPROVED'"><el-select v-model="exportFormat" :disabled="busy" aria-label="报告导出格式" style="width:130px"><el-option label="Word" value="docx" /><el-option label="PDF" value="pdf" /><el-option label="Excel" value="xlsx" /><el-option label="Markdown" value="md" /></el-select><el-button :loading="busy" @click="download"><AppIcon name="Download" :size="15" />导出已审批报告</el-button></template>
           </template>
@@ -259,8 +259,8 @@ const { defaultPageSize } = useDefaultPageSize()
 const reportTime = value => value ? beijingDateTime(value) || '时间格式未知' : '未记录'
 const exportFormat = ref('md')
 const route = useRoute(), userStore = useUserStore()
-const states = { DRAFT: '个人草稿', SUBMITTED: '待审批', APPROVED: '审批通过', REJECTED: '已驳回', WITHDRAWN: '已撤回' }
-const auditLabels = { CREATE: '创建草稿', EDIT: '保存草稿', SUBMIT: '提交审批', WITHDRAW: '撤回', REVISE: '创建修订', APPROVE: '审批通过', REJECT: '驳回', EXPORT: '导出', EVENT_RETRY: '重新发送状态' }
+const states = { DRAFT: '已保存（待提交）', SUBMITTED: '待审批', APPROVED: '审批通过', REJECTED: '已驳回', WITHDRAWN: '已撤回' }
+const auditLabels = { CREATE: '保存报告', EDIT: '更新报告', SUBMIT: '提交审批', WITHDRAW: '撤回', REVISE: '创建修订', APPROVE: '审批通过', REJECT: '驳回', EXPORT: '导出', EVENT_RETRY: '重新发送状态' }
 const auditIcons = { APPROVE:'CircleCheck', REJECT:'CircleClose', EXPORT:'Download', EDIT:'Edit', SUBMIT:'DocumentChecked', WITHDRAW:'RefreshLeft', REVISE:'DocumentCopy', EVENT_RETRY:'Refresh' }
 const records = ref([]), status = ref(''), keyword = ref(''), page = ref(1), pageSize = ref(defaultPageSize.value), total = ref(null), loading = ref(false), error = ref('')
 const { latest:latestChanges } = useLatestChanges(records,'QUALITY_REPORT','QUALITY_REPORT','reportId')
@@ -415,7 +415,7 @@ async function saveDraft() {
   try {
     const payload = editingId.value ? withId(`edit:${editingId.value}`, { expectedVersion: editingVersion.value, title: form.title.trim(), narrative: form.narrative }) : withId('create', { taskId: form.taskId.trim(), title: form.title.trim(), narrative: form.narrative })
     const saved = unwrap(editingId.value ? await request.put(`/api/detection/reports/${editingId.value}`, payload, { headers }) : await request.post('/api/detection/reports', payload, { headers }))
-    editorVisible.value = false; ElMessage.success('报告草稿已保存'); await load(); await openDetail(saved.reportId)
+    editorVisible.value = false; ElMessage.success('报告已保存（待提交）'); await load(); await openDetail(saved.reportId)
   } catch (e) {
     busy.value = false
     const failure = message(e)
