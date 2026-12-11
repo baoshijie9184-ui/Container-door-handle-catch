@@ -1,5 +1,5 @@
 <template>
-  <div class="task-stage" :class="{ 'is-compact': compact }">
+  <div class="task-stage" :class="{ 'is-compact': compact }" :title="stageLabel">
     <StatusBadge :domain="badgeDomain"
       :code="badgeCode" :historical-self-review="verification && row.historicalSelfReview" :label="stageLabel">
       {{ status }}<span v-if="employee" class="stage-person">（{{ name }}{{ name && number ? ' · ' : '' }}<span v-if="number" class="stage-employee-number">{{ number }}）</span><template v-else>）</template></span>

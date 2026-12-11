@@ -28,7 +28,7 @@
         <h2><AppIcon name="Document" :size="17" />业务操作记录</h2>
         <span>{{ total !== null ? `共 ${total.toLocaleString('zh-CN')} 条` : '数量尚未核对' }} · {{ loaded ? (appliedDomain ? auditDomainLabel(appliedDomain) : '全部业务域') : '范围尚未读取' }}</span>
       </div>
-      <el-table :scrollbar-tabindex="0" role="region" aria-label="业务操作审计" :data="rows" v-loading="loading" row-key="id">
+      <el-table :scrollbar-tabindex="0" role="region" aria-label="业务操作审计" :data="rows" v-loading="loading" row-key="id" border>
         <template #empty>
           <CollectionEmptyState :loading="loading" :error="error" :filtered="!!appliedDomain" empty-title="暂无可查看的业务操作" @retry="retryBusiness" @reset="resetDomain" />
         </template>

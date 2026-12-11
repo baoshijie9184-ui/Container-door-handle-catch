@@ -70,7 +70,7 @@
             <router-link v-else-if="inbox && !keyword && !phase" :to="employeeScopeLink(false)">查看全部任务</router-link>
           </template>
         </div>
-        <el-table v-else ref="boardTable" class="board-table" :class="{ 'is-single-line': !uploadsOnly }" :data="rows" row-key="taskId" style="width: 100%">
+        <el-table v-else ref="boardTable" class="board-table" :class="{ 'is-single-line': !uploadsOnly }" :data="rows" row-key="taskId" border style="width: 100%">
           <el-table-column label="图片文件夹" :min-width="uploadsOnly ? 220 : 280"><template #default="{row}">
             <template v-if="uploadsOnly">
               <strong class="folder-name" :title="recordFolderLabel(row)">{{ recordFolderLabel(row) }}</strong>
@@ -111,14 +111,14 @@
             <el-tag :type="reportApprovalPresentation(row).type" size="small" effect="light">{{ reportApprovalPresentation(row).label }}</el-tag>
             <small v-if="reportApprovalPresentation(row).person" class="batch-detector">{{ reportApprovalPresentation(row).person }}</small>
           </template></el-table-column>
-          <el-table-column v-if="!uploadsOnly" :label="inboxKind==='detection' ? '待检测任务' : '初次检测任务状态'" min-width="210"><template #default="{row}">
+          <el-table-column v-if="!uploadsOnly" :label="inboxKind==='detection' ? '待检测任务' : '初次检测任务状态'" min-width="240"><template #default="{row}">
             <TaskBoardStage :row="row" compact />
           </template></el-table-column>
-          <el-table-column v-if="!uploadsOnly && inboxKind!=='detection'" label="复检" min-width="200"><template #default="{row}">
+          <el-table-column v-if="!uploadsOnly && inboxKind!=='detection'" label="复检" min-width="220"><template #default="{row}">
             <TaskBoardStage :row="row" verification compact />
           </template></el-table-column>
-          <el-table-column v-if="!uploadsOnly && inboxKind!=='detection'" label="主管审核" min-width="150"><template #default="{row}">
-            <el-tag :type="reportApprovalPresentation(row).type" size="small" effect="light">
+          <el-table-column v-if="!uploadsOnly && inboxKind!=='detection'" label="主管审核" min-width="160"><template #default="{row}">
+            <el-tag :type="reportApprovalPresentation(row).type" size="small" effect="light" :title="`${reportApprovalPresentation(row).label}${reportApprovalPresentation(row).person ? `（${reportApprovalPresentation(row).person}）` : ''}`">
               {{ reportApprovalPresentation(row).label }}{{ reportApprovalPresentation(row).person ? `（${reportApprovalPresentation(row).person}）` : '' }}
             </el-tag>
           </template></el-table-column>

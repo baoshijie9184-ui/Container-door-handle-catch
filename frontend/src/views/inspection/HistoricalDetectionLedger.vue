@@ -18,7 +18,7 @@
         <span>{{ loading ? '正在读取…' : error ? '本次读取失败' : total === null ? '' : `共 ${total} 条` }}</span>
       </div>
       <el-alert v-if="error && records.length" :title="error" type="error" :closable="false" />
-      <el-table :data="records" row-key="id" role="region" aria-label="历史检测记录" :scrollbar-tabindex="0" v-loading="loading">
+      <el-table :data="records" row-key="id" role="region" aria-label="历史检测记录" :scrollbar-tabindex="0" v-loading="loading" border>
         <template #empty>
           <CollectionEmptyState :loading="loading" :error="error"
             :empty-title="scope === 'mine' ? '暂无分派到本账号的历史记录' : '暂无历史检测记录'"

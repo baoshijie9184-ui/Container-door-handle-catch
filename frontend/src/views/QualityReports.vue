@@ -42,7 +42,7 @@
         已读取范围：{{ !appliedQuery.keyword && !appliedQuery.status ? '全部报告' : '' }}{{ appliedQuery.keyword ? `关键词“${appliedQuery.keyword}”` : '' }}{{ appliedQuery.keyword && appliedQuery.status ? ' · ' : '' }}{{ appliedQuery.status ? states[appliedQuery.status] || '指定状态' : '' }}{{ appliedPage > 1 ? ` · 第 ${appliedPage} 页` : '' }}
       </p>
       <el-alert v-if="error && records.length" :title="error" type="error" show-icon :closable="false" />
-      <el-table :scrollbar-tabindex="0" role="region" aria-label="检测报告记录" :data="records" v-loading="loading" row-key="reportId">
+      <el-table :scrollbar-tabindex="0" role="region" aria-label="检测报告记录" :data="records" v-loading="loading" row-key="reportId" border>
         <template #empty>
           <CollectionEmptyState
             :loading="loading" :error="error"
