@@ -748,6 +748,16 @@ def run_worker() -> None:
     detectors = {expected_model_id: primary_detector}
     if secondary is not None:
         detectors[secondary_id] = serialized(secondary.detect_bytes)
+    extra_manifest = os.getenv("DETECTION_EXTRA_MODELS_MANIFEST")
+    if extra_manifest and os.path.isfile(extra_manifest):
+        from extra_models_engine import ExtraModelRegistry
+        extra_registry = ExtraModelRegistry(extra_manifest)
+        for extra_id, extra_sha in extra_registry.revisions.items():
+            if extra_id in detectors:
+                raise ValueError(f"Extra model ID collides with primary/secondary model ID: {extra_id}")
+            revisions[extra_id] = extra_sha
+            detectors[extra_id] = serialized(extra_registry.make_detector(extra_id))
+        logging.info("Registered %d extra detection models: %s", len(extra_registry.revisions), sorted(extra_registry.revisions.keys()))
     bucket = create_oss_bucket(settings)
     consumer = Consumer(
         {
@@ -852,7 +862,7 @@ def run_worker() -> None:
         with telemetry.span("worker.consume", attributes, headers=source_headers) as consume_span:
             def operation():
                 with telemetry.span("worker.infer", attributes) as inference_span:
-                    model_id = secondary_id if secondary is not None and task.model_id == secondary_id else expected_model_id
+                    model_id = task.model_id if task.model_id in detectors else expected_model_id
                     detector = detectors[model_id]
                     if task.task_id.startswith("det_folder_"):
                         report_progress = (lambda n, ok, failed: receipts.folder_progress(task,n,ok,failed)) if receipts else None
