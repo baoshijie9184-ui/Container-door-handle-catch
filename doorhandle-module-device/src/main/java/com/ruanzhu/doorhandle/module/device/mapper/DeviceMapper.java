@@ -43,7 +43,7 @@ public interface DeviceMapper extends BaseMapper<Device> {
      * @param employeeId 员工ID（可为null，表示归还并恢复为正常状态）
      * @return 受影响的行数
      */
-    @Update("UPDATE device_management SET employee_id = #{employeeId}, status = CASE WHEN #{employeeId} IS NULL THEN 'NORMAL' ELSE 'IN_USE' END WHERE id = #{deviceId}")
+    @Update("UPDATE device_management SET employee_id = #{employeeId}, status = CASE WHEN #{employeeId} IS NULL THEN 'IDLE' ELSE 'IN_USE' END WHERE id = #{deviceId}")
     int updateEmployeeId(@Param("deviceId") Long deviceId, @Param("employeeId") Long employeeId);
 
     /**
@@ -57,7 +57,7 @@ public interface DeviceMapper extends BaseMapper<Device> {
      * @param employeeId 员工ID
      * @return 受影响的行数
      */
-    @Update("UPDATE device_management SET employee_id = NULL, status = 'NORMAL' WHERE employee_id = #{employeeId}")
+    @Update("UPDATE device_management SET employee_id = NULL, status = 'IDLE' WHERE employee_id = #{employeeId}")
     int removeEmployeeFromDevices(Long employeeId);
     
     /**

@@ -175,7 +175,7 @@ const loadError = ref(''), collectionError = ref('')
 
 const getDeviceTypeName = type => type === 'IMAGE_CAPTURE' ? '图片采集设备' : '未记录'
 
-const getStatusName = status => status === '空闲' ? '未使用' : statusPresentation('device', status).label
+const getStatusName = status => statusPresentation('device', status).label
 
 const statusSummary = computed(() => statusPresentation('device', device.value?.status))
 const statusIconClass = computed(() => statusSummary.value.tone === 'progress' ? 'primary' : statusSummary.value.tone)

@@ -51,7 +51,7 @@
         </div>
         <div>
           <div class="stats-bar-value">{{ statsUnused ?? '—' }}</div>
-          <div class="stats-bar-label">正常 / 未使用</div>
+          <div class="stats-bar-label">空闲</div>
         </div>
       </div>
     </section>
@@ -152,30 +152,26 @@ async function fetchDeviceStats() {
 }
 
 const statusOptions = [
-  { value: 'NORMAL', label: '正常' },
+  { value: 'IDLE', label: '空闲' },
   { value: 'IN_USE', label: '使用中' },
-  { value: 'IDLE', label: '未使用' },
-  { value: 'FAULT', label: '故障' },
   { value: 'MAINTENANCE', label: '维护中' },
-  { value: 'OFFLINE', label: '离线' }
+  { value: 'FAULT', label: '故障' }
 ]
 
 const getStatusName = (status) => {
   const statusMap = {
-    NORMAL: '正常',
-    '正常': '正常',
+    IDLE: '空闲',
+    NORMAL: '空闲',
+    '正常': '空闲',
+    '未使用': '空闲',
+    '空闲': '空闲',
     IN_USE: '使用中',
     '使用中': '使用中',
-    IDLE: '未使用',
-    '未使用': '未使用',
-    '空闲': '未使用',
     FAULT: '故障',
     '故障': '故障',
     MAINTENANCE: '维护中',
     '维护中': '维护中',
-    '维修中': '维护中',
-    OFFLINE: '离线',
-    '离线': '离线'
+    '维修中': '维护中'
   }
   return statusMap[status] || status
 }

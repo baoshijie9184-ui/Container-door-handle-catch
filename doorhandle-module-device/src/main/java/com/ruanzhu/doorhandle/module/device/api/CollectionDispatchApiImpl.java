@@ -340,8 +340,7 @@ public class CollectionDispatchApiImpl implements CollectionDispatchApi {
         if (status == null || status.isBlank()) return "未知";
         String trimmed = status.trim();
         return switch (trimmed.toUpperCase(Locale.ROOT)) {
-            case "NORMAL" -> "正常";
-            case "IDLE" -> "未使用";
+            case "NORMAL", "IDLE" -> "空闲";
             case "IN_USE" -> "使用中";
             case "FAULT" -> "故障";
             case "MAINTENANCE" -> "维护中";

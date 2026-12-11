@@ -130,7 +130,7 @@ class FieldDispatchServiceTest {
                 new FieldDispatchService.StatusUpdateRequest("COMPLETED", "已修复验收正常", 1L));
         assertEquals("COMPLETED", updated.get("status"));
         verify(usageLinks).returnUsageForMaintenanceDispatch(205L, 8L, "已修复验收正常", true);
-        verify(jdbc).update(contains("SET status = 'NORMAL', employee_id = NULL, last_maintenance_date = ?"), any(), eq(8L));
+        verify(jdbc).update(contains("SET status = 'IDLE', employee_id = NULL, last_maintenance_date = ?"), any(), eq(8L));
     }
 
     @Test

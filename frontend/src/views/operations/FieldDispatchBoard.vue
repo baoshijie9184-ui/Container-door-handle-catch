@@ -611,20 +611,18 @@ function translateDeviceStatus(status) {
     IDLE: '空闲',
     UNUSED: '空闲',
     STANDBY: '空闲',
-    NORMAL: '正常',
+    NORMAL: '空闲',
     RUNNING: '使用中',
     ACTIVE: '空闲',
-    MAINTENANCE: '维修中',
+    MAINTENANCE: '维护中',
     FAULT: '故障',
-    OFFLINE: '离线',
-    '正常': '正常',
+    '正常': '空闲',
     '未使用': '空闲',
     '空闲': '空闲',
     '使用中': '使用中',
-    '维修中': '维修中',
-    '维护中': '维修中',
-    '故障': '故障',
-    '离线': '离线'
+    '维修中': '维护中',
+    '维护中': '维护中',
+    '故障': '故障'
   }
   return map[upper] || map[raw] || raw || ''
 }
@@ -857,10 +855,10 @@ async function promptStatusTransition(row, targetStatus) {
   try {
     const { value } = await ElMessageBox.prompt(
       collectionComplete
-        ? `主管确认已收回设备「${row.deviceCode || '采集设备'}」并完成采集派单 ${row.dispatchId}？确认后设备状态将改为「正常」，设备使用记录同步标记为「已归还」，随后可上传本批原图（可填写归还备注）：`
+        ? `主管确认已收回设备「${row.deviceCode || '采集设备'}」并完成采集派单 ${row.dispatchId}？确认后设备状态将改为「空闲」，设备使用记录同步标记为「已归还」，随后可上传本批原图（可填写归还备注）：`
         : isComplete
-          ? `主管确认已收回设备「${row.deviceCode || '采集设备'}」并完成维修派单 ${row.dispatchId}？确认后设备状态将改为「正常」，设备使用记录同步标记为「已归还」（可填写维修归还备注）：`
-          : `确认取消任务「${row.title}」？取消后不可恢复${isCollection.value ? '，关联设备使用记录也将同步归还并恢复为「正常」' : '，设备将恢复为「故障」状态'}，可填写取消原因（选填）：`,
+          ? `主管确认已收回设备「${row.deviceCode || '采集设备'}」并完成维修派单 ${row.dispatchId}？确认后设备状态将改为「空闲」，设备使用记录同步标记为「已归还」（可填写维修归还备注）：`
+          : `确认取消任务「${row.title}」？取消后不可恢复${isCollection.value ? '，关联设备使用记录也将同步归还并恢复为「空闲」' : '，设备将恢复为「故障」状态'}，可填写取消原因（选填）：`,
       collectionComplete ? '主管确认归还并完成采集' : isComplete ? '主管确认归还并完成维修' : '取消派发任务',
       {
         confirmButtonText: isComplete ? '确认归还完成' : '确认取消任务',

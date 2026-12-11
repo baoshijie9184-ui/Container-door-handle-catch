@@ -188,11 +188,11 @@ class CollectionUsageLinkServiceTest {
 
         when(usages.selectForReferenceUpdate(205L)).thenReturn(open);
         when(devices.selectForUsageUpdate(8L)).thenReturn(device);
-        when(devices.updateAssignmentAndStatus(8L, null, "NORMAL")).thenReturn(1);
+        when(devices.updateAssignmentAndStatus(8L, null, "IDLE")).thenReturn(1);
 
         service.returnUsageForMaintenanceDispatch(205L, 8L, "已修复归还", true);
         assertEquals("RETURNED", open.getStatus());
-        verify(devices).updateAssignmentAndStatus(8L, null, "NORMAL");
+        verify(devices).updateAssignmentAndStatus(8L, null, "IDLE");
 
         var cancelOpen = new DeviceUsageRecord();
         cancelOpen.setId(206L);

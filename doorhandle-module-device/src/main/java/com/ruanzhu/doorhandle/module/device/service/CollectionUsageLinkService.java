@@ -309,7 +309,7 @@ public class CollectionUsageLinkService {
         if (targetDeviceId != null) {
             Device device = deviceMapper.selectForUsageUpdate(targetDeviceId);
             if (device != null && (target == null || device.getEmployeeId() == null || Objects.equals(device.getEmployeeId(), target.getEmployeeId()))) {
-                String nextStatus = completed ? "NORMAL" : "FAULT";
+                String nextStatus = completed ? "IDLE" : "FAULT";
                 if (deviceMapper.updateAssignmentAndStatus(device.getId(), null, nextStatus) != 1) {
                     throw new BusinessException(409, "设备状态已变化，请刷新后重试");
                 }

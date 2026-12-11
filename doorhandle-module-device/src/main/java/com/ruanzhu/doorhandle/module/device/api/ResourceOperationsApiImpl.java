@@ -33,7 +33,7 @@ import java.util.*;
 public class ResourceOperationsApiImpl implements ResourceOperationsApi {
     private static final Set<String> UNAVAILABLE_UPPER = Set.of("IN_USE", "MAINTENANCE", "FAULT", "OFFLINE");
     private static final Set<String> UNAVAILABLE_CN = Set.of("使用中", "维修中", "维护中", "故障", "离线");
-    private static final Set<String> ALLOWED_DEVICE_STATUSES = Set.of("NORMAL", "MAINTENANCE", "FAULT", "OFFLINE");
+    private static final Set<String> ALLOWED_DEVICE_STATUSES = Set.of("IDLE", "NORMAL", "MAINTENANCE", "FAULT");
     private static final Set<String> ALLOWED_EMPLOYEE_STATUSES = Set.of("ACTIVE", "VACATION");
 
     private final FieldDispatchService fieldDispatchService;
@@ -279,12 +279,12 @@ public class ResourceOperationsApiImpl implements ResourceOperationsApi {
             latest.setUpdatedTime(LocalDateTime.now());
             usageRecordMapper.updateById(latest);
         }
-        deviceMapper.updateAssignmentAndStatus(device.getId(), null, "NORMAL");
+        deviceMapper.updateAssignmentAndStatus(device.getId(), null, "IDLE");
         appendAudit(identity, "DEVICE", "removeEmployeeFromDevice", String.valueOf(device.getId()),
                 device.getVersion() == null ? 1L : device.getVersion() + 1L);
         return new DeviceAssignmentResult(
                 device.getDeviceCode(),
-                "NORMAL",
+                "IDLE",
                 prev == null ? null : prev.getEmployeeNumber(),
                 prev == null ? null : prev.getName(),
                 "RELEASED");
@@ -298,7 +298,10 @@ public class ResourceOperationsApiImpl implements ResourceOperationsApi {
         String devCode = requireToken(deviceCode, "请提供设备编号");
         String target = requireToken(status, "请提供目标设备状态").toUpperCase(Locale.ROOT);
         if (!ALLOWED_DEVICE_STATUSES.contains(target)) {
-            throw new IllegalArgumentException("目标设备状态仅支持 NORMAL / MAINTENANCE / FAULT / OFFLINE");
+            throw new IllegalArgumentException("目标设备状态仅支持 IDLE / MAINTENANCE / FAULT");
+        }
+        if ("NORMAL".equals(target)) {
+            target = "IDLE";
         }
         Device device = deviceMapper.findByDeviceCodeForUpdate(devCode);
         if (device == null) {
@@ -465,7 +468,8 @@ public class ResourceOperationsApiImpl implements ResourceOperationsApi {
         device.setModelName(modelName == null ? "" : modelName.trim());
         device.setSerialNumber(serialNumber == null ? "" : serialNumber.trim());
         if (stationCode != null && !stationCode.isBlank()) device.setStationCode(stationCode.trim());
-        device.setStatus(status == null || status.isBlank() ? "NORMAL" : status.trim().toUpperCase(Locale.ROOT));
+        String normalizedStatus = status == null || status.isBlank() ? "IDLE" : status.trim().toUpperCase(Locale.ROOT);
+        device.setStatus("NORMAL".equals(normalizedStatus) ? "IDLE" : normalizedStatus);
         Device saved = com.ruanzhu.doorhandle.framework.security.AgentBusinessInvocation.runAs(
                 verified, null, () -> deviceService.createDevice(device));
         return toDeviceResult(saved);

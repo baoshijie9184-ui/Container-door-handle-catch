@@ -82,9 +82,9 @@ public class DeviceServiceImpl implements DeviceService {
         if (StringUtils.hasText(status)) {
             // 兼容中英文状态值
             Map<String, String[]> statusMapping = Map.of(
-                "NORMAL", new String[]{"NORMAL", "正常"},
+                "NORMAL", new String[]{"IDLE", "空闲", "未使用", "NORMAL", "正常"},
                 "IN_USE", new String[]{"IN_USE", "使用中"},
-                "IDLE", new String[]{"IDLE", "未使用"},
+                "IDLE", new String[]{"IDLE", "空闲", "未使用", "NORMAL", "正常"},
                 "FAULT", new String[]{"FAULT", "故障"},
                 "MAINTENANCE", new String[]{"MAINTENANCE", "维修中", "维护中"},
                 "OFFLINE", new String[]{"OFFLINE", "离线"}

@@ -497,7 +497,7 @@ public class FieldDispatchService {
             }
             if (devId != null) {
                 if (completed) {
-                    jdbc.update("UPDATE device_management SET status = 'NORMAL', employee_id = NULL, last_maintenance_date = ?, version = version + 1, updated_at = NOW() WHERE id = ?",
+                    jdbc.update("UPDATE device_management SET status = 'IDLE', employee_id = NULL, last_maintenance_date = ?, version = version + 1, updated_at = NOW() WHERE id = ?",
                             LocalDateTime.now(), devId);
                 } else if (collectionUsageLinks == null) {
                     jdbc.update("UPDATE device_management SET status = 'FAULT', employee_id = NULL, version = version + 1, updated_at = NOW() WHERE id = ?",
@@ -536,8 +536,7 @@ public class FieldDispatchService {
         if (status == null || status.isBlank()) return "未知";
         String trimmed = status.trim();
         return switch (trimmed.toUpperCase(Locale.ROOT)) {
-            case "NORMAL" -> "正常";
-            case "IDLE" -> "未使用";
+            case "NORMAL", "IDLE" -> "空闲";
             case "IN_USE" -> "使用中";
             case "FAULT" -> "故障";
             case "MAINTENANCE" -> "维护中";
