@@ -112,7 +112,7 @@ public class DetectionIdentityService {
         if(((Number)control.get("revision")).longValue()!=revision)throw bad(409,"授权模式已变化");
         if(!Set.of("PREVIEW","ACTIVE").contains(Objects.toString(control.get("mode"),"")))throw bad(409,"身份授权模式异常");
         Long unresolved=jdbc.queryForObject("SELECT COUNT(*) FROM detection_task WHERE created_user_id IS NULL OR NOT(COALESCE("+bindingPredicate("","created")+",FALSE)) OR ((COALESCE(assignee,'')<>'' OR assignee_user_id IS NOT NULL OR assignee_identity_name IS NOT NULL) AND (assignee_user_id IS NULL OR NOT(COALESCE("+bindingPredicate("","assignee")+",FALSE))))",Long.class);
-        if(unresolved!=0)throw bad(409,"仍有创建人或责任人未完成映射");
+        if(unresolved!=0)throw bad(409,"仍有创建人或处理人未完成映射");
         review.lockRequiredAccounts();
         if(evidence!=null)evidence.requireActivationReady();
         boolean changed=!"ACTIVE".equals(control.get("mode"))||(evidence!=null&&!evidence.active());long applied=changed?Math.incrementExact(revision):revision;
@@ -141,9 +141,9 @@ public class DetectionIdentityService {
     @Transactional(propagation=org.springframework.transaction.annotation.Propagation.MANDATORY) public void recordAssignment(DetectionTask task,AgentUserDirectory.Inspector recipient){
         var actor=users.authenticated();if(!actor.supervisor())throw new SecurityException("分派需要当前主管权限");
         var row=locked(task);String name=Objects.toString(row.get("assignee"),"");
-        if(name.isBlank()||!Objects.equals(name,task.getAssignee()))throw bad(409,"责任人快照已变化");
-        if(recipient==null||!name.equals(recipient.username()))throw bad(409,"缺少固定的责任人账号");
-        var assignee=users.current(recipient.userId(),name);if(assignee.supervisor())throw bad(400,"责任人必须是员工账号");
+        if(name.isBlank()||!Objects.equals(name,task.getAssignee()))throw bad(409,"复检员工信息已变化");
+        if(recipient==null||!name.equals(recipient.username()))throw bad(409,"缺少固定的复检员工账号");
+        users.current(recipient.userId(),name);
         String request=assignmentBinding||evidence!=null?assignmentRequest():null;
         jdbc.update("UPDATE detection_task SET assignee_user_id=?,assignee_identity_name=? WHERE task_id=?",recipient.userId(),name,task.getTaskId());
         if(assignmentBinding){

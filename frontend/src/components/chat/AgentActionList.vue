@@ -154,7 +154,7 @@ const sections = computed(() => {
 let generation = 0
 const labels = { PENDING: '待确认', APPROVED: '已批准', EXECUTING: '执行中', NEEDS_REVIEW: '待核对', SUCCEEDED: '已分配', REJECTED: '已拒绝', CANCELLED: '已取消', EXPIRED: '已过期', INVALIDATED: '已失效' }
 const priorityLabel = value => ({ NORMAL: '普通', HIGH: '高优先', URGENT: '紧急' })[value] || '普通'
-const reasons = { RESOURCE_CHANGED: '任务已变化 原提议失效 请重新生成', ROLE_REVOKED: '当前账号已无操作权限', PARAMETERS_SUPERSEDED: '已有新的操作参数 原提议失效', POLICY_CHANGED: '操作规则已更新 请重新生成', CONFIRMATION_EXPIRED: '确认已过期 未执行操作', ORIGIN_RUN_TERMINATED: '原运行已取消或中断 未执行操作', BUSINESS_PRECONDITION_CHANGED: '任务或责任人条件已变化 未执行操作', EXECUTION_NEEDS_REVIEW: '上次检测结果待核对 未提交新的检测 不会自动重试', USER_REJECT: '用户已拒绝 未执行操作', USER_CANCEL: '用户已取消 未执行操作' }
+const reasons = { RESOURCE_CHANGED: '任务已变化 原提议失效 请重新生成', ROLE_REVOKED: '当前账号已无操作权限', PARAMETERS_SUPERSEDED: '已有新的操作参数 原提议失效', POLICY_CHANGED: '操作规则已更新 请重新生成', CONFIRMATION_EXPIRED: '确认已过期 未执行操作', ORIGIN_RUN_TERMINATED: '原运行已取消或中断 未执行操作', BUSINESS_PRECONDITION_CHANGED: '任务或复检员工条件已变化 未执行操作', EXECUTION_NEEDS_REVIEW: '上次检测结果待核对 未提交新的检测 不会自动重试', USER_REJECT: '用户已拒绝 未执行操作', USER_CANCEL: '用户已取消 未执行操作' }
 reasons.USER_ABANDONED = '本人已终止创建 原文件及不确定传输证据保留'
 async function readPage(group, before = null) {
   const response = await fetchAgentActionPage({group,

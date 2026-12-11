@@ -41,7 +41,7 @@ public class DetectionAssignmentApiImpl implements DetectionAssignmentApi {
         validate(command);
         var task = load(command.taskId(), true);
         eligible(task);
-        var assignee=users.inspector(command.assignee().trim());
+        var assignee=users.detectionOperator(command.assignee().trim());
         checkIdentity(command,assignee,false);
         requireIndependentReviewer(task,assignee);
         var due = command.dueAt() == null || command.dueAt().isBlank() ? task.getDueAt() : parseDue(command.dueAt());
@@ -57,8 +57,8 @@ public class DetectionAssignmentApiImpl implements DetectionAssignmentApi {
         validate(command);
         if (!TransactionSynchronizationManager.isActualTransactionActive()) throw new IllegalStateException("分配必须在数据库事务内执行");
         var task = load(command.taskId(), true);
-        var assignee=users.inspector(command.assignee());checkIdentity(command,assignee,true);
-        users.lockInspector(assignee);
+        var assignee=users.detectionOperator(command.assignee());checkIdentity(command,assignee,true);
+        users.lockDetectionOperator(assignee);
         if (!version(task,assignee).equals(expectedResourceVersion)) throw new ResourceChanged();
         eligible(task);
         requireIndependentReviewer(task,assignee);
@@ -80,7 +80,7 @@ public class DetectionAssignmentApiImpl implements DetectionAssignmentApi {
                 || !java.util.Objects.equals(saved.getFlowStatus(),expectedFlow))
             throw new IllegalStateException("分配结果核验失败");
         var value=values(saved);
-        if(value.assigneeUserId()!=null&&!value.assigneeUserId().equals(assignee.userId()))throw new IllegalStateException("分派责任人身份回执不一致");
+        if(value.assigneeUserId()!=null&&!value.assigneeUserId().equals(assignee.userId()))throw new IllegalStateException("分派复检员工身份回执不一致");
         if(value.assignedByUserId()!=null&&!value.assignedByUserId().equals(actor.userId()))throw new IllegalStateException("分派操作人身份回执不一致");
         return new Applied(command.taskId(),new Values(value.qualityStation(),value.assignee(),value.dueAt(),value.assignmentRemark(),value.flowStatus(),assignee.userId(),actor.userId(),actor.username(),value.assignmentRevision()));
     }

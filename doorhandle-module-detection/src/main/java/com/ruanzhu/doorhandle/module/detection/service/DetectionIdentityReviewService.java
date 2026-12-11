@@ -247,7 +247,7 @@ public class DetectionIdentityReviewService {
     public void lockRequiredAccounts(){
         requireEnabled();
         var ids=new TreeSet<Long>(jdbc.queryForList("SELECT created_user_id FROM detection_task WHERE created_user_id IS NOT NULL UNION SELECT assignee_user_id FROM detection_task WHERE assignee_user_id IS NOT NULL",Long.class));
-        for(long id:ids){var account=accounts.describe(id);if(account==null)throw bad(409,"创建人或责任人的原账号已不可用，请重新映射");accounts.lock(account);}
+        for(long id:ids){var account=accounts.describe(id);if(account==null)throw bad(409,"创建人或处理人的原账号已不可用，请重新映射");accounts.lock(account);}
     }
     private static Long number(Object value){return value==null?null:value instanceof java.math.BigInteger integer?integer.longValueExact():((Number)value).longValue();}
     private static boolean request(String value){return value!=null&&value.matches("[A-Za-z0-9_-]{1,128}");}

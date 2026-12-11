@@ -41,7 +41,7 @@ public class QualityAssigneeDirectoryImpl implements QualityAssigneeDirectory {
 
     @Override
     public List<Option> search(String keyword, boolean includeSupervisors) {
-        if (!actors.authenticated().supervisor()) throw new org.springframework.security.access.AccessDeniedException("无权查询责任人账号");
+        if (!actors.authenticated().supervisor()) throw new org.springframework.security.access.AccessDeniedException("无权查询检测员账号");
         String value = keyword == null ? "" : keyword.trim();
         if (value.length() > 50) throw new IllegalArgumentException("账号搜索内容过长");
         var names = includeSupervisors ? users.findDetectionOperators(value) : users.findQualityAssignees(value);

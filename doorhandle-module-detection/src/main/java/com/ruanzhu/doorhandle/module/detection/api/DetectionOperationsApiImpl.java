@@ -226,7 +226,7 @@ public class DetectionOperationsApiImpl implements DetectionOperationsApi {
         DetectionQualityWorkflow.assertAssignable(task);
         AgentUserDirectory.Inspector recipient = resolveQualityInspector(assignee);
         verification.check(task.getTaskId(), recipient.userId());
-        agentUsers.lockInspector(recipient);
+        agentUsers.lockDetectionOperator(recipient);
 
         String nextFlow = DetectionQualityWorkflow.assignedFlow(task);
         LocalDateTime now = LocalDateTime.now();
@@ -623,7 +623,7 @@ public class DetectionOperationsApiImpl implements DetectionOperationsApi {
 
     private AgentUserDirectory.Inspector resolveQualityInspector(String rawAssignee) {
         String key = resolveLoginUsername(rawAssignee, false);
-        return agentUsers.inspector(key);
+        return agentUsers.detectionOperator(key);
     }
 
     private String resolveLoginUsername(String raw, boolean allowSupervisor) {

@@ -139,7 +139,7 @@ public class DetectionIdentityEvidenceService {
     @Transactional(propagation=Propagation.MANDATORY)
     public void requireActivationReady(){
         Long count=jdbc.queryForObject("SELECT COUNT(*) FROM detection_task WHERE NOT("+predicate("","created")+") OR ((COALESCE(assignee,'')<>'' OR assignee_user_id IS NOT NULL OR assignee_identity_name IS NOT NULL) AND NOT("+predicate("","assignee")+"))",Long.class);
-        if(count==null||count!=0)throw bad(409,"仍有创建人或责任人的身份来源待核对，请明确回填后再启用");
+        if(count==null||count!=0)throw bad(409,"仍有创建人或处理人的身份来源待核对，请明确回填后再启用");
     }
     @Transactional(propagation=Propagation.MANDATORY)
     public void activate(long revision){

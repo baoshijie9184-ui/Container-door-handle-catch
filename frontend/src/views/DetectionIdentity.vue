@@ -86,7 +86,7 @@ const receiptQuery = ref(''), receiptDetail = ref(null), receiptBusy = ref(false
 const { page: rowsPage, pageSize: rowsPageSize, total: rowsTotal, items: pagedRows, setPage: setRowsPage, setPageSize: setRowsPageSize } = useClientPagination(rows)
 const { page: batchesPage, pageSize: batchesPageSize, total: batchesTotal, items: pagedBatches, setPage: setBatchesPage, setPageSize: setBatchesPageSize } = useClientPagination(batches)
 const { page: mappingsPage, pageSize: mappingsPageSize, total: mappingsTotal, items: pagedMappings, setPage: setMappingsPage, setPageSize: setMappingsPageSize } = useClientPagination(() => receiptDetail.value?.mappings || [])
-const roles = { created: '创建人', assignee: '责任人', reviewer: '复检人', disposition: '处置人', rework: '返工人' }
+const roles = { created: '创建人', assignee: '处理人', reviewer: '复检人', disposition: '处置人', rework: '返工人' }
 const roleNames = { ADMIN: '管理员', SUPERVISOR: '主管', INSPECTOR: '检测员', OPERATOR: '操作员' }
 const flowNames = { PENDING_DETECTION: '等待检测', DETECTING: '检测中', PENDING_REVIEW: '等待复检', RECHECK_REQUIRED: '等待重新检测', REWORK_REQUIRED: '等待返工', RELEASED: '已放行', REJECTED: '已拒绝', FAILED: '检测失败' }
 const states = { ALREADY_ALIGNED: '已有 ID 关联', MISSING_NAME: '历史名称缺失', MISSING_NAME_CONFIRMED: '缺失名称已明确确认', SOURCE_UNVERIFIED: '身份来源待核对', ORIGINAL_ACCOUNT_UNAVAILABLE: '原账号不可用', UNMATCHED: '待手动核对', DIFFERENT_CURRENT_ACCOUNT: '同名候选 ID 不同', CANDIDATE_ONLY: '仅有同名候选' }
@@ -162,7 +162,7 @@ async function activate() {
   if (busy.value || confirming.value || pending.value || !state.value?.reviewEnabled) return
   confirming.value = true
   try {
-    await ElMessageBox.confirm('服务器检查全部任务；未完成必要映射时不会切换。启用来源保护还要求创建人和责任人有明确操作或主管确认来源，已有 ID 不会被自动认作证据。', '启用账号身份保护', { confirmButtonText: '确认启用', cancelButtonText: '继续核对', customClass: 'identity-confirmation-dialog' })
+    await ElMessageBox.confirm('服务器检查全部任务；未完成必要映射时不会切换。启用来源保护还要求创建人和处理人有明确操作或主管确认来源，已有 ID 不会被自动认作证据。', '启用账号身份保护', { confirmButtonText: '确认启用', cancelButtonText: '继续核对', customClass: 'identity-confirmation-dialog' })
     const sourceProtection = state.value.sourceEvidenceEnabled === true
     if (pendingActivation?.revision !== state.value.revision || pendingActivation?.sourceProtection !== sourceProtection) pendingActivation = { revision: state.value.revision, requestId: crypto.randomUUID(), sourceProtection }
     busy.value = true; await request.post('/api/detection/identity/activate', pendingActivation, { headers }); busy.value = false; confirming.value = false; await load()

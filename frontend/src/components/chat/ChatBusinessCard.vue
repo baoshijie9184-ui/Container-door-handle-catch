@@ -97,7 +97,7 @@
           </div>
           <div class="task-meta">
             <span>批次 {{ task.batchNo }}</span>
-            <span>责任人 {{ task.assignee }}</span>
+            <span>复检员工 {{ task.assignee }}</span>
           </div>
           <div class="task-status">
             <StatusBadge domain="flow" :code="task.flowStatus" />

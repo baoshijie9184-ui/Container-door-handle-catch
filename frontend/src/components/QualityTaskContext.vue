@@ -25,7 +25,7 @@ const confirmedDefects=computed(()=>qualityReviewCountText(value('reviewStatus')
 const operationIcon=computed(()=>({review:'Search',assignment:'User',disposition:'DocumentChecked',rework:'Edit'})[props.operation]||'Tickets')
 const operationNote=computed(()=>({
   review:'对照原图、模型输出及人工判断后提交复检。复检结论与任务放行、报告审批分别记录。',
-  assignment:'从员工账号中选择责任人，文字姓名不代替账号选择；核对站点、截止时间与本次分派对象。',
+  assignment:'从员工账号中选择复检员工，文字姓名不代替账号选择；核对截止时间与本次分派对象。',
   disposition:'按复检结论选择后续处置；不满足条件时不能直接放行，报告仍需独立审批。',
   rework:'回填返工事实与证据。原处置要求重新检测时，返工记录不能代替实际重新检测。'
 })[props.operation]||'提交前请核对当前任务与操作内容。')

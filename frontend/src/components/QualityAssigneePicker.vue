@@ -70,7 +70,7 @@ const placeholderText = computed(() => {
       : '搜索工号或姓名（支持在岗检测员工或主管）'
   }
   return props.modelValue
-    ? '原责任人 ' + props.modelValue + '，请重新选择在岗检测员工'
+    ? '原复检员工 ' + props.modelValue + '，请重新选择在岗检测员工'
     : '搜索工号或姓名（仅限在岗检测员工）'
 })
 

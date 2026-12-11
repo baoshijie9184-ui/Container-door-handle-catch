@@ -257,7 +257,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         var task = getTaskForSystemLocked(taskId);
         if (!"OSS_FOLDER".equals(task.getTaskType()) || !Set.of("READY","FAILED").contains(task.getStatus()))
             throw new BusinessException(409, "任务已启动，请刷新进度");
-        if (DetectionQualityWorkflow.recheckRequired(task))throw new BusinessException(409, "请由复检责任人或主管从待跟进入口重新检测");
+        if (DetectionQualityWorkflow.recheckRequired(task))throw new BusinessException(409, "请由复检员工或主管从待跟进入口重新检测");
         var call = modelCalls.invocation(callConfigId, modelId, threshold, task.getModelId(), task.getThreshold());
         if ("FAILED".equals(task.getStatus()) && (!java.util.Objects.equals(task.getModelId(), call.modelId())
                 || !java.util.Objects.equals(task.getModelVersion(), call.version())
@@ -1409,7 +1409,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         if (request == null || !StringUtils.hasText(request.getAssignee())) {
             throw new BusinessException("请选择复检员工");
         }
-        var recipient=assignmentUsers.inspector(request.getAssignee().trim());
+        var recipient=assignmentUsers.detectionOperator(request.getAssignee().trim());
         verification.check(taskId, recipient.userId());
         var identity=identities==null?null:identities.assignmentIdentity(taskId);
         if(identity!=null && (request.getAssigneeUserId()==null||request.getAssigneeRevision()==null||request.getExpectedAssignmentRevision()==null))
@@ -1419,7 +1419,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         if((request.getAssigneeUserId()!=null||request.getAssigneeRevision()!=null)
                 &&(!Objects.equals(request.getAssigneeUserId(),recipient.userId())||!Objects.equals(request.getAssigneeRevision(),recipient.revision())))
             throw new com.ruanzhu.doorhandle.contracts.agent.DetectionAssignmentApi.ResourceChanged();
-        assignmentUsers.lockInspector(recipient);
+        assignmentUsers.lockDetectionOperator(recipient);
 
         LocalDateTime now = LocalDateTime.now();
         boolean reassigned = StringUtils.hasText(task.getAssignee());
@@ -1435,7 +1435,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         detectionTaskMapper.clearClaimCandidates(taskId);task.setClaimCandidateIds(null);
         if(identities!=null)identities.recordAssignment(task,recipient);
         else if(detectionTaskMapper.bindQualityAssignment(taskId,recipient.userId(),recipient.username(),operator.userId(),operator.username())!=1)
-            throw new BusinessException(409,"复检责任人登记失败，请刷新任务后重试");
+            throw new BusinessException(409,"复检员工登记失败，请刷新任务后重试");
         saveIdentity(task);
         return buildProgressResponse(task, reassigned ? "复检任务已改派" : "复检任务已分派");
     }
@@ -2288,7 +2288,7 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
             if(action.supervisorRequired()?supervisor:quality)return action;
             return new com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionQualityAction(
                     action.action(),false,action.supervisorRequired(),action.supervisorRequired()
-                    ?"仅主管可办理":"仅当前复检责任人或主管可办理");
+                    ?"仅主管可办理":"仅当前复检员工或主管可办理");
         }).toList();
     }
 

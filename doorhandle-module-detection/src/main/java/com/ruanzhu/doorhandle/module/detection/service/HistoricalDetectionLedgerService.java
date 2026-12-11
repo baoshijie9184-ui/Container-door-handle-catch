@@ -183,7 +183,7 @@ public class HistoricalDetectionLedgerService {
             if (id == null || id <= 0) throw invalidSupervisor();
             String priorName = orderedAccounts.putIfAbsent(id, username);
             if (priorName != null && !priorName.equals(username)) {
-                throw new BusinessException(409, "责任人账号已变化，请刷新后核对");
+                throw new BusinessException(409, "复检员工账号已变化，请刷新后核对");
             }
             recipientIds.put(username, id);
         }
@@ -261,7 +261,7 @@ public class HistoricalDetectionLedgerService {
     }
 
     private static void requireSupervisor(Identity actor) {
-        if (!actor.supervisor()) throw new BusinessException(403, "仅主管可查看全部历史台账或分派责任人");
+        if (!actor.supervisor()) throw new BusinessException(403, "仅主管可查看全部历史台账或分派复检员工");
     }
 
     private static BusinessException invalidSupervisor() {

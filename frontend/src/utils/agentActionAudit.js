@@ -24,7 +24,7 @@ const reasons = {
   POLICY_CHANGED: '操作规则已更新',
   CONFIRMATION_EXPIRED: '确认已过期，未执行操作',
   ORIGIN_RUN_TERMINATED: '原运行已取消或中断',
-  BUSINESS_PRECONDITION_CHANGED: '任务或责任人条件已变化',
+  BUSINESS_PRECONDITION_CHANGED: '任务或复检员工条件已变化',
   EXECUTION_NEEDS_REVIEW: '执行结果需要核对，不自动重做',
   USER_REJECT: '本人已拒绝', USER_CANCEL: '本人已取消',
   USER_ABANDONED: '本人已终止创建，原文件和不确定传输证据保留'

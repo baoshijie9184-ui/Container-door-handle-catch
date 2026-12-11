@@ -135,10 +135,10 @@ public class DetectionTaskAccessPolicy {
         return StringUtils.hasText(task.getAssignee()) && task.getAssignee().equals(username);
     }
     public void assertCanOperateQuality(DetectionTask task, Authentication authentication) {
-        if(!canOperateQuality(task,authentication))throw new AccessDeniedException("仅当前复检责任人或主管可办理");
+        if(!canOperateQuality(task,authentication))throw new AccessDeniedException("仅当前复检员工或主管可办理");
     }
     public void assertCanOperateQuality(DetectionTask task, AgentActor actor) {
-        if(actor==null||!canOperateQuality(task,current(actor)))throw new SecurityException("仅当前复检责任人或主管可办理");
+        if(actor==null||!canOperateQuality(task,current(actor)))throw new SecurityException("仅当前复检员工或主管可办理");
     }
     public void assertCanRetry(DetectionTask task, Authentication authentication) {
         if(DetectionQualityWorkflow.recheckRequired(task))assertCanOperateQuality(task,authentication);
