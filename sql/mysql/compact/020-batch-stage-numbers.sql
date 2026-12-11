@@ -14,7 +14,7 @@ BEGIN
         (LEFT(scope_key,3)='SC-' AND current_ref IS NULL) OR
         (LEFT(scope_key,3)='JC-' AND (current_ref IS NULL OR
           (LEFT(current_ref,3)='SC-' AND SUBSTRING_INDEX(scope_key,'-',-1)=SUBSTRING_INDEX(current_ref,'-',-1)))) OR
-        (LEFT(scope_key,3)='JY-' AND current_ref IS NOT NULL AND current_ref=CONCAT('JC',SUBSTRING(scope_key,3)))
+        (LEFT(scope_key,3) IN ('JY-','FJ-') AND current_ref IS NOT NULL AND current_ref=CONCAT('JC',SUBSTRING(scope_key,3)))
       ));
  END IF;
 END$$
