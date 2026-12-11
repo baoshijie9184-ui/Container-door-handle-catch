@@ -250,15 +250,16 @@ test('invalidated polling reads cannot repopulate task rows or results from an o
   for(const kind of ['list','results']){
     const key='__collaborationPollingReadEpoch'+kind;let release
     const env={taskStore:{taskList:[],updateTask:()=>{throw Error('stale write')}},request:{get:()=>new Promise(resolve=>{release=resolve})},
-      accountSession:{onReset:()=>{}},ElMessage:{error:()=>{},success:()=>{}}}
+      accountSession:{onReset:()=>{}},ElMessage:{error:()=>{},success:()=>{}},ElNotification:{info:()=>{},success:()=>{},warning:()=>{}}}
     globalThis[key]=env
     try {
       const code=readFrontendFile('src','stores','pollingStore.js')
         .replace("import { defineStore } from 'pinia'",'const defineStore=(_name,setup)=>setup')
+        .replace("import { ref } from 'vue'",'const ref=value=>({value})')
         .replace("import request, { captureAccountRequest } from '../api/request'",`const request=globalThis[${JSON.stringify(key)}].request,captureAccountRequest=()=>request`)
         .replace("import { accountSession } from '../utils/accountContext'",`const {accountSession}=globalThis[${JSON.stringify(key)}]`)
         .replace("import { resourceVersion, mutationHeaders, responseResourceVersion } from '../utils/mutationVersion'",'const resourceVersion=()=>null,mutationHeaders=()=>({}),responseResourceVersion=()=>null')
-        .replace("import { ElMessage } from 'element-plus'",`const {ElMessage}=globalThis[${JSON.stringify(key)}]`)
+        .replace("import { ElMessage, ElNotification } from 'element-plus'",`const {ElMessage,ElNotification}=globalThis[${JSON.stringify(key)}]`)
         .replace("import { useTaskStore } from './taskStore'",`const useTaskStore=()=>globalThis[${JSON.stringify(key)}].taskStore`)
         .replace("import { knownCount } from '../utils/countPresentation'",'const knownCount=value=>value')
       const {usePollingStore}=await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64')),store=usePollingStore()
