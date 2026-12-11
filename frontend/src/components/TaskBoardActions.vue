@@ -5,6 +5,8 @@
       <el-button v-if="approvalActions.includes('submit')" size="small" type="primary" :disabled="busy" @click="emit('approval', { row, action: 'submit' })">
         {{ row.uploadApprovalStatus === 'REJECTED' ? '重新提交申请' : '提交申请' }}
       </el-button>
+      <el-button v-if="supervisor && !awaitingDispatch && row.reportApprovalStatus === 'SUBMITTED' && row.latestReportId" size="small" type="warning" plain :disabled="busy"
+        @click="router.push({ path: '/quality/reports', query: { relatedTaskId: reviewTargetTaskId || row.taskId, reportId: row.latestReportId } })">主管审核</el-button>
       <template v-if="supervisor">
         <el-button v-if="approvalActions.includes('approve')" size="small" type="primary" :disabled="busy" @click="emit('approval', { row, action: 'approve' })">批准使用</el-button>
         <el-button v-if="approvalActions.includes('reject')" size="small" :disabled="busy" @click="emit('approval', { row, action: 'reject' })">退回</el-button>
@@ -50,6 +52,10 @@
       <el-button v-if="Number(row.mine) && row.flow !== 'RECHECK_REQUIRED' && ['READY','FAILED'].includes(row.modelStatus)" size="small" type="primary" :disabled="busy" @click="emit('start', row)">
         {{ row.modelStatus === 'FAILED' ? '重试检测' : '开始检测' }}
       </el-button>
+      <el-button v-if="Number(row.mine) && ['COMPLETED','PARTIAL_FAILED'].includes(row.modelStatus) && row.initialReportStatus === 'NONE'" size="small" type="primary" plain :disabled="busy"
+        @click="router.push(actionLink(row.taskId, 'trace'))">填写初检报告</el-button>
+      <el-button v-if="supervisor && row.reportApprovalStatus === 'SUBMITTED' && row.latestReportId" size="small" type="warning" plain :disabled="busy"
+        @click="router.push({ path: '/quality/reports', query: { relatedTaskId: row.taskId, reportId: row.latestReportId } })">主管审核</el-button>
       <el-button v-if="supervisor && row.taskType === 'OSS_FOLDER' && row.modelStatus === 'READY'" size="small" @click="emit('assign', row)">改派检测</el-button>
       <template v-if="canReview(row)">
         <el-button v-if="row.qualityAssignee && ownsQualityWork(row, username)" size="small" type="primary" :disabled="busy"

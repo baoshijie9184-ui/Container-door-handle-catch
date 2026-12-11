@@ -96,14 +96,18 @@
 
       <section v-if="detail" class="surface-card review-conclusion-card">
         <header class="conclusion-head">
-          <h3><AppIcon name="DocumentChecked" :size="18" />提交复检结论</h3>
-          <el-tag v-if="alreadyReviewed" type="success" effect="light">已完成复检</el-tag>
-          <el-tag v-else-if="submittedSuccess" type="success" effect="light">本次复检已提交</el-tag>
+          <h3><AppIcon name="DocumentChecked" :size="18" />复检结论与复检报告</h3>
+          <div class="conclusion-head-tags">
+            <el-tag v-if="reviewReportApproved" type="success" effect="light">主管审核通过 · 链路已完成</el-tag>
+            <el-tag v-else-if="reviewReportSubmitted" type="warning" effect="light">已提交主管审核</el-tag>
+            <el-tag v-else-if="alreadyReviewed" type="info" effect="light">复检结论已记录 · 待提交报告</el-tag>
+          </div>
         </header>
 
         <el-alert
-          v-if="submittedSuccess"
-          title="复检结论已提交成功，您现在可以前往任务详情上传复检报告（将连同初次检测报告一并提交主管审批）。"
+          v-if="reviewReportApproved"
+          :title="`主管（${activeReviewReport.deciderUsername || '主管'}）已审核通过，本任务整体链路已完成。`"
+          :description="activeReviewReport.decisionReason ? `审核意见：${activeReviewReport.decisionReason}` : undefined"
           type="success"
           :closable="false"
           show-icon
@@ -111,8 +115,8 @@
         >
           <template #default>
             <div class="success-next-actions">
-              <el-button size="small" type="primary" plain @click="router.push({ path: '/inspection/tasks', query: { openTaskId: detail.taskId, openAction: 'trace' } })">
-                前往任务详情上传报告
+              <el-button size="small" type="primary" plain @click="router.push({ path: '/quality/reports', query: { relatedTaskId: detail.taskId, reportId: activeReviewReport.reportId } })">
+                查看已审核报告
               </el-button>
               <el-button v-if="nextPendingTaskId" size="small" @click="selectTask(nextPendingTaskId)">
                 复检下一项任务
@@ -121,9 +125,44 @@
           </template>
         </el-alert>
 
+        <el-alert
+          v-else-if="reviewReportSubmitted || submittedSuccess"
+          title="复检结论与复检报告（含初检报告）已提交，已推送主管审核；审核通过后整体链路即完成。"
+          type="success"
+          :closable="false"
+          show-icon
+          class="conclusion-alert"
+        >
+          <template #default>
+            <div class="success-next-actions">
+              <el-button
+                v-if="activeReviewReport?.reportId"
+                size="small"
+                type="primary"
+                plain
+                @click="router.push({ path: '/quality/reports', query: { relatedTaskId: detail.taskId, reportId: activeReviewReport.reportId } })"
+              >
+                查看审核进度
+              </el-button>
+              <el-button v-if="nextPendingTaskId" size="small" @click="selectTask(nextPendingTaskId)">
+                复检下一项任务
+              </el-button>
+            </div>
+          </template>
+        </el-alert>
+
+        <el-alert
+          v-else-if="activeReviewReport?.status === 'REJECTED'"
+          :title="`上次提交的复检报告已被主管退回（${activeReviewReport.deciderUsername || '主管'}）：${activeReviewReport.decisionReason || '请修改后重新提交'}`"
+          type="warning"
+          :closable="false"
+          show-icon
+          class="conclusion-alert"
+        />
+
         <el-alert v-if="submitError" :title="submitError" type="error" :closable="false" show-icon class="conclusion-alert" />
 
-        <el-form :model="reviewForm" label-position="top" :disabled="submitting || alreadyReviewed || submittedSuccess">
+        <el-form :model="reviewForm" label-position="top" :disabled="submitting || alreadyReviewed">
           <div class="conclusion-grid">
             <el-form-item label="复检结论" required>
               <el-select v-model="reviewForm.reviewConclusion" placeholder="请选择复检结论" style="width: 100%">
@@ -150,20 +189,71 @@
               placeholder="补充人工核对要点、误报原因或漏检修正说明（选填）"
             />
           </el-form-item>
+        </el-form>
+
+        <div class="review-report-section">
+          <div class="review-report-subhead">
+            <div>
+              <h4><AppIcon name="Document" :size="16" />复检报告（必填）</h4>
+              <p class="review-report-hint">
+                {{ initialReport ? `已自动关联初检报告「${initialReport.title}」，提交后将连同初检报告一并推送主管审核。` : '提交后将连同初检结果一并推送主管审核，无需再单独上传报告。' }}
+              </p>
+            </div>
+            <el-button
+              v-if="!reviewReportLocked"
+              size="small"
+              plain
+              :disabled="submitting"
+              @click="regenerateReportTemplate"
+            >
+              按当前复检结果填充模板
+            </el-button>
+          </div>
+
+          <el-form :model="reportForm" label-position="top" :disabled="submitting || reviewReportLocked">
+            <el-form-item label="复检报告标题" required>
+              <el-input
+                v-model="reportForm.title"
+                maxlength="120"
+                show-word-limit
+                placeholder="请填写复检报告标题（必填）"
+              />
+            </el-form-item>
+            <el-form-item label="复检报告正文与结论" required>
+              <el-input
+                v-model="reportForm.narrative"
+                type="textarea"
+                :rows="7"
+                maxlength="10000"
+                show-word-limit
+                placeholder="请填写复检结论、核对过程与处理建议（必填）"
+              />
+            </el-form-item>
+          </el-form>
+
           <div class="conclusion-actions">
             <el-button :disabled="submitting" @click="loadDetail(detail.taskId)">
               <AppIcon name="Refresh" :size="15" />刷新最新状态
             </el-button>
             <el-button
-              type="primary"
-              :loading="submitting"
-              :disabled="!reviewForm.reviewConclusion || alreadyReviewed || submittedSuccess"
-              @click="submitReview"
+              v-if="!reviewReportLocked"
+              :loading="submitting && submitMode === 'draft'"
+              :disabled="submitting"
+              @click="saveReportDraft"
             >
-              <AppIcon name="DocumentChecked" :size="15" />提交复检结论
+              保存报告草稿
+            </el-button>
+            <el-button
+              v-if="!reviewReportLocked"
+              type="primary"
+              :loading="submitting && submitMode === 'submit'"
+              :disabled="submitting || (!alreadyReviewed && !reviewForm.reviewConclusion)"
+              @click="submitReviewAndReport"
+            >
+              <AppIcon name="DocumentChecked" :size="15" />{{ alreadyReviewed ? '提交复检报告送主管审核' : '提交复检并送主管审核' }}
             </el-button>
           </div>
-        </el-form>
+        </div>
       </section>
     </template>
   </div>
@@ -184,6 +274,7 @@ import { useUserStore } from '@/stores/user'
 import { beijingDateTime } from '@/utils/beijingTime'
 import { canReview, ownsQualityWork } from '@/utils/taskBoardStages'
 import { formatReviewCorrectionItems } from '@/utils/reviewCorrections'
+import { buildStageReportTemplate, classifyReportStage } from '@/utils/detectionRecordStages'
 
 const route = useRoute()
 const router = useRouter()
@@ -200,9 +291,11 @@ const detailError = ref('')
 const detail = ref(null)
 
 const submitting = ref(false)
+const submitMode = ref('')
 const submitError = ref('')
 const submittedSuccess = ref(false)
 const lastAutoRemark = ref('')
+const taskReports = ref([])
 
 const reviewForm = reactive({
   reviewConclusion: '',
@@ -211,11 +304,85 @@ const reviewForm = reactive({
   reviewRemark: ''
 })
 
+const reportForm = reactive({
+  title: '',
+  narrative: ''
+})
+
 const formatTime = value => (value ? beijingDateTime(value) || value : '未记录')
 
 const alreadyReviewed = computed(() =>
   detail.value?.reviewStatus === 'REVIEWED' && detail.value?.reviewConclusion !== 'NEEDS_RECHECK'
 )
+
+const initialReport = computed(() =>
+  taskReports.value.find(r => classifyReportStage(r) === 'INITIAL') || null
+)
+
+const reviewReportsList = computed(() =>
+  taskReports.value.filter(r => classifyReportStage(r) === 'REVIEW')
+)
+
+const activeReviewReport = computed(() =>
+  reviewReportsList.value.find(r => r.status === 'APPROVED')
+  || reviewReportsList.value.find(r => r.status === 'SUBMITTED')
+  || reviewReportsList.value.find(r => r.status === 'DRAFT' && r.ownerUsername === userStore.username)
+  || reviewReportsList.value[0]
+  || null
+)
+
+const editableReviewDraft = computed(() =>
+  reviewReportsList.value.find(r => r.status === 'DRAFT' && r.ownerUsername === userStore.username) || null
+)
+
+const reviewReportApproved = computed(() => activeReviewReport.value?.status === 'APPROVED')
+const reviewReportSubmitted = computed(() => activeReviewReport.value?.status === 'SUBMITTED')
+const reviewReportLocked = computed(() => reviewReportApproved.value || reviewReportSubmitted.value)
+
+function makeRequestId(prefix) {
+  const random = typeof crypto !== 'undefined' && crypto.randomUUID
+    ? crypto.randomUUID().replace(/-/g, '').slice(0, 24)
+    : String(Date.now()) + Math.random().toString(36).slice(2, 10)
+  return `${prefix}_${random}`.slice(0, 64)
+}
+
+function unwrapReport(response) {
+  if (response.data?.code !== 200) throw new Error(response.data?.message || '报告接口调用失败')
+  return response.data.data
+}
+
+function buildCurrentReviewDetailSnapshot() {
+  return {
+    ...(detail.value || {}),
+    reviewConclusion: reviewForm.reviewConclusion || detail.value?.reviewConclusion,
+    confirmedDefectCount: reviewForm.confirmedDefectCount,
+    falsePositiveCount: reviewForm.falsePositiveCount,
+    reviewRemark: reviewForm.reviewRemark,
+    reviewer: detail.value?.reviewer || userStore.username
+  }
+}
+
+function regenerateReportTemplate() {
+  if (!detail.value) return
+  const tpl = buildStageReportTemplate(buildCurrentReviewDetailSnapshot(), 'REVIEW', initialReport.value)
+  reportForm.title = tpl.title
+  reportForm.narrative = tpl.narrative
+}
+
+async function loadTaskReports(taskId) {
+  if (!taskId) {
+    taskReports.value = []
+    return
+  }
+  try {
+    const data = unwrapReport(await request.get('/api/detection/reports', {
+      params: { relatedTaskId: taskId, page: 1, size: 50 }
+    }))
+    taskReports.value = Array.isArray(data?.records) ? data.records : []
+  } catch {
+    taskReports.value = []
+  }
+}
 
 const nextPendingTaskId = computed(() =>
   reviewTasks.value.find(item => item.taskId !== selectedTaskId.value)?.taskId || ''
@@ -349,6 +516,13 @@ async function loadDetail(taskId) {
     if (!alreadyReviewed.value && data.reviewCorrections && Number(data.reviewCorrections.editedImageCount || 0) > 0) {
       applyCorrectionsToReviewForm(data.reviewCorrections)
     }
+    await loadTaskReports(taskId)
+    if (activeReviewReport.value && ['APPROVED', 'SUBMITTED', 'DRAFT'].includes(activeReviewReport.value.status)) {
+      reportForm.title = activeReviewReport.value.title || ''
+      reportForm.narrative = activeReviewReport.value.narrative || ''
+    } else {
+      regenerateReportTemplate()
+    }
   } catch (err) {
     detail.value = null
     detailError.value = err?.response?.data?.message || err?.message || '无法加载任务详情，请刷新重试'
@@ -380,32 +554,90 @@ function onCorrectionsUpdated(summary) {
   applyCorrectionsToReviewForm(summary)
 }
 
-async function submitReview() {
-  if (!detail.value?.taskId || submitting.value) return
-  if (!reviewForm.reviewConclusion) {
-    ElMessage.warning('请选择复检结论')
+async function upsertReviewReportDraft() {
+  const title = reportForm.title.trim()
+  const narrative = reportForm.narrative.trim()
+  if (!title) throw new Error('请填写复检报告标题（必填）')
+  if (!narrative) throw new Error('请填写复检报告正文与结论（必填）')
+  const headers = { 'X-Report-Action': 'update' }
+  const existing = editableReviewDraft.value
+  if (existing?.reportId) {
+    return unwrapReport(await request.put(`/api/detection/reports/${encodeURIComponent(existing.reportId)}`, {
+      expectedVersion: existing.version,
+      title,
+      narrative,
+      requestId: makeRequestId('rpt_edit')
+    }, { headers }))
+  }
+  return unwrapReport(await request.post('/api/detection/reports', {
+    taskId: detail.value.taskId,
+    title,
+    narrative,
+    requestId: makeRequestId('rpt_create')
+  }, { headers }))
+}
+
+async function saveReportDraft() {
+  if (!detail.value?.taskId || submitting.value || reviewReportLocked.value) return
+  submitting.value = true
+  submitMode.value = 'draft'
+  submitError.value = ''
+  try {
+    await upsertReviewReportDraft()
+    ElMessage.success('复检报告草稿已保存')
+    await loadTaskReports(detail.value.taskId)
+  } catch (err) {
+    submitError.value = err?.response?.data?.message || err?.message || '复检报告保存失败，请重试'
+  } finally {
+    submitting.value = false
+    submitMode.value = ''
+  }
+}
+
+async function submitReviewAndReport() {
+  if (!detail.value?.taskId || submitting.value || reviewReportLocked.value) return
+  if (!alreadyReviewed.value && !reviewForm.reviewConclusion) {
+    submitError.value = '请选择复检结论'
+    return
+  }
+  if (!reportForm.title.trim()) {
+    submitError.value = '请填写复检报告标题（必填）'
+    return
+  }
+  if (!reportForm.narrative.trim()) {
+    submitError.value = '请填写复检报告正文与结论（必填）'
     return
   }
   submitting.value = true
+  submitMode.value = 'submit'
   submitError.value = ''
+  const headers = { 'X-Report-Action': 'update' }
   try {
-    const res = await reviewDetectionTask(detail.value.taskId, {
-      reviewConclusion: reviewForm.reviewConclusion,
-      confirmedDefectCount: reviewForm.confirmedDefectCount,
-      falsePositiveCount: reviewForm.falsePositiveCount,
-      reviewRemark: reviewForm.reviewRemark,
-      expectedVersion: detail.value.version
-    })
-    if (res.data?.code !== 200) {
-      throw new Error(res.data?.message || '复检提交失败')
+    if (!alreadyReviewed.value) {
+      const res = await reviewDetectionTask(detail.value.taskId, {
+        reviewConclusion: reviewForm.reviewConclusion,
+        confirmedDefectCount: reviewForm.confirmedDefectCount,
+        falsePositiveCount: reviewForm.falsePositiveCount,
+        reviewRemark: reviewForm.reviewRemark,
+        expectedVersion: detail.value.version
+      })
+      if (res.data?.code !== 200) {
+        throw new Error(res.data?.message || '复检结论提交失败')
+      }
     }
+    const saved = await upsertReviewReportDraft()
+    unwrapReport(await request.post(`/api/detection/reports/${encodeURIComponent(saved.reportId)}/submit`, {
+      expectedVersion: saved.version,
+      requestId: makeRequestId('rpt_submit')
+    }, { headers }))
     submittedSuccess.value = true
-    ElMessage.success('复检结论已提交')
+    ElMessage.success('复检结论与复检报告已提交，已推送主管审核')
     await Promise.all([loadDetail(detail.value.taskId), loadReviewTasks()])
   } catch (err) {
-    submitError.value = err?.response?.data?.message || err?.message || '复检提交失败，请核对任务状态后重试'
+    submitError.value = err?.response?.data?.message || err?.message || '提交失败，请核对任务状态后重试'
   } finally {
     submitting.value = false
+    submitMode.value = ''
   }
 }
 
@@ -551,6 +783,38 @@ onMounted(() => {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 14px;
+}
+.conclusion-head-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.review-report-section {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px dashed var(--surface-line, #cbd5e1);
+}
+.review-report-subhead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.review-report-subhead h4 {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14.5px;
+  font-weight: 650;
+  color: var(--app-text, #0f172a);
+}
+.review-report-hint {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  color: var(--app-text-secondary, #475569);
 }
 .conclusion-actions {
   display: flex;

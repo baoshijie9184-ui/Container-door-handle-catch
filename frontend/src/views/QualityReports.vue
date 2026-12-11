@@ -1,10 +1,6 @@
 <template>
   <div class="page-shell reports-page">
-    <PageHero class="report-page-heading" :title="approvalOnly ? '待我审批' : isSupervisor ? '检测报告审批' : '我的检测报告'" icon="Document">
-      <template #actions>
-        <el-button type="primary" :disabled="busy" @click="openCreate"><AppIcon name="Plus" :size="16" />新建报告草稿</el-button>
-      </template>
-    </PageHero>
+    <PageHero class="report-page-heading" :title="approvalOnly ? '待我审批' : isSupervisor ? '检测报告审批' : '我的检测报告'" icon="Document" />
     <el-alert v-if="reportChanged" title="报告资料可能已更新，当前编辑已保留" type="warning" :closable="false">
       <router-link :to="reportHistory">查看修改记录</router-link>
       <el-button text @click="readLatestReport">核对最新资料</el-button>
@@ -52,7 +48,7 @@
             :loading="loading" :error="error"
             :filtered="!!(requestedQuery.keyword || (!approvalOnly && requestedQuery.status))"
             :empty-title="approvalOnly ? '暂无待你审批的报告' : relatedTaskId ? '该任务暂无可查看的报告' : '暂无检测报告'"
-            :empty-description="approvalOnly ? '可以查看全部报告及其审批结果。' : '选用已完成的检测任务，可以新建并提交报告。'"
+            :empty-description="approvalOnly ? '可以查看全部报告及其审批结果。' : '检测报告请在检测或复检任务中填写并提交，主管在此统一审核。'"
             @retry="retryList" @reset="resetSearch"
           >
             <template v-if="emptyApprovalQueue" #empty-action>
@@ -120,10 +116,6 @@
           <span>报告阶段前缀：</span>
           <el-button size="small" plain :disabled="busy" @click="applyStagePrefix('【初检报告】')">初检报告</el-button>
           <el-button size="small" plain :disabled="busy" @click="applyStagePrefix('【复检报告】')">复检报告</el-button>
-          <label class="report-file-import-label">
-            <AppIcon name="Upload" :size="14" />导入本地报告（.md / .txt）
-            <input type="file" accept=".md,.txt,.markdown,text/plain,text/markdown" :disabled="busy" @change="importNarrativeFile" />
-          </label>
         </div>
         <el-form-item label="报告标题" required>
           <el-input id="quality-report-title" v-model="form.title" aria-label="报告标题"

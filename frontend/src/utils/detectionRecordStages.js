@@ -185,7 +185,7 @@ export function buildStageReportTemplate(detail, stage, initialReport = null) {
     row.modelVersion ? `- 检测模型：${row.modelVersion}` : null,
     `- 图片统计：共 ${total} 张（成功 ${success} 张，失败 ${failed} 张）`,
     `- 模型初检缺陷总数：${defects}`,
-    `\n## 初检说明\n已完成初次模型检测（本报告仅作留档，无需单独审批，待复检完成后连同复检报告一并提交审批）。`
+    `\n## 初检说明\n已完成初次模型检测，待人工复检完成后连同复检报告一并提交主管审核。`
   ].filter(Boolean)
   return { title, narrative: lines.join('\n') }
 }

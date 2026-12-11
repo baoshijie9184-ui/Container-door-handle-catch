@@ -107,11 +107,20 @@
             <small v-if="verificationStatus(row).person" class="batch-detector">{{ verificationStatus(row).person }}</small>
             <small v-if="verificationStatus(row).progress" class="batch-progress" :title="verificationStatus(row).progress">{{ verificationStatus(row).progress }}</small>
           </template></el-table-column>
+          <el-table-column v-if="uploadsOnly && historyLedger" label="主管审核" min-width="150"><template #default="{row}">
+            <el-tag :type="reportApprovalPresentation(row).type" size="small" effect="light">{{ reportApprovalPresentation(row).label }}</el-tag>
+            <small v-if="reportApprovalPresentation(row).person" class="batch-detector">{{ reportApprovalPresentation(row).person }}</small>
+          </template></el-table-column>
           <el-table-column v-if="!uploadsOnly" :label="inboxKind==='detection' ? '待检测任务' : '初次检测任务状态'" min-width="210"><template #default="{row}">
             <TaskBoardStage :row="row" compact />
           </template></el-table-column>
           <el-table-column v-if="!uploadsOnly && inboxKind!=='detection'" label="复检" min-width="200"><template #default="{row}">
             <TaskBoardStage :row="row" verification compact />
+          </template></el-table-column>
+          <el-table-column v-if="!uploadsOnly && inboxKind!=='detection'" label="主管审核" min-width="150"><template #default="{row}">
+            <el-tag :type="reportApprovalPresentation(row).type" size="small" effect="light">
+              {{ reportApprovalPresentation(row).label }}{{ reportApprovalPresentation(row).person ? `（${reportApprovalPresentation(row).person}）` : '' }}
+            </el-tag>
           </template></el-table-column>
           <el-table-column label="操作" :width="uploadsOnly ? 300 : 260"><template #default="{row}">
             <TaskBoardActions v-bind="rowActions(row)" @start="start" @assign="openAssign" @dispatch="openNew" @recheck="startRecheck" @approval="openUploadApproval" @reassign-review="openReviewAssign" />
@@ -134,11 +143,13 @@
                 <div><dt>登记时间</dt><dd>{{ row.registeredAt || '—' }}</dd></div>
                 <div><dt>初次检测状态</dt><dd :class="{ 'batch-available': initialDetectionStatus(row).available, 'stage-muted': initialDetectionStatus(row).muted }">{{ initialDetectionStatus(row).label }}<small v-if="initialDetectionStatus(row).person" class="batch-detector">{{ initialDetectionStatus(row).person }}</small><small v-if="initialDetectionStatus(row).progress" class="batch-progress">{{ initialDetectionStatus(row).progress }}</small></dd></div>
                 <div><dt>复检状态</dt><dd :class="{ 'batch-available': verificationStatus(row).done, 'stage-muted': verificationStatus(row).muted }">{{ verificationStatus(row).label }}<small v-if="verificationStatus(row).person" class="batch-detector">{{ verificationStatus(row).person }}</small><small v-if="verificationStatus(row).progress" class="batch-progress">{{ verificationStatus(row).progress }}</small></dd></div>
+                <div v-if="historyLedger"><dt>主管审核</dt><dd><el-tag :type="reportApprovalPresentation(row).type" size="small" effect="light">{{ reportApprovalPresentation(row).label }}{{ reportApprovalPresentation(row).person ? `（${reportApprovalPresentation(row).person}）` : '' }}</el-tag></dd></div>
                 <div v-if="row.uploadApprovalStatus === 'REJECTED' && row.uploadApprovalReason"><dt>退回原因</dt><dd>{{ row.uploadApprovalReason }}</dd></div>
               </template>
               <template v-else>
                 <div><dt>{{ inboxKind==='detection' ? '待检测任务' : '初次检测任务状态' }}</dt><dd><TaskBoardStage :row="row" /></dd></div>
                 <div v-if="inboxKind!=='detection'"><dt>复检</dt><dd><TaskBoardStage :row="row" verification /></dd></div>
+                <div v-if="inboxKind!=='detection'"><dt>主管审核</dt><dd><el-tag :type="reportApprovalPresentation(row).type" size="small" effect="light">{{ reportApprovalPresentation(row).label }}{{ reportApprovalPresentation(row).person ? `（${reportApprovalPresentation(row).person}）` : '' }}</el-tag></dd></div>
               </template>
             </dl>
             <TaskBoardActions v-bind="rowActions(row)" class="board-card-actions" @start="start" @assign="openAssign" @dispatch="openNew" @recheck="startRecheck" @approval="openUploadApproval" @reassign-review="openReviewAssign" />
@@ -355,6 +366,15 @@ watch(defaultPageSize,(next,prev)=>{
   else load()
 })
 function previewTaskId(row){return Number(row.canReadTask) ? row.taskId : row.myDetectionTaskId}
+function reportApprovalPresentation(row) {
+  const s = String(row?.reportApprovalStatus || 'NONE').toUpperCase()
+  if (s === 'APPROVED') return { type: 'success', label: '审核通过', person: row?.latestReportDecider || '' }
+  if (s === 'SUBMITTED') return { type: 'warning', label: '待主管审核', person: '' }
+  if (s === 'REJECTED') return { type: 'danger', label: '审核退回', person: row?.latestReportDecider || '' }
+  if (s === 'DRAFT') return { type: 'info', label: '报告草稿', person: '' }
+  if (row?.reviewStatus === 'REVIEWED') return { type: 'warning', label: '待提交报告', person: '' }
+  return { type: 'info', label: '未开始审核', person: '' }
+}
 function approvalActions(row) {
   return uploadApprovalActions(row, {supervisor:supervisor.value, ownUpload:uploadScope.value === 'mine' && row.creator === user.username})
 }

@@ -197,6 +197,7 @@ public class FolderTaskBoard {
         }
         var result = readPage(columns,SOURCE,where,args,page,size);
         populateStageNames(result.items());
+        populateReportApproval(result.items());
         result.items().forEach(FolderTaskBoard::normalizeVerificationNumber);
         if("verification".equals(taskList)||"verification".equals(inboxKind))result.items().forEach(row->{if(row.get("verificationNumber")!=null)row.put("taskNumber",row.get("verificationNumber"));});
         for (var row : result.items()) {
@@ -331,6 +332,7 @@ public class FolderTaskBoard {
         populateUploaderLabels(result.items());
         addUploadChains(result.items());
         populateUploadLifecycleStages(result.items(), actor);
+        populateReportApproval(result.items());
         result.items().forEach(row -> {
             normalizeVerificationNumber(row);
             row.put("taskNumber", row.get("uploadNumber"));
@@ -984,5 +986,66 @@ public class FolderTaskBoard {
         detection.dispatchAssignedFolder(id,callConfigId,modelId,threshold);
         jdbc.update("UPDATE detection_work_unit SET status='PROCESSING',submitted_at=NOW(),completed_at=NULL,completed_count=0,assigned_user_name=?,version=version+1 WHERE work_unit_id=?",actor.username(),id);
     }
+    private void populateReportApproval(List<Map<String, Object>> rows) {
+        if (rows == null || rows.isEmpty()) return;
+        var taskIds = new LinkedHashSet<String>();
+        for (var row : rows) {
+            for (String key : List.of("dispatchedTaskId", "formalVerificationTaskId", "taskId")) {
+                if (row.get(key) instanceof String id && !id.isBlank()) taskIds.add(id);
+            }
+        }
+        if (taskIds.isEmpty()) return;
+        List<Map<String, Object>> reportRows;
+        try {
+            reportRows = db.queryForList("""
+                    SELECT report_id AS reportId, task_id AS taskId, title, status, version,
+                           owner_username AS ownerUsername, decider_username AS deciderUsername,
+                           DATE_FORMAT(decided_at,'%Y-%m-%d %H:%i:%s') AS decidedAt,
+                           decision_reason AS decisionReason
+                      FROM quality_report
+                     WHERE task_id IN (:taskIds)
+                     ORDER BY CASE status WHEN 'APPROVED' THEN 0 WHEN 'SUBMITTED' THEN 1 WHEN 'REJECTED' THEN 2 WHEN 'DRAFT' THEN 3 ELSE 4 END,
+                              updated_at DESC, id DESC
+                    """, new MapSqlParameterSource("taskIds", taskIds));
+        } catch (org.springframework.dao.DataAccessException ignored) {
+            return;
+        }
+        var reviewByTask = new HashMap<String, Map<String, Object>>();
+        var initialByTask = new HashMap<String, Map<String, Object>>();
+        for (var r : reportRows) {
+            String tid = r.get("taskId") instanceof String s ? s : null;
+            if (tid == null) continue;
+            String title = Objects.toString(r.get("title"), "").trim();
+            boolean isInitial = title.startsWith("【初检报告】") || title.startsWith("[初检报告]")
+                    || title.startsWith("初次检测报告") || title.contains("初检报告");
+            if (isInitial) {
+                initialByTask.putIfAbsent(tid, r);
+            } else {
+                reviewByTask.putIfAbsent(tid, r);
+            }
+        }
+        for (var row : rows) {
+            Map<String, Object> review = null;
+            Map<String, Object> initial = null;
+            for (String key : List.of("dispatchedTaskId", "formalVerificationTaskId", "taskId")) {
+                if (row.get(key) instanceof String id && !id.isBlank()) {
+                    if (review == null) review = reviewByTask.get(id);
+                    if (initial == null) initial = initialByTask.get(id);
+                }
+            }
+            row.put("initialReportStatus", initial != null ? "SAVED" : "NONE");
+            if (review != null) {
+                row.put("reportApprovalStatus", review.get("status"));
+                row.put("latestReportId", review.get("reportId"));
+                row.put("latestReportOwner", review.get("ownerUsername"));
+                row.put("latestReportDecider", review.get("deciderUsername"));
+                row.put("latestReportDecidedAt", review.get("decidedAt"));
+                row.put("latestReportDecisionReason", review.get("decisionReason"));
+            } else {
+                row.put("reportApprovalStatus", "NONE");
+            }
+        }
+    }
+
     private static BusinessException bad(String reason){return new BusinessException(400,reason);}
 }

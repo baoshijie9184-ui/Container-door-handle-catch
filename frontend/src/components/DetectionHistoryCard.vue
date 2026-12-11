@@ -37,6 +37,21 @@
           {{ stageSummary.key === 'VERIFYING' ? '复检中' : stageSummary.initialDone ? '待人工复检' : stageSummary.key === 'DETECTING' ? '初次检测中' : '等待初次检测' }}
         </span>
       </div>
+      <div class="stage-summary-row" :data-done="task.reportApprovalStatus === 'APPROVED'" aria-label="主管审核">
+        <span class="stage-row-label"><i class="stage-step-badge" aria-hidden="true">3</i>主管审核</span>
+        <span v-if="task.reportApprovalStatus === 'APPROVED'" class="stage-row-value">
+          <strong>审核通过（链路已完成）</strong><template v-if="task.latestReportDecider"> · {{ task.latestReportDecider }}</template>
+        </span>
+        <span v-else-if="task.reportApprovalStatus === 'SUBMITTED'" class="stage-row-value">
+          <strong>待主管审核</strong>
+        </span>
+        <span v-else-if="task.reportApprovalStatus === 'REJECTED'" class="stage-row-value is-danger">
+          审核退回 · 需修改重提
+        </span>
+        <span v-else class="stage-row-value is-muted">
+          {{ stageSummary.reviewDone ? '待提交复检报告' : '等待复检完成' }}
+        </span>
+      </div>
     </div>
 
     <p v-if="briefMeta" class="history-brief-meta">{{ briefMeta }}</p>
