@@ -46,7 +46,8 @@
             <el-button size="small" type="danger" plain :disabled="saving" @click="removeCurrent">删除当前框</el-button>
             <p>拖动框内移动，拖动角点缩放。重叠框可从「检测目标」切换。</p>
           </template>
-          <p v-else>当前没有标注框；保存后将清空本图的人工标注框。</p>
+          <p v-else>当前没有标注框；可点击「新增标注框」手动补标，或保存以清空人工标注框。</p>
+          <el-button size="small" type="primary" plain :disabled="saving" @click="addBox">新增标注框</el-button>
           <el-button v-if="canResetToModel" size="small" :disabled="saving" @click="resetToInitialModel">恢复初检模型框</el-button>
         </div>
       </div>
@@ -139,6 +140,13 @@ async function openEditor(importedTargets = null, meta = null){
   }catch(e){if(!controller.signal.aborted)error.value=e.response?.data?.message || e.message}
   finally{opening.value=false}
 }
+function addBox(){
+  if(saving.value || !view.value?.model)return
+  const w = width.value || 640
+  const h = height.value || 640
+  draft.value.push({ label: 'Rusty', box: [w * 0.25, h * 0.25, w * 0.75, h * 0.75] })
+  selected.value = draft.value.length - 1
+}
 function removeCurrent(){
   if(saving.value || !current.value)return
   draft.value.splice(selected.value, 1)
@@ -151,6 +159,7 @@ function resetToInitialModel(){
   importNote.value = ''
 }
 defineExpose({
+  openEditor: () => openEditor(),
   openWithTargets: (targets, meta) => openEditor(targets, meta)
 })
 function point(event){

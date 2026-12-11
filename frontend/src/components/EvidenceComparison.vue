@@ -34,6 +34,14 @@
       @clear="clearCurrentTrial"
       @import="importTrialToAnnotation"
     />
+    <div v-if="currentHasNoAnnotations" class="no-annotation-alert" role="alert">
+      <AppIcon name="Warning" :size="18" class="no-annotation-alert-icon" />
+      <div class="no-annotation-alert-body">
+        <strong>重点核对：当前图片暂无检测标注（可能存在漏检）</strong>
+        <span>请仔细核对原图，若存在漏检目标可点击「立即补标」新增标注框，或使用上方模型试跑辅助核对。</span>
+      </div>
+      <el-button v-if="annotationEditable" type="warning" size="small" @click="annotationReviewRef?.openEditor()">立即补标</el-button>
+    </div>
     <ul v-if="maintenanceRows.length" class="image-maintenance" aria-label="本图缺陷维修建议">
       <li v-for="row in maintenanceRows" :key="row.label">{{ row.label }} × {{ row.count }} · <strong>{{ row.action }}</strong></li>
     </ul>
@@ -120,6 +128,9 @@ const maintenanceRows=computed(()=>{
   return [...counts].map(([code,count])=>({label:annotationClasses[code][0],count,
     action:props.maintenance?.groups?.find(g=>g.categories.some(c=>c.code===code))?.label || '待核对'}))
 })
+const currentHasNoAnnotations = computed(() => Boolean(
+  props.editAnnotations && current.value && !props.originalsOnly && !current.value.ambiguous && maintenanceRows.value.length === 0
+))
 const selectIndex = index => { if (pairs.value[index]) selection.value = pairs.value[index].key }
 const imageUrl = side => {
   if (side === 'trial') return currentTrial.value?.annotationUrl || ''
@@ -233,6 +244,35 @@ defineExpose({ focusNavigation: () => pager.value?.focus() })
   .compact-comparison .comparison-image-button > span { right:4px; bottom:4px; gap:3px; padding:3px 4px; }
   .compact-comparison .comparison-image-empty { min-height:132px; padding:8px; }
   .compact-comparison .comparison-filename { padding:5px 7px; font-size:11px; }
+}
+.no-annotation-alert {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 10px 0 12px;
+  padding: 12px 16px;
+  border: 1px solid #f59e0b;
+  border-left: 4px solid #d97706;
+  border-radius: 10px;
+  background: #fffbeb;
+  color: #92400e;
+}
+.no-annotation-alert-icon {
+  flex: 0 0 auto;
+  color: #d97706;
+}
+.no-annotation-alert-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.no-annotation-alert-body strong {
+  font-size: 14px;
+  color: #78350f;
 }
 @media(prefers-reduced-motion:reduce) { .comparison-image-button > span { transition:none; } }
 </style>
