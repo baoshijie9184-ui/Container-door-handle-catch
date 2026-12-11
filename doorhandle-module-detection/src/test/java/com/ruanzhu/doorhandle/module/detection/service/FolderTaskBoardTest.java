@@ -446,12 +446,13 @@ class FolderTaskBoardTest {
         var countSql = ArgumentCaptor.forClass(String.class);
         var rowsSql = ArgumentCaptor.forClass(String.class);
         verify(db).queryForObject(countSql.capture(), any(SqlParameterSource.class), eq(Long.class));
-        verify(db).queryForList(rowsSql.capture(), any(SqlParameterSource.class));
+        verify(db, times(2)).queryForList(rowsSql.capture(), any(SqlParameterSource.class));
         String sql = countSql.getValue();
         assertTrue(sql.contains("t.task_type='OSS_FOLDER' AND t.status IN ('READY','PENDING','UPLOADING') THEN 'DETECTING'"));
         assertTrue(sql.contains("t.upload_approval_status='APPROVED'"));
-        assertTrue(rowsSql.getValue().contains("AS noDetectionImages"));
-        assertTrue(rowsSql.getValue().contains("$.detectorUserId"));
+        assertTrue(rowsSql.getAllValues().get(0).contains("AS noDetectionImages"));
+        assertTrue(rowsSql.getAllValues().get(0).contains("$.detectorUserId"));
+        assertTrue(rowsSql.getAllValues().get(1).contains("FROM quality_report"));
     }
 
     @Test void uploadsExposeEffectiveProcessedAndMissedImageCountsFromDispatchedChildOrUploadRow() {
@@ -525,8 +526,9 @@ class FolderTaskBoardTest {
         assertEquals(5L, items.get(1).get("noDetectionImages"));
 
         var sqlCaptor = ArgumentCaptor.forClass(String.class);
-        verify(db, times(3)).queryForList(sqlCaptor.capture(), any(SqlParameterSource.class));
+        verify(db, times(4)).queryForList(sqlCaptor.capture(), any(SqlParameterSource.class));
         assertTrue(sqlCaptor.getAllValues().get(0).contains("AS noDetectionImages"));
         assertTrue(sqlCaptor.getAllValues().get(2).contains("AS noDetectionImages"));
+        assertTrue(sqlCaptor.getAllValues().get(3).contains("FROM quality_report"));
     }
 }
