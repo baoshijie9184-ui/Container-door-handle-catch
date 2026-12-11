@@ -330,8 +330,25 @@ public class DetectionOperationsApiImpl implements DetectionOperationsApi {
             folderBoard.start(task.getTaskId(), unitVersion, null, modelId, threshold);
             return Boolean.TRUE;
         });
-        return new TaskActionResult(task.getTaskId(), displayNumber(task), "START_DETECTION", "PROCESSING", "DETECTING",
-                "已启动模型检测，请等待检测任务完成");
+        String etaText = estimateDetectionDuration(task.getTotalImages());
+        int total = task.getTotalImages() == null ? 0 : task.getTotalImages();
+        String msg = total > 0
+                ? String.format("图片检测任务已转入后台运行（共 %d 张图片，预计耗时%s），您无需停留干等，可随时询问进度，检测完成后可查看结果并填写初检报告。", total, etaText)
+                : String.format("图片检测任务已转入后台运行（预计耗时%s），您无需停留干等，可随时询问进度，检测完成后可查看结果并填写初检报告。", etaText);
+        return new TaskActionResult(task.getTaskId(), displayNumber(task), "START_DETECTION", "PROCESSING", "DETECTING", msg);
+    }
+
+    private static String estimateDetectionDuration(Integer totalImages) {
+        int count = totalImages == null || totalImages <= 0 ? 10 : totalImages;
+        int seconds = Math.max(15, (int) Math.round(12 + count * 1.8));
+        if (seconds < 60) return "约 " + seconds + " 秒";
+        if (seconds < 300) {
+            int mins = seconds / 60;
+            int rem = seconds % 60;
+            return rem >= 10 ? String.format("约 %d 分 %d 秒", mins, rem) : String.format("约 %d 分钟", mins);
+        }
+        if (seconds < 3600) return String.format("约 %d 分钟", (int) Math.ceil(seconds / 60.0));
+        return String.format("约 %.1f 小时", seconds / 3600.0);
     }
 
     @Override

@@ -1,67 +1,123 @@
 <template>
-  <transition name="bg-upload-slide">
+  <div v-if="uploadVisible || detectionCards.length" class="bg-task-dock" aria-label="后台任务进度通知">
+    <transition name="bg-upload-slide">
+      <aside
+        v-if="uploadVisible"
+        class="bg-upload-banner"
+        :class="`is-${uploadStatus}`"
+        role="status"
+        aria-live="polite"
+        aria-label="后台图片上传进度"
+      >
+        <div class="bg-upload-head">
+          <span class="bg-upload-title">
+            <AppIcon :name="uploadStatusIcon" :size="16" />
+            <strong>{{ uploadStatusTitle }}</strong>
+          </span>
+          <button
+            v-if="uploadStatus !== 'running'"
+            type="button"
+            class="bg-upload-close"
+            aria-label="关闭上传提示"
+            @click="uploadStore.dismissBackgroundUploadNotice()"
+          >
+            <AppIcon name="Close" :size="14" />
+          </button>
+        </div>
+
+        <p class="bg-upload-batch">{{ batchLabel }}<span v-if="totalCount"> · 共 {{ totalCount }} 张</span></p>
+        <el-progress
+          v-if="uploadStatus === 'running'"
+          :percentage="progressPercent"
+          :stroke-width="6"
+          class="bg-upload-progress"
+        />
+        <p class="bg-upload-msg">{{ liveMessage }}</p>
+
+        <div class="bg-upload-actions">
+          <el-button
+            v-if="uploadStatus === 'running' && route.path !== '/upload'"
+            size="small"
+            plain
+            @click="router.push('/upload')"
+          >查看上传页</el-button>
+          <el-button
+            v-if="uploadStatus === 'running'"
+            size="small"
+            type="primary"
+            plain
+            @click="askAssistantProgress"
+          >询问助手进度</el-button>
+          <el-button
+            v-if="uploadStatus === 'completed'"
+            size="small"
+            type="primary"
+            @click="goUploadRecords"
+          >查看上传记录</el-button>
+          <el-button
+            v-if="uploadStatus === 'failed'"
+            size="small"
+            type="warning"
+            @click="router.push('/upload')"
+          >前往处理</el-button>
+        </div>
+      </aside>
+    </transition>
+
     <aside
-      v-if="visible"
+      v-for="item in detectionCards"
+      :key="item.taskId"
       class="bg-upload-banner"
-      :class="`is-${status}`"
+      :class="`is-${item.status}`"
       role="status"
       aria-live="polite"
-      aria-label="后台图片上传进度"
+      aria-label="后台图片检测进度"
     >
       <div class="bg-upload-head">
         <span class="bg-upload-title">
-          <AppIcon :name="statusIcon" :size="16" />
-          <strong>{{ statusTitle }}</strong>
+          <AppIcon :name="item.status === 'completed' ? 'CircleCheck' : item.status === 'failed' ? 'Warning' : 'Picture'" :size="16" />
+          <strong>{{ item.status === 'completed' ? '图片检测已完成' : item.status === 'failed' ? '图片检测异常' : '后台模型检测中' }}</strong>
         </span>
+        <span v-if="item.status === 'running' && item.estimatedText" class="bg-eta-pill">{{ item.estimatedText }}</span>
         <button
-          v-if="status !== 'running'"
           type="button"
           class="bg-upload-close"
-          aria-label="关闭上传提示"
-          @click="uploadStore.dismissBackgroundUploadNotice()"
+          aria-label="关闭检测提示"
+          @click="pollingStore.dismissBackgroundDetection(item.taskId)"
         >
           <AppIcon name="Close" :size="14" />
         </button>
       </div>
 
-      <p class="bg-upload-batch">{{ batchLabel }}<span v-if="totalCount"> · 共 {{ totalCount }} 张</span></p>
+      <p class="bg-upload-batch">
+        {{ item.taskNumber || item.folderName || item.taskId }}
+        <span v-if="item.totalImages"> · {{ item.processedImages || 0 }} / {{ item.totalImages }} 张</span>
+      </p>
       <el-progress
-        v-if="status === 'running'"
-        :percentage="progressPercent"
+        v-if="item.status === 'running'"
+        :percentage="item.progressPercent"
         :stroke-width="6"
         class="bg-upload-progress"
       />
-      <p class="bg-upload-msg">{{ liveMessage }}</p>
+      <p class="bg-upload-msg">{{ item.message }}</p>
 
       <div class="bg-upload-actions">
         <el-button
-          v-if="status === 'running' && route.path !== '/upload'"
-          size="small"
-          plain
-          @click="router.push('/upload')"
-        >查看上传页</el-button>
-        <el-button
-          v-if="status === 'running'"
+          v-if="item.status === 'running'"
           size="small"
           type="primary"
           plain
           @click="askAssistantProgress"
         >询问助手进度</el-button>
         <el-button
-          v-if="status === 'completed'"
           size="small"
-          type="primary"
-          @click="goUploadRecords"
-        >查看上传记录</el-button>
-        <el-button
-          v-if="status === 'failed'"
-          size="small"
-          type="warning"
-          @click="router.push('/upload')"
-        >前往处理</el-button>
+          :type="item.status === 'completed' ? 'primary' : 'default'"
+          :plain="item.status !== 'completed'"
+          @click="openDetectionDetail(item)"
+        >{{ item.status === 'completed' ? '查看结果与填写报告' : '查看任务' }}</el-button>
       </div>
     </aside>
-  </transition>
+  </div>
 </template>
 
 <script setup>
@@ -69,7 +125,7 @@ import { computed } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useRoute, useRouter } from 'vue-router'
 import AppIcon from './AppIcon.vue'
-import { useUploadStore, useTaskStore } from '@/stores/detectionTask'
+import { useUploadStore, useTaskStore, usePollingStore } from '@/stores/detectionTask'
 import { useUserStore } from '@/stores/user'
 import { useChatAssistantStore } from '@/stores/chatAssistant'
 
@@ -77,38 +133,42 @@ const route = useRoute()
 const router = useRouter()
 const uploadStore = useUploadStore()
 const taskStore = useTaskStore()
+const pollingStore = usePollingStore()
 const userStore = useUserStore()
 const chatAssistantStore = useChatAssistantStore()
 
 const { uploadingToOss, activeUploadTaskId, backgroundUploadNotice } = storeToRefs(uploadStore)
 const { taskList } = storeToRefs(taskStore)
+const { backgroundDetections } = storeToRefs(pollingStore)
 
 const activeTask = computed(() => {
   const id = activeUploadTaskId.value || backgroundUploadNotice.value.taskId
   return id ? taskList.value.find(item => item.taskId === id) || null : null
 })
 
-const status = computed(() => {
+const uploadStatus = computed(() => {
   if (uploadingToOss.value) return 'running'
   return backgroundUploadNotice.value.status || 'idle'
 })
 
-const visible = computed(() => {
-  if (status.value === 'running') return route.path !== '/upload'
-  return backgroundUploadNotice.value.visible && ['completed', 'failed'].includes(status.value)
+const uploadVisible = computed(() => {
+  if (uploadStatus.value === 'running') return route.path !== '/upload'
+  return backgroundUploadNotice.value.visible && ['completed', 'failed'].includes(uploadStatus.value)
 })
 
-const statusTitle = computed(() => ({
+const detectionCards = computed(() => backgroundDetections.value.slice(0, 3))
+
+const uploadStatusTitle = computed(() => ({
   running: '后台上传运行中',
   completed: '图片上传已完成',
   failed: '后台上传待处理'
-}[status.value] || '上传状态'))
+}[uploadStatus.value] || '上传状态'))
 
-const statusIcon = computed(() => ({
+const uploadStatusIcon = computed(() => ({
   running: 'Upload',
   completed: 'CircleCheck',
   failed: 'Warning'
-}[status.value] || 'Upload'))
+}[uploadStatus.value] || 'Upload'))
 
 const batchLabel = computed(() =>
   activeTask.value?.uploadNumber
@@ -127,7 +187,7 @@ const progressPercent = computed(() =>
 )
 
 const liveMessage = computed(() => {
-  if (status.value === 'running') {
+  if (uploadStatus.value === 'running') {
     return activeTask.value?.message || backgroundUploadNotice.value.message || '正在后台上传原图，无需停留等待…'
   }
   return backgroundUploadNotice.value.message || activeTask.value?.message || ''
@@ -143,15 +203,29 @@ function goUploadRecords() {
   uploadStore.dismissBackgroundUploadNotice()
   router.push({ path: target, query: keyword ? { keyword } : {} })
 }
+
+function openDetectionDetail(item) {
+  if (item.status !== 'running') {
+    pollingStore.dismissBackgroundDetection(item.taskId)
+  }
+  router.push({
+    path: '/inspection/tasks',
+    query: { taskId: item.taskId, boardAction: 'trace' }
+  })
+}
 </script>
 
 <style scoped>
-.bg-upload-banner {
+.bg-task-dock {
   position: fixed;
   right: 22px;
   bottom: 24px;
   z-index: 45;
-  width: min(340px, calc(100vw - 28px));
+  width: min(352px, calc(100vw - 28px));
+  display: grid;
+  gap: 10px;
+}
+.bg-upload-banner {
   padding: 14px 16px;
   border-radius: 12px;
   border: 1px solid #cbd5e1;
@@ -184,6 +258,16 @@ function goUploadRecords() {
   gap: 6px;
   font-size: 13.5px;
   color: var(--app-text, #0f172a);
+}
+.bg-eta-pill {
+  margin-left: auto;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #dbeafe;
+  color: #1d4ed8;
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
 }
 .bg-upload-banner.is-running .bg-upload-title .el-icon { color: var(--app-primary, #2563eb); }
 .bg-upload-banner.is-completed .bg-upload-title .el-icon { color: #16a34a; }

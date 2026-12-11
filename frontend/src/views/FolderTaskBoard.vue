@@ -242,12 +242,13 @@ import {boardDialog,employeeInbox,listLocation} from '@/utils/taskBoardNavigatio
 import {beijingDateTime} from '@/utils/beijingTime'
 import {mutationHeaders} from '@/utils/mutationVersion'
 import {useUserStore} from '@/stores/user'
+import {usePollingStore} from '@/stores/detectionTask'
 const TaskDialogs=defineAsyncComponent(()=>import('./ImageDetection.vue'))
 const employeeScopes = [
   {inbox:true, label:'全部待办'}, {inbox:true, kind:'detection', label:'待我检测'},
   {inbox:true, kind:'verification', label:'待我复检'}, {inbox:false, label:'全部任务'}
 ]
-const user=useUserStore(),supervisor=computed(()=>user.role==='SUPERVISOR'),api=captureAccountRequest()
+const user=useUserStore(),pollingStore=usePollingStore(),supervisor=computed(()=>user.role==='SUPERVISOR'),api=captureAccountRequest()
 const router=useRouter(),route=useRoute()
 const uploadScope=computed(()=>route.meta.uploadScope)
 const historyLedger=computed(()=>Boolean(route.meta.historyLedger))
@@ -489,12 +490,18 @@ async function confirmStart(){
   busy.value=true
   const origin=route.fullPath
   try {
-    const {modelId, threshold} = callSelection.value || {}
+    const {modelId, threshold, name} = callSelection.value || {}
     data(await api.post(url+'/'+row.taskId+'/start',null,{params:{version:row.assignmentVersion,modelId,threshold}}))
     startDialog.value=false
     startTarget.value=null
+    pollingStore.trackBackgroundDetection({
+      taskId: row.taskId,
+      taskNumber: row.detectionNumber || row.taskNumber || row.uploadNumber,
+      folderName: recordFolderLabel(row),
+      totalImages: row.totalImages,
+      modelLabel: name || '使用默认模型'
+    })
     if(route.fullPath!==origin)return
-    ElMessage.success('检测任务已提交')
     if(inbox.value)await router.push({path:'/inspection/tasks',query:{inbox:'0',assignedTaskId:row.taskId}})
     else await load()
   }
@@ -510,7 +517,12 @@ async function startRecheck(row){
     })
     if(route.fullPath!==origin)return
     data(await api.post('/api/detection/tasks/'+encodeURIComponent(row.taskId)+'/retry',null,{headers:mutationHeaders(row.mutationVersion)}))
-    ElMessage.success('重新检测任务已提交')
+    pollingStore.trackBackgroundDetection({
+      taskId: row.taskId,
+      taskNumber: row.detectionNumber || row.taskNumber || row.uploadNumber,
+      folderName: recordFolderLabel(row),
+      totalImages: row.totalImages
+    })
     if(route.fullPath===origin)await load()
   }catch(e){
     if(e==='cancel'||e==='close')return

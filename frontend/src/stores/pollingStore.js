@@ -1,20 +1,175 @@
 import { defineStore } from 'pinia'
+import { ref } from 'vue'
 import request, { captureAccountRequest } from '../api/request'
 import { accountSession } from '../utils/accountContext'
 import { resourceVersion, mutationHeaders, responseResourceVersion } from '../utils/mutationVersion'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElNotification } from 'element-plus'
 import { useTaskStore } from './taskStore'
 import { knownCount } from '../utils/countPresentation'
+
+export function estimateDetectionDuration(totalImages, processedImages = 0) {
+  const total = Number(totalImages) > 0 ? Number(totalImages) : 0
+  const done = Number(processedImages) > 0 ? Number(processedImages) : 0
+  const remaining = total > 0 ? Math.max(0, total - done) : 10
+  if (total > 0 && remaining === 0) return '即将完成'
+  const overhead = done > 0 ? 4 : 12
+  const seconds = Math.max(12, Math.round(overhead + remaining * 1.8))
+  if (seconds < 60) return `约 ${seconds} 秒`
+  if (seconds < 300) {
+    const mins = Math.floor(seconds / 60)
+    const rem = seconds % 60
+    return rem >= 10 ? `约 ${mins} 分 ${rem} 秒` : `约 ${mins} 分钟`
+  }
+  if (seconds < 3600) return `约 ${Math.ceil(seconds / 60)} 分钟`
+  return `约 ${(seconds / 3600).toFixed(1)} 小时`
+}
 
 export const usePollingStore = defineStore('polling', () => {
   // ==================== 全局轮询管理 ====================
 
   // 单个全局定时器，管理所有任务的轮询
   let globalPollingTimer = null
+  let backgroundDetectTimer = null
   let readEpoch = 0
+  const backgroundDetections = ref([])
   const invalidateTaskReads = () => { readEpoch++ }
-  accountSession.onReset(()=>{invalidateTaskReads();if(globalPollingTimer)clearInterval(globalPollingTimer);globalPollingTimer=null})
+  accountSession.onReset(() => {
+    invalidateTaskReads()
+    if (globalPollingTimer) clearInterval(globalPollingTimer)
+    globalPollingTimer = null
+    if (backgroundDetectTimer) clearInterval(backgroundDetectTimer)
+    backgroundDetectTimer = null
+    backgroundDetections.value = []
+  })
   const POLLING_INTERVAL = 3000 // 3秒轮询一次
+
+  function dismissBackgroundDetection(taskId) {
+    backgroundDetections.value = backgroundDetections.value.filter(item => item.taskId !== taskId)
+  }
+
+  function stopBackgroundDetectPolling() {
+    if (backgroundDetectTimer) {
+      clearInterval(backgroundDetectTimer)
+      backgroundDetectTimer = null
+    }
+  }
+
+  async function pollBackgroundDetectionEntry(entry) {
+    const openedRead = readEpoch
+    const lifetimeRequest = captureAccountRequest()
+    const res = await lifetimeRequest.get(`/api/detection/tasks/${encodeURIComponent(entry.taskId)}`)
+    if (openedRead !== readEpoch || res.data?.code !== 200 || !res.data?.data) return
+    lifetimeRequest.assert()
+    const data = res.data.data
+    const idx = backgroundDetections.value.findIndex(item => item.taskId === entry.taskId)
+    if (idx === -1) return
+    const current = backgroundDetections.value[idx]
+    const total = Number(data.totalImages ?? current.totalImages ?? 0)
+    const processed = Number(data.processedImages ?? data.successfulImages ?? current.processedImages ?? 0)
+    const status = String(data.status || '').toUpperCase()
+    const label = data.detectionNumber || data.taskNumber || current.taskNumber || current.folderName || current.taskId
+
+    if (status === 'COMPLETED' || status === 'PARTIAL_FAILED') {
+      const defects = Number(data.defectCount ?? 0)
+      backgroundDetections.value[idx] = {
+        ...current,
+        taskNumber: label,
+        totalImages: total,
+        processedImages: processed || total,
+        defectCount: defects,
+        status: 'completed',
+        progressPercent: 100,
+        estimatedText: '已完成',
+        message: status === 'PARTIAL_FAILED'
+          ? `检测已结束（部分失败，共处理 ${processed}/${total} 张，检出缺陷 ${defects} 处）`
+          : `模型检测已完成（共 ${total} 张，检出缺陷 ${defects} 处），可前往查看结果并填写初检报告`
+      }
+      ElNotification.success({
+        title: '图片检测任务已完成',
+        message: `「${label}」已完成模型推理（共 ${total} 张，检出缺陷 ${defects} 处），请前往查看结果并填写初检报告。`,
+        duration: 0
+      })
+      return
+    }
+    if (status === 'FAILED' || status === 'CANCELLED') {
+      const errText = data.message || '模型检测未能完成，请查看详情或重试'
+      backgroundDetections.value[idx] = {
+        ...current,
+        taskNumber: label,
+        totalImages: total,
+        processedImages: processed,
+        status: 'failed',
+        estimatedText: '',
+        message: errText
+      }
+      ElNotification.warning({
+        title: '图片检测任务异常',
+        message: `「${label}」检测未完成：${errText}`,
+        duration: 0
+      })
+      return
+    }
+    const percent = total > 0 ? Math.min(96, Math.max(8, Math.round((processed / total) * 100))) : (status === 'QUEUED' ? 15 : 45)
+    const eta = estimateDetectionDuration(total, processed)
+    backgroundDetections.value[idx] = {
+      ...current,
+      taskNumber: label,
+      totalImages: total,
+      processedImages: processed,
+      status: 'running',
+      progressPercent: percent,
+      estimatedText: `预计剩余 ${eta}`,
+      message: status === 'QUEUED'
+        ? `已排队等待模型调度（共 ${total || '—'} 张，预计耗时 ${eta}）`
+        : `模型推理进行中：已处理 ${processed} / ${total || '—'} 张（预计剩余 ${eta}）`
+    }
+  }
+
+  function ensureBackgroundDetectPolling() {
+    if (backgroundDetectTimer) return
+    backgroundDetectTimer = setInterval(async () => {
+      const active = backgroundDetections.value.filter(item => item.status === 'running')
+      if (!active.length) {
+        stopBackgroundDetectPolling()
+        return
+      }
+      await Promise.allSettled(active.map(entry => pollBackgroundDetectionEntry(entry).catch(() => {})))
+      if (!backgroundDetections.value.some(item => item.status === 'running')) {
+        stopBackgroundDetectPolling()
+      }
+    }, 4000)
+  }
+
+  function trackBackgroundDetection({ taskId, taskNumber, folderName, totalImages, modelLabel } = {}) {
+    if (!taskId) return ''
+    const total = Number(totalImages || 0)
+    const eta = estimateDetectionDuration(total, 0)
+    const label = taskNumber || folderName || taskId
+    const entry = {
+      taskId,
+      taskNumber: taskNumber || '',
+      folderName: folderName || label,
+      totalImages: total,
+      processedImages: 0,
+      defectCount: 0,
+      modelLabel: modelLabel || '',
+      status: 'running',
+      progressPercent: 10,
+      estimatedText: `预计耗时 ${eta}`,
+      message: `图片检测已在后台运行（共 ${total || '—'} 张，预计耗时 ${eta}），您无需停留等待。`
+    }
+    const existingIdx = backgroundDetections.value.findIndex(item => item.taskId === taskId)
+    if (existingIdx >= 0) backgroundDetections.value[existingIdx] = entry
+    else backgroundDetections.value.unshift(entry)
+
+    ElNotification.info({
+      title: '图片检测已转入后台运行',
+      message: `「${label}」（${total ? `共 ${total} 张，` : ''}预计耗时 ${eta}）正在后台执行模型推理，您可自由切换页面或随时询问智能助手进度，完成后将主动通知您。`,
+      duration: 7000
+    })
+    ensureBackgroundDetectPolling()
+    return eta
+  }
 
   // 启动全局轮询
   const startGlobalPolling = () => {
@@ -471,6 +626,9 @@ export const usePollingStore = defineStore('polling', () => {
   }
 
   return {
+    backgroundDetections,
+    trackBackgroundDetection,
+    dismissBackgroundDetection,
     pollTaskForId,
     startTaskDetection,
     fetchTaskList,

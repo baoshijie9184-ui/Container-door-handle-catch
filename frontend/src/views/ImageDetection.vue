@@ -75,10 +75,18 @@
                 </div>
               </el-form>
               <div v-if="folderSubmission" class="folder-submission-card">
+                <el-alert
+                  type="info"
+                  show-icon
+                  :closable="false"
+                  :title="`图片检测任务已在后台运行（预计耗时 ${folderSubmission.etaText || '约 1 分钟'}），您可自由切换页面或随时询问智能助手进度，完成后系统将主动通知您。`"
+                  style="margin-bottom: 10px;"
+                />
                 <dl class="single-submission-summary">
                   <div><dt>已提交任务</dt><dd>{{ folderSubmission.taskLabel }}</dd></div>
                   <div><dt>检测模型</dt><dd>{{ folderSubmission.modelLabel }}</dd></div>
                   <div><dt>置信度阈值</dt><dd>{{ formatEvidenceConfidence(folderSubmission.threshold) }}</dd></div>
+                  <div v-if="folderSubmission.etaText"><dt>预计耗时</dt><dd>{{ folderSubmission.etaText }}</dd></div>
                 </dl>
                 <router-link class="upload-route folder-workspace-link" :to="{ path: '/inspection/tasks', query: { assignedTaskId: folderSubmission.taskId } }">查看检测进度</router-link>
               </div>
@@ -536,13 +544,20 @@ async function handleFolderDetection() {
       params: { version: row.assignmentVersion, modelId, threshold }
     })
     if (res.data?.code !== 200) throw new Error(res.data?.message || '启动图片文件夹检测失败')
+    const etaText = pollingStore.trackBackgroundDetection({
+      taskId: row.taskId,
+      taskNumber: row.detectionNumber || row.taskNumber || row.uploadNumber,
+      folderName: row.folder || row.uploadNumber || row.taskId,
+      totalImages: row.totalImages,
+      modelLabel: name || '使用默认模型'
+    })
     folderSubmission.value = {
       taskId: row.taskId,
       taskLabel: row.detectionNumber || row.taskNumber || row.uploadNumber || row.taskId,
       modelLabel: name || '使用默认模型',
-      threshold: threshold ?? 0.5
+      threshold: threshold ?? 0.5,
+      etaText
     }
-    ElMessage.success('图片文件夹检测任务已提交')
     await loadFolderTasks()
   } catch (e) {
     ElMessage.error(e?.response?.data?.message || e?.message || '启动图片文件夹检测失败')
