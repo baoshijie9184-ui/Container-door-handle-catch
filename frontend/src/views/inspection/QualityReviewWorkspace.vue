@@ -20,12 +20,12 @@
           filterable
           clearable
           :loading="tasksLoading"
-          placeholder="选择待我复检的任务（支持按编号或文件夹搜索）"
+          placeholder="请选择待复检任务（支持按编号或文件夹搜索）"
           class="selector-input"
           @change="onTaskSelect"
         >
           <el-option
-            v-for="item in reviewTasks"
+            v-for="item in selectableTasks"
             :key="item.taskId"
             :value="item.taskId"
             :label="taskOptionLabel(item)"
@@ -70,7 +70,7 @@
             </div>
             <div class="summary-kpis">
               <div class="kpi-chip"><span>图片总数</span><strong>{{ detail.totalImages ?? '—' }} 张</strong></div>
-              <div class="kpi-chip"><span>模型检出缺陷</span><strong>{{ detail.defectCount ?? 0 }} 处</strong></div>
+              <div class="kpi-chip"><span>模型检出缺陷</span><strong>{{ modelDefectCount(detail) }} 处</strong></div>
               <div class="kpi-chip"><span>人工确认缺陷</span><strong>{{ reviewForm.confirmedDefectCount }} 处</strong></div>
               <div class="kpi-chip"><span>误报数</span><strong>{{ reviewForm.falsePositiveCount }} 处</strong></div>
               <div v-if="detail.dueAt" class="kpi-chip"><span>复检截止</span><strong>{{ formatTime(detail.dueAt) }}</strong></div>
@@ -183,6 +183,7 @@ import { fetchDetectionTaskTrace, reviewDetectionTask } from '@/api/detection'
 import { useUserStore } from '@/stores/user'
 import { beijingDateTime } from '@/utils/beijingTime'
 import { canReview, ownsQualityWork } from '@/utils/taskBoardStages'
+import { formatReviewCorrectionItems } from '@/utils/reviewCorrections'
 
 const route = useRoute()
 const router = useRouter()
@@ -201,6 +202,7 @@ const detail = ref(null)
 const submitting = ref(false)
 const submitError = ref('')
 const submittedSuccess = ref(false)
+const lastAutoRemark = ref('')
 
 const reviewForm = reactive({
   reviewConclusion: '',
@@ -219,6 +221,23 @@ const nextPendingTaskId = computed(() =>
   reviewTasks.value.find(item => item.taskId !== selectedTaskId.value)?.taskId || ''
 )
 
+const selectableTasks = computed(() => {
+  const list = [...reviewTasks.value]
+  if (detail.value?.taskId && !list.some(item => item.taskId === detail.value.taskId)) {
+    list.unshift({
+      taskId: detail.value.taskId,
+      verificationNumber: detail.value.verificationNumber,
+      detectionNumber: detail.value.detectionNumber,
+      taskNumber: detail.value.taskNumber,
+      uploadNumber: detail.value.uploadNumber,
+      folder: detail.value.imageFolderName || detail.value.uploadNumber,
+      totalImages: detail.value.totalImages,
+      defectCount: detail.value.defectCount
+    })
+  }
+  return list
+})
+
 function stageChain(item) {
   return [item.collectionNumber, item.uploadNumber, item.detectionNumber, item.verificationNumber]
     .filter(Boolean)
@@ -231,21 +250,67 @@ function taskOptionLabel(item) {
   return folder && folder !== num ? `${num} · ${folder}` : num
 }
 
+function modelDefectCount(d) {
+  if (Number.isFinite(Number(d?.defectCount)) && Number(d.defectCount) > 0) return Number(d.defectCount)
+  const counts = d?.statistics?.classCounts
+  if (counts && typeof counts === 'object') {
+    return Object.entries(counts).reduce((sum, [k, v]) => sum + (k !== 'Normal' ? Number(v || 0) : 0), 0)
+  }
+  return Number(d?.defectCount ?? 0)
+}
+
+function applyCorrectionsToReviewForm(summary) {
+  if (!summary || typeof summary !== 'object') return
+  const isDefect = label => Boolean(label) && label !== 'Normal'
+  const removedDefects = (summary.removed || []).reduce((acc, r) => acc + (isDefect(r?.label) ? Number(r.count || 0) : 0), 0)
+  const addedDefects = (summary.added || []).reduce((acc, r) => acc + (isDefect(r?.label) ? Number(r.count || 0) : 0), 0)
+  const defectToNormal = (summary.transitions || []).reduce(
+    (acc, t) => acc + (isDefect(t?.fromLabel) && !isDefect(t?.toLabel) ? Number(t.count || 0) : 0),
+    0
+  )
+  const normalToDefect = (summary.transitions || []).reduce(
+    (acc, t) => acc + (!isDefect(t?.fromLabel) && isDefect(t?.toLabel) ? Number(t.count || 0) : 0),
+    0
+  )
+  const baseDefects = modelDefectCount(detail.value)
+  const falsePositives = removedDefects + defectToNormal
+  const confirmedDefects = Math.max(0, baseDefects + addedDefects + normalToDefect - falsePositives)
+
+  reviewForm.falsePositiveCount = falsePositives
+  reviewForm.confirmedDefectCount = confirmedDefects
+  reviewForm.reviewConclusion = confirmedDefects > 0
+    ? 'CONFIRMED_DEFECT'
+    : (falsePositives > 0 ? 'FALSE_POSITIVE' : 'NORMAL_RELEASE')
+
+  const items = formatReviewCorrectionItems(summary)
+  const parts = items.map(i => `${i.text}×${i.count}`)
+  if (Number(summary.boxAdjustedCount || 0) > 0) {
+    parts.push(`调整框位置×${summary.boxAdjustedCount}`)
+  }
+  const editedCount = Number(summary.editedImageCount || 0)
+  if (editedCount > 0 || parts.length > 0) {
+    const autoText = parts.length
+      ? `已人工复检核对 ${editedCount} 张图片（${parts.join('、')}），确认缺陷 ${confirmedDefects} 处，误报 ${falsePositives} 处。`
+      : `已人工复检核对 ${editedCount} 张图片，确认缺陷 ${confirmedDefects} 处，误报 ${falsePositives} 处。`
+    if (!reviewForm.reviewRemark || reviewForm.reviewRemark === lastAutoRemark.value) {
+      reviewForm.reviewRemark = autoText
+      lastAutoRemark.value = autoText
+    }
+  }
+}
+
 async function loadReviewTasks() {
   tasksLoading.value = true
   tasksError.value = ''
   try {
-    const res = await request.get('/api/detection/tasks/board', {
+    const res = await request.get('/api/detection/board', {
       params: { mineOnly: true, page: 1, size: 100 }
     })
     if (res.data?.code !== 200) throw new Error(res.data?.message || '待复检任务读取失败')
-    const rows = Array.isArray(res.data?.data?.records) ? res.data.data.records : []
+    const rows = Array.isArray(res.data?.data?.items) ? res.data.data.items : []
     reviewTasks.value = rows.filter(row =>
       canReview(row) && row.qualityAssignee && ownsQualityWork(row, userStore.username)
     )
-    if (!selectedTaskId.value && reviewTasks.value.length) {
-      selectTask(reviewTasks.value[0].taskId)
-    }
   } catch (err) {
     tasksError.value = err?.response?.data?.message || err?.message || '待复检任务暂时无法读取'
   } finally {
@@ -262,6 +327,7 @@ async function loadDetail(taskId) {
   detailError.value = ''
   submitError.value = ''
   submittedSuccess.value = false
+  lastAutoRemark.value = ''
   try {
     const res = await fetchDetectionTaskTrace(taskId)
     if (res.data?.code !== 200 || !res.data?.data) {
@@ -269,16 +335,20 @@ async function loadDetail(taskId) {
     }
     const data = res.data.data
     detail.value = data
+    const baseDefects = modelDefectCount(data)
     reviewForm.reviewConclusion = data.reviewConclusion && data.reviewConclusion !== 'NEEDS_RECHECK'
       ? data.reviewConclusion
-      : ((data.defectCount ?? 0) > 0 ? 'CONFIRMED_DEFECT' : 'NORMAL_RELEASE')
-    reviewForm.confirmedDefectCount = Number.isFinite(Number(data.confirmedDefectCount))
+      : (baseDefects > 0 ? 'CONFIRMED_DEFECT' : 'NORMAL_RELEASE')
+    reviewForm.confirmedDefectCount = Number.isFinite(Number(data.confirmedDefectCount)) && data.confirmedDefectCount !== null
       ? Number(data.confirmedDefectCount)
-      : Number(data.defectCount ?? 0)
+      : baseDefects
     reviewForm.falsePositiveCount = Number.isFinite(Number(data.falsePositiveCount))
       ? Number(data.falsePositiveCount)
       : 0
     reviewForm.reviewRemark = data.reviewRemark || ''
+    if (!alreadyReviewed.value && data.reviewCorrections && Number(data.reviewCorrections.editedImageCount || 0) > 0) {
+      applyCorrectionsToReviewForm(data.reviewCorrections)
+    }
   } catch (err) {
     detail.value = null
     detailError.value = err?.response?.data?.message || err?.message || '无法加载任务详情，请刷新重试'
@@ -295,6 +365,9 @@ function selectTask(taskId) {
     }
     void loadDetail(taskId)
   } else {
+    if (route.query.taskId) {
+      router.replace({ path: '/inspection/review' })
+    }
     detail.value = null
   }
 }
@@ -304,13 +377,7 @@ function onTaskSelect(taskId) {
 }
 
 function onCorrectionsUpdated(summary) {
-  if (!summary) return
-  if (Number.isFinite(Number(summary.confirmedDefectCount))) {
-    reviewForm.confirmedDefectCount = Number(summary.confirmedDefectCount)
-  }
-  if (Number.isFinite(Number(summary.falsePositiveCount))) {
-    reviewForm.falsePositiveCount = Number(summary.falsePositiveCount)
-  }
+  applyCorrectionsToReviewForm(summary)
 }
 
 async function submitReview() {
