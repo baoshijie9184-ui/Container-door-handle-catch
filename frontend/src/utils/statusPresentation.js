@@ -204,7 +204,11 @@ const domains = {
   },
   deviceObservation: {
     ONLINE: entry('在线','success','Connection'), CONNECTED: entry('已连接','success','Connection'), NORMAL: entry('正常','success','CircleCheck'),
+    OK: entry('正常','success','CircleCheck'), RUN: entry('运行中','progress','Operation'), READY: entry('就绪','success','CircleCheck'),
     OFFLINE: entry('离线','warning','Monitor'), DISCONNECTED: entry('未连接','warning','Connection'), ERROR: entry('异常','danger','Warning'),
+    WARN: entry('预警','warning','Warning'), TIMEOUT: entry('超时','warning','Clock'), POWER_LOSS: entry('供电中断','danger','Warning'),
+    FAULT: entry('故障','danger','Warning'), DIRTY_LENS: entry('镜头污损','warning','Warning'), LOW_LIGHT: entry('光照不足','warning','Warning'),
+    EXCEPTION: entry('采集异常','danger','Warning'), BLUR: entry('图像模糊','warning','Warning'),
     RUNNING: entry('运行中','progress','Operation'), CAPTURING: entry('采集中','progress','Picture'), STOPPED: entry('已停止','info','Monitor'), IDLE: entry('空闲','info','Monitor'),
     UNKNOWN: entry('未知','info','Search')
   },

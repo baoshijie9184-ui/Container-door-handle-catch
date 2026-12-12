@@ -97,12 +97,28 @@ export function modelOperationDetails(item) {
 }
 const alertStatusLabels = { OPEN: '待处理', ACKNOWLEDGED: '已确认', RESOLVED: '已登记解决' }
 const alertLevelLabels = { MINOR: '轻微', MAJOR: '严重', CRITICAL: '紧急' }
-const alertTypeLabels = { CAPTURE_EXCEPTION: '采集异常', HEARTBEAT_OFFLINE: '心跳离线' }
+const alertTypeLabels = {
+  CAPTURE_EXCEPTION: '采集异常',
+  HEARTBEAT_OFFLINE: '心跳离线',
+  HEARTBEAT_JITTER: '心跳抖动',
+  EXPOSURE_DRIFT: '曝光漂移',
+  FRAME_DROP: '图像丢帧',
+  LENS_CONTAMINATION: '镜头污损',
+  CAMERA_OFFLINE: '相机离线',
+  DISK_HIGH_WATER: '磁盘高水位',
+  LIGHT_FLICKER: '补光频闪'
+}
 export const alertStatus = status => Object.hasOwn(alertStatusLabels, status) ? alertStatusLabels[status] : '状态未知'
 export const alertLevel = level => Object.hasOwn(alertLevelLabels, level) ? alertLevelLabels[level] : '级别未知'
 export const alertType = type => Object.hasOwn(alertTypeLabels, type) ? alertTypeLabels[type] : '类型未知'
-const modelStatusLabels = { READY: '待发布', PUBLISHED: '已发布', DISABLED: '已停用', ARCHIVED: '已下线', DRAFT: '草稿' }
-const deviceStatusLabels = { IN_USE: '使用中', MAINTENANCE: '维护中', IDLE: '空闲', OFFLINE: '离线', ONLINE: '在线', NORMAL: '正常', CONNECTED: '已连接', DISCONNECTED: '未连接', ERROR: '异常', RUNNING: '运行中', STOPPED: '已停止', CAPTURING: '采集中', UNKNOWN: '未知' }
+const modelStatusLabels = { READY: '待发布', PUBLISHED: '已发布', DISABLED: '已停用', ARCHIVED: '已下线', DRAFT: '已保存（待提交）' }
+const deviceStatusLabels = {
+  IN_USE: '使用中', MAINTENANCE: '维护中', IDLE: '空闲', OFFLINE: '离线', ONLINE: '在线',
+  NORMAL: '正常', OK: '正常', RUN: '运行中', READY: '就绪', CONNECTED: '已连接', DISCONNECTED: '未连接',
+  WARN: '预警', TIMEOUT: '超时', POWER_LOSS: '供电中断', FAULT: '故障', DIRTY_LENS: '镜头污损',
+  LOW_LIGHT: '光照不足', EXCEPTION: '采集异常', BLUR: '图像模糊',
+  ERROR: '异常', RUNNING: '运行中', STOPPED: '已停止', CAPTURING: '采集中', UNKNOWN: '未知'
+}
 export const modelStatus = status => Object.hasOwn(modelStatusLabels, status) ? modelStatusLabels[status] : '状态未知'
 export const deviceStatus = status => Object.hasOwn(deviceStatusLabels, status) ? deviceStatusLabels[status] : '未知'
 export const cardScope = scope => scope === 'SINGLE_ENTERPRISE' ? '全企业' : scope === 'OWNED_OR_ASSIGNED' ? '本人及分派任务' : ''
