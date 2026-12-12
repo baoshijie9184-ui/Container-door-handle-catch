@@ -178,7 +178,7 @@ public class AgentWorkbenchService implements AgentWorkbenchApi,AutoCloseable {
             var slot=mainSlot(actor,session);String id=slot.id();var job=slot.current();
             if(job!=null&&(Set.of("WAITING_PLAN","WAITING_INPUT").contains(job.status())
                     ||("WAITING_CHILD".equals(job.status())&&!stalledOnRecoverableChildren(actor,session,job))))
-                throw fail(409,"当前任务需要先在工作面板处理等待项");
+                throw fail(409,"当前任务有待处理事项，请先在下方提问卡片或任务面板中处理后再继续");
             if(job!=null&&"RUNNING".equals(job.status()))throw fail(409,"工作任务正在运行");
             boolean continuation=job!=null&&"READY".equals(job.status());
             if(!continuation&&job!=null&&job.data().get("logicalTaskId") instanceof String supersededTask){
@@ -730,13 +730,13 @@ public class AgentWorkbenchService implements AgentWorkbenchApi,AutoCloseable {
             record(WorkbenchStore.stable(actor.userId(),session,"automatic-plan:"+runId),"PLAN","PENDING",Map.of("logicalTaskId",logicalTaskId,"parentId",jobId,"title","请审阅执行计划","text",bounded(text,16000),"runId",runId,"tasks",List.of()));waitFor("WAITING_PLAN");
         }return waiting()?waitingReply():text;}
         public String waitingReply(){return switch(store.require(actor.userId(),session,jobId).status()){
-            case "WAITING_PLAN"->"计划已保存，请在工作面板审阅后继续。";
+            case "WAITING_PLAN"->"计划已保存，请在任务面板审阅后继续。";
             case "WAITING_INPUT"->"需要补充信息，请在下方提问卡片回答后继续。";
             default->{
                 var children=store.childRows(actor.userId(),session,jobId,logicalTaskId);
                 if(children.stream().anyMatch(child->child.status().equals("NEEDS_REVIEW")))yield "专业任务需要核对执行结果，请查看任务面板；系统没有自动重试。";
-                if(children.stream().anyMatch(child->child.status().equals("WAITING_INPUT")))yield "专业任务正在等待补充信息，请查看工作面板中的具体问题。";
-                if(children.stream().anyMatch(child->child.status().equals("WAITING_PLAN")))yield "专业任务正在等待计划审阅，请查看工作面板。";
+                if(children.stream().anyMatch(child->child.status().equals("WAITING_INPUT")))yield "专业任务正在等待补充信息，请在下方提问卡片回答后继续。";
+                if(children.stream().anyMatch(child->child.status().equals("WAITING_PLAN")))yield "专业任务正在等待计划审阅，请查看任务面板。";
                 if(children.stream().anyMatch(child->child.status().equals("RUNNING")))yield "专业任务已启动，尚未取得最终结果，可在任务面板查看进度。";
                 if(children.stream().anyMatch(child->child.status().equals("QUEUED")))yield "专业任务已排队，尚未完成，可在任务面板查看状态。";
                 yield "正在等待专业任务的结果核对，请查看任务面板中的实际状态。";

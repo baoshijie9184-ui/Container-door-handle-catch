@@ -302,10 +302,10 @@ const emptyApprovalQueue = computed(() => approvalOnly.value && listLoaded.value
 const reportNextStep = computed(() => {
   const state = detail.value?.status
   if (state === 'DRAFT') return own.value ? '核对编写意见和检测依据后，可提交主管审核。' : '报告已保存（待提交），需编写人提交后才能进入审核。'
-  if (state === 'SUBMITTED') return own.value ? (isSupervisor.value ? '由其他主管审批。如需修改，先撤回申请。' : '需要修改时，先撤回申请，再创建修订草稿。') : isSupervisor.value ? '核对检测依据和编写意见，再填写审批决定。' : '等待主管审批。'
-  if (state === 'APPROVED') return own.value ? '可导出当前版本，或创建修订草稿。' : '可导出当前版本。任务处置在检测记录中查看。'
-  if (state === 'REJECTED') return '编写人可根据审批意见创建修订草稿。'
-  if (state === 'WITHDRAWN') return '编写人可创建修订草稿。'
+  if (state === 'SUBMITTED') return own.value ? (isSupervisor.value ? '由其他主管审批。如需修改，先撤回申请。' : '需要修改时，先撤回申请，再创建修订报告。') : isSupervisor.value ? '核对检测依据和编写意见，再填写审批决定。' : '等待主管审批。'
+  if (state === 'APPROVED') return own.value ? '可导出当前报告，或创建修订报告。' : '可导出当前报告。任务处置在检测记录中查看。'
+  if (state === 'REJECTED') return '编写人可根据审批意见创建修订报告。'
+  if (state === 'WITHDRAWN') return '编写人可创建修订报告。'
   return '报告状态尚未确认，请重新读取后核对可用操作。'
 })
 const headers = { 'X-Report-Action': 'update' }
@@ -505,7 +505,7 @@ async function readLatestReport(){
  await load();if(detailVisible.value&&detail.value?.reportId)await openDetail(detail.value.reportId);reportChanged.value=false
 }
 async function reloadDraft(){
- try{await ElMessageBox.confirm('加载新版本会替换当前未保存标题与意见。需要保留时请先复制草稿。','重新加载报告',{type:'warning',confirmButtonText:'加载最新版本',cancelButtonText:'保留草稿'})}catch{return}
+ try{await ElMessageBox.confirm('重新加载会替换当前未保存的标题与意见，是否继续？','重新加载报告',{type:'warning',confirmButtonText:'加载最新内容',cancelButtonText:'保留当前内容'})}catch{return}
  const id=editingId.value;await openDetail(id);if(detail.value?.reportId===id&&detail.value.status==='DRAFT'){openEdit();reportChanged.value=false}
 }
 function loadRouteFilter() {

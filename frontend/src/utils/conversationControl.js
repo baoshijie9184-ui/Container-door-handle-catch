@@ -22,7 +22,7 @@ export function latestDeliveryNotice(state){
  const item=state?.inputs?.[0]
  if(!state?.enabled || !item || item.clockStatus==='UNRESOLVED')return ''
  if(item.status==='STARTED' && !state.run?.runId)return '消息已接收，正在启动助手…'
- if(item.status==='FAILED')return '上一条消息执行失败。请核对所选模型和执行记录后再发送。'
+ if(item.status==='FAILED')return '上一条消息执行失败。请核对所选模型和执行轨迹后再发送。'
  if(item.status==='EXPIRED')return '上一条消息等待超时。请核对会话状态后重新发送。'
  return ''
 }
