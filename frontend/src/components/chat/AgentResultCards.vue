@@ -71,7 +71,6 @@
           </template>
           <p v-if="card.type !== 'METRICS' && !card.items.length" class="card-empty"><AppIcon :name="card.status === 'OK' ? 'Files' : 'Warning'" :size="18" />{{ cardEmptyText(card) }}</p>
           <p v-if="card.message" class="card-note" :class="{ 'result-error': card.status !== 'OK' }">{{ card.message }}</p>
-          <footer>卡片读取时间 {{ formatDate(card.updatedAt) }}</footer>
         </article>
       </TransitionGroup>
     </template>
