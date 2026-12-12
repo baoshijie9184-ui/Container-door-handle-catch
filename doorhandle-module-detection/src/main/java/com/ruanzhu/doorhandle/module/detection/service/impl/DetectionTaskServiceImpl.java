@@ -1463,13 +1463,13 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         task.setReviewRemark(request == null ? null : request.getReviewRemark());
         task.setReviewer(resolveCurrentUsername());
         task.setReviewedAt(LocalDateTime.now());
-        reviewArchive.archive(task);
         task.setFlowStatus("CONFIRMED");
         task.setUpdatedAt(LocalDateTime.now());
         detectionTaskMapper.updateById(task);
         if(identities!=null)identities.recordPerformed(task,"reviewer");
         saveIdentity(task);
-        return buildProgressResponse(task, "复检已完成");
+        reviewArchive.archiveAsync(task);
+        return buildProgressResponse(task, "复检已完成（复检归档已在后台异步保存）");
     }
 
     @Override

@@ -146,7 +146,7 @@ public final class RoleAgentCatalog {
             if (drafts) {
                 reportTools.addAll(List.of("create_report_draft","edit_report_draft"));
                 if (reportWorkflow) {
-                    reportTools.addAll(List.of("submit_quality_report","withdraw_quality_report","revise_quality_report"));
+                    reportTools.addAll(List.of("submit_quality_report","save_and_submit_review_report","withdraw_quality_report","revise_quality_report"));
                     if (actor.supervisor()) reportTools.add("decide_quality_report");
                 }
             }

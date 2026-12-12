@@ -37,9 +37,9 @@ public class AgentReportGateway {
         if(!draftsEnabled()||runId==null||!runId.matches("[A-Za-z0-9_:.-]{1,128}")||callId==null||!callId.matches("[A-Za-z0-9_:.-]{1,160}"))
             throw new SecurityException("报告写入缺少持久运行上下文");
         boolean isDraft=Set.of("create_report_draft","edit_report_draft").contains(tool);
-        boolean isWorkflow=Set.of("submit_quality_report","withdraw_quality_report","decide_quality_report","revise_quality_report").contains(tool);
+        boolean isWorkflow=Set.of("submit_quality_report","save_and_submit_review_report","withdraw_quality_report","decide_quality_report","revise_quality_report").contains(tool);
         if(!isDraft&&!(isWorkflow&&workflowEnabled()))throw new SecurityException("报告写工具未授权");
-        if("decide_quality_report".equals(tool))actor.requireSupervisor();
+        if("decide_quality_report".equals(tool)||("save_and_submit_review_report".equals(tool)&&args.get("approveReason")!=null))actor.requireSupervisor();
         String requestId=digest(Map.of("runId",runId,"tool",tool,"arguments",args));
         return transaction.execute(status->{
             var rows=jdbc.queryForList("SELECT user_id,main_agent,status,lease_expires_at FROM agent_run WHERE run_id=? FOR UPDATE",runId);
@@ -56,6 +56,25 @@ public class AgentReportGateway {
                 case "create_report_draft"->reports.createDraft(actor,new QualityReportAgentApi.Draft((String)args.get("taskId"),(String)args.get("title"),(String)args.get("narrative")),origin);
                 case "edit_report_draft"->reports.editDraft(actor,new QualityReportAgentApi.Edit((String)args.get("reportId"),((Number)args.get("expectedVersion")).intValue(),(String)args.get("title"),(String)args.get("narrative")),origin);
                 case "submit_quality_report"->reports.submitReport(actor,(String)args.get("reportId"),((Number)args.get("expectedVersion")).intValue(),origin);
+                case "save_and_submit_review_report"->{
+                    String taskId=(String)args.get("taskId");
+                    String initialTitle=(String)args.get("initialTitle");
+                    String initialNarrative=(String)args.get("initialNarrative");
+                    if(initialTitle!=null&&!initialTitle.isBlank()&&initialNarrative!=null&&!initialNarrative.isBlank()){
+                        var initOrigin=new QualityReportAgentApi.Origin(digest(Map.of("runId",runId,"step","initial","taskId",taskId,"title",initialTitle)),runId,callId,"create_report_draft");
+                        reports.createDraft(actor,new QualityReportAgentApi.Draft(taskId,initialTitle,initialNarrative),initOrigin);
+                    }
+                    var createOrigin=new QualityReportAgentApi.Origin(digest(Map.of("runId",runId,"step","review_create","taskId",taskId,"title",args.get("title"))),runId,callId,"create_report_draft");
+                    var created=reports.createDraft(actor,new QualityReportAgentApi.Draft(taskId,(String)args.get("title"),(String)args.get("narrative")),createOrigin);
+                    var submitOrigin=new QualityReportAgentApi.Origin(digest(Map.of("runId",runId,"step","review_submit","reportId",created.report().reportId(),"version",created.report().version())),runId,callId,"submit_quality_report");
+                    var submitted=reports.submitReport(actor,created.report().reportId(),created.report().version(),submitOrigin);
+                    String approveReason=(String)args.get("approveReason");
+                    if(approveReason!=null&&!approveReason.isBlank()){
+                        var decideOrigin=new QualityReportAgentApi.Origin(digest(Map.of("runId",runId,"step","review_decide","reportId",submitted.report().reportId(),"version",submitted.report().version())),runId,callId,"decide_quality_report");
+                        yield reports.decideReport(actor,submitted.report().reportId(),submitted.report().version(),"APPROVE",approveReason,decideOrigin);
+                    }
+                    yield submitted;
+                }
                 case "withdraw_quality_report"->reports.withdrawReport(actor,(String)args.get("reportId"),((Number)args.get("expectedVersion")).intValue(),origin);
                 case "revise_quality_report"->reports.reviseReport(actor,(String)args.get("reportId"),((Number)args.get("expectedVersion")).intValue(),origin);
                 case "decide_quality_report"->reports.decideReport(actor,(String)args.get("reportId"),((Number)args.get("expectedVersion")).intValue(),(String)args.get("decision"),(String)args.get("reason"),origin);

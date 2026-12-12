@@ -45,4 +45,21 @@ class ReviewImageArchiveTest {
         assertThrows(BusinessException.class,()->service.archive(task));
         verifyNoInteractions(db);
     }
+
+    @Test void archiveAsyncRunsInBackgroundAndSavesReference() throws Exception {
+        var users=mock(BusinessUserDirectory.class);var annotations=mock(ReviewAnnotations.class);
+        var oss=mock(OssStorageService.class);var db=mock(JdbcTemplate.class);var json=new ObjectMapper();
+        when(users.authenticated()).thenReturn(new BusinessUserDirectory.Identity(7,"reviewer",true));
+        when(users.employeeNumber(7)).thenReturn("SUP-0002");
+        var task=new DetectionTask();task.setId(2L);task.setTaskId("det_async");task.setCreatedBy("DET-0001");
+        task.setUploadNumber("SC-003");task.setDetectionNumber("JC-004");task.setVerificationNumber("FJ-006");
+        task.setOriginalImageKeysJson("[]");task.setConfirmedDefectCount(0);task.setFalsePositiveCount(0);
+        var latch=new java.util.concurrent.CountDownLatch(1);
+        when(db.update(anyString(),any(Object[].class))).thenAnswer(inv->{latch.countDown();return 1;});
+        var service=new ReviewImageArchive(users,annotations,oss,db,json);
+        service.archiveAsync(task);
+        assertTrue(latch.await(5, java.util.concurrent.TimeUnit.SECONDS));
+        verify(oss,times(1)).putObject(contains("metadata.json"),any(),anyLong(),eq("application/json"));
+        verify(db,times(1)).update(anyString(),any(Object[].class));
+    }
 }

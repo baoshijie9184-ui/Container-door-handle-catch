@@ -8,16 +8,28 @@ import com.ruanzhu.doorhandle.module.detection.entity.DetectionTask;
 import com.ruanzhu.doorhandle.module.detection.service.detection.UploadFolders;
 import com.ruanzhu.doorhandle.module.infra.service.OssStorageService;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import java.io.ByteArrayInputStream;
 import java.util.*;
 import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicInteger;
 
-/** The review transaction publishes its archive reference only after every OSS write succeeds. */
+/** Publishes review archive references to OSS; supports synchronous archiving and post-commit async archiving. */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class ReviewImageArchive {
+    private static final AtomicInteger BG_SEQ = new AtomicInteger(1);
+    private static final ExecutorService ASYNC_POOL = Executors.newFixedThreadPool(4, runnable -> {
+        Thread thread = new Thread(runnable, "review-archive-bg-" + BG_SEQ.getAndIncrement());
+        thread.setDaemon(true);
+        return thread;
+    });
+
     private final BusinessUserDirectory users;
     private final ReviewAnnotations annotations;
     private final OssStorageService storage;
@@ -27,8 +39,65 @@ public class ReviewImageArchive {
     private int maxImages = 2000;
 
     public void archive(DetectionTask task) {
-        var actor=users.authenticated();
-        String employee=users.employeeNumber(actor.userId());
+        var actor = users.authenticated();
+        String employee = users.employeeNumber(actor.userId());
+        doArchive(task, actor, employee);
+    }
+
+    /** Schedules OSS review archiving after the enclosing transaction commits so review submission returns immediately. */
+    public void archiveAsync(DetectionTask task) {
+        var actor = users.authenticated();
+        String employee = users.employeeNumber(actor.userId());
+        DetectionTask snapshot = copyForArchive(task);
+        Runnable job = () -> ASYNC_POOL.submit(() -> {
+            long started = System.currentTimeMillis();
+            try {
+                doArchive(snapshot, actor, employee);
+                log.info("Async review archive completed: taskId={}, elapsedMs={}",
+                        snapshot.getTaskId(), System.currentTimeMillis() - started);
+            } catch (Exception ex) {
+                log.warn("Async review archive failed: taskId={}, elapsedMs={}, reason={}",
+                        snapshot.getTaskId(), System.currentTimeMillis() - started, ex.getMessage());
+            }
+        });
+        if (TransactionSynchronizationManager.isActualTransactionActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    job.run();
+                }
+            });
+        } else {
+            job.run();
+        }
+    }
+
+    private static DetectionTask copyForArchive(DetectionTask src) {
+        DetectionTask copy = new DetectionTask();
+        copy.setId(src.getId());
+        copy.setTaskId(src.getTaskId());
+        copy.setDispatchId(src.getDispatchId());
+        copy.setUploadNumber(src.getUploadNumber());
+        copy.setDetectionNumber(src.getDetectionNumber());
+        copy.setVerificationNumber(src.getVerificationNumber());
+        copy.setBatchNo(src.getBatchNo());
+        copy.setWorkOrderNo(src.getWorkOrderNo());
+        copy.setSourceOssPrefix(src.getSourceOssPrefix());
+        copy.setResultJsonOssKey(src.getResultJsonOssKey());
+        copy.setOriginalImageKeysJson(src.getOriginalImageKeysJson());
+        copy.setPreviewImageKeysJson(src.getPreviewImageKeysJson());
+        copy.setReviewAnnotationsJson(src.getReviewAnnotationsJson());
+        copy.setStatus(src.getStatus());
+        copy.setReviewConclusion(src.getReviewConclusion());
+        copy.setSeverityLevel(src.getSeverityLevel());
+        copy.setConfirmedDefectCount(src.getConfirmedDefectCount());
+        copy.setFalsePositiveCount(src.getFalsePositiveCount());
+        copy.setReviewRemark(src.getReviewRemark());
+        copy.setReviewedAt(src.getReviewedAt());
+        return copy;
+    }
+
+    private void doArchive(DetectionTask task, BusinessUserDirectory.Identity actor, String employee) {
         String verificationNumber=TaskNumbers.display(task.getVerificationNumber());
         String prefix=UploadFolders.review(actor.supervisor(),employee,verificationNumber);
         try {

@@ -11,8 +11,8 @@ import java.util.*;
 
 /** 模型参数仅包含业务资料；账号、运行、幂等编号和调用关联由服务端生成。 */
 public final class ReportTools implements AgentTool {
-    public static final Set<String> NAMES=Set.of("list_quality_reports","get_quality_report","get_report_audit_trail","create_report_draft","edit_report_draft","submit_quality_report","withdraw_quality_report","revise_quality_report","decide_quality_report");
-    public static boolean writeTool(String name){return Set.of("create_report_draft","edit_report_draft","submit_quality_report","withdraw_quality_report","revise_quality_report","decide_quality_report").contains(name);}
+    public static final Set<String> NAMES=Set.of("list_quality_reports","get_quality_report","get_report_audit_trail","create_report_draft","edit_report_draft","submit_quality_report","save_and_submit_review_report","withdraw_quality_report","revise_quality_report","decide_quality_report");
+    public static boolean writeTool(String name){return Set.of("create_report_draft","edit_report_draft","submit_quality_report","save_and_submit_review_report","withdraw_quality_report","revise_quality_report","decide_quality_report").contains(name);}
     private final String name,runId;
     private final AgentActor actor;
     private final AgentReportGateway gateway;
@@ -27,6 +27,7 @@ public final class ReportTools implements AgentTool {
         case "create_report_draft"->"保存本人检测报告（已保存待提交；初检报告标题以【初检报告】开头且无需单独送审，复检报告标题以【复检报告】开头）。";
         case "edit_report_draft"->"修改本人已保存（待提交）报告(先读版本 expectedVersion)。";
         case "submit_quality_report"->"将本人已保存的复检报告正式提交主管审核(需 expectedVersion；初检报告无需单独送审)。";
+        case "save_and_submit_review_report"->"一次完成复检报告保存并提交主管审核（可选同时保存 initialTitle/initialNarrative 初检报告；主管如明确要求终审通过还可传 approveReason 一步完成审核）。";
         case "withdraw_quality_report"->"撤回本人待审核报告(需 expectedVersion)。";
         case "revise_quality_report"->"基于已有报告创建修订版(需 expectedVersion)。";
         case "decide_quality_report"->"主管审核通过/驳回他人待审核报告(需 expectedVersion 与 reason)。";
@@ -39,6 +40,7 @@ public final class ReportTools implements AgentTool {
             case "create_report_draft"->{fields.put("taskId",Map.of("type","string","pattern","^[A-Za-z0-9_-]{1,128}$"));draftFields(fields);required=List.of("taskId","title","narrative");}
             case "edit_report_draft"->{fields.put("reportId",reportId());fields.put("expectedVersion",integer(1,Integer.MAX_VALUE,1));draftFields(fields);required=List.of("reportId","expectedVersion","title","narrative");}
             case "submit_quality_report","withdraw_quality_report","revise_quality_report"->{fields.put("reportId",reportId());fields.put("expectedVersion",integer(1,Integer.MAX_VALUE,1));required=List.of("reportId","expectedVersion");}
+            case "save_and_submit_review_report"->{fields.put("taskId",Map.of("type","string","pattern","^[A-Za-z0-9_-]{1,128}$"));draftFields(fields);fields.put("initialTitle",text(1,120));fields.put("initialNarrative",text(1,10000));fields.put("approveReason",text(1,1000));required=List.of("taskId","title","narrative");}
             case "decide_quality_report"->{fields.put("reportId",reportId());fields.put("expectedVersion",integer(1,Integer.MAX_VALUE,1));fields.put("decision",Map.of("type","string","enum",List.of("APPROVE","REJECT")));fields.put("reason",text(1,1000));required=List.of("reportId","expectedVersion","decision","reason");}
             default->throw new IllegalArgumentException("未登记报告工具");
         }
@@ -56,6 +58,7 @@ public final class ReportTools implements AgentTool {
             String effect=switch(name){
                 case "create_report_draft","edit_report_draft","revise_quality_report"->"PRIVATE_DRAFT_SAVED";
                 case "submit_quality_report"->"REPORT_SUBMITTED";
+                case "save_and_submit_review_report"->args.containsKey("approveReason")?"REPORT_DECIDED":"REPORT_SUBMITTED";
                 case "withdraw_quality_report"->"REPORT_WITHDRAWN";
                 case "decide_quality_report"->"REPORT_DECIDED";
                 default->"NONE";
@@ -64,6 +67,7 @@ public final class ReportTools implements AgentTool {
                 case "create_report_draft","edit_report_draft"->"报告已保存（待提交），尚未送主管审核";
                 case "revise_quality_report"->"已基于原报告创建新的修订版本（待提交）";
                 case "submit_quality_report"->"复检报告已正式提交主管审核";
+                case "save_and_submit_review_report"->args.containsKey("approveReason")?"复检报告已保存、提交并完成主管终审":"复检报告已保存并正式提交主管审核";
                 case "withdraw_quality_report"->"检测报告已撤回";
                 case "decide_quality_report"->"检测报告审批已完成，结果已写入审计日志";
                 default->"报告状态以 data 中的实际状态为准";
@@ -82,7 +86,7 @@ public final class ReportTools implements AgentTool {
         for(var entry:args.entrySet()){
             String key=entry.getKey();Object value=entry.getValue();
             if(Set.of("page","size","expectedVersion").contains(key)){number(args,key,1,key.equals("expectedVersion")?Integer.MAX_VALUE:key.equals("page")?10000:100);continue;}
-            int max=key.equals("narrative")?10000:key.equals("reason")?1000:key.equals("title")?120:128;
+            int max=Set.of("narrative","initialNarrative").contains(key)?10000:Set.of("reason","approveReason").contains(key)?1000:Set.of("title","initialTitle").contains(key)?120:128;
             if(!(value instanceof String s)||s.isBlank()||s.length()>max)throw new IllegalArgumentException();
             if(key.equals("reportId")&&!s.matches("(?:qr-[A-Za-z0-9-]{3,60}|RPT-[A-Za-z0-9_-]{3,60})"))throw new IllegalArgumentException();
             if(key.equals("taskId")&&!s.matches("[A-Za-z0-9_-]{1,128}"))throw new IllegalArgumentException();
