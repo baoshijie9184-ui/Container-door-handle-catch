@@ -22,19 +22,47 @@
       <form v-if="!collapsed" class="iq-body" @submit.prevent="submit">
         <div v-if="type === 'SINGLE' || type === 'MULTIPLE'" class="iq-options" :role="type === 'SINGLE' ? 'radiogroup' : 'group'" :aria-label="type === 'SINGLE' ? '选择一项' : '选择一项或多项'">
           <button
-            v-for="(option, optIdx) in options"
-            :key="option"
+            v-for="(opt, optIdx) in parsedOptions"
+            :key="opt.raw"
             type="button"
             class="iq-option"
-            :class="{ 'is-selected': isSelected(option) }"
+            :class="{ 'is-selected': isSelected(opt.raw), 'is-recommended': opt.recommended }"
             :disabled="busy"
-            :aria-pressed="isSelected(option)"
-            @click="choose(option)"
+            :aria-pressed="isSelected(opt.raw)"
+            @click="choose(opt.raw)"
           >
             <span class="iq-option-num">{{ optIdx + 1 }}</span>
-            <span class="iq-option-label">{{ option }}</span>
-            <AppIcon v-if="isSelected(option)" name="Check" :size="14" class="iq-option-check" />
+            <span v-if="opt.recommended" class="iq-rec-tag">推荐</span>
+            <span class="iq-option-label">{{ opt.label }}</span>
+            <AppIcon v-if="isSelected(opt.raw)" name="Check" :size="14" class="iq-option-check" />
           </button>
+
+          <button
+            type="button"
+            class="iq-option iq-option-other"
+            :class="{ 'is-selected': isCustomActive }"
+            :disabled="busy"
+            :aria-pressed="isCustomActive"
+            @click="toggleCustom"
+          >
+            <span class="iq-option-num">{{ parsedOptions.length + 1 }}</span>
+            <span class="iq-option-label">其他（请写出你的答案）</span>
+            <AppIcon v-if="isCustomActive" name="Check" :size="14" class="iq-option-check" />
+          </button>
+
+          <div v-if="isCustomActive" class="iq-custom-wrap">
+            <input
+              ref="customInputRef"
+              v-model="customText"
+              type="text"
+              class="iq-custom-input"
+              :disabled="busy"
+              :maxlength="WORKBENCH_RESPONSE_LIMIT"
+              aria-label="自定义回答"
+              placeholder="请写出你的答案…"
+              @keydown.enter.prevent="submit"
+            />
+          </div>
         </div>
 
         <div v-else-if="type === 'TEXT'" class="iq-text-wrap">
@@ -56,8 +84,8 @@
 
         <footer class="iq-footer">
           <span v-if="error" class="iq-error" role="alert">{{ error }}</span>
-          <span v-else-if="type === 'MULTIPLE'" class="iq-hint">可多选，已选 {{ selectedList.length }} 项</span>
-          <span v-else class="iq-hint">补充后助手将继续执行</span>
+          <span v-else-if="type === 'MULTIPLE'" class="iq-hint">可多选，已选 {{ selectedCount }} 项</span>
+          <span v-else class="iq-hint">选择或填写后点击「继续」</span>
           <div class="iq-actions">
             <button type="button" class="iq-btn-skip" :disabled="busy" @click="skip">跳过</button>
             <button type="submit" class="iq-btn-continue" :disabled="busy || !ready">
@@ -71,13 +99,15 @@
 </template>
 
 <script setup>
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, nextTick, reactive, ref, watch } from 'vue'
 import {
   WORKBENCH_RESPONSE_LIMIT,
   workbenchQuestionType,
   workbenchQuestionOptions,
   workbenchAnswerReady
 } from '@/utils/workbenchPresentation'
+
+const RECOMMENDED_PREFIX_RE = /^(?:（推荐）|\(推荐\)|\(Recommended\)|【推荐】|推荐[:：])\s*/i
 
 const props = defineProps({
   questions: { type: Array, default: () => [] },
@@ -90,6 +120,9 @@ const index = ref(0)
 const collapsed = ref(false)
 const drafts = reactive({})
 const selections = reactive({})
+const customMode = reactive({})
+const customDrafts = reactive({})
+const customInputRef = ref(null)
 
 watch(() => props.questions.length, len => {
   if (index.value >= len) index.value = Math.max(0, len - 1)
@@ -100,10 +133,21 @@ const current = computed(() => props.questions[index.value] || null)
 const questionText = computed(() => String(current.value?.data?.text || '请补充继续执行所需的信息').trim())
 const type = computed(() => workbenchQuestionType(current.value?.data))
 const options = computed(() => type.value === 'UNKNOWN' ? [] : workbenchQuestionOptions(current.value?.data))
+const parsedOptions = computed(() => options.value.map(raw => {
+  const recommended = RECOMMENDED_PREFIX_RE.test(raw)
+  const label = recommended ? raw.replace(RECOMMENDED_PREFIX_RE, '').trim() || raw : raw
+  return { raw, label, recommended }
+}))
 
 const draftText = computed({
   get: () => current.value ? (drafts[current.value.id] || '') : '',
   set: value => { if (current.value) drafts[current.value.id] = value }
+})
+
+const isCustomActive = computed(() => Boolean(current.value && customMode[current.value.id]))
+const customText = computed({
+  get: () => current.value ? (customDrafts[current.value.id] || '') : '',
+  set: value => { if (current.value) customDrafts[current.value.id] = value }
 })
 
 const selectedList = computed(() => {
@@ -112,23 +156,38 @@ const selectedList = computed(() => {
   return Array.isArray(val) ? val : []
 })
 
-const currentAnswer = computed(() => {
-  if (!current.value) return ''
-  if (type.value === 'MULTIPLE') return selectedList.value
-  return drafts[current.value.id] || ''
-})
+const selectedCount = computed(() => selectedList.value.length + (isCustomActive.value && customText.value.trim() ? 1 : 0))
 
-const ready = computed(() => Boolean(current.value && workbenchAnswerReady(current.value.data, currentAnswer.value)))
+const ready = computed(() => {
+  if (!current.value) return false
+  if (type.value === 'TEXT') return workbenchAnswerReady(current.value.data, draftText.value)
+  if (type.value === 'SINGLE') {
+    if (isCustomActive.value) {
+      const trimmed = customText.value.trim()
+      return Boolean(trimmed && trimmed.length <= WORKBENCH_RESPONSE_LIMIT)
+    }
+    return workbenchAnswerReady(current.value.data, drafts[current.value.id] || '')
+  }
+  if (type.value === 'MULTIPLE') {
+    if (isCustomActive.value) {
+      const trimmed = customText.value.trim()
+      return Boolean((trimmed && trimmed.length <= WORKBENCH_RESPONSE_LIMIT) || selectedList.value.length > 0)
+    }
+    return workbenchAnswerReady(current.value.data, selectedList.value)
+  }
+  return false
+})
 
 function isSelected(option) {
   if (!current.value) return false
-  if (type.value === 'SINGLE') return drafts[current.value.id] === option
+  if (type.value === 'SINGLE') return !isCustomActive.value && drafts[current.value.id] === option
   return selectedList.value.includes(option)
 }
 
 function choose(option) {
   if (!current.value || props.busy) return
   if (type.value === 'SINGLE') {
+    customMode[current.value.id] = false
     drafts[current.value.id] = option
   } else {
     const prev = selectedList.value
@@ -138,9 +197,37 @@ function choose(option) {
   }
 }
 
+function toggleCustom() {
+  if (!current.value || props.busy) return
+  const id = current.value.id
+  if (type.value === 'SINGLE') {
+    customMode[id] = true
+    nextTick(() => customInputRef.value?.focus())
+  } else {
+    customMode[id] = !customMode[id]
+    if (customMode[id]) nextTick(() => customInputRef.value?.focus())
+  }
+}
+
 function submit() {
   if (!current.value || props.busy || !ready.value) return
-  emit('command', { item: current.value, action: 'answer', input: { answer: currentAnswer.value } })
+  if (type.value === 'SINGLE' && isCustomActive.value) {
+    emit('command', { item: current.value, action: 'answer', input: { answer: customText.value.trim(), custom: true } })
+    return
+  }
+  if (type.value === 'MULTIPLE') {
+    const trimmed = isCustomActive.value ? customText.value.trim() : ''
+    const merged = trimmed && !selectedList.value.includes(trimmed)
+      ? [...selectedList.value, trimmed]
+      : [...selectedList.value]
+    emit('command', {
+      item: current.value,
+      action: 'answer',
+      input: trimmed ? { answer: merged, custom: true } : { answer: merged }
+    })
+    return
+  }
+  emit('command', { item: current.value, action: 'answer', input: { answer: drafts[current.value.id] || '' } })
 }
 
 function skip() {
@@ -249,7 +336,7 @@ function skip() {
 .iq-option {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 9px;
   width: 100%;
   padding: 8px 10px;
   border: 1px solid #e4ecf7;
@@ -272,6 +359,10 @@ function skip() {
   color: #0e3d82;
   font-weight: 500;
 }
+.iq-option-other {
+  background: #fafcff;
+  color: var(--app-text-secondary, #53647d);
+}
 .iq-option-num {
   flex: 0 0 22px;
   width: 22px;
@@ -289,6 +380,16 @@ function skip() {
   background: var(--app-primary, #1764cc);
   color: #ffffff;
 }
+.iq-rec-tag {
+  flex-shrink: 0;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #e1effe;
+  color: var(--app-primary, #1764cc);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.5;
+}
 .iq-option-label {
   flex: 1;
   min-width: 0;
@@ -297,6 +398,25 @@ function skip() {
 .iq-option-check {
   color: var(--app-primary, #1764cc);
   flex-shrink: 0;
+}
+.iq-custom-wrap {
+  padding: 2px 0 0 31px;
+}
+.iq-custom-input {
+  width: 100%;
+  box-sizing: border-box;
+  height: 36px;
+  padding: 0 11px;
+  border: 1px solid var(--app-primary, #1764cc);
+  border-radius: 8px;
+  background: #ffffff;
+  color: var(--app-text, #1a2433);
+  font-size: 13.5px;
+  font-family: inherit;
+}
+.iq-custom-input:focus {
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(23, 100, 204, 0.14);
 }
 .iq-text-wrap {
   position: relative;
