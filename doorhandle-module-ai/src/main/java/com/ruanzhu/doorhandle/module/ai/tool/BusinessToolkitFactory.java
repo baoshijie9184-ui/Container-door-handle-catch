@@ -134,7 +134,7 @@ public class BusinessToolkitFactory {
             for(var name:List.of("captureDate","collector","deviceName","imageFolderName"))fields.put(name,Map.of("type","string","minLength",1,"maxLength",64));
             fields.put("region", Map.of("type","string","enum",CollectionCities.NAMES));
             fields.put("captureDate",Map.of("type","string","pattern","^[0-9]{4}-[0-9]{2}-[0-9]{2}$","description","用户确认的采集日期 YYYY-MM-DD，不按当前日期猜测"));
-            fields.put("modelId",Map.of("type","integer","minimum",1,"maximum",2147483647));fields.put("threshold",Map.of("type","number","minimum",0,"maximum",1,"default",0.5));
+            fields.put("modelId",Map.of("type","integer","minimum",1,"maximum",2147483647));fields.put("threshold",Map.of("type","number","minimum",0.3,"maximum",0.8,"default",0.5));
             fields.put("replacesActionId",Map.of("type","string","pattern","^[A-Za-z0-9_-]{1,128}$","description","用户明确要求修改当前运行已有待确认提议时传其 actionId，包括替换为完全不同的图片；原提议随新提议失效"));
             return Map.of("type","object","additionalProperties",false,"anyOf",List.of(Map.of("required",List.of("fileIds")),Map.of("required",List.of("businessImages"))),"properties",fields);
         }

@@ -55,8 +55,8 @@ final class DetectionOperationTools implements AgentTool {
             case "operate_detection_task" -> "操作检测任务(JC)：START 启动检测 / RETRY 重跑检测 / REASSIGN 改派初检员(需 assignee)。";
             case "assign_quality_review" -> "将已初检任务(JC)分派复检员工或主管复检(FJ)。";
             case "submit_quality_stage" -> "提交复检/处置/返工结果：stage=REVIEW(复检结论)/DISPOSITION(质量处置)/REWORK(返工结果)。";
-            case "list_duplicate_tickets" -> "查待处理重复检测记录。";
-            case "resolve_duplicate_ticket" -> "裁定重复检测记录。";
+            case "list_duplicate_tickets" -> "查待处理重复图片复查记录。";
+            case "resolve_duplicate_ticket" -> "裁定重复图片复查记录。";
             case "get_dashboard_overview" -> "获取首页综合统计总览(趋势/缺陷六分类/地区/模型/复检/待办)。";
             default -> "执行检测业务操作";
         };
@@ -91,7 +91,7 @@ final class DetectionOperationTools implements AgentTool {
                 props.put("taskRef", Map.of("type", "string", "minLength", 1, "maxLength", 128, "description", "JC 短号或 taskId"));
                 props.put("assignee", Map.of("type", "string", "maxLength", 64));
                 props.put("modelId", Map.of("type", "integer", "minimum", 1, "maximum", 2147483647));
-                props.put("threshold", Map.of("type", "number", "minimum", 0, "maximum", 1));
+                props.put("threshold", Map.of("type", "number", "minimum", 0.3, "maximum", 0.8, "default", 0.5));
                 required = List.of("action", "taskRef");
             }
             case "assign_quality_review" -> {
@@ -150,7 +150,7 @@ final class DetectionOperationTools implements AgentTool {
                         string(input, "assignee"), optionalString(input, "remark", null));
                 case "operate_detection_task" -> switch (string(input, "action")) {
                     case "START" -> api.startDetectionTask(actor, string(input, "taskRef"),
-                            optionalInteger(input, "modelId", 1, Integer.MAX_VALUE), optionalBigDecimal(input, "threshold", 0.0, 1.0));
+                            optionalInteger(input, "modelId", 1, Integer.MAX_VALUE), optionalBigDecimal(input, "threshold", 0.3, 0.8));
                     case "RETRY" -> api.retryDetectionTask(actor, string(input, "taskRef"));
                     case "REASSIGN" -> api.reassignDetectionTask(actor, string(input, "taskRef"), string(input, "assignee"));
                     default -> throw new IllegalArgumentException("不支持的检测任务操作类型");
