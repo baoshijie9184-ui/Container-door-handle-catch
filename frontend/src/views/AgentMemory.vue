@@ -156,19 +156,19 @@ import CollectionEmptyState from '@/components/CollectionEmptyState.vue'
 import AppPagination from '@/components/AppPagination.vue'
 import { useClientPagination } from '@/composables/useClientPagination'
 import {memoryLifecycleCode,memoryTime} from '@/utils/memoryPresentation'
+import {useUserStore} from '@/stores/user'
+import {beijingDateTime,businessTimestamp} from '@/utils/beijingTime'
+import {memoryPreferences,memoryList,memoryAudit,personalMemory,changeMemoryPreferences,deletePersonalMemory,updatePersonalMemory,verifyMemoryExtraction,memoryLifecycle,changeMemoryLifecycle,verifyMemoryCleanup,memoryCleanupReviews,memoryExtractionReviews} from '@/api/agentMemory'
 import '@/assets/cc-switch-hub.css'
 const duplicatePanel=ref(null)
 const memoryQuery=ref('')
+const user=useUserStore(),loading=ref(false),busy=ref(false),error=ref(''),listError=ref(''),settings=ref(null),items=ref([]),audit=ref([]),hasMore=ref(false),nextOffset=ref(null)
 const visibleItems=computed(()=>{
   const query=memoryQuery.value.trim().toLocaleLowerCase('zh-CN')
   return query?items.value.filter(item=>[item.memory,item.id,item.sourceSessionId].some(value=>typeof value==='string'&&value.toLocaleLowerCase('zh-CN').includes(query))):items.value
 })
 const { page: memoryPage, pageSize: memoryPageSize, total: visibleTotal, items: pagedVisibleItems, setPage: setMemoryPage, setPageSize: setMemoryPageSize, resetPage: resetMemoryPage } = useClientPagination(visibleItems)
 watch(memoryQuery, () => { resetMemoryPage() })
-import {useUserStore} from '@/stores/user'
-import {beijingDateTime,businessTimestamp} from '@/utils/beijingTime'
-import {memoryPreferences,memoryList,memoryAudit,personalMemory,changeMemoryPreferences,deletePersonalMemory,updatePersonalMemory,verifyMemoryExtraction,memoryLifecycle,changeMemoryLifecycle,verifyMemoryCleanup,memoryCleanupReviews,memoryExtractionReviews} from '@/api/agentMemory'
-const user=useUserStore(),loading=ref(false),busy=ref(false),error=ref(''),listError=ref(''),settings=ref(null),items=ref([]),audit=ref([]),hasMore=ref(false),nextOffset=ref(null)
 const auditError=ref('')
 const limit=50,editor=reactive({visible:false,item:null,memory:'',preview:false,error:'',needsReload:false})
 const form=reactive({readEnabled:true,saveEnabled:true});let generation=0,identity=0

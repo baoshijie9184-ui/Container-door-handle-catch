@@ -10,7 +10,7 @@ export function workbenchManagementPath(item,sessionId){
 
 export const workbenchTabs=[['PLAN','计划与任务'],['QUESTION','待回答'],['CHILD','子 Agent'],['EXECUTION','后台任务'],['USAGE','用量'],['RECOVERY','恢复'],['FORK','分支']]
 export function availableWorkbenchTabs(capabilities={}){const keys={PLAN:'plans',QUESTION:'questions',CHILD:'children',EXECUTION:'jobs',USAGE:'usage',RECOVERY:'recovery',FORK:'forks'};return workbenchTabs.filter(([key])=>capabilities[keys[key]]!==false)}
-export const workbenchStatus={PENDING:'待处理',APPROVED:'已批准',CHANGES_REQUESTED:'待修订',RUNNING:'执行中',READY:'待继续',QUEUED:'排队中',WAITING_PLAN:'等待审阅',WAITING_INPUT:'等待回答',WAITING_CHILD:'等待专业任务',COMPLETED:'已完成',CANCELLED:'已取消',NEEDS_REVIEW:'中断待核对',ANSWERED:'已回答',ACTIVE:'进行中',REFERENCE_ONLY:'仅供参考'}
+export const workbenchStatus={PENDING:'待处理',APPROVED:'已批准',CHANGES_REQUESTED:'待修订',RUNNING:'执行中',READY:'待继续',QUEUED:'排队中',WAITING_PLAN:'等待审阅',WAITING_INPUT:'等待回答',WAITING_CHILD:'等待专业任务',COMPLETED:'已完成',CANCELLED:'已取消',NEEDS_REVIEW:'中断待核对',ANSWERED:'已回答',ACTIVE:'进行中',REFERENCE_ONLY:'仅供参考',INSTALLED:'已安装',INSTALLING:'安装中',UNINSTALLED:'已移除',NOT_INSTALLED:'未安装',ERROR:'异常',FAILED:'失败'}
 export function recoveryInput(choice='KEEP',state={}){
  if(choice==='KEEP')return {}
  if(state.recoveryModelError||state.recoveryModelsLoading||!Number.isSafeInteger(state.recoveryConfigVersion)||state.recoveryConfigVersion<1)throw Error('请先核对当前模型配置')

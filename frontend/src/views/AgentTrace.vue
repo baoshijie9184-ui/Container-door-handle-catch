@@ -354,7 +354,7 @@ onMounted(async () => {
     if (typeof route.query.sessionId==='string' && route.query.sessionId !== store.sessionId) await store.switchSession(route.query.sessionId)
     await store.loadDiagnostics(); if (!mounted || accountChanged.value) return
     sessionId.value=typeof route.query.sessionId==='string' ? route.query.sessionId : store.sessionId
-    allRuns.value=typeof route.query.runId==='string'
+    allRuns.value=typeof route.query.sessionId!=='string'
     if (journalEnabled.value) {
       await loadHistory(); if (!mounted || accountChanged.value) return
       const id=typeof route.query.runId==='string' ? route.query.runId : state.runs[0]?.runId
