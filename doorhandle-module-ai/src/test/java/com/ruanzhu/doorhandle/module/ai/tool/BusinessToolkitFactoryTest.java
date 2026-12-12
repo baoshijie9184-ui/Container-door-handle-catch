@@ -144,7 +144,7 @@ class BusinessToolkitFactoryTest {
         var tool=factory.create(supervisor,definition).getTool("get_device_alert");
         when(resources.alert(supervisor,7)).thenReturn(new ResourceAgentReadApi.AlertView("7","ALERT-CODE",null,"LINE-A","CAPTURE_EXCEPTION","MAJOR","OPEN",null,null));
         assertThat(tool.callAsync(ToolCallParam.builder().input(Map.of("alertId","7")).build()).block().getOutput().toString())
-                .contains("ALERT-CODE", "采集异常", "重要", "未处理")
+                .contains("ALERT-CODE", "采集异常", "严重", "待处理")
                 .doesNotContain("\"CAPTURE_EXCEPTION\"", "\"MAJOR\"", "\"OPEN\"");
         verify(resources).alert(supervisor,7);
         when(resources.alert(supervisor,7)).thenThrow(new IllegalStateException("jdbc:PRIVATE_DATABASE_PASSWORD"));
