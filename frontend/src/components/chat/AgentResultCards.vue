@@ -26,7 +26,7 @@
           <template v-else-if="card.type === 'REPORTS'">
             <div v-for="report in card.items || []" :key="report.reportId" class="card-record">
               <a :href="cardRoute('REPORTS', report.reportId)">{{ report.title || '未命名报告' }}</a>
-              <p><StatusBadge domain="report" :code="report.status" :label="reportStatus(report.status)" /> · 版本 {{ cardVersion(report.version) }} · 任务 <TaskNumber :resolve="false" :task-id="report.taskId" :number="report.taskNumber" /></p>
+              <p><StatusBadge domain="report" :code="report.status" :label="reportStatus(report.status)" /> · 任务 <TaskNumber :resolve="false" :task-id="report.taskId" :number="report.taskNumber" /></p>
               <p v-if="report.status === 'DRAFT'" class="draft-note">已保存（待提交），尚未送主管审核</p>
               <a class="record-action" :href="cardRoute('REPORTS', report.reportId)">查看报告</a>
             </div>
@@ -82,7 +82,7 @@ import AgentMarkdown from './AgentMarkdown.vue'
 import { beijingDateTime } from '@/utils/beijingTime'
 import { resolveAgentCards } from '@/api/chatAssistant'
 import { useUserStore } from '@/stores/user'
-import { parseAgentCardEnvelope, readResolvedAgentCards, cardIcon, cardCount, cardVersion, cardEmptyText, cardRoute, cardTitle, cardScope, reportStatus, metricLabels, cardDeviceFields, modelStatus, alertStatus, alertLevel, alertType, modelOperationMetrics, modelOperationLegacyMetrics, modelOperationDetails } from '@/utils/agentCards'
+import { parseAgentCardEnvelope, readResolvedAgentCards, cardIcon, cardCount, cardEmptyText, cardRoute, cardTitle, cardScope, reportStatus, metricLabels, cardDeviceFields, modelStatus, alertStatus, alertLevel, alertType, modelOperationMetrics, modelOperationLegacyMetrics, modelOperationDetails } from '@/utils/agentCards'
 const props = defineProps({ message: { type: Object, required: true } })
 const userStore = useUserStore()
 const actor = computed(() => JSON.stringify([userStore.identity?.userId || userStore.username || '',userStore.role,userStore.isAuthenticated]))

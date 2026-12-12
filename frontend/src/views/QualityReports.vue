@@ -64,7 +64,6 @@
               <button type="button" :disabled="busy" @click="openDetail(row.reportId)">{{ row.title || '未命名报告' }}</button>
               <div class="report-list-status">
                 <StatusBadge domain="report" :code="row.status" :label="states[row.status]" />
-                <small>版本 {{ knownCount(row.version) ?? '未记录' }}</small>
                 <span class="report-meta-sep">·</span>
                 <small>编写 {{ row.ownerUsername || '未记录' }}</small>
                 <details><summary>报告编号</summary><code>{{ row.reportId }}</code></details>
@@ -137,7 +136,7 @@
       </el-form>
       <template #footer>
         <el-alert v-if="reportConflict" class="report-dialog-feedback" :title="editorError" type="warning" :closable="false">
-          <el-button text @click="reloadDraft">核对最新报告版本</el-button>
+          <el-button text @click="reloadDraft">刷新最新报告内容</el-button>
         </el-alert>
         <el-alert v-else-if="editorError" class="report-dialog-feedback" :title="editorError" type="error" :closable="false" />
         <div class="report-dialog-actions">
@@ -151,7 +150,7 @@
       <div v-loading="detailLoading">
         <CollectionEmptyState v-if="!detail" :loading="detailLoading" :error="detailError" empty-title="报告资料尚未读取" empty-description="请重新读取当前报告，核对本版内容及操作记录。" @retry="openDetail(detailRequestedId)" />
         <template v-if="detail">
-          <header class="report-detail-heading"><h2>{{ detail.title }}</h2><div><StatusBadge domain="report" :code="detail.status" :label="states[detail.status]" /><span class="report-version">版本 {{ detail.version }}</span></div></header>
+          <header class="report-detail-heading"><h2>{{ detail.title }}</h2><div><StatusBadge domain="report" :code="detail.status" :label="states[detail.status]" /></div></header>
           <el-alert v-if="detail.decisionReason" :title="`审批意见：${detail.decisionReason}`" :type="detail.status === 'APPROVED' ? 'success' : 'warning'" :closable="false" />
           <el-alert v-else-if="detailIsInitialReport && detail.status === 'DRAFT'" title="初次检测报告仅作留档，无需单独审批；复检完成后将连同复检报告一并提交审批。" type="info" :closable="false" />
           <p v-if="detail.deciderUsername" class="muted">报告审批人员 {{ detail.deciderUsername }} · {{ reportTime(detail.decidedAt) }}</p>
@@ -185,11 +184,11 @@
           </details>
           <ResourceChangeHistory v-if="userStore.capabilities?.changeHistory === true" resource-type="QUALITY_REPORT" :resource-id="detail.reportId" domain="QUALITY_REPORT" compact />
           <h3><AppIcon name="DocumentCopy" :size="18" />操作记录<span class="report-section-count">本次读取 {{ audits.length }} 条</span></h3>
-          <el-table class="report-audit-table" :scrollbar-tabindex="0" role="region" aria-label="报告操作记录" :data="audits" max-height="260"><el-table-column prop="actorUsername" label="操作账号" min-width="140" /><el-table-column label="操作" min-width="90"><template #default="{ row }">{{ auditLabels[row.action] || row.action }}</template></el-table-column><el-table-column prop="reportVersion" label="版本" width="65" /><el-table-column label="来源" min-width="150"><template #default="{ row }"><router-link v-if="row.runId" :to="{ path: '/agent/trace', query: { runId: row.runId } }">助手运行轨迹</router-link><span v-else>业务页面</span></template></el-table-column><el-table-column prop="reason" label="意见" min-width="160" /><el-table-column label="时间" min-width="190"><template #default="{ row }">{{ row.clockStatus==='UNRESOLVED' && !row.createdAt ? '历史时区未确认' : reportTime(row.createdAt) }}</template></el-table-column></el-table>
+          <el-table class="report-audit-table" :scrollbar-tabindex="0" role="region" aria-label="报告操作记录" :data="audits" max-height="260"><el-table-column prop="actorUsername" label="操作账号" min-width="140" /><el-table-column label="操作" min-width="90"><template #default="{ row }">{{ auditLabels[row.action] || row.action }}</template></el-table-column><el-table-column label="来源" min-width="150"><template #default="{ row }"><router-link v-if="row.runId" :to="{ path: '/agent/trace', query: { runId: row.runId } }">助手运行轨迹</router-link><span v-else>业务页面</span></template></el-table-column><el-table-column prop="reason" label="意见" min-width="160" /><el-table-column label="时间" min-width="190"><template #default="{ row }">{{ row.clockStatus==='UNRESOLVED' && !row.createdAt ? '历史时区未确认' : reportTime(row.createdAt) }}</template></el-table-column></el-table>
           <div class="report-audit-mobile" role="region" aria-label="报告操作记录" tabindex="0">
             <ol v-if="audits.length">
               <li v-for="(row,index) in audits" :key="row.id ?? index">
-                <header><strong><AppIcon :name="auditIcons[row.action] || 'Document'" :size="15" />{{ auditLabels[row.action] || row.action || '操作未记录' }}</strong><span>版本 {{ knownCount(row.reportVersion) ?? '未记录' }}</span></header>
+                <header><strong><AppIcon :name="auditIcons[row.action] || 'Document'" :size="15" />{{ auditLabels[row.action] || row.action || '操作未记录' }}</strong></header>
                 <dl><div><dt>操作账号</dt><dd>{{ row.actorUsername || '未记录' }}</dd></div><div><dt>时间</dt><dd>{{ row.clockStatus==='UNRESOLVED' && !row.createdAt ? '历史时区未确认' : reportTime(row.createdAt) }}</dd></div><div><dt>来源</dt><dd><router-link v-if="row.runId" :to="{path:'/agent/trace',query:{runId:row.runId}}">助手运行轨迹<AppIcon name="ArrowRight" :size="13" /></router-link><span v-else>业务页面</span></dd></div><div><dt>意见</dt><dd>{{ row.reason || '未记录意见' }}</dd></div></dl>
               </li>
             </ol>
@@ -213,14 +212,14 @@
     </el-dialog>
 
     <el-dialog v-model="transitionVisible" class="report-scroll-dialog" :title="transition === 'submit' ? '提交主管审批' : '撤回报告申请'" width="min(480px, 94vw)" append-to-body :close-on-click-modal="!busy" :close-on-press-escape="!busy" :show-close="!busy">
-      <div v-if="detail" class="report-operation-context"><strong>{{ detail.title }}</strong><p>版本 {{ detail.version }} · 编写账号 {{ detail.ownerUsername }}</p><small>依据任务 <TaskNumber :resolve="false" :task-id="detail.taskId" :number="detail.taskNumber" /></small></div>
+      <div v-if="detail" class="report-operation-context"><strong>{{ detail.title }}</strong><p>编写账号 {{ detail.ownerUsername }}</p><small>依据任务 <TaskNumber :resolve="false" :task-id="detail.taskId" :number="detail.taskNumber" /></small></div>
       <template #footer><el-alert v-if="transitionError" class="report-dialog-feedback" :title="transitionError" type="warning" show-icon :closable="false" /><el-button :disabled="busy" @click="transitionVisible = false"><AppIcon name="Close" :size="16" />取消</el-button><el-button type="primary" :loading="busy" @click="runCommand(transition)">确认{{ transition === 'submit' ? '提交' : '撤回' }}</el-button></template>
     </el-dialog>
 
     <el-dialog v-model="decisionVisible" class="report-scroll-dialog" :title="decision === 'APPROVE' ? '报告审批通过' : '驳回报告'" width="min(700px, 94vw)" append-to-body :close-on-click-modal="!busy" :close-on-press-escape="!busy" :show-close="!busy">
       <el-form label-position="top"><el-form-item label="审批意见" required><el-input v-model="reason" type="textarea" :rows="3" maxlength="500" show-word-limit aria-label="填写本次审批依据与意见" placeholder="填写本次审批依据与意见" :disabled="busy || !!preview" /></el-form-item></el-form>
       <div v-if="preview" class="approval-preview">
-        <h3>确认审批内容</h3><p>{{ preview.report.title }} · 版本 {{ preview.report.version }}</p>
+        <h3>确认审批内容</h3><p>{{ preview.report.title }}</p>
         <p>依据任务 <TaskNumber :resolve="false" :task-id="preview.report.taskId" :number="preview.report.taskNumber" /> · 编写账号 {{ preview.report.ownerUsername }}</p>
         <ReportBasis :source="preview.report.source" />
         <ReportSnapshotIdentity :key="preview.report.reportId+':'+preview.report.version" :report="preview.report" />
