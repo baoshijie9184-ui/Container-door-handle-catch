@@ -41,6 +41,7 @@ public class AccountIdentityService implements EmployeeAccountNumbers {
         if (page < 1 || page > 10000 || size < 1 || size > 100 || (keyword != null && keyword.length() > 50))
             throw new BusinessException(400, "分页或查询参数不正确");
         var query = new LambdaQueryWrapper<User>().select(User::getId, User::getUsername, User::getRole)
+                .ne(User::getUsername, "admin")
                 .orderByAsc(User::getId);
         if (keyword != null && !keyword.isBlank()) query.like(User::getUsername, keyword.trim());
         var result = users.selectPage(new Page<>(page, size), query);
