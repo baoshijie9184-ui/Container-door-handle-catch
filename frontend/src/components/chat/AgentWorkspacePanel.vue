@@ -5,7 +5,7 @@
       <button type="button" aria-label="关闭工作面板" @click="$emit('close')"><el-icon><Close /></el-icon></button>
     </header>
     <div class="context-content">
-      <AgentWorkbenchPanel :session-id="sessionId" :messages="messages" :task-attention="taskAttention" :active="active" @pending-review="$emit('pending-review',$event)" @items-change="$emit('items-change',$event)" />
+      <AgentWorkbenchPanel ref="workbenchRef" :session-id="sessionId" :messages="messages" :task-attention="taskAttention" :active="active" @pending-review="$emit('pending-review',$event)" @items-change="$emit('items-change',$event)" />
       <details class="context-details" @toggle="toggleDetails">
         <summary>最近执行</summary>
         <AgentRecentExecution v-if="detailsOpen" :session-id="sessionId" :trace="trace" :loaded="traceLoaded" :error="traceError" :loading="loading" @refresh="$emit('refresh')" />
@@ -15,7 +15,7 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { Close } from '@element-plus/icons-vue'
 import AgentWorkbenchPanel from './AgentWorkbenchPanel.vue'
 import AgentRecentExecution from './AgentRecentExecution.vue'
@@ -23,10 +23,16 @@ import AgentRecentExecution from './AgentRecentExecution.vue'
 const props=defineProps({sessionId:String,taskAttention:String,active:Boolean,trace:Object,traceLoaded:Boolean,traceError:String,loading:Boolean,messages:{type:Array,default:()=>[]}})
 const emit=defineEmits(['close','refresh','reference','pending-review','items-change'])
 const detailsOpen=ref(false)
+const workbenchRef=ref(null)
 function toggleDetails(event){
   detailsOpen.value=event.currentTarget.open
   if(detailsOpen.value&&props.sessionId&&!props.traceLoaded&&!props.loading)emit('refresh')
 }
+defineExpose({
+  runCommand:(item,action,input)=>workbenchRef.value?.act(item,action,input),
+  busy:computed(()=>Boolean(workbenchRef.value?.busy)),
+  error:computed(()=>workbenchRef.value?.error||'')
+})
 </script>
 
 <style scoped>

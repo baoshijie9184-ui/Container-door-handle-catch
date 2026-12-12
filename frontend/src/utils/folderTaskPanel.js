@@ -1,4 +1,4 @@
-const FOLDER_DETECTION_RE = /图片文件夹检测|文件夹检测|批次文件夹|propose_detection_task|create_detection_task|start_folder_detection|imageFolderName|OSS_FOLDER/i
+const FOLDER_DETECTION_RE = /图片文件夹检测|文件夹检测|批次文件夹|上传图片|图片上传|上传批次|submit_upload_batch|start_detection_task|propose_detection_task|create_detection_task|start_folder_detection|imageFolderName|OSS_FOLDER/i
 const IMAGE_EXT_RE = /\.(png|jpe?g|webp|bmp|gif|tif|tiff)$/i
 
 export function isFolderDetectionSession({ messages = [], items = [], files = [] } = {}) {
@@ -38,10 +38,10 @@ export function isFolderDetectionSession({ messages = [], items = [], files = []
 }
 
 export function hasWorkbenchAttention({ items = [], attentionPhase = '', pendingToolReview = '' } = {}) {
-  if (['WAITING_PLAN', 'WAITING_INPUT', 'AWAITING_RECOVERY'].includes(attentionPhase)) return true
+  if (['WAITING_PLAN', 'AWAITING_RECOVERY'].includes(attentionPhase)) return true
   if (pendingToolReview) return true
   return Array.isArray(items) && items.some(row => row && (
     row.status === 'NEEDS_REVIEW' ||
-    (row.status === 'PENDING' && ['PLAN', 'QUESTION'].includes(row.kind))
+    (row.status === 'PENDING' && row.kind === 'PLAN')
   ))
 }

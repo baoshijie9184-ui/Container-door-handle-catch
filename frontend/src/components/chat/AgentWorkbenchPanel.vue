@@ -138,6 +138,7 @@ async function cancelChild(item){
 function sessionHref(id){return '#/agent/chat?sessionId='+encodeURIComponent(id)}
 function openSourceSession(id){if(!busy.value)window.location.assign(sessionHref(id))}
 async function fork(id){const result=await run(()=>client.fork(id));if(result)window.location.assign(sessionHref(result.sessionId))}
+defineExpose({act,busy,error})
 </script>
 
 <style scoped>

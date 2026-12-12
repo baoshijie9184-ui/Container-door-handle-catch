@@ -12,11 +12,12 @@ test('isFolderDetectionSession enables task panel only for image folder detectio
   assert.equal(isFolderDetectionSession({ messages: [{ data: { capture: { imageFolderName: 'batch-20261205' } } }] }), true);
 });
 
-test('hasWorkbenchAttention surfaces task panel when recovery, plan, question, or tool review needs action', async () => {
+test('hasWorkbenchAttention surfaces task panel only for recovery, plan, or tool review, not normal questions', async () => {
   const { hasWorkbenchAttention } = await import('../src/utils/folderTaskPanel.js');
 
   assert.equal(hasWorkbenchAttention({ items: [{ kind: 'CHILD', status: 'COMPLETED' }], attentionPhase: 'IDLE' }), false);
   assert.equal(hasWorkbenchAttention({ items: [{ kind: 'CHILD', status: 'RUNNING' }], attentionPhase: 'WAITING_CHILD' }), false);
+  assert.equal(hasWorkbenchAttention({ items: [{ kind: 'QUESTION', status: 'PENDING', data: { questionType: 'TEXT' } }], attentionPhase: 'WAITING_INPUT' }), false);
   assert.equal(hasWorkbenchAttention({ attentionPhase: 'AWAITING_RECOVERY' }), true);
   assert.equal(hasWorkbenchAttention({ items: [{ kind: 'CHILD', status: 'NEEDS_REVIEW' }], attentionPhase: 'WAITING_CHILD' }), true);
   assert.equal(hasWorkbenchAttention({ items: [{ kind: 'PLAN', status: 'PENDING' }] }), true);
