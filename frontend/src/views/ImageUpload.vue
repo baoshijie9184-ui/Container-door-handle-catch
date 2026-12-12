@@ -155,14 +155,6 @@
               {{ uploadingToOss ? '正在执行五阶段上传…' : (draftCreationState.status === 'failed' ? '重试创建草稿并上传' : '上传原图和元数据') }}
             </el-button>
           </div>
-          <el-alert
-            v-if="uploadingToOss"
-            type="info"
-            show-icon
-            :closable="false"
-            class="bg-upload-inline-tip"
-            title="上传任务已在后台运行，您可自由切换其他页面继续工作，无需停留等待；随时可向智能助手询问上传进度，完成后系统会主动通知您。"
-          />
           <Transition name="upload-feedback"><div v-if="pipelineDisplayTask || draftCreationState.status !== 'idle'" class="upload-progress-card" role="region" aria-label="五阶段上传状态">
             <div v-if="pipelineDisplayTask" class="upload-progress-header">
               <span>{{ recordFolderLabel(pipelineDisplayTask, 'SC') }}</span>

@@ -75,13 +75,6 @@
                 </div>
               </el-form>
               <div v-if="folderSubmission" class="folder-submission-card">
-                <el-alert
-                  type="info"
-                  show-icon
-                  :closable="false"
-                  :title="`图片检测任务已在后台运行（预计耗时 ${folderSubmission.etaText || '约 1 分钟'}），您可自由切换页面或随时询问智能助手进度，完成后系统将主动通知您。`"
-                  style="margin-bottom: 10px;"
-                />
                 <dl class="single-submission-summary">
                   <div><dt>已提交任务</dt><dd>{{ folderSubmission.taskLabel }}</dd></div>
                   <div><dt>检测模型</dt><dd>{{ folderSubmission.modelLabel }}</dd></div>

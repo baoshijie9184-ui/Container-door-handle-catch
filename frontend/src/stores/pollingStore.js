@@ -156,16 +156,16 @@ export const usePollingStore = defineStore('polling', () => {
       status: 'running',
       progressPercent: 10,
       estimatedText: `预计耗时 ${eta}`,
-      message: `图片检测已在后台运行（共 ${total || '—'} 张，预计耗时 ${eta}），您无需停留等待。`
+      message: `后台检测中（共 ${total || '—'} 张，预计 ${eta}）`
     }
     const existingIdx = backgroundDetections.value.findIndex(item => item.taskId === taskId)
     if (existingIdx >= 0) backgroundDetections.value[existingIdx] = entry
     else backgroundDetections.value.unshift(entry)
 
     ElNotification.info({
-      title: '图片检测已转入后台运行',
-      message: `「${label}」（${total ? `共 ${total} 张，` : ''}预计耗时 ${eta}）正在后台执行模型推理，您可自由切换页面或随时询问智能助手进度，完成后将主动通知您。`,
-      duration: 7000
+      title: '后台检测中',
+      message: `「${label}」（${total ? `共 ${total} 张，` : ''}预计 ${eta}）正在后台执行检测`,
+      duration: 4500
     })
     ensureBackgroundDetectPolling()
     return eta

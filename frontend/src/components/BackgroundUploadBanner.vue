@@ -42,13 +42,6 @@
             @click="router.push('/upload')"
           >查看上传页</el-button>
           <el-button
-            v-if="uploadStatus === 'running'"
-            size="small"
-            type="primary"
-            plain
-            @click="askAssistantProgress"
-          >询问助手进度</el-button>
-          <el-button
             v-if="uploadStatus === 'completed'"
             size="small"
             type="primary"
@@ -102,13 +95,6 @@
       <p class="bg-upload-msg">{{ item.message }}</p>
 
       <div class="bg-upload-actions">
-        <el-button
-          v-if="item.status === 'running'"
-          size="small"
-          type="primary"
-          plain
-          @click="askAssistantProgress"
-        >询问助手进度</el-button>
         <el-button
           size="small"
           :type="item.status === 'completed' ? 'primary' : 'default'"
@@ -188,14 +174,10 @@ const progressPercent = computed(() =>
 
 const liveMessage = computed(() => {
   if (uploadStatus.value === 'running') {
-    return activeTask.value?.message || backgroundUploadNotice.value.message || '正在后台上传原图，无需停留等待…'
+    return activeTask.value?.message || backgroundUploadNotice.value.message || '正在后台上传原图'
   }
   return backgroundUploadNotice.value.message || activeTask.value?.message || ''
 })
-
-function askAssistantProgress() {
-  chatAssistantStore.open()
-}
 
 function goUploadRecords() {
   const keyword = activeTask.value?.uploadNumber || backgroundUploadNotice.value.uploadNumber || ''

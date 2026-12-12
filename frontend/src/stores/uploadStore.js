@@ -50,12 +50,12 @@ export const useUploadStore = defineStore('upload', () => {
       uploadNumber: task.uploadNumber || '',
       folderName: task.folderName || label,
       totalCount,
-      message: '上传任务已在后台运行，您可自由切换页面继续工作，无需等待。'
+      message: '正在后台上传原图'
     }
     ElNotification.info({
-      title: '图片上传已转入后台运行',
-      message: `「${label}」（共 ${totalCount} 张）正在后台上传，您可自由切换页面或随时询问智能助手进度，完成后将主动通知您。`,
-      duration: 6000
+      title: '后台上传中',
+      message: `「${label}」（共 ${totalCount} 张）正在后台上传`,
+      duration: 4500
     })
   }
 
