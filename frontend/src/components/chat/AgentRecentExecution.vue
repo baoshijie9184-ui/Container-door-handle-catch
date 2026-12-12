@@ -9,7 +9,7 @@
       <details class="recent-execution-identifiers"><summary>运行标识与框架</summary><dl><div><dt>运行编号</dt><dd>{{ trace.runId || '未记录' }}</dd></div><div><dt>记录框架</dt><dd>{{ trace.framework || '未记录' }}</dd></div></dl></details>
     </template>
     <div v-else class="recent-execution-empty"><AppIcon :name="loading ? 'Connection' : 'Operation'" :size="25" /><strong>{{ loading ? '正在读取会话记录' : loaded ? '暂无已保存的执行' : '执行记录尚未读取' }}</strong></div>
-    <router-link class="recent-execution-link" :to="traceRoute" @click="$emit('navigate')">打开执行记录<AppIcon name="ArrowRight" :size="15" /></router-link>
+    <router-link class="recent-execution-link" :to="traceRoute" @click="$emit('navigate')">打开执行轨迹<AppIcon name="ArrowRight" :size="15" /></router-link>
   </section>
 </template>
 

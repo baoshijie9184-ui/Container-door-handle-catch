@@ -5,10 +5,10 @@
     class="trace-workspace"
     :class="{ 'has-inspector': selectedEvent, 'history-open': historyOpen, 'is-resizing-history': traceHistoryResize.isResizing.value }"
     :style="{ '--trace-history-width': `${traceHistoryResize.effectiveWidth.value}px` }"
-    aria-label="Agent 执行记录"
+    aria-label="执行轨迹"
   >
     <header class="trace-page-header">
-      <div class="trace-page-title"><span class="trace-brand"><el-icon><Connection /></el-icon></span><div><h2>Agent（智能体）执行记录</h2></div></div>
+      <div class="trace-page-title"><span class="trace-brand"><el-icon><Connection /></el-icon></span><div><h2>执行轨迹</h2></div></div>
       <div class="trace-page-actions">
         <el-button :loading="refreshing" aria-label="刷新运行记录" title="刷新运行记录" @click="refresh"><el-icon><Refresh /></el-icon><span>刷新记录</span></el-button>
         <el-button :disabled="!canExport" aria-label="导出当前运行轨迹" title="导出当前运行轨迹" @click="exportTrace"><el-icon><Download /></el-icon><span>导出轨迹</span></el-button>
@@ -153,7 +153,7 @@
           <AgentActionList v-if="state.selectedRun" :key="state.selectedRun.runId" :run-id="state.selectedRun.runId" />
         </div>
       </template>
-      <div v-else class="trace-idle"><el-icon><Connection /></el-icon><h3>{{ initializing || state.detailLoading ? '正在读取执行记录' : !journalKnown ? '请先核对运行日志状态' : !journalEnabled ? '暂无已读取的会话摘要' : '选择一次运行，查看执行过程' }}</h3></div>
+      <div v-else class="trace-idle"><el-icon><Connection /></el-icon><h3>{{ initializing || state.detailLoading ? '正在读取执行轨迹' : !journalKnown ? '请先核对运行日志状态' : !journalEnabled ? '暂无已读取的会话摘要' : '选择一次运行，查看执行过程' }}</h3></div>
     </section>
 
     <Transition name="trace-inspector">
@@ -168,7 +168,7 @@
       </aside>
     </Transition>
   </section>
-  <section v-else ref="accountNotice" class="trace-account-change" tabindex="-1" role="status" aria-label="账号变化后重新读取记录"><AppIcon name="Lock" :size="28" /><h2>请重新读取本人执行记录</h2><p>当前账号、角色或登录状态已变化，旧记录内容已隐藏。重新进入后会按当前账号核对访问权限。</p><el-button type="primary" @click="reloadTrace">重新读取页面</el-button></section>
+  <section v-else ref="accountNotice" class="trace-account-change" tabindex="-1" role="status" aria-label="账号变化后重新读取轨迹"><AppIcon name="Lock" :size="28" /><h2>请重新读取本人执行轨迹</h2><p>当前账号、角色或登录状态已变化，旧轨迹内容已隐藏。重新进入后会按当前账号核对访问权限。</p><el-button type="primary" @click="reloadTrace">重新读取页面</el-button></section>
 </template>
 
 <script setup>
