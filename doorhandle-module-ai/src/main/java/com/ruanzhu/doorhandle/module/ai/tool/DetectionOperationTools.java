@@ -17,16 +17,16 @@ import static com.ruanzhu.doorhandle.module.ai.tool.ToolSupport.*;
 /** Consolidated detection, upload batch, quality review, rework and dashboard tools. */
 final class DetectionOperationTools implements AgentTool {
     static final Set<String> READ_NAMES = Set.of(
-            "list_upload_batches", "list_work_unit_applications", "list_duplicate_tickets", "get_dashboard_overview");
+            "list_upload_batches", "list_duplicate_tickets", "get_dashboard_overview");
     static final Set<String> WRITE_NAMES = Set.of(
             "manage_upload_batch", "dispatch_detection_task", "operate_detection_task",
             "assign_quality_review", "submit_quality_stage",
-            "apply_work_unit", "handle_work_unit_application", "resolve_duplicate_ticket");
+            "resolve_duplicate_ticket");
     static final Set<String> NAMES = Set.of(
-            "list_upload_batches", "list_work_unit_applications", "list_duplicate_tickets", "get_dashboard_overview",
+            "list_upload_batches", "list_duplicate_tickets", "get_dashboard_overview",
             "manage_upload_batch", "dispatch_detection_task", "operate_detection_task",
             "assign_quality_review", "submit_quality_stage",
-            "apply_work_unit", "handle_work_unit_application", "resolve_duplicate_ticket");
+            "resolve_duplicate_ticket");
 
     private final AgentActor actor;
     private final String name;
@@ -55,11 +55,8 @@ final class DetectionOperationTools implements AgentTool {
             case "operate_detection_task" -> "操作检测任务(JC)：START 启动检测 / RETRY 重跑检测 / REASSIGN 改派初检员(需 assignee)。";
             case "assign_quality_review" -> "将已初检任务(JC)分派复检员工或主管复检(FJ)。";
             case "submit_quality_stage" -> "提交复检/处置/返工结果：stage=REVIEW(复检结论)/DISPOSITION(质量处置)/REWORK(返工结果)。";
-            case "list_work_unit_applications" -> "查检测任务申领列表。";
-            case "apply_work_unit" -> "提交检测任务申领。";
-            case "handle_work_unit_application" -> "审批/驳回/撤回任务申领(APPROVE 需传 uploadTaskRef)。";
-            case "list_duplicate_tickets" -> "查待处理重复检测工单。";
-            case "resolve_duplicate_ticket" -> "裁定重复检测工单。";
+            case "list_duplicate_tickets" -> "查待处理重复检测记录。";
+            case "resolve_duplicate_ticket" -> "裁定重复检测记录。";
             case "get_dashboard_overview" -> "获取首页综合统计总览(趋势/缺陷六分类/地区/模型/复检/待办)。";
             default -> "执行检测业务操作";
         };
@@ -117,25 +114,6 @@ final class DetectionOperationTools implements AgentTool {
                 props.put("remark", Map.of("type", "string", "maxLength", 500));
                 required = List.of("stage", "taskRef");
             }
-            case "list_work_unit_applications" -> {
-                props.put("keyword", Map.of("type", "string", "maxLength", 80));
-                props.put("page", integerSchema(1, 10000, 1));
-                props.put("size", integerSchema(1, 50, 20));
-                required = List.of();
-            }
-            case "apply_work_unit" -> {
-                props.put("imageCount", Map.of("type", "integer", "minimum", 1, "maximum", 10000));
-                props.put("modelVersion", Map.of("type", "string", "maxLength", 64));
-                props.put("remark", Map.of("type", "string", "maxLength", 300));
-                required = List.of("imageCount");
-            }
-            case "handle_work_unit_application" -> {
-                props.put("workUnitId", Map.of("type", "string", "minLength", 1, "maxLength", 128));
-                props.put("action", Map.of("type", "string", "enum", List.of("APPROVE", "REJECT", "WITHDRAW")));
-                props.put("uploadTaskRef", Map.of("type", "string", "maxLength", 128));
-                props.put("reason", Map.of("type", "string", "maxLength", 300));
-                required = List.of("workUnitId", "action");
-            }
             case "list_duplicate_tickets" -> required = List.of();
             case "resolve_duplicate_ticket" -> {
                 props.put("ticketId", Map.of("type", "string", "minLength", 1, "maxLength", 128));
@@ -192,12 +170,6 @@ final class DetectionOperationTools implements AgentTool {
                             optionalString(input, "remark", null));
                     default -> throw new IllegalArgumentException("不支持的质量环节类型");
                 };
-                case "list_work_unit_applications" -> api.listWorkUnitApplications(actor, number(input, "page", 1),
-                        number(input, "size", 20), optionalString(input, "keyword", ""));
-                case "apply_work_unit" -> api.applyWorkUnit(actor, intInRange(input, "imageCount", 1, 10000),
-                        optionalString(input, "modelVersion", null), optionalString(input, "remark", null));
-                case "handle_work_unit_application" -> api.handleWorkUnitApplication(actor, string(input, "workUnitId"),
-                        string(input, "action"), optionalString(input, "uploadTaskRef", null), optionalString(input, "reason", null));
                 case "list_duplicate_tickets" -> api.listDuplicateTickets(actor);
                 case "resolve_duplicate_ticket" -> api.resolveDuplicateTicket(actor, string(input, "ticketId"),
                         string(input, "resolution"), optionalString(input, "comparisonResult", ""));

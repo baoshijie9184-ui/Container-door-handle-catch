@@ -40,13 +40,12 @@ public final class RoleAgentCatalog {
             if (detectionOps) {
                 dqTools.addAll(List.of("list_upload_batches", "manage_upload_batch", "dispatch_detection_task",
                         "operate_detection_task", "assign_quality_review", "submit_quality_stage",
-                        "list_work_unit_applications", "handle_work_unit_application",
                         "list_duplicate_tickets", "resolve_duplicate_ticket"));
             } else if (confirmation) {
                 dqTools.add("propose_quality_assignment");
             }
             String dqDesc = detectionOps
-                    ? "检测与复检全流程业务执行：查询检测任务/复检记录/上传批次/领任务申请/重复工单，直接审批上传批次、派发或改派初检任务（SC→JC）、启动或重跑检测、派发独立复检（JC→FJ）、提交复检结论/质量处置/返工结果、审批领任务申请、处理重复检测工单"
+                    ? "检测与复检全流程业务执行：查询检测任务/复检记录/上传批次/重复检测记录，直接审批上传批次、派发或改派初检任务（SC→JC）、启动或重跑检测、派发独立复检（JC→FJ）、提交复检结论/质量处置/返工结果、处理重复检测记录"
                     : (confirmation ? "检测与复检查询，提出需人工确认的复检派单" : "检测与复检管理，查询任务和复检记录");
             result.add(new Definition("detection-quality", dqDesc, List.copyOf(dqTools)));
 
@@ -89,11 +88,10 @@ public final class RoleAgentCatalog {
         } else {
             var dtTools = new java.util.ArrayList<>(List.of("get_my_detection_tasks", "get_task_detail"));
             if (detectionOps) {
-                dtTools.addAll(List.of("list_upload_batches", "manage_upload_batch", "operate_detection_task",
-                        "list_work_unit_applications", "apply_work_unit", "handle_work_unit_application"));
+                dtTools.addAll(List.of("list_upload_batches", "manage_upload_batch", "operate_detection_task"));
             }
             result.add(new Definition("detection-task",
-                    detectionOps ? "本人及分派的检测任务全流程操作：查任务详情与上传批次、提交本人上传批次审批、启动模型检测、重跑检测任务、提交或撤回检测任务申领"
+                    detectionOps ? "本人及分派的检测任务全流程操作：查任务详情与上传批次、提交本人上传批次审批、启动模型检测、重跑检测任务"
                                  : "本人及分派的检测任务查询；单任务进度、缺陷总数和当前复检状态/结论可一次获取",
                     List.copyOf(dtTools)));
 
@@ -172,7 +170,7 @@ public final class RoleAgentCatalog {
                 +"询问当前员工人数、在岗或休假人数时，委派给目录中拥有 get_employee_counts 的专业 Agent，使用本轮人员页统计。说明登记总数含离职，同时区分在岗、休假和离职。"
                 +"主管要求给某人派采集单/外勤采集任务时，委派给 resource-management：先用 find_employees_by_name 核实在岗采集人员工号（若出现同名则列出编号追问），若目录提供 dispatch_collection_task 则直接调用完成派单（未指定设备时可省略 deviceCode 自动分配空闲图像采集设备，或先查 list_devices 指定）并返回生成的 CJ 派单号与领用设备；若仅有 propose_collection_dispatch 则生成待确认卡片。"
                 +"主管要求派发设备维修单、查询/推进/完成/取消采集或维修派单、新增/编辑/删除人员或设备、分配或归还设备、查询设备使用记录、调整设备状态、确认或解决设备告警、调整员工状态时，委派给 resource-management 直接调用对应业务工具完成办理并回报回执，不要推脱让用户回传统页面操作。"
-                +"用户要求查询/提交/审批上传批次（SC）、派发/改派/启动/重跑初检任务（SC→JC）、分派复检（JC→FJ）、提交复检结论/质量处置/返工结果、提交/审批/撤回检测任务申领、查询或处理重复检测工单时，委派给 detection-quality（主管）或 detection-task/quality-review（员工）直接办理。"
+                +"用户要求查询/提交/审批上传批次（SC）、派发/改派/启动/重跑初检任务（SC→JC）、分派复检（JC→FJ）、提交复检结论/质量处置/返工结果、查询或处理重复检测记录时，委派给 detection-quality（主管）或 detection-task/quality-review（员工）直接办理。"
                 +"主管要求发布/设为默认/停用/下线/校验/删除检测模型、修改模型信息、登记评估指标或配置灰度/回滚策略时，委派给 model-ops 直接办理。"
                 +"用户要求查看首页总览统计、检测趋势、六分类缺陷分布、地区或模型统计时，委派给 department-analytics（主管）或 personal-analytics（员工）调用 get_dashboard_overview。"
                 +"用户要求查询/新增部门、查询账号列表、关联/解绑账号员工、调整账号角色/启停、查看/提交/撤回/审批个人资料修改申请、查询系统审计日志时，委派给 system-admin（主管）或 personal-account（员工）直接办理。"
