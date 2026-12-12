@@ -370,11 +370,11 @@ public class BusinessToolkitFactory {
                             option(input, "status", "ALL"),
                             page,
                             number(input, "size", 50))));
-                    case "find_employees_by_name" -> resources.employeesByName(actor, string(input, "name"), page);
-                    case "list_devices" -> resources.devices(actor, page, size);
-                    case "list_device_alerts" -> resources.alerts(actor, new ResourceAgentReadApi.AlertQuery(
-                            option(input,"status","OPEN"), option(input,"level","ALL"), option(input,"deviceId",null), option(input,"beforeId",null), size));
-                    case "get_device_alert" -> resources.alert(actor, resourceId(input,"alertId"));
+                    case "find_employees_by_name" -> localizedEmployeeMatches(resources.employeesByName(actor, string(input, "name"), page));
+                    case "list_devices" -> localizedDevices(resources.devices(actor, page, size));
+                    case "list_device_alerts" -> localizedAlertPage(resources.alerts(actor, new ResourceAgentReadApi.AlertQuery(
+                            option(input,"status","OPEN"), option(input,"level","ALL"), option(input,"deviceId",null), option(input,"beforeId",null), size)));
+                    case "get_device_alert" -> localizedAlertView(resources.alert(actor, resourceId(input,"alertId")));
                     case "list_models" -> models.models(actor, page, size);
                     case "get_model_operations" -> models.operations(actor, modelId(input));
                     case "get_system_health" -> { if(health==null)throw new IllegalStateException("健康门面不可用"); yield health.snapshot(actor); }
@@ -534,6 +534,100 @@ public class BusinessToolkitFactory {
             case "ACTIVE" -> "在岗";
             case "VACATION" -> "休假";
             case "RESIGNED" -> "离职";
+            default -> status;
+        };
+    }
+    private static List<ResourceAgentReadApi.DeviceView> localizedDevices(List<ResourceAgentReadApi.DeviceView> list) {
+        if (list == null) return List.of();
+        return list.stream().map(d -> new ResourceAgentReadApi.DeviceView(
+                d.deviceId(), d.deviceCode(),
+                localizeDeviceStatus(d.status()),
+                localizeDeviceObservation(d.onlineStatus()),
+                localizeDeviceObservation(d.plcStatus()),
+                localizeDeviceObservation(d.cameraStatus()),
+                localizeDeviceObservation(d.captureStatus())
+        )).toList();
+    }
+    private static ResourceAgentReadApi.AlertPage localizedAlertPage(ResourceAgentReadApi.AlertPage page) {
+        if (page == null) return null;
+        var items = page.items() == null ? List.<ResourceAgentReadApi.AlertView>of()
+                : page.items().stream().map(BusinessToolkitFactory::localizedAlertView).toList();
+        return new ResourceAgentReadApi.AlertPage(items, page.nextCursor(), page.hasMore(), page.queriedAt());
+    }
+    private static ResourceAgentReadApi.AlertView localizedAlertView(ResourceAgentReadApi.AlertView a) {
+        if (a == null) return null;
+        return new ResourceAgentReadApi.AlertView(
+                a.alertId(), a.alertCode(), a.deviceId(), a.deviceCode(),
+                localizeAlertType(a.type()), localizeAlertLevel(a.level()), localizeAlertStatus(a.status()),
+                a.createdAt(), a.updatedAt()
+        );
+    }
+    private static String localizeDeviceStatus(String status) {
+        if (status == null || status.isBlank()) return status;
+        return switch (status.trim().toUpperCase(Locale.ROOT)) {
+            case "IDLE" -> "空闲";
+            case "IN_USE" -> "使用中";
+            case "MAINTENANCE" -> "维护中";
+            case "FAULT", "BROKEN", "ERROR" -> "故障";
+            default -> status;
+        };
+    }
+    private static String localizeDeviceObservation(String status) {
+        if (status == null || status.isBlank()) return status;
+        return switch (status.trim().toUpperCase(Locale.ROOT)) {
+            case "ONLINE" -> "在线";
+            case "OFFLINE" -> "离线";
+            case "CONNECTED" -> "已连接";
+            case "DISCONNECTED" -> "未连接";
+            case "OK", "NORMAL" -> "正常";
+            case "RUN", "RUNNING" -> "运行中";
+            case "READY" -> "就绪";
+            case "IDLE" -> "空闲";
+            case "CAPTURING" -> "采集中";
+            case "STOPPED" -> "已停止";
+            case "WARN" -> "预警";
+            case "TIMEOUT" -> "超时";
+            case "POWER_LOSS" -> "供电中断";
+            case "FAULT" -> "故障";
+            case "DIRTY_LENS" -> "镜头污损";
+            case "LOW_LIGHT" -> "光照不足";
+            case "EXCEPTION" -> "采集异常";
+            case "BLUR" -> "图像模糊";
+            case "ERROR" -> "异常";
+            case "UNKNOWN" -> "未知";
+            default -> status;
+        };
+    }
+    private static String localizeAlertType(String type) {
+        if (type == null || type.isBlank()) return type;
+        return switch (type.trim().toUpperCase(Locale.ROOT)) {
+            case "CAPTURE_EXCEPTION" -> "采集异常";
+            case "HEARTBEAT_OFFLINE" -> "心跳离线";
+            case "HEARTBEAT_JITTER" -> "心跳抖动";
+            case "EXPOSURE_DRIFT" -> "曝光漂移";
+            case "FRAME_DROP" -> "图像丢帧";
+            case "LENS_CONTAMINATION" -> "镜头污损";
+            case "CAMERA_OFFLINE" -> "相机离线";
+            case "DISK_HIGH_WATER" -> "磁盘高水位";
+            case "LIGHT_FLICKER" -> "补光频闪";
+            default -> type;
+        };
+    }
+    private static String localizeAlertLevel(String level) {
+        if (level == null || level.isBlank()) return level;
+        return switch (level.trim().toUpperCase(Locale.ROOT)) {
+            case "MINOR" -> "轻微";
+            case "MAJOR" -> "严重";
+            case "CRITICAL" -> "紧急";
+            default -> level;
+        };
+    }
+    private static String localizeAlertStatus(String status) {
+        if (status == null || status.isBlank()) return status;
+        return switch (status.trim().toUpperCase(Locale.ROOT)) {
+            case "OPEN" -> "待处理";
+            case "ACKNOWLEDGED" -> "已确认";
+            case "RESOLVED" -> "已登记解决";
             default -> status;
         };
     }
