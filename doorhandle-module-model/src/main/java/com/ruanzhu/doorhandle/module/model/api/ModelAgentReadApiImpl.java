@@ -22,7 +22,10 @@ public class ModelAgentReadApiImpl implements ModelAgentReadApi {
     public List<ModelView> models(AgentActor actor, int page, int size) {
         actor.requireSupervisor();
         if (page < 1 || page > 10000 || size < 1 || size > 100) throw new IllegalArgumentException("分页参数超出范围");
-        return mapper.selectList(new LambdaQueryWrapper<ModelInfo>().orderByAsc(ModelInfo::getModelId)
+        return mapper.selectList(new LambdaQueryWrapper<ModelInfo>()
+                        .ne(ModelInfo::getStatus, "ARCHIVED")
+                        .orderByDesc(ModelInfo::getIsDefault)
+                        .orderByDesc(ModelInfo::getModelId)
                         .last("LIMIT " + size + " OFFSET " + ((page - 1) * size)))
                 .stream().map(this::view).toList();
     }

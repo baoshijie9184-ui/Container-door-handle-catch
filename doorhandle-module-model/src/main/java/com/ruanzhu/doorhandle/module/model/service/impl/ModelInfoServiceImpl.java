@@ -53,10 +53,12 @@ public class ModelInfoServiceImpl extends ServiceImpl<ModelInfoMapper, ModelInfo
         }
         if (StringUtils.hasText(status)) {
             queryWrapper.eq(ModelInfo::getStatus, status);
+        } else {
+            queryWrapper.ne(ModelInfo::getStatus, "ARCHIVED");
         }
         
-        // 按上传时间降序 + 模型主键降序稳定分页
-        queryWrapper.orderByDesc(ModelInfo::getUploadTime).orderByDesc(ModelInfo::getModelId);
+        // 默认模型置顶 + 按模型主键降序稳定分页
+        queryWrapper.orderByDesc(ModelInfo::getIsDefault).orderByDesc(ModelInfo::getModelId);
         
         return page(pageParam, queryWrapper);
     }
