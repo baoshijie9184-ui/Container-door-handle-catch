@@ -97,6 +97,8 @@ class ClassicCnnEngine:
 
         self.torch = torch
         torch.set_num_threads(int(os.getenv("DETECTION_CPU_THREADS", "2")))
+        requested = os.getenv("DETECTION_DEVICE", "auto").strip().lower()
+        self.device = torch.device("cuda" if requested != "cpu" and torch.cuda.is_available() else "cpu")
         arch = spec["arch"]
         num_classes = int(spec.get("numClasses", 7))
         if arch == "faster_rcnn_r50_c4":
@@ -112,16 +114,20 @@ class ClassicCnnEngine:
         loaded = torch.load(ckpt_path, map_location="cpu", weights_only=False)
         state = loaded["model"] if isinstance(loaded, dict) and "model" in loaded else loaded
         model.load_state_dict(state, strict=True)
-        self.model = model.cpu().eval()
+        self.model = model.to(self.device).eval()
         self.to_tensor = T.ToTensor()
         self.last_inference_ms = None
 
     def predict(self, image: Image.Image, threshold: float = 0.5):
         image = _prepare_image(image, threshold)
-        tensor = self.to_tensor(image)
+        tensor = self.to_tensor(image).to(self.device)
+        if self.device.type == "cuda":
+            self.torch.cuda.synchronize()
         started = time.perf_counter()
         with self.torch.inference_mode():
             outputs = self.model([tensor])
+        if self.device.type == "cuda":
+            self.torch.cuda.synchronize()
         self.last_inference_ms = (time.perf_counter() - started) * 1000
         out = outputs[0]
         raw_labels = out["labels"].cpu().numpy().astype(np.int64)
@@ -143,7 +149,11 @@ class YoloEngine:
         import torch
         from ultralytics import YOLO
 
+        self.torch = torch
         torch.set_num_threads(int(os.getenv("DETECTION_CPU_THREADS", "2")))
+        requested = os.getenv("DETECTION_DEVICE", "auto").strip().lower()
+        self.device = torch.device("cuda" if requested != "cpu" and torch.cuda.is_available() else "cpu")
+        self.yolo_device = 0 if self.device.type == "cuda" else "cpu"
         ckpt_path = str(Path(spec["checkpointPath"]).resolve())
         self.imgsz = int(spec.get("imgsz", 640))
         self.model = YOLO(ckpt_path)
@@ -151,14 +161,18 @@ class YoloEngine:
 
     def predict(self, image: Image.Image, threshold: float = 0.5):
         image = _prepare_image(image, threshold)
+        if self.device.type == "cuda":
+            self.torch.cuda.synchronize()
         started = time.perf_counter()
         results = self.model.predict(
             source=image,
             imgsz=self.imgsz,
             conf=max(float(threshold), 1e-4),
-            device="cpu",
+            device=self.yolo_device,
             verbose=False,
         )
+        if self.device.type == "cuda":
+            self.torch.cuda.synchronize()
         self.last_inference_ms = (time.perf_counter() - started) * 1000
         if not results or results[0].boxes is None or len(results[0].boxes) == 0:
             empty_boxes = np.zeros((1, 0, 4), dtype=np.float32)
@@ -187,6 +201,8 @@ class DeimExtraEngine:
 
         self.torch = torch
         torch.set_num_threads(int(os.getenv("DETECTION_CPU_THREADS", "2")))
+        requested = os.getenv("DETECTION_DEVICE", "auto").strip().lower()
+        self.device = torch.device("cuda" if requested != "cpu" and torch.cuda.is_available() else "cpu")
 
         # Isolate sys.modules['engine*'] so /lunwen1/DEIMv2 does not collide with /opt/model-source.
         saved_modules = {k: v for k, v in sys.modules.items() if k == "engine" or k.startswith("engine.")}
@@ -213,7 +229,8 @@ class DeimExtraEngine:
 
             self.model = cfg.model.cpu().eval()
             self.model.load_state_dict(state, strict=True)
-            self.postprocessor = cfg.postprocessor.cpu().eval().deploy()
+            self.model = self.model.to(self.device).eval()
+            self.postprocessor = cfg.postprocessor.to(self.device).eval().deploy()
         finally:
             for k in list(sys.modules.keys()):
                 if k == "engine" or k.startswith("engine."):
@@ -237,12 +254,16 @@ class DeimExtraEngine:
 
     def predict(self, image: Image.Image, threshold: float = 0.5):
         image = _prepare_image(image, threshold)
-        tensor = self.transform(image)[None]
-        size = self.torch.tensor([image.size], dtype=self.torch.int64)
+        tensor = self.transform(image)[None].to(self.device)
+        size = self.torch.tensor([image.size], dtype=self.torch.int64, device=self.device)
+        if self.device.type == "cuda":
+            self.torch.cuda.synchronize()
         started = time.perf_counter()
         with self.torch.inference_mode():
             raw = self.model(tensor)
             labels, boxes, scores = self.postprocessor(raw, size)
+        if self.device.type == "cuda":
+            self.torch.cuda.synchronize()
         self.last_inference_ms = (time.perf_counter() - started) * 1000
         return annotate(image, labels.cpu().numpy() - 1, boxes.cpu().numpy(), scores.cpu().numpy(), threshold)
 

@@ -70,6 +70,9 @@ class PthDetectionEngine:
             from engine.deim.wacga_shrinkage import HybridEncoderWACGAShrinkage as Encoder
         self.torch=torch
         torch.set_num_threads(int(os.getenv('DETECTION_CPU_THREADS','2')))
+        requested=os.getenv('DETECTION_DEVICE','auto').strip().lower()
+        use_cuda=requested!='cpu' and torch.cuda.is_available()
+        self.device=torch.device('cuda' if use_cuda else 'cpu')
         cfg=YAMLConfig(str(config))
         if cfg.yaml_cfg['PostProcessor']['category_ids']!=[1,2,3,4,5,6]:
             raise ValueError('Unexpected source class mapping')
@@ -81,11 +84,12 @@ class PthDetectionEngine:
             raise ValueError('Expected four-band downsampling')
         state=loaded['ema']['module']
         result=self.model.load_state_dict(state,strict=True)
+        self.model=self.model.to(self.device).eval()
         self.load_report={'strictLoad':True,'missingKeys':list(result.missing_keys),
             'unexpectedKeys':list(result.unexpected_keys),'stateTensors':len(state),'checkpointState':'ema',
             'checkpointRound':int(loaded['last_epoch'])+1,'checkpointSha256':self.sha256,
-            'torchVersion':torch.__version__,'format':'pth','sourceFilesVerified':len(hashes)}
-        self.postprocessor=cfg.postprocessor.cpu().eval().deploy()
+            'torchVersion':torch.__version__,'device':str(self.device),'format':'pth','sourceFilesVerified':len(hashes)}
+        self.postprocessor=cfg.postprocessor.to(self.device).eval().deploy()
         # Preserve the original trained model; no deploy fusion or format conversion.
         self.transform=T.Compose([T.Resize((640,640)),T.ToTensor(),T.Normalize([.485,.456,.406],[.229,.224,.225])])
         self.last_inference_ms=None
@@ -97,8 +101,10 @@ class PthDetectionEngine:
         image=ImageOps.exif_transpose(image).convert('RGB')
         if image.width*image.height>40_000_000:
             raise ValueError('Image exceeds inference pixel limit')
-        tensor=self.transform(image)[None]
-        size=self.torch.tensor([image.size],dtype=self.torch.int64)
+        tensor=self.transform(image)[None].to(self.device)
+        size=self.torch.tensor([image.size],dtype=self.torch.int64,device=self.device)
+        if self.device.type=='cuda':
+            self.torch.cuda.synchronize()
         started=time.perf_counter()
         with self.torch.inference_mode():
             raw=self.model(tensor)
@@ -107,6 +113,8 @@ class PthDetectionEngine:
             if not all(self.torch.isfinite(raw[k]).all() for k in ['pred_logits','pred_boxes']):
                 raise ValueError('Non-finite raw model output')
             labels,boxes,scores=self.postprocessor(raw,size)
+        if self.device.type=='cuda':
+            self.torch.cuda.synchronize()
         self.last_inference_ms=(time.perf_counter()-started)*1000
         return annotate(image,labels.cpu().numpy()-1,boxes.cpu().numpy(),scores.cpu().numpy(),threshold)
 
