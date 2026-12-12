@@ -731,7 +731,7 @@ public class AgentWorkbenchService implements AgentWorkbenchApi,AutoCloseable {
         }return waiting()?waitingReply():text;}
         public String waitingReply(){return switch(store.require(actor.userId(),session,jobId).status()){
             case "WAITING_PLAN"->"计划已保存，请在工作面板审阅后继续。";
-            case "WAITING_INPUT"->"需要补充信息，请在工作面板回答后继续。";
+            case "WAITING_INPUT"->"需要补充信息，请在下方提问卡片回答后继续。";
             default->{
                 var children=store.childRows(actor.userId(),session,jobId,logicalTaskId);
                 if(children.stream().anyMatch(child->child.status().equals("NEEDS_REVIEW")))yield "专业任务需要核对执行结果，请查看任务面板；系统没有自动重试。";
