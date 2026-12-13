@@ -27,7 +27,7 @@ public class AgentCardService {
         return refs.stream().map(ref->resolveOne(actor,ref)).toList();
     }
     private AgentCards.View resolveOne(AgentActor actor,AgentCards.Reference ref) {
-        boolean allowed=com.ruanzhu.doorhandle.module.ai.agent.RoleAgentCatalog.specialists(actor,false,true,true)
+        boolean allowed=com.ruanzhu.doorhandle.module.ai.agent.RoleAgentCatalog.specialists(actor,false,true,true,false,false,false,false,false,true)
                 .stream().anyMatch(def->def.tools().contains(ref.tool()));
         if(!allowed)return view(ref,"UNAVAILABLE",List.of(),Map.of(),null,null,null,"此卡片已不可用 请重新查询");
         if(ref.type().equals("METRICS")) {
