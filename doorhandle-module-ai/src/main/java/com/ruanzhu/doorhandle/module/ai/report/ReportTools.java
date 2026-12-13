@@ -50,9 +50,9 @@ public final class ReportTools implements AgentTool {
         return Mono.fromCallable(()->{
             var args=param.getInput()==null?Map.<String,Object>of():param.getInput();validate(args);
             Object data=switch(name){
-                case "list_quality_reports"->gateway.list(actor,number(args,"page",1,10000),number(args,"size",20,100),(String)args.get("status"),(String)args.get("keyword"));
-                case "get_quality_report"->gateway.get(actor,(String)args.get("reportId"));
-                case "get_report_audit_trail"->gateway.audit(actor,(String)args.get("reportId"));
+                case "list_quality_reports"->localizeReportData(gateway.list(actor,number(args,"page",1,10000),number(args,"size",20,100),(String)args.get("status"),(String)args.get("keyword")));
+                case "get_quality_report"->localizeReportData(gateway.get(actor,(String)args.get("reportId")));
+                case "get_report_audit_trail"->localizeReportData(gateway.audit(actor,(String)args.get("reportId")));
                 default->gateway.write(actor,runId,param.getToolUseBlock()==null?null:param.getToolUseBlock().getId(),name,args);
             };
             String effect=switch(name){
@@ -101,5 +101,47 @@ public final class ReportTools implements AgentTool {
     private static void draftFields(Map<String,Object> fields){fields.put("title",text(1,120));fields.put("narrative",text(1,10000));}
     private static Map<String,Object> text(int min,int max){return Map.of("type","string","minLength",min,"maxLength",max);}
     private static Map<String,Object> reportId(){return Map.of("type","string","pattern","^(?:qr-[A-Za-z0-9-]{3,60}|RPT-[A-Za-z0-9_-]{3,60})$");}
+    private Object localizeReportData(Object raw){
+        if(raw==null)return null;
+        return localizeNode(json.convertValue(raw,Object.class));
+    }
+    @SuppressWarnings("unchecked")
+    private static Object localizeNode(Object node){
+        if(node instanceof List<?> list)return list.stream().map(ReportTools::localizeNode).toList();
+        if(node instanceof Map<?,?> map){
+            var copy=new LinkedHashMap<String,Object>();
+            for(var e:map.entrySet()){
+                String k=String.valueOf(e.getKey());
+                Object v=e.getValue();
+                if("status".equals(k)&&v instanceof String s)copy.put(k,localizeReportStatus(s));
+                else if("action".equals(k)&&v instanceof String s)copy.put(k,localizeReportAction(s));
+                else copy.put(k,localizeNode(v));
+            }
+            return copy;
+        }
+        return node;
+    }
+    private static String localizeReportStatus(String s){
+        return switch(s.trim().toUpperCase(Locale.ROOT)){
+            case "DRAFT"->"已保存（待提交）";
+            case "SUBMITTED"->"待审批";
+            case "APPROVED"->"已审批通过";
+            case "REJECTED"->"已驳回";
+            case "WITHDRAWN"->"已撤回";
+            default->s;
+        };
+    }
+    private static String localizeReportAction(String s){
+        return switch(s.trim().toUpperCase(Locale.ROOT)){
+            case "CREATE_DRAFT","CREATE"->"保存报告";
+            case "EDIT_DRAFT","EDIT","UPDATE"->"修改报告";
+            case "SUBMIT"->"提交审批";
+            case "APPROVE"->"审批通过";
+            case "REJECT"->"审批驳回";
+            case "WITHDRAW"->"撤回审批";
+            case "REVISE"->"创建修订";
+            default->s;
+        };
+    }
     private static Map<String,Object> integer(int min,int max,int value){return Map.of("type","integer","minimum",min,"maximum",max,"default",value);}
 }

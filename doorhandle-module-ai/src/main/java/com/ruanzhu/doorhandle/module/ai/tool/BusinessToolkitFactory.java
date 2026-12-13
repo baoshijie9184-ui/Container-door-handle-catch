@@ -375,8 +375,8 @@ public class BusinessToolkitFactory {
                     case "list_device_alerts" -> localizedAlertPage(resources.alerts(actor, new ResourceAgentReadApi.AlertQuery(
                             option(input,"status","OPEN"), option(input,"level","ALL"), option(input,"deviceId",null), option(input,"beforeId",null), size)));
                     case "get_device_alert" -> localizedAlertView(resources.alert(actor, resourceId(input,"alertId")));
-                    case "list_models" -> models.models(actor, page, size);
-                    case "get_model_operations" -> models.operations(actor, modelId(input));
+                    case "list_models" -> localizedModels(models.models(actor, page, size));
+                    case "get_model_operations" -> localizedModelOperations(models.operations(actor, modelId(input)));
                     case "get_system_health" -> { if(health==null)throw new IllegalStateException("健康门面不可用"); yield health.snapshot(actor); }
                     default -> throw new SecurityException("工具未授权");
                 };
@@ -629,6 +629,51 @@ public class BusinessToolkitFactory {
             case "ACKNOWLEDGED" -> "已确认";
             case "RESOLVED" -> "已登记解决";
             default -> status;
+        };
+    }
+    private static List<ModelAgentReadApi.ModelView> localizedModels(List<ModelAgentReadApi.ModelView> items) {
+        if (items == null) return List.of();
+        return items.stream().map(BusinessToolkitFactory::localizedModelView).toList();
+    }
+    private static ModelAgentReadApi.ModelView localizedModelView(ModelAgentReadApi.ModelView m) {
+        if (m == null) return null;
+        return new ModelAgentReadApi.ModelView(m.modelId(), m.name(), m.version(), localizeModelStatus(m.status()), m.defaultModel());
+    }
+    private static ModelAgentReadApi.Operations localizedModelOperations(ModelAgentReadApi.Operations ops) {
+        if (ops == null) return null;
+        var rollout = ops.rollout() == null ? null : new ModelAgentReadApi.Rollout(
+                localizeRolloutStrategy(ops.rollout().strategy()), ops.rollout().configuredPercent(),
+                ops.rollout().abGroup(), ops.rollout().rollbackFromModelId());
+        return new ModelAgentReadApi.Operations(localizedModelView(ops.model()), localizeValidationStatus(ops.validationStatus()),
+                localizeModelStatus(ops.mlopsStatus()), ops.evaluation(), rollout, ops.usage(), ops.queriedAt(), ops.invalidFields());
+    }
+    private static String localizeModelStatus(String status) {
+        if (status == null || status.isBlank()) return status;
+        return switch (status.trim().toUpperCase(Locale.ROOT)) {
+            case "PUBLISHED", "PRODUCTION", "ACTIVE" -> "已发布";
+            case "DRAFT", "STAGING" -> "待发布";
+            case "DISABLED" -> "已停用";
+            case "ARCHIVED" -> "已归档";
+            default -> status;
+        };
+    }
+    private static String localizeValidationStatus(String status) {
+        if (status == null || status.isBlank()) return status;
+        return switch (status.trim().toUpperCase(Locale.ROOT)) {
+            case "PASSED", "VALID", "VERIFIED" -> "校验通过";
+            case "FAILED", "INVALID" -> "校验未通过";
+            case "PENDING", "UNVALIDATED" -> "待校验";
+            default -> status;
+        };
+    }
+    private static String localizeRolloutStrategy(String strategy) {
+        if (strategy == null || strategy.isBlank()) return strategy;
+        return switch (strategy.trim().toUpperCase(Locale.ROOT)) {
+            case "FULL", "DIRECT" -> "全量发布";
+            case "CANARY" -> "灰度发布";
+            case "AB", "A_B" -> "A/B 对比";
+            case "SHADOW" -> "影子发布";
+            default -> strategy;
         };
     }
     private static String string(Map<String, Object> input, String key) {
