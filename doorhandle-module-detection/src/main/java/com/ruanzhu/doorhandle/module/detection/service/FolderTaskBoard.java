@@ -754,10 +754,10 @@ public class FolderTaskBoard {
             }
             var reportRows = db.queryForList("""
                     SELECT report_id AS reportId, title, status, owner_user_id AS ownerUserId, owner_username AS ownerUsername,
-                           narrative, DATE_FORMAT(submitted_at,'%%Y-%%m-%%d %%H:%%i:%%s') AS submittedAt,
-                           decider_username AS deciderUsername, DATE_FORMAT(decided_at,'%%Y-%%m-%%d %%H:%%i:%%s') AS decidedAt,
+                           narrative, DATE_FORMAT(submitted_at,'%Y-%m-%d %H:%i:%s') AS submittedAt,
+                           decider_username AS deciderUsername, DATE_FORMAT(decided_at,'%Y-%m-%d %H:%i:%s') AS decidedAt,
                            decision_reason AS decisionReason, snapshot_sha256 AS snapshotSha256,
-                           DATE_FORMAT(updated_at,'%%Y-%%m-%%d %%H:%%i:%%s') AS updatedAt
+                           DATE_FORMAT(updated_at,'%Y-%m-%d %H:%i:%s') AS updatedAt
                     FROM quality_report
                     WHERE task_id = :id
                     ORDER BY CASE status WHEN 'APPROVED' THEN 0 WHEN 'SUBMITTED' THEN 1 WHEN 'DRAFT' THEN 2 ELSE 3 END,
