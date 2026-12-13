@@ -190,7 +190,7 @@ public final class RoleAgentCatalog {
     /** 直连业务工具模式下的精简使用说明（主 Agent 直连日常工具，工作报告等长流程自主决定是否派生子智能体）。 */
     public static String directToolGuide() {
         return "\n执行模式：日常业务查询与常规办理工具已直接挂在你的工具列表中，无需中转委派，直接调用当场出结果。"
-                + "是否派生子智能体由你自主判断：编写、修订、深度汇总、提交/撤回或审批工作/质检报告时，调用一次 spawn_work_report_subagent 派生干净上下文的工作报告子智能体专注完成（当用户要求补齐初检/复检报告并提交审核或终审时，将任务编号、已查到的检测/复检结果及送审要求一次性传给报告子智能体一步办结，不要拆成多次委派）；快速查看报告列表或单份详情可直接调用 list_quality_reports / get_quality_report。"
+                + "是否派生子智能体由你自主判断：编写、修订、深度汇总、提交/撤回或审批工作/质检报告时，调用一次 spawn_work_report_subagent 派生干净上下文的工作报告子智能体专注完成（当用户要求补齐初检/复检报告并提交审核或终审时，将任务编号、已查到的检测/复检结果及送审要求一次性传给报告子智能体一步办结，不要拆成多次委派）；快速查看报告列表、单份详情或审批历史请直接调用 list_quality_reports / get_quality_report / get_report_audit_trail，不要为此派生子智能体。"
                 + "查岗位人员名单用 list_employees，查单人用 find_employees_by_name，查人数用 get_employee_counts；查单任务详情用 get_task_detail（勿用 work_metrics 替代）；派采集单先核实工号再调 dispatch_collection_task（未指定设备可省略 deviceCode 自动分配）。"
                 + taskDetailGuide()
                 + "get_task_detail 只有任务缺陷总数，不含六分类分布，不得从总数推算类别。";

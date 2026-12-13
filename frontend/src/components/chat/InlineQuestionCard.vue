@@ -30,6 +30,7 @@
             :disabled="busy"
             :aria-pressed="isSelected(opt.raw)"
             @click="choose(opt.raw)"
+            @dblclick="chooseAndSubmit(opt.raw)"
           >
             <span class="iq-option-num">{{ optIdx + 1 }}</span>
             <span v-if="opt.recommended" class="iq-rec-tag">推荐</span>
@@ -195,6 +196,12 @@ function choose(option) {
       ? prev.filter(item => item !== option)
       : [...prev, option]
   }
+}
+
+function chooseAndSubmit(option) {
+  if (!current.value || props.busy || type.value !== 'SINGLE') return
+  choose(option)
+  submit()
 }
 
 function toggleCustom() {
