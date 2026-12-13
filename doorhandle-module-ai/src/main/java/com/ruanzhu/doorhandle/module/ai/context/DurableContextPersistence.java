@@ -141,9 +141,10 @@ public final class DurableContextPersistence {
         requireSession(owner,session);boolean created=true;
         try {jdbc.update("INSERT INTO content_link(link_kind,owner_user_id,session_id,agent_scope,call_id,logical_task_id,run_id,target_type,target_id,evidence_version,evidence_json,created_at) VALUES('TOOL_SOURCE',?,?,?,?,?,?,'CONTEXT_TASK',?,1,?,UTC_TIMESTAMP(6))",owner,session,scope,call,task,run,task,encode(json,body));}
         catch(DuplicateKeyException conflict){created=false;}
-        var saved=one(jdbc.query("SELECT * FROM content_link WHERE link_kind='TOOL_SOURCE' AND owner_user_id=? AND session_id=? AND agent_scope=? AND call_id=? FOR SHARE",this::origin,owner,session,scope,call)).orElseThrow(()->new IllegalStateException("上下文来源身份冲突"));
+        if(created)return true;
+        var saved=one(jdbc.query("SELECT * FROM content_link WHERE link_kind='TOOL_SOURCE' AND owner_user_id=? AND session_id=? AND agent_scope=? AND call_id=?",this::origin,owner,session,scope,call)).orElseThrow(()->new IllegalStateException("上下文来源身份冲突"));
         if(!saved.task().equals(task)||!digest(saved.body().sourcesSha256(),body.sourcesSha256())||!saved.body().sourcesJson().equals(body.sourcesJson()))throw new IllegalStateException("工具来源回执不一致");
-        return created;
+        return false;
     }
     public List<Origin> origins(long owner,String session,String scope,String task) {
         String where="link_kind='TOOL_SOURCE' AND owner_user_id=? AND session_id=?";var args=new ArrayList<Object>(List.of(owner,session));
@@ -165,8 +166,8 @@ public final class DurableContextPersistence {
         requireSession(owner,session);DurableContextProtocols.offload(body);text(scope,160,"scope");text(call,160,"call");text(id,36,"offload");text(file,36,"file");
         if(!digest(hash(body.sourcesJson()),body.sourcesSha256()))throw new IllegalArgumentException("卸载来源摘要不匹配");
         try {jdbc.update("INSERT INTO content_link(link_kind,owner_user_id,session_id,agent_scope,call_id,target_type,target_id,subject_type,subject_id,evidence_version,evidence_json,created_at) VALUES('CONTEXT_SOURCE',?,?,?,?,'WORKSPACE_FILE',?,'CONTEXT_OFFLOAD',?,1,?,UTC_TIMESTAMP(6))",owner,session,scope,call,file,id,encode(json,body));}
-        catch(DuplicateKeyException conflict){/* Current shared read below preserves the first immutable receipt. */}
-        var saved=one(jdbc.query("SELECT * FROM content_link WHERE link_kind='CONTEXT_SOURCE' AND owner_user_id=? AND session_id=? AND agent_scope=? AND call_id=? FOR SHARE",this::offload,owner,session,scope,call)).orElseThrow(()->new IllegalStateException("卸载资料身份冲突"));
+        catch(DuplicateKeyException conflict){/* Current read below preserves the first immutable receipt. */}
+        var saved=one(jdbc.query("SELECT * FROM content_link WHERE link_kind='CONTEXT_SOURCE' AND owner_user_id=? AND session_id=? AND agent_scope=? AND call_id=?",this::offload,owner,session,scope,call)).orElseThrow(()->new IllegalStateException("卸载资料身份冲突"));
         if(!saved.file().equals(file)||!digest(saved.body().contentSha256(),body.contentSha256())||saved.body().byteLength()!=body.byteLength()
                 ||!saved.body().sourcesJson().equals(body.sourcesJson())||!digest(saved.body().sourcesSha256(),body.sourcesSha256()))throw new IllegalStateException("卸载资料回执冲突");
         if(!"LEGACY".equals(saved.body().lineageKind())&&!saved.body().equals(body))throw new IllegalStateException("卸载资料分支来源冲突");

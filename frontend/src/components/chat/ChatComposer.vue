@@ -187,7 +187,11 @@ function selectCommand(item){draft.value=item.value.trimEnd()+' ';menuDismissed.
 function handleKey(event){if(event.isComposing||event.keyCode===229)return;if(menuVisible.value&&!event.shiftKey){
   if(event.key==='Escape'){event.preventDefault();event.stopPropagation();menuDismissed.value=true;return}
   if(event.key==='ArrowDown'||event.key==='ArrowUp'){event.preventDefault();activeCommand.value=(activeCommand.value+(event.key==='ArrowDown'?1:-1)+commandOptions.value.length)%commandOptions.value.length;return}
-  if(event.key==='Tab'||event.key==='Enter'){event.preventDefault();selectCommand(commandOptions.value[activeCommand.value]||commandOptions.value[0]);return}
+  if(event.key==='Tab'||event.key==='Enter'){
+    const selected=commandOptions.value[activeCommand.value]||commandOptions.value[0]
+    if(event.key==='Enter'&&selected&&draft.value.trim()===selected.value.trim()){event.preventDefault();menuDismissed.value=true;handleSend();return}
+    event.preventDefault();selectCommand(selected);return
+  }
 }if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();handleSend()}}
 watch(()=>[user.username,user.role],()=>{commandGeneration++;commandCatalog.value=null;draft.value='';menuDismissed.value=true;commandError.value=''})
 watch(commandOptions,options=>{if(activeCommand.value>=options.length)activeCommand.value=0})

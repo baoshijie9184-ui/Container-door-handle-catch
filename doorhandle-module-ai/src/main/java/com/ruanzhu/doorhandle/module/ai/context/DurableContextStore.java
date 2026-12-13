@@ -317,8 +317,16 @@ public class DurableContextStore implements ContextFileAccessApi {
     public void recordSeed(AgentActor actor,String session,String scope,String task,String run,List<Source> sources){recordOrigin(actor,session,scope,task,run,hash("seed:"+task),pin(actor,session,sources));}
     private void recordOrigin(AgentActor actor,String session,String scope,String task,String run,String callKey,List<Source> refs){
         String body=sourceBody(refs),digest=hash(body);
-        tx.executeWithoutResult(status->{if(persistence.appendOrigin(actor.userId(),session,scope,task,run,callKey,new OriginEvidenceV1(body,digest)))
-            audit(actor,session,scope,UUID.nameUUIDFromBytes(callKey.getBytes(StandardCharsets.UTF_8)).toString(),"ORIGIN_SAVED",digest);});
+        for(int attempt=0;attempt<4;attempt++){
+            try{
+                tx.executeWithoutResult(status->{if(persistence.appendOrigin(actor.userId(),session,scope,task,run,callKey,new OriginEvidenceV1(body,digest)))
+                    audit(actor,session,scope,UUID.nameUUIDFromBytes(callKey.getBytes(StandardCharsets.UTF_8)).toString(),"ORIGIN_SAVED",digest);});
+                return;
+            }catch(org.springframework.dao.CannotAcquireLockException|org.springframework.dao.DeadlockLoserDataAccessException retryable){
+                if(attempt==3)throw retryable;
+                try{Thread.sleep(25L*(attempt+1));}catch(InterruptedException ie){Thread.currentThread().interrupt();throw retryable;}
+            }
+        }
     }
     private List<Source> originSources(AgentActor actor,String session,String scope,String task){
         var rows=persistence.origins(actor.userId(),session,scope,task);

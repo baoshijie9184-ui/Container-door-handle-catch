@@ -58,8 +58,30 @@ public final class AgentCardCollector {
                 int days = input != null && input.get("days") instanceof Number n ? n.intValue() : 7;
                 ref = new AgentCards.Reference("METRICS", tool, List.of(), days);
             } else return;
-            cards.add(ref);
+            addOrMerge(ref);
         } catch (Exception ignored) { /* 非法或不支持的结果不影响业务工具完成，也不形成卡片。 */ }
+    }
+    private void addOrMerge(AgentCards.Reference ref) {
+        if (!ref.ids().isEmpty()) {
+            for (var existing : cards) {
+                if (existing.type().equals(ref.type()) && existing.ids().containsAll(ref.ids())) return;
+            }
+            for (var existing : List.copyOf(cards)) {
+                if (existing.type().equals(ref.type()) && existing.tool().equals(ref.tool()) && existing.days() == null) {
+                    var merged = new LinkedHashSet<>(existing.ids());
+                    for (String id : ref.ids()) { if (merged.size() >= 5) break; merged.add(id); }
+                    if (!merged.equals(Set.copyOf(existing.ids()))) {
+                        var updated = new LinkedHashSet<AgentCards.Reference>();
+                        for (var item : cards) updated.add(item.equals(existing)
+                                ? new AgentCards.Reference(existing.type(), existing.tool(), List.copyOf(merged), null) : item);
+                        cards.clear();
+                        cards.addAll(updated);
+                    }
+                    return;
+                }
+            }
+        }
+        cards.add(ref);
     }
     private List<String> ids(JsonNode items, String field) {
         if (!items.isArray()) throw new IllegalArgumentException();
