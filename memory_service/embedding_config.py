@@ -159,9 +159,51 @@ class FreeBgeEmbedder:
         return result
 
 
+class ExplicitOpenAIEmbedder:
+    """Adapter for explicit OpenAI-compatible providers whose batch responses may omit index 0 (proto3 default)."""
+    def __init__(self, native):
+        self._native = native
+        self.config = native.config
+        self.client = native.client
+
+    def embed(self, text, memory_action=None):
+        return self._native.embed(text, memory_action)
+
+    def embed_batch(self, texts, memory_action="add"):
+        cleaned = [text.replace("\n", " ") for text in texts]
+        all_embeddings = []
+        pass_dims = getattr(self._native, "_pass_dimensions_to_api", self.config.embedding_dims is not None)
+        for offset in range(0, len(cleaned), 100):
+            chunk = cleaned[offset:offset + 100]
+            kwargs = {
+                "input": chunk,
+                "model": self.config.model,
+                "encoding_format": "float",
+            }
+            if pass_dims and self.config.embedding_dims is not None:
+                kwargs["dimensions"] = self.config.embedding_dims
+            response = self.client.embeddings.create(**kwargs)
+            rows = [
+                item for _, item in sorted(
+                    enumerate(response.data),
+                    key=lambda pair: pair[0] if pair[1].index is None else pair[1].index,
+                )
+            ]
+            all_embeddings.extend(item.embedding for item in rows)
+        if len(all_embeddings) != len(cleaned):
+            raise ValueError(
+                f"OpenAI embed_batch() returned {len(all_embeddings)} embeddings for {len(cleaned)} texts"
+                f" using model '{self.config.model}'"
+            )
+        return all_embeddings
+
+
 def configure_runtime(memory, *, settings=None):
-    if profile(settings) == FREE_PROFILE:
+    selected = profile(settings)
+    if selected == FREE_PROFILE:
         memory.embedding_model = FreeBgeEmbedder(memory.embedding_model, settings=settings)
+    elif selected == CUSTOM_PROFILE:
+        memory.embedding_model = ExplicitOpenAIEmbedder(memory.embedding_model)
     try:
         from .qdrant_store import LogicalQdrantStore
     except ImportError:
