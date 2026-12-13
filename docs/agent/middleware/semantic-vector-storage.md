@@ -1,5 +1,7 @@
 # 单体的统一向量存储
 
+> 历史云端流程已退役，涉及远程控制器的步骤仅供查阅。当前操作以单机部署方案为准。
+
 本轮把系统 RAG、用户知识资料、Mem0 和已发布经验的派生向量统一接入 **Qdrant + BGE-M3 / 1024 维**。MySQL 中的 29 张业务表不增不减；`content_chunk` 继续保存可定位、可授权、可恢复的 SQL 文字段落，向量索引不能替代它。
 
 源码接入与真实数据验收是两件事。实际投用以固定提交对应的本地 Jenkins → ECS 回执为准；本地不运行这些服务或测试。
@@ -71,7 +73,7 @@ Qdrant 的 Cosine 上传会归一化向量，因此分开保留：
 
 ### 源版本 fence 单独使用空 MySQL 验证
 
-`script/jenkins/semantic-mysql-fixture.py` 为现有 `verify/source` 创建一次性的 MySQL，不先克隆旧 131 表或启动整库迁移。它只读取正式 Compose MySQL 的镜像 ID 与归属标签，复用 ECS 已有不可变镜像；不读取正式凭据，不连接或挂载正式库。实际启动必须是 MySQL 8.4.x。
+`旧版脚本目录/semantic-mysql-fixture.py` 为现有 `verify/source` 创建一次性的 MySQL，不先克隆旧 131 表或启动整库迁移。它只读取正式 Compose MySQL 的镜像 ID 与归属标签，复用 ECS 已有不可变镜像；不读取正式凭据，不连接或挂载正式库。实际启动必须是 MySQL 8.4.x。
 
 测试服务器以 UID 1000、1 GiB 内存上限和只读根文件系统运行；数据目录在本轮 checkout 的 `work/semantic-mysql-fixture/data`，容器内外实际路径相同。随机非 3306 端口只发布到本机回环。随机密码通过私有文件传入，FeatureMySql 配置保持 0600，不进入命令行或公开制品。
 

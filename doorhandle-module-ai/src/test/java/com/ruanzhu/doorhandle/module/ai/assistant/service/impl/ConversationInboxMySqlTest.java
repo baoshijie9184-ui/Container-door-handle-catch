@@ -26,8 +26,8 @@ class ConversationInboxMySqlTest extends ConversationInboxServiceTest {
             var project=Path.of("..").toAbsolutePath().normalize();
             var file=Path.of(System.getProperty("doorhandle.feature.mysql.config")).normalize();
             assertThat(file.startsWith(project.resolve("work"))).isTrue();
-            var pool=com.ruanzhu.doorhandle.module.ai.assistant.EcsIsolatedMysql.pool(
-                    file.toString(), "doorhandle_feature_", "ecsit_", 6);
+            var pool=com.ruanzhu.doorhandle.module.ai.assistant.LocalIsolatedMysql.pool(
+                    file.toString(), "doorhandle_feature_", "localit_", 6);
             pool.setJdbcUrl(pool.getJdbcUrl()+"&rewriteBatchedStatements=true");
             pool.setConnectionTimeout(10000);
             try{

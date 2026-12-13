@@ -12,7 +12,6 @@ from detection_worker_receipts import (
     Claim, MysqlDetectionReceipts, ReceiptPending, ReceiptUnavailable, execute_once,
 )
 from kafka_event_models import DetectionTaskCreatedEvent
-from script.ecs_execution import require_ecs_execution
 from script.schema.worker_mysql_fixture import (
     read_mysql_fixture as _read_mysql_fixture,
     assert_mysql_identity as _assert_mysql_identity,
@@ -24,9 +23,9 @@ def _fixture_configuration_for_guard_test(tmp_path):
     attempt.mkdir(parents=True)
     data = attempt / 'mysql-data'
     data.mkdir()
-    identity = {'instanceId': 'i-fixture', 'machineId': 'a' * 32}
-    config = dict(identity, scope='ecs-disposable-mysql', database='doorhandle_worker_verify_0123456789',
-                  username='ecsit_0123456789', password='fixture-only', port=13371,
+    identity = {'attempt': 'a' * 32}
+    config = dict(identity, scope='local-disposable-mysql', database='doorhandle_worker_verify_0123456789',
+                  username='localit_0123456789', password='fixture-only', port=13371,
                   serverUuid='12345678-1234-1234-1234-123456789abc', dataDirectory=str(data),
                   url='jdbc:mysql://127.0.0.1:13371/doorhandle_worker_verify_0123456789'
                       '?sslMode=DISABLED&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai')
@@ -40,7 +39,7 @@ def test_worker_mysql_fixture_accepts_only_explicit_owned_configuration(tmp_path
 
 
 @pytest.mark.parametrize('field,value', [
-    ('scope', 'production'), ('instanceId', 'i-other'), ('machineId', 'b' * 32),
+    ('scope', 'production'), ('attempt', 'b' * 32), ('attempt', ''),
     ('database', 'doorhandledb'), ('username', 'root'), ('password', ''),
     ('port', 3306), ('url', 'jdbc:mysql://127.0.0.1:3306/doorhandledb'), ('serverUuid', 'missing'),
 ])
@@ -112,8 +111,8 @@ def mysql_connect():
     root = Path(__file__).resolve().parents[1]
     selected = os.environ.get('DOORHANDLE_WORKER_MYSQL_CONFIG', '')
     if not selected:
-        raise ValueError('DOORHANDLE_WORKER_MYSQL_CONFIG must select an explicit ECS fixture')
-    config = _read_mysql_fixture(selected, root, require_ecs_execution())
+        raise ValueError('DOORHANDLE_WORKER_MYSQL_CONFIG must select an explicit local fixture')
+    config = _read_mysql_fixture(selected, root, {'attempt': os.environ.get('DOORHANDLE_MYSQL_ATTEMPT')})
     credentials = dict(host='127.0.0.1', port=config['port'], database=config['database'],
                        user=config['username'], password=config['password'],
                        charset='utf8mb4', connect_timeout=5, autocommit=False,
@@ -403,18 +402,35 @@ def test_worker_pauses_unknown_partition_without_blocking_other_tasks(store, tas
 
 
 def test_optional_archive_destination_preserves_legacy_receipt_fingerprint(task):
-    from dataclasses import asdict
     from detection_worker_receipts import task_digest, digest
-    legacy = asdict(task)
-    for field in ("event_id", "event_time", "result_prefix"):
-        legacy.pop(field)
-    expected = digest(json.dumps(legacy,ensure_ascii=False,sort_keys=True,separators=(",", ":"),allow_nan=False))
+    # Freeze the pre-numbering wire fields independently of today's dataclass.
+    legacy = {
+        "event_type": "DETECTION_TASK_CREATED", "task_id": task.task_id,
+        "dispatch_id": "dispatch-1", "bucket_name": "private", "source_prefix": "originals/",
+        "original_keys": ["originals/门把手.jpg"], "model_id": 12, "threshold": "0.5",
+        "capture_info": {"capture_date": "", "region": "", "collector": "",
+                         "device_name": "", "image_folder_name": ""},
+    }
+    expected = digest(json.dumps(legacy, ensure_ascii=False, sort_keys=True, separators=(",", ":")))
     assert task_digest(task) == expected
     task.result_prefix = "CDHC/员工/检测图片/DET-0001/task/run/"
     assert task_digest(task) != expected
     first = task_digest(task)
     task.result_prefix = "CDHC/员工/检测图片/DET-0002/task/run/"
     assert task_digest(task) != first
+
+
+@pytest.mark.parametrize("field", ["upload_number", "detection_number", "result_prefix"])
+def test_completed_legacy_receipt_rejects_changed_destination_or_number(store, task, field):
+    result = finished(task)
+    store.complete(task, store.claim(task), result)
+    task.event_time = "2026-12-13T00:00:00Z"
+    assert store.claim(task).result == result
+    setattr(task, field, "changed-001")
+    with pytest.raises(ReceiptUnavailable):
+        store.claim(task)
+    with pytest.raises(ReceiptUnavailable):
+        store.completed(task)
 
 
 def test_only_explicit_release_of_uncertain_dispatch_can_resume(store, task):
@@ -468,3 +484,34 @@ def test_private_receipt_api_rejects_wrong_purpose_and_returns_only_matching_dis
     finally:
         server.shutdown()
         server.server_close()
+
+
+def test_migrated_legacy_result_replays_without_inference(mysql_connect, task):
+    """Seed the old wire identity directly, never via the current claim implementation."""
+    import hashlib
+
+    task.task_id = 'legacy-task-001'
+    task.event_id = 'legacy-event-001'
+    old_bytes = (
+        '{"bucket_name":"private","capture_info":{"capture_date":"","collector":"",'
+        '"device_name":"","image_folder_name":"","region":""},"dispatch_id":"dispatch-1",'
+        '"event_type":"DETECTION_TASK_CREATED","model_id":12,"original_keys":["originals/门把手.jpg"],'
+        '"source_prefix":"originals/","task_id":"legacy-task-001","threshold":"0.5"}'
+    ).encode()
+    workflow_id = 'det-worker:' + hashlib.sha256(b'["legacy-task-001","dispatch-1"]').hexdigest()[:48]
+    result = finished(task)
+    with mysql_connect() as db, db.cursor() as cursor:
+        cursor.execute("""INSERT INTO detection_receipt
+            (workflow_id, resource_id, run_id, request_id, request_sha256, claim_token, fence,
+             status, payload_version, payload_json, result_version, result_json, result_sha256,
+             created_at, updated_at, finished_at)
+            VALUES (%s,%s,%s,%s,%s,'old-owner',1,'COMPLETED',1,'{"schemaVersion":1}',1,
+                    %s,SHA2(%s,256),NOW(),NOW(),NOW())""",
+            (workflow_id, task.task_id, task.dispatch_id, task.event_id,
+             hashlib.sha256(old_bytes).hexdigest(), result, result))
+        db.commit()
+    restarted = MysqlDetectionReceipts(mysql_connect)
+    assert execute_once(task, restarted, lambda: pytest.fail('Replayed legacy inference')) == result
+    task.event_id = 'another-event'
+    with pytest.raises(ReceiptUnavailable):
+        restarted.claim(task)

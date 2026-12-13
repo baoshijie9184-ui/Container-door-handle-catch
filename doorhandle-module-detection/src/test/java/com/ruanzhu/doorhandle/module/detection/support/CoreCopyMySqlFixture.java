@@ -1,6 +1,6 @@
 package com.ruanzhu.doorhandle.module.detection.support;
 
-import com.ruanzhu.doorhandle.module.detection.EcsIsolatedMysql;
+import com.ruanzhu.doorhandle.module.detection.LocalIsolatedMysql;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.support.EncodedResource;
@@ -29,8 +29,8 @@ public final class CoreCopyMySqlFixture implements AutoCloseable {
         this(false);
     }
     public CoreCopyMySqlFixture(boolean observedCoreSource) throws Exception {
-        source=EcsIsolatedMysql.open(System.getProperty("doorhandle.core.copy.source.config"),"doorhandle_detection_verify_");
-        target=EcsIsolatedMysql.open(System.getProperty("doorhandle.core.copy.target.config"),"doorhandle_detection_verify_");
+        source=LocalIsolatedMysql.open(System.getProperty("doorhandle.core.copy.source.config"),"doorhandle_detection_verify_");
+        target=LocalIsolatedMysql.open(System.getProperty("doorhandle.core.copy.target.config"),"doorhandle_detection_verify_");
         Map<String,Object> left=identity(source),right=identity(target);
         sourceName=String.valueOf(left.get("db"));
         if(sourceName.equals(right.get("db")) || !left.get("uuid").equals(right.get("uuid")) || !left.get("port").equals(right.get("port")))

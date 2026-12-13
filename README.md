@@ -2,9 +2,9 @@
 
 开发入口：[开发总规则](docs/开发规则.md) · [单体开发](docs/monolith/README.md) · [微服务开发](docs/microservices/README.md) · [Agent 开发](docs/agent/README.md)。
 
-当前先在 [实验室 Ubuntu](docs/monolith/配置方案.md) 继续单体开发，恢复 SSH 后再同步代码；开发阶段不用 Jenkins、不跑测试。Windows 只编辑和构建。现有 [ECS 验收与发布](docs/monolith/README.md#ecs-统一验收与发布) 路径及身份门禁保留，不把实验室开发机视为生产目标。
+当前使用个人 Ubuntu 和 Docker 运行单体，沿用 java-cloud 分支。
 
-29 表是迁移目标，完整用户功能验收和正式切换尚未完成。此前构建结果只证明对应提交、环境和验收范围，不作为当前版本的发布依据。
+初始迁移按 29 表验收，033 退役两张表后业务库为 27 表。完整验收和发布以同一候选的实际回执为准。
 
 
 本项目面向企业的集装箱门把手盖缺陷检测业务，提供图像采集、模型检测、人工复检、检测记录查询和多智能体协同工作台。
@@ -70,25 +70,7 @@ Agent 对话支持安全切点暂停/继续、本人持久消息排队与逐条�
 
 ## 服务器运行与发布
 
-现有 ECS 流程复用本地 Jenkins <http://127.0.0.1:8080/> 和 `doorhandle-local-ci`，通过 SSH/SCP 调度已启动的目标；不新增常驻 ECS Jenkins agent。登录信息位于 Git 忽略的私有文档 `work/jenkins/local-access.md`。ECS 的使用窗口及启停责任见 [项目工作约定](AGENTS.md)，流程见 [统一验收与发布](docs/monolith/README.md#ecs-统一验收与发布)。当前个人服务器开发不触发这条流水线。
-
-当前统一入口为 `Jenkinsfile.ecs-monolith`，在本地 `doorhandle-local-ci` 节点执行控制与打包步骤，通过 SSH 在原单体 ECS 的隔离目录测试；旧 `Jenkinsfile` 的 Windows 本地测试流程已退役。启用任务前须确认统一入口及配套 CI 文件已推送到 SCM 分支，配置记录与最终状态见 CI/CD 文档及回执；ECS 离线或连接资料未配置时预检明确失败，流水线不自动开机或无限等待，告知用户处理目标就绪条件，助手不自动启停 ECS。三机流水线须在部署方案确定后适配，已有发布与回滚背景见 [Jenkins CI/CD](script/jenkins/README.md)。
-
-开发中的新版流水线默认仅验证并关闭生产发布；数据库重构与迁移尚未验收，发布和旧库演练额外受默认未设置的机器环境门禁 `DOORHANDLE_COMPACT_RELEASE_READY` / `DOORHANDLE_COMPACT_REHEARSAL_READY` 限制，不能仅修改页面参数启用。模型治理的 Secret 挂载、独立加密备份与离线恢复证明已有新增代码，尚未验证或启用。见 [模型密钥与发布接入](https://github.com/baoshijie9184-ui/Container-door-handle-catch/blob/d363b7dec2230a4a17f51877bf0bff1f74f1baeb/docs/%E6%A8%A1%E5%9E%8B%E4%B8%BB%E5%AF%86%E9%92%A5%E5%A4%87%E4%BB%BD%E4%B8%8E%E5%8F%91%E5%B8%83%E6%8E%A5%E5%85%A5.md)。
-
-当前单体源码通过 `compose.monolith.yml`、`deploy/compose/compose.cloud.yml` 和 `deploy/compose/compose.detection.yml` 编排应用、中间件、记忆服务和 CPU PTH 检测 Worker。是否已运行、实际使用哪个版本，以目标环境和发布回执为准。
-
-后端 Dockerfile 只负责 Java 镜像；当前源码的 MySQL、Redis、Kafka、Mem0、Qdrant 在 `deploy/compose/compose.cloud.yml`，旧 Chroma 卷仅保留为迁移来源。各 Compose 文件、初始化容器和网关之间的关系见 [容器与配置入口](docs/monolith/docker-monolith-deployment.md#容器与配置入口2026-10-22-整理)。
-
-在项目根目录建立访问隧道并保持终端运行：
-
-```powershell
-ssh -F work/cloud/ssh-config -N -L 127.0.0.1:18088:127.0.0.1:8088 doorhandle-bj
-```
-
-主站登录地址为 <http://127.0.0.1:18088/#/login>，独立 Agent 页面为 <http://127.0.0.1:18088/agent-ui/>。连接配置与私钥位于本机忽略目录，新克隆仓库需单独配置。使用与排查见 [服务器运行说明](docs/monolith/服务器运行说明.md)，部署验收见 [服务器演示部署记录](https://github.com/baoshijie9184-ui/Container-door-handle-catch/blob/d363b7dec2230a4a17f51877bf0bff1f74f1baeb/docs/%E6%9C%8D%E5%8A%A1%E5%99%A8%E6%BC%94%E7%A4%BA%E9%83%A8%E7%BD%B2%E8%AE%B0%E5%BD%95.md)。
-
-原 `doorhandle-java` 任务曾跟踪远程 `java-cloud`。本机切换分支不会改变 Jenkins 的构建来源；当前数据重构候选尚未迁移验收，不能按旧任务说明推断提交后即可发布，详见 [开发进展](https://github.com/baoshijie9184-ui/Container-door-handle-catch/blob/d363b7dec2230a4a17f51877bf0bff1f74f1baeb/docs/%E5%BC%80%E5%8F%91%E8%BF%9B%E5%B1%95.md)。
+本机 Ubuntu 使用 [单机部署方案](docs/monolith/服务器单机部署方案.md) 和 [本机统一验收与发布](docs/monolith/README.md#本机统一验收与发布)。主站入口为 <http://127.0.0.1:8080/>，独立聊天入口为 <http://127.0.0.1:8080/agent-ui/>。实际运行版本以容器和制品摘要为准。
 
 员工、主管各两个可登录测试账号及密码见 [测试用户账号](docs/monolith/测试用户账号.md)。
 
@@ -138,7 +120,7 @@ Fetch MCP 已接入：“Agent智能系统 → MCP工具”，人工确认版本
 
 ## 本地编辑与构建
 
-Windows 工作站只编辑源码、编译和打包。实验室 Ubuntu 当前仅用于直接开发和跳测试构建；现有 ECS 测试及正式发布仍走 [ECS 统一验收路径](docs/monolith/README.md#ecs-统一验收与发布)。
+Windows 工作站只编辑源码、编译和打包。开发、测试及部署在本机 Ubuntu 的隔离环境执行，参见 [本机统一验收](docs/monolith/README.md#本机统一验收与发布)。
 
 ### 本地构建工具
 
@@ -167,25 +149,7 @@ npm ci --ignore-scripts
 npm run build
 ```
 
-使用现有 ECS 验证入口时，前端开发服务器和测试必须在 ECS 上启动，并要求显式后端地址与 ECS 身份校验。Windows 工作站不执行 `npm run dev`、`node --test` 或浏览器测试。
-
-### ECS 验证环境
-
-Java/Maven/Python/Node 与浏览器依赖准备在服务器独立测试目录，和既有部署目录分开。[python/environment.yml](python/environment.yml) 保留 Python 依赖清单；已有兼容 Conda 环境需要更新时，只在 ECS 上操作：
-
-```bash
-conda env update -n leetcode -f python/environment.yml
-```
-
-进入已核验的 ECS 隔离源码目录后，设置 `DOORHANDLE_ECS_INSTANCE_ID`、实际 `DOORHANDLE_ECS_MACHINE_ID` 及工具绝对路径，使用以下入口：
-
-```bash
-python3 script/jenkins/verify-ecs.py
-```
-
-Jenkins 任务使用 `Jenkinsfile.ecs-monolith`。真实 MySQL 场景需要控制器提供独立数据库和绑定实例身份的私有 JSON，具体参数见运行约定；不能将生产 `deploy/cloud.env` 或业务数据库交给测试脚本。
-
-代码与构建准备完成后，核对已启动 ECS 的身份和连通性，再由 Jenkins 统一测试；目标未就绪时告知用户，不自动开机或改为本地执行。测试完成后仅停止本轮拥有的测试进程和临时资源、保全证据，不停止业务服务或 ECS。ECS 保持开启，由用户自行关闭；助手不在测试前后自动启停，也不安排验收后的关机任务，Jenkins 控制器保持运行。
+前端开发服务器和测试在本机 Ubuntu 隔离环境运行。明确指定开发 API 目标和测试实例。业务库只做只读核对，迁移、写入和恢复演练使用独立副本。
 
 ## 使用指南
 
@@ -205,7 +169,7 @@ docs/chroma-rag-setup.md
 
 当前源码以三个 Compose 文件编排 Java 后端、托管双前端的 Nginx、MySQL、Redis、Kafka、Mem0、Qdrant 和 CPU PTH 检测 worker。中间件调整与验收范围见 [单体中间件](docs/monolith/middleware/monolith-alignment.md)，正式切换仍受迁移验收门约束。`deploy/cloud.env.example` 提供服务器配置模板，现有私有配置继续保留在服务器原运行目录，不能用本机 `.env` 覆盖。
 
-镜像设计见 [Docker 部署说明](docs/monolith/docker-monolith-deployment.md)，已部署服务的日常使用见 [服务器运行说明](docs/monolith/服务器运行说明.md)。应用更新从 Jenkins 发布；同一数据代际沿用原持久卷，Chroma→Qdrant 必须使用候选迁移与独立恢复流程，不能把旧 Mem0 卷直接挂到新运行时。首次部署与已部署实例恢复应分别按对应文档操作。
+镜像设计见 [Docker 部署说明](docs/monolith/docker-monolith-deployment.md)，已部署服务的日常使用见 [服务器运行说明](docs/monolith/服务器运行说明.md)。应用更新使用验收通过的固定提交与对应制品；同一数据代际沿用原持久卷，Chroma→Qdrant 必须使用候选迁移与独立恢复流程，不能把旧 Mem0 卷直接挂到新运行时。首次部署与已部署实例恢复应分别按对应文档操作。
 
 原 `deploy/compose/compose.nginx.yml` 与 [双实例部署说明](docs/monolith/nginx-compose-deployment.md) 保留为实验入口，不作为当前单体默认方案。
 
@@ -233,7 +197,7 @@ docs/chroma-rag-setup.md
 
 ### 数据库连接问题
 
-在 ECS 上检查容器私网 MySQL 的健康状态、显式连接地址与专用账号；本机不启动数据库。测试连接必须指向本轮隔离库。
+在本机检查容器私网 MySQL 的健康状态、显式连接地址与专用账号；本机不启动数据库。测试连接必须指向本轮隔离库。
 
 ### 图像上传失败
 

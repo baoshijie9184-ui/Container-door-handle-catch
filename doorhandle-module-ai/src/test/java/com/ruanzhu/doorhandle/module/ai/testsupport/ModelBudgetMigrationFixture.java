@@ -1,6 +1,6 @@
 package com.ruanzhu.doorhandle.module.ai.testsupport;
 
-import com.ruanzhu.doorhandle.module.ai.EcsIsolatedMysql;
+import com.ruanzhu.doorhandle.module.ai.LocalIsolatedMysql;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -24,7 +24,7 @@ public final class ModelBudgetMigrationFixture implements AutoCloseable {
 
     public ModelBudgetMigrationFixture() throws Exception {
         target=FeatureMySql.source();
-        source=EcsIsolatedMysql.open(System.getProperty("doorhandle.model-budget.source.config"),"doorhandle_feature_");
+        source=LocalIsolatedMysql.open(System.getProperty("doorhandle.model-budget.source.config"),"doorhandle_feature_");
         var left=new JdbcTemplate(source).queryForMap("SELECT DATABASE() db,@@server_uuid uuid,@@port port,@@datadir datadir");
         var right=new JdbcTemplate(target).queryForMap("SELECT DATABASE() db,@@server_uuid uuid,@@port port,@@datadir datadir");
         sourceName=String.valueOf(left.get("db"));

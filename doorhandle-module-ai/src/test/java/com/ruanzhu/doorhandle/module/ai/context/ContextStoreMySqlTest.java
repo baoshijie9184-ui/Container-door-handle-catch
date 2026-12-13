@@ -31,7 +31,7 @@ class ContextStoreMySqlTest {
     private final AtomicBoolean revoked=new AtomicBoolean();
 
     @BeforeEach void setup()throws Exception{
-        fixture=new CompactContextMySqlFixture("doorhandle.context.mysql.config","doorhandle_agent_verify_","ecsit_",false);
+        fixture=new CompactContextMySqlFixture("doorhandle.context.mysql.config","doorhandle_agent_verify_","localit_",false);
         jdbc=fixture.jdbc();
         jdbc.update("INSERT INTO users(id,username,password) VALUES(1,'alice','fixture'),(2,'bob','fixture')");
         jdbc.update("INSERT INTO chat_session(session_id,user_id,username,title) VALUES('live',1,'alice','Original'),('fork',1,'alice','Fork')");

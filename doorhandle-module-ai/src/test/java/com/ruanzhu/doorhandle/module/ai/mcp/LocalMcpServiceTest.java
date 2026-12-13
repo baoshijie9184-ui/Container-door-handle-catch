@@ -28,7 +28,7 @@ class LocalMcpServiceTest {
     JdbcTemplate jdbc;LocalMcpService service;FetchMcpRuntime runtime;BusinessUserDirectory users;
     CompactMcpMySqlFixture database;
     @BeforeEach void setup()throws Exception{
-        database=new CompactMcpMySqlFixture("doorhandle.mcp.mysql.config","doorhandle_agent_verify_","ecsit_",false);
+        database=new CompactMcpMySqlFixture("doorhandle.mcp.mysql.config","doorhandle_agent_verify_","localit_",false);
         var source=database.dataSource();jdbc=database.jdbc();
         jdbc.update("INSERT INTO users(id,username,password) VALUES(1,'alice','fixture'),(2,'bob','fixture'),(3,'boss','fixture')");
         jdbc.update("INSERT INTO chat_session(session_id,user_id,username,title) VALUES('mcp-fixture',1,'alice','MCP fixture')");

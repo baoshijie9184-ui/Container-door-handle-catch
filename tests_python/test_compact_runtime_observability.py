@@ -185,24 +185,3 @@ def test_collected_monitoring_cannot_pass_with_changed_or_incomplete_evidence(tm
         else: value['evidence']['rules']['data']['groups'][0]['rules'].pop()
         proof['observability']['readbacks'][phase]['sha256'] = write(path, value)
     with pytest.raises(ValueError): monitoring.validate_files(proof, tmp_path, read)
-
-
-def test_jenkins_archives_downloaded_prometheus_resource_probe_originals():
-    workflow = (ROOT / 'Jenkinsfile.ecs-monolith').read_text(encoding='utf8')
-    catalogues = [set(value.split(',')) for value in re.findall(r"archiveArtifacts\s+artifacts:\s*'([^']+)'", workflow)]
-    runtime = next(value for value in catalogues if 'artifacts/runtime-resources/resource-probes.jsonl' in value)
-    assert {'artifacts/runtime-observability/' + name + '-image/resource-probes.jsonl'
-            for name in monitoring.COMPONENTS} <= runtime
-    assert 'artifacts/runtime-observability/**/*' not in runtime
-
-
-def test_new_runtime_collector_rejects_missing_required_flag_before_legacy_byte_validation():
-    pipeline = (ROOT / 'script/jenkins/pipeline.ps1').read_text(encoding='utf8')
-    collector = pipeline.split('function Receive-RuntimeObservability($Proof) {', 1)[1].split('function Receive-RuntimeCollaboration', 1)[0]
-    guard = collector.split('$phases =', 1)[0]
-    assert "-not $Proof.loadScope.PSObject.Properties['observabilityRequired']" in guard
-    assert '$Proof.loadScope.observabilityRequired -isnot [bool]' in guard
-    assert '$Proof.loadScope.observabilityRequired -ne $true' in guard
-    assert "throw 'Required candidate monitoring did not pass.'" in guard
-    assert not re.search(r'\breturn\b', guard)
-    assert pipeline.index('Receive-RuntimeObservability $runtimeProof') < pipeline.index('$validatedResources = Invoke-Checked')

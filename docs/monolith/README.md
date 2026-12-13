@@ -1,6 +1,6 @@
 # 单体开发
 
-当前开发主线是 `java-cloud`，直接在此分支维护本机 8080 主站。主站已经使用 29 表业务库与项目独立 Redis；后续变更继续按固定提交验收。微服务方案不进入本轮实现。通用约定见 [开发总规则](../开发规则.md)。
+当前开发主线是 `java-cloud`，直接在此分支维护本机 8080 主站。主站使用经过 033 退役迁移的 27 表业务库与项目独立 Redis；后续变更继续按固定提交验收。微服务方案不进入本轮实现。通用约定见 [开发总规则](../开发规则.md)。
 
 ## 代码放在哪里
 
@@ -26,17 +26,11 @@
 
 确认新旧表映射及读写方，保留原始 SQL 和恢复点，在隔离环境完成整库迁移和双恢复。脚本、校对边界和正式门禁见 [29 表迁移与部署协议](../database/compact-deployment.md)；应用回滚不能只换镜像，应确认数据仍可由目标版本正确读取与写入。已有正式数据或切换可能产生新写入时，按协议决定同目标恢复或前向修复，不让旧库重新成为写者。
 
-## ECS 统一验收与发布
+## 本机统一验收与发布
 
-仅在明确启用历史 ECS Jenkins 流程后执行本节。旧 `Jenkinsfile` 的 Windows 本地测试流程及 ECS 常驻 agent 方案已替换。重新启用前核对 SCM、流水线和实际回执。用户自己的 Ubuntu 使用 [个人服务器隔离迁移](../database/compact-migration-orchestration.md#个人-ubuntu-上的隔离迁移)。
+用户自己的 Ubuntu 使用 [个人服务器隔离迁移](../database/compact-migration-orchestration.md#个人-ubuntu-上的隔离迁移)。先核对固定提交、镜像、数据库 UUID、账号以及隔离库归属。禁止测试直接写业务库，保留备份和迁移读回回执。
 
-- 本地专用节点调度已启动的 ECS（私网地址 `172.29.146.74`），不新增常驻 ECS Jenkins agent 或额外 JRE。未经准入不得把 ECS 验收脚本改指实验室主机。流水线检查连通性、实例和执行身份，未就绪时明确失败并告知用户。
-- 使用 ECS 时，北京时间 09:00 至 24:00 保持开启。开关机由用户决定，云端启停不属于 CI/CD。禁止安排验收后关机任务，不查询 ECS 账单或卡券。
-
-1. 整合代码、前后端接线、迁移、夹具、取消和恢复后，再做跳测试构建。提交推送前核对 SCM 触发；同一固定提交只安排一轮完整验收。
-2. ECS 路径复用本地 Jenkins `http://127.0.0.1:8080/` 和 `doorhandle-local-ci`，只使用 [Jenkinsfile.ecs-monolith](../../Jenkinsfile.ecs-monolith)。核对远端 `java-cloud` 与 `TRUSTED_COMMIT` 一致。流水线通过 SSH/SCP 调度既有 ECS；[验证脚本](../../script/jenkins/verify-ecs.py) 用 `DOORHANDLE_ECS_INSTANCE_ID`、`DOORHANDLE_ECS_MACHINE_ID` 核验实例和机器身份。目标为 `Status=Stopped`、`StoppedMode=StopCharging` 或身份不匹配时停止，不启动实例、不转为 Windows 测试。
-3. 使用本轮专属目录、凭据与隔离数据库。真实 MySQL、Redis、Worker 及业务运行必须按 [固定验收清单](../../script/jenkins/compact-acceptance.json) 和 [29 表协议](../database/compact-deployment.md) 消费实际服务与证据，不用源码检查替代运行结果。
-4. 验收通过并确认同一候选后才能发布。生产与旧库演练门禁默认关闭；没有对应结果不得打开 `DOORHANDLE_COMPACT_RELEASE_READY` 或 `DOORHANDLE_COMPACT_REHEARSAL_READY`。测试结束回收本轮临时资源，不关闭 ECS 或停业务。若测试已结束且原报告已保全，只缺本地收证时使用 `ACTION=collect-existing-evidence`，用 `EXISTING_EVIDENCE_BUILD` 指定原构建号，不重跑同一轮测试。
+按 [单机验收顺序](服务器单机部署方案.md#部署和验收顺序) 和 [验收清单](../../script/local/compact-acceptance.json) 执行。初始迁移的 29 表与 033 退役后的 27 表分阶段核对。报告审批约束见迁移 036。视觉服务切换前必须核对 [独立回执库迁移及恢复条件](检测执行回执与事务消息.md)。测试失败、证据不全或未获用户确认时不发布。
 
 ## 当前主站运维与业务变更
 

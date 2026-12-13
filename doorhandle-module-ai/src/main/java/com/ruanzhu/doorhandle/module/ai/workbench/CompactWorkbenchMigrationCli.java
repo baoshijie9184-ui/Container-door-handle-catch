@@ -66,11 +66,11 @@ public final class CompactWorkbenchMigrationCli {
         String host = connection.path("host").asText();
         String scope = input.path("scope").asText();
         boolean local = "lab-disposable-migration".equals(scope);
-        if ("ecs-disposable-migration".equals(scope) || local) {
+        if (local) {
             if (!"127.0.0.1".equals(host) || port <= 1024 || port == 3306) {
                 throw new SecurityException("Disposable migration requires its owned non-default loopback endpoint");
             }
-        } else if (!"production-migration".equals(scope)) {
+        } else {
             throw new SecurityException("Explicit migration scope is required");
         }
         if (local) {

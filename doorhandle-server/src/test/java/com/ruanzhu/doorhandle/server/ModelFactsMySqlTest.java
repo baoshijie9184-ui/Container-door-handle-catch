@@ -23,7 +23,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class ModelFactsMySqlTest {
     @Test
     void migrationResumesAndMapperFactsSurviveLegacySqlAndRepeatedUpgrade() throws Exception {
-        var source = EcsMysqlFixture.source();
+        var source = LocalMysqlFixture.source();
         Path project = Path.of("..").toAbsolutePath().normalize();
         String schema = Files.readString(project.resolve("sql/mysql/schema.sql"));
         int start = schema.indexOf("CREATE TABLE IF NOT EXISTS `model_management`");

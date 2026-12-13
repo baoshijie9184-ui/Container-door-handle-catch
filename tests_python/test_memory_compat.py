@@ -22,8 +22,38 @@ from tests_python.test_memory_governance import FakeMemory
 
 SPEC=importlib.util.spec_from_file_location('memory_compat',Path(__file__).resolve().parents[1]/'script/docker/memory-compat.py')
 guard=importlib.util.module_from_spec(SPEC);SPEC.loader.exec_module(guard)
-PRODUCTION_SPEC=importlib.util.spec_from_file_location('memory_compat_production',Path(__file__).resolve().parents[1]/'script/jenkins/prepare-legacy-candidate.py')
-production=importlib.util.module_from_spec(PRODUCTION_SPEC);PRODUCTION_SPEC.loader.exec_module(production)
+def assert_valid(ok, message):
+    if not ok:
+        raise ValueError(message)
+
+BGE_PROFILE = 'siliconflow-bge-m3-v1'
+BGE_MODEL = 'BAAI/bge-m3'
+BGE_BASE = 'https://api.siliconflow.cn/v1'
+BGE_COLLECTION = 'doorhandle_memories_bge_m3_v1'
+
+def production_overlay(volumes, rag, commit, rag_sha):
+    """Preserved real-BGE target; credentials remain an external private mount."""
+    assert_valid(rag.get('schemaVersion') == 2 and rag.get('kind') == 'QDRANT_RAG_TARGET'
+         and rag.get('identity', {}).get('backend') == 'qdrant', 'A Chroma manifest cannot activate Qdrant')
+    return {'services': {
+        'mem0': {'environment': {'EMBEDDING_PROFILE': BGE_PROFILE, 'EMBEDDING_MODEL': BGE_MODEL,
+            'EMBEDDING_BASE_URL': BGE_BASE, 'MEM0_VECTOR_BACKEND': 'qdrant',
+            'MEM0_STORAGE_GENERATION': 'qdrant-bge-m3-v1', 'MEM0_QDRANT_COLLECTION': BGE_COLLECTION}},
+        'backend': {'environment': {
+            'CHAT_ASSISTANT_RAG_STARTUP_MODE': 'PRESERVE_EXISTING',
+            'CHAT_ASSISTANT_RAG_PRESERVATION_MANIFEST': '/run/doorhandle-rag/preservation.json',
+            'CHAT_ASSISTANT_RAG_PRESERVATION_MANIFEST_SHA256': rag_sha,
+            'CHAT_ASSISTANT_RAG_PRESERVATION_COMMIT': commit,
+            'EMBEDDING_PROFILE': BGE_PROFILE, 'EMBEDDING_MODEL': BGE_MODEL,
+            'SEMANTIC_STORAGE_GENERATION': 'qdrant-bge-m3-v1',
+            'SEMANTIC_RAG_COLLECTION': rag['identity']['collection'],
+            'SEMANTIC_KNOWLEDGE_COLLECTION': 'doorhandle_knowledge_bge_m3_v1',
+            'SEMANTIC_EXPERIENCE_COLLECTION': 'doorhandle_experience_bge_m3_v1'},
+            'volumes': [{'type': 'volume', 'source': 'native-rag-preservation',
+                         'target': '/run/doorhandle-rag', 'read_only': True}]}},
+        'volumes': {key: {'name': name, 'external': True} for key, name in volumes.items()}}
+
+
 OLD='sha256:'+'a'*64;NEW='sha256:'+'b'*64
 BACKEND='c'*64;MEMORY='d'*64;REPLACED='e'*64
 
@@ -344,7 +374,7 @@ def native_install(tmp_path,monkeypatch):
     for key in volumes:
         labels[key]={guard.NATIVE_VOLUME_LABEL:owner,'io.doorhandle.release':tag,'io.doorhandle.source':source,
                      'com.docker.compose.project':guard.PROJECT,'com.docker.compose.volume':key}
-    overlay=production.production_overlay({key:value['name'] for key,value in volumes.items()},
+    overlay=production_overlay({key:value['name'] for key,value in volumes.items()},
         {'schemaVersion':2,'kind':'QDRANT_RAG_TARGET','identity':{'backend':'qdrant','collection':'doorhandle_rag_bge_m3_v1'}},commit,'e'*64)
     overlay_sha=native_write(output/'native-data.override.json',overlay);native_write(state/'native-data.override.json',overlay)
     receipt={'schemaVersion':1,'kind':'doorhandle-pristine-native-install','status':'MATERIALIZED_AND_VERIFIED',

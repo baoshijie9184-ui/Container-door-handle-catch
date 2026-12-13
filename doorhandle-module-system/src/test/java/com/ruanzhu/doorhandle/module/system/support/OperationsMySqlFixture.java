@@ -20,8 +20,8 @@ public final class OperationsMySqlFixture implements AutoCloseable {
     private final Set<String> targetTables=new HashSet<>(),sourceTables=new HashSet<>();
     private boolean owned;
     public OperationsMySqlFixture(boolean migration) throws Exception {
-        target=EcsIsolatedMysql.open(System.getProperty("doorhandle.operations.mysql.config"),"doorhandle_detection_verify_");
-        source=migration?EcsIsolatedMysql.open(System.getProperty("doorhandle.operations.source.config"),"doorhandle_detection_verify_"):null;
+        target=LocalIsolatedMysql.open(System.getProperty("doorhandle.operations.mysql.config"),"doorhandle_detection_verify_");
+        source=migration?LocalIsolatedMysql.open(System.getProperty("doorhandle.operations.source.config"),"doorhandle_detection_verify_"):null;
         if(!tables(target).isEmpty() || source!=null && !tables(source).isEmpty())throw new SecurityException("Operations fixture requires empty isolated schemas");
         if(source!=null) {
             var left=new JdbcTemplate(source).queryForMap("SELECT DATABASE() db,@@server_uuid uuid");

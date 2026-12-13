@@ -13,7 +13,7 @@ import java.sql.SQLException;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.*;
-import static com.ruanzhu.doorhandle.module.detection.EcsIsolatedMysql.assertCheckViolation;
+import static com.ruanzhu.doorhandle.module.detection.LocalIsolatedMysql.assertCheckViolation;
 
 @EnabledIfSystemProperty(named="doorhandle.fingerprint.mysql.config",matches=".+")
 class DetectionFingerprintProjectionMySqlTest {

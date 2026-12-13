@@ -13,7 +13,7 @@ import org.springframework.core.io.support.EncodedResource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.init.ScriptUtils;
 
-/** Actual target DDL, exclusively after EcsIsolatedMysql admits an empty disposable schema. */
+/** Actual target DDL, exclusively after LocalIsolatedMysql admits an empty disposable schema. */
 public final class CompactMySqlFixture implements AutoCloseable {
     private final DataSource source;
     private final Set<String> ownedTables = new HashSet<>();

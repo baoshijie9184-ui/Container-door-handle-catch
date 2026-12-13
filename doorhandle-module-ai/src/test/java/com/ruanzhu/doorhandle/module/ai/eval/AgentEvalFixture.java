@@ -39,7 +39,7 @@ final class AgentEvalFixture implements AutoCloseable {
     JsonNode facts=json.createObjectNode();
 
     AgentEvalFixture() throws Exception {
-        fixture=new CompactActionMySqlFixture("doorhandle.action.mysql.config","doorhandle_agent_verify_","ecsit_",false);
+        fixture=new CompactActionMySqlFixture("doorhandle.action.mysql.config","doorhandle_agent_verify_","localit_",false);
         var source=fixture.dataSource();jdbc=fixture.jdbc();
         fixture.seedRun("eval-run",1,"eval-session");
         fixture.installTarget("CREATE TABLE fixture_task(id VARCHAR(128) PRIMARY KEY,writes INT NOT NULL,resource_version VARCHAR(64)) ENGINE=InnoDB;");

@@ -1,5 +1,7 @@
 # 单体通用中间件：运行追踪、指标与故障隔离
 
+> 历史云端流程已退役，涉及远程控制器的步骤仅供查阅。当前操作以单机部署方案为准。
+
 本轮按《第三个工作—技术方案》5.4/5.5调整现有模块化单体，不照搬微服务拓扑。保留 Java 17、Spring Boot 3.2.4、AgentScope Java 2.0.4；MySQL、Redis、Kafka、OSS 继续承担原业务职责。Qdrant/Mem0/经验召回由对应实现接入。业务表仍是已确认的 **29张目标表**；Langfuse 自身 PostgreSQL/ClickHouse 表是独立中间件内部结构，不回填业务库，也不算业务表精简成果。
 
 ## 默认路径与可选组件
@@ -105,7 +107,7 @@ Langfuse 将 OSS 归为社区支持的 S3-compatible 选项。模板隔离 `lang
 
 ### 用真实 Prometheus 验收 Java 和 Python 指标
 
-源码验收由 `script/jenkins/observability-fixture.py` 创建专属 Prometheus 3.16.0，复用受管 OCI 镜像准备接口。容器仅绑定随机的本机回环端口，使用 UID 1000、只读根文件系统和固定 CPU、内存限额。
+源码验收由 `旧版脚本目录/observability-fixture.py` 创建专属 Prometheus 3.16.0，复用受管 OCI 镜像准备接口。容器仅绑定随机的本机回环端口，使用 UID 1000、只读根文件系统和固定 CPU、内存限额。
 
 镜像准备前及容器启动前要求实际可用内存至少 **9 GiB**、自由磁盘至少 **3 GiB**。内存包括串行工具 6 GiB、Qdrant 512 MiB、单个验收 MySQL 1 GiB、Prometheus 512 MiB 和主机保留 1 GiB。运行中保留 2.25 GiB 磁盘。
 
@@ -132,7 +134,7 @@ Prometheus 使用 512 MiB 内存限额；原四个运行阶段各保留576MiB观
 
 ### ECS统一Python工具镜像包含完整运行依赖
 
-`script/jenkins/python-test-requirements.txt`现为9个CI包加13个Mem0运行包，共22个固定版本。既有`prepare-ecs-tools.py`从固定源码额外保全`deploy/mem0/requirements.txt`，在创建pip容器前核对13包集合与每个精确版本均包含于22包；真正安装、`pip check`和installed-versions回执覆盖全部22包。sourceFiles与completion原件列表包含第三份`requirements.txt`，read-prepared再次核对；不是给旧工具镜像贴一个新SDK标签。
+`script/local/python-test-requirements.txt`现为9个CI包加13个Mem0运行包，共22个固定版本。既有`prepare-ecs-tools.py`从固定源码额外保全`deploy/mem0/requirements.txt`，在创建pip容器前核对13包集合与每个精确版本均包含于22包；真正安装、`pip check`和installed-versions回执覆盖全部22包。sourceFiles与completion原件列表包含第三份`requirements.txt`，read-prepared再次核对；不是给旧工具镜像贴一个新SDK标签。
 
 原9包缓存只有原版本和原生产recipe、完整安装证据匹配时才可复用。请求新13包闭包的准备不能走该缓存路径，仍使用原2GiB增长上限、真实磁盘保留、容器身份、断线只读观察和最终原件验证；空间不足则拒绝，不扩大预算或启动模型下载。
 

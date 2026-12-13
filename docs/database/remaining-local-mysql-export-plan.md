@@ -1,5 +1,7 @@
 # 剩余本机项目库只读导出准备
 
+> 历史云端流程已退役，涉及远程控制器的步骤仅供查阅。当前操作以单机部署方案为准。
+
 此文件是待审阅方案，不是已执行、已上传、已恢复或可删除本机库的证明。当前完整 native 流水线不因此改变发布源或数据库。
 
 ## 已有覆盖与缺口
@@ -17,7 +19,7 @@
 
 ## 准备的最小执行范围
 
-使用 [固定两库批次脚本](../../script/jenkins/export-remaining-local-mysql.ps1)，在新许可覆盖的**一次管理员会话**里顺序调用现有 [只读导出实现](../../script/jenkins/export-legacy-local-mysql.ps1)。默认只处理上述两个固定库；`-IncludeLegacyBusinessSource` 可追加一次 `doorhandledb` 新鲜重导，但该项也必须明确包含在新许可内。
+使用 [固定两库批次脚本](../../script/schema/export-remaining-local-mysql.ps1)，在新许可覆盖的**一次管理员会话**里顺序调用现有 只读导出实现（历史入口已移除）。默认只处理上述两个固定库；`-IncludeLegacyBusinessSource` 可追加一次 `doorhandledb` 新鲜重导，但该项也必须明确包含在新许可内。
 
 - 仅读取已运行的 Windows `MySQL83`、`127.0.0.1:3306`；不启动或停止共享服务，不更改全局配置、权限或源库，不执行 `DROP`、恢复或本地测试。
 - 复用原有进程、端点、安装路径、服务器 UUID、数据目录、MySQL 8.3 客户端及受保护凭据文件核验。新 worker 只有三个精确 schema 的闭合白名单，默认 `doorhandledb` 行为保留。

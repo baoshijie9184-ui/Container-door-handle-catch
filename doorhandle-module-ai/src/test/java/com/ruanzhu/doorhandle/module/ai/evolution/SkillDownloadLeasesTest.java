@@ -17,7 +17,7 @@ class SkillDownloadLeasesTest {
     JdbcTemplate jdbc;DriverManagerDataSource source;SkillLinkStorage storage;SkillDownloadLeases leases;TransactionTemplate tx;
     @BeforeEach void setup()throws Exception{
         boolean mysql=System.getProperty("agent.skill.mysql-file")!=null;
-        if(mysql)source=com.ruanzhu.doorhandle.module.ai.EcsIsolatedMysql.open(
+        if(mysql)source=com.ruanzhu.doorhandle.module.ai.LocalIsolatedMysql.open(
                 System.getProperty("agent.skill.mysql-file"), "doorhandle_skill_verify_");
         else source=new DriverManagerDataSource("jdbc:h2:mem:"+UUID.randomUUID()+";MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1;LOCK_TIMEOUT=5000","sa","");
         jdbc=new JdbcTemplate(source);tx=new TransactionTemplate(new DataSourceTransactionManager(source));

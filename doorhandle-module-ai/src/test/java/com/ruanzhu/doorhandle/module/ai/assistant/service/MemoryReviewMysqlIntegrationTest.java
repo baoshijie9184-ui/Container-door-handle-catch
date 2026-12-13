@@ -44,7 +44,7 @@ class MemoryReviewMysqlIntegrationTest {
         assertThat(privateConfig.startsWith(root.resolve("work"))).isTrue();
         config=JSON.readTree(Files.readString(privateConfig));
         String database=config.path("database").asText();
-        jdbc=new JdbcTemplate(com.ruanzhu.doorhandle.module.ai.assistant.EcsIsolatedMysql.open(
+        jdbc=new JdbcTemplate(com.ruanzhu.doorhandle.module.ai.assistant.LocalIsolatedMysql.open(
                 privateConfig.toString(), "doorhandle_wb_verify_", "wb_verify_"));
         assertThat(jdbc.queryForObject("SELECT DATABASE()",String.class)).isEqualTo(database);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE()",Integer.class)).isZero();

@@ -24,7 +24,7 @@ import static org.mockito.Mockito.*;
 /** Separate JVM deliberately exits without close/finally to exercise real crash durability. */
 public final class WorkbenchCrashProbe {
     public static void main(String[] args)throws Exception{
-        var source=com.ruanzhu.doorhandle.module.ai.EcsIsolatedMysql.pool(
+        var source=com.ruanzhu.doorhandle.module.ai.LocalIsolatedMysql.pool(
                 System.getProperty("workbench.mysql.config"), "doorhandle_wb_verify_", "wb_verify_", 3);
         var jdbc=new JdbcTemplate(source);var store=new WorkbenchStore(jdbc,new DataSourceTransactionManager(source),new ObjectMapper());
         var actor=new AgentActor(1,"alice",AgentActor.Role.INSPECTOR);var users=mock(BusinessUserDirectory.class);when(users.current(1,"alice")).thenReturn(new BusinessUserDirectory.Identity(1,"alice",false));

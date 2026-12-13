@@ -114,10 +114,8 @@ def workbench(mysql, config, identity, output, *, source_snapshot_sha256=None):
     write_json(config_path, settings)
     command += ['--config', str(config_path), '--output', str(receipt_path)]
     env = {name: item for name, item in os.environ.items() if name in ('PATH', 'LANG', 'LC_ALL')}
-    if config['scope'] == LAB_SCOPE:
-        env['DOORHANDLE_LAB_MACHINE_ID'] = identity['machineId']
-    else:
-        env.update(DOORHANDLE_ECS_INSTANCE_ID=identity['instanceId'], DOORHANDLE_ECS_MACHINE_ID=identity['machineId'])
+    require(config['scope'] == LAB_SCOPE, 'Only the isolated local migration is supported')
+    env['DOORHANDLE_LAB_MACHINE_ID'] = identity['machineId']
     log_path = output / 'private/workbench.log'
     with log_path.open('xb') as log:
         os.chmod(log_path, 0o600)
@@ -166,7 +164,7 @@ def migrate(config, identity, config_sha, output, model, model_sha):
               'configSha256': config_sha, 'contractSha256': model_sha, 'sqlSha256': catalog['sqlSha256'],
               'copyPlanSha256': plan_sha, 'reviewedSourceObservationSha256': reviewed_sha,
               'freezeEvidenceSha256': freeze['sha256'], 'sourceTableCount': 131, 'targetTableCount': 29,
-              'executedSteps': [], 'lifecycle': 'external-to-jenkins',
+              'executedSteps': [], 'lifecycle': 'externally-managed',
               'sourceClockPolicy': clocks.evidence(config['sourceOffsets'], config.get('legacyClockPolicy'))}
     context = {name: record[name] for name in ('attempt', host_key, 'scope', 'serverUuid', 'sourceSchema', 'targetSchema',
                                               'contractSha256', 'sqlSha256', 'copyPlanSha256')}

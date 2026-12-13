@@ -2,9 +2,7 @@ import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import path from 'path'
 import https from 'https'
-import { execFileSync } from 'node:child_process'
 
-// Development runtime executes on the admitted ECS; local production builds remain supported.
 // This is a Vite-only setting and is never included in the production bundle.
 const developmentApiTarget = process.env.DOORHANDLE_DEV_API_TARGET || ''
 const previewOrigin = process.env.DOORHANDLE_DEV_API_TARGET ? new URL(developmentApiTarget).origin : null
@@ -23,8 +21,7 @@ const ossAgent = new https.Agent({
 
 export default defineConfig(({ command }) => {
   if (command === 'serve') {
-    if (!process.env.DOORHANDLE_DEV_API_TARGET) throw new Error('Set DOORHANDLE_DEV_API_TARGET to the ECS gateway')
-    execFileSync(process.env.PYTHON_EXE || 'python3', ['-B', path.resolve(__dirname, '../script/ecs_execution.py')], { stdio: 'inherit' })
+    if (!process.env.DOORHANDLE_DEV_API_TARGET) throw new Error('Set DOORHANDLE_DEV_API_TARGET to the local gateway')
   }
   return {
   plugins: [vue()],

@@ -28,7 +28,7 @@ class ContextMigrationMySqlTest {
     private static final String SUMMARY="保留原文字串\n{not required to reserialize: \"摘要\"}  ";
 
     @BeforeEach void setup()throws Exception{
-        fixture=new CompactContextMySqlFixture("doorhandle.context.mysql.config","doorhandle_agent_verify_","ecsit_",true);
+        fixture=new CompactContextMySqlFixture("doorhandle.context.mysql.config","doorhandle_agent_verify_","localit_",true);
         source=fixture.source();target=fixture.jdbc();
         source.update("INSERT INTO agent_context_head(user_id,session_id,agent_scope,revision,summary_id) VALUES(901,?,?,?,'summary-1')",SESSION,SCOPE,REVISION);
         String boot=ContextDigests.bootstrapHash(json,901,SESSION,SCOPE,"task-1",8,INITIAL);

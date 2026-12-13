@@ -277,13 +277,6 @@ def test_inherited_deployment_lock_cannot_unlock_the_parent_or_use_another_file(
             with ops.maintenance_lock(tmp_path,other.fileno()):pytest.fail('wrong lock was accepted')
 
 
-def test_pipeline_backup_gate_precedes_build_and_replacement():
-    source=(SOURCE.parents[1]/'jenkins/deploy-remote.sh').read_text()
-    backup=source.index('monolith-ops.py" backup');build=source.index(' build backend nginx');replace=source.index('if ! activate "$release"')
-    assert backup<build<replace and '--lock-fd 9' in source
-    assert '--keep 3 --apply' in source and 'docker volume prune' not in source
-
-
 def test_checksums_are_queried_for_complete_validated_table_set(monkeypatch):
     calls=[]
     def db(container,sql):calls.append(sql);return 'doorhandledb.a\t123\ndoorhandledb.b\t0\n'

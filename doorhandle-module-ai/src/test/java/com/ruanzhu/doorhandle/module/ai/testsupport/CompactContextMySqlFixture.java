@@ -1,6 +1,6 @@
 package com.ruanzhu.doorhandle.module.ai.testsupport;
 
-import com.ruanzhu.doorhandle.module.ai.EcsIsolatedMysql;
+import com.ruanzhu.doorhandle.module.ai.LocalIsolatedMysql;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -21,8 +21,8 @@ public final class CompactContextMySqlFixture implements AutoCloseable {
     private final Set<String> targetTables=new HashSet<>(),sourceTables=new HashSet<>();
     private boolean owned;
     public CompactContextMySqlFixture(String property,String prefix,String accountPrefix,boolean migration) throws Exception {
-        targetData=EcsIsolatedMysql.open(System.getProperty(property),prefix,accountPrefix);
-        sourceData=migration?EcsIsolatedMysql.open(System.getProperty("doorhandle.context.source.config"),"doorhandle_agent_verify_"):null;
+        targetData=LocalIsolatedMysql.open(System.getProperty(property),prefix,accountPrefix);
+        sourceData=migration?LocalIsolatedMysql.open(System.getProperty("doorhandle.context.source.config"),"doorhandle_agent_verify_"):null;
         if(!tables(targetData).isEmpty()||(sourceData!=null&&!tables(sourceData).isEmpty()))
             throw new SecurityException("Context fixture requires empty admitted schemas");
         if(sourceData!=null){

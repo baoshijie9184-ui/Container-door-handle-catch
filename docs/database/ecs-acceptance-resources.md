@@ -1,5 +1,7 @@
 # ECS 隔离验收的资源预算
 
+> 历史云端流程已退役，涉及远程控制器的步骤仅供查阅。当前操作以单机部署方案为准。
+
 ## 当前容量：80 GiB 原盘，不扩容（2026-11-17）
 
 截至 #412，已按精确清单实际回收 **29,912,862,720 B（27.86 GiB）**；06:15:53 北京可用 **8,633,098,240 B**。其中 #407–410 清理 6,144 个合成 pytest case（1,565,519,872 B），#412 清理 #411 两份未发布 JAR 和派生 MySQL（1,289,289,728 B）。原 SQL、源码、报告、整库双恢复及 #266/#117 保护对象保留，清单已消费，不重放。
@@ -38,7 +40,7 @@
 
 此前 #367 后可用 **9,474,273,280 B（约 8.82 GiB）**，累计回收 **9,335,009,280 B**。按 #366 同规模输入和现有预算，计入后续源码归档、两次独立展开及 Python 临时物后的同规模重放估算为 **9,505,592,872 B**，比当时实余多 **31,319,592 B**，尚未包含全部后续正项；因此先回收有原件证明的额外测试副本，没有直接启动整轮试探容量。
 
-#337/#341/#366 的 `tmp/pytest` 整根被旧 source-only 策略按 MySQL 轮次保留；其中含特殊文件和链接，不能整根删除或放开全部 MySQL 历史目录。已整合窄范围 `GENERATED_SYNTHETIC_PYTEST_CASE`：只允许 #337/#341/#366/#375 固定源码中 22 个已审核合成测试模块的一层普通 case 目录，原 XML 必须唯一对应同模块已存在函数且所有匹配用例 PASS；链接、特殊节点、多链接、不安全权限和原报告重叠仍拒绝。每批最多 1,536 项，仅新类别纯批次适用，旧 128 项及 16 MiB 目标/32 MiB 计划预算不变。三份精确清单已由 #370–372 按 #337→#341→#366 顺序执行，同一提交、一次 #369 控制验收，批间未修改代码或重跑测试。共 4,608 个选中 case，原 helper 回执确认实际回收 1,115,832,320 B，已消费清单不得重放；其余约 397.85 MB 及全部父根保留。原 SQL、报告、源码、业务数据、#266/#117 和共享依赖保留，未准入对象不计入可回收量。完整迁移与页面验收仍未通过，当前结果及原件见[本地 Jenkins 回执](../monolith/README.md#ecs-统一验收与发布)。
+#337/#341/#366 的 `tmp/pytest` 整根被旧 source-only 策略按 MySQL 轮次保留；其中含特殊文件和链接，不能整根删除或放开全部 MySQL 历史目录。已整合窄范围 `GENERATED_SYNTHETIC_PYTEST_CASE`：只允许 #337/#341/#366/#375 固定源码中 22 个已审核合成测试模块的一层普通 case 目录，原 XML 必须唯一对应同模块已存在函数且所有匹配用例 PASS；链接、特殊节点、多链接、不安全权限和原报告重叠仍拒绝。每批最多 1,536 项，仅新类别纯批次适用，旧 128 项及 16 MiB 目标/32 MiB 计划预算不变。三份精确清单已由 #370–372 按 #337→#341→#366 顺序执行，同一提交、一次 #369 控制验收，批间未修改代码或重跑测试。共 4,608 个选中 case，原 helper 回执确认实际回收 1,115,832,320 B，已消费清单不得重放；其余约 397.85 MB 及全部父根保留。原 SQL、报告、源码、业务数据、#266/#117 和共享依赖保留，未准入对象不计入可回收量。完整迁移与页面验收仍未通过，当前结果及原件见[本地 Jenkins 回执](../monolith/README.md#本机统一验收与发布)。
 
 ECS 保持开启，由用户自行关闭；助手不在测试前后自动启停，也不安排验收后的关机任务。Jenkins 始终运行，只收尾本轮临时测试资源。
 
@@ -58,7 +60,7 @@ MySQL 组合测试的 `tmp/pytest` 属于原生证据，不能套用纯 source �
 
 此前 CI 文件生命周期不完整，具体原因如下；这些积累不能作为业务数据持续增长的证据：
 
-- `Jenkinsfile.ecs-monolith` 的普通 `ReclaimBuildOutputs` 要求 `CI_ECS_VERIFIED=true`，`reclaim-build-outputs.ps1` 还会再次检查。失败轮次不能到达这条普通回收路径，需要另做维护。
+- `已退役的历史流水线` 的普通 `ReclaimBuildOutputs` 要求 `CI_ECS_VERIFIED=true`，`reclaim-build-outputs.ps1` 还会再次检查。失败轮次不能到达这条普通回收路径，需要另做维护。
 - 原 `post always` 已有工具和夹具收尾，但 `prepare-compact-fixtures.py` 明确保留 `dataDirectoryRetained`。停止测试容器不等于释放其数据目录；应保留的原 SQL、报告与可再生成的测试副本此前未形成完整退役闭环。
 - 普通回收只覆盖指定编译目录、前端依赖及部分 npm 缓存；旧独立 Maven 仓库被要求保留。构建工具又按轮次创建 `official-oci` 和 `official-image.tar`，不能用“维护成功”推断所有生成物已清理。
 - Jenkins 自身的 15 次构建记录、5 次制品保留上限不管理 ECS 上的 `inbox`、`verification` 等目录，后者必须有独立但接入同一流水线的生命周期。
@@ -112,7 +114,7 @@ Docker API 另报告镜像 **19.78 GB（约 18.42 GiB）**、229 个镜像条目
 
 固定`7cef30943e928e2fac57001bad2275c23c8faa5a`的Jenkins **#310控制2,897项全部通过**，随后 **#311维护SUCCESS**，仅回收`#307`、`#308`各自的`checkout/work/ci-evidence/tmp/pytest`。可用空间从3,158,892,544增至4,075,794,432字节，净增916,901,888字节（约0.85GiB）；维护后独立读盘4,075,704,320字节。9份原件56,151,756字节在`work/jenkins/data-residency-20261107/ci-311-raw-receipts`。本批已消费，不重跑，不扩盘。
 
-本批沿用已有回收状态机，核定实际身份、源码与报告、全UID活动引用后才删除；真实组件数据、业务库、SQL、源码、报告和#266保留。#307原Python13项失败、#308原报告汇总失败的结果不改写。两构建各184份非JAR制品已保全，其中完整原封存tar各含259份报告（250份XML）；Windows未全部展开的长路径报告仍在原tar内。后续必要中间件完整source验收见[本地Jenkins回执](../monolith/README.md#ecs-统一验收与发布)。
+本批沿用已有回收状态机，核定实际身份、源码与报告、全UID活动引用后才删除；真实组件数据、业务库、SQL、源码、报告和#266保留。#307原Python13项失败、#308原报告汇总失败的结果不改写。两构建各184份非JAR制品已保全，其中完整原封存tar各含259份报告（250份XML）；Windows未全部展开的长路径报告仍在原tar内。后续必要中间件完整source验收见[本地Jenkins回执](../monolith/README.md#本机统一验收与发布)。
 
 授权问答保存在`work/middleware-alignment-20261113/pytest307308-user-authorization.json`，执行授权与来源绑定为`work/jenkins/data-residency-20261107/source-pytest307308-retention-authorization-20261114.json`。本次没有扩大到后续构建或其他目录。
 
@@ -151,7 +153,7 @@ Mem0复用原不可变镜像的8个精确依赖，以一次COPY更新完整当�
 
 旧45及三库的SQL双恢复只依赖同轮完整MySQL验证、源clone及各自封存输入，不依赖5,599旧文件恢复。两SQL阶段成功时均清理其两个派生卷；本轮补齐的阶段顺序将其放在旧文件新展开之前，保留同轮全部输入、双恢复、对账、门槛和失败保护，减少两类临时数据并存。代码整合后由完整verify/mysql统一验证；顺序调整不是已完成全程峰值的证明。
 
-当前构建结果、实际资源清理、最新ECS启停状态统一见[本地Jenkins当前回执](../monolith/README.md#ecs-统一验收与发布)。生产/演练门保持关闭；正式压测等开发完成后使用压测工具，4账号8标签仅用于功能验收，`loadTestStatus=DEFERRED_BY_USER`、`performanceSloVerified=false`。
+当前构建结果、实际资源清理、最新ECS启停状态统一见[本地Jenkins当前回执](../monolith/README.md#本机统一验收与发布)。生产/演练门保持关闭；正式压测等开发完成后使用压测工具，4账号8标签仅用于功能验收，`loadTestStatus=DEFERRED_BY_USER`、`performanceSloVerified=false`。
 
 ## 本任务失败测试库按条件回收（2026-11-13）
 
@@ -389,7 +391,7 @@ Maven 与 Node 工具镜像已经缓存，镜像唯一层分别约 759 MB 和 23
 
 ## 预算模型
 
-实现位于 [`ecs-resource-budget.py`](../../script/jenkins/ecs-resource-budget.py)。模块只有 JSON 计算和输入文件读取，不连接 ECS、不执行命令、不删除文件、不停止容器。调用方负责获得真实探针、核验摘要、建立本轮所有权，并实际实施进程组、cgroup 和增长监测。
+实现位于 `ecs-resource-budget.py`（历史入口已移除）。模块只有 JSON 计算和输入文件读取，不连接 ECS、不执行命令、不删除文件、不停止容器。调用方负责获得真实探针、核验摘要、建立本轮所有权，并实际实施进程组、cgroup 和增长监测。
 
 预算锚定完整的 Git 提交号、本轮唯一 `ownerToken`、源码归档与应用 Jar 的原始字节数和 SHA-256。源库的 `allocatedBytes` 来自本轮源库实际元数据，`dumpBytes` 来自本轮已完成的快照，而非历史备份。摘要应指向已归档的测量证据，包含命令、固定提交、执行时间、目标身份、测量对象、物理字节、退出码和必要的所有权信息，不包含环境文件原文或凭据。
 
@@ -509,7 +511,7 @@ Maven 与 Node 工具镜像已经缓存，镜像唯一层分别约 759 MB 和 23
 运行 CLI 时，`plan` 读 spec，`validate/check` 读已保存计划；`check` 额外需要探针文件和阶段名：
 
 ```text
-python3 -B script/jenkins/ecs-resource-budget.py check --input resource-plan.json --actual-probe resource-probe.json --phase frontend-main
+python3 -B 旧版脚本目录/ecs-resource-budget.py check --input resource-plan.json --actual-probe resource-probe.json --phase frontend-main
 ```
 
 调用方应保存完整 JSON 和退出码，不能只读取 `action`。`READY/PASS/PHASE_ADMITTED/MEASUREMENT_ADMITTED` 返回 0，其他返回 2。只接受当前阶段合适的状态，不能把测量准入等同于最终全量证明。
@@ -524,7 +526,7 @@ python3 -B script/jenkins/ecs-resource-budget.py check --input resource-plan.jso
 
 ## 夹具准备阶段的实际执行约束
 
-[`prepare-compact-fixtures.py`](../../script/jenkins/prepare-compact-fixtures.py) 使用 `plan_phase(spec)` 与 `check_phase(plan, actualProbe)`；这两个纯函数只描述当前准备阶段，不要求尚未执行的 Maven、前端或运行栈先给出峰值。`MEASUREMENT_ADMITTED` 只允许实施当前受控量测，返回始终保留 `fullAcceptanceStatus: NOT_MEASURED`、`allAcceptanceResourcesMeasured: false`。它没有把旧约 13.9 GiB 门槛替换成新的全程固定门槛。
+`prepare-compact-fixtures.py`（历史入口已移除） 使用 `plan_phase(spec)` 与 `check_phase(plan, actualProbe)`；这两个纯函数只描述当前准备阶段，不要求尚未执行的 Maven、前端或运行栈先给出峰值。`MEASUREMENT_ADMITTED` 只允许实施当前受控量测，返回始终保留 `fullAcceptanceStatus: NOT_MEASURED`、`allAcceptanceResourcesMeasured: false`。它没有把旧约 13.9 GiB 门槛替换成新的全程固定门槛。
 
 阶段按如下顺序串行执行，均保留同一个起始探针、固定提交、源码/Jar 摘要和前阶段回执摘要：
 

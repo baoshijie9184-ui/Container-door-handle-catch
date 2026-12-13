@@ -1,5 +1,7 @@
 # Java 单体 Docker 部署
 
+> 历史云端流程已退役，涉及远程控制器的步骤仅供查阅。当前操作以单机部署方案为准。
+
 服务器上的完整运行拓扑、候选隔离及发布顺序见 [服务器单机 Docker 部署方案](服务器单机部署方案.md)。本页保留镜像、配置和历史部署细节。
 
 ## 容器与配置入口（2026-10-22 整理）
@@ -38,7 +40,7 @@ flowchart LR
 
 `backend`、`mysql`、`redis`、`kafka` 等名称也是私网服务地址。基础编排默认仅将 Nginx 映射到宿主机 `127.0.0.1:8088`，上述中间件和网关没有发布宿主机端口；浏览器通过 SSH 隧道访问 Nginx。MySQL、Redis、Kafka、Mem0、Qdrant 分别使用持久卷，检测模型目录只读挂载到 worker。旧 Chroma 卷只保留供恢复，不挂载到当前栈。
 
-现有 Jenkins 发布脚本 [`deploy-remote.sh`](../../script/jenkins/deploy-remote.sh) 合并基础、云端、检测三份 Compose 文件，再根据私有启用标记选择网关配置，并根据受保护的模型配置策略选择 Secret 配置。日常发布沿用该流程；在编辑器中只打开某份 Dockerfile 不会改变 Jenkins 编排。模型 Secret 的启用条件见 [密钥与发布接入](https://github.com/baoshijie9184-ui/Container-door-handle-catch/blob/d363b7dec2230a4a17f51877bf0bff1f74f1baeb/docs/%E6%A8%A1%E5%9E%8B%E4%B8%BB%E5%AF%86%E9%92%A5%E5%A4%87%E4%BB%BD%E4%B8%8E%E5%8F%91%E5%B8%83%E6%8E%A5%E5%85%A5.md)。
+现有 Jenkins 发布脚本 `deploy-remote.sh`（历史入口已移除） 合并基础、云端、检测三份 Compose 文件，再根据私有启用标记选择网关配置，并根据受保护的模型配置策略选择 Secret 配置。日常发布沿用该流程；在编辑器中只打开某份 Dockerfile 不会改变 Jenkins 编排。模型 Secret 的启用条件见 [密钥与发布接入](https://github.com/baoshijie9184-ui/Container-door-handle-catch/blob/d363b7dec2230a4a17f51877bf0bff1f74f1baeb/docs/%E6%A8%A1%E5%9E%8B%E4%B8%BB%E5%AF%86%E9%92%A5%E5%A4%87%E4%BB%BD%E4%B8%8E%E5%8F%91%E5%B8%83%E6%8E%A5%E5%85%A5.md)。
 
 源码还新增 [分派数据格式与兼容回滚保护](分派数据格式与兼容回滚.md)，在停止后端之前核对实际镜像、身份数据和恢复基线，并记录分派写入是否暂停。该代码尚未运行，不能据此认定本轮镜像或中间件已经完成部署验收。
 
@@ -125,7 +127,7 @@ cp deploy/docker.env.example deploy/docker.env
 
 ## 构建与启动
 
-以下命令用于已批准的服务器隔离环境，不是正式发布入口；Windows 只编辑和打包。首次正式切换和更新按[单体发布流程](README.md#ecs-统一验收与发布)执行。
+以下命令用于已批准的服务器隔离环境，不是正式发布入口；Windows 只编辑和打包。首次正式切换和更新按[单体发布流程](README.md#本机统一验收与发布)执行。
 
 ```bash
 export DOORHANDLE_ENV_FILE="$(pwd)/deploy/docker.env"

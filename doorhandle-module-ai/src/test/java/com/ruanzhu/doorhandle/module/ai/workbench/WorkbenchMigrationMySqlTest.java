@@ -1,7 +1,7 @@
 package com.ruanzhu.doorhandle.module.ai.workbench;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.ruanzhu.doorhandle.module.ai.EcsIsolatedMysql;
+import com.ruanzhu.doorhandle.module.ai.LocalIsolatedMysql;
 import com.ruanzhu.doorhandle.module.ai.testsupport.CompactActionMySqlFixture;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
@@ -26,7 +26,7 @@ class WorkbenchMigrationMySqlTest {
     private String sourceSchema;
     @BeforeEach void create()throws Exception{
         target=new CompactActionMySqlFixture("workbench.migration.target","doorhandle_wb_verify_","wb_verify_",false);jdbc=target.jdbc();
-        sourceData=EcsIsolatedMysql.open(System.getProperty("workbench.migration.source"),"doorhandle_agent_verify_");source=new JdbcTemplate(sourceData);
+        sourceData=LocalIsolatedMysql.open(System.getProperty("workbench.migration.source"),"doorhandle_agent_verify_");source=new JdbcTemplate(sourceData);
         if(source.queryForObject("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE()",Integer.class)!=0)throw new SecurityException("Workbench source fixture must be empty");
         sourceSchema=source.queryForObject("SELECT DATABASE()",String.class);String targetSchema=jdbc.queryForObject("SELECT DATABASE()",String.class);
         String uuid=jdbc.queryForObject("SELECT @@server_uuid",String.class);
@@ -34,7 +34,8 @@ class WorkbenchMigrationMySqlTest {
         String ddl=Files.readString(Path.of("../sql/mysql/migration-V37-agent-workbench.sql")).replaceAll("(?m)^--.*$","");
         for(String statement:ddl.split(";"))if(statement.matches("(?s).*CREATE TABLE IF NOT EXISTS agent_workbench_(item|request|audit) \\(.*"))source.execute(statement);
         var collations=new LinkedHashMap<String,String>();for(String table:SOURCE_TABLES)collations.put(table,source.queryForObject("SELECT table_collation FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name=?",String.class,table));
-        admission=new WorkbenchLegacyMigration.Admission(System.getenv("DOORHANDLE_ECS_INSTANCE_ID"),System.getenv("DOORHANDLE_ECS_MACHINE_ID"),sourceSchema,targetSchema,uuid,ZoneOffset.ofHours(8),collations);
+        String machine=Files.readString(Path.of("/etc/machine-id")).strip();
+        admission=new WorkbenchLegacyMigration.Admission("lab-"+machine,machine,sourceSchema,targetSchema,uuid,ZoneOffset.ofHours(8),collations);
         migration=new WorkbenchLegacyMigration(jdbc,new DataSourceTransactionManager(target.dataSource()),json);
     }
     @AfterEach void close()throws Exception{

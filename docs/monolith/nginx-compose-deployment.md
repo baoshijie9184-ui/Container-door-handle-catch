@@ -44,4 +44,4 @@ docker compose --project-directory . -f deploy/compose/compose.nginx.yml stop ba
 docker compose --project-directory . -f deploy/compose/compose.nginx.yml start backend-1
 ```
 
-收尾只停止本轮隔离栈，保留命名卷。不把 `up -d --build` 当作滚动升级保证，不在开发工作区切换旧提交来回退正式数据。正式更新和恢复走[单体发布流程](README.md#ecs-统一验收与发布)。
+收尾只停止本轮隔离栈，保留命名卷。不把 `up -d --build` 当作滚动升级保证，不在开发工作区切换旧提交来回退正式数据。正式更新和恢复走[单体发布流程](README.md#本机统一验收与发布)。

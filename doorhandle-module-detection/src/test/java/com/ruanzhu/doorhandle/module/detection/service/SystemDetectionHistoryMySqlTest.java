@@ -31,7 +31,7 @@ import javax.sql.DataSource;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicBoolean;
-import static com.ruanzhu.doorhandle.module.detection.EcsIsolatedMysql.assertCheckViolation;
+import static com.ruanzhu.doorhandle.module.detection.LocalIsolatedMysql.assertCheckViolation;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 

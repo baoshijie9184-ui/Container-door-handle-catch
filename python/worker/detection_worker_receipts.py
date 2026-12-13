@@ -32,14 +32,13 @@ def digest(value):
 
 def task_digest(task):
     data = asdict(task)
-    for key in ("upload_number", "detection_number"):
+    # Preserve the pre-archive/pre-numbering payload. Empty strings and actual
+    # values remain significant. The event ID is independently fenced by SQL.
+    for key in ("upload_number", "detection_number", "result_prefix"):
         if data.get(key) is None:
             data.pop(key, None)
-    data.pop('event_id')
-    data.pop('event_time')
-    # Optional destination was absent in previously persisted receipt fingerprints.
-    if data.get('result_prefix') is None:
-        data.pop('result_prefix', None)
+    data.pop("event_id")
+    data.pop("event_time")
     return digest(json.dumps(data, ensure_ascii=False, sort_keys=True, separators=(',', ':'), allow_nan=False))
 
 

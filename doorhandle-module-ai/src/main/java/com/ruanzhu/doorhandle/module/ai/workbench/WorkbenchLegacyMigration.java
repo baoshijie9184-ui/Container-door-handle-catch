@@ -14,8 +14,6 @@ import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import java.math.BigDecimal;
-import java.net.*;
-import java.net.http.*;
 import java.nio.file.*;
 import java.time.*;
 import java.time.format.DateTimeFormatter;
@@ -23,7 +21,7 @@ import java.util.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Explicit ECS-only, same-server copy of the three V37 workbench relations.
+ * Explicit local, same-server copy of the three V37 workbench relations.
  * No bean, startup migration, source DML, compatibility view or automatic retry.
  */
 public final class WorkbenchLegacyMigration {
@@ -258,26 +256,20 @@ public final class WorkbenchLegacyMigration {
         check(a!=null&&"Linux".equals(System.getProperty("os.name")),"Workbench migration requires an admitted Linux host");
         check(a.instanceId()!=null&&a.machineId()!=null&&a.machineId().matches("[a-f0-9]{32}"),"Explicit host identities are required");
         boolean local = a.instanceId().equals("lab-" + a.machineId());
-        check(local || a.instanceId().matches("i-[a-z0-9]+"), "Explicit execution identity is required");
+        check(local, "Explicit execution identity is required");
         check(a.sourceOffset()!=null?a.unresolvedDomains().isEmpty()&&a.sourceSnapshotSha256()==null:a.unresolvedDomains().contains("workbench")&&a.sourceSnapshotSha256()!=null&&a.sourceSnapshotSha256().matches("[a-f0-9]{64}"),"Reviewed offset or explicit unresolved clock policy and snapshot required");
         check(a.sourceSchema()!=null&&a.sourceSchema().matches("[A-Za-z0-9_]{1,64}")&&a.targetSchema()!=null&&a.targetSchema().matches("[A-Za-z0-9_]{1,64}")&&!a.sourceSchema().equalsIgnoreCase(a.targetSchema()),"Distinct explicit source and target schemas required");
         check(a.serverUuid()!=null&&a.serverUuid().matches("[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}")&&a.sourceCollations().keySet().equals(Set.copyOf(TABLES))&&a.sourceCollations().values().stream().allMatch(v->v.matches("utf8mb4_[a-z0-9_]+")),"Reviewed server UUID and all three source collations are required");
         try{
             check(a.machineId().equals(Files.readString(Path.of("/etc/machine-id")).strip()),"Actual machine identity differs");
-            if(local){
-                var target = java.util.regex.Pattern.compile("doorhandle_compact_candidate_([a-f0-9]{10})").matcher(a.targetSchema());
-                check(a.machineId().equals(System.getenv("DOORHANDLE_LAB_MACHINE_ID")) && target.matches()
-                        && a.sourceSchema().equals("doorhandle_migration_verify_" + target.group(1)),
-                        "Migration admission differs from the laboratory execution contract");
-                return;
-            }
-            check(a.instanceId().equals(System.getenv("DOORHANDLE_ECS_INSTANCE_ID"))&&a.machineId().equals(System.getenv("DOORHANDLE_ECS_MACHINE_ID")),"Migration admission differs from the ECS execution contract");
-            ProxySelector direct=new ProxySelector(){public List<Proxy> select(URI uri){return List.of(Proxy.NO_PROXY);}public void connectFailed(URI uri,SocketAddress address,java.io.IOException error){}};
-            var client=HttpClient.newBuilder().proxy(direct).followRedirects(HttpClient.Redirect.NEVER).connectTimeout(Duration.ofSeconds(4)).build();
-            var token=client.send(HttpRequest.newBuilder(URI.create("http://100.100.100.200/latest/api/token")).timeout(Duration.ofSeconds(4)).header("X-aliyun-ecs-metadata-token-ttl-seconds","60").PUT(HttpRequest.BodyPublishers.noBody()).build(),HttpResponse.BodyHandlers.ofString());
-            check(token.statusCode()==200&&!token.body().isBlank()&&token.body().length()<=4096,"ECS IMDSv2 token was not available");
-            var instance=client.send(HttpRequest.newBuilder(URI.create("http://100.100.100.200/latest/meta-data/instance-id")).timeout(Duration.ofSeconds(4)).header("X-aliyun-ecs-metadata-token",token.body()).GET().build(),HttpResponse.BodyHandlers.ofString());
-            check(instance.statusCode()==200&&a.instanceId().equals(instance.body().strip()),"Actual ECS instance differs");
-        }catch(InterruptedException error){Thread.currentThread().interrupt();throw new IllegalStateException("ECS admission interrupted",error);}catch(java.io.IOException error){throw new IllegalStateException("ECS admission could not be verified",error);}
+            var target = java.util.regex.Pattern.compile("doorhandle_compact_candidate_([a-f0-9]{10})").matcher(a.targetSchema());
+            boolean migration = target.matches() && a.sourceSchema().equals("doorhandle_migration_verify_" + target.group(1));
+            boolean fixture = a.targetSchema().matches("doorhandle_wb_verify_[a-f0-9]{10}")
+                    && a.sourceSchema().matches("doorhandle_agent_verify_[a-f0-9]{10}");
+            check(a.machineId().equals(System.getenv("DOORHANDLE_LAB_MACHINE_ID")) && (migration || fixture),
+                    "Expected the local migration or a dedicated test schema pair");
+        } catch (java.io.IOException error) {
+            throw new IllegalStateException("Cannot verify the local migration host", error);
+        }
     }
 }

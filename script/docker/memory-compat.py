@@ -254,11 +254,7 @@ def native_ecs_context(value,expected):
 def native_host_identity(expected):
     if sys.platform!='linux' or Path('/etc/machine-id').read_text().strip()!=expected['machineId']:
         raise GuardError('Native state belongs to another execution machine')
-    opener=build_opener(ProxyHandler({}));base='http://100.100.100.200/latest/'
-    with opener.open(Request(base+'api/token',data=b'',method='PUT',headers={'X-aliyun-ecs-metadata-token-ttl-seconds':'60'}),timeout=4) as response:
-        token=response.read(4096).decode()
-    with opener.open(Request(base+'meta-data/instance-id',headers={'X-aliyun-ecs-metadata-token':token}),timeout=4) as response:
-        if response.read(256).decode().strip()!=expected['instanceId']:raise GuardError('Native state belongs to another ECS instance')
+    raise GuardError('Remote native bindings cannot authorize a local activation')
 
 
 def native_capable(reference):

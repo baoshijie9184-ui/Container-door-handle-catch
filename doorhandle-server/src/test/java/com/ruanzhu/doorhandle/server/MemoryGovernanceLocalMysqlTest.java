@@ -55,7 +55,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @EnabledIfSystemProperty(named="agent.memory.local.mysql",matches="true")
 class MemoryGovernanceLocalMysqlTest {
     @Test void ownedEditsUseActualMysqlAuditAndPrivateHttpBridge()throws Exception{
-        EcsMysqlFixture.configuration();
+        LocalMysqlFixture.configuration();
         var http=com.sun.net.httpserver.HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);
         try(var context=new AnnotationConfigApplicationContext(AgentCardsLocalMysqlTest.Config.class)){
             var json=context.getBean(ObjectMapper.class);var user=context.getBean(UserMapper.class).findByUsername("inspector.demo");
@@ -84,7 +84,7 @@ class MemoryGovernanceLocalMysqlTest {
     }
     @Test void preferencesApplyToBothEntrypointsAndDeletionIsOwnedAuditedAndIdempotent()throws Exception{
         Path root=Path.of(System.getProperty("agent.report.project","..")).toAbsolutePath().normalize();
-        EcsMysqlFixture.configuration();
+        LocalMysqlFixture.configuration();
         var http=com.sun.net.httpserver.HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);
         try(var context=new AnnotationConfigApplicationContext(AgentCardsLocalMysqlTest.Config.class)){
             var json=context.getBean(ObjectMapper.class);var user=context.getBean(UserMapper.class).findByUsername("inspector.demo");

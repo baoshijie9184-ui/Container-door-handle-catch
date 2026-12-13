@@ -16,7 +16,7 @@ import static org.assertj.core.api.Assertions.*;
 @EnabledIfSystemProperty(named="agent.journal.mysql",matches="true")
 class MysqlAgentJournalTest extends JdbcAgentJournalTest {
     @Override @BeforeEach void setup() throws Exception {
-        var source=com.ruanzhu.doorhandle.module.ai.EcsIsolatedMysql.open(
+        var source=com.ruanzhu.doorhandle.module.ai.LocalIsolatedMysql.open(
                 System.getProperty("agent.journal.mysql-file"), "doorhandle_agent_verify_");
         jdbc=new JdbcTemplate(source);
         com.ruanzhu.doorhandle.module.ai.testsupport.CompactAgentJournalFixture.install(jdbc);

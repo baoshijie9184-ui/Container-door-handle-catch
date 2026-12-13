@@ -21,7 +21,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.support.TransactionTemplate;
 import java.util.*;
 import java.util.concurrent.*;
-import static com.ruanzhu.doorhandle.module.system.support.EcsIsolatedMysql.assertCheckViolation;
+import static com.ruanzhu.doorhandle.module.system.support.LocalIsolatedMysql.assertCheckViolation;
 import static org.assertj.core.api.Assertions.*;
 
 /** Real MySQL, full 29-table DDL, current account facts, durable session races. ECS only. */

@@ -30,7 +30,7 @@ import static org.mockito.Mockito.*;
 class AgentConfirmationLocalMysqlTest {
     @Test void validatesProductionConfirmationWithRealMysqlAndBackend() throws Exception {
         Path root=Path.of(System.getProperty("agent.actions.project",".."));
-        var source=EcsMysqlFixture.source();
+        var source=LocalMysqlFixture.source();
         var jdbc=new JdbcTemplate(source);var transactions=new DataSourceTransactionManager(source);
         var config=new MybatisConfiguration();config.addMapper(DetectionTaskMapper.class);config.addMapper(UserMapper.class);
         var factory=new MybatisSqlSessionFactoryBean();factory.setDataSource(source);factory.setConfiguration(config);
@@ -54,7 +54,7 @@ class AgentConfirmationLocalMysqlTest {
                     public List<java.net.Proxy> select(java.net.URI uri){return List.of(java.net.Proxy.NO_PROXY);}
                     public void connectFailed(java.net.URI uri,java.net.SocketAddress address,java.io.IOException error){}
                 }).build()));
-        String base=EcsMysqlFixture.httpBase();
+        String base=LocalMysqlFixture.httpBase();
         HttpHeaders owner=login(client,base,"supervisor.demo"),other=login(client,base,"supervisor.demo2"),staff=login(client,base,"inspector.demo");
         List<String> ids=new ArrayList<>();List<AgentActionService.View> pending=new ArrayList<>();
         for(String scenario:List.of("approve","reject","expired","changed","browser")) {
@@ -90,12 +90,12 @@ class AgentConfirmationLocalMysqlTest {
         Files.writeString(root.resolve("work/stage-c-local-mysql.json"),json.writerWithDefaultPrettyPrinter().writeValueAsString(result));
     }
     private static HttpHeaders login(RestTemplate client,String base,String username) {
-        var response=client.postForEntity(base+"/api/auth/login",Map.of("username",username,"password",EcsMysqlFixture.value("loginPassword")),Map.class);
+        var response=client.postForEntity(base+"/api/auth/login",Map.of("username",username,"password",LocalMysqlFixture.value("loginPassword")),Map.class);
         assertThat(response.getBody().get("code")).isEqualTo(200);var headers=new HttpHeaders();
         var setCookies=response.getHeaders().get(HttpHeaders.SET_COOKIE);
         headers.set(HttpHeaders.COOKIE,String.join("; ",setCookies.stream().map(cookie->cookie.split(";",2)[0]).toList()));
         setCookies.stream().map(cookie->cookie.split(";",2)[0]).filter(pair->pair.startsWith("XSRF-TOKEN=")).map(pair->pair.substring("XSRF-TOKEN=".length())).findFirst().ifPresent(token->headers.set("X-XSRF-TOKEN",token));
-        headers.set("X-Agent-Action","confirm");headers.set(HttpHeaders.ORIGIN,EcsMysqlFixture.value("backendOrigin"));return headers;
+        headers.set("X-Agent-Action","confirm");headers.set(HttpHeaders.ORIGIN,LocalMysqlFixture.value("backendOrigin"));return headers;
     }
     private static Map<?,?> get(RestTemplate client,String base,HttpHeaders headers,String id) {return client.exchange(base+"/api/agent/actions/"+id,HttpMethod.GET,new HttpEntity<>(headers),Map.class).getBody();}
     private static Map<?,?> decide(RestTemplate client,String base,HttpHeaders headers,AgentActionService.View a,String decision,Map<String,Object> extra) {

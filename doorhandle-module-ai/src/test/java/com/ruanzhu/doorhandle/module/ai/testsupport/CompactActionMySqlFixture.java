@@ -1,6 +1,6 @@
 package com.ruanzhu.doorhandle.module.ai.testsupport;
 
-import com.ruanzhu.doorhandle.module.ai.EcsIsolatedMysql;
+import com.ruanzhu.doorhandle.module.ai.LocalIsolatedMysql;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -26,8 +26,8 @@ public final class CompactActionMySqlFixture implements AutoCloseable {
     public CompactActionMySqlFixture(String property,String prefix,String accountPrefix,boolean migration) throws Exception {
         targetData=Boolean.getBoolean("doorhandle.tasknumbers.action.local")&&!migration&&property.equals("doorhandle.action.mysql.config")
                 ? LocalTaskNumberActionMysql.open(System.getProperty(property))
-                : EcsIsolatedMysql.open(System.getProperty(property),prefix,accountPrefix);
-        sourceData=migration?EcsIsolatedMysql.open(System.getProperty("doorhandle.action.source.config"),"doorhandle_agent_verify_"):null;
+                : LocalIsolatedMysql.open(System.getProperty(property),prefix,accountPrefix);
+        sourceData=migration?LocalIsolatedMysql.open(System.getProperty("doorhandle.action.source.config"),"doorhandle_agent_verify_"):null;
         if(!tables(targetData).isEmpty()||(sourceData!=null&&!tables(sourceData).isEmpty()))
             throw new SecurityException("Action fixture requires empty admitted schemas");
         if(sourceData!=null){

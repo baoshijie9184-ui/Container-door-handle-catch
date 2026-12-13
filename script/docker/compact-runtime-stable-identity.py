@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Required stable-identity admission for the existing owned full ECS runtime.
+"""Stable-identity admission for an isolated candidate runtime.
 
 Only the original HTTP activation endpoint may change identity mode. Suggested
 accounts are never mappings, and unknown historical ownership blocks admission.

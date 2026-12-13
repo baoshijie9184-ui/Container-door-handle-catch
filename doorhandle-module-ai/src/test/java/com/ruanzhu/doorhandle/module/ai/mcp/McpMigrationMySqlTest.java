@@ -25,7 +25,7 @@ class McpMigrationMySqlTest {
     private static final List<String> TABLES=List.of("agent_local_mcp","agent_local_mcp_audit","agent_mcp_install_job","agent_mcp_execution","agent_mcp_execution_command","agent_fetch_installation","agent_fetch_lifecycle_command","agent_mcp_install_worker","agent_fetch_image","agent_fetch_image_command","agent_fetch_image_retention","agent_fetch_image_retention_control","agent_fetch_image_retention_event");
 
     @BeforeEach void setup()throws Exception{
-        fixture=new CompactMcpMySqlFixture("doorhandle.mcp.mysql.config","doorhandle_agent_verify_","ecsit_",true);
+        fixture=new CompactMcpMySqlFixture("doorhandle.mcp.mysql.config","doorhandle_agent_verify_","localit_",true);
         source=fixture.source();target=fixture.jdbc();
         source.update("INSERT INTO agent_local_mcp(id,owner_user_id,server_key,package_version,status,enabled,revision,operation_id,request_id,lease_expires_at,manifest_json,manifest_sha256,error_code,created_at,updated_at) VALUES(?,901,'fetch','legacy-version','CANCELLED',FALSE,7,'old-operation',NULL,NULL,CAST(? AS JSON),?,'UNRESOLVED','2025-01-02 03:04:05','2025-01-02 03:05:06')",LARGE,"{\"raw\":\"原内容  \",\"optional\":null}","a".repeat(64));
         source.update("INSERT INTO agent_local_mcp_audit(id,owner_user_id,server_key,action_name,outcome,revision,operation_id,run_id,call_id,detail_json,created_at) VALUES(?,901,'fetch','INSTALL','UNKNOWN',7,NULL,NULL,NULL,CAST(? AS JSON),'2025-01-02 03:04:05')",LARGE,"{\"exitVerified\":false,\"detail\":null}");

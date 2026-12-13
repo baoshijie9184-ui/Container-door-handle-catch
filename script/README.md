@@ -5,7 +5,7 @@
 ```text
 script/
 ├── docker       Docker Compose、镜像和容器辅助脚本
-├── jenkins      Jenkins Pipeline、构建与发布脚本
+├── local        Ubuntu 单机验收与部署脚本
 ├── idea         IntelliJ IDEA 运行/调试辅助配置
 ├── livekit-poc  LiveKit 语音/实时通信原型
 ├── paper        论文生成与补充脚本，不参与应用部署

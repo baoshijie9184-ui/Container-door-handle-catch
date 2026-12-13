@@ -33,7 +33,7 @@ class ModelConfigurationServiceTest {
     @BeforeEach void setup() throws Exception {
         var dataSource=new DriverManagerDataSource("jdbc:h2:mem:"+UUID.randomUUID()+";MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1","sa","");
         boolean mysql=System.getProperty("agent.model-config.mysql-file")!=null;
-        if(mysql) dataSource=com.ruanzhu.doorhandle.module.ai.EcsIsolatedMysql.open(
+        if(mysql) dataSource=com.ruanzhu.doorhandle.module.ai.LocalIsolatedMysql.open(
                 System.getProperty("agent.model-config.mysql-file"), "doorhandle_model_verify_");
         jdbc=new JdbcTemplate(dataSource);
         com.ruanzhu.doorhandle.module.ai.testsupport.CompactModelConfigurationFixture.install(jdbc);

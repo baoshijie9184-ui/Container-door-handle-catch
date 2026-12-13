@@ -1,6 +1,8 @@
 # 本机旧库与 ECS 原库的快照分类
 
-[`classify-local-mysql-source.py`](../../script/jenkins/classify-local-mysql-source.py) 读取同一固定提交、同一 ECS 构建的 45 表双恢复 JSON 及 131 表源备份清单，按完整列向量、主键顺序、行数与行链摘要、索引、DDL、排序规则和自增高水位逐表分类。此工具不连接数据库，不读取 SQL 内容，不修改业务数据。
+> 历史云端流程已退役，涉及远程控制器的步骤仅供查阅。当前操作以单机部署方案为准。
+
+[`classify-local-mysql-source.py`](../../script/schema/classify-local-mysql-source.py) 读取同一固定提交、同一 ECS 构建的 45 表双恢复 JSON 及 131 表源备份清单，按完整列向量、主键顺序、行数与行链摘要、索引、DDL、排序规则和自增高水位逐表分类。此工具不连接数据库，不读取 SQL 内容，不修改业务数据。
 
 | 分类 | 含义 |
 | --- | --- |
@@ -15,7 +17,7 @@
 
 ## Jenkins 最小接线
 
-[`preserve-local-mysql.ps1`](../../script/jenkins/preserve-local-mysql.ps1) 在既有 45 表双恢复、所属临时容器/卷清理，以及原始公开回执 SCP 和 SHA 核验全部成功后，仅在实际验证回执 `scope=mysql` 时运行分类。`source` 范围明确跳过，因为该构建没有完整 131 表 `fixture-origin-copy`；不会借用其他构建的源备份补齐输入。
+`preserve-local-mysql.ps1`（历史入口已移除） 在既有 45 表双恢复、所属临时容器/卷清理，以及原始公开回执 SCP 和 SHA 核验全部成功后，仅在实际验证回执 `scope=mysql` 时运行分类。`source` 范围明确跳过，因为该构建没有完整 131 表 `fixture-origin-copy`；不会借用其他构建的源备份补齐输入。
 
 四个可信锚点按下列来源建立，再作为分类 CLI 的显式参数传入：
 
@@ -35,4 +37,4 @@
 | `artifacts/local-mysql-source-classification.json` | ECS 分类报告原件，仅逐表分类与摘要，不含数据库行或 DDL 内容 |
 | `artifacts/local-mysql-source-classification-ci.json` | 接线摘要，绑定固定源码、helper/契约、四锚点、双恢复和清理回执、报告大小与 SHA；不包含私有 owner 内容或登录资料 |
 
-接线目前属于新增源码，尚未取得真实 45↔131 分类结果。[验收清单](../../script/jenkins/compact-acceptance.json) 登记至少 90 例合成测试、不允许跳过；实际测试和接线仍须由包含这些改动的固定提交在 ECS 验证，先前或正在运行的旧提交不包含新接线。本轮只做 PowerShell 解析、嵌入 Python AST 及 diff 静态检查，没有在本机运行脚本或测试，原数据和本地原件未据此删除。
+接线目前属于新增源码，尚未取得真实 45↔131 分类结果。[验收清单](../../script/local/compact-acceptance.json) 登记至少 90 例合成测试、不允许跳过；实际测试和接线仍须由包含这些改动的固定提交在 ECS 验证，先前或正在运行的旧提交不包含新接线。本轮只做 PowerShell 解析、嵌入 Python AST 及 diff 静态检查，没有在本机运行脚本或测试，原数据和本地原件未据此删除。

@@ -1,6 +1,8 @@
 # 旧 Mem0 与 RAG 的保全、离线候选和验收
 
-本页记录旧数据保全、候选恢复和上线条件。迁移工具及 Qdrant 协议已随 #312 在 ECS 验证通过，#315 补收完整报告；真实旧数据候选尚未完成，正式切换未执行。入口为 `script/memory/migrate_legacy_stores.py`，复用项目 2026-11-05 准备的 `migrate_legacy_mem0.py`，由 `script/jenkins/prepare-legacy-candidate.py` 接入现有流水线。所有数据库读取、向量重建、测试及运行均在已启动的 ECS，经本地 Jenkins 编排。工作站只编辑、构建；原件的字节保全另按明确授权执行。
+> 历史云端流程已退役，涉及远程控制器的步骤仅供查阅。当前操作以单机部署方案为准。
+
+本页记录旧数据保全、候选恢复和上线条件。迁移工具及 Qdrant 协议已随 #312 在 ECS 验证通过，#315 补收完整报告；真实旧数据候选尚未完成，正式切换未执行。入口为 `script/memory/migrate_legacy_stores.py`，复用项目 2026-11-05 准备的 `migrate_legacy_mem0.py`，由 `旧版脚本目录/prepare-legacy-candidate.py` 接入现有流水线。所有数据库读取、向量重建、测试及运行均在已启动的 ECS，经本地 Jenkins 编排。工作站只编辑、构建；原件的字节保全另按明确授权执行。
 
 ## 必须保留的数据
 

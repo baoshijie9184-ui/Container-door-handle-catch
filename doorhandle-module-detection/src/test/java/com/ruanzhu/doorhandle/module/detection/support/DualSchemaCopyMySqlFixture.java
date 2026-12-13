@@ -1,6 +1,6 @@
 package com.ruanzhu.doorhandle.module.detection.support;
 
-import com.ruanzhu.doorhandle.module.detection.EcsIsolatedMysql;
+import com.ruanzhu.doorhandle.module.detection.LocalIsolatedMysql;
 import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
 import java.util.HashSet;
@@ -26,7 +26,7 @@ public final class DualSchemaCopyMySqlFixture implements AutoCloseable {
     private static final Set<String> REPORT_TARGET_TABLES=Set.of("quality_report","workflow_instance","audit_event","runtime_state");
 
     public DualSchemaCopyMySqlFixture(String sourceConfig,String targetConfig,String prefix,Set<String> sourceTables,Set<String> targetTables) throws Exception {
-        source=EcsIsolatedMysql.open(sourceConfig,prefix);target=EcsIsolatedMysql.open(targetConfig,prefix);
+        source=LocalIsolatedMysql.open(sourceConfig,prefix);target=LocalIsolatedMysql.open(targetConfig,prefix);
         // Shared workflow/audit timestamps are UTC; the historical report source retains its original wall clock.
         target.setUrl(target.getUrl().replace("serverTimezone=Asia/Shanghai","connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true"));
         this.sourceTables=Set.copyOf(sourceTables);this.targetTables=Set.copyOf(targetTables);

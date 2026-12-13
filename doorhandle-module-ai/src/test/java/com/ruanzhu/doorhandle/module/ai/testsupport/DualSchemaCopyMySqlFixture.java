@@ -1,6 +1,6 @@
 package com.ruanzhu.doorhandle.module.ai.testsupport;
 
-import com.ruanzhu.doorhandle.module.ai.EcsIsolatedMysql;
+import com.ruanzhu.doorhandle.module.ai.LocalIsolatedMysql;
 import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
 import java.util.HashSet;
@@ -20,7 +20,7 @@ public final class DualSchemaCopyMySqlFixture implements AutoCloseable {
     private boolean ownsSchemas;
 
     public DualSchemaCopyMySqlFixture(String sourceConfig,String targetConfig,String prefix,Set<String> sourceTables,Set<String> targetTables) throws Exception {
-        source=EcsIsolatedMysql.open(sourceConfig,prefix);target=EcsIsolatedMysql.open(targetConfig,prefix);
+        source=LocalIsolatedMysql.open(sourceConfig,prefix);target=LocalIsolatedMysql.open(targetConfig,prefix);
         this.sourceTables=Set.copyOf(sourceTables);this.targetTables=Set.copyOf(targetTables);
         sourceIdentity=identity(source);targetIdentity=identity(target);
         if(sourceIdentity.get("db").equals(targetIdentity.get("db"))

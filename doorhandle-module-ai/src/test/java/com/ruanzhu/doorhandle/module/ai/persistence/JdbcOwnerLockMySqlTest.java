@@ -1,20 +1,20 @@
 package com.ruanzhu.doorhandle.module.ai.persistence;
 
-import com.ruanzhu.doorhandle.module.ai.EcsIsolatedMysql;
+import com.ruanzhu.doorhandle.module.ai.LocalIsolatedMysql;
 import com.ruanzhu.doorhandle.framework.persistence.JdbcOwnerLock;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.springframework.dao.InvalidDataAccessResourceUsageException;
 import static org.assertj.core.api.Assertions.*;
-import static com.ruanzhu.doorhandle.module.ai.EcsIsolatedMysql.assertCheckViolation;
+import static com.ruanzhu.doorhandle.module.ai.LocalIsolatedMysql.assertCheckViolation;
 
 /** Executes the same concurrency contracts on MySQL 8.4 after the existing ECS fixture guard. */
 @EnabledIfSystemProperty(named = "agent.journal.mysql", matches = "true")
 class JdbcOwnerLockMySqlTest extends JdbcOwnerLockTest {
     @Override protected DataSource dataSource() throws Exception {
-        return EcsIsolatedMysql.pool(System.getProperty("agent.journal.mysql-file"),
-                "doorhandle_agent_verify_", "ecsit_", 4);
+        return LocalIsolatedMysql.pool(System.getProperty("agent.journal.mysql-file"),
+                "doorhandle_agent_verify_", "localit_", 4);
     }
 
     @Test void persistedCoordinationStateEnforcesCounterRevisionAndObjectSettings() {

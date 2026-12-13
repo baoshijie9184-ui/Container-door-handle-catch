@@ -1,5 +1,7 @@
 # 单体中间件与业务表边界
 
+> 历史云端流程已退役，涉及远程控制器的步骤仅供查阅。当前操作以单机部署方案为准。
+
 本轮沿用 `java-cloud` 模块化单体，按《第三个工作—技术方案》调整可复用的中间件能力；微服务拆分留待单体完成后。业务库保持 **29 张目标表**，不因为接入监控或向量存储增加业务表。
 
 ## 29 张表分别保存什么
@@ -48,7 +50,7 @@ Langfuse 的内部表不是 29 张业务表的一部分，但必须纳入实际�
 
 ## 构建和验收顺序
 
-全部源码整合后，本地仅跳测试构建；固定提交推送后，由现有本地 Jenkins `Jenkinsfile.ecs-monolith` 调度 ECS。既有 `verify/source` 增加真实 Qdrant 专属夹具，分别通过 Java gRPC 与 Python SDK 验证，不依赖尚未完成的正式数据库切库。
+全部源码整合后，本地仅跳测试构建；固定提交推送后，由现有本地 Jenkins `已退役的历史流水线` 调度 ECS。既有 `verify/source` 增加真实 Qdrant 专属夹具，分别通过 Java gRPC 与 Python SDK 验证，不依赖尚未完成的正式数据库切库。
 
 夹具只接收合成数据，使用随机私网端口、独立密钥和独立集合；要求原生 SDK 用例实际运行且零跳过。失败时保留原件，收尾先停止工具、保存容器状态和日志，再清理本轮夹具。提供方调用数为零，不能把这一段写成 BGE 生产激活证明。
 
@@ -56,7 +58,7 @@ Langfuse 的内部表不是 29 张业务表的一部分，但必须纳入实际�
 
 2026-11-14 用户确定本轮先完成 Qdrant、模型故障隔离、OTel、Prometheus 的接入验收；Langfuse 保留完整部署配置，待资源审定后再启用。本轮不拉取或启动 Langfuse，也不增加付费资源。OTel 的真实 SDK/HTTP 协议验收与 Langfuse 实际运行状态分别记录。
 
-2026-11-14实际源码验收：固定`7cef3094`的#312完成真实MySQL14、普通Java949、Python4,968、主站203及Agent前端20项，两套前端构建通过；Qdrant原生SDK、真实Prometheus抓取和Alertmanager触发/分组/解除通过，提供方调用0次。Windows收证长路径错误由固定collector`9fdee33d`的#315完整补收265份原报告解决，原#312 Jenkins FAILURE保留。该结果完成隔离接入验收，不替代前述真实BGE候选、业务合入与正式迁移。详见[当前CI/CD回执](../README.md#ecs-统一验收与发布)。
+2026-11-14实际源码验收：固定`7cef3094`的#312完成真实MySQL14、普通Java949、Python4,968、主站203及Agent前端20项，两套前端构建通过；Qdrant原生SDK、真实Prometheus抓取和Alertmanager触发/分组/解除通过，提供方调用0次。Windows收证长路径错误由固定collector`9fdee33d`的#315完整补收265份原报告解决，原#312 Jenkins FAILURE保留。该结果完成隔离接入验收，不替代前述真实BGE候选、业务合入与正式迁移。详见[当前CI/CD回执](../README.md#本机统一验收与发布)。
 
 ## 固定镜像由本地 Jenkins 中继，不依赖 ECS 访问 Docker Hub
 
@@ -69,7 +71,7 @@ Langfuse 的内部表不是 29 张业务表的一部分，但必须纳入实际�
 ```powershell
 Set-Location D:/AI/lunwen1/DoorHandleCatch
 foreach ($component in 'qdrant','prometheus') {
-    python -I -B script/jenkins/fetch-buildkit-build-input.py `
+    python -I -B 旧版脚本目录/fetch-buildkit-build-input.py `
         --component $component `
         --resources-source script/docker/compact-build-resources.py `
         --output-dir "D:/AI/lunwen1/DoorHandleCatch/work/jenkins/build-deps/middleware/$component"

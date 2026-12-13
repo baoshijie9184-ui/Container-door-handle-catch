@@ -22,7 +22,7 @@ import javax.sql.DataSource;
 import java.util.*;
 import java.util.concurrent.*;
 import static org.assertj.core.api.Assertions.*;
-import static com.ruanzhu.doorhandle.module.system.support.EcsIsolatedMysql.assertCheckViolation;
+import static com.ruanzhu.doorhandle.module.system.support.LocalIsolatedMysql.assertCheckViolation;
 
 /** Actual compact DDL, mapper, FK, triggers and transaction behavior; ECS execution only. */
 @EnabledIfSystemProperty(named="doorhandle.operations.mysql.config",matches=".+")

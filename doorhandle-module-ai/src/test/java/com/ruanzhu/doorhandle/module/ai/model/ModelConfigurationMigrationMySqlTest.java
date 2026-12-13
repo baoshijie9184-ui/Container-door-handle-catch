@@ -1,7 +1,7 @@
 package com.ruanzhu.doorhandle.module.ai.model;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.ruanzhu.doorhandle.module.ai.EcsIsolatedMysql;
+import com.ruanzhu.doorhandle.module.ai.LocalIsolatedMysql;
 import com.ruanzhu.doorhandle.module.ai.testsupport.CompactModelConfigurationFixture;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -35,7 +35,7 @@ class ModelConfigurationMigrationMySqlTest {
     String snapshot,envelope;
 
     @BeforeEach void setup() throws Exception {
-        source=EcsIsolatedMysql.open(System.getProperty("agent.model-config.mysql-file"),"doorhandle_model_verify_");
+        source=LocalIsolatedMysql.open(System.getProperty("agent.model-config.mysql-file"),"doorhandle_model_verify_");
         jdbc=new JdbcTemplate(source);
         CompactModelConfigurationFixture.install(jdbc);
         var legacy=new ResourceDatabasePopulator(new FileSystemResource("../sql/mysql/migration-V41-model-configuration.sql"));

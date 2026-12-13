@@ -28,7 +28,7 @@ import java.nio.file.*;
 import java.util.*;
 import java.util.concurrent.*;
 import static org.assertj.core.api.Assertions.*;
-import static com.ruanzhu.doorhandle.module.detection.EcsIsolatedMysql.assertCheckViolation;
+import static com.ruanzhu.doorhandle.module.detection.LocalIsolatedMysql.assertCheckViolation;
 import static org.mockito.Mockito.*;
 
 /** Real report services and active MySQL baseline constraints; executed only in an isolated ECS schema. */

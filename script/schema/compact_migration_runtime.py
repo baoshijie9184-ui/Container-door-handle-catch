@@ -23,7 +23,6 @@ import uuid
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'script'))
-from ecs_execution import require_ecs_execution
 from build_compact_schema import AFTER_GUARDS, GUARD_RESOURCES, compile_schema, split_top_level, without_comments
 import compact_clock_policy as clocks
 import compact_ddl_policy as ddl_policy
@@ -233,10 +232,7 @@ def load_config(path):
         identity = {'instanceId': 'lab-' + machine_id, 'machineId': machine_id, 'executionLocation': 'LOCAL_LINUX'}
         require(config.get('client', {}).get('kind') == 'docker', 'Laboratory migration requires an owned Docker MySQL')
     else:
-        require(not {'labRestoreReceipt', 'labRestoreReceiptSha256'} & set(config),
-                'Laboratory restore evidence is confined to the laboratory scope')
-        identity = require_ecs_execution()
-        require(identity['instanceId'] == 'i-2zeieuov2aum486jm1ek', 'Compact migration is admitted only on the monolith ECS')
+        raise ValueError('Only the isolated local Docker migration is supported')
     require(all(config.get(key) == identity[key] for key in ('instanceId', 'machineId')),
             'Configuration and actual admitted host identity differ')
     require(isinstance(config.get('serverUuid'), str) and UUID.fullmatch(config['serverUuid']),

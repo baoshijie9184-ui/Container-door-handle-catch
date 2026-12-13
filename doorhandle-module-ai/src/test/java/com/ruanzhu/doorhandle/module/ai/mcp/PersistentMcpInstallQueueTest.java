@@ -27,7 +27,7 @@ class PersistentMcpInstallQueueTest {
     final List<LocalMcpService> services=new ArrayList<>();
     CompactMcpMySqlFixture database;
     @BeforeEach void setup()throws Exception{
-        database=new CompactMcpMySqlFixture("doorhandle.mcp.mysql.config","doorhandle_agent_verify_","ecsit_",false);
+        database=new CompactMcpMySqlFixture("doorhandle.mcp.mysql.config","doorhandle_agent_verify_","localit_",false);
         jdbc=database.jdbc();
         jdbc.update("INSERT INTO users(id,username,password) VALUES(1,'alice','fixture'),(2,'bob','fixture')");
         users=mock(BusinessUserDirectory.class);for(var actor:List.of(alice,bob))when(users.current(actor.userId(),actor.username())).thenReturn(new BusinessUserDirectory.Identity(actor.userId(),actor.username(),false));

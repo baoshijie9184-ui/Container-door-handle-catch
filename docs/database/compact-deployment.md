@@ -1,10 +1,12 @@
 # 29 表首迁移与部署协议
 
-源码入口已接入 `Jenkinsfile.ecs-monolith`，尚不能据此认定迁移或发布已验收。机器门禁 `DOORHANDLE_COMPACT_RELEASE_READY`、`DOORHANDLE_COMPACT_REHEARSAL_READY` 保持关闭，直到对应 ECS 验收证据完整。CI/CD 由本地 Jenkins 调度；本地不运行测试或业务，ECS 启停不属于流水线。
+> 历史云端流程已退役，涉及远程控制器的步骤仅供查阅。当前操作以单机部署方案为准。
+
+源码入口已接入 `已退役的历史流水线`，尚不能据此认定迁移或发布已验收。机器门禁 `DOORHANDLE_COMPACT_RELEASE_READY`、`DOORHANDLE_COMPACT_REHEARSAL_READY` 保持关闭，直到对应 ECS 验收证据完整。CI/CD 由本地 Jenkins 调度；本地不运行测试或业务，ECS 启停不属于流水线。
 
 ## 固定验收范围
 
-[compact-acceptance.json](../../script/jenkins/compact-acceptance.json) 是固定提交的验收清单，摘要随源码和回执绑定。隔离 Java 类、普通回归必需类、Python 模块和前端文件以清单为准，不从本文的历史数量取值。隔离类使用受控 schema、账号与夹具；验收器和切库门禁解析原始 Surefire XML，逐类核对实际执行、最低用例数及零失败、零跳过。Java 总通过数不能替代逐类验收。
+[compact-acceptance.json](../../script/local/compact-acceptance.json) 是固定提交的验收清单，摘要随源码和回执绑定。隔离 Java 类、普通回归必需类、Python 模块和前端文件以清单为准，不从本文的历史数量取值。隔离类使用受控 schema、账号与夹具；验收器和切库门禁解析原始 Surefire XML，逐类核对实际执行、最低用例数及零失败、零跳过。Java 总通过数不能替代逐类验收。
 
 同一构建另执行普通 Java 回归；清单中的必需类必须实际通过，基础设施 opt-in 类的预期跳过不充当数据库验证。Python 已登记模块、Worker 真实 MySQL 回执用例、整库复制和双恢复必须按清单执行；平台专用跳过只按清单接纳。两套前端核对固定测试文件、TAP 用例和构建结果，不用手抄的文件数或旧构建结果放行。
 

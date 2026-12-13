@@ -1,7 +1,7 @@
 package com.ruanzhu.doorhandle.module.ai.evolution;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.ruanzhu.doorhandle.module.ai.EcsIsolatedMysql;
+import com.ruanzhu.doorhandle.module.ai.LocalIsolatedMysql;
 import com.ruanzhu.doorhandle.module.ai.testsupport.CompactContentFixture;
 import com.ruanzhu.doorhandle.module.ai.testsupport.CompactWorkflowFixture;
 import java.nio.charset.StandardCharsets;
@@ -42,7 +42,7 @@ class SkillMigrationMySqlTest {
     private String schema;
 
     @BeforeEach void setup() throws Exception {
-        source=EcsIsolatedMysql.open(System.getProperty("agent.skill.mysql-file"),"doorhandle_skill_verify_");
+        source=LocalIsolatedMysql.open(System.getProperty("agent.skill.mysql-file"),"doorhandle_skill_verify_");
         jdbc=new JdbcTemplate(source);
         schema=jdbc.queryForObject("SELECT DATABASE()",String.class);
         if(schema==null||!schema.matches("doorhandle_skill_verify_[a-f0-9]{10}"))
@@ -65,7 +65,7 @@ class SkillMigrationMySqlTest {
     }
 
     private void resetFixture() {
-        // Remove only known fixture tables, after EcsIsolatedMysql has verified the schema/account/server.
+        // Remove only known fixture tables, after LocalIsolatedMysql has verified the schema/account/server.
         // Unhook the two cyclic publication pointers without disabling foreign-key checks.
         for(String constraint:List.of("fk_content_current_revision","fk_content_published_revision"))
             if(jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.TABLE_CONSTRAINTS WHERE CONSTRAINT_SCHEMA=DATABASE() AND TABLE_NAME='content_asset' AND CONSTRAINT_NAME=? AND CONSTRAINT_TYPE='FOREIGN KEY'",Long.class,constraint)>0)

@@ -236,18 +236,8 @@ def verify_accounts(mapping, proof_path, identity=None):
         require(row is not None and row.get("username") == entry.get("username"), "Target account identity is not proven")
 
 
-def ecs_identity(expected_instance, expected_machine):
-    require(sys.platform == "linux", "Runtime migration actions execute only on ECS")
-    machine = Path("/etc/machine-id").read_text().strip()
-    require(machine == expected_machine, "ECS machine identity mismatch")
-    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
-    base = "http://100.100.100.200/latest/"
-    token = opener.open(urllib.request.Request(base + "api/token", data=b"", method="PUT",
-        headers={"X-aliyun-ecs-metadata-token-ttl-seconds": "60"}), timeout=4).read().decode()
-    instance = opener.open(urllib.request.Request(base + "meta-data/instance-id",
-        headers={"X-aliyun-ecs-metadata-token": token}), timeout=4).read().decode().strip()
-    require(instance == expected_instance, "ECS instance identity mismatch")
-    return {"instanceId": instance, "machineId": machine}
+def retired_remote_identity(expected_instance, expected_machine):
+    raise ValueError("Historical remote migration retired. Preserve the original stores.")
 
 
 def reembed(bundle, mapping, config, output, *, max_records=30):
@@ -1199,15 +1189,15 @@ def main():
     elif args.action == "snapshot-verify":
         if args.restore:
             require(args.expected_instance_id and args.expected_machine_id, "Restoring original stores requires ECS identity arguments")
-            ecs_identity(args.expected_instance_id, args.expected_machine_id)
+            retired_remote_identity(args.expected_instance_id, args.expected_machine_id)
         report = verify_preservation(args.snapshot, args.restore)
     elif args.action == "export":
-        ecs_identity(args.expected_instance_id, args.expected_machine_id)
+        retired_remote_identity(args.expected_instance_id, args.expected_machine_id)
         result = export_legacy(args.chroma_db, args.history_db)
         private_json(args.output, result)
         report = {"records": len(result["records"]), "historyRows": len(result["history"]), "messageRows": len(result["messages"]), "sha256": sha(canonical(result))}
     elif args.action == "rag-export":
-        ecs_identity(args.expected_instance_id, args.expected_machine_id)
+        retired_remote_identity(args.expected_instance_id, args.expected_machine_id)
         result = rag_export(args.restored_snapshot, args.expected_count)
         private_json(args.output, result)
         report = {"records": len(result["records"]), "dimension": result["dimension"], "sha256": sha(canonical(result))}
@@ -1217,7 +1207,7 @@ def main():
         if args.action == "rag-plan":
             report = {"activeRecords": len(projected["records"]), "archivedRecords": len(projected["archivedIds"])}
         else:
-            identity = ecs_identity(args.expected_instance_id, args.expected_machine_id)
+            identity = retired_remote_identity(args.expected_instance_id, args.expected_machine_id)
             if args.action == "rag-reembed":
                 report = rag_bge_reembed(bundle, policy, read_json(args.provider_config), args.output)
             elif args.action == "rag-merge":
@@ -1230,7 +1220,7 @@ def main():
         if args.action == "plan":
             report = {"activeRecords": len(projected["records"]), "archivedRecords": len(projected["archivedMemoryIds"]), "activeHistoryRows": len(projected["history"]), "activeMessageRows": len(projected["messages"])}
         else:
-            identity = ecs_identity(args.expected_instance_id, args.expected_machine_id)
+            identity = retired_remote_identity(args.expected_instance_id, args.expected_machine_id)
             verify_accounts(mapping, args.account_proof, identity)
             if args.action == "reembed":
                 report = reembed(bundle, mapping, read_json(args.provider_config), args.output)

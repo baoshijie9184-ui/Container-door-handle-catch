@@ -125,21 +125,8 @@ def metadata_sha256(snapshot):
     return hashlib.sha256(json.dumps(snapshot, sort_keys=True, ensure_ascii=False, separators=(',', ':')).encode('utf8')).hexdigest()
 
 
-def ecs_identity(expected):
-    require(sys.platform == 'linux' and isinstance(expected, dict)
-            and expected.get('instanceId') == 'i-2zeieuov2aum486jm1ek'
-            and re.fullmatch(r'[a-f0-9]{32}', expected.get('machineId', '')),
-            'Explicit admitted monolith ECS identity is required')
-    require(Path('/etc/machine-id').read_text().strip() == expected['machineId'], 'Deployment machine identity differs')
-    opener = build_opener(ProxyHandler({}))
-    base = 'http://100.100.100.200/latest/'
-    with opener.open(Request(base + 'api/token', data=b'', method='PUT', headers={
-            'X-aliyun-ecs-metadata-token-ttl-seconds': '60'}), timeout=3) as response:
-        token = response.read(4096).decode()
-    with opener.open(Request(base + 'meta-data/instance-id', headers={
-            'X-aliyun-ecs-metadata-token': token}), timeout=3) as response:
-        require(response.read(256).decode().strip() == expected['instanceId'], 'Deployment instance identity differs')
-    return {'instanceId': expected['instanceId'], 'machineId': expected['machineId'], 'executionLocation': 'ECS'}
+def retired_release_target(expected):
+    raise ValueError("Historical remote cutover retired. Use the local Docker migration entry.")
 
 
 def read_private(path):
@@ -327,7 +314,7 @@ def guard(state, config, source_root, migration_receipt=None, recovery_receipt=N
     require(binding.get('phase') == 'ACTIVE' or allow_cutover and binding.get('phase') in ('MIGRATED', 'ACTIVATING'),
             'The first compact cutover has not completed its health and publication checks')
     original, _ = read_private(migration_receipt)
-    admitted_ecs = ecs_identity(original.get('ecs'))
+    admitted_ecs = retired_release_target(original.get('ecs'))
     backend = config.get('services', {}).get('backend', {})
     environment = backend.get('environment', {})
     require(isinstance(environment, dict) and not common.boolean(environment, 'APP_BUSINESS_SEED_ENABLED'), 'Legacy startup business seeding must remain disabled')

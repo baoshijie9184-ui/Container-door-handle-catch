@@ -2,7 +2,7 @@ package com.ruanzhu.doorhandle.module.detection.service;
 
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.extension.spring.MybatisSqlSessionFactoryBean;
-import com.ruanzhu.doorhandle.module.detection.EcsIsolatedMysql;
+import com.ruanzhu.doorhandle.module.detection.LocalIsolatedMysql;
 import com.ruanzhu.doorhandle.contracts.security.BusinessPrincipal;
 import com.ruanzhu.doorhandle.contracts.security.BusinessUserDirectory;
 import com.ruanzhu.doorhandle.module.detection.entity.DetectionTask;
@@ -34,7 +34,7 @@ import java.util.concurrent.*;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
-import static com.ruanzhu.doorhandle.module.detection.EcsIsolatedMysql.assertCheckViolation;
+import static com.ruanzhu.doorhandle.module.detection.LocalIsolatedMysql.assertCheckViolation;
 
 /** Historical class name retained; verifies the current 13-table core only on an admitted empty ECS schema. */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -47,7 +47,7 @@ class Core12PersistenceMySqlTest {
     ImageDetectionDataMapper history;
 
     @BeforeAll void createEmptyBaseline() throws Exception {
-        var source = EcsIsolatedMysql.open(System.getProperty("doorhandle.core.mysql.config"), "doorhandle_detection_verify_");
+        var source = LocalIsolatedMysql.open(System.getProperty("doorhandle.core.mysql.config"), "doorhandle_detection_verify_");
         jdbc = new JdbcTemplate(source);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE()", Long.class))
                 .as("this contract requires its own empty ECS schema").isZero();

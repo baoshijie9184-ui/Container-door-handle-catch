@@ -91,13 +91,12 @@ const { projectRoot, readFrontendFile, readProjectFile } = require('./helpers/pr
     assert.match(environment, /Pillow>=10\.0\.0/)
   })
 
-  test('removes the retired Windows Python launcher and retains the ECS runtime guard', () => {
-    const guard = readProjectFile('script', 'ecs_execution.py')
-
+  test('local launchers do not depend on cloud metadata or a CI controller', () => {
+    for (const file of ['frontend/vite.config.js', 'frontend-agent/vite.config.js', 'memory_service/main.py', 'memory_service/start_server.py']) {
+      assert.doesNotMatch(readProjectFile(...file.split('/')), /ecs_execution|DOORHANDLE_ECS_|100\.100\.100\.200/)
+    }
     assert.equal(existsSync(path.join(projectRoot, 'scripts', 'run-python.ps1')), false)
-    assert.match(guard, /if platform\.system\(\) != 'Linux':\s+raise RuntimeError/)
-    assert.match(guard, /Explicit ECS instance and machine IDs are required/)
-    assert.match(guard, /ECS machine identity differs from the admitted execution target/)
+    assert.equal(existsSync(path.join(projectRoot, 'script', 'jenkins', 'pipeline.ps1')), false)
   })
 
   test('keeps editor analysis while disabling local Python tests and the batch launcher', () => {
@@ -108,7 +107,7 @@ const { projectRoot, readFrontendFile, readProjectFile } = require('./helpers/pr
     assert.equal(settings['python.testing.pytestEnabled'], false)
     assert.equal(settings['python.testing.unittestEnabled'], false)
     assert.equal(settings['python.testing.autoTestDiscoverOnSaveEnabled'], false)
-    assert.match(batchLauncher, /Runtime and tests are ECS-only/)
+    assert.match(batchLauncher, /Runtime and tests are Ubuntu-only/)
     assert.match(batchLauncher, /^exit \/b 1\s*$/m)
     assert.doesNotMatch(batchLauncher, /conda\s+run|python\s+-m\s+pytest|agent_live_smoke\.py/i)
   })
@@ -123,18 +122,18 @@ const { projectRoot, readFrontendFile, readProjectFile } = require('./helpers/pr
     assert.match(frontendTest, /chromium\.launch\(headless=True\)/)
   })
 
-  test('documents the personal Ubuntu route and safeguards for the historical ECS route', () => {
+  test('documents the personal Ubuntu route and isolated database admission', () => {
     const readme = readProjectFile('README.md')
     const guide = readProjectFile('docs', 'monolith', 'README.md')
 
     assert.match(readme, /本地编辑与构建/)
     assert.match(readme, /mvn -DskipTests=true clean package/)
-    assert.match(readme, /前端开发服务器和测试必须在 ECS 上启动/)
+    assert.match(readme, /前端开发服务器和测试在本机 Ubuntu 隔离环境运行/)
     assert.match(guide, /本地仅编辑、编译和打包/)
-    assert.match(guide, /历史 ECS Jenkins 路径/)
+    assert.match(guide, /本机统一验收与发布/)
     assert.match(guide, /用户自己的 Ubuntu 使用 \[个人服务器隔离迁移\]\(\.\.\/database\/compact-migration-orchestration\.md#/)
-    assert.match(guide, /Status=Stopped/)
-    assert.match(guide, /StoppedMode=StopCharging/)
+    assert.match(guide, /禁止测试直接写业务库/)
+    assert.match(guide, /测试失败、证据不全或未获用户确认时不发布/)
   })
 }
 

@@ -24,7 +24,7 @@ class ConfirmationMigrationMySqlTest {
     private static final String RAW="不是 JSON\n{unfinished: \"quoted\"}\r\n保留尾空格  ";
 
     @BeforeEach void setup()throws Exception{
-        fixture=new CompactActionMySqlFixture("doorhandle.action.mysql.config","doorhandle_agent_verify_","ecsit_",true);
+        fixture=new CompactActionMySqlFixture("doorhandle.action.mysql.config","doorhandle_agent_verify_","localit_",true);
         source=fixture.source();target=fixture.jdbc();
         for(var db:List.of(source,target)){
             db.update("INSERT INTO users(id,username,password) VALUES(1,'alice','fixture')");

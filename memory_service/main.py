@@ -859,7 +859,5 @@ async def retired_unscoped_operation(user_id: str = "", memory_id: str = ""):
 
 
 if __name__ == "__main__":
-    from script.ecs_execution import require_ecs_execution
-    require_ecs_execution()
     import uvicorn
     uvicorn.run(app, host="127.0.0.1", port=8081)

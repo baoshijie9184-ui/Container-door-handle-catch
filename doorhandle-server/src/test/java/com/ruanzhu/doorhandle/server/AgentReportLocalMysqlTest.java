@@ -102,7 +102,7 @@ class AgentReportLocalMysqlTest {
     @Configuration @EnableTransactionManagement static class Config {
         /** Requires an already provisioned compact fixture; never overlays new DDL on historical tables. */
         @Bean DataSource source() {
-            var admitted=EcsMysqlFixture.source();
+            var admitted=LocalMysqlFixture.source();
             if(!(admitted instanceof DriverManagerDataSource source))throw new IllegalStateException("Unexpected ECS fixture data source");
             source.setUrl(source.getUrl().replace("serverTimezone=Asia/Shanghai","connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true"));
             requireCompactSchema(new JdbcTemplate(source));return source;

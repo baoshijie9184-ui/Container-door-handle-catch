@@ -22,7 +22,7 @@ class AgentActionServiceTest {
     private CompactActionMySqlFixture fixture;
     private final DetectionAssignmentApi.Command command=new DetectionAssignmentApi.Command("task-1","质检站 A","alice",null,"检查任务");
     @BeforeEach void setup() throws Exception {
-        fixture=new CompactActionMySqlFixture("doorhandle.action.mysql.config","doorhandle_agent_verify_","ecsit_",false);
+        fixture=new CompactActionMySqlFixture("doorhandle.action.mysql.config","doorhandle_agent_verify_","localit_",false);
         var source=fixture.dataSource();jdbc=fixture.jdbc();
         fixture.seedRun("run-1",1,"session-1");
         fixture.installTarget("CREATE TABLE fixture_task(id VARCHAR(128) PRIMARY KEY,writes INT NOT NULL,resource_version VARCHAR(64)) ENGINE=InnoDB;");

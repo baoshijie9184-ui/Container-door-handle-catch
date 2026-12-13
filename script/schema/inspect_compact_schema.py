@@ -1,4 +1,4 @@
-"""Read actual MySQL objects on ECS and check the whole compact-schema table budget.
+"""Read actual MySQL objects on Linux and check the whole compact-schema table budget.
 
 This proves only the object-count gate, not data migration or functional correctness.
 Credentials come from an explicitly provided private MySQL option file; no .env,
@@ -87,16 +87,15 @@ def assess_objects(contract, rows):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--mysql', required=True, type=Path, help='Existing ECS mysql client executable')
+    parser.add_argument('--mysql', required=True, type=Path, help='Existing local mysql client executable')
     parser.add_argument('--defaults-file', required=True, type=Path, help='Private explicit client options')
     parser.add_argument('--database', required=True, action='append', help='Every active business schema; repeat for split databases')
     parser.add_argument('--expected-server-uuid', required=True)
     parser.add_argument('--output', required=True, type=Path, help='Fresh absolute JSON path below checkout/work')
     args = parser.parse_args()
     contract = load_contract()
-    sys.path.insert(0, str(ROOT / 'script'))
-    from ecs_execution import require_ecs_execution
-    identity = require_ecs_execution()
+    if sys.platform != 'linux':
+        raise RuntimeError('Run catalog inspection on local Linux')
     databases = sorted(set(args.database))
     if len(databases) != len(args.database) or not all(IDENTIFIER.fullmatch(db) for db in databases):
         raise ValueError('Explicit, distinct business schema names are required')
@@ -175,7 +174,7 @@ def main():
                        and (row['schema'], row['name']) not in primary_keys]
     if missing_primary:
         assessment['passed'] = False
-    receipt = {'observedAtUtc': datetime.now(timezone.utc).isoformat(), 'ecs': identity,
+    receipt = {'observedAtUtc': datetime.now(timezone.utc).isoformat(), 'executionLocation': 'LOCAL_LINUX',
                'server': actual_server, 'businessSchemas': databases,
                'contractSha256': hashlib.sha256(CONTRACT.read_bytes()).hexdigest(),
                'status': 'TABLE_BUDGET_PASS' if assessment['passed'] else 'TABLE_BUDGET_FAIL',

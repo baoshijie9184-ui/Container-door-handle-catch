@@ -21,8 +21,8 @@ public final class BindingAuditMigrationMySqlFixture implements AutoCloseable {
     private boolean owned;
 
     public BindingAuditMigrationMySqlFixture() throws Exception {
-        targetData=EcsIsolatedMysql.open(System.getProperty("doorhandle.binding.mysql.config"),"doorhandle_detection_verify_");
-        sourceData=EcsIsolatedMysql.open(System.getProperty("doorhandle.binding.source.config"),"doorhandle_detection_verify_");
+        targetData=LocalIsolatedMysql.open(System.getProperty("doorhandle.binding.mysql.config"),"doorhandle_detection_verify_");
+        sourceData=LocalIsolatedMysql.open(System.getProperty("doorhandle.binding.source.config"),"doorhandle_detection_verify_");
         if(!tables(targetData).isEmpty()||!tables(sourceData).isEmpty())
             throw new SecurityException("Binding migration requires two empty isolated schemas");
         var sourceIdentity=source().queryForMap("SELECT DATABASE() db,@@server_uuid uuid");

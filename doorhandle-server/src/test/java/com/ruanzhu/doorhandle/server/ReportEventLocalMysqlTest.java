@@ -35,7 +35,7 @@ import static org.assertj.core.api.Assertions.*;
 class ReportEventLocalMysqlTest {
     @Test void retriesSurviveRestartAndActualKafkaReceiptsAreIdempotentAndMonotonic()throws Exception{
         Path root=Path.of(System.getProperty("agent.report.project", "..")).toAbsolutePath().normalize();
-        String bootstrap=EcsMysqlFixture.value("kafkaBootstrapServers");
+        String bootstrap=LocalMysqlFixture.value("kafkaBootstrapServers");
         if(!bootstrap.matches("127\\.0\\.0\\.1:[0-9]{4,5}"))throw new IllegalStateException("Only the explicit ECS fixture Kafka is allowed");
         try(var context=new AnnotationConfigApplicationContext(AgentCardsLocalMysqlTest.Config.class)){
             var jdbc=context.getBean(JdbcTemplate.class);var json=context.getBean(ObjectMapper.class);var codec=new ReportEventCodec(json);

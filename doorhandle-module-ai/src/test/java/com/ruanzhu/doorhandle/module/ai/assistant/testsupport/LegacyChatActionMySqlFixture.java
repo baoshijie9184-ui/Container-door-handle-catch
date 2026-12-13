@@ -1,6 +1,6 @@
 package com.ruanzhu.doorhandle.module.ai.assistant.testsupport;
 
-import com.ruanzhu.doorhandle.module.ai.assistant.EcsIsolatedMysql;
+import com.ruanzhu.doorhandle.module.ai.assistant.LocalIsolatedMysql;
 import java.util.Map;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
@@ -12,7 +12,7 @@ public final class LegacyChatActionMySqlFixture implements AutoCloseable {
     private final CompactMySqlFixture schema;
 
     public LegacyChatActionMySqlFixture() throws Exception {
-        source=EcsIsolatedMysql.open(System.getProperty("legacy.chat.mysql.config"),"doorhandle_agent_verify_");
+        source=LocalIsolatedMysql.open(System.getProperty("legacy.chat.mysql.config"),"doorhandle_agent_verify_");
         source.setUrl(source.getUrl().replace("serverTimezone=Asia/Shanghai","connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true"));
         identity=identity();
         schema=new CompactMySqlFixture(source);

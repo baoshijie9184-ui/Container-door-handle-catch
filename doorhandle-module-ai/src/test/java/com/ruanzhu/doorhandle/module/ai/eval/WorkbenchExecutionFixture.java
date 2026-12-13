@@ -45,7 +45,7 @@ final class WorkbenchExecutionFixture implements AutoCloseable {
     WorkbenchExecutionFixture(Path project,Path workspace,String modelId,Function<String,Model> models,Path mysql) throws Exception {
         if(mysql==null||!mysql.isAbsolute()||!mysql.toRealPath().startsWith(project.resolve("work").toRealPath()))throw new IllegalArgumentException("An explicit ECS MySQL fixture config is required");
         var config=json.readTree(mysql.toFile());String database=config.path("database").asText();
-        pool=com.ruanzhu.doorhandle.module.ai.EcsIsolatedMysql.pool(mysql.toString(),"doorhandle_wb_live_","ecsit_",6);
+        pool=com.ruanzhu.doorhandle.module.ai.LocalIsolatedMysql.pool(mysql.toString(),"doorhandle_wb_live_","localit_",6);
         javax.sql.DataSource dataSource=pool;databaseKind="MYSQL_ISOLATED";jdbc=new JdbcTemplate(dataSource);
         if(!database.equals(jdbc.queryForObject("SELECT DATABASE()",String.class))||jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE()",Integer.class)!=0)throw new IllegalArgumentException("Use an empty admitted ECS schema");
         try(var connection=dataSource.getConnection()){

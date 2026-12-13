@@ -75,7 +75,7 @@ def verify():
         for key in counts: counts[key] += int(ET.parse(report).getroot().attrib.get(key, 0))
     passed = all(x['exitCode']==0 for x in results.values()) and counts['tests']>0 and not any(counts[k] for k in ('failures','errors','skipped'))
     receipt = dict(revision=revision, passed=passed, stages=results, java=counts, seconds=round(time.monotonic()-started,2),
-        unavailableFixtures={'AgentWorkbenchServiceTest':'48 cases require explicitly admitted ECS; not run or counted as passed. Local workbench exercised by browser acceptance.'})
+        unavailableFixtures={'AgentWorkbenchServiceTest':'48 cases require an isolated MySQL fixture; not run or counted as passed. Local workbench exercised by browser acceptance.'})
     (HERE/'verification.json').write_text(json.dumps(receipt,indent=2)+'\n')
     print(json.dumps(receipt)); assert passed, 'Read the original reports before repairing the complete failure set'
 

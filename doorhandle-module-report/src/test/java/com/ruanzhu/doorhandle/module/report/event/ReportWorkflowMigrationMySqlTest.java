@@ -20,7 +20,7 @@ import java.time.ZoneOffset;
 import java.util.Map;
 import java.util.UUID;
 import static org.assertj.core.api.Assertions.*;
-import static com.ruanzhu.doorhandle.module.detection.EcsIsolatedMysql.assertCheckViolation;
+import static com.ruanzhu.doorhandle.module.detection.LocalIsolatedMysql.assertCheckViolation;
 
 /** Actual historical DDL, actual public baseline and unchanged copy script; ECS execution remains opt-in. */
 @EnabledIfSystemProperty(named="report.copy.source-config",matches=".+")

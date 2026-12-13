@@ -1,6 +1,6 @@
 package com.ruanzhu.doorhandle.module.detection.support;
 
-import com.ruanzhu.doorhandle.module.detection.EcsIsolatedMysql;
+import com.ruanzhu.doorhandle.module.detection.LocalIsolatedMysql;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -21,7 +21,7 @@ public final class CompactDetectionMySqlFixture implements AutoCloseable {
     public CompactDetectionMySqlFixture(String property) throws Exception {
         org.junit.jupiter.api.Assumptions.assumeTrue(System.getProperty(property)!=null,
                 "An explicit disposable ECS compact-detection fixture is required");
-        source=EcsIsolatedMysql.open(System.getProperty(property),"doorhandle_detection_verify_");
+        source=LocalIsolatedMysql.open(System.getProperty(property),"doorhandle_detection_verify_");
         source.setUrl(source.getUrl().replace("serverTimezone=Asia/Shanghai","connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true"));
         if(!tables().isEmpty())throw new SecurityException("Compact detection fixture must begin with an empty schema");
         admitted=true;

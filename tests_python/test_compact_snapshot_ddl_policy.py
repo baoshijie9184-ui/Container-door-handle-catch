@@ -24,7 +24,7 @@ def modules(tmp_path, monkeypatch):
         spec.loader.exec_module(module)
         return module
     runtime = load('snapshot_policy_runtime_tests', PROJECT / 'script/schema/compact_migration_runtime.py')
-    classifier = load('snapshot_policy_classification_tests', PROJECT / 'script/jenkins/classify-local-mysql-source.py')
+    classifier = load('snapshot_policy_classification_tests', PROJECT / 'script/schema/classify-local-mysql-source.py')
     monkeypatch.setattr(runtime, 'ROOT', tmp_path)
     (tmp_path / 'work').mkdir(mode=0o700)
     return SimpleNamespace(runtime=runtime, classifier=classifier, root=tmp_path)
