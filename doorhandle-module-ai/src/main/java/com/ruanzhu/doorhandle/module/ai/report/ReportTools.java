@@ -27,10 +27,10 @@ public final class ReportTools implements AgentTool {
         case "get_report_audit_trail"->"查指定质检报告审批流转历史。";
         case "create_report_draft"->"保存本人检测报告（已保存待提交；初检报告标题以【初检报告】开头且无需单独送审，复检报告标题以【复检报告】开头）。";
         case "edit_report_draft"->"修改本人已保存（待提交）报告(先读版本 expectedVersion)。";
-        case "submit_quality_report"->"将本人已保存的复检报告正式提交主管审核(需 expectedVersion；初检报告无需单独送审)。";
+        case "submit_quality_report"->"将本人已保存的复检报告正式提交主管审核(需 expectedVersion，且任务须已完成复检核验；初检报告无需单独送审)。";
         case "save_and_submit_review_report"->actor!=null&&actor.supervisor()
-                ?"一次完成复检报告保存并提交主管审核（可选同时保存 initialTitle/initialNarrative 初检报告；主管如明确要求终审通过还可传 approveReason 一步完成审核）。"
-                :"一次完成复检报告保存并正式提交审核（可选同时保存 initialTitle/initialNarrative 初检报告）。";
+                ?"一次完成复检报告保存并提交主管审核（任务须已完成复检核验；可选同时保存 initialTitle/initialNarrative 初检报告；主管如明确要求终审通过还可传 approveReason 一步完成审核）。"
+                :"一次完成复检报告保存并正式提交审核（任务须已完成复检核验；可选同时保存 initialTitle/initialNarrative 初检报告）。";
         case "withdraw_quality_report"->"撤回本人待审核报告(需 expectedVersion)。";
         case "revise_quality_report"->"基于已有报告创建修订版(需 expectedVersion)。";
         case "decide_quality_report"->"主管审核通过/驳回他人待审核报告(需 expectedVersion 与 reason)。";

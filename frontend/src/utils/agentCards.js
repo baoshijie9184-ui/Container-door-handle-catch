@@ -4,7 +4,7 @@ import { modelPrimaryMetricFields, modelLegacyMetricFields, modelNoDetection } f
 
 const taskTools = new Set(['get_task_detail', 'get_my_detection_tasks', 'search_detection_tasks', 'get_my_quality_records', 'get_quality_records'])
 const metricTools = new Set(['get_my_work_metrics', 'get_department_work_metrics'])
-const reportTools = new Set(['list_quality_reports', 'get_quality_report', 'create_report_draft', 'edit_report_draft'])
+const reportTools = new Set(['list_quality_reports', 'get_quality_report', 'create_report_draft', 'edit_report_draft', 'submit_quality_report', 'save_and_submit_review_report', 'withdraw_quality_report', 'revise_quality_report', 'decide_quality_report'])
 const taskId = /^[A-Za-z0-9_-]{1,128}$/
 const reportId = /^qr-[a-f0-9-]{36}$/
 
@@ -44,7 +44,7 @@ export function cardRoute(type, id) {
   return ''
 }
 
-export const cardTitle = card => card.type === 'MODEL_OPERATIONS' ? '模型指标与发布配置' : card.type === 'DEVICE_ALERTS' ? '采集告警' : card.type === 'DEVICES' ? '设备状态记录' : card.type === 'MODELS' ? '检测模型' : card.type === 'METRICS' ? '工作统计' : card.type === 'REPORTS' ? (['create_report_draft', 'edit_report_draft'].includes(card.tool) ? '报告保存结果' : '报告查询') : ['get_my_quality_records', 'get_quality_records'].includes(card.tool) ? '复检记录' : '初次检测任务'
+export const cardTitle = card => card.type === 'MODEL_OPERATIONS' ? '模型指标与发布配置' : card.type === 'DEVICE_ALERTS' ? '采集告警' : card.type === 'DEVICES' ? '设备状态记录' : card.type === 'MODELS' ? '检测模型' : card.type === 'METRICS' ? '工作统计' : card.type === 'REPORTS' ? (['create_report_draft', 'edit_report_draft', 'revise_quality_report'].includes(card.tool) ? '报告保存结果' : ['submit_quality_report', 'save_and_submit_review_report'].includes(card.tool) ? '报告提交结果' : card.tool === 'decide_quality_report' ? '报告审批结果' : card.tool === 'withdraw_quality_report' ? '报告撤回结果' : '报告查询') : ['get_my_quality_records', 'get_quality_records'].includes(card.tool) ? '复检记录' : '初次检测任务'
 
 const rolloutLabels = { FULL: '全量', CANARY: '灰度', AB_TEST: 'A/B 对比', ROLLBACK: '回滚' }
 const validationLabels = { PASSED: '校验通过', FAILED: '校验失败', PENDING: '待校验' }

@@ -248,6 +248,7 @@ const handleLocateQuestion = (key) => {
 }
 
 watch(() => chatStore.sessionId, () => {
+  chatView.value = 'chat'
   pendingToolReview.value = ''
   workbenchItems.value = []
   userCancelledRunId.value = ''
@@ -446,6 +447,13 @@ const handleSend = async (content, guideRunId) => {
     await conversationControlsRef.value?.ready()
     accountSession.assert(account)
     if(chatStore.sessionId!==currentSession)return
+    if(!guideRunId && pendingQuestions.value.length){
+      for(const question of [...pendingQuestions.value]){
+        try{await workspacePanelRef.value?.runCommand(question,'cancel',{})}catch{/* 忽略已失效追问 */}
+      }
+      accountSession.assert(account)
+      if(chatStore.sessionId!==currentSession)return
+    }
     if(composerRef.value?.blocksSend()){composerRef.value.restoreDraft(content);return}
     returnToLatest()
     if(controlState.value.enabled || guideRunId){const session=chatStore.sessionId;try{if(guideRunId)await conversationControlsRef.value.guide(content,guideRunId);else await conversationControlsRef.value.submit(content)}catch{if(chatStore.sessionId===session)composerRef.value?.restoreDraft(content)}return}

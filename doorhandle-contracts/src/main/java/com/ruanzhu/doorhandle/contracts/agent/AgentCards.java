@@ -10,7 +10,7 @@ public final class AgentCards {
     public static final String MESSAGE_TYPE = "AGENT_CARDS";
     public static final Set<String> TASK_TOOLS = Set.of("get_task_detail", "get_my_detection_tasks", "search_detection_tasks", "get_my_quality_records", "get_quality_records");
     public static final Set<String> METRIC_TOOLS = Set.of("get_my_work_metrics", "get_department_work_metrics");
-    public static final Set<String> REPORT_TOOLS = Set.of("list_quality_reports", "get_quality_report", "create_report_draft", "edit_report_draft");
+    public static final Set<String> REPORT_TOOLS = Set.of("list_quality_reports", "get_quality_report", "create_report_draft", "edit_report_draft", "submit_quality_report", "save_and_submit_review_report", "withdraw_quality_report", "revise_quality_report", "decide_quality_report");
     public static final Set<String> DEVICE_TOOLS = Set.of("list_devices");
     public static final Set<String> MODEL_TOOLS = Set.of("list_models");
     public static final Set<String> ALERT_TOOLS = Set.of("list_device_alerts", "get_device_alert");

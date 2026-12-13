@@ -165,7 +165,12 @@ const memoryQuery=ref('')
 const user=useUserStore(),loading=ref(false),busy=ref(false),error=ref(''),listError=ref(''),settings=ref(null),items=ref([]),audit=ref([]),hasMore=ref(false),nextOffset=ref(null)
 const visibleItems=computed(()=>{
   const query=memoryQuery.value.trim().toLocaleLowerCase('zh-CN')
-  return query?items.value.filter(item=>[item.memory,item.id,item.sourceSessionId].some(value=>typeof value==='string'&&value.toLocaleLowerCase('zh-CN').includes(query))):items.value
+  const matched=query?items.value.filter(item=>[item.memory,item.id,item.sourceSessionId].some(value=>typeof value==='string'&&value.toLocaleLowerCase('zh-CN').includes(query))):items.value
+  return [...matched].sort((a,b)=>{
+    const ta=businessTimestamp(a?.updatedAt||a?.createdAt)||0
+    const tb=businessTimestamp(b?.updatedAt||b?.createdAt)||0
+    return tb-ta
+  })
 })
 const { page: memoryPage, pageSize: memoryPageSize, total: visibleTotal, items: pagedVisibleItems, setPage: setMemoryPage, setPageSize: setMemoryPageSize, resetPage: resetMemoryPage } = useClientPagination(visibleItems)
 watch(memoryQuery, () => { resetMemoryPage() })

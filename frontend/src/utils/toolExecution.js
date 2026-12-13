@@ -266,7 +266,7 @@ export function processDuration(startedAt,endedAt,now=Date.now()) {
 export function processHeading(phase,active,ms) {
   const elapsed=processElapsed(ms)
   if(active)return '正在处理'+(elapsed?'，已用时 '+elapsed:'')
-  const head=['ERROR','error'].includes(phase)?'运行失败':['CANCELLED','cancelled'].includes(phase)?'已停止':phase==='INTERRUPTED'?'等待后台任务':'已完成'
+  const head=['ERROR','error'].includes(phase)?'运行失败':['CANCELLED','cancelled'].includes(phase)?'已停止':phase==='INTERRUPTED'?'已中断':'已完成'
   return head+(elapsed?'，用时 '+elapsed:'')
 }
 

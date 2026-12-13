@@ -146,6 +146,9 @@ public class QualityReportService {
         version(row,request.expectedVersion());state(row,"DRAFT");
         if(isInitialDetectionReportTitle(row.title()))fail(409,"初次检测报告无需单独审批，请在复检完成后连同复检报告一并提交审批");
         var task=reportTask(actor,row,true);eligible(task);sameSource(row,task);
+        if(!"REVIEWED".equals(task.getReviewStatus())||Set.of("RECHECK","NEEDS_RECHECK").contains(Objects.toString(task.getReviewConclusion(),""))
+                ||Boolean.TRUE.equals(task.getRecheckRequired())||"REWORK_REQUIRED".equals(task.getFlowStatus()))
+            fail(409,"当前任务尚未完成复检核验，请先提交复检结论后再提交复检报告审核");
         String snapshot=snapshotDigest(row);
         reports.jdbc().update("UPDATE quality_report SET status='SUBMITTED',snapshot_sha256=?,submitted_at=?,version=version+1,updated_at=? WHERE report_id=?",snapshot,now(),now(),id);
         return finish(actor,id,request.requestId(),digest,"SUBMIT",row,null,true);
