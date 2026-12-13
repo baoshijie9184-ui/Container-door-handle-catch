@@ -293,6 +293,7 @@ import {
   PLUGINS_SIDEBAR_MIN_WIDTH,
   PLUGINS_SIDEBAR_STORAGE_KEY
 } from '@/utils/sidebarWidth.js'
+import { toolTitle } from '@/utils/toolExecution'
 
 const request = captureAccountRequest()
 const pluginsSidebarResize = useResizablePanel({
@@ -311,7 +312,7 @@ const tabs = [
   { key: 'plugins', label: '内置插件', icon: 'Operation', title: '内置插件', subtitle: '查看内置部署的插件列表' },
   { key: 'extensions', label: '技能与 MCP（工具协议）', icon: 'Connection', title: '技能与 MCP（工具协议）', subtitle: '查看当前账号已加载的斜杠技能与 MCP（模型上下文协议）扩展' },
   { key: 'models', label: '模型', icon: 'Cpu', title: '模型', subtitle: '查看当前账号可用对话模型与用量统计' },
-  { key: 'presets', label: 'Agent（智能体）预设', icon: 'ChatDotRound', title: 'Agent（智能体）预设', subtitle: '查看当前角色的主助手与专业子智能体组合' }
+  { key: 'presets', label: '智能体预设', icon: 'ChatDotRound', title: '智能体预设', subtitle: '查看当前角色的主助手与专业子智能体组合' }
 ]
 
 const activeTab = ref('plugins')
@@ -409,6 +410,17 @@ const sessionPlugins = computed(() => {
 function readableToolTitle(name) {
   if (name.startsWith('delegate_')) {
     const map = {
+      delegate_detection_quality: '委派 · 检测与复检管理',
+      delegate_resource_management: '委派 · 人员与设备管理',
+      delegate_model_ops: '委派 · 检测模型运维',
+      delegate_department_analytics: '委派 · 部门数据分析',
+      delegate_system_admin: '委派 · 组织账号与审计',
+      delegate_report_assistant: '委派 · 质检报告助手',
+      delegate_detection_task: '委派 · 检测任务执行',
+      delegate_quality_review: '委派 · 人工复检办理',
+      delegate_device_status: '委派 · 设备使用查询',
+      delegate_personal_analytics: '委派 · 个人工作统计',
+      delegate_personal_account: '委派 · 个人资料与审计',
       delegate_detection_specialist: '委派 · 检测分析专家',
       delegate_quality_specialist: '委派 · 检测报告专家',
       delegate_device_specialist: '委派 · 设备运维专家',
@@ -418,6 +430,9 @@ function readableToolTitle(name) {
     return map[name] || `委派 · ${name.replace(/^delegate_/, '').replace(/_/g, ' ')}`
   }
   if (name === 'load_skill') return '加载业务技能'
+  if (name === 'save_memory') return '提炼长期记忆'
+  const mapped = toolTitle(name)
+  if (mapped && mapped !== '调用工具') return mapped
   return name.replace(/_/g, ' ')
 }
 

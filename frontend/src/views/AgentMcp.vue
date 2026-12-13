@@ -198,7 +198,7 @@
           <div v-else class="execution-list">
             <article v-for="item in pagedExecutionReceipts" :key="item.executionId" class="execution-card" :class="{ 'needs-review': item.state === 'NEEDS_REVIEW' }">
               <div class="execution-heading">
-                <strong>{{ item.purpose === 'INSTALL_PROBE' ? '安装检查' : item.purpose === 'PROBE' ? '连接检查' : ['CALL','FETCH'].includes(item.purpose) ? '网页抓取' : '执行记录' }}</strong>
+                <strong>{{ item.purpose === 'INSTALL_PROBE' ? '安装检查' : item.purpose === 'PROBE' ? '连接检查' : ['CALL','FETCH'].includes(item.purpose) ? '网页抓取' : '执行轨迹' }}</strong>
                 <StatusBadge domain="mcpExecution" :code="item.state" />
               </div>
               <p class="drawer-meta">{{ item.executionId }} · {{ protocolLabel(item.transport || state.executionReceipts.transport) }}</p>

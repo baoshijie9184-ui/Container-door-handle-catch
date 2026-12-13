@@ -131,7 +131,7 @@
       <p v-if="editor.preview" class="memory-preview" tabindex="0" aria-label="待确认保存的完整记忆正文">{{ editor.memory.trim() }}</p>
       <el-input v-else v-model="editor.memory" type="textarea" :rows="6" maxlength="4000" show-word-limit aria-label="修改记忆正文" :disabled="busy" />
       <p v-if="editor.error" role="alert" class="memory-error">{{ editor.error }}</p>
-      <p v-if="editor.needsReload">草稿已保留 请先重新读取原文 核对结果后再预览确认</p>
+      <p v-if="editor.needsReload">当前修改已保留 请先重新读取原文 核对结果后再预览确认</p>
       <template #footer>
         <div class="memory-editor-buttons">
           <el-button :disabled="busy" @click="editor.visible=false"><AppIcon name="Close" :size="16" />取消</el-button>
@@ -186,7 +186,7 @@ const receiptSources={
 const policy=reactive({visible:false,item:null,state:'ACTIVE',expiry:'',autoDelete:false,preview:false,error:'',needsReload:false})
 const validPolicy=computed(()=>{const expires=policy.expiry?businessTimestamp(policy.expiry+':00+08:00'):null;return !!policy.item&&!policy.needsReload&&(!policy.autoDelete||!!expires)&&(!policy.expiry||expires>clock.value&&expires<clock.value+3650*86400000)})
 async function openPolicy(item){const actor=identity;busy.value=true;try{const current=await personalMemory(item.id);if(actor!==identity)return;if(!current.lifecycle)throw new Error('记忆治理服务需更新 请稍后重试');Object.assign(policy,{visible:true,item:current,state:current.lifecycle.state,expiry:current.lifecycle.expiresAt?beijingDateTime(current.lifecycle.expiresAt).replace(' ','T').slice(0,16):'',autoDelete:current.lifecycle.autoDelete,preview:false,error:'',needsReload:false})}catch(e){if(actor===identity)error.value=e.message}finally{if(actor===identity)busy.value=false}}
-async function reloadPolicy(){const actor=identity;busy.value=true;try{const current=await personalMemory(policy.item.id);if(actor!==identity)return;if(!current.lifecycle)throw new Error('记忆治理服务暂不可用');policy.item=current;policy.needsReload=false;policy.preview=false;policy.error='当前正文与版本已更新 请核对保留的设置草稿 再预览确认'}catch(e){if(actor===identity)policy.error=e.message}finally{if(actor===identity)busy.value=false}}
+async function reloadPolicy(){const actor=identity;busy.value=true;try{const current=await personalMemory(policy.item.id);if(actor!==identity)return;if(!current.lifecycle)throw new Error('记忆治理服务暂不可用');policy.item=current;policy.needsReload=false;policy.preview=false;policy.error='当前正文与状态已更新 请核对保留的设置修改 再预览确认'}catch(e){if(actor===identity)policy.error=e.message}finally{if(actor===identity)busy.value=false}}
 async function savePolicy(){if(busy.value||!policy.preview||!validPolicy.value)return;const actor=identity;busy.value=true;policy.error='';try{await changeMemoryLifecycle(policy.item.id,{requestId:crypto.randomUUID(),expectedDigest:policy.item.digest,expectedRevision:policy.item.lifecycle.revision,state:policy.state,expiresAt:policy.expiry?policy.expiry+':00+08:00':null,autoDelete:policy.autoDelete,confirmed:true});if(actor!==identity)return;policy.visible=false;ElMessage.success('记忆设置已提交 当前状态以刷新结果为准');await refresh()}catch(e){if(actor===identity){policy.error=e.message;policy.needsReload=e.status===409||e.status===404||!e.status||e.status>=500;policy.preview=false}}finally{if(actor===identity)busy.value=false}}
 async function verifyCleanup(entry){const actor=identity;busy.value=true;try{const result=await verifyMemoryCleanup(entry.memoryId);if(actor!==identity)return;cleanupMessage.value=result.cleanupState==='SUCCEEDED'?'已核对记忆不存在 不会再次删除':'清理结果仍需核对 不会自动重新删除';await refresh()}catch(e){if(actor===identity)cleanupMessage.value=e.message}finally{if(actor===identity)busy.value=false}}
 const changed=computed(()=>settings.value&&(form.readEnabled!==settings.value.readEnabled||form.saveEnabled!==settings.value.saveEnabled))
@@ -229,7 +229,7 @@ function edit(item){Object.assign(editor,{visible:true,item:{...item},memory:ite
 function closeEditor(done){if(!busy.value)done()}
 async function reloadEditor(){
   const current=generation,actor=identity;busy.value=true
-  try{const item=await personalMemory(editor.item.id);if(current!==generation)return;editor.item=item;editor.needsReload=false;editor.preview=false;editor.error='当前原文已更新 请重新核对 草稿保持不变'}catch(e){if(current===generation)editor.error=e.message}finally{if(actor===identity)busy.value=false}
+  try{const item=await personalMemory(editor.item.id);if(current!==generation)return;editor.item=item;editor.needsReload=false;editor.preview=false;editor.error='当前原文已更新 请重新核对 当前修改保持不变'}catch(e){if(current===generation)editor.error=e.message}finally{if(actor===identity)busy.value=false}
 }
 async function saveMemory(){
   if(!canSave.value||!editor.preview||busy.value)return

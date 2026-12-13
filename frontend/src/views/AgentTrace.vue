@@ -327,7 +327,7 @@ async function refresh() {
     if (state.selectedRun) await Promise.all([reader.refresh(),loadHistory()])
     else if (typeof route.query.runId==='string' && journalEnabled.value) await reader.select(route.query.runId)
     else { await loadHistory(); if (state.runs[0]) await selectRun(state.runs[0].runId) }
-  } catch { if(mounted)pageError.value='执行记录暂时无法核对，请重新读取；不会自动重跑任务' }
+  } catch { if(mounted)pageError.value='执行轨迹暂时无法核对，请重新读取；不会自动重跑任务' }
   finally { refreshing.value=false }
 }
 async function copyRunId() { try { await navigator.clipboard.writeText(state.selectedRun.runId); ElMessage.success('运行编号已复制') } catch { ElMessage.info('复制不可用，请手动选择运行编号') } }
@@ -361,7 +361,7 @@ onMounted(async () => {
       if (id) await selectRun(id)
     }
     else if (typeof route.query.runId==='string') pageError.value=journalKnown.value?'持久运行日志未启用，无法读取指定运行':'日志能力尚未核对，暂不能读取指定运行，请刷新核对'
-  } catch { if (mounted) pageError.value='执行记录页面初始化失败，请重新进入页面' }
+  } catch { if (mounted) pageError.value='执行轨迹页面初始化失败，请重新进入页面' }
   finally { if (mounted) initializing.value=false }
   if (!mounted || accountChanged.value) return
   pollTimer=setInterval(() => { if (!document.hidden && journalEnabled.value && state.selectedRun?.status==='RUNNING') reader.refresh() },5000)
