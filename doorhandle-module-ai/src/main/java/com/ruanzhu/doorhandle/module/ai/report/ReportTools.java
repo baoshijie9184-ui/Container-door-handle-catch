@@ -12,6 +12,7 @@ import java.util.*;
 /** 模型参数仅包含业务资料；账号、运行、幂等编号和调用关联由服务端生成。 */
 public final class ReportTools implements AgentTool {
     public static final Set<String> NAMES=Set.of("list_quality_reports","get_quality_report","get_report_audit_trail","create_report_draft","edit_report_draft","submit_quality_report","save_and_submit_review_report","withdraw_quality_report","revise_quality_report","decide_quality_report");
+    private static final java.util.concurrent.ConcurrentHashMap<String,java.util.concurrent.atomic.AtomicInteger> RUN_DECISIONS=new java.util.concurrent.ConcurrentHashMap<>();
     public static boolean writeTool(String name){return Set.of("create_report_draft","edit_report_draft","submit_quality_report","save_and_submit_review_report","withdraw_quality_report","revise_quality_report","decide_quality_report").contains(name);}
     private final String name,runId;
     private final AgentActor actor;
@@ -49,6 +50,11 @@ public final class ReportTools implements AgentTool {
     public Mono<ToolResultBlock> callAsync(ToolCallParam param){
         return Mono.fromCallable(()->{
             var args=param.getInput()==null?Map.<String,Object>of():param.getInput();validate(args);
+            if("decide_quality_report".equals(name)&&runId!=null&&!runId.isBlank()){
+                if(RUN_DECISIONS.size()>2048)RUN_DECISIONS.clear();
+                int seq=RUN_DECISIONS.computeIfAbsent(runId,k->new java.util.concurrent.atomic.AtomicInteger()).incrementAndGet();
+                if(seq>1)throw new com.ruanzhu.doorhandle.common.BusinessException(400,"为防止误审批，单次运行仅允许审批 1 份明确指定的质检报告，禁止一键批量审批；请先向用户列出待审批清单并逐条确认报告编号与审批意见。");
+            }
             Object data=switch(name){
                 case "list_quality_reports"->localizeReportData(gateway.list(actor,number(args,"page",1,10000),number(args,"size",20,100),(String)args.get("status"),(String)args.get("keyword")));
                 case "get_quality_report"->localizeReportData(gateway.get(actor,(String)args.get("reportId")));
@@ -92,6 +98,7 @@ public final class ReportTools implements AgentTool {
             if(key.equals("taskId")&&!s.matches("[A-Za-z0-9_-]{1,128}"))throw new IllegalArgumentException();
             if(key.equals("status")&&!Set.of("DRAFT","SUBMITTED","APPROVED","REJECTED","WITHDRAWN").contains(s))throw new IllegalArgumentException();
             if(key.equals("decision")&&!Set.of("APPROVE","REJECT").contains(s))throw new IllegalArgumentException();
+            if(key.equals("reason")&&Set.of("n/a","na","none","null","-").contains(s.trim().toLowerCase(Locale.ROOT)))throw new IllegalArgumentException();
         }
     }
     private static int number(Map<String,Object> args,String key,int defaultValue,int max){
