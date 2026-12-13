@@ -29,7 +29,7 @@ class ReportToolsTest {
     String text(ToolResultBlock r){return r.getOutput().stream().filter(TextBlock.class::isInstance).map(TextBlock.class::cast).map(TextBlock::getText).reduce("",String::concat);}
     @Test void writesUseBoundActorRunAndCallButNeverAcceptIdentityOrConfirmationParameters(){
         var args=Map.<String,Object>of("taskId","task-1","title","报告","narrative","草稿");when(reports.write(employee,"run-1","report-call","create_report_draft",args)).thenReturn(detail());
-        assertThat(text(call("create_report_draft",args))).contains("PRIVATE_DRAFT_SAVED","尚未提交审批","DRAFT");
+        assertThat(text(call("create_report_draft",args))).contains("PRIVATE_DRAFT_SAVED","尚未送主管审核","DRAFT");
         verify(reports).write(employee,"run-1","report-call","create_report_draft",args);
         for(String key:List.of("userId","role","runId","requestId","confirmationToken","status")){
             var spoof=new HashMap<>(args);spoof.put(key,"forged");assertThat(text(call("create_report_draft",spoof))).contains("参数不合法");
