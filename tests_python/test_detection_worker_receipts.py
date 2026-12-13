@@ -87,6 +87,25 @@ def finished(task):
 
 @pytest.fixture(scope='module')
 def mysql_connect():
+    if os.getenv('VISION_LOCAL_FIXTURE'):
+        import pymysql
+        import re
+        fixture = os.environ['VISION_LOCAL_FIXTURE']
+        if not re.fullmatch(r'vision_test_[0-9a-f]{12}', fixture):
+            raise ValueError('Invalid disposable vision fixture')
+        def connect():
+            return pymysql.connect(host='127.0.0.1', port=int(os.environ['VISION_LOCAL_PORT']),
+                                   database=fixture, user=fixture, password=os.environ['VISION_LOCAL_PASSWORD'],
+                                   charset='utf8mb4', cursorclass=pymysql.cursors.DictCursor)
+        with connect() as conn, conn.cursor() as cursor:
+            cursor.execute('SELECT DATABASE() db, CURRENT_USER() account, @@server_uuid uuid')
+            if cursor.fetchone() != dict(db=fixture, account=fixture+'@%', uuid=os.environ['VISION_LOCAL_UUID']):
+                raise ValueError('Unexpected MySQL identity')
+            cursor.execute('SHOW TABLES')
+            if [next(iter(row.values())) for row in cursor.fetchall()] != ['detection_receipt']:
+                raise ValueError('Only the dedicated receipt table is permitted')
+        yield connect
+        return
     if os.getenv('DOORHANDLE_WORKER_MYSQL_TESTS') != '1':
         pytest.skip('Explicit isolated real MySQL verification is not enabled')
     import pymysql
@@ -109,26 +128,7 @@ def mysql_connect():
             cursor.execute('SELECT COUNT(*) AS table_count FROM information_schema.tables WHERE table_schema=DATABASE()')
             if cursor.fetchone()['table_count'] != 0:
                 raise ValueError('Worker fixture must be a fresh empty database')
-            # Use the reviewed target schema, not the three retired receipt tables.
-            import importlib.util
-            spec = importlib.util.spec_from_file_location('compact_schema_source', root / 'script/schema/build_compact_schema.py')
-            compiler = importlib.util.module_from_spec(spec)
-            spec.loader.exec_module(compiler)
-            for part in compiler.PARTS:
-                text = compiler.without_comments((root / 'sql/mysql/compact/baseline' / part).read_text('utf-8'))
-                # Clock guards are registered resources too; their file names
-                # do not end in '-guards.sql' and their bodies contain semicolons.
-                statements = text.split('$$') if part in compiler.GUARD_RESOURCES else compiler.split_top_level(text, ';')
-                for statement in statements:
-                    if statement.strip():
-                        cursor.execute(statement)
-            cursor.execute('SELECT COUNT(*) AS table_count FROM information_schema.tables WHERE table_schema=DATABASE()')
-            if cursor.fetchone()['table_count'] != 29:
-                raise ValueError('Expected the full compact 29-table target')
-            cursor.execute('SELECT TRIGGER_NAME AS name FROM information_schema.triggers WHERE trigger_schema=DATABASE()')
-            expected_guards = {name for _, guards in compiler.GUARD_RESOURCES.values() for name in guards}
-            if {row['name'] for row in cursor.fetchall()} != expected_guards:
-                raise ValueError('Expected every reviewed compact persistence guard')
+            cursor.execute((root / 'sql/mysql/vision/receipt.sql').read_text())
         connection.commit()
     finally:
         connection.close()
@@ -160,11 +160,11 @@ def test_crashed_running_attempt_is_not_reclaimed(store, mysql_connect, task):
 def test_waiting_reconciliation_never_creates_missing_receipt(store, task):
     store.claim(task)
     with store.transaction() as cursor:
-        cursor.execute("DELETE FROM workflow_instance WHERE kind='DETECTION_WORKER' AND resource_id=%s", (task.task_id,))
+        cursor.execute("DELETE FROM detection_receipt WHERE resource_id=%s", (task.task_id,))
     with pytest.raises(ReceiptUnavailable):
         store.completed(task)
     with store.transaction() as cursor:
-        cursor.execute("SELECT COUNT(*) AS total FROM workflow_instance WHERE kind='DETECTION_WORKER' AND resource_id=%s", (task.task_id,))
+        cursor.execute("SELECT COUNT(*) AS total FROM detection_receipt WHERE resource_id=%s", (task.task_id,))
         assert cursor.fetchone()['total'] == 0
 
 
@@ -190,7 +190,7 @@ def test_inference_failure_is_durable_pending_review(store, task, mysql_connect)
     with pytest.raises(RuntimeError, match='injected interruption'):
         execute_once(task, store, broken)
     with MysqlDetectionReceipts(mysql_connect).transaction() as cursor:
-        cursor.execute("SELECT status FROM workflow_instance WHERE kind='DETECTION_WORKER' AND resource_id=%s", (task.task_id,))
+        cursor.execute("SELECT status FROM detection_receipt WHERE resource_id=%s", (task.task_id,))
         assert cursor.fetchone()['status'] == 'NEEDS_REVIEW'
     with pytest.raises(ReceiptPending):
         execute_once(task, store, lambda: pytest.fail('Uncertain write must not replay'))
@@ -212,9 +212,9 @@ def test_corrupted_stored_result_fails_closed(store, task, clear_hash):
     with pytest.raises(ReceiptUnavailable):
         with store.transaction() as cursor:
             if clear_hash:
-                cursor.execute("UPDATE workflow_instance SET result_sha256=NULL WHERE kind='DETECTION_WORKER' AND resource_id=%s", (task.task_id,))
+                cursor.execute("UPDATE detection_receipt SET result_sha256=NULL WHERE resource_id=%s", (task.task_id,))
             else:
-                cursor.execute("UPDATE workflow_instance SET result_json=%s WHERE kind='DETECTION_WORKER' AND resource_id=%s",
+                cursor.execute("UPDATE detection_receipt SET result_json=%s WHERE resource_id=%s",
                                (finished(task).replace('结果', '损坏'), task.task_id))
     assert execute_once(task, store, lambda: pytest.fail('Original committed result must survive rejected corruption')) == finished(task)
 
@@ -330,6 +330,8 @@ def test_worker_pauses_unknown_partition_without_blocking_other_tasks(store, tas
     other.task_id, other.event_id, other.dispatch_id = 'other-' + task.task_id, 'other-' + task.event_id, 'other-dispatch'
     calls, offsets, paused, resumed = [], [], [], []
     tick = [0.0]
+    secret = 'fixture-' * 5
+    monkeypatch.setenv('DETECTION_EVENT_KEY', secret)
     def message(current, partition):
         value = json.dumps(dict(eventId=current.event_id, eventType=current.event_type,
                                 taskId=current.task_id, dispatchId=current.dispatch_id,
@@ -337,6 +339,7 @@ def test_worker_pauses_unknown_partition_without_blocking_other_tasks(store, tas
                                 originalKeys=current.original_keys, modelId=current.model_id,
                                 threshold=current.threshold)).encode()
         return SimpleNamespace(value=lambda: value, key=lambda: current.task_id.encode(),
+                               headers=lambda: [(worker.SIGNATURE_HEADER, worker.signature(secret, "dispatch", value))],
                                error=lambda: None, topic=lambda: 'created', partition=lambda: partition)
     inputs = [message(task, 0), message(other, 1)]
     class Consumer:
@@ -412,3 +415,56 @@ def test_optional_archive_destination_preserves_legacy_receipt_fingerprint(task)
     first = task_digest(task)
     task.result_prefix = "CDHC/员工/检测图片/DET-0002/task/run/"
     assert task_digest(task) != first
+
+
+def test_only_explicit_release_of_uncertain_dispatch_can_resume(store, task):
+    first = store.claim(task)
+    assert store.release(task.task_id, task.dispatch_id) == 0
+    store.mark_unknown(task, first)
+    assert store.release(task.task_id, 'wrong') == 0
+    assert store.release(task.task_id, task.dispatch_id) == 1
+    next_claim = store.claim(task)
+    assert next_claim.owner != first.owner
+    with pytest.raises(ReceiptUnavailable):
+        store.complete(task, first, finished(task))
+    store.complete(task, next_claim, finished(task))
+    assert store.lookup(task.task_id, task.dispatch_id)['result_json'] == finished(task)
+    assert store.release(task.task_id, task.dispatch_id) == 0
+
+
+def test_signed_dispatch_covers_exact_bytes_and_purpose():
+    from kafka_detection_worker import signature, verify_dispatch, SIGNATURE_HEADER
+    key = 'fixture-' * 5
+    payload = b'{"dispatchId":"d1","resultPrefix":"folder/"}'
+    headers = [(SIGNATURE_HEADER, signature(key, 'dispatch', payload))]
+    verify_dispatch(key, payload, headers)
+    for invalid in ([], headers * 2, [(SIGNATURE_HEADER, signature(key, 'progress', payload))]):
+        with pytest.raises(ValueError):
+            verify_dispatch(key, payload, invalid)
+    with pytest.raises(ValueError):
+        verify_dispatch(key, payload.replace(b'folder', b'other'), headers)
+
+
+def test_private_receipt_api_rejects_wrong_purpose_and_returns_only_matching_dispatch(store, task):
+    from urllib import request, error
+    from kafka_detection_worker import start_image_preview, signature, SIGNATURE_HEADER
+    secret = 'fixture-' * 5
+    token = 'fixture-token'
+    server = start_image_preview(token, {}, port=0, receipts=store, secret=secret)
+    body = json.dumps(dict(taskId=task.task_id, dispatchId=task.dispatch_id)).encode()
+    path = '/v1/receipts/read'
+    def read(purpose):
+        req = request.Request(f'http://127.0.0.1:{server.server_port}{path}', data=body, headers={
+            'Authorization': 'Bearer ' + token, SIGNATURE_HEADER: signature(secret, purpose, body).hex()})
+        with request.urlopen(req, timeout=3) as response:
+            return json.load(response)['receipt']
+    try:
+        assert read(path) is None
+        with pytest.raises(error.HTTPError) as denied:
+            read('/v1/receipts/release')
+        assert denied.value.code == 403
+        execute_once(task, store, lambda: finished(task))
+        assert read(path)['result_json'] == finished(task)
+    finally:
+        server.shutdown()
+        server.server_close()

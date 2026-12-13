@@ -1,5 +1,7 @@
 package com.ruanzhu.doorhandle.module.detection.service;
 
+import com.ruanzhu.doorhandle.module.detection.api.ReportInspectionAdapter;
+
 import com.ruanzhu.doorhandle.module.report.service.QualityReportService;
 import com.ruanzhu.doorhandle.module.report.service.ReportDocumentRenderer;
 
@@ -90,7 +92,7 @@ class DetectionCollaborationMySqlTest {
         @Bean DetectionTaskClaimService claims(DetectionTaskMapper tasks,DetectionTaskService views,DetectionTaskAccessPolicy policy,BusinessUserDirectory users,AgentUserDirectory inspectors,JdbcTemplate jdbc,ObjectProvider<DetectionIdentityService> identities){return new DetectionTaskClaimService(tasks,views,policy,users,inspectors,jdbc,identities);}
         @Bean QualityReportRepository reportRepository(JdbcTemplate jdbc){return new QualityReportRepository(jdbc);}
         @Bean ReportDocumentRenderer renderer(){return new ReportDocumentRenderer();}
-        @Bean QualityReportService reports(QualityReportRepository repository,DetectionTaskMapper tasks,BusinessUserDirectory users,DetectionTaskAccessPolicy policy,ObjectMapper json){return new QualityReportService(repository,tasks,users,policy,json);}
+        @Bean QualityReportService reports(QualityReportRepository repository,DetectionTaskMapper tasks,BusinessUserDirectory users,DetectionTaskAccessPolicy policy,ObjectMapper json){return new QualityReportService(repository,new ReportInspectionAdapter(tasks,policy,repository.jdbc(),json),users,json);}
     }
     @BeforeEach void setup(){
         TableInfoHelper.initTableInfo(new MapperBuilderAssistant(new MybatisConfiguration(),""),DetectionTask.class);
@@ -214,7 +216,7 @@ class DetectionCollaborationMySqlTest {
         assertThatThrownBy(()->direct.reviewTask("claim-task",null)).isInstanceOf(org.springframework.security.access.AccessDeniedException.class);
         assertThatThrownBy(()->direct.retryTask("claim-task")).isInstanceOf(org.springframework.security.access.AccessDeniedException.class);
         assertThatThrownBy(()->reports.create(new BusinessUserDirectory.Identity(2,"other",false),new Create("claim-task","No write","candidate narrative",key()))).isInstanceOf(SecurityException.class);
-        var execution=new com.ruanzhu.doorhandle.module.detection.api.DetectionExecutionApiImpl(context.getBean(DetectionTaskMapper.class),context.getBean(DetectionTaskService.class),policy,context.getBean(BusinessUserDirectory.class),context.getBean(OperationsAuditApi.class),jdbc,context.getBean(ObjectMapper.class));
+        var execution=new com.ruanzhu.doorhandle.module.detection.api.DetectionExecutionApiImpl(context.getBean(DetectionTaskMapper.class),context.getBean(DetectionTaskService.class),policy,context.getBean(BusinessUserDirectory.class),context.getBean(OperationsAuditApi.class),jdbc,context.getBean(ObjectMapper.class),mock(com.ruanzhu.doorhandle.module.detection.service.detection.VisionReceiptClient.class));
         assertThatThrownBy(()->execution.previewRetry(actor,"claim-task")).isInstanceOf(SecurityException.class);
         jdbc.update("UPDATE users SET enabled=FALSE WHERE id=2");assertThatThrownBy(()->policy.canAccess(task,actor)).isInstanceOf(SecurityException.class);assertThatThrownBy(this::scopedIds).isInstanceOf(SecurityException.class);assertThat(jdbc.queryForObject("SELECT assignee FROM detection_task WHERE task_id='claim-task'",String.class)).isNull();assertThat(count("OPERATIONS")).isEqualTo(1);
     }

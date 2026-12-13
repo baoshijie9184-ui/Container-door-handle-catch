@@ -23,6 +23,19 @@ import java.util.Map;
 
 @Configuration
 public class KafkaConfig {
+    @org.springframework.beans.factory.annotation.Value("${DETECTION_EVENT_KEY:}")
+    private String eventKey = "";
+
+    @Bean
+    public ConcurrentKafkaListenerContainerFactory<String,byte[]> visionProgressFactory(KafkaTaskProperties kafka) {
+        var factory = new ConcurrentKafkaListenerContainerFactory<String,byte[]>();
+        Map<String,Object> config = Map.of(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG,kafka.getBootstrapServers(),
+                ConsumerConfig.AUTO_OFFSET_RESET_CONFIG,"earliest");
+        factory.setConsumerFactory(new DefaultKafkaConsumerFactory<>(config,new StringDeserializer(),
+                new org.apache.kafka.common.serialization.ByteArrayDeserializer()));
+        return factory;
+    }
+
 
     @Bean
     public ProducerFactory<String, DetectionTaskCreatedEvent> detectionTaskCreatedProducerFactory(
@@ -34,7 +47,17 @@ public class KafkaConfig {
         config.put(ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG, JsonSerializer.class);
         config.put(ProducerConfig.MAX_BLOCK_MS_CONFIG, kafkaTaskProperties.getSendTimeoutMs());
         config.put(JsonSerializer.ADD_TYPE_INFO_HEADERS, false);
-        return new DefaultKafkaProducerFactory<>(config);
+        if (kafkaTaskProperties.isEnabled()) VisionSignatures.sign(eventKey,"dispatch",new byte[0]);
+        // Authenticate the actual wire bytes, including every source key and the server-derived output path.
+        return new DefaultKafkaProducerFactory<>(config, new StringSerializer(), new JsonSerializer<DetectionTaskCreatedEvent>() {
+            @Override public byte[] serialize(String topic, org.apache.kafka.common.header.Headers headers,
+                                               DetectionTaskCreatedEvent event) {
+                byte[] body = super.serialize(topic,headers,event);
+                headers.remove(VisionSignatures.HEADER);
+                headers.add(VisionSignatures.HEADER,VisionSignatures.sign(eventKey,"dispatch",body));
+                return body;
+            }
+        });
     }
 
     @Bean

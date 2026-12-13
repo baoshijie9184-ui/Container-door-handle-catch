@@ -1,7 +1,7 @@
 """MySQL execution fences: an uncertain detection is never automatically replayed.
 
 Only short receipt transactions hold locks. CPU inference and OSS/Kafka I/O run
-outside them. There is deliberately no lease that can reclaim a RUNNING write.
+outside them. Only an expired, configured lease or an explicit release permits replay.
 """
 import hashlib
 import json
@@ -90,19 +90,32 @@ class MysqlDetectionReceipts:
             if connection is not None:
                 connection.close()
 
-    def folder_progress(self, task, processed, successful, failed):
+    def lookup(self, task_id, dispatch_id):
         with self.transaction() as cursor:
-            cursor.execute("""UPDATE detection_task SET status='DETECTING',stage='DETECTING',
-                processed_images=%s,successful_images=%s,failed_images=%s,started_at=COALESCE(started_at,NOW())
-                WHERE task_id=%s AND dispatch_id=%s AND task_type='OSS_FOLDER'
-                AND status IN ('QUEUED','DETECTING') AND COALESCE(processed_images,0)<=%s""",
-                (processed, successful, failed, task.task_id, task.dispatch_id, processed))
+            cursor.execute(self.select_receipt(), (task_id, dispatch_id))
+            row = self.receipt_row(cursor.fetchone())
+            if row is None:
+                return None
+            return {key: row[key] for key in ('task_id', 'dispatch_id', 'status', 'result_json', 'result_sha256')}
+
+    def release(self, task_id, dispatch_id):
+        # Never invalidate a live lease or a completed result.
+        with self.transaction() as cursor:
+            cursor.execute("UPDATE detection_receipt SET status='RELEASED', revision=revision+1, "
+                           "updated_at=UTC_TIMESTAMP(6) WHERE resource_id=%s AND run_id=%s "
+                           "AND (status='NEEDS_REVIEW' OR (status='RUNNING' AND %s>0 AND "
+                           "TIMESTAMPDIFF(SECOND,updated_at,UTC_TIMESTAMP(6)) >= %s))",
+                           (task_id, dispatch_id, self.stale_seconds, self.stale_seconds))
+            return cursor.rowcount
 
     def validate_schema(self):
         with self.transaction() as cursor:
-            cursor.execute('SELECT workflow_id,kind,resource_id,run_id,request_id,request_sha256,claim_token,'
+            cursor.execute('SHOW TABLES')
+            if [next(iter(row.values())) for row in cursor.fetchall()] != ['detection_receipt']:
+                raise ReceiptUnavailable()
+            cursor.execute('SELECT workflow_id,resource_id,run_id,request_id,request_sha256,claim_token,'
                            'fence,status,payload_version,payload_json,result_json,result_sha256 '
-                           'FROM workflow_instance LIMIT 0')
+                           'FROM detection_receipt LIMIT 0')
 
     @staticmethod
     def workflow_id(task):
@@ -131,19 +144,21 @@ class MysqlDetectionReceipts:
                 'request_sha256 AS payload_sha256,claim_token AS owner_id,status,result_json,result_sha256,'
                 'payload_version,payload_json,'
                 'TIMESTAMPDIFF(SECOND, updated_at, UTC_TIMESTAMP(6)) AS idle_seconds '
-                'FROM workflow_instance '
-                "WHERE kind='DETECTION_WORKER' AND resource_id=%s AND run_id=%s")
+                'FROM detection_receipt '
+                "WHERE resource_id=%s AND run_id=%s")
 
     def touch(self, task, owner_id):
         if not owner_id:
             return
         with self.transaction() as cursor:
-            cursor.execute("UPDATE workflow_instance SET updated_at=UTC_TIMESTAMP(6) "
-                           "WHERE kind='DETECTION_WORKER' AND resource_id=%s AND run_id=%s "
+            cursor.execute("UPDATE detection_receipt SET updated_at=UTC_TIMESTAMP(6) "
+                           "WHERE resource_id=%s AND run_id=%s "
                            "AND claim_token=%s AND status='RUNNING'",
                            (task.task_id, task.dispatch_id, owner_id))
 
     def _is_stale_running(self, row):
+        if row and row.get("status") == "RELEASED":
+            return True
         if self.stale_seconds <= 0 or row is None or row.get('status') != 'RUNNING':
             return False
         idle = row.get('idle_seconds')
@@ -157,11 +172,11 @@ class MysqlDetectionReceipts:
         fingerprint = task_digest(task)
         with self.transaction() as cursor:
             # A duplicate event ID attached to a different task cannot acquire a fence.
-            cursor.execute('INSERT INTO workflow_instance '
-                           '(workflow_id,kind,idempotency_scope,request_id,request_sha256,owner_user_id,'
-                           'resource_type,resource_id,run_id,claim_token,fence,status,payload_version,payload_json,'
+            cursor.execute('INSERT INTO detection_receipt '
+                           '(workflow_id,request_id,request_sha256,'
+                           'resource_id,run_id,claim_token,fence,status,payload_version,payload_json,'
                            'created_at,updated_at) '
-                           "VALUES (%s,'DETECTION_WORKER','DETECTION_WORKER',%s,%s,0,'DETECTION_TASK',%s,%s,%s,1,"
+                           "VALUES (%s,%s,%s,%s,%s,%s,1,"
                            "'RUNNING',1,'{\"schemaVersion\":1}',UTC_TIMESTAMP(6),UTC_TIMESTAMP(6)) "
                            'ON DUPLICATE KEY UPDATE id=id',
                            (self.workflow_id(task), task.event_id, fingerprint, task.task_id, task.dispatch_id, owner))
@@ -173,20 +188,14 @@ class MysqlDetectionReceipts:
                 raise ReceiptUnavailable()
             if row['owner_id'] != owner and self._is_stale_running(row):
                 cursor.execute(
-                    "UPDATE workflow_instance SET claim_token=%s,fence=fence+1,revision=revision+1,"
+                    "UPDATE detection_receipt SET status='RUNNING', claim_token=%s,fence=fence+1,revision=revision+1,"
                     "updated_at=UTC_TIMESTAMP(6) "
-                    "WHERE kind='DETECTION_WORKER' AND resource_id=%s AND run_id=%s "
-                    "AND claim_token=%s AND status='RUNNING'",
+                    "WHERE resource_id=%s AND run_id=%s "
+                    "AND claim_token=%s AND status IN ('RUNNING','RELEASED')",
                     (owner, task.task_id, task.dispatch_id, row['owner_id']))
                 if cursor.rowcount == 1:
-                    row = dict(row, owner_id=owner)
+                    row = dict(row, owner_id=owner, status="RUNNING")
             if row['owner_id'] == owner and row['status'] == 'RUNNING':
-                if task.result_prefix and re.match(r"^CDHC/(?:主管/SUP|员工/DET)-[0-9]{3}/JC/", task.result_prefix):
-                    cursor.execute("SELECT id FROM detection_task WHERE task_id=%s AND dispatch_id=%s "
-                                   "AND detection_number=%s AND upload_number <=> %s AND BINARY result_oss_prefix=BINARY %s",
-                                   (task.task_id,task.dispatch_id,task.detection_number,task.upload_number,task.result_prefix))
-                    if cursor.fetchone() is None:
-                        raise ReceiptUnavailable()
                 return Claim(owner=owner)
             return Claim(result=self.completed_result(task, row))
 
@@ -230,9 +239,9 @@ class MysqlDetectionReceipts:
     def complete(self, task, claim, result):
         self.validate_result(task, result)
         with self.transaction() as cursor:
-            cursor.execute("UPDATE workflow_instance SET status='COMPLETED',result_version=1,result_json=%s,result_sha256=%s,"
+            cursor.execute("UPDATE detection_receipt SET status='COMPLETED',result_version=1,result_json=%s,result_sha256=%s,"
                            'revision=revision+1,updated_at=UTC_TIMESTAMP(6),finished_at=UTC_TIMESTAMP(6) '
-                           "WHERE kind='DETECTION_WORKER' AND resource_id=%s AND run_id=%s AND claim_token=%s "
+                           "WHERE resource_id=%s AND run_id=%s AND claim_token=%s "
                            "AND request_sha256=%s AND status='RUNNING'",
                            (result, digest(result), task.task_id, task.dispatch_id, claim.owner, task_digest(task)))
             if cursor.rowcount != 1:
@@ -240,8 +249,8 @@ class MysqlDetectionReceipts:
 
     def mark_unknown(self, task, claim):
         with self.transaction() as cursor:
-            cursor.execute("UPDATE workflow_instance SET status='NEEDS_REVIEW',revision=revision+1,updated_at=UTC_TIMESTAMP(6) "
-                           "WHERE kind='DETECTION_WORKER' AND resource_id=%s AND run_id=%s AND claim_token=%s AND status='RUNNING'",
+            cursor.execute("UPDATE detection_receipt SET status='NEEDS_REVIEW',revision=revision+1,updated_at=UTC_TIMESTAMP(6) "
+                           "WHERE resource_id=%s AND run_id=%s AND claim_token=%s AND status='RUNNING'",
                            (task.task_id, task.dispatch_id, claim.owner))
 
 

@@ -1,5 +1,7 @@
 package com.ruanzhu.doorhandle.module.report.service;
 
+import com.ruanzhu.doorhandle.module.detection.api.ReportInspectionAdapter;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ruanzhu.doorhandle.module.detection.entity.DetectionTask;
 import org.junit.jupiter.api.Test;
@@ -27,13 +29,13 @@ class ReportDirectoryNumberTest {
         current.setReviewRemark("DET-001 已校验");
         current.setDefectCount(2);
 
-        var original = QualityReportService.beforeRenumbering(QualityReportService.beforeRenumbering(current, staff), device);
+        var original = ReportInspectionAdapter.beforeRenumbering(ReportInspectionAdapter.beforeRenumbering(current, staff), device);
         assertEquals(4L, original.getVersion());
         assertEquals("DEV-0001", original.getDeviceName());
         assertEquals("DET-0001 已校验", original.getReviewRemark());
         assertEquals(2, original.getDefectCount());
         assertEquals(6L, current.getVersion());
         current.setReviewRemark("重新校验");
-        assertNull(QualityReportService.beforeRenumbering(current, staff));
+        assertNull(ReportInspectionAdapter.beforeRenumbering(current, staff));
     }
 }

@@ -1,4 +1,4 @@
-package com.ruanzhu.doorhandle.module.detection.service;
+package com.ruanzhu.doorhandle.contracts.detection;
 
 import java.util.Locale;
 

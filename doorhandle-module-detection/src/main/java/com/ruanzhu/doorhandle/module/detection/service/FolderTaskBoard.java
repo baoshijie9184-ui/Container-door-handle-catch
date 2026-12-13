@@ -1,5 +1,7 @@
 package com.ruanzhu.doorhandle.module.detection.service;
 
+import com.ruanzhu.doorhandle.contracts.detection.InspectionTerms;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ruanzhu.doorhandle.common.BusinessException;
 import com.ruanzhu.doorhandle.contracts.agent.AgentUserDirectory;

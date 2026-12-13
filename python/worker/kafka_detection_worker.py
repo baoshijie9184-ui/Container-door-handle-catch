@@ -32,7 +32,37 @@ ORIGINAL_IMAGE_SUFFIX = "/Original/images/"
 PREVIEW_MAX_BYTES = 10 * 1024 * 1024
 
 
-def start_image_preview(token, detectors, port=9087, revisions=None):
+SIGNATURE_HEADER = "vision-hmac-v1"
+
+
+def signature(secret, purpose, payload):
+    if len(secret.encode()) < 32:
+        raise ValueError("DETECTION_EVENT_KEY requires at least 32 bytes")
+    return hmac.digest(secret.encode(), purpose.encode() + b"\0" + payload, "sha256")
+
+
+def verify_dispatch(secret, payload, headers):
+    values = [value for name, value in (headers or []) if name == SIGNATURE_HEADER]
+    if len(values) != 1 or not isinstance(values[0], bytes) or not hmac.compare_digest(
+            values[0], signature(secret, 'dispatch', payload)):
+        raise ValueError("Missing or invalid dispatch signature")
+
+
+def publish_progress(producer, topic, secret, task, processed, successful, failed):
+    payload = json.dumps(dict(schemaVersion=1, taskId=task.task_id, dispatchId=task.dispatch_id,
+                              processed=processed, successful=successful, failed=failed),
+                         separators=(',', ':')).encode()
+    try:
+        producer.produce(topic, key=task.task_id.encode(), value=payload,
+                         headers=[(SIGNATURE_HEADER, signature(secret, 'progress', payload))],
+                         callback=lambda error, _: logging.warning('Progress delivery failed') if error else None)
+        producer.poll(0)
+    except Exception:
+        # Progress is advisory. Never rerun inference because telemetry delivery failed.
+        logging.warning('Could not enqueue detection progress')
+
+
+def start_image_preview(token, detectors, port=9087, revisions=None, receipts=None, secret=None):
     from PIL import Image
 
     inventory = [{"modelId": model_id, "revision": revisions[model_id][:16]}
@@ -68,6 +98,30 @@ def start_image_preview(token, detectors, port=9087, revisions=None):
             if not hmac.compare_digest(self.headers.get("Authorization", "").encode("utf-8"), authorization):
                 return self.respond(403, {})
             request = urlsplit(self.path)
+            if request.path in ("/v1/receipts/read", "/v1/receipts/release"):
+                if receipts is None or not secret:
+                    return self.respond(503, {})
+                try:
+                    length = int(self.headers.get("Content-Length", "0"))
+                    if not 0 < length <= 512:
+                        return self.respond(400, {})
+                    body = self.rfile.read(length)
+                    expected = signature(secret, request.path, body).hex()
+                    if not hmac.compare_digest(expected, self.headers.get(SIGNATURE_HEADER, "")):
+                        return self.respond(403, {})
+                    args = json.loads(body)
+                    task_id, dispatch_id = args['taskId'], args['dispatchId']
+                    if not re.fullmatch(r'[A-Za-z0-9_-]{1,128}', task_id) or not re.fullmatch(
+                            r'[A-Za-z0-9_-]{1,64}', dispatch_id):
+                        return self.respond(400, {})
+                except (ValueError, TypeError, KeyError):
+                    return self.respond(400, {})
+                try:
+                    if request.path.endswith("/release"):
+                        return self.respond(200, {"released": receipts.release(task_id, dispatch_id)})
+                    return self.respond(200, {"receipt": receipts.lookup(task_id, dispatch_id)})
+                except Exception:
+                    return self.respond(503, {})
             if request.path != "/preview":
                 return self.respond(404, {})
             try:
@@ -709,6 +763,9 @@ def run_worker() -> None:
 
     settings = load_settings()
     settings.validate()
+    secret = os.getenv("DETECTION_EVENT_KEY", "")
+    signature(secret, 'dispatch', b'')
+    progress_topic = os.getenv("KAFKA_TASK_PROGRESS_TOPIC", "detection.task.progress")
     receipts = MysqlDetectionReceipts.from_settings(settings) if settings.receipts_enabled else None
     if receipts is not None:
         receipts.validate_schema()
@@ -849,6 +906,7 @@ def run_worker() -> None:
             raw_value = message.value()
             if raw_value is None:
                 raise ValueError("Empty Kafka message payload")
+            verify_dispatch(secret, raw_value, message.headers())
             task = parse_created_event(raw_value.decode('utf-8'))
         except (UnicodeDecodeError, json.JSONDecodeError, KeyError, ValueError, TypeError) as parse_error:
             publish_dlq_and_commit(message, f"{type(parse_error).__name__}: {parse_error}")
@@ -865,7 +923,8 @@ def run_worker() -> None:
                     model_id = task.model_id if task.model_id in detectors else expected_model_id
                     detector = detectors[model_id]
                     if task.task_id.startswith("det_folder_"):
-                        report_progress = (lambda n, ok, failed: receipts.folder_progress(task,n,ok,failed)) if receipts else None
+                        def report_progress(n, ok, failed):
+                            publish_progress(producer, progress_topic, secret, task, n, ok, failed)
                         result = process_folder(task, bucket, detector, model_id, heartbeat_with_lease, report_progress)
                     else:
                         result = process_created_event(task, bucket, detector, model_id, heartbeat_with_lease)
@@ -902,7 +961,7 @@ def run_worker() -> None:
     preview = None
     try:
         if token := os.getenv("DETECTION_PREVIEW_TOKEN"):
-            preview = start_image_preview(token, detectors, revisions=revisions)
+            preview = start_image_preview(token, detectors, revisions=revisions, receipts=receipts, secret=secret)
         while not stopped.is_set():
             message = consumer.poll(1.0)
             heartbeat()

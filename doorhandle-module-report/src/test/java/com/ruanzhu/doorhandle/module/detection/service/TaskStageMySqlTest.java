@@ -1,5 +1,7 @@
 package com.ruanzhu.doorhandle.module.detection.service;
 
+import com.ruanzhu.doorhandle.module.detection.api.ReportInspectionAdapter;
+
 import com.ruanzhu.doorhandle.module.report.service.QualityReportService;
 
 import com.ruanzhu.doorhandle.framework.sequence.TaskNumberSequence;
@@ -237,14 +239,14 @@ class TaskStageMySqlTest {
   for(var row:evidence){
    var t=mapper.selectOne(new com.baomidou.mybatisplus.core.conditions.query.QueryWrapper<DetectionTask>().eq("task_id",row.get("scope_key")));
    var delta=json.readTree(row.get("payload_json").toString());
-   var previous=QualityReportService.beforeRenumbering(t,delta);
+   var previous=ReportInspectionAdapter.beforeRenumbering(t,delta);
    assertThat(previous).isNotNull();
    assertThat(previous.getVersion()).isEqualTo(delta.path("before").path("version").asLong());
    assertThat(previous.getTaskId()).isEqualTo(t.getTaskId());
    t.setReviewConclusion("CHANGED_BUSINESS_FACT");
-   assertThat(QualityReportService.beforeRenumbering(t,delta).getReviewConclusion()).isEqualTo("CHANGED_BUSINESS_FACT");
+   assertThat(ReportInspectionAdapter.beforeRenumbering(t,delta).getReviewConclusion()).isEqualTo("CHANGED_BUSINESS_FACT");
    t.setVersion(t.getVersion()+1);
-   assertThat(QualityReportService.beforeRenumbering(t,delta)).isNull();
+   assertThat(ReportInspectionAdapter.beforeRenumbering(t,delta)).isNull();
   }
  }
  @Test void separateWorkOrdersForTheSameUploadGetDistinctRunsWithTheSameSuffix() {

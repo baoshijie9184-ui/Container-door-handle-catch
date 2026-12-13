@@ -10,6 +10,7 @@ import com.ruanzhu.doorhandle.module.detection.security.DetectionTaskAccessPolic
 import com.ruanzhu.doorhandle.module.detection.service.DetectionTaskService;
 import com.ruanzhu.doorhandle.module.detection.service.detection.DetectionRetryPolicy;
 import com.ruanzhu.doorhandle.module.detection.service.detection.DetectionExecutionPersistence;
+import com.ruanzhu.doorhandle.module.detection.service.detection.VisionReceiptClient;
 import jakarta.annotation.PostConstruct;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -31,9 +32,11 @@ public class DetectionExecutionApiImpl implements DetectionExecutionApi {
     private final OperationsAuditApi audit;
     private final DetectionExecutionPersistence persistence;
     private final JdbcTemplate jdbc;
+    private final VisionReceiptClient receipts;
     private final ObjectMapper json;
     public DetectionExecutionApiImpl(DetectionTaskMapper tasks,DetectionTaskService service,DetectionTaskAccessPolicy access,
-                                    BusinessUserDirectory users,OperationsAuditApi audit,JdbcTemplate jdbc,ObjectMapper json) {
+                                    BusinessUserDirectory users,OperationsAuditApi audit,JdbcTemplate jdbc,ObjectMapper json, VisionReceiptClient receipts) {
+        this.receipts=receipts;
         this.tasks=tasks;this.service=service;this.access=access;this.users=users;this.audit=audit;this.jdbc=jdbc;this.persistence=new DetectionExecutionPersistence(jdbc,json);this.json=json;
     }
     @PostConstruct public void verifySchema() {
@@ -125,8 +128,8 @@ public class DetectionExecutionApiImpl implements DetectionExecutionApi {
     }
     private void assertPreviousExecutionKnown(DetectionTask task) {
         if(task.getDispatchId()==null || task.getDispatchId().isBlank())throw new NeedsReview();
-        var receipts=persistence.workerReceipt(task.getTaskId(),task.getDispatchId());
-        if(receipts.isEmpty()) {
+        var previous=receipts.read(task.getTaskId(),task.getDispatchId());
+        if(previous.isEmpty()) {
             Integer events=persistence.dispatchCount(task.getTaskId(),task.getDispatchId());
             // Legacy completed business results can be explicitly rechecked. An
             // unexplained failure or a dispatched command without a receipt cannot.
@@ -134,9 +137,10 @@ public class DetectionExecutionApiImpl implements DetectionExecutionApi {
                     || task.getLastFinishedEventId()==null || task.getFinishedAt()==null)throw new NeedsReview();
             return;
         }
-        var receipt=receipts.get(0);
-        if(!"COMPLETED".equals(receipt.get("status")) || !(receipt.get("result_json") instanceof String result)
-                || !hash(result).equals(receipt.get("result_sha256")))throw new NeedsReview();
+        var receipt=previous.orElseThrow();
+        String result=receipt.result_json();
+        if(!"COMPLETED".equals(receipt.status()) || result==null || !hash(result).equals(receipt.result_sha256()))
+            throw new NeedsReview();
         try {
             var resultTree=json.readTree(result);
             if(!task.getTaskId().equals(resultTree.path("taskId").asText()) || !task.getDispatchId().equals(resultTree.path("dispatchId").asText())

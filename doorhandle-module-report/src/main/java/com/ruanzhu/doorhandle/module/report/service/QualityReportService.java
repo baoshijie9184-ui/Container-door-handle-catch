@@ -1,9 +1,9 @@
 package com.ruanzhu.doorhandle.module.report.service;
 
-import com.ruanzhu.doorhandle.module.detection.service.BusinessDetectionTasks;
-import com.ruanzhu.doorhandle.module.detection.service.InspectionTerms;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.ruanzhu.doorhandle.contracts.detection.InspectionTerms;
+import com.ruanzhu.doorhandle.contracts.detection.ReportInspectionV1;
+import com.ruanzhu.doorhandle.contracts.detection.ReportInspectionV1.Snapshot;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ruanzhu.doorhandle.contracts.agent.TaskNumbers;
@@ -12,12 +12,9 @@ import com.ruanzhu.doorhandle.contracts.security.BusinessUserDirectory;
 import com.ruanzhu.doorhandle.contracts.security.BusinessUserDirectory.Identity;
 import com.ruanzhu.doorhandle.module.report.dto.QualityReportDtos.*;
 import com.ruanzhu.doorhandle.module.report.dto.ReportTime;
-import com.ruanzhu.doorhandle.module.detection.entity.DetectionTask;
-import com.ruanzhu.doorhandle.module.detection.mapper.DetectionTaskMapper;
 import com.ruanzhu.doorhandle.module.report.repository.QualityReportRepository;
 import com.ruanzhu.doorhandle.module.report.repository.QualityReportRepository.Row;
 import com.ruanzhu.doorhandle.module.report.repository.ReportWorkflowRepository;
-import com.ruanzhu.doorhandle.module.detection.security.DetectionTaskAccessPolicy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.*;
 import java.nio.charset.StandardCharsets;
@@ -31,9 +28,8 @@ import java.util.*;
 @Transactional(isolation=Isolation.READ_COMMITTED,rollbackFor=Exception.class)
 public class QualityReportService {
     private final QualityReportRepository reports;
-    private final DetectionTaskMapper tasks;
+    private final ReportInspectionV1 tasks;
     private final BusinessUserDirectory users;
-    private final DetectionTaskAccessPolicy policy;
     private final ObjectMapper json;
     private final ObjectMapper canonicalJson;
     private final ReportWorkflowRepository workflow;
@@ -44,9 +40,9 @@ public class QualityReportService {
     @org.springframework.beans.factory.annotation.Autowired private ReportDocumentRenderer documentRenderer;
     @org.springframework.beans.factory.annotation.Autowired(required=false) private org.springframework.beans.factory.ObjectProvider<com.ruanzhu.doorhandle.module.infra.service.OssStorageService> ossStorage;
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(QualityReportService.class);
-    public QualityReportService(QualityReportRepository reports,DetectionTaskMapper tasks,BusinessUserDirectory users,
-            DetectionTaskAccessPolicy policy,ObjectMapper json) {
-        this.reports=reports;this.tasks=tasks;this.users=users;this.policy=policy;this.json=json;
+    public QualityReportService(QualityReportRepository reports,ReportInspectionV1 tasks,BusinessUserDirectory users,
+            ObjectMapper json) {
+        this.reports=reports;this.tasks=tasks;this.users=users;this.json=json;
         this.workflow=new ReportWorkflowRepository(reports.jdbc(),json);
         this.canonicalJson=json.copy().configure(com.fasterxml.jackson.databind.SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS,true)
                 .configure(com.fasterxml.jackson.databind.MapperFeature.SORT_PROPERTIES_ALPHABETICALLY,true);
@@ -72,33 +68,28 @@ public class QualityReportService {
             supervisor(actor);
             status="SUBMITTED";
         }
-        if(!actor.supervisor())where+=" AND ("+policy.actorPredicate("t.",policy.stableIdentityActive()?":owner":":username",":owner")
-                +" OR EXISTS (SELECT 1 FROM runtime_state g WHERE g.namespace='STAFF_REPORT_TRANSFER' AND g.owner_id=r.owner_user_id AND g.scope_key=BINARY r.report_id AND g.state_code='ASSIGNED'))";
         if(status!=null&&!status.isBlank()){where+=" AND r.status=:status";params.put("status",status);}
-        if(TaskNumbers.normalize(keyword)!=null){where+=" AND (t.upload_number=:taskNumber OR t.detection_number=:taskNumber OR t.verification_number=:taskNumber OR EXISTS(SELECT 1 FROM runtime_state sn WHERE sn.namespace='BATCH_STAGE' AND sn.owner_id=t.id AND sn.scope_key=:taskNumber))";params.put("taskNumber",TaskNumbers.normalize(keyword));}
-        else if(keyword!=null&&!keyword.isBlank()){where+=" AND (r.task_id LIKE :keyword OR r.title LIKE :keyword OR REPLACE(r.title,'质检报告','检测报告') LIKE :keyword)";params.put("keyword","%"+keyword.trim()+"%");}
-        if(relatedTaskId!=null) {
-            DetectionTask related=task(actor,relatedTaskId,false);
-            params.put("relatedTaskId",related.getTaskId());
-            String match="r.task_id=:relatedTaskId";
-            if("BATCH".equals(related.getTaskType())||"BATCH_DIRECT".equals(related.getTaskType())) {
-                // A source upload can show reports for its verified formal detection run.
-                match+="""
-                     OR (t.task_type='OSS_FOLDER' AND t.status<>'CANCELLED' AND EXISTS (
-                        SELECT 1 FROM detection_work_unit fw
-                        JOIN detection_task o ON o.task_id=:relatedTaskId
-                        WHERE fw.work_unit_id=t.task_id COLLATE utf8mb4_0900_ai_ci
-                          AND o.status<>'CANCELLED'
-                          AND fw.strategy='OSS_FOLDER' AND COALESCE(fw.assignee_user_id,'')<>''
-                          AND (%s)
-                     ))
-                    """.formatted(BusinessDetectionTasks.traceUploadLineage("o.","t."));
-            }
-            where+=" AND ("+match+")";
+        String number = TaskNumbers.normalize(keyword);
+        if(number==null && keyword!=null&&!keyword.isBlank()){
+            where+=" AND (r.task_id LIKE :keyword OR r.title LIKE :keyword OR REPLACE(r.title,'质检报告','检测报告') LIKE :keyword)";
+            params.put("keyword","%"+keyword.trim()+"%");
         }
-        long total=reports.count(where,params);
-        long offset=(long)(page-1)*size;
-        var rows=(total<=0||offset>=total)?List.<QualityReportRepository.Row>of():reports.list(where,params,page,size);
+        String related = relatedTaskId == null ? null : task(actor,relatedTaskId,false).taskId();
+        // Filter lightweight references in bounded batches before counting or paging.
+        long offset=(long)(page-1)*size, total=0, cursor=Long.MAX_VALUE;
+        var selected = new ArrayList<String>();
+        while (true) {
+            var batch = reports.candidates(where,params,cursor);
+            if (batch.isEmpty()) break;
+            var allowed = tasks.matchingReports(actor,batch.stream().map(QualityReportRepository.Reference::candidate).toList(),number,related);
+            for (var ref : batch) {
+                if (!allowed.contains(ref.candidate().reportId())) continue;
+                if (total++ >= offset && selected.size()<size) selected.add(ref.candidate().reportId());
+            }
+            cursor=batch.get(batch.size()-1).id();
+            if (batch.size()<500) break;
+        }
+        var rows=reports.selected(where,params,selected);
         return Map.of("records",rows.stream().map(this::view).toList(),"total",total,"page",page,"size",size);
     }
     public View get(Identity actor,String id) { actor=current(actor);return view(authorized(actor,id,false)); }
@@ -138,7 +129,7 @@ public class QualityReportService {
         version(row,request.expectedVersion());state(row,"DRAFT");
         var task=reportTask(actor,row,true);eligible(task);
         reports.jdbc().update("UPDATE quality_report SET title=?,narrative=?,source_json=?,source_sha256=?,version=version+1,updated_at=? WHERE report_id=?",
-                request.title().trim(),request.narrative(),encode(facts(task)),sourceDigest(task),now(),id);
+                request.title().trim(),request.narrative(),encode(facts(task)),task.sourceSha256(),now(),id);
         return finish(actor,id,request.requestId(),digest,"EDIT",row,null,false);
     }
     public View submit(Identity actor,String id,Command request) {
@@ -147,8 +138,8 @@ public class QualityReportService {
         version(row,request.expectedVersion());state(row,"DRAFT");
         if(isInitialDetectionReportTitle(row.title()))fail(409,"初次检测报告无需单独审批，请在复检完成后连同复检报告一并提交审批");
         var task=reportTask(actor,row,true);eligible(task);sameSource(row,task);
-        if(!"REVIEWED".equals(task.getReviewStatus())||Set.of("RECHECK","NEEDS_RECHECK").contains(Objects.toString(task.getReviewConclusion(),""))
-                ||Boolean.TRUE.equals(task.getRecheckRequired())||"REWORK_REQUIRED".equals(task.getFlowStatus()))
+        if(!"REVIEWED".equals(task.reviewStatus())||Set.of("RECHECK","NEEDS_RECHECK").contains(Objects.toString(task.reviewConclusion(),""))
+                ||Boolean.TRUE.equals(task.recheckRequired())||"REWORK_REQUIRED".equals(task.flowStatus()))
             fail(409,"当前任务尚未完成复检核验，请先提交复检结论后再提交复检报告审核");
         String snapshot=snapshotDigest(row);
         reports.jdbc().update("UPDATE quality_report SET status='SUBMITTED',snapshot_sha256=?,submitted_at=?,version=version+1,updated_at=? WHERE report_id=?",snapshot,now(),now(),id);
@@ -217,10 +208,10 @@ public class QualityReportService {
         // Same authorization, approved state, frozen hash checks and audit transaction as Markdown.
         return documentRenderer.render(exportText(actor,id,"文件格式："+format.toUpperCase(Locale.ROOT)),format);
     }
-    private View newDraft(Identity actor,DetectionTask task,String previous,String title,String narrative,String requestId,String digest) {
+    private View newDraft(Identity actor,Snapshot task,String previous,String title,String narrative,String requestId,String digest) {
         String id="qr-"+UUID.randomUUID();LocalDateTime now=now();
         reports.jdbc().update("INSERT INTO quality_report(report_id,previous_report_id,owner_user_id,owner_username,task_id,title,narrative,status,version,source_json,source_sha256,created_at,updated_at) VALUES(?,?,?,?,?,?,?,'DRAFT',1,?,?,?,?)",
-                id,previous,actor.userId(),actor.username(),task.getTaskId(),title,narrative,encode(facts(task)),sourceDigest(task),now,now);
+                id,previous,actor.userId(),actor.username(),task.taskId(),title,narrative,encode(facts(task)),task.sourceSha256(),now,now);
         return finish(actor,id,requestId,digest,previous==null?"CREATE":"REVISE",null,null,false);
     }
     private View finish(Identity actor,String id,String requestId,String digest,String action,Row before,String reason,boolean event) {
@@ -239,7 +230,7 @@ public class QualityReportService {
         var storage = storageProvider == null ? null : storageProvider.getIfAvailable();
         if (storage == null || !storage.isConfigured() || row == null || row.taskId() == null) return;
         boolean isInitial = isInitialDetectionReportTitle(row.title());
-        String metadataKey = resolveStageMetadataKey(row.taskId(), isInitial);
+        String metadataKey = tasks.metadataKey(row.taskId(), isInitial);
         if (metadataKey == null || metadataKey.isBlank()) return;
         var payload = new LinkedHashMap<String, Object>();
         payload.put("reportId", row.reportId());
@@ -274,45 +265,6 @@ public class QualityReportService {
                     });
         } else {
             syncTask.run();
-        }
-    }
-    private String resolveStageMetadataKey(String taskId, boolean isInitial) {
-        try {
-            var task = tasks.selectOne(new LambdaQueryWrapper<DetectionTask>().eq(DetectionTask::getTaskId, taskId));
-            if (task == null) return null;
-            if (isInitial) {
-                if (task.getDetectionNumber() != null && !task.getDetectionNumber().isBlank()) {
-                    var prefixes = reports.jdbc().queryForList(
-                            "SELECT current_ref FROM runtime_state WHERE namespace='STAGE_ARCHIVE_FOLDER' AND scope_key=? LIMIT 1",
-                            String.class, task.getDetectionNumber());
-                    if (!prefixes.isEmpty() && prefixes.get(0) != null && !prefixes.get(0).isBlank()) {
-                        String p = prefixes.get(0);
-                        return (p.endsWith("/") ? p : p + "/") + "metadata.json";
-                    }
-                }
-                return task.getResultJsonOssKey();
-            } else {
-                if (task.getReviewAnnotationsJson() != null && !task.getReviewAnnotationsJson().isBlank()) {
-                    String key = json.readTree(task.getReviewAnnotationsJson()).path("archive").path("metadataKey").asText("");
-                    if (!key.isBlank()) return key;
-                }
-                if (task.getVerificationNumber() != null && !task.getVerificationNumber().isBlank()) {
-                    var variants = TaskNumbers.lookupVariants(task.getVerificationNumber());
-                    for (String num : variants.isEmpty() ? List.of(task.getVerificationNumber()) : variants) {
-                        var prefixes = reports.jdbc().queryForList(
-                                "SELECT current_ref FROM runtime_state WHERE namespace='STAGE_ARCHIVE_FOLDER' AND scope_key=? LIMIT 1",
-                                String.class, num);
-                        if (!prefixes.isEmpty() && prefixes.get(0) != null && !prefixes.get(0).isBlank()) {
-                            String p = prefixes.get(0);
-                            return (p.endsWith("/") ? p : p + "/") + "metadata.json";
-                        }
-                    }
-                }
-                return null;
-            }
-        } catch (Exception e) {
-            log.warn("定位阶段元数据路径失败: taskId={}, initial={}, err={}", taskId, isInitial, e.getMessage());
-            return null;
         }
     }
     private void writeAudit(Identity actor,Row row,String action,String before,String reason) {
@@ -391,94 +343,37 @@ public class QualityReportService {
         if(row==null||(row.ownerUserId()!=actor.userId()&&(!actor.supervisor()||"DRAFT".equals(row.status()))))fail(404,"报告不存在或无访问权限");
         reportTask(actor,row,lock&&!importedExport);return row;
     }
-    private DetectionTask reportTask(Identity actor,Row row,boolean lock) {
+    private Snapshot reportTask(Identity actor,Row row,boolean lock) {
         return task(actor,row.taskId(),lock,row);
     }
-    private DetectionTask task(Identity actor,String taskId,boolean lock) {
+    private Snapshot task(Identity actor,String taskId,boolean lock) {
         return task(actor,taskId,lock,null);
     }
-    private DetectionTask task(Identity actor,String taskId,boolean lock,Row report) {
-        if(taskId==null||!taskId.matches("[A-Za-z0-9_-]{1,128}"))fail(400,"任务编号不正确");
-        var query=new LambdaQueryWrapper<DetectionTask>();String number=TaskNumbers.normalize(taskId);
-        if(number==null)query.eq(DetectionTask::getTaskId,taskId);else query.inSql(DetectionTask::getId,"SELECT owner_id FROM runtime_state WHERE namespace='BATCH_STAGE' AND scope_key='"+number+"'");
-        if(lock)query.last("FOR UPDATE");
-        var task=tasks.selectOne(query);
-        var principal=new com.ruanzhu.doorhandle.contracts.agent.AgentActor(actor.userId(),actor.username(),actor.supervisor()?com.ruanzhu.doorhandle.contracts.agent.AgentActor.Role.SUPERVISOR:com.ruanzhu.doorhandle.contracts.agent.AgentActor.Role.INSPECTOR);
-        if(task!=null && report!=null && report.ownerUserId()==actor.userId() && !actor.supervisor() &&
-                Boolean.TRUE.equals(reports.jdbc().queryForObject("""
-                    SELECT EXISTS(SELECT 1 FROM runtime_state WHERE namespace='STAFF_REPORT_TRANSFER'
-                    AND owner_id=? AND scope_key=? AND state_code='ASSIGNED')
-                    """,Boolean.class,actor.userId(),report.reportId())))return task;
-        if(!policy.canAccess(task,principal))fail(404,"任务不存在或无访问权限");
-        if(lock){policy.assertCanMutate(task,principal);if(number!=null&&!java.util.Arrays.asList(task.getUploadNumber(),task.getDetectionNumber(),task.getVerificationNumber()).contains(number))fail(409,"这是历史环节编号，请选择当前检测结果编写报告");}return task;
+    private Snapshot task(Identity actor,String taskId,boolean lock,Row report) {
+        return tasks.snapshot(actor,taskId,lock,report != null && report.ownerUserId()==actor.userId() ? report.reportId() : null);
     }
     private Identity current(Identity actor){if(actor==null)throw new SecurityException("请先登录");return changeHistoryEnabled||collaborationMutationsEnabled?users.lockCurrent(actor.userId(),actor.username()):users.current(actor.userId(),actor.username());}
     private void owner(Identity actor,Row row){if(actor.userId()!=row.ownerUserId())throw new SecurityException("只有报告本人可以修改草稿或撤回");}
     private void supervisor(Identity actor){if(!actor.supervisor())throw new SecurityException("只有主管可以审批报告");}
     private void version(Row row,Integer expected){if(expected==null||expected!=row.version())fail(409,"报告版本已更新，请刷新后重试");}
     private void state(Row row,String expected){if(!expected.equals(row.status()))fail(409,"当前报告状态不允许此操作");}
-    private void eligible(DetectionTask task){if(!Set.of("COMPLETED","PARTIAL_FAILED").contains(Objects.toString(task.getStatus(),"")))fail(409,"只有已完成或部分失败的检测任务可以编写报告");}
-    private void sameSource(Row row,DetectionTask task){
-        if (row.sourceSha256().equals(sourceDigest(task))) return;
-        var deltas=reports.jdbc().queryForList("""
-                SELECT payload_json FROM runtime_state WHERE owner_id=0 AND scope_key=?
-                AND namespace IN ('REPORT_CANONICAL_REFERENCE','REPORT_STAFF_RENUMBER','REPORT_CAPTURE_RENUMBER','REPORT_SOURCE_RENUMBER')
-                ORDER BY CASE namespace WHEN 'REPORT_CANONICAL_REFERENCE' THEN 0 WHEN 'REPORT_STAFF_RENUMBER' THEN 1 WHEN 'REPORT_CAPTURE_RENUMBER' THEN 2 ELSE 3 END
-                """,String.class,task.getTaskId());
-        try {
-            var current=task;
-            for(String delta:deltas){
-                var previous=beforeRenumbering(current,json.readTree(delta));
-                if(previous!=null){
-                    if(row.sourceSha256().equals(sourceDigest(previous)))return;
-                    current=previous;
-                }
-            }
-        } catch (com.fasterxml.jackson.core.JsonProcessingException invalid) {
-            throw new IllegalStateException("Invalid report migration evidence",invalid);
-        }
-        fail(409,"任务依据已变化，请保存草稿更新依据或撤回后创建修订");
-    }
-
-    /** Reconstruct only fields recorded by the catalog and directory migrations.
-     * All business facts, including human decisions and model results, still enter the original signature. */
-    public static DetectionTask beforeRenumbering(DetectionTask current,com.fasterxml.jackson.databind.JsonNode delta) {
-        var before=delta.path("before");var after=delta.path("after");
-        if(!before.isObject() || !after.isObject() || before.size()!=after.size() || !before.has("version"))return null;
-        var copy=new DetectionTask();
-        org.springframework.beans.BeanUtils.copyProperties(current,copy);
-        var bean=new org.springframework.beans.BeanWrapperImpl(copy);
-        var allowed=Set.of("version","sourceOssPrefix","resultOssPrefix","resultJsonOssKey","originalImageKeysJson",
-                "previewImageKeysJson","reviewAnnotationsJson","defectEvidenceJson","statisticsJson",
-                "deviceName","collector","reviewRemark","dispositionRemark","batchNo","imageFolderName","createdBy","assignee","reviewer",
-                "dispositionOperator","reworkOperator","assignmentRemark","reworkRemark");
-        for(var fields=after.fieldNames();fields.hasNext();) {
-            String name=fields.next();
-            if(!allowed.contains(name) || !before.has(name))return null;
-            var a=after.get(name);var b=before.get(name);
-            if("version".equals(name)){
-                if(!a.isIntegralNumber()||!b.isIntegralNumber()||!Objects.equals(copy.getVersion(),a.longValue()))return null;
-                copy.setVersion(b.longValue());
-            }else{
-                if(!(a.isNull()||a.isTextual()) || !(b.isNull()||b.isTextual())
-                        || !Objects.equals(bean.getPropertyValue(name),a.textValue()))return null;
-                bean.setPropertyValue(name,b.textValue());
-            }
-        }
-        return copy;
+    private void eligible(Snapshot task){if(!Set.of("COMPLETED","PARTIAL_FAILED").contains(Objects.toString(task.status(),"")))fail(409,"只有已完成或部分失败的检测任务可以编写报告");}
+    private void sameSource(Row row,Snapshot task){
+        if (!row.sourceSha256().equals(task.sourceSha256()) && !task.previousDigests().contains(row.sourceSha256()))
+            fail(409,"任务依据已变化，请保存草稿更新依据或撤回后创建修订");
     }
     private static boolean isInitialDetectionReportTitle(String title) {
         if (title == null) return false;
         String trimmed = title.trim();
         return trimmed.startsWith("【初检报告】") || trimmed.startsWith("[初检报告]") || trimmed.startsWith("初次检测报告");
     }
-    private void approveGate(Row row,DetectionTask task){
+    private void approveGate(Row row,Snapshot task){
         sameSource(row,task);
-        boolean initialComplete="COMPLETED".equals(task.getStatus())&&number(task.getTotalImages())>0&&number(task.getFailedImages())==0
-                &&number(task.getSuccessfulImages())==number(task.getTotalImages())&&number(task.getProcessedImages())==number(task.getTotalImages());
+        boolean initialComplete="COMPLETED".equals(task.status())&&number(task.totalImages())>0&&number(task.failedImages())==0
+                &&number(task.successfulImages())==number(task.totalImages())&&number(task.processedImages())==number(task.totalImages());
         if(!initialComplete)fail(409,"报告依据尚有未完成的检测、复检或重新检测事项");
-        if(!"REVIEWED".equals(task.getReviewStatus())||Set.of("RECHECK","NEEDS_RECHECK").contains(Objects.toString(task.getReviewConclusion(),""))
-                ||Boolean.TRUE.equals(task.getRecheckRequired())||"REWORK_REQUIRED".equals(task.getFlowStatus()))fail(409,"报告依据尚有未完成的检测、复检或重新检测事项");
+        if(!"REVIEWED".equals(task.reviewStatus())||Set.of("RECHECK","NEEDS_RECHECK").contains(Objects.toString(task.reviewConclusion(),""))
+                ||Boolean.TRUE.equals(task.recheckRequired())||"REWORK_REQUIRED".equals(task.flowStatus()))fail(409,"报告依据尚有未完成的检测、复检或重新检测事项");
     }
     /** An imported report is exportable only while every frozen field matches the independently verified archive. */
     private void verifyImportedExport(Row row){
@@ -492,7 +387,6 @@ public class QualityReportService {
         if(!Boolean.TRUE.equals(verified))fail(409,"历史报告的已审批快照尚未核验，暂不能导出");
     }
     private void integrity(Row row){if(!Objects.equals(row.snapshotSha256(),snapshotDigest(row)))fail(409,"报告快照校验失败，不能审批或导出");}
-    private String sourceDigest(DetectionTask task){return digest(task);}
     private String snapshotDigest(Row row){return digest(Map.of("taskId",row.taskId(),"ownerUserId",row.ownerUserId(),"title",row.title(),"narrative",row.narrative(),"source",decode(row.sourceJson()),"sourceSha256",row.sourceSha256()));}
     private String commandDigest(String operation,String id,Object command){return digest(Map.of("operation",operation,"id",id,"command",command));}
     private String decisionDigest(String decision,String reason){return digest(Map.of("decision",decision,"reason",reason.trim()));}
@@ -503,27 +397,8 @@ public class QualityReportService {
         Object finished = source.get("finishedAt");
         if (dispatch == null && finished == null) {
             if (nativeReportId(row.reportId()) || !row.taskId().equals(source.get("taskId"))) return null;
-            // Imported approvals identified the owning task. A batch number remains unambiguous across reruns.
-            var historical=reports.jdbc().queryForList("""
-                    SELECT CASE WHEN COUNT(s.scope_key)=1 THEN MAX(s.scope_key) ELSE t.upload_number END
-                    FROM detection_task t LEFT JOIN runtime_state s ON s.namespace='BATCH_STAGE' AND s.owner_id=t.id
-                         AND s.scope_key LIKE 'JC-%'
-                    WHERE t.task_id=? GROUP BY t.id,t.upload_number
-                    """,String.class,row.taskId());
-            return historical.size()==1?historical.get(0):null;
         }
-        String select = """
-                SELECT s.scope_key FROM runtime_state s JOIN detection_task t ON t.id=s.owner_id
-                WHERE s.namespace='BATCH_STAGE' AND s.scope_key LIKE 'JC-%' AND t.task_id=?
-                """;
-        // The dispatch UUID identifies one run. Older sources without it use the recorded finish time.
-        var found = dispatch != null
-                ? reports.jdbc().queryForList(select + " AND BINARY (s.payload_json->>'$.snapshot.dispatchId')=BINARY ?",String.class,row.taskId(),dispatch)
-                : reports.jdbc().queryForList(select + """
-                      AND NULLIF(s.payload_json->>'$.snapshot.dispatchId','null') IS NULL
-                      AND CAST(s.payload_json->>'$.snapshot.finishedAt' AS DATETIME(6))=CAST(? AS DATETIME(6))
-                      """,String.class,row.taskId(),finished);
-        return found.size()==1?found.get(0):null;
+        return tasks.stageNumber(row.taskId(), Objects.toString(dispatch,null), Objects.toString(finished,null));
     }
     private record Display(String narrative, Map<String,Object> source) {}
     private Display display(Row row) {
@@ -546,15 +421,15 @@ public class QualityReportService {
         return new Display(narrative,source);
     }
     private View view(Row r){var shown=display(r);return new View(r.reportId(),r.previousReportId(),r.ownerUserId(),r.ownerUsername(),r.taskId(),InspectionTerms.reportTitle(r.title()),shown.narrative(),r.status(),r.version(),shown.source(),r.sourceSha256(),r.snapshotSha256(),r.submittedAt(),r.decidedAt(),r.deciderUsername(),r.decisionReason(),r.createdAt(),r.updatedAt(),reportTaskNumber(r));}
-    private Map<String,Object> facts(DetectionTask t){
-        var facts=new LinkedHashMap<String,Object>();facts.put("taskId",t.getTaskId());facts.put("dispatchId",t.getDispatchId());
-        facts.put("modelId",t.getModelId());facts.put("modelVersion",t.getModelVersion());facts.put("threshold",t.getThreshold());facts.put("detectionStatus",t.getStatus());
-        facts.put("totalImages",t.getTotalImages());facts.put("processedImages",t.getProcessedImages());facts.put("successfulImages",t.getSuccessfulImages());
-        facts.put("failedImages",t.getFailedImages());facts.put("defectCount",t.getDefectCount());facts.put("reviewStatus",t.getReviewStatus());
-        facts.put("reviewConclusion",t.getReviewConclusion());facts.put("reviewer",t.getReviewer());facts.put("reviewedAt",Objects.toString(t.getReviewedAt(),null));
-        facts.put("confirmedDefectCount",t.getConfirmedDefectCount());facts.put("falsePositiveCount",t.getFalsePositiveCount());
-        facts.put("flowStatus",t.getFlowStatus());facts.put("dispositionStatus",t.getDispositionStatus());facts.put("dispositionAction",t.getDispositionAction());
-        facts.put("recheckRequired",t.getRecheckRequired());facts.put("finishedAt",Objects.toString(t.getFinishedAt(),null));return facts;
+    private Map<String,Object> facts(Snapshot t){
+        var facts=new LinkedHashMap<String,Object>();facts.put("taskId",t.taskId());facts.put("dispatchId",t.dispatchId());
+        facts.put("modelId",t.modelId());facts.put("modelVersion",t.modelVersion());facts.put("threshold",t.threshold());facts.put("detectionStatus",t.status());
+        facts.put("totalImages",t.totalImages());facts.put("processedImages",t.processedImages());facts.put("successfulImages",t.successfulImages());
+        facts.put("failedImages",t.failedImages());facts.put("defectCount",t.defectCount());facts.put("reviewStatus",t.reviewStatus());
+        facts.put("reviewConclusion",t.reviewConclusion());facts.put("reviewer",t.reviewer());facts.put("reviewedAt",Objects.toString(t.reviewedAt(),null));
+        facts.put("confirmedDefectCount",t.confirmedDefectCount());facts.put("falsePositiveCount",t.falsePositiveCount());
+        facts.put("flowStatus",t.flowStatus());facts.put("dispositionStatus",t.dispositionStatus());facts.put("dispositionAction",t.dispositionAction());
+        facts.put("recheckRequired",t.recheckRequired());facts.put("finishedAt",Objects.toString(t.finishedAt(),null));return facts;
     }
     private static int number(Integer n){return n==null?0:n;}
     private static final Map<String,String> SOURCE_LABELS=Map.ofEntries(

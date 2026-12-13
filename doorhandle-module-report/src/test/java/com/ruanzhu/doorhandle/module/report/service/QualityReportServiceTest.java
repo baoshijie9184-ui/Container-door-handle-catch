@@ -1,5 +1,7 @@
 package com.ruanzhu.doorhandle.module.report.service;
 
+import com.ruanzhu.doorhandle.module.detection.api.ReportInspectionAdapter;
+
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
@@ -240,7 +242,7 @@ class QualityReportServiceTest {
     }
     @Test void storedHashesAreCanonicalAcrossNewServiceInstancesAndSnapshotsStayHistorical(){
         var row=submitted();var request=approvedRequest(row,boss);
-        var newService=new QualityReportService(context.getBean(QualityReportRepository.class),context.getBean(DetectionTaskMapper.class),context.getBean(BusinessUserDirectory.class),new DetectionTaskAccessPolicy(),new ObjectMapper().findAndRegisterModules());
+        var newService=new QualityReportService(context.getBean(QualityReportRepository.class),new ReportInspectionAdapter(context.getBean(DetectionTaskMapper.class),new DetectionTaskAccessPolicy(),context.getBean(QualityReportRepository.class).jdbc(),new ObjectMapper().findAndRegisterModules()),context.getBean(BusinessUserDirectory.class),new ObjectMapper().findAndRegisterModules());
         assertThat(newService.get(alice,row.reportId()).snapshotSha256()).isEqualTo(row.snapshotSha256());
         service.decide(boss,row.reportId(),request);jdbc.update("UPDATE detection_task SET defect_count=99 WHERE task_id='task-1'");
         assertThat(service.get(alice,row.reportId()).source().get("defectCount")).isEqualTo(2);
@@ -295,7 +297,7 @@ class QualityReportServiceTest {
                 var rows=jdbc.query("SELECT * FROM detection_task WHERE task_id=?"+(segment.contains("FOR UPDATE")?" FOR UPDATE":""),BeanPropertyRowMapper.newInstance(DetectionTask.class),id);return rows.isEmpty()?null:rows.get(0);});
             return mapper;
         }
-        @Bean QualityReportService service(QualityReportRepository repository,DetectionTaskMapper tasks,BusinessUserDirectory users){return new QualityReportService(repository,tasks,users,new DetectionTaskAccessPolicy(),new ObjectMapper().findAndRegisterModules());}
+        @Bean QualityReportService service(QualityReportRepository repository,DetectionTaskMapper tasks,BusinessUserDirectory users){return new QualityReportService(repository,new ReportInspectionAdapter(tasks,new DetectionTaskAccessPolicy(),repository.jdbc(),new ObjectMapper().findAndRegisterModules()),users,new ObjectMapper().findAndRegisterModules());}
         @Bean com.ruanzhu.doorhandle.contracts.agent.QualityReportAgentApi reportApi(QualityReportService service,JdbcTemplate jdbc){return new com.ruanzhu.doorhandle.module.report.api.QualityReportAgentApiImpl(service,jdbc);}
     }
 }

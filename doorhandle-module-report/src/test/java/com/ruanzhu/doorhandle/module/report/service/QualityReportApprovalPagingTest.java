@@ -1,12 +1,12 @@
 package com.ruanzhu.doorhandle.module.report.service;
 
-import com.ruanzhu.doorhandle.module.detection.service.InspectionTerms;
+import com.ruanzhu.doorhandle.contracts.detection.InspectionTerms;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ruanzhu.doorhandle.contracts.security.BusinessUserDirectory;
-import com.ruanzhu.doorhandle.module.detection.mapper.DetectionTaskMapper;
+import com.ruanzhu.doorhandle.contracts.detection.ReportInspectionV1;
 import com.ruanzhu.doorhandle.module.report.repository.QualityReportRepository;
-import com.ruanzhu.doorhandle.module.detection.security.DetectionTaskAccessPolicy;
+import java.util.Set;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -28,17 +28,19 @@ class QualityReportApprovalPagingTest {
         var actor = new BusinessUserDirectory.Identity(9, "supervisor", true);
         var repository = mock(QualityReportRepository.class);
         when(repository.jdbc()).thenReturn(mock(JdbcTemplate.class));
-        var service = new QualityReportService(repository, mock(DetectionTaskMapper.class),
+        var inspections = mock(ReportInspectionV1.class);
+        var service = new QualityReportService(repository, inspections,
                 (id, username) -> new BusinessUserDirectory.Identity(id, username, id == 9),
-                mock(DetectionTaskAccessPolicy.class), new ObjectMapper());
+                new ObjectMapper());
         var where = "(r.owner_user_id=:owner OR r.status<>'DRAFT') AND r.status=:status";
         Map<String, Object> filters = Map.of("owner", 9L, "username", "supervisor", "status", "SUBMITTED");
-        when(repository.list(where, filters, 1, 5)).thenReturn(List.of());
-        when(repository.count(where, filters)).thenReturn(7L);
-
+        var refs = java.util.stream.IntStream.range(0,8).mapToObj(i ->
+                new QualityReportRepository.Reference(10-i, new ReportInspectionV1.Candidate("r"+i,"t"+i))).toList();
+        when(repository.candidates(where, filters, Long.MAX_VALUE)).thenReturn(refs);
+        when(inspections.matchingReports(eq(actor),anyList(),isNull(),isNull()))
+                .thenReturn(Set.of("r0","r2","r3","r4","r5","r6","r7"));
         assertEquals(7L, service.list(actor, 1, 5, null, null, true).get("total"));
-        verify(repository).list(where, filters, 1, 5);
-        verify(repository).count(where, filters);
+        verify(repository).selected(where, filters, List.of("r0","r2","r3","r4","r5"));
         assertThrows(SecurityException.class, () -> service.list(
                 new BusinessUserDirectory.Identity(7, "inspector", false), 1, 5, null, null, true));
     }

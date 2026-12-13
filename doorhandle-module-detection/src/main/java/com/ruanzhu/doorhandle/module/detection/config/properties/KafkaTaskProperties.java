@@ -7,7 +7,7 @@ import org.springframework.context.annotation.Configuration;
 @Data
 @Configuration
 @ConfigurationProperties(prefix = "app.kafka")
-public class KafkaTaskProperties {
+public class KafkaTaskProperties implements com.ruanzhu.doorhandle.contracts.detection.EventBroker {
     private boolean enabled = false;
     private String bootstrapServers = "localhost:9092";
     private long sendTimeoutMs = 10000L;

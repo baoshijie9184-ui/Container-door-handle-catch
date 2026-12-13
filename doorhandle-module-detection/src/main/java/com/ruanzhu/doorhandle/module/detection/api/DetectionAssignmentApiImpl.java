@@ -1,6 +1,6 @@
 package com.ruanzhu.doorhandle.module.detection.api;
 
-import com.ruanzhu.doorhandle.module.detection.service.InspectionTerms;
+import com.ruanzhu.doorhandle.contracts.detection.InspectionTerms;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ruanzhu.doorhandle.contracts.agent.*;

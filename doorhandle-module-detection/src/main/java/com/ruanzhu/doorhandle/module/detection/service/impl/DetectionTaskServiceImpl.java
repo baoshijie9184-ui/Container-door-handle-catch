@@ -2,7 +2,7 @@ package com.ruanzhu.doorhandle.module.detection.service.impl;
 
 import com.ruanzhu.doorhandle.contracts.detection.CollectionCities;
 import com.ruanzhu.doorhandle.module.detection.service.RegisteredRegionNames;
-import com.ruanzhu.doorhandle.module.detection.service.InspectionTerms;
+import com.ruanzhu.doorhandle.contracts.detection.InspectionTerms;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -252,6 +252,9 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
+
+    @org.springframework.beans.factory.annotation.Autowired(required=false)
+    private com.ruanzhu.doorhandle.module.detection.service.detection.VisionReceiptClient visionReceipts;
 
     public void dispatchAssignedFolder(String taskId, String callConfigId, Integer modelId, BigDecimal threshold) {
         var task = getTaskForSystemLocked(taskId);
@@ -1539,15 +1542,9 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         if (!Set.of("QUEUED", "DETECTING").contains(task.getStatus())) {
             throw new BusinessException(409, "当前任务状态为 " + task.getStatus() + "，无需解锁 Worker 回执");
         }
-        if (jdbcTemplate == null) {
+        if (visionReceipts == null || task.getDispatchId() == null)
             throw new BusinessException(503, "当前运行环境不支持回执解锁");
-        }
-        int released = jdbcTemplate.update(
-                "UPDATE workflow_instance " +
-                        "SET status='RUNNING', updated_at=DATE_SUB(UTC_TIMESTAMP(6), INTERVAL 1 DAY), revision=revision+1 " +
-                        "WHERE kind='DETECTION_WORKER' AND resource_id=? AND status IN ('RUNNING','NEEDS_REVIEW')",
-                taskId
-        );
+        int released = visionReceipts.release(taskId,task.getDispatchId());
         Map<String, Object> receipt = new LinkedHashMap<>();
         receipt.put("taskId", taskId);
         receipt.put("detectionNumber", task.getDetectionNumber());

@@ -1,5 +1,7 @@
 package com.ruanzhu.doorhandle.server;
 
+import com.ruanzhu.doorhandle.module.detection.api.ReportInspectionAdapter;
+
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.extension.spring.MybatisSqlSessionFactoryBean;
 import com.fasterxml.jackson.databind.*;
@@ -147,7 +149,7 @@ class AgentReportLocalMysqlTest {
         @Bean BusinessUserDirectory directory(UserMapper users){return new BusinessUserDirectoryImpl(users);}
         @Bean QualityReportRepository repository(JdbcTemplate jdbc){return new QualityReportRepository(jdbc);}
         @Bean ReportDocumentRenderer documentRenderer(){return new ReportDocumentRenderer();}
-        @Bean QualityReportService reports(QualityReportRepository repository,DetectionTaskMapper tasks,BusinessUserDirectory directory,ObjectMapper json){return new QualityReportService(repository,tasks,directory,new DetectionTaskAccessPolicy(),json);}
+        @Bean QualityReportService reports(QualityReportRepository repository,DetectionTaskMapper tasks,BusinessUserDirectory directory,ObjectMapper json){return new QualityReportService(repository,new ReportInspectionAdapter(tasks,new DetectionTaskAccessPolicy(),repository.jdbc(),json),directory,json);}
         @Bean QualityReportAgentApi api(QualityReportService service,JdbcTemplate jdbc){return new QualityReportAgentApiImpl(service,jdbc);}
         @Bean JdbcAgentJournal journal(JdbcTemplate jdbc,DataSourceTransactionManager transaction,ObjectMapper json){var settings=new AgentJournalProperties();settings.setEnabled(true);return new JdbcAgentJournal(jdbc,transaction,json,settings);}
         @Bean AgentReportGateway gateway(QualityReportAgentApi api,JdbcAgentJournal journal,JdbcTemplate jdbc,DataSourceTransactionManager transaction,ObjectMapper json){return new AgentReportGateway(api,journal,jdbc,transaction,json);}

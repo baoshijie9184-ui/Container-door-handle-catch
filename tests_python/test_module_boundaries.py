@@ -36,8 +36,7 @@ ALLOWED_COMPILE = {
     'doorhandle-module-infra': SHARED,
     'doorhandle-module-model': SHARED,
     'doorhandle-module-detection': SHARED | {'doorhandle-module-infra', 'doorhandle-module-model'},
-    # 单体过渡：报告依据须与检修任务实体的冻结摘要逐字段一致，拆分后改为检修快照接口。
-    'doorhandle-module-report': SHARED | {'doorhandle-module-detection'},
+    'doorhandle-module-report': SHARED | {'doorhandle-module-infra'},
     'doorhandle-module-ai': SHARED,
 }
 
@@ -131,3 +130,10 @@ def test_identity_and_cross_domain_ports_live_in_shared_libraries():
     contracts = ROOT / 'doorhandle-contracts/src/main/java/com/ruanzhu/doorhandle/contracts/detection'
     for name in ('DetectionNotificationPort.java', 'CollectionUploadRegister.java'):
         assert (contracts / name).is_file(), name
+
+
+def test_report_and_worker_do_not_query_inspection_tables():
+    for source in (ROOT / 'doorhandle-module-report/src/main').rglob('*.java'):
+        assert not re.search(r'\b(detection_task|detection_work_unit|BATCH_STAGE|STAGE_ARCHIVE_FOLDER)\b', source.read_text()), source
+    for source in (ROOT / 'python/worker').glob('*.py'):
+        assert not re.search(r'\b(workflow_instance|detection_task)\b', source.read_text()), source

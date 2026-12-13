@@ -14,7 +14,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 public final class DetectionExecutionPersistence {
     public static final String COMMAND = "DETECTION_COMMAND";
     public static final String DISPATCH = "DETECTION_DISPATCH";
-    public static final String WORKER = "DETECTION_WORKER";
     /** Original external identifiers and bytes remain distinct from the shared row cursor. */
     public record CommandV1(String commandId, String operation, String proposalId) { }
     public record DispatchV1(String eventJson, String actorRequestId) { }
@@ -122,17 +121,6 @@ public final class DetectionExecutionPersistence {
                 state,error,next,state,claim.id(),claim.token());
     }
     public LocalDateTime now() { return jdbc.queryForObject("SELECT UTC_TIMESTAMP(6)",LocalDateTime.class); }
-    public List<Map<String,Object>> workerReceipt(String task,String dispatch) {
-        var rows=jdbc.queryForList("SELECT status,result_json,result_sha256,payload_version,payload_json FROM workflow_instance "
-                + "WHERE kind='DETECTION_WORKER' AND resource_id=? AND run_id=?",task,dispatch);
-        if(rows.size()>1)throw new IllegalStateException("Detection worker fence identity is not unique");
-        for(var row:rows){requireVersion(row);try{
-            var payload=json.readTree((String)row.get("payload_json"));
-            if(!payload.isObject()||payload.size()!=1||!payload.path("schemaVersion").isIntegralNumber()
-                    ||payload.path("schemaVersion").asInt()!=1)throw new IllegalStateException();
-        }catch(Exception invalid){throw new IllegalStateException("Stored detection worker protocol is invalid");}}
-        return rows;
-    }
     private static void validate(CommandV1 p) {
         token(p.commandId(),128);token(p.operation(),24);if(p.proposalId()!=null)token(p.proposalId(),128);
         if(!Set.of("RETRY","CREATE").contains(p.operation()))throw new IllegalArgumentException("Unsupported detection command");

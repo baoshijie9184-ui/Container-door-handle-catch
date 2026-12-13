@@ -2,7 +2,7 @@ package com.ruanzhu.doorhandle.module.report.config;
 
 import com.ruanzhu.doorhandle.module.report.config.properties.ReportEventProperties;
 
-import com.ruanzhu.doorhandle.module.detection.config.properties.*;
+import com.ruanzhu.doorhandle.contracts.detection.EventBroker;
 import com.ruanzhu.doorhandle.module.report.event.ReportEventTransport;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.producer.ProducerConfig;
@@ -22,7 +22,7 @@ import java.util.concurrent.TimeUnit;
 @ConditionalOnProperty(prefix="app.report-events",name="enabled",havingValue="true")
 public class ReportEventConfiguration {
     @Bean public Clock reportEventClock(){return Clock.systemUTC();}
-    @Bean public ProducerFactory<String,String> reportEventProducerFactory(KafkaTaskProperties kafka,ReportEventProperties settings){
+    @Bean public ProducerFactory<String,String> reportEventProducerFactory(EventBroker kafka,ReportEventProperties settings){
         if(!kafka.isEnabled())throw new IllegalStateException("Report events require app.kafka.enabled=true");
         Map<String,Object> config=new HashMap<>();
         config.put(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG,kafka.getBootstrapServers());
@@ -38,7 +38,7 @@ public class ReportEventConfiguration {
     @Bean public ReportEventTransport reportEventTransport(@Qualifier("reportEventKafkaTemplate")KafkaTemplate<String,String> kafka,ReportEventProperties settings){
         return (reportId,payload)->kafka.send(settings.getTopic(),reportId,payload).get(settings.getSendTimeoutMs(),TimeUnit.MILLISECONDS);
     }
-    @Bean public ConcurrentKafkaListenerContainerFactory<String,String> reportEventListenerFactory(KafkaTaskProperties kafka,ReportEventProperties settings){
+    @Bean public ConcurrentKafkaListenerContainerFactory<String,String> reportEventListenerFactory(EventBroker kafka,ReportEventProperties settings){
         Map<String,Object> config=new HashMap<>();config.put(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG,kafka.getBootstrapServers());
         config.put(ConsumerConfig.GROUP_ID_CONFIG,settings.getConsumerGroup());config.put(ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG,false);
         config.put(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG,"earliest");config.put(ConsumerConfig.MAX_POLL_RECORDS_CONFIG,10);

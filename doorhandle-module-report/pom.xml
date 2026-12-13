@@ -8,8 +8,8 @@
     <dependency><groupId>com.ruanzhu</groupId><artifactId>doorhandle-common</artifactId><version>${project.version}</version></dependency>
     <dependency><groupId>com.ruanzhu</groupId><artifactId>doorhandle-framework</artifactId><version>${project.version}</version></dependency>
     <dependency><groupId>com.ruanzhu</groupId><artifactId>doorhandle-contracts</artifactId><version>${project.version}</version></dependency>
-    <!-- 单体过渡依赖：报告依据需与检修任务实体的冻结摘要逐字段一致；拆分后改为检修服务快照接口。 -->
-    <dependency><groupId>com.ruanzhu</groupId><artifactId>doorhandle-module-detection</artifactId><version>${project.version}</version></dependency>
+    <dependency><groupId>com.ruanzhu</groupId><artifactId>doorhandle-module-infra</artifactId><version>${project.version}</version></dependency>
+    <dependency><groupId>com.ruanzhu</groupId><artifactId>doorhandle-module-detection</artifactId><version>${project.version}</version><scope>test</scope></dependency>
     <dependency><groupId>org.apache.poi</groupId><artifactId>poi-ooxml</artifactId></dependency>
     <dependency><groupId>org.apache.pdfbox</groupId><artifactId>pdfbox</artifactId><exclusions><exclusion><groupId>commons-logging</groupId><artifactId>commons-logging</artifactId></exclusion></exclusions></dependency>
     <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-web</artifactId></dependency>

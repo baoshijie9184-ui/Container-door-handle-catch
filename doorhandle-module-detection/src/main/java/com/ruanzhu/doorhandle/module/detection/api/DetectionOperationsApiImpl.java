@@ -1,5 +1,7 @@
 package com.ruanzhu.doorhandle.module.detection.api;
 
+import com.ruanzhu.doorhandle.contracts.detection.InspectionTerms;
+
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.ruanzhu.doorhandle.common.BusinessException;
 import com.ruanzhu.doorhandle.contracts.agent.*;

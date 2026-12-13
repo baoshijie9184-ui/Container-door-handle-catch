@@ -5,6 +5,7 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 import java.time.LocalDateTime;
 import java.util.*;
+import com.ruanzhu.doorhandle.contracts.detection.ReportInspectionV1.Candidate;
 
 @Repository
 public class QualityReportRepository {
@@ -24,12 +25,22 @@ public class QualityReportRepository {
         var rows=jdbc.query("SELECT * FROM quality_report WHERE report_id=?"+(lock?" FOR UPDATE":""),mapper,id);
         return rows.isEmpty()?null:rows.get(0);
     }
-    public List<Row> list(String where,Map<String,Object> parameters,int page,int size) {
-        var p=new HashMap<>(parameters);p.put("limit",size);p.put("offset",(page-1)*size);
-        return named.query("SELECT r.* FROM quality_report r JOIN detection_task t ON t.task_id=r.task_id WHERE "+where+" ORDER BY r.id DESC LIMIT :limit OFFSET :offset",p,mapper);
+    public record Reference(long id, Candidate candidate) {}
+
+    public List<Reference> candidates(String where,Map<String,Object> parameters,long cursor) {
+        var p=new HashMap<>(parameters);
+        p.put("cursor",cursor);
+        return named.query("SELECT r.id,r.report_id,r.task_id FROM quality_report r WHERE "+where+
+                " AND r.id<:cursor ORDER BY r.id DESC LIMIT 500",p,
+                (rs,n)->new Reference(rs.getLong(1),new Candidate(rs.getString(2),rs.getString(3))));
     }
-    public long count(String where,Map<String,Object> parameters) {
-        return named.queryForObject("SELECT COUNT(*) FROM quality_report r JOIN detection_task t ON t.task_id=r.task_id WHERE "+where,parameters,Long.class);
+
+    public List<Row> selected(String where,Map<String,Object> parameters,List<String> ids) {
+        if (ids.isEmpty()) return List.of();
+        var p=new HashMap<>(parameters);
+        p.put("ids",ids);
+        return named.query("SELECT r.* FROM quality_report r WHERE "+where+
+                " AND r.report_id IN (:ids) ORDER BY r.id DESC",p,mapper);
     }
     public JdbcTemplate jdbc() { return jdbc; }
 }
