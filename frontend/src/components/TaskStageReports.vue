@@ -101,14 +101,6 @@
                 :loading="submittingId === report.reportId"
                 @click="submitExistingDraft(report)"
               >提交主管审核</el-button>
-              <el-button
-                v-if="report.status === 'APPROVED'"
-                link
-                type="primary"
-                size="small"
-                :loading="exportingId === report.reportId"
-                @click="exportMarkdown(report)"
-              >导出 Markdown</el-button>
             </div>
           </li>
         </ul>

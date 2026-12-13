@@ -205,7 +205,6 @@
             <el-button v-if="own && detail.status === 'SUBMITTED'" :disabled="busy" @click="openTransition('withdraw')">撤回申请</el-button>
             <el-button v-if="own && ['APPROVED', 'REJECTED', 'WITHDRAWN'].includes(detail.status)" :loading="busy" :type="detail.status === 'REJECTED' ? 'primary' : 'default'" @click="runCommand('revise')">创建修订版</el-button>
             <template v-if="isSupervisor && !own && detail.status === 'SUBMITTED'"><el-button type="primary" :disabled="busy" @click="openDecision('APPROVE')">审批通过</el-button><el-button type="danger" plain :disabled="busy" @click="openDecision('REJECT')">驳回报告</el-button></template>
-            <template v-if="detail.status === 'APPROVED'"><el-select v-model="exportFormat" :disabled="busy" aria-label="报告导出格式" style="width:130px"><el-option label="Word" value="docx" /><el-option label="PDF" value="pdf" /><el-option label="Excel" value="xlsx" /><el-option label="Markdown" value="md" /></el-select><el-button :loading="busy" @click="download"><AppIcon name="Download" :size="15" />导出已审批报告</el-button></template>
           </template>
         </div>
       </template>
@@ -303,7 +302,7 @@ const reportNextStep = computed(() => {
   const state = detail.value?.status
   if (state === 'DRAFT') return own.value ? '核对编写意见和检测依据后，可提交主管审核。' : '报告已保存（待提交），需编写人提交后才能进入审核。'
   if (state === 'SUBMITTED') return own.value ? (isSupervisor.value ? '由其他主管审批。如需修改，先撤回申请。' : '需要修改时，先撤回申请，再创建修订报告。') : isSupervisor.value ? '核对检测依据和编写意见，再填写审批决定。' : '等待主管审批。'
-  if (state === 'APPROVED') return own.value ? '可导出当前报告，或创建修订报告。' : '可导出当前报告。任务处置在检测记录中查看。'
+  if (state === 'APPROVED') return own.value ? '报告已审批通过并整合至任务详细数据 JSON，可按需创建修订报告。' : '报告已审批通过并整合至任务详细数据 JSON。任务处置在检测记录中查看。'
   if (state === 'REJECTED') return '编写人可根据审批意见创建修订报告。'
   if (state === 'WITHDRAWN') return '编写人可创建修订报告。'
   return '报告状态尚未确认，请重新读取后核对可用操作。'

@@ -21,6 +21,24 @@
         </template>
       </dl>
       <UploadMetadataContent :notes="metadata.metadataJson?.notes" :images="metadata.metadataJson?.images" />
+      <section v-if="visibleStageReports.length" class="metadata-reports" aria-label="阶段质检报告">
+        <h4 class="metadata-section-title">阶段质检报告</h4>
+        <article v-for="entry in visibleStageReports" :key="entry.key" class="metadata-report-card">
+          <div class="metadata-report-head">
+            <strong>{{ entry.label }}</strong>
+            <span class="metadata-report-status">{{ reportStatusLabel(entry.report.status) }}</span>
+          </div>
+          <p class="metadata-report-title">{{ entry.report.title }}</p>
+          <p class="metadata-report-meta">
+            <span>编写人：{{ entry.report.ownerUsername || '未登记' }}</span>
+            <span v-if="entry.report.updatedAt">更新时间：{{ entry.report.updatedAt }}</span>
+            <span v-if="entry.report.deciderUsername">审批人：{{ entry.report.deciderUsername }}</span>
+            <span v-if="entry.report.decidedAt">审批时间：{{ entry.report.decidedAt }}</span>
+          </p>
+          <p v-if="entry.report.decisionReason" class="metadata-report-decision">审批意见：{{ entry.report.decisionReason }}</p>
+          <pre v-if="entry.report.narrative" class="metadata-report-body">{{ entry.report.narrative }}</pre>
+        </article>
+      </section>
       <details class="metadata-source">
         <summary>{{ Number(metadata.canReadTask) ? '存储信息' : '任务编号' }}</summary>
         <dl class="metadata-fields">
@@ -58,6 +76,15 @@ const visibleStageNumbers = computed(() => filterStagesUpTo(metadata.value?.stag
 const visibleStageFolders = computed(() => filterStageFoldersUpTo(metadata.value?.stageFolders, currentStageNumber.value))
 const showDetectionArchive = computed(() => currentStageRank.value == null || currentStageRank.value >= 2)
 const showReviewArchive = computed(() => currentStageRank.value == null || currentStageRank.value >= 3)
+const visibleStageReports = computed(() => {
+  const reports = metadata.value?.stageReports
+  if (!reports || !Number(metadata.value?.canReadTask)) return []
+  const list = []
+  if (showDetectionArchive.value && reports.initial) list.push({ key: 'initial', label: '初检报告', report: reports.initial })
+  if (showReviewArchive.value && reports.review) list.push({ key: 'review', label: '复检报告', report: reports.review })
+  return list
+})
+const reportStatusLabel = status => ({ DRAFT: '已保存（待提交）', SUBMITTED: '待审批', APPROVED: '已通过', REJECTED: '已驳回', WITHDRAWN: '已撤回' }[status] || status || '未登记')
 const hasReviewStageFolder = computed(() => visibleStageFolders.value.some(item => item.prefix === metadata.value?.reviewArchive?.prefix))
 const capture = computed(() => {
   const row = metadata.value || {}
@@ -85,8 +112,13 @@ function openDetails() {
 function exportMetadata() {
   const value=metadata.value
   if (!value || !Number(value.canReadTask)) return
-  downloadMetadata({...value.metadataJson, schemaVersion:1, captureInfo:capture.value, taskId:value.taskId,
-    archives:{upload:value.metadataOssKey, detection:value.detectionMetadataKey, review:value.reviewArchive}})
+  const exportedReports = {}
+  if (showDetectionArchive.value && value.stageReports?.initial) exportedReports.initial = value.stageReports.initial
+  if (showReviewArchive.value && value.stageReports?.review) exportedReports.review = value.stageReports.review
+  const payload = {...value.metadataJson, schemaVersion:1, captureInfo:capture.value, taskId:value.taskId,
+    archives:{upload:value.metadataOssKey, detection:value.detectionMetadataKey, review:value.reviewArchive}}
+  if (Object.keys(exportedReports).length) payload.reports = exportedReports
+  downloadMetadata(payload)
 }
 async function load() {
   controller?.abort()
@@ -116,6 +148,15 @@ onBeforeUnmount(close)
 .metadata-fields dt { color:var(--app-text-secondary);font-size:12px }.metadata-fields dd { margin:4px 0 0;overflow-wrap:anywhere;color:var(--app-text) }
 .metadata-fields .full { grid-column:1/-1;border-top:1px solid var(--app-border);padding-top:10px }.metadata-fields code { font-size:12px;white-space:pre-wrap }
 .metadata-source { margin-top:14px; border-top:1px solid var(--app-border); padding-top:10px; }
+.metadata-reports { margin-top:14px; border-top:1px solid var(--app-border); padding-top:12px; display:grid; gap:10px; }
+.metadata-section-title { margin:0; font-size:13px; font-weight:600; color:var(--app-text); }
+.metadata-report-card { padding:10px 12px; border:1px solid var(--app-border); border-radius:8px; background:#f8fafc; }
+.metadata-report-head { display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:13px; color:var(--app-text); }
+.metadata-report-status { font-size:12px; padding:2px 8px; border-radius:999px; background:#e0ecff; color:#1d4ed8; }
+.metadata-report-title { margin:6px 0 4px; font-size:13px; font-weight:550; color:var(--app-text); }
+.metadata-report-meta { margin:0; display:flex; flex-wrap:wrap; gap:6px 14px; font-size:12px; color:var(--app-text-secondary); }
+.metadata-report-decision { margin:6px 0 0; font-size:12px; color:#15803d; }
+.metadata-report-body { margin:8px 0 0; padding:8px 10px; border-radius:6px; background:#ffffff; border:1px solid var(--app-border); font-family:inherit; font-size:12px; line-height:1.65; white-space:pre-wrap; overflow-wrap:anywhere; max-height:180px; overflow:auto; color:var(--app-text); }
 .metadata-source summary { cursor:pointer; font-weight:550; color:var(--app-text); }
 .metadata-source .metadata-fields { grid-template-columns:minmax(0,1fr); gap:8px; margin-top:8px; }
 :global(.folder-metadata-dialog) { display:flex;flex-direction:column;max-height:88vh;max-height:88dvh }

@@ -752,6 +752,51 @@ public class FolderTaskBoard {
                 }
                 row.put("stageFolders", folders);
             }
+            var reportRows = db.queryForList("""
+                    SELECT report_id AS reportId, title, status, owner_user_id AS ownerUserId, owner_username AS ownerUsername,
+                           narrative, DATE_FORMAT(submitted_at,'%%Y-%%m-%%d %%H:%%i:%%s') AS submittedAt,
+                           decider_username AS deciderUsername, DATE_FORMAT(decided_at,'%%Y-%%m-%%d %%H:%%i:%%s') AS decidedAt,
+                           decision_reason AS decisionReason, snapshot_sha256 AS snapshotSha256,
+                           DATE_FORMAT(updated_at,'%%Y-%%m-%%d %%H:%%i:%%s') AS updatedAt
+                    FROM quality_report
+                    WHERE task_id = :id
+                    ORDER BY CASE status WHEN 'APPROVED' THEN 0 WHEN 'SUBMITTED' THEN 1 WHEN 'DRAFT' THEN 2 ELSE 3 END,
+                             updated_at DESC, id DESC
+                    """, new MapSqlParameterSource("id", taskId));
+            Map<String, Object> initialReport = null;
+            Map<String, Object> reviewReport = null;
+            for (var r : reportRows) {
+                String status = Objects.toString(r.get("status"), "");
+                Object ownerId = r.get("ownerUserId");
+                boolean isOwn = ownerId instanceof Number n && n.longValue() == actor.userId();
+                if ("DRAFT".equals(status) && !actor.supervisor() && !isOwn) continue;
+                String rawTitle = Objects.toString(r.get("title"), "").trim();
+                boolean isInitial = rawTitle.startsWith("【初检报告】") || rawTitle.startsWith("[初检报告]") || rawTitle.startsWith("初次检测报告");
+                var entry = new LinkedHashMap<String, Object>();
+                entry.put("reportId", r.get("reportId"));
+                entry.put("stage", isInitial ? "INITIAL" : "REVIEW");
+                entry.put("title", InspectionTerms.reportTitle(rawTitle));
+                entry.put("status", status);
+                entry.put("ownerUsername", r.get("ownerUsername"));
+                entry.put("narrative", r.get("narrative"));
+                if (r.get("submittedAt") != null) entry.put("submittedAt", r.get("submittedAt"));
+                if (r.get("deciderUsername") != null) entry.put("deciderUsername", r.get("deciderUsername"));
+                if (r.get("decidedAt") != null) entry.put("decidedAt", r.get("decidedAt"));
+                if (r.get("decisionReason") != null) entry.put("decisionReason", r.get("decisionReason"));
+                if (r.get("snapshotSha256") != null) entry.put("snapshotSha256", r.get("snapshotSha256"));
+                if (r.get("updatedAt") != null) entry.put("updatedAt", r.get("updatedAt"));
+                if (isInitial) {
+                    if (initialReport == null) initialReport = entry;
+                } else {
+                    if (reviewReport == null) reviewReport = entry;
+                }
+            }
+            if (initialReport != null || reviewReport != null) {
+                var stageReports = new LinkedHashMap<String, Object>();
+                if (initialReport != null) stageReports.put("initial", initialReport);
+                if (reviewReport != null) stageReports.put("review", reviewReport);
+                row.put("stageReports", stageReports);
+            }
         }
         return row;
     }

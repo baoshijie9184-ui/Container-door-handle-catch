@@ -42,6 +42,8 @@ public class QualityReportService {
     @org.springframework.beans.factory.annotation.Value("${collaboration.change-history.enabled:false}") private boolean changeHistoryEnabled;
     @org.springframework.beans.factory.annotation.Value("${collaboration.mutations.enabled:false}") private boolean collaborationMutationsEnabled;
     @org.springframework.beans.factory.annotation.Autowired private ReportDocumentRenderer documentRenderer;
+    @org.springframework.beans.factory.annotation.Autowired(required=false) private org.springframework.beans.factory.ObjectProvider<com.ruanzhu.doorhandle.module.infra.service.OssStorageService> ossStorage;
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(QualityReportService.class);
     public QualityReportService(QualityReportRepository reports,DetectionTaskMapper tasks,BusinessUserDirectory users,
             DetectionTaskAccessPolicy policy,ObjectMapper json) {
         this.reports=reports;this.tasks=tasks;this.users=users;this.policy=policy;this.json=json;
@@ -230,7 +232,89 @@ public class QualityReportService {
             workflow.enqueue(row,actor.userId(),eventId,"detection.report."+row.status().toLowerCase(Locale.ROOT)+".v1",
                     encode(Map.of("eventId",eventId,"reportId",id,"actorUserId",actor.userId(),"status",row.status(),"version",row.version(),"schemaVersion",1)));
         }
+        scheduleMetadataSync(row);
         return response;
+    }
+    private void scheduleMetadataSync(Row row) {
+        var storageProvider = this.ossStorage;
+        var storage = storageProvider == null ? null : storageProvider.getIfAvailable();
+        if (storage == null || !storage.isConfigured() || row == null || row.taskId() == null) return;
+        boolean isInitial = isInitialDetectionReportTitle(row.title());
+        String metadataKey = resolveStageMetadataKey(row.taskId(), isInitial);
+        if (metadataKey == null || metadataKey.isBlank()) return;
+        var payload = new LinkedHashMap<String, Object>();
+        payload.put("reportId", row.reportId());
+        payload.put("stage", isInitial ? "INITIAL" : "REVIEW");
+        payload.put("title", InspectionTerms.reportTitle(row.title()));
+        payload.put("status", row.status());
+        payload.put("ownerUsername", row.ownerUsername());
+        payload.put("narrative", row.narrative());
+        if (row.submittedAt() != null) payload.put("submittedAt", row.submittedAt().toString());
+        if (row.deciderUsername() != null) payload.put("deciderUsername", row.deciderUsername());
+        if (row.decidedAt() != null) payload.put("decidedAt", row.decidedAt().toString());
+        if (row.decisionReason() != null) payload.put("decisionReason", row.decisionReason());
+        if (row.snapshotSha256() != null) payload.put("snapshotSha256", row.snapshotSha256());
+        if (row.updatedAt() != null) payload.put("updatedAt", row.updatedAt().toString());
+        String field = isInitial ? "initialReport" : "reviewReport";
+        Runnable syncTask = () -> java.util.concurrent.CompletableFuture.runAsync(() -> {
+            try {
+                byte[] existing = storage.readObject(metadataKey, 16L * 1024 * 1024);
+                var root = existing != null && existing.length > 0 ? json.readTree(existing) : json.createObjectNode();
+                if (!(root instanceof com.fasterxml.jackson.databind.node.ObjectNode obj)) return;
+                obj.set(field, json.valueToTree(payload));
+                byte[] updated = json.writerWithDefaultPrettyPrinter().writeValueAsBytes(obj);
+                storage.putObject(metadataKey, new java.io.ByteArrayInputStream(updated), updated.length, "application/json;charset=UTF-8");
+            } catch (Exception e) {
+                log.warn("同步质检报告到阶段元数据 JSON 失败: taskId={}, key={}, err={}", row.taskId(), metadataKey, e.getMessage());
+            }
+        });
+        if (org.springframework.transaction.support.TransactionSynchronizationManager.isSynchronizationActive()) {
+            org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
+                    new org.springframework.transaction.support.TransactionSynchronization() {
+                        @Override public void afterCommit() { syncTask.run(); }
+                    });
+        } else {
+            syncTask.run();
+        }
+    }
+    private String resolveStageMetadataKey(String taskId, boolean isInitial) {
+        try {
+            var task = tasks.selectOne(new LambdaQueryWrapper<DetectionTask>().eq(DetectionTask::getTaskId, taskId));
+            if (task == null) return null;
+            if (isInitial) {
+                if (task.getDetectionNumber() != null && !task.getDetectionNumber().isBlank()) {
+                    var prefixes = reports.jdbc().queryForList(
+                            "SELECT current_ref FROM runtime_state WHERE namespace='STAGE_ARCHIVE_FOLDER' AND scope_key=? LIMIT 1",
+                            String.class, task.getDetectionNumber());
+                    if (!prefixes.isEmpty() && prefixes.get(0) != null && !prefixes.get(0).isBlank()) {
+                        String p = prefixes.get(0);
+                        return (p.endsWith("/") ? p : p + "/") + "metadata.json";
+                    }
+                }
+                return task.getResultJsonOssKey();
+            } else {
+                if (task.getReviewAnnotationsJson() != null && !task.getReviewAnnotationsJson().isBlank()) {
+                    String key = json.readTree(task.getReviewAnnotationsJson()).path("archive").path("metadataKey").asText("");
+                    if (!key.isBlank()) return key;
+                }
+                if (task.getVerificationNumber() != null && !task.getVerificationNumber().isBlank()) {
+                    var variants = TaskNumbers.lookupVariants(task.getVerificationNumber());
+                    for (String num : variants.isEmpty() ? List.of(task.getVerificationNumber()) : variants) {
+                        var prefixes = reports.jdbc().queryForList(
+                                "SELECT current_ref FROM runtime_state WHERE namespace='STAGE_ARCHIVE_FOLDER' AND scope_key=? LIMIT 1",
+                                String.class, num);
+                        if (!prefixes.isEmpty() && prefixes.get(0) != null && !prefixes.get(0).isBlank()) {
+                            String p = prefixes.get(0);
+                            return (p.endsWith("/") ? p : p + "/") + "metadata.json";
+                        }
+                    }
+                }
+                return null;
+            }
+        } catch (Exception e) {
+            log.warn("定位阶段元数据路径失败: taskId={}, initial={}, err={}", taskId, isInitial, e.getMessage());
+            return null;
+        }
     }
     private void writeAudit(Identity actor,Row row,String action,String before,String reason) {
         workflow.audit(row,actor.userId(),actor.username(),action,before,reason);

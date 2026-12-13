@@ -203,15 +203,6 @@
                     v-if="task.stage === 'completed' || task.stage === 'failed'"
                     link
                     size="small"
-                    type="success"
-                    @click.stop="downloadTaskQualityReport(task.taskId)"
-                  >
-                    导出报告
-                  </el-button>
-                  <el-button
-                    v-if="task.stage === 'completed' || task.stage === 'failed'"
-                    link
-                    size="small"
                     type="danger"
                     @click.stop="removeTask(task.taskId)"
                   >
@@ -635,15 +626,6 @@
       </div>
       <template #footer>
         <el-button @click="traceDialogVisible = false">关闭</el-button>
-        <el-button
-          v-if="traceDetail?.taskId"
-          type="success"
-          :loading="reportDownloading"
-          @click="downloadTaskQualityReport(traceDetail.taskId)"
-        >
-          <el-icon><Download /></el-icon>
-          导出检测报告
-        </el-button>
       </template>
     </el-dialog>
   </div>
