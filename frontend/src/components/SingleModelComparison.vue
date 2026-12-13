@@ -135,7 +135,17 @@ onBeforeUnmount(()=>{
 .compare-toolbar .el-button--primary { margin-left:auto }.compare-error { margin:0;color:var(--el-color-danger);font-size:13px }
 .comparison-grid { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px }
 .comparison-frame { min-width:0;align-self:start;margin:0;border:1px solid var(--app-border);border-radius:9px;overflow:hidden;background:white }
-.comparison-frame figcaption { padding:12px;display:grid;grid-template-rows:22px 32px;gap:7px }
+.comparison-frame figcaption { padding:12px;display:grid;grid-template-rows:auto minmax(32px,auto);grid-template-columns:minmax(0,1fr);gap:7px }
+.comparison-frame :deep(.el-select__placeholder) {
+  position:static; transform:none; white-space:normal; overflow-wrap:anywhere;
+  line-height:1.45; padding-block:2px;
+}
+@supports (grid-template-rows:subgrid) {
+  @media (min-width:801px) {
+    .comparison-frame { display:grid; grid-row:span 3; grid-template-rows:subgrid; row-gap:0; align-self:stretch; }
+    .comparison-frame figcaption { align-content:start; }
+  }
+}
 .comparison-frame h3 { margin:0;font-size:14px;line-height:22px;color:var(--app-text) }.comparison-frame h3 :deep(svg) { color:var(--app-primary) }
 .file-name,.run-state,.empty-image,.upload-area { color:var(--app-text-secondary);font-size:12px }.file-name { line-height:32px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap }
 .run-state { margin-left:auto;font-weight:500 }.image-area { width:100%;aspect-ratio:4/3;display:flex;flex-direction:column;gap:9px;align-items:center;justify-content:center;border:0;border-top:1px solid var(--app-border);background:var(--app-bg-alt,#f4f7fb);padding:0;text-align:center }

@@ -52,7 +52,7 @@
         <el-table-column label="时间" min-width="180">
           <template #default="{ row }">{{ formatTime(row.created_at) }}</template>
         </el-table-column>
-        <el-table-column label="详情" width="88">
+        <el-table-column label="详情" width="88" fixed="right">
           <template #default="{ row }"><el-button text type="primary" :aria-label="'查看审计 ' + row.id" @click="openRecord(row)"><AppIcon name="Search" :size="14" />查看</el-button></template>
         </el-table-column>
       </el-table>

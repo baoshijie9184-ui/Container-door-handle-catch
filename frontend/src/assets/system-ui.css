@@ -7,10 +7,10 @@ body { font-family: var(--app-font); font-size: var(--app-font-body); background
 .management-scope-note { display:flex; align-items:flex-start; gap:8px; margin:0; color:var(--app-text-secondary); font-size:13px; line-height:1.55; }
 .management-scope-note > .el-icon { flex-shrink:0; margin-top:2px; color:var(--app-primary); }
 .management-write-progress { display:flex; align-items:center; gap:8px; margin:0; color:var(--app-primary); font-size:13px; line-height:1.55; }
-.management-filter-form { display:flex; align-items:center; flex-wrap:nowrap; gap:8px; }
-.management-filter-form label { flex:1 1 0; min-width:0; display:block; }
+.management-filter-form { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,172px),1fr)); align-items:center; gap:10px 12px; }
+.management-filter-form label { min-width:0; display:block; }
 .management-filter-form :is(.el-input,.el-select,.el-date-editor) { width:100%; }
-.management-filter-actions { flex:0 0 auto; display:flex; align-items:center; flex-wrap:nowrap; gap:8px; min-height:var(--app-control-height); }
+.management-filter-actions { display:flex; align-items:center; flex-wrap:wrap; gap:8px; min-height:var(--app-control-height); }
 .management-filter-actions .el-button + .el-button { margin-left:0; }
 .management-advanced-filters { display:contents; }
 .management-applied-query { margin:0 18px 10px; color:var(--app-text-secondary); font-size:13px; line-height:1.55; overflow-wrap:anywhere; }
@@ -42,8 +42,7 @@ body { font-family: var(--app-font); font-size: var(--app-font-body); background
 .management-more > div { display:flex; flex-wrap:wrap; gap:6px; padding-top:8px; }
 .management-list-panel .page-footer .el-pagination { flex-wrap:wrap; gap:8px; }
 .management-list-panel :is(summary,button,a):focus-visible { outline:2px solid var(--app-primary); outline-offset:3px; border-radius:3px; }
-@media(max-width:900px) { .management-filter-form { flex-wrap:wrap; } .management-filter-form label { flex:1 1 calc(50% - 8px); } }
-@media(max-width:640px) { .management-filter-form label { flex:1 1 100%; } .employee-page .management-filter-actions { justify-content:flex-start; } }
+@media(max-width:640px) { .management-filter-form { grid-template-columns:minmax(0,1fr); } }
 @media(prefers-reduced-motion:reduce) { .management-more > summary,.management-more > summary .el-icon { transition:none; } }
 button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
 :is(button, a, input, select, textarea, summary, [tabindex]):focus-visible { outline: 3px solid var(--app-border-focus); outline-offset: 3px; }

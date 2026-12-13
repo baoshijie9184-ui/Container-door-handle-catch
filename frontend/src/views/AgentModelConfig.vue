@@ -79,7 +79,7 @@
               :style="{ color: item.color, background: item.bg, borderColor: item.border }"
               aria-hidden="true"
             >{{ item.code }}</span>
-            <span class="cc-nav-ellipsis">{{ item.shortLabel }}</span>
+            <span class="cc-provider-name">{{ item.label }}</span>
             <span class="cc-hub-nav-meta">
               <i
                 class="cc-status-dot"
@@ -1041,11 +1041,11 @@ onBeforeUnmount(() => {
 .cc-top-alert {
   margin-bottom: 14px;
 }
-.cc-nav-ellipsis {
+.cc-provider-name {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 .cc-muted {
   color: var(--cc-ink-muted);

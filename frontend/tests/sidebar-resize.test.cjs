@@ -161,3 +161,15 @@ test('all navigation rails across business, agent hub, plugins, trace, chat and 
   assert.match(chatSidebar, /class="chat-sidebar-resize-handle"/)
   assert.match(standaloneMain, /agent-left-resize-handle/)
 })
+
+test('dispatch and inspection lists reflow with their content area, including status actions', () => {
+  const dispatch = readFrontendFile('src', 'views', 'operations', 'FieldDispatchBoard.vue')
+  const board = readFrontendFile('src', 'views', 'FolderTaskBoard.vue')
+  assert.match(dispatch, /container:\s*dispatch\s*\/\s*inline-size/)
+  assert.match(dispatch, /@container dispatch[^{}]+\{[\s\S]*?\.dispatch-table tbody tr\s*\{\s*display:\s*grid/)
+  assert.match(dispatch, /\.row-actions\s*\{[^}]*flex-wrap:\s*wrap/)
+  assert.match(dispatch, /v-for="row in visibleRecords" :key="row.dispatchId"/)
+  assert.match(dispatch, /rowBusyId \|\| row.uploadStarted/)
+  assert.match(board, /\.board-card-heading \.stage-chain\s*\{[^}]*grid-column:\s*1\s*\/\s*-1/)
+  assert.match(board, /\.board-card-heading small\s*\{[^}]*white-space:\s*nowrap/)
+})

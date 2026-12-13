@@ -50,8 +50,8 @@ const verificationMissedImages = computed(() => verificationMissedImageCount(pro
 .task-stage :deep(.business-status) { white-space:normal; }
 .task-stage :deep(.business-status span) { overflow-wrap:anywhere; }
 .task-stage.is-compact { display:flex; align-items:center; min-width:0; max-width:100%; }
-.task-stage.is-compact :deep(.business-status) { white-space:nowrap; max-width:100%; overflow:hidden; text-overflow:ellipsis; }
-.task-stage.is-compact :deep(.business-status > span) { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.task-stage.is-compact :deep(.business-status) { max-width:100%; white-space:normal; height:auto; line-height:1.5; }
+.task-stage.is-compact :deep(.business-status > span) { min-width:0; white-space:normal; }
 .task-stage.is-compact .stage-person { display:inline; }
 .stage-person { display:inline-block; max-width:100%; }
 .stage-employee-number { white-space:nowrap; }

@@ -83,7 +83,7 @@
             v-model="keyword"
             maxlength="80"
             clearable
-            :placeholder="isCollection ? '搜索 CJ、SC、员工或设备' : '搜任务编号、标题、工号、姓名或设备编号'"
+            :placeholder="isCollection ? '搜编号、员工、部门或设备' : '搜任务、员工、部门或设备'"
             aria-label="关键词搜索"
             @clear="loadTasks"
           >
@@ -104,140 +104,130 @@
       </div>
 
       <div class="table-wrap" v-loading="loading">
-        <el-table
-          :data="visibleRecords"
-          row-key="dispatchId"
-          class="dispatch-table"
-          :scrollbar-tabindex="0"
-        >
-          <template #empty>
-            <div class="empty-block">
-              <AppIcon :name="pageConfig.icon" :size="28" />
-              <p>{{ statusFilter || keyword.trim() ? '当前筛选条件下暂无派发任务' : pageConfig.emptyText }}</p>
-              <el-button v-if="!statusFilter && !keyword.trim()" type="primary" plain @click="openCreateDialog">
-                <AppIcon name="Plus" :size="15" />
-                {{ pageConfig.createLabel }}
-              </el-button>
-            </div>
-          </template>
-
-          <el-table-column :label="isCollection ? '采集派单号' : '任务编号'" min-width="126">
-            <template #default="{ row }">
-              <div class="cell-stack">
-                <strong class="code-text">{{ row.dispatchId }}</strong>
-                <small v-if="isCollection" class="muted-line">
-                  {{ row.uploadNumber || (row.status === 'CANCELLED' ? '已取消' : '未上传') }}
-                </small>
-                <small v-else-if="row.completionNote" class="muted-line" :title="row.completionNote">
-                  流转备注：{{ row.completionNote }}
-                </small>
-                <small v-else-if="row.remarks" class="muted-line" :title="row.remarks">
-                  备注：{{ row.remarks }}
-                </small>
-              </div>
-            </template>
-          </el-table-column>
-
-          <el-table-column label="任务标题" min-width="136">
-            <template #default="{ row }">
-              <div class="cell-stack">
-                <strong class="title-text" :title="row.title">{{ row.title }}</strong>
-                <small v-if="row.city || row.portLocation" class="muted-line">{{ [row.city, row.portLocation].filter(Boolean).join(' · ') }}</small>
-              </div>
-            </template>
-          </el-table-column>
-
-          <el-table-column label="负责员工" min-width="116">
-            <template #default="{ row }">
-              <div class="cell-stack">
-                <strong class="primary-line" style="white-space: nowrap">
-                  {{ row.employeeNumber || '—' }}<span v-if="row.employeeName"> · {{ row.employeeName }}</span>
-                </strong>
-                <small class="muted-line">{{ row.department || pageConfig.roleShortLabel }}</small>
-              </div>
-            </template>
-          </el-table-column>
-
-          <el-table-column label="关联设备" min-width="92">
-            <template #default="{ row }">
-              <strong class="primary-line">{{ row.deviceCode || '—' }}</strong>
-            </template>
-          </el-table-column>
-
-          <el-table-column v-if="isCollection" label="图片数量" width="80">
-            <template #default="{ row }">
-              <div class="cell-stack">
-                <strong class="metric-text">{{ row.uploadNumber ? row.imageCount : (row.targetCount ?? '—') }} <span class="metric-unit">张</span></strong>
-                <small class="muted-line">{{ row.uploadNumber ? '已上传' : '计划采集' }}</small>
-              </div>
-            </template>
-          </el-table-column>
-
-          <el-table-column v-else label="故障与维修内容" min-width="140">
-            <template #default="{ row }">
-              <p class="fault-summary" :title="row.faultSummary">{{ row.faultSummary || '—' }}</p>
-            </template>
-          </el-table-column>
-
-          <el-table-column label="计划完成" width="102">
-            <template #default="{ row }">
-              <span class="date-text">{{ row.dueDate || '未指定' }}</span>
-            </template>
-          </el-table-column>
-
-          <el-table-column label="状态" width="76">
-            <template #default="{ row }">
-              <el-tag :type="statusTagType(row.status)" effect="light" size="small">
-                {{ statusLabel(row.status) }}
-              </el-tag>
-            </template>
-          </el-table-column>
-
-          <el-table-column label="派发人 / 时间" width="134">
-            <template #default="{ row }">
-              <div class="cell-stack">
-                <span class="primary-line">{{ row.source === 'UPLOAD_REGISTER' ? '上传台账登记' : (row.dispatchedByUsername || '—') }}</span>
-                <small class="muted-line">{{ formatDispatchTime(row.createdAt) }}</small>
-              </div>
-            </template>
-          </el-table-column>
-
-          <el-table-column v-if="isCollection" label="完成时间" width="130">
-            <template #default="{ row }">
-              <span class="date-text">{{ row.status === 'COMPLETED' && row.completedAt ? formatDispatchTime(row.completedAt) : '—' }}</span>
-            </template>
-          </el-table-column>
-
-          <el-table-column label="操作" width="136">
-            <template #default="{ row }">
-              <div class="row-actions">
-                <span v-if="row.source === 'UPLOAD_REGISTER'" class="terminal-text">{{ row.uploadNumber ? '已完成' : '上传中' }}</span>
-                <template v-else-if="row.status === 'ASSIGNED' || row.status === 'IN_PROGRESS'">
-                  <el-button
-                    link
-                    type="success"
-                    :loading="rowBusyId === row.dispatchId"
-                    :disabled="Boolean(rowBusyId)"
-                    @click="promptStatusTransition(row, 'COMPLETED')"
-                  >
-                    确认归还完成
-                  </el-button>
-                  <el-button
-                    link
-                    type="danger"
-                    :disabled="Boolean(rowBusyId || row.uploadStarted)"
-                    @click="promptStatusTransition(row, 'CANCELLED')"
-                  >
-                    取消
-                  </el-button>
-                </template>
-                <span v-else class="terminal-text">
-                  {{ row.status === 'COMPLETED' ? '已完成' : '任务已取消' }}
-                </span>
-              </div>
-            </template>
-          </el-table-column>
-        </el-table>
+        <table v-if="visibleRecords.length" class="dispatch-table" :class="{ maintenance: !isCollection }" :aria-label="route.meta.title">
+          <thead>
+            <tr>
+              <th scope="col" class="col-number">{{ isCollection ? '采集派单号' : '任务编号' }}</th>
+              <th scope="col" class="col-title">任务标题</th>
+              <th scope="col" class="col-person">负责员工</th>
+              <th scope="col" class="col-device">关联设备</th>
+              <th v-if="isCollection" scope="col" class="col-quantity">图片数量</th>
+              <th v-else scope="col" class="col-fault">故障与维修内容</th>
+              <th scope="col" class="col-due">计划完成</th>
+              <th scope="col" class="col-status">状态</th>
+              <th scope="col" class="col-issuer">派发人 / 时间</th>
+              <th v-if="isCollection" scope="col" class="col-finished">完成时间</th>
+              <th scope="col" class="col-actions">操作</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="row in visibleRecords" :key="row.dispatchId">
+              <td class="col-number">
+                <span class="field-label" aria-hidden="true">{{ isCollection ? '采集派单号' : '任务编号' }}</span>
+                <div class="cell-stack">
+                  <strong class="code-text">{{ row.dispatchId }}</strong>
+                  <small v-if="isCollection" class="muted-line">
+                    {{ row.uploadNumber || (row.status === 'CANCELLED' ? '已取消' : '未上传') }}
+                  </small>
+                  <small v-else-if="row.completionNote" class="muted-line" :title="row.completionNote">
+                    流转备注：{{ row.completionNote }}
+                  </small>
+                  <small v-else-if="row.remarks" class="muted-line" :title="row.remarks">
+                    备注：{{ row.remarks }}
+                  </small>
+                </div>
+              </td>
+              <td class="col-title">
+                <span class="field-label" aria-hidden="true">任务标题</span>
+                <div class="cell-stack">
+                  <strong class="title-text" :title="row.title">{{ row.title }}</strong>
+                  <small v-if="row.city || row.portLocation" class="muted-line">{{ [row.city, row.portLocation].filter(Boolean).join(' · ') }}</small>
+                </div>
+              </td>
+              <td class="col-person">
+                <span class="field-label" aria-hidden="true">负责员工</span>
+                <div class="cell-stack">
+                  <strong class="primary-line">
+                    {{ row.employeeNumber || '—' }}<span v-if="row.employeeName"> · {{ row.employeeName }}</span>
+                  </strong>
+                  <small class="muted-line">{{ row.department || pageConfig.roleShortLabel }}</small>
+                </div>
+              </td>
+              <td class="col-device">
+                <span class="field-label" aria-hidden="true">关联设备</span>
+                <strong class="primary-line">{{ row.deviceCode || '—' }}</strong>
+              </td>
+              <td v-if="isCollection" class="col-quantity">
+                <span class="field-label" aria-hidden="true">图片数量</span>
+                <div class="cell-stack">
+                  <strong class="metric-text">{{ row.uploadNumber ? row.imageCount : (row.targetCount ?? '—') }} <span class="metric-unit">张</span></strong>
+                  <small class="muted-line">{{ row.uploadNumber ? '已上传' : '计划采集' }}</small>
+                </div>
+              </td>
+              <td v-else class="col-fault">
+                <span class="field-label" aria-hidden="true">故障与维修内容</span>
+                <p class="fault-summary" :title="row.faultSummary">{{ row.faultSummary || '—' }}</p>
+              </td>
+              <td class="col-due">
+                <span class="field-label" aria-hidden="true">计划完成</span>
+                <span class="date-text">{{ row.dueDate || '未指定' }}</span>
+              </td>
+              <td class="col-status">
+                <span class="field-label" aria-hidden="true">状态</span>
+                <el-tag :type="statusTagType(row.status)" effect="light" size="small">
+                  {{ statusLabel(row.status) }}
+                </el-tag>
+              </td>
+              <td class="col-issuer">
+                <span class="field-label" aria-hidden="true">派发人 / 时间</span>
+                <div class="cell-stack">
+                  <span class="primary-line">{{ row.source === 'UPLOAD_REGISTER' ? '上传台账登记' : (row.dispatchedByUsername || '—') }}</span>
+                  <small class="muted-line">{{ formatDispatchTime(row.createdAt) }}</small>
+                </div>
+              </td>
+              <td v-if="isCollection" class="col-finished">
+                <span class="field-label" aria-hidden="true">完成时间</span>
+                <span class="date-text">{{ row.status === 'COMPLETED' && row.completedAt ? formatDispatchTime(row.completedAt) : '—' }}</span>
+              </td>
+              <td class="col-actions">
+                <span class="field-label" aria-hidden="true">操作</span>
+                <div class="row-actions">
+                  <span v-if="row.source === 'UPLOAD_REGISTER'" class="terminal-text">{{ row.uploadNumber ? '已完成' : '上传中' }}</span>
+                  <template v-else-if="row.status === 'ASSIGNED' || row.status === 'IN_PROGRESS'">
+                    <el-button
+                      link
+                      type="success"
+                      :loading="rowBusyId === row.dispatchId"
+                      :disabled="Boolean(rowBusyId)"
+                      @click="promptStatusTransition(row, 'COMPLETED')"
+                    >
+                      确认归还完成
+                    </el-button>
+                    <el-button
+                      link
+                      type="danger"
+                      :disabled="Boolean(rowBusyId || row.uploadStarted)"
+                      @click="promptStatusTransition(row, 'CANCELLED')"
+                    >
+                      取消
+                    </el-button>
+                  </template>
+                  <span v-else class="terminal-text">
+                    {{ row.status === 'COMPLETED' ? '已完成' : '任务已取消' }}
+                  </span>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        <div v-else class="empty-block">
+          <AppIcon :name="pageConfig.icon" :size="28" />
+          <p>{{ statusFilter || keyword.trim() ? '当前筛选条件下暂无派发任务' : pageConfig.emptyText }}</p>
+          <el-button v-if="!statusFilter && !keyword.trim()" type="primary" plain @click="openCreateDialog">
+            <AppIcon name="Plus" :size="15" />
+            {{ pageConfig.createLabel }}
+          </el-button>
+        </div>
       </div>
 
       <AppPagination
@@ -1099,6 +1089,7 @@ onBeforeUnmount(() => {
 }
 
 .dispatch-panel {
+  container: dispatch / inline-size;
   width: 100%;
   min-width: 0;
   overflow: hidden;
@@ -1111,7 +1102,7 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   gap: 10px 14px;
   padding: 11px 16px;
   border-bottom: 1px solid var(--app-border);
@@ -1180,8 +1171,8 @@ onBeforeUnmount(() => {
   align-items: center;
   flex-wrap: nowrap;
   gap: 8px;
-  flex: 1 1 260px;
-  max-width: 400px;
+  flex: 1 1 390px;
+  max-width: 480px;
   min-width: 0;
   margin-left: auto;
 }
@@ -1192,6 +1183,7 @@ onBeforeUnmount(() => {
 }
 
 .filter-search :deep(.el-button) {
+  margin: 0;
   flex: none;
 }
 
@@ -1217,76 +1209,48 @@ onBeforeUnmount(() => {
 
 .dispatch-table {
   width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 16px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
 }
-
-.dispatch-table :deep(th.el-table__cell) {
+.dispatch-table th, .dispatch-table td {
+  padding: 14px 10px;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--app-border);
+}
+.dispatch-table th {
   background: var(--app-surface-muted);
   color: var(--app-text-secondary);
-  font-size: 16.5px;
+  font-size: 15px;
   font-weight: 600;
 }
-
-.dispatch-table :deep(td.el-table__cell) {
-  padding: 11px 0;
-  font-size: 16.5px;
-  color: var(--app-text);
+@container dispatch (width > 1250px) {
+  .dispatch-table tbody tr:hover { background: var(--app-surface-muted); }
 }
-
-.dispatch-table :deep(.el-table__cell .cell) {
-  padding-inline: 10px;
-}
-
-.cell-stack {
-  display: grid;
-  gap: 3px;
-  min-width: 0;
-}
-
+th.col-number { width: 9%; }
+.maintenance th.col-number { width: 19%; }
+th.col-person { width: 13%; }
+th.col-device { width: 8%; }
+th.col-quantity { width: 7%; }
+th.col-due { width: 9%; }
+th.col-status { width: 7%; }
+th.col-issuer, th.col-finished { width: 12%; }
+th.col-actions { width: 11%; }
+.field-label { display: none; }
+.cell-stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
 .code-text {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 16px;
   font-weight: 650;
   color: var(--app-primary-deep);
-  white-space: nowrap;
 }
+.title-text { font-size: 17px; font-weight: 600; }
+.primary-line { font-weight: 550; }
+.muted-line { font-size: 15px; color: var(--app-text-secondary); }
 
-.title-text {
-  font-size: 17.5px;
-  font-weight: 600;
-  line-height: 1.45;
-  color: var(--app-text);
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  overflow-wrap: anywhere;
-}
-
-.primary-line {
-  font-size: 16.5px;
-  font-weight: 550;
-  color: var(--app-text);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.primary-line.clamp-two {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  line-height: 1.45;
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-
-.muted-line {
-  font-size: 15.5px;
-  color: var(--app-text-secondary);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 
 .metric-text {
   font-size: 18.5px;
@@ -1306,24 +1270,19 @@ onBeforeUnmount(() => {
   font-size: 16.5px;
   line-height: 1.5;
   color: var(--app-text);
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
 }
 
 .date-text {
   font-size: 16px;
   color: var(--app-text-secondary);
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
 }
 
 .row-actions {
-  display: inline-flex;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
-  white-space: nowrap;
+  gap: 4px 14px;
 }
 
 .row-actions :deep(.el-button.is-link) {
@@ -1480,6 +1439,63 @@ onBeforeUnmount(() => {
   color: var(--app-text-secondary);
 }
 
+/* Use the list width so resizing the sidebar also reflows the same records. */
+@container dispatch (max-width: 1250px) {
+  .dispatch-table, .dispatch-table tbody { display: block; }
+  .dispatch-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .dispatch-table tbody { padding: 12px; background: var(--app-surface-muted); }
+  .dispatch-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    align-items: start;
+    gap: 14px 20px;
+    padding: 16px 20px;
+    border: 1px solid var(--app-border);
+    border-radius: var(--app-radius-md);
+    background: var(--app-surface);
+  }
+  .dispatch-table tr + tr { margin-top: 12px; }
+  .dispatch-table td { min-width: 0; padding: 0; border: 0; }
+  .col-number { grid-column: 1 / 2; }
+  .col-title { grid-column: 2 / 4; }
+  .col-status { grid-area: 1 / 4; justify-self: end; }
+  .col-fault { grid-column: span 2; }
+  .col-actions { align-self: center; justify-self: end; grid-column: 3 / -1; }
+  .col-actions .row-actions { justify-content: flex-end; }
+  .field-label { display: block; margin-bottom: 3px; font-size: 14px; color: var(--app-text-secondary); }
+  :is(.col-title, .col-number, .col-status, .col-actions) .field-label { display: none; }
+  .maintenance .col-number { grid-column: 1 / 4; }
+  .maintenance .col-title { grid-column: 1 / -1; }
+
+}
+@container dispatch (max-width: 850px) {
+  .filter-search { flex-basis: 100%; max-width: none; }
+  .status-tabs { flex-wrap: wrap; }
+  .dispatch-table tbody tr { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; }
+  .col-status { grid-area: 1 / 2; }
+  .maintenance .col-number { grid-column: 1; }
+  .col-title, .col-actions { grid-column: 1 / -1; }
+  .col-actions { justify-self: stretch; }
+  .row-actions:has(button) { border-top: 1px solid var(--app-border); padding-top: 8px; }
+  .row-actions :deep(.el-button.is-link) { min-height: 40px; }
+}
+@container dispatch (max-width: 480px) {
+  .filter-bar, .dispatch-table tbody { padding: 10px; }
+  .filter-search { flex-wrap: wrap; }
+  .filter-search :deep(.el-input) { flex-basis: 100%; }
+  .dispatch-table tbody tr { padding: 14px; gap: 10px; }
+  .maintenance .col-number { grid-column: 1 / -1; }
+  .maintenance .col-status { grid-area: auto; justify-self: start; }
+  .col-issuer, .col-finished { grid-column: 1 / -1; }
+  .col-issuer .cell-stack { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+
+}
 @media (max-width: 1024px) {
   .kpi-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));

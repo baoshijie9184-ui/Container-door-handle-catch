@@ -70,7 +70,7 @@
             <router-link v-else-if="inbox && !keyword && !phase" :to="employeeScopeLink(false)">查看全部任务</router-link>
           </template>
         </div>
-        <el-table v-else ref="boardTable" class="board-table" :class="{ 'is-single-line': !uploadsOnly }" :data="rows" row-key="taskId" border style="width: 100%">
+        <el-table v-else ref="boardTable" class="board-table" :class="{ 'task-list': !uploadsOnly }" :data="rows" row-key="taskId" border style="width: 100%">
           <el-table-column label="图片文件夹" :min-width="uploadsOnly ? 195 : 240"><template #default="{row}">
             <template v-if="uploadsOnly">
               <strong class="folder-name" :title="recordFolderLabel(row)">{{ recordFolderLabel(row) }}</strong>
@@ -87,9 +87,9 @@
               <TaskNumber v-else-if="!row.taskNumber" :task-id="row.taskId" />
             </div>
           </template></el-table-column>
-          <el-table-column v-if="uploadsOnly" label="上传人" width="118"><template #default="{row}">
-            <div style="white-space: nowrap"><span class="person-label">工号：</span>{{ row.creator || '未关联' }}</div>
-            <div style="white-space: nowrap"><span class="person-label">姓名：</span>{{ row.creatorName || '—' }}</div>
+          <el-table-column v-if="uploadsOnly" label="上传人" width="134"><template #default="{row}">
+            <div><span class="person-label">工号：</span>{{ row.creator || '未关联' }}</div>
+            <div><span class="person-label">姓名：</span>{{ row.creatorName || '—' }}</div>
           </template></el-table-column>
           <el-table-column v-if="uploadsOnly" label="登记时间" width="136"><template #default="{row}">
             {{ row.registeredAt || '—' }}
@@ -122,7 +122,7 @@
               {{ reportApprovalPresentation(row).label }}{{ reportApprovalPresentation(row).person ? `（${reportApprovalPresentation(row).person}）` : '' }}
             </el-tag>
           </template></el-table-column>
-          <el-table-column label="操作" :width="uploadsOnly ? 236 : 286"><template #default="{row}">
+          <el-table-column label="操作" :width="uploadsOnly ? 300 : 260"><template #default="{row}">
             <TaskBoardActions v-bind="rowActions(row)" @start="start" @assign="openAssign" @dispatch="openNew" @recheck="startRecheck" @approval="openUploadApproval" @reassign-review="openReviewAssign" />
           </template></el-table-column>
         </el-table>
@@ -626,10 +626,10 @@ onBeforeUnmount(()=>{
   background:var(--app-primary-soft); overflow-wrap:anywhere; font-size:16px;
 }
 .board-toolbar {
-  display:flex; align-items:center; justify-content:space-between; flex-wrap:nowrap;
+  display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap;
   gap:8px 12px; padding:10px 16px; border-bottom:1px solid var(--app-border);
 }
-.phases { display:flex; align-items:center; flex-wrap:nowrap; gap:3px; flex:0 1 auto; min-width:0; overflow-x:auto; scrollbar-width:none; }
+.phases { display:flex; align-items:center; flex-wrap:wrap; gap:3px; flex:0 1 auto; min-width:0; overflow-x:auto; scrollbar-width:none; }
 .phases::-webkit-scrollbar { display:none; }
 .phases button {
   min-height:36px; padding:0 10px; border:0; border-radius:6px; cursor:pointer;
@@ -637,10 +637,10 @@ onBeforeUnmount(()=>{
 }
 .phases button:hover { background:var(--app-surface-muted); color:var(--app-primary); }
 .phases button[aria-pressed=true] { background:var(--app-primary-soft); color:var(--app-primary); font-weight:650; }
-.task-search { display:flex; align-items:center; flex-wrap:nowrap; flex:1 1 240px; max-width:360px; min-width:0; gap:8px; }
+.task-search { display:flex; align-items:center; flex-wrap:nowrap; flex:1 1 320px; max-width:360px; min-width:0; gap:8px; }
 .phases + .task-search,.worker-scopes + .task-search { margin-left:auto; }
 .task-search :deep(.el-input) { min-width:0; flex:1 1 0; }
-.task-search:has(input[aria-label="上传人工号"]) { max-width:440px; }
+.task-search:has(input[aria-label="上传人工号"]) { flex-basis:410px; max-width:460px; }
 .task-search:has(input[aria-label="上传人工号"]) :deep(.el-input:first-child) { flex:0 1 136px; }
 .task-search :deep(.el-button) { flex:none; }
 .board-error {
@@ -656,32 +656,31 @@ onBeforeUnmount(()=>{
 
 .board-table :deep(th.el-table__cell) { background:var(--app-surface-muted); font-size:15px; }
 .board-table :deep(td.el-table__cell) { padding:10px 0; }
-.board-table.is-single-line :deep(th.el-table__cell) { font-size:14px; font-weight:600; padding:9px 0; }
-.board-table.is-single-line :deep(td.el-table__cell) { padding:8px 0; }
-.board-table.is-single-line :deep(.el-table__cell .cell) { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-.board-table.is-single-line :deep(td.el-table__cell:last-child .cell) { overflow:visible; }
-.board-table.is-single-line :deep(.row-actions) { flex-wrap:nowrap; gap:6px 8px; }
-.board-table.is-single-line :deep(.row-actions a),
-.board-table.is-single-line :deep(.row-actions > button:not(.el-button)) { min-height:30px; font-size:14px; }
-.board-table.is-single-line :deep(.row-actions .el-button) { min-height:30px; padding:4px 10px; font-size:13.5px; }
+.board-table.task-list :deep(th.el-table__cell) { font-size:14px; font-weight:600; padding:9px 0; }
+.board-table.task-list :deep(td.el-table__cell) { padding:8px 0; }
+.board-table.task-list :deep(.row-actions) { flex-wrap:wrap; gap:6px 8px; }
+.board-panel :deep(.el-tag) { max-width:100%; height:auto; min-height:24px; white-space:normal; line-height:1.5; overflow-wrap:anywhere; }
+.board-table.task-list :deep(.row-actions a),
+.board-table.task-list :deep(.row-actions > button:not(.el-button)) { min-height:30px; font-size:14px; }
+.board-table.task-list :deep(.row-actions .el-button) { min-height:30px; padding:4px 10px; font-size:13.5px; }
 .board-table :deep(.el-table__cell .cell) { padding-inline:12px; }
 .board-panel small { color:var(--app-text-secondary); font-size:16px; line-height:1.5; }
-.board-table small { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.folder-name { display:block; font-size:18px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.board-table small { display:block; overflow-wrap:anywhere; }
+.folder-name { display:block; font-size:18px; overflow-wrap:anywhere; }
 .folder-inline-row {
-  display:flex; align-items:center; gap:8px; flex-wrap:nowrap; min-width:0; overflow:hidden;
+  display:flex; align-items:center; gap:4px 12px; flex-wrap:wrap; min-width:0;
 }
 .folder-inline-row .folder-name { font-size:15px; flex:0 1 auto; min-width:0; }
 .folder-inline-row :deep(.metadata-link) { flex:none; font-size:13.5px; }
 .stage-chain-inline {
-  flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  flex-basis:100%; min-width:0; overflow-wrap:anywhere;
   color:var(--app-text-secondary); font-size:13.5px;
 }
 .folder-metadata {
   display:flex; align-items:center; gap:0 12px; flex-wrap:wrap; margin-top:3px;
   color:var(--app-text-secondary); font-size:16px;
 }
-.folder-metadata .stage-chain { flex-basis:100%; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.folder-metadata .stage-chain { flex-basis:100%; min-width:0; overflow-wrap:anywhere; }
 .card-task-date { display:block; }
 .person-label { color:var(--app-text-secondary); }
 .board-table progress { display:block; width:min(100%,126px); height:6px; margin-top:4px; accent-color:var(--app-primary); }
@@ -710,21 +709,48 @@ onBeforeUnmount(()=>{
   outline:2px solid var(--app-primary); outline-offset:2px;
 }
 
-@container inspection-board (max-width: 910px) {
+@container inspection-board (max-width: 1200px) {
   .board-table { display:none; }
   .board-cards {
     display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px;
     margin:0; padding:13px; list-style:none; background:var(--app-surface-muted);
   }
-  .board-card { min-width:0; padding:12px 14px 8px; border-radius:9px; background:var(--app-surface); }
-  .board-card-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:8px; }
-  .board-card-heading > div { min-width:0; }
+  .board-card { min-width:0; display:flex; flex-direction:column; padding:16px; border-radius:9px; background:var(--app-surface); }
+  .board-card-heading {
+    display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:6px 12px;
+  }
+  .board-card-heading .stage-chain {
+    grid-column:1 / -1; font-size:14px; line-height:1.6; overflow-wrap:anywhere;
+    font-variant-numeric:tabular-nums; text-wrap:balance;
+  }
+  .board-card-heading > div { min-width:0; display:flex; align-items:baseline; flex-wrap:wrap; gap:4px 10px; }
+  .board-card-heading small { white-space:nowrap; }
+  .board-card-heading .card-task-date { flex-basis:100%; white-space:normal; }
+  .board-card .card-facts { flex:1; margin:14px 0 0; gap:12px 16px; }
+  .card-facts > div { min-width:0; }
+  .card-facts > div:last-child:nth-child(odd) { grid-column:1 / -1; }
+  .card-facts small { display:block; text-wrap:pretty; }
+
   .board-card-heading h2 { margin:0 0 2px; overflow-wrap:anywhere; font-size:18px; line-height:1.45; }
   .board-card-heading :deep(.metadata-link) { flex:none; }
-  .card-facts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin:10px 0 0; }
+  .card-facts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
   .card-facts dt { color:var(--app-text-secondary); font-size:15.5px; line-height:1.5; }
   .card-facts dd { margin:3px 0 0; overflow-wrap:anywhere; font-size:16.5px; }
-  .board-card-actions { margin-top:8px; padding-top:6px; border-top:1px solid var(--app-border); }
+  .board-card-actions { margin-top:14px; padding-top:10px; border-top:1px solid var(--app-border); }
+}
+@container inspection-board (max-width: 930px) {
+  .board-toolbar .task-search, .board-toolbar .task-search:has(input[aria-label="上传人工号"]) {
+    flex-basis:100%; max-width:none; margin:0;
+  }
+  .board-cards { grid-template-columns:minmax(0,1fr); }
+  .card-facts { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .card-facts > div:last-child:nth-child(odd) { grid-column:auto; }
+}
+@container inspection-board (max-width: 680px) {
+  .card-facts { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@container inspection-board (max-width: 400px) {
+  .card-facts { grid-template-columns:minmax(0,1fr); }
 }
 @container inspection-board (max-width: 560px) {
   .board-flow :deep(.flow-steps) { grid-template-columns:repeat(2,minmax(0,1fr)); }
