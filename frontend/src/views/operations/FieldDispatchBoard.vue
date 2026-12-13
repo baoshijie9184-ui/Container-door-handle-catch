@@ -1,5 +1,5 @@
 <template>
-  <main class="field-dispatch-page">
+  <section class="field-dispatch-page">
     <header class="dispatch-header">
       <div class="dispatch-header-main">
         <span class="dispatch-mark" :class="isCollection ? 'is-collection' : 'is-maintenance'" aria-hidden="true">
@@ -121,7 +121,7 @@
             </div>
           </template>
 
-          <el-table-column :label="isCollection ? '采集派单号' : '任务编号'" min-width="190">
+          <el-table-column :label="isCollection ? '采集派单号' : '任务编号'" min-width="126">
             <template #default="{ row }">
               <div class="cell-stack">
                 <strong class="code-text">{{ row.dispatchId }}</strong>
@@ -138,7 +138,7 @@
             </template>
           </el-table-column>
 
-          <el-table-column label="任务标题" min-width="200">
+          <el-table-column label="任务标题" min-width="136">
             <template #default="{ row }">
               <div class="cell-stack">
                 <strong class="title-text" :title="row.title">{{ row.title }}</strong>
@@ -147,10 +147,10 @@
             </template>
           </el-table-column>
 
-          <el-table-column label="负责员工" min-width="140">
+          <el-table-column label="负责员工" min-width="116">
             <template #default="{ row }">
               <div class="cell-stack">
-                <strong class="primary-line clamp-two">
+                <strong class="primary-line" style="white-space: nowrap">
                   {{ row.employeeNumber || '—' }}<span v-if="row.employeeName"> · {{ row.employeeName }}</span>
                 </strong>
                 <small class="muted-line">{{ row.department || pageConfig.roleShortLabel }}</small>
@@ -158,13 +158,13 @@
             </template>
           </el-table-column>
 
-          <el-table-column label="关联设备" min-width="136">
+          <el-table-column label="关联设备" min-width="92">
             <template #default="{ row }">
               <strong class="primary-line">{{ row.deviceCode || '—' }}</strong>
             </template>
           </el-table-column>
 
-          <el-table-column v-if="isCollection" label="图片数量" width="110">
+          <el-table-column v-if="isCollection" label="图片数量" width="80">
             <template #default="{ row }">
               <div class="cell-stack">
                 <strong class="metric-text">{{ row.uploadNumber ? row.imageCount : (row.targetCount ?? '—') }} <span class="metric-unit">张</span></strong>
@@ -173,19 +173,19 @@
             </template>
           </el-table-column>
 
-          <el-table-column v-else label="故障与维修内容" min-width="150">
+          <el-table-column v-else label="故障与维修内容" min-width="140">
             <template #default="{ row }">
               <p class="fault-summary" :title="row.faultSummary">{{ row.faultSummary || '—' }}</p>
             </template>
           </el-table-column>
 
-          <el-table-column label="计划完成" width="118">
+          <el-table-column label="计划完成" width="102">
             <template #default="{ row }">
               <span class="date-text">{{ row.dueDate || '未指定' }}</span>
             </template>
           </el-table-column>
 
-          <el-table-column label="状态" width="92">
+          <el-table-column label="状态" width="76">
             <template #default="{ row }">
               <el-tag :type="statusTagType(row.status)" effect="light" size="small">
                 {{ statusLabel(row.status) }}
@@ -193,7 +193,7 @@
             </template>
           </el-table-column>
 
-          <el-table-column label="派发人 / 时间" width="180">
+          <el-table-column label="派发人 / 时间" width="134">
             <template #default="{ row }">
               <div class="cell-stack">
                 <span class="primary-line">{{ row.source === 'UPLOAD_REGISTER' ? '上传台账登记' : (row.dispatchedByUsername || '—') }}</span>
@@ -202,13 +202,13 @@
             </template>
           </el-table-column>
 
-          <el-table-column v-if="isCollection" label="完成时间" width="168">
+          <el-table-column v-if="isCollection" label="完成时间" width="130">
             <template #default="{ row }">
               <span class="date-text">{{ row.status === 'COMPLETED' && row.completedAt ? formatDispatchTime(row.completedAt) : '—' }}</span>
             </template>
           </el-table-column>
 
-          <el-table-column label="操作" width="238" fixed="right">
+          <el-table-column label="操作" width="136">
             <template #default="{ row }">
               <div class="row-actions">
                 <span v-if="row.source === 'UPLOAD_REGISTER'" class="terminal-text">{{ row.uploadNumber ? '已完成' : '上传中' }}</span>
@@ -411,7 +411,7 @@
         <el-button type="primary" :loading="submitting" @click="submitCreate">确认派发</el-button>
       </template>
     </el-dialog>
-  </main>
+  </section>
 </template>
 
 <script setup>

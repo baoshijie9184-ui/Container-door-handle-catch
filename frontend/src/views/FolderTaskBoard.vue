@@ -71,7 +71,7 @@
           </template>
         </div>
         <el-table v-else ref="boardTable" class="board-table" :class="{ 'is-single-line': !uploadsOnly }" :data="rows" row-key="taskId" border style="width: 100%">
-          <el-table-column label="图片文件夹" :min-width="uploadsOnly ? 220 : 280"><template #default="{row}">
+          <el-table-column label="图片文件夹" :min-width="uploadsOnly ? 195 : 240"><template #default="{row}">
             <template v-if="uploadsOnly">
               <strong class="folder-name" :title="recordFolderLabel(row)">{{ recordFolderLabel(row) }}</strong>
               <div class="folder-metadata">
@@ -87,14 +87,14 @@
               <TaskNumber v-else-if="!row.taskNumber" :task-id="row.taskId" />
             </div>
           </template></el-table-column>
-          <el-table-column v-if="uploadsOnly" label="上传人" min-width="115"><template #default="{row}">
-            <div><span class="person-label">工号：</span>{{ row.creator || '未关联' }}</div>
-            <div><span class="person-label">姓名：</span>{{ row.creatorName || '—' }}</div>
+          <el-table-column v-if="uploadsOnly" label="上传人" width="118"><template #default="{row}">
+            <div style="white-space: nowrap"><span class="person-label">工号：</span>{{ row.creator || '未关联' }}</div>
+            <div style="white-space: nowrap"><span class="person-label">姓名：</span>{{ row.creatorName || '—' }}</div>
           </template></el-table-column>
-          <el-table-column v-if="uploadsOnly" label="登记时间" min-width="145"><template #default="{row}">
+          <el-table-column v-if="uploadsOnly" label="登记时间" width="136"><template #default="{row}">
             {{ row.registeredAt || '—' }}
           </template></el-table-column>
-          <el-table-column v-if="uploadsOnly" label="初次检测状态" min-width="185"><template #default="{row}">
+          <el-table-column v-if="uploadsOnly" label="初次检测状态" min-width="148"><template #default="{row}">
             <strong :class="{ 'batch-available': initialDetectionStatus(row).available, 'stage-muted': initialDetectionStatus(row).muted }">{{ initialDetectionStatus(row).label }}</strong>
             <small v-if="initialDetectionStatus(row).person" class="batch-detector">{{ initialDetectionStatus(row).person }}</small>
             <small v-if="initialDetectionStatus(row).progress" class="batch-progress" :title="initialDetectionStatus(row).progress">{{ initialDetectionStatus(row).progress }}</small>
@@ -102,27 +102,27 @@
               <small class="batch-rejection">退回原因 {{ row.uploadApprovalReason }}</small>
             </el-tooltip>
           </template></el-table-column>
-          <el-table-column v-if="uploadsOnly" label="复检状态" min-width="185"><template #default="{row}">
+          <el-table-column v-if="uploadsOnly" label="复检状态" min-width="148"><template #default="{row}">
             <strong :class="{ 'batch-available': verificationStatus(row).done, 'stage-muted': verificationStatus(row).muted }">{{ verificationStatus(row).label }}</strong>
             <small v-if="verificationStatus(row).person" class="batch-detector">{{ verificationStatus(row).person }}</small>
             <small v-if="verificationStatus(row).progress" class="batch-progress" :title="verificationStatus(row).progress">{{ verificationStatus(row).progress }}</small>
           </template></el-table-column>
-          <el-table-column v-if="uploadsOnly && historyLedger" label="主管审核" min-width="150"><template #default="{row}">
+          <el-table-column v-if="uploadsOnly && historyLedger" label="主管审核" width="124"><template #default="{row}">
             <el-tag :type="reportApprovalPresentation(row).type" size="small" effect="light">{{ reportApprovalPresentation(row).label }}</el-tag>
             <small v-if="reportApprovalPresentation(row).person" class="batch-detector">{{ reportApprovalPresentation(row).person }}</small>
           </template></el-table-column>
-          <el-table-column v-if="!uploadsOnly" :label="inboxKind==='detection' ? '待检测任务' : '初次检测任务状态'" min-width="240"><template #default="{row}">
+          <el-table-column v-if="!uploadsOnly" :label="inboxKind==='detection' ? '待检测任务' : '初次检测任务状态'" min-width="200"><template #default="{row}">
             <TaskBoardStage :row="row" compact />
           </template></el-table-column>
-          <el-table-column v-if="!uploadsOnly && inboxKind!=='detection'" label="复检" min-width="220"><template #default="{row}">
+          <el-table-column v-if="!uploadsOnly && inboxKind!=='detection'" label="复检" min-width="190"><template #default="{row}">
             <TaskBoardStage :row="row" verification compact />
           </template></el-table-column>
-          <el-table-column v-if="!uploadsOnly && inboxKind!=='detection'" label="主管审核" min-width="160"><template #default="{row}">
+          <el-table-column v-if="!uploadsOnly && inboxKind!=='detection'" label="主管审核" min-width="150"><template #default="{row}">
             <el-tag :type="reportApprovalPresentation(row).type" size="small" effect="light" :title="`${reportApprovalPresentation(row).label}${reportApprovalPresentation(row).person ? `（${reportApprovalPresentation(row).person}）` : ''}`">
               {{ reportApprovalPresentation(row).label }}{{ reportApprovalPresentation(row).person ? `（${reportApprovalPresentation(row).person}）` : '' }}
             </el-tag>
           </template></el-table-column>
-          <el-table-column label="操作" :width="uploadsOnly ? 300 : 260"><template #default="{row}">
+          <el-table-column label="操作" :width="uploadsOnly ? 236 : 286"><template #default="{row}">
             <TaskBoardActions v-bind="rowActions(row)" @start="start" @assign="openAssign" @dispatch="openNew" @recheck="startRecheck" @approval="openUploadApproval" @reassign-review="openReviewAssign" />
           </template></el-table-column>
         </el-table>

@@ -36,7 +36,7 @@
           <template #default="{ row }"><div class="audit-cell"><strong>{{ auditDomainLabel(row.domain) }}</strong><small>{{ auditActionLabel(row.action) }}</small></div></template>
         </el-table-column>
         <el-table-column label="资源" min-width="195">
-          <template #default="{ row }"><div class="audit-cell"><strong>{{ row.resource_id || '资源未记录' }}</strong><small>版本 {{ row.resource_version ?? '未知' }} · {{ auditScopeLabel(row.scope) }}</small></div></template>
+          <template #default="{ row }"><div class="audit-cell"><strong>{{ row.resource_id || '资源未记录' }}</strong><small><template v-if="row.resource_version != null">版本 {{ row.resource_version }} · </template>{{ auditScopeLabel(row.scope) }}</small></div></template>
         </el-table-column>
         <el-table-column label="操作人" min-width="155">
           <template #default="{ row }">

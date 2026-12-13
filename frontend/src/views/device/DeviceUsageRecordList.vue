@@ -75,7 +75,7 @@
             <StatusBadge domain="usage" :code="row.status" :label="getStatusLabel(row.status)" />
           </template>
         </el-table-column>
-        <el-table-column label="采集编号" min-width="140">
+        <el-table-column label="采集编号" min-width="156">
           <template #default="{ row }">
             <div v-if="row.collectionNumber" class="usage-cell">
               <span class="usage-cj-pill">{{ row.collectionNumber }}</span>
@@ -469,38 +469,46 @@ useResourceChanges({domains:['DEVICE_USAGE','DEVICE'],isEditing:()=>dialogVisibl
 .usage-filter-row {
   display: flex;
   align-items: center;
-  flex-wrap: nowrap;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 10px 8px;
 }
 
 .usage-filter-item {
-  flex: 0.9 1 0;
-  min-width: 0;
+  flex: 1 1 140px;
+  min-width: 120px;
 }
 
 .usage-filter-device {
-  flex: 1.25 1 0;
+  flex: 1.4 1 190px;
+  min-width: 170px;
 }
 
 .usage-filter-status {
-  flex: 0.8 1 0;
+  flex: 0.85 1 120px;
+  min-width: 110px;
 }
 
 .usage-time-field {
-  flex: 1.75 1 0;
+  flex: 1.8 1 320px;
+  min-width: 280px;
 }
 
 .usage-filter-row .el-input,
 .usage-filter-row .el-select,
-.date-range-picker {
+.date-range-picker,
+.usage-filter-row :deep(.el-date-editor.el-input__wrapper) {
   width: 100%;
   max-width: 100%;
+  box-sizing: border-box;
 }
 
 .usage-filter-row > .panel-actions {
   flex: 0 0 auto;
+  display: flex;
+  align-items: center;
   flex-wrap: nowrap;
   gap: 8px;
+  margin-left: auto;
 }
 
 .usage-id-num {
