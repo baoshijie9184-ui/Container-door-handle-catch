@@ -33,7 +33,7 @@ final class SystemOperationTools implements AgentTool {
         this.name = name;
         this.api = api;
         this.json = json;
-        this.parameters = buildParameters(name);
+        this.parameters = buildParameters(name, actor != null && actor.supervisor());
     }
 
     @Override public String getName() { return name; }
@@ -48,14 +48,18 @@ final class SystemOperationTools implements AgentTool {
             case "list_accounts" -> "分页查登录账号与关联员工(不含密码/密钥)。";
             case "manage_account" -> "管理登录账号：BIND_EMPLOYEE(关联/省略工号为解绑) / UPDATE_ACCESS(改角色或启停)。";
             case "get_personal_profile" -> "查本人关联员工档案。";
-            case "list_profile_change_requests" -> "分页查个人资料修改申请。";
-            case "manage_profile_request" -> "处理个人资料申请：SUBMIT 提交 / WITHDRAW 撤回(员工) / APPROVE 批准 / REJECT 驳回(主管)。";
+            case "list_profile_change_requests" -> actor != null && actor.supervisor()
+                    ? "分页查团队或本人个人资料修改申请。"
+                    : "分页查本人个人资料修改申请。";
+            case "manage_profile_request" -> actor != null && actor.supervisor()
+                    ? "审批或提交个人资料修改申请：APPROVE 批准 / REJECT 驳回 / SUBMIT 提交 / WITHDRAW 撤回。"
+                    : "提交或撤回本人个人资料修改申请：SUBMIT 提交申请 / WITHDRAW 撤回申请。";
             case "list_operations_audit" -> "分页查业务操作审计日志。";
             default -> "执行系统与组织操作";
         };
     }
 
-    private static Map<String, Object> buildParameters(String name) {
+    private static Map<String, Object> buildParameters(String name, boolean supervisor) {
         var props = new LinkedHashMap<String, Object>();
         List<String> required;
         switch (name) {
@@ -79,14 +83,18 @@ final class SystemOperationTools implements AgentTool {
                 required = List.of("action", "username");
             }
             case "list_profile_change_requests" -> {
-                props.put("scope", Map.of("type", "string", "enum", List.of("team", "mine")));
+                props.put("scope", supervisor
+                        ? Map.of("type", "string", "enum", List.of("team", "mine"))
+                        : Map.of("type", "string", "enum", List.of("mine"), "default", "mine"));
                 props.put("status", Map.of("type", "string", "enum", List.of("ALL", "PENDING", "APPROVED", "REJECTED", "WITHDRAWN"), "default", "ALL"));
                 props.put("page", integerSchema(1, 10000, 1));
                 props.put("size", integerSchema(1, 100, 20));
                 required = List.of();
             }
             case "manage_profile_request" -> {
-                props.put("action", Map.of("type", "string", "enum", List.of("SUBMIT", "WITHDRAW", "APPROVE", "REJECT")));
+                props.put("action", Map.of("type", "string", "enum", supervisor
+                        ? List.of("SUBMIT", "WITHDRAW", "APPROVE", "REJECT")
+                        : List.of("SUBMIT", "WITHDRAW")));
                 props.put("requestId", Map.of("type", "string", "maxLength", 128));
                 props.put("name", Map.of("type", "string", "maxLength", 50));
                 props.put("contact", Map.of("type", "string", "maxLength", 50));

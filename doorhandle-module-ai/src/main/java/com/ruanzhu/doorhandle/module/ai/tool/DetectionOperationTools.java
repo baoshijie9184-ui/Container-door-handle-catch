@@ -39,7 +39,7 @@ final class DetectionOperationTools implements AgentTool {
         this.name = name;
         this.api = api;
         this.json = json;
-        this.parameters = buildParameters(name);
+        this.parameters = buildParameters(name, actor != null && actor.supervisor());
     }
 
     @Override public String getName() { return name; }
@@ -50,9 +50,13 @@ final class DetectionOperationTools implements AgentTool {
     public String getDescription() {
         return switch (name) {
             case "list_upload_batches" -> "分页查上传批次(SC)，可筛选可派单(awaitingDispatch)与审批状态。";
-            case "manage_upload_batch" -> "操作上传批次(SC)：SUBMIT 提交审批(员工) / APPROVE 批准 / REJECT 退回(主管，退回需填 reason)。";
+            case "manage_upload_batch" -> actor != null && actor.supervisor()
+                    ? "审批或提交上传批次(SC)：APPROVE 批准 / REJECT 退回（退回需填 reason）/ SUBMIT 提交审批。"
+                    : "提交本人上传批次(SC)进入审批（action 填 SUBMIT）。";
             case "dispatch_detection_task" -> "将已审批上传批次(SC)派发初检任务(JC)，assignee 传姓名/工号/账号。";
-            case "operate_detection_task" -> "操作检测任务(JC)：START 启动检测 / RETRY 重跑检测 / REASSIGN 改派初检员(需 assignee)。";
+            case "operate_detection_task" -> actor != null && actor.supervisor()
+                    ? "操作检测任务(JC)：START 启动检测 / RETRY 重跑检测 / REASSIGN 改派初检员（需 assignee）。"
+                    : "操作本人检测任务(JC)：START 启动检测 / RETRY 重跑检测。";
             case "assign_quality_review" -> "将已初检任务(JC)分派复检员工或主管复检(FJ)。";
             case "submit_quality_stage" -> "提交复检/处置/返工结果：stage=REVIEW(复检结论)/DISPOSITION(质量处置)/REWORK(返工结果)。";
             case "list_duplicate_tickets" -> "查待处理重复图片复查记录。";
@@ -62,7 +66,7 @@ final class DetectionOperationTools implements AgentTool {
         };
     }
 
-    private static Map<String, Object> buildParameters(String name) {
+    private static Map<String, Object> buildParameters(String name, boolean supervisor) {
         var props = new LinkedHashMap<String, Object>();
         List<String> required;
         switch (name) {
@@ -75,9 +79,11 @@ final class DetectionOperationTools implements AgentTool {
                 required = List.of();
             }
             case "manage_upload_batch" -> {
-                props.put("action", Map.of("type", "string", "enum", List.of("SUBMIT", "APPROVE", "REJECT")));
+                props.put("action", Map.of("type", "string", "enum", supervisor ? List.of("SUBMIT", "APPROVE", "REJECT") : List.of("SUBMIT")));
                 props.put("taskRef", Map.of("type", "string", "minLength", 1, "maxLength", 128, "description", "SC 短号或 taskId"));
-                props.put("reason", Map.of("type", "string", "maxLength", 500, "description", "退回时必填"));
+                if (supervisor) {
+                    props.put("reason", Map.of("type", "string", "maxLength", 500, "description", "退回时必填"));
+                }
                 required = List.of("action", "taskRef");
             }
             case "dispatch_detection_task" -> {
@@ -87,9 +93,11 @@ final class DetectionOperationTools implements AgentTool {
                 required = List.of("uploadTaskRef", "assignee");
             }
             case "operate_detection_task" -> {
-                props.put("action", Map.of("type", "string", "enum", List.of("START", "RETRY", "REASSIGN")));
+                props.put("action", Map.of("type", "string", "enum", supervisor ? List.of("START", "RETRY", "REASSIGN") : List.of("START", "RETRY")));
                 props.put("taskRef", Map.of("type", "string", "minLength", 1, "maxLength", 128, "description", "JC 短号或 taskId"));
-                props.put("assignee", Map.of("type", "string", "maxLength", 64));
+                if (supervisor) {
+                    props.put("assignee", Map.of("type", "string", "maxLength", 64));
+                }
                 props.put("modelId", Map.of("type", "integer", "minimum", 1, "maximum", 2147483647));
                 props.put("threshold", Map.of("type", "number", "minimum", 0.3, "maximum", 0.8, "default", 0.5));
                 required = List.of("action", "taskRef");

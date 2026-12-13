@@ -128,6 +128,7 @@
               <span class="plugin-group-title">内置工具插件</span>
               <span class="plugin-group-count">{{ filteredToolPlugins.length }}</span>
             </button>
+            <span class="plugin-status-pill">{{ isSupervisor ? '当前角色：主管授权工具' : '当前角色：员工授权工具' }}</span>
           </div>
 
           <div v-if="toolsOpen" class="plugin-grid" v-loading="loading && !toolPlugins.length">
