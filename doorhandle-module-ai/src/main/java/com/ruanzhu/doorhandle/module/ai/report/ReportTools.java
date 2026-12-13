@@ -28,7 +28,9 @@ public final class ReportTools implements AgentTool {
         case "create_report_draft"->"保存本人检测报告（已保存待提交；初检报告标题以【初检报告】开头且无需单独送审，复检报告标题以【复检报告】开头）。";
         case "edit_report_draft"->"修改本人已保存（待提交）报告(先读版本 expectedVersion)。";
         case "submit_quality_report"->"将本人已保存的复检报告正式提交主管审核(需 expectedVersion；初检报告无需单独送审)。";
-        case "save_and_submit_review_report"->"一次完成复检报告保存并提交主管审核（可选同时保存 initialTitle/initialNarrative 初检报告；主管如明确要求终审通过还可传 approveReason 一步完成审核）。";
+        case "save_and_submit_review_report"->actor!=null&&actor.supervisor()
+                ?"一次完成复检报告保存并提交主管审核（可选同时保存 initialTitle/initialNarrative 初检报告；主管如明确要求终审通过还可传 approveReason 一步完成审核）。"
+                :"一次完成复检报告保存并正式提交审核（可选同时保存 initialTitle/initialNarrative 初检报告）。";
         case "withdraw_quality_report"->"撤回本人待审核报告(需 expectedVersion)。";
         case "revise_quality_report"->"基于已有报告创建修订版(需 expectedVersion)。";
         case "decide_quality_report"->"主管审核通过/驳回他人待审核报告(需 expectedVersion 与 reason)。";
@@ -41,7 +43,7 @@ public final class ReportTools implements AgentTool {
             case "create_report_draft"->{fields.put("taskId",Map.of("type","string","pattern","^[A-Za-z0-9_-]{1,128}$"));draftFields(fields);required=List.of("taskId","title","narrative");}
             case "edit_report_draft"->{fields.put("reportId",reportId());fields.put("expectedVersion",integer(1,Integer.MAX_VALUE,1));draftFields(fields);required=List.of("reportId","expectedVersion","title","narrative");}
             case "submit_quality_report","withdraw_quality_report","revise_quality_report"->{fields.put("reportId",reportId());fields.put("expectedVersion",integer(1,Integer.MAX_VALUE,1));required=List.of("reportId","expectedVersion");}
-            case "save_and_submit_review_report"->{fields.put("taskId",Map.of("type","string","pattern","^[A-Za-z0-9_-]{1,128}$"));draftFields(fields);fields.put("initialTitle",text(1,120));fields.put("initialNarrative",text(1,10000));fields.put("approveReason",text(1,1000));required=List.of("taskId","title","narrative");}
+            case "save_and_submit_review_report"->{fields.put("taskId",Map.of("type","string","pattern","^[A-Za-z0-9_-]{1,128}$"));draftFields(fields);fields.put("initialTitle",text(1,120));fields.put("initialNarrative",text(1,10000));if(actor!=null&&actor.supervisor())fields.put("approveReason",text(1,1000));required=List.of("taskId","title","narrative");}
             case "decide_quality_report"->{fields.put("reportId",reportId());fields.put("expectedVersion",integer(1,Integer.MAX_VALUE,1));fields.put("decision",Map.of("type","string","enum",List.of("APPROVE","REJECT")));fields.put("reason",text(1,1000));required=List.of("reportId","expectedVersion","decision","reason");}
             default->throw new IllegalArgumentException("未登记报告工具");
         }
