@@ -27,6 +27,20 @@ class ReportToolsTest {
     QualityReportAgentApi.Detail detail(){return new QualityReportAgentApi.Detail(new QualityReportAgentApi.Summary(reportId,"task-1","报告","DRAFT",1,"alice"),"草稿",Map.of("totalImages",4),null,null,"/quality/reports?reportId="+reportId);}
     ToolResultBlock call(String tool,Map<String,Object> input){return new ReportTools(tool,employee,"run-1",reports,json).callAsync(ToolCallParam.builder().input(input).toolUseBlock(ToolUseBlock.builder().id("report-call").name(tool).input(input).build()).build()).block(Duration.ofSeconds(5));}
     String text(ToolResultBlock r){return r.getOutput().stream().filter(TextBlock.class::isInstance).map(TextBlock.class::cast).map(TextBlock::getText).reduce("",String::concat);}
+    @Test void approvalRejectsBlankPlaceholderOrOversizedReasonsBeforeWriting(){
+        var supervisor=new AgentActor(7,"lead",AgentActor.Role.SUPERVISOR);
+        for (String name : List.of("decide_quality_report","save_and_submit_review_report")) {
+            var tool=new ReportTools(name,supervisor,"approval-input",reports,json);
+            for (String reason : List.of("　","-", "字".repeat(501))) {
+                Map<String,Object> args=name.equals("decide_quality_report")
+                    ? Map.of("reportId",reportId,"decision","APPROVE","expectedVersion",2,"reason",reason)
+                    : Map.of("taskId","task-1","title","复检报告","narrative","核对完成","approveReason",reason);
+                var response=tool.callAsync(ToolCallParam.builder().input(args).build()).block(Duration.ofSeconds(5));
+                assertThat(text(response)).contains("参数不合法");
+            }
+        }
+        verifyNoInteractions(reports);
+    }
     @Test void writesUseBoundActorRunAndCallButNeverAcceptIdentityOrConfirmationParameters(){
         var args=Map.<String,Object>of("taskId","task-1","title","报告","narrative","草稿");when(reports.write(employee,"run-1","report-call","create_report_draft",args)).thenReturn(detail());
         assertThat(text(call("create_report_draft",args))).contains("PRIVATE_DRAFT_SAVED","尚未送主管审核","DRAFT");

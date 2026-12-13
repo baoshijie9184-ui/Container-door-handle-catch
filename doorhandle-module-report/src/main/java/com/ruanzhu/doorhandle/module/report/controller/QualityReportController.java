@@ -16,7 +16,7 @@ import java.util.*;
 
 @RestController
 @RequestMapping("/api/detection/reports")
-@Tag(name="报告与审批",description="私人草稿、冻结提交、独立主管审批和已审批快照导出")
+@Tag(name="报告与审批",description="私人草稿、冻结提交、主管审批和已审批快照导出")
 public class QualityReportController {
     private final QualityReportService service;
     public QualityReportController(QualityReportService service){this.service=service;}

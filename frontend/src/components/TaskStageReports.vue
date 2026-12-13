@@ -169,9 +169,6 @@
               </el-button>
             </div>
           </div>
-          <p v-else-if="isSupervisor" class="slot-empty-note">
-            当前报告由您本人提交，已推送其他主管进行独立审核。
-          </p>
         </div>
       </article>
     </div>
@@ -273,11 +270,7 @@ const approvalState = computed(() => {
   return { code: 'SUBMITTED', type: 'warning', label: '待主管审核' }
 })
 
-const canApproveInline = computed(() => {
-  const r = latestReviewReport.value
-  if (!isSupervisor.value || !r || r.status !== 'SUBMITTED') return false
-  return String(r.ownerUserId) !== String(userStore.identity?.userId)
-})
+const canApproveInline = computed(() => isSupervisor.value && latestReviewReport.value?.status === 'SUBMITTED')
 
 function stageStatusTag(stage, stageDone, list, relatedReviewList = []) {
   if (stage === 'INITIAL') {

@@ -33,7 +33,7 @@ public final class ReportTools implements AgentTool {
                 :"一次完成复检报告保存并正式提交审核（任务须已完成复检核验；可选同时保存 initialTitle/initialNarrative 初检报告）。";
         case "withdraw_quality_report"->"撤回本人待审核报告(需 expectedVersion)。";
         case "revise_quality_report"->"基于已有报告创建修订版(需 expectedVersion)。";
-        case "decide_quality_report"->"主管审核通过/驳回他人待审核报告(需 expectedVersion 与 reason)。";
+        case "decide_quality_report"->"主管可通过或驳回待审报告，包括本人提交的报告。需提供 expectedVersion 和审批意见 reason。";
         default->throw new IllegalArgumentException("未登记报告工具");};}
     public Map<String,Object> getParameters(){
         var fields=new LinkedHashMap<String,Object>();List<String> required;
@@ -43,8 +43,8 @@ public final class ReportTools implements AgentTool {
             case "create_report_draft"->{fields.put("taskId",Map.of("type","string","pattern","^[A-Za-z0-9_-]{1,128}$"));draftFields(fields);required=List.of("taskId","title","narrative");}
             case "edit_report_draft"->{fields.put("reportId",reportId());fields.put("expectedVersion",integer(1,Integer.MAX_VALUE,1));draftFields(fields);required=List.of("reportId","expectedVersion","title","narrative");}
             case "submit_quality_report","withdraw_quality_report","revise_quality_report"->{fields.put("reportId",reportId());fields.put("expectedVersion",integer(1,Integer.MAX_VALUE,1));required=List.of("reportId","expectedVersion");}
-            case "save_and_submit_review_report"->{fields.put("taskId",Map.of("type","string","pattern","^[A-Za-z0-9_-]{1,128}$"));draftFields(fields);fields.put("initialTitle",text(1,120));fields.put("initialNarrative",text(1,10000));if(actor!=null&&actor.supervisor())fields.put("approveReason",text(1,1000));required=List.of("taskId","title","narrative");}
-            case "decide_quality_report"->{fields.put("reportId",reportId());fields.put("expectedVersion",integer(1,Integer.MAX_VALUE,1));fields.put("decision",Map.of("type","string","enum",List.of("APPROVE","REJECT")));fields.put("reason",text(1,1000));required=List.of("reportId","expectedVersion","decision","reason");}
+            case "save_and_submit_review_report"->{fields.put("taskId",Map.of("type","string","pattern","^[A-Za-z0-9_-]{1,128}$"));draftFields(fields);fields.put("initialTitle",text(1,120));fields.put("initialNarrative",text(1,10000));if(actor!=null&&actor.supervisor())fields.put("approveReason",text(1,500));required=List.of("taskId","title","narrative");}
+            case "decide_quality_report"->{fields.put("reportId",reportId());fields.put("expectedVersion",integer(1,Integer.MAX_VALUE,1));fields.put("decision",Map.of("type","string","enum",List.of("APPROVE","REJECT")));fields.put("reason",text(1,500));required=List.of("reportId","expectedVersion","decision","reason");}
             default->throw new IllegalArgumentException("未登记报告工具");
         }
         return Map.of("type","object","additionalProperties",false,"properties",fields,"required",required);
@@ -94,13 +94,13 @@ public final class ReportTools implements AgentTool {
         for(var entry:args.entrySet()){
             String key=entry.getKey();Object value=entry.getValue();
             if(Set.of("page","size","expectedVersion").contains(key)){number(args,key,1,key.equals("expectedVersion")?Integer.MAX_VALUE:key.equals("page")?10000:100);continue;}
-            int max=Set.of("narrative","initialNarrative").contains(key)?10000:Set.of("reason","approveReason").contains(key)?1000:Set.of("title","initialTitle").contains(key)?120:128;
+            int max=Set.of("narrative","initialNarrative").contains(key)?10000:Set.of("reason","approveReason").contains(key)?500:Set.of("title","initialTitle").contains(key)?120:128;
             if(!(value instanceof String s)||s.isBlank()||s.length()>max)throw new IllegalArgumentException();
             if(key.equals("reportId")&&!s.matches("(?:qr-[A-Za-z0-9-]{3,60}|RPT-[A-Za-z0-9_-]{3,60})"))throw new IllegalArgumentException();
             if(key.equals("taskId")&&!s.matches("[A-Za-z0-9_-]{1,128}"))throw new IllegalArgumentException();
             if(key.equals("status")&&!Set.of("DRAFT","SUBMITTED","APPROVED","REJECTED","WITHDRAWN").contains(s))throw new IllegalArgumentException();
             if(key.equals("decision")&&!Set.of("APPROVE","REJECT").contains(s))throw new IllegalArgumentException();
-            if(key.equals("reason")&&Set.of("n/a","na","none","null","-").contains(s.trim().toLowerCase(Locale.ROOT)))throw new IllegalArgumentException();
+            if(Set.of("reason","approveReason").contains(key)&&Set.of("n/a","na","none","null","-").contains(s.trim().toLowerCase(Locale.ROOT)))throw new IllegalArgumentException();
         }
     }
     private static int number(Map<String,Object> args,String key,int defaultValue,int max){

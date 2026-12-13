@@ -204,7 +204,7 @@
             <template v-if="own && detail.status === 'DRAFT'"><el-button :disabled="busy" @click="openEdit"><AppIcon name="Edit" :size="15" />编辑报告</el-button><el-button v-if="!detailIsInitialReport" type="primary" :loading="busy" @click="openTransition('submit')"><AppIcon name="DocumentChecked" :size="15" />提交主管审核</el-button></template>
             <el-button v-if="own && detail.status === 'SUBMITTED'" :disabled="busy" @click="openTransition('withdraw')">撤回申请</el-button>
             <el-button v-if="own && ['APPROVED', 'REJECTED', 'WITHDRAWN'].includes(detail.status)" :loading="busy" :type="detail.status === 'REJECTED' ? 'primary' : 'default'" @click="runCommand('revise')">创建修订版</el-button>
-            <template v-if="isSupervisor && !own && detail.status === 'SUBMITTED'"><el-button type="primary" :disabled="busy" @click="openDecision('APPROVE')">审批通过</el-button><el-button type="danger" plain :disabled="busy" @click="openDecision('REJECT')">驳回报告</el-button></template>
+            <template v-if="isSupervisor && detail.status === 'SUBMITTED'"><el-button type="primary" :disabled="busy" @click="openDecision('APPROVE')">审批通过</el-button><el-button type="danger" plain :disabled="busy" @click="openDecision('REJECT')">驳回报告</el-button></template>
           </template>
         </div>
       </template>
@@ -301,7 +301,10 @@ const emptyApprovalQueue = computed(() => approvalOnly.value && listLoaded.value
 const reportNextStep = computed(() => {
   const state = detail.value?.status
   if (state === 'DRAFT') return own.value ? '核对编写意见和检测依据后，可提交主管审核。' : '报告已保存（待提交），需编写人提交后才能进入审核。'
-  if (state === 'SUBMITTED') return own.value ? (isSupervisor.value ? '由其他主管审批。如需修改，先撤回申请。' : '需要修改时，先撤回申请，再创建修订报告。') : isSupervisor.value ? '核对检测依据和编写意见，再填写审批决定。' : '等待主管审批。'
+  if (state === 'SUBMITTED') {
+    if (isSupervisor.value) return '请核对检测依据，填写审批意见后通过或驳回报告。'
+    return own.value ? '需要修改时，先撤回申请，再创建修订报告。' : '等待主管审批。'
+  }
   if (state === 'APPROVED') return own.value ? '报告已审批通过并整合至任务详细数据 JSON，可按需创建修订报告。' : '报告已审批通过并整合至任务详细数据 JSON。任务处置在检测记录中查看。'
   if (state === 'REJECTED') return '编写人可根据审批意见创建修订报告。'
   if (state === 'WITHDRAWN') return '编写人可创建修订报告。'

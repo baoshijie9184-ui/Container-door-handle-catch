@@ -26,7 +26,7 @@ import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
 
-/** 私人草稿、冻结提交及独立人工审批；不修改任务推理结果、复检或放行状态。 */
+/** 私人草稿、冻结提交及主管审批；不修改任务推理结果、复检或放行状态。 */
 @Service
 @Transactional(isolation=Isolation.READ_COMMITTED,rollbackFor=Exception.class)
 public class QualityReportService {
@@ -67,12 +67,11 @@ public class QualityReportService {
         if(page<1||page>10000||size<1||size>100||(keyword!=null&&keyword.length()>128))fail(400,"查询参数不正确");
         if(status!=null&&!status.isBlank()&&!Set.of("DRAFT","SUBMITTED","APPROVED","REJECTED","WITHDRAWN").contains(status))fail(400,"报告状态不正确");
         var params=new HashMap<String,Object>();params.put("owner",actor.userId());params.put("username",actor.username());
-        String where;
+        String where="(r.owner_user_id=:owner"+(actor.supervisor()?" OR r.status<>'DRAFT'":"")+")";
         if(awaitingMyApproval) {
             supervisor(actor);
-            where="r.owner_user_id<>:owner";
             status="SUBMITTED";
-        } else where="(r.owner_user_id=:owner"+(actor.supervisor()?" OR r.status<>'DRAFT'":"")+")";
+        }
         if(!actor.supervisor())where+=" AND ("+policy.actorPredicate("t.",policy.stableIdentityActive()?":owner":":username",":owner")
                 +" OR EXISTS (SELECT 1 FROM runtime_state g WHERE g.namespace='STAFF_REPORT_TRANSFER' AND g.owner_id=r.owner_user_id AND g.scope_key=BINARY r.report_id AND g.state_code='ASSIGNED'))";
         if(status!=null&&!status.isBlank()){where+=" AND r.status=:status";params.put("status",status);}
@@ -171,7 +170,7 @@ public class QualityReportService {
         return newDraft(actor,task,id,InspectionTerms.reportTitle(row.title()),display(row).narrative(),request.requestId(),digest);
     }
     public Preview preview(Identity actor,String id,DecisionPreview request) {
-        actor=current(actor);supervisor(actor);var row=authorized(actor,id,true);independent(actor,row);
+        actor=current(actor);supervisor(actor);var row=authorized(actor,id,true);
         version(row,request.expectedVersion());state(row,"SUBMITTED");validateDecision(request.decision(),request.reason());integrity(row);
         if("APPROVE".equals(request.decision()))approveGate(row,task(actor,row.taskId(),true));
         String token=UUID.randomUUID().toString().replace("-","")+UUID.randomUUID().toString().replace("-","");
@@ -179,7 +178,7 @@ public class QualityReportService {
         return new Preview(view(row),request.decision(),request.reason().trim(),token,ReportTime.fromUtc(expires));
     }
     public View decide(Identity actor,String id,Decision request) {
-        actor=current(actor);supervisor(actor);var row=authorized(actor,id,true);independent(actor,row);
+        actor=current(actor);supervisor(actor);var row=authorized(actor,id,true);
         validateDecision(request.decision(),request.reason());
         String digest=commandDigest("DECIDE",id,request);var repeated=repeat(actor,request.requestId(),digest);if(repeated!=null)return repeated;
         version(row,request.expectedVersion());state(row,"SUBMITTED");integrity(row);
@@ -416,7 +415,6 @@ public class QualityReportService {
     private Identity current(Identity actor){if(actor==null)throw new SecurityException("请先登录");return changeHistoryEnabled||collaborationMutationsEnabled?users.lockCurrent(actor.userId(),actor.username()):users.current(actor.userId(),actor.username());}
     private void owner(Identity actor,Row row){if(actor.userId()!=row.ownerUserId())throw new SecurityException("只有报告本人可以修改草稿或撤回");}
     private void supervisor(Identity actor){if(!actor.supervisor())throw new SecurityException("只有主管可以审批报告");}
-    private void independent(Identity actor,Row row){if(actor.userId()==row.ownerUserId())fail(403,"报告需要其他主管独立审批");}
     private void version(Row row,Integer expected){if(expected==null||expected!=row.version())fail(409,"报告版本已更新，请刷新后重试");}
     private void state(Row row,String expected){if(!expected.equals(row.status()))fail(409,"当前报告状态不允许此操作");}
     private void eligible(DetectionTask task){if(!Set.of("COMPLETED","PARTIAL_FAILED").contains(Objects.toString(task.getStatus(),"")))fail(409,"只有已完成或部分失败的检测任务可以编写报告");}
@@ -584,7 +582,7 @@ public class QualityReportService {
     }
     private static LocalDateTime now(){return LocalDateTime.now(ReportTime.BEIJING).truncatedTo(ChronoUnit.SECONDS);}
     private static void validateText(String title,String narrative){if(title==null||title.isBlank()||title.length()>120||narrative==null||narrative.isBlank()||narrative.length()>10000)fail(400,"报告标题或意见不正确");}
-    private static void validateDecision(String decision,String reason){if(!Set.of("APPROVE","REJECT").contains(Objects.toString(decision,""))||reason==null||reason.isBlank()||reason.length()>500)fail(400,"审批决定及意见不正确");}
+    private static void validateDecision(String decision,String reason){if(!Set.of("APPROVE","REJECT").contains(Objects.toString(decision,""))||reason==null||reason.codePoints().allMatch(c->Character.isWhitespace(c)||Character.isSpaceChar(c))||reason.length()>500)fail(400,"审批决定及意见不正确");}
     private String encode(Object value){try{return json.writeValueAsString(value);}catch(Exception error){throw new IllegalStateException("报告数据编码失败",error);}}
     private Map<String,Object> decode(String value){try{return json.readValue(value,new TypeReference<LinkedHashMap<String,Object>>(){});}catch(Exception error){throw new IllegalStateException("报告依据读取失败",error);}}
     private static String sha(String value){try{return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8)));}catch(Exception error){throw new IllegalStateException(error);}}

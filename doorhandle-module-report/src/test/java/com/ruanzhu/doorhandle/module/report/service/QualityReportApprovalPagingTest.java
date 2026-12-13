@@ -24,14 +24,14 @@ class QualityReportApprovalPagingTest {
         assertEquals("甲板一线", InspectionTerms.reviewStation("甲板一线"));
     }
 
-    @Test void approvalQueueExcludesSelfBeforePagingAndUsesSameFilterForCount() {
+    @Test void approvalQueueIncludesSelfBeforePagingAndUsesSameFilterForCount() {
         var actor = new BusinessUserDirectory.Identity(9, "supervisor", true);
         var repository = mock(QualityReportRepository.class);
         when(repository.jdbc()).thenReturn(mock(JdbcTemplate.class));
         var service = new QualityReportService(repository, mock(DetectionTaskMapper.class),
                 (id, username) -> new BusinessUserDirectory.Identity(id, username, id == 9),
                 mock(DetectionTaskAccessPolicy.class), new ObjectMapper());
-        var where = "r.owner_user_id<>:owner AND r.status=:status";
+        var where = "(r.owner_user_id=:owner OR r.status<>'DRAFT') AND r.status=:status";
         Map<String, Object> filters = Map.of("owner", 9L, "username", "supervisor", "status", "SUBMITTED");
         when(repository.list(where, filters, 1, 5)).thenReturn(List.of());
         when(repository.count(where, filters)).thenReturn(7L);

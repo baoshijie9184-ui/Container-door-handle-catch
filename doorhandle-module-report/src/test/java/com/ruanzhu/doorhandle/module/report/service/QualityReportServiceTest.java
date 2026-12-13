@@ -140,11 +140,31 @@ class QualityReportServiceTest {
         assertThatThrownBy(()->service.withdraw(boss,row.reportId(),new Command(row.version(),key()))).isInstanceOf(SecurityException.class);
         assertThatThrownBy(()->service.edit(boss,row.reportId(),new Edit(row.version(),"标题","更改",key()))).isInstanceOf(SecurityException.class);
     }
-    @Test void employeesCannotApproveAndSupervisorCannotApproveOwnSubmission(){
+    @Test void employeesCannotApproveAndSupervisorsMustGiveReasonsForOwnSubmissions(){
         var row=submitted();assertThatThrownBy(()->service.preview(alice,row.reportId(),new DecisionPreview(row.version(),"APPROVE","意见"))).isInstanceOf(SecurityException.class);
         var draft=service.create(boss,new Create("task-1","主管草稿","意见",key()));var own=service.submit(boss,draft.reportId(),new Command(draft.version(),key()));
-        assertThatThrownBy(()->service.preview(boss,own.reportId(),new DecisionPreview(own.version(),"APPROVE","意见"))).hasMessageContaining("独立");
-        assertThat(service.decide(boss2,own.reportId(),approvedRequest(own,boss2)).status()).isEqualTo("APPROVED");
+        assertThat(service.list(boss,1,5,null,null,true).get("total")).isEqualTo(2L);
+        for (String action : List.of("APPROVE","REJECT")) {
+            assertThatThrownBy(()->service.preview(boss,own.reportId(),new DecisionPreview(own.version(),action,"　 "))).hasMessageContaining("意见");
+        }
+        var request=approvedRequest(own,boss);
+        assertThatThrownBy(()->service.decide(boss,own.reportId(),new Decision(own.version(),"APPROVE"," ",request.confirmationToken(),key()))).hasMessageContaining("意见");
+        var approved=service.decide(boss,own.reportId(),request);
+        assertThat(approved.status()).isEqualTo("APPROVED");
+        assertThat(approved.deciderUsername()).isEqualTo(boss.username());
+        assertThat(approved.decisionReason()).isEqualTo(request.reason());
+        assertThat(service.list(boss,1,5,null,null,true).get("total")).isEqualTo(1L);
+        assertThat(service.decide(boss2,row.reportId(),approvedRequest(row,boss2)).status()).isEqualTo("APPROVED");
+    }
+    @Test void anotherSupervisorCanRejectOwnReportAndAuditKeepsTheOpinion(){
+        var draft=service.create(boss2,new Create("task-2","复检报告","说明",key()));
+        var own=service.submit(boss2,draft.reportId(),new Command(draft.version(),key()));
+        var preview=service.preview(boss2,own.reportId(),new DecisionPreview(own.version(),"REJECT","请补全图片"));
+        var result=service.decide(boss2,own.reportId(),new Decision(own.version(),"REJECT",preview.reason(),preview.confirmationToken(),key()));
+        assertThat(result.status()).isEqualTo("REJECTED");
+        assertThat(service.audit(boss2,own.reportId())).anyMatch(a->a.action().equals("REJECT")
+                && boss2.username().equals(a.actorUsername()) && preview.reason().equals(a.reason()));
+        assertCheckViolation(()->jdbc.update("UPDATE quality_report SET decision_reason='   ' WHERE report_id=?",own.reportId()), "ck_quality_report_decision_reason");
     }
     @Test void rejectionAndRevisionKeepOriginalSnapshotAndHistory(){
         var row=submitted();var preview=service.preview(boss,row.reportId(),new DecisionPreview(row.version(),"REJECT","补充说明"));

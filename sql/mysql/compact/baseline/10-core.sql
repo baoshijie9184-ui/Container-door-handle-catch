@@ -417,7 +417,13 @@ CREATE TABLE quality_report (
     KEY idx_quality_report_task (task_id),
     CONSTRAINT ck_quality_report_status CHECK(status IN ('DRAFT','SUBMITTED','APPROVED','REJECTED','WITHDRAWN')),
     CONSTRAINT ck_quality_report_version CHECK(version>=0),
-    CONSTRAINT ck_quality_report_decision CHECK(status NOT IN ('APPROVED','REJECTED') OR (decider_user_id IS NOT NULL AND decider_user_id<>owner_user_id AND decided_at IS NOT NULL))
+    CONSTRAINT ck_quality_report_decision_reason CHECK (
+        status NOT IN ('APPROVED','REJECTED') OR (
+            decider_user_id IS NOT NULL AND decided_at IS NOT NULL
+            AND (decider_user_id <> owner_user_id OR
+                 (decision_reason IS NOT NULL AND REGEXP_LIKE(decision_reason, '[^[:space:]]')))
+        )
+    )
 ) ENGINE=InnoDB ROW_FORMAT=DYNAMIC DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 -- 独立复查工单：保留原20列及身份，不进入workflow_instance，不根据任务/图片哈希合并工单。

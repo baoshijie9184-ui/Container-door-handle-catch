@@ -3,7 +3,7 @@
   <modelVersion>4.0.0</modelVersion>
   <parent><groupId>com.ruanzhu</groupId><artifactId>doorhandle-parent</artifactId><version>0.0.1-SNAPSHOT</version></parent>
   <artifactId>doorhandle-module-report</artifactId>
-  <description>质量报告与交付（报告服务边界）：草稿、冻结提交、独立审批、事件投递与多格式导出。</description>
+  <description>质量报告与交付（报告服务边界）：草稿、冻结提交、主管审批、事件投递与多格式导出。</description>
   <dependencies>
     <dependency><groupId>com.ruanzhu</groupId><artifactId>doorhandle-common</artifactId><version>${project.version}</version></dependency>
     <dependency><groupId>com.ruanzhu</groupId><artifactId>doorhandle-framework</artifactId><version>${project.version}</version></dependency>
