@@ -28,12 +28,17 @@
 
 ## ECS 统一验收与发布
 
-本节记录历史 ECS Jenkins 路径。用户自己的 Ubuntu 使用 [个人服务器隔离迁移](../database/compact-migration-orchestration.md#个人-ubuntu-上的隔离迁移)。
+仅在明确启用历史 ECS Jenkins 流程后执行本节。旧 `Jenkinsfile` 的 Windows 本地测试流程及 ECS 常驻 agent 方案已替换。重新启用前核对 SCM、流水线和实际回执。用户自己的 Ubuntu 使用 [个人服务器隔离迁移](../database/compact-migration-orchestration.md#个人-ubuntu-上的隔离迁移)。
+
+- 本地专用节点调度已启动的 ECS（私网地址 `172.29.146.74`），不新增常驻 ECS Jenkins agent 或额外 JRE。未经准入不得把 ECS 验收脚本改指实验室主机。流水线检查连通性、实例和执行身份，未就绪时明确失败并告知用户。
+- 使用 ECS 时，北京时间 09:00 至 24:00 保持开启。开关机由用户决定，云端启停不属于 CI/CD。禁止安排验收后关机任务，不查询 ECS 账单或卡券。
 
 1. 整合代码、前后端接线、迁移、夹具、取消和恢复后，再做跳测试构建。提交推送前核对 SCM 触发；同一固定提交只安排一轮完整验收。
 2. ECS 路径复用本地 Jenkins `http://127.0.0.1:8080/` 和 `doorhandle-local-ci`，只使用 [Jenkinsfile.ecs-monolith](../../Jenkinsfile.ecs-monolith)。核对远端 `java-cloud` 与 `TRUSTED_COMMIT` 一致。流水线通过 SSH/SCP 调度既有 ECS；[验证脚本](../../script/jenkins/verify-ecs.py) 用 `DOORHANDLE_ECS_INSTANCE_ID`、`DOORHANDLE_ECS_MACHINE_ID` 核验实例和机器身份。目标为 `Status=Stopped`、`StoppedMode=StopCharging` 或身份不匹配时停止，不启动实例、不转为 Windows 测试。
 3. 使用本轮专属目录、凭据与隔离数据库。真实 MySQL、Redis、Worker 及业务运行必须按 [固定验收清单](../../script/jenkins/compact-acceptance.json) 和 [29 表协议](../database/compact-deployment.md) 消费实际服务与证据，不用源码检查替代运行结果。
 4. 验收通过并确认同一候选后才能发布。生产与旧库演练门禁默认关闭；没有对应结果不得打开 `DOORHANDLE_COMPACT_RELEASE_READY` 或 `DOORHANDLE_COMPACT_REHEARSAL_READY`。测试结束回收本轮临时资源，不关闭 ECS 或停业务。若测试已结束且原报告已保全，只缺本地收证时使用 `ACTION=collect-existing-evidence`，用 `EXISTING_EVIDENCE_BUILD` 指定原构建号，不重跑同一轮测试。
+
+## 当前主站运维与业务变更
 
 常用运维和数据检查见 [服务器运行说明](服务器运行说明.md) 与 [备份恢复](单体备份恢复与运维检查.md)。过程报告留存于各轮原件目录，本页不复制历史验收结果。
 
