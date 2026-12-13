@@ -26,13 +26,14 @@ public class CollectionDispatchUploads implements CollectionUploadRegister {
                        s.scope_key AS reservedUploadNumber,
                        CASE WHEN s.payload_json->>'$.collectionUploaded'='true' THEN s.scope_key END AS uploadNumber,
                        t.total_images AS imageCount, t.region AS city,
-                       e.employee_number AS employeeNumber,
+                       e.employee_number AS employeeNumber, COALESCE(org.name, e.department) AS department,
                        COALESCE(e.name, NULLIF(NULLIF(t.collector,'unknown-collector'),'原采集人未提供')) AS employeeName,
                        t.device_name AS deviceCode, d.model_name AS modelName, d.station_code AS stationCode,
                        DATE_FORMAT(DATE_SUB(t.created_at, INTERVAL 8 HOUR),'%Y-%m-%dT%H:%i:%sZ') AS createdAt
                   FROM runtime_state s
                   JOIN detection_task t ON t.id=s.owner_id AND BINARY t.upload_number=BINARY s.scope_key
                   LEFT JOIN employee e ON e.employee_number=t.collector
+                  LEFT JOIN organization_department org ON org.id=e.department_id
                   LEFT JOIN device_management d ON d.device_code=t.device_name
                  WHERE s.namespace='BATCH_STAGE' AND s.state_code='ACTIVE' AND s.scope_key LIKE 'SC-%'
                    AND t.task_type IN ('BATCH','BATCH_DIRECT')

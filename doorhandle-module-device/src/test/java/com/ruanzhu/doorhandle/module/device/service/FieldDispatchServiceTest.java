@@ -47,6 +47,26 @@ class FieldDispatchServiceTest {
     }
 
     @Test
+    void listsAndSearchesCurrentDepartmentWithoutRewritingUnlinkedHistory() {
+        for (String type : List.of("COLLECTION", "MAINTENANCE")) {
+            String current = type.equals("COLLECTION") ? "采集部二组" : "维修部";
+            when(jdbc.queryForList(contains("current_department"), eq(FieldDispatchService.NAMESPACE), eq(type)))
+                    .thenReturn(List.of(
+                            Map.of("scope_key", "linked", "state_code", "ASSIGNED", "current_department", current,
+                                    "payload_json", "{\"employeeId\":79,\"department\":\"青岛前湾质检班\"}"),
+                            Map.of("scope_key", "legacy", "state_code", "COMPLETED",
+                                    "payload_json", "{\"department\":\"历史质检班\"}")));
+            var records = (List<?>) service.listTasks(type, "", current).get("records");
+            assertEquals(1, records.size());
+            assertEquals(current, ((Map<?, ?>) records.get(0)).get("department"));
+            assertEquals(List.of(), service.listTasks(type, "", "青岛前湾").get("records"));
+            var legacy = (List<?>) service.listTasks(type, "", "历史质检班").get("records");
+            assertEquals(1, legacy.size());
+            assertEquals("legacy", ((Map<?, ?>) legacy.get(0)).get("dispatchId"));
+        }
+    }
+
+    @Test
     void maintenanceDispatchRejectsNonFaultDevicesAndAcceptsFaultDevices() {
         var maintainer = new Employee();
         maintainer.setId(31L);
@@ -123,12 +143,13 @@ class FieldDispatchServiceTest {
                         "owner_id", 31L,
                         "revision", 1L,
                         "state_code", "ASSIGNED",
-                        "payload_json", "{\"dispatchId\":\"MNT-20261208-000001\",\"taskType\":\"MAINTENANCE\",\"deviceId\":8,\"usageRecordId\":205,\"status\":\"ASSIGNED\"}"
+                        "payload_json", "{\"dispatchId\":\"MNT-20261208-000001\",\"taskType\":\"MAINTENANCE\",\"deviceId\":8,\"usageRecordId\":205,\"department\":\"青岛前湾质检班\",\"status\":\"ASSIGNED\"}"
                 )));
 
         Map<String, Object> updated = service.updateStatus("MNT-20261208-000001",
                 new FieldDispatchService.StatusUpdateRequest("COMPLETED", "已修复验收正常", 1L));
         assertEquals("COMPLETED", updated.get("status"));
+        assertEquals("青岛前湾质检班", updated.get("department"));
         verify(usageLinks).returnUsageForMaintenanceDispatch(205L, 8L, "已修复验收正常", true);
         verify(jdbc).update(contains("SET status = 'IDLE', employee_id = NULL, last_maintenance_date = ?"), any(), eq(8L));
     }

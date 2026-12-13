@@ -191,8 +191,15 @@ public class FieldDispatchService {
         String term = keyword == null ? "" : keyword.trim().toLowerCase(Locale.ROOT);
 
         var rows = jdbc.queryForList(
-                "SELECT scope_key, owner_id, revision, state_code, payload_json, created_at, updated_at "
-                        + "FROM runtime_state WHERE namespace = ? AND payload_json->>'$.taskType'= ? ORDER BY created_at DESC, scope_key DESC",
+                """
+                SELECT r.scope_key, r.owner_id, r.revision, r.state_code, r.payload_json, r.created_at, r.updated_at,
+                       COALESCE(d.name, e.department) AS current_department
+                  FROM runtime_state r
+                  LEFT JOIN employee e ON e.id = NULLIF(r.payload_json->>'$.employeeId', 'null')
+                  LEFT JOIN organization_department d ON d.id = e.department_id
+                 WHERE r.namespace = ? AND r.payload_json->>'$.taskType' = ?
+                 ORDER BY r.created_at DESC, r.scope_key DESC
+                """,
                 NAMESPACE, taskType);
 
         boolean collection = "COLLECTION".equals(taskType);
@@ -201,6 +208,10 @@ public class FieldDispatchService {
         List<Map<String, Object>> items = new ArrayList<>();
         for (var row : rows) {
             Map<String, Object> item = parsePayload(row);
+            // Only project current affiliation into the list. Status writes must retain the original snapshot.
+            if (row.get("current_department") instanceof String department && !department.isBlank()) {
+                item.put("department", department);
+            }
             if ("UPLOAD_REGISTER".equals(item.get("source"))) {
                 // Older imported orders put the upload city in the worksite field.
                 item.putIfAbsent("city", CollectionCities.canonical((String) item.get("portLocation")));
@@ -570,9 +581,6 @@ public class FieldDispatchService {
                 map.putAll(objectMapper.readValue(String.valueOf(raw), MAP_TYPE));
             } catch (Exception ignored) {
             }
-        }
-        if (map.get("department") instanceof String name && name.endsWith("质检班")) {
-            map.put("department", name.substring(0, name.length() - 3) + "检测班");
         }
         map.putIfAbsent("dispatchId", row.get("scope_key"));
         map.put("status", row.get("state_code"));
