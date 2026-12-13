@@ -187,9 +187,10 @@
               </td>
               <td v-if="isCollection" class="col-finished">
                 <span class="field-label" aria-hidden="true">完成时间</span>
-                <span class="date-text">{{ row.status === 'COMPLETED' && row.completedAt ? formatDispatchTime(row.completedAt) : '—' }}</span>
+                <span v-if="row.status === 'COMPLETED' && row.completedAt" class="date-text">{{ formatDispatchTime(row.completedAt) }}</span>
+                <span v-else class="pending-time">—</span>
               </td>
-              <td class="col-actions">
+              <td class="col-actions" :class="{ 'is-uploading': row.source === 'UPLOAD_REGISTER' && !row.uploadNumber }">
                 <span class="field-label" aria-hidden="true">操作</span>
                 <div class="row-actions">
                   <span v-if="row.source === 'UPLOAD_REGISTER'" class="terminal-text">{{ row.uploadNumber ? '已完成' : '上传中' }}</span>
@@ -915,6 +916,7 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .field-dispatch-page {
+  container: dispatch-page / inline-size;
   display: grid;
   gap: 16px;
   width: 100%;
@@ -1472,14 +1474,24 @@ th.col-actions { width: 11%; }
   :is(.col-title, .col-number, .col-status, .col-actions) .field-label { display: none; }
   .maintenance .col-number { grid-column: 1 / 4; }
   .maintenance .col-title { grid-column: 1 / -1; }
-
+  .maintenance .col-number .cell-stack, .maintenance .col-title .cell-stack {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 14px;
+  }
+  .col-actions:has(.terminal-text):not(.is-uploading) { display: none; }
+  .col-finished:has(.pending-time) { display: none; }
 }
 @container dispatch (max-width: 850px) {
   .filter-search { flex-basis: 100%; max-width: none; }
   .status-tabs { flex-wrap: wrap; }
+}
+@container dispatch (max-width: 710px) {
   .dispatch-table tbody tr { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; }
   .col-status { grid-area: 1 / 2; }
-  .maintenance .col-number { grid-column: 1; }
+  .maintenance .col-number { grid-column: 1 / -1; }
+  .maintenance .col-status { grid-area: auto; justify-self: start; }
   .col-title, .col-actions { grid-column: 1 / -1; }
   .col-actions { justify-self: stretch; }
   .row-actions:has(button) { border-top: 1px solid var(--app-border); padding-top: 8px; }
@@ -1490,25 +1502,19 @@ th.col-actions { width: 11%; }
   .filter-search { flex-wrap: wrap; }
   .filter-search :deep(.el-input) { flex-basis: 100%; }
   .dispatch-table tbody tr { padding: 14px; gap: 10px; }
-  .maintenance .col-number { grid-column: 1 / -1; }
-  .maintenance .col-status { grid-area: auto; justify-self: start; }
+  .status-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
+  .status-tab { justify-content: center; }
   .col-issuer, .col-finished { grid-column: 1 / -1; }
   .col-issuer .cell-stack { display: flex; flex-wrap: wrap; gap: 4px 12px; }
-
 }
-@media (max-width: 1024px) {
-  .kpi-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+@container dispatch-page (max-width: 720px) {
+  .kpi-grid { gap: 8px; }
+  .kpi-card { justify-content: center; padding: 10px 4px; text-align: center; }
+  .kpi-icon { display: none; }
+  .kpi-value { font-size: 23px; }
+  .kpi-label { font-size: 14px; margin-top: 2px; }
 }
-
 @media (max-width: 640px) {
-  .kpi-grid,
-  .form-row-two {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .filter-search {
-    flex-basis: 100%;
-  }
+  .form-row-two { grid-template-columns: minmax(0, 1fr); }
 }
 </style>

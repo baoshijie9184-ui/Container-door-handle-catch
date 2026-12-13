@@ -137,7 +137,7 @@
               <FolderMetadataLink :task-id="row.taskId" :number="row.taskNumber" /> <span v-if="row.uploadNumber" class="stage-chain" aria-label="业务环节编号" :title="stageChain(row)">{{ stageChain(row) }}</span>
               <TaskNumber v-else-if="!row.taskNumber" :task-id="row.taskId" />
             </header>
-            <dl class="card-facts">
+            <dl class="card-facts" :class="{ 'upload-facts': uploadsOnly }">
               <template v-if="uploadsOnly">
                 <div><dt>上传人</dt><dd>{{ [row.creator, row.creatorName].filter(Boolean).join(' · ') || '未关联' }}</dd></div>
                 <div><dt>登记时间</dt><dd>{{ row.registeredAt || '—' }}</dd></div>
@@ -745,6 +745,13 @@ onBeforeUnmount(()=>{
   .board-cards { grid-template-columns:minmax(0,1fr); }
   .card-facts { grid-template-columns:repeat(3,minmax(0,1fr)); }
   .card-facts > div:last-child:nth-child(odd) { grid-column:auto; }
+}
+@container inspection-board (680px < width <= 930px) {
+  .upload-facts { grid-template-columns:repeat(6,minmax(0,1fr)); }
+  .upload-facts > div:nth-child(-n+2) { grid-column:span 3; display:flex; align-items:baseline; flex-wrap:wrap; gap:4px 12px; }
+  .upload-facts > div:nth-child(n+3) { grid-column:span 2; }
+  .upload-facts > div:nth-child(4):last-child { grid-column:span 3; }
+  .upload-facts > div:nth-child(3):nth-last-child(2) { grid-column:span 3; }
 }
 @container inspection-board (max-width: 680px) {
   .card-facts { grid-template-columns:repeat(2,minmax(0,1fr)); }
