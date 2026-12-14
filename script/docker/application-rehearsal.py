@@ -7,6 +7,7 @@ import gzip
 import hashlib
 from html.parser import HTMLParser
 import http.cookiejar
+from http.cookies import SimpleCookie
 import importlib.util
 import json
 import os
@@ -497,7 +498,7 @@ except Exception as error:
         return True
 
     def admit_candidate_schema(self, source):
-        # Full 131->29 migration and source/target restoration are separate prerequisites.
+        # Full 131->27 migration and source/target restoration are separate prerequisites.
         # This application rehearsal upgrades only independently compatible compact readers.
         self.verify_compact_schema(source)
         self.report['candidateMigrations']=[]
@@ -543,6 +544,12 @@ class Client:
         if method not in ('GET', 'HEAD', 'OPTIONS'):
             if path != '/api/auth/login' and self.account_context is not None:
                 metadata['X-Account-Context'] = self.account_context
+                # Match the browser's double-submit token for this URL and account.
+                probe = urllib.request.Request(self.base + path)
+                self.cookies.add_cookie_header(probe)
+                cookies = SimpleCookie(probe.get_header('Cookie', ''))
+                if 'XSRF-TOKEN' in cookies:
+                    metadata['X-XSRF-TOKEN'] = cookies['XSRF-TOKEN'].value
             # One ID per prepared command, retained if that Request is explicitly
             # sent again. Scenario commands with receipts supply their stable ID.
             request_id = value.get('requestId') if isinstance(value, dict) else None

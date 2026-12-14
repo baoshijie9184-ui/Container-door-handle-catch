@@ -63,6 +63,7 @@ class MemoryHttp(urllib.request.BaseHandler):
                     ('DOOR_HANDLE_TOKEN_' + self.context, 'access-' + self.context[0], '/'),
                     ('DOOR_HANDLE_REFRESH_TOKEN_' + self.context, 'refresh-' + self.context[0], '/api/auth')):
                 headers.add_header('Set-Cookie', name + '=' + value + '; Path=' + path + '; HttpOnly; SameSite=Lax')
+            headers.add_header('Set-Cookie', 'XSRF-TOKEN=csrf-' + self.context[0] + '; Path=/; SameSite=Lax')
             data = {'accountContext': self.context}
         elif request.selector == '/api/auth/check':
             data = checked(self.context)
@@ -98,6 +99,9 @@ def test_all_http_adapters_use_cookie_jar_origin_checked_context_and_original_co
     assert saved.get_header('Origin') == subject.base
     assert saved.get_header('Referer') == subject.base + '/'
     assert saved.get_header('X-account-context') == CONTEXT
+    assert login.get_header('X-xsrf-token') is None
+    assert check.get_header('X-xsrf-token') is None
+    assert saved.get_header('X-xsrf-token') == 'csrf-A'
     assert saved.get_header('X-request-id') == payload['requestId']
     assert json.loads(saved.data) == payload
     assert 'DOOR_HANDLE_CONTEXT=' + CONTEXT in saved.get_header('Cookie')
@@ -113,6 +117,7 @@ def test_separate_accounts_never_share_cookie_sessions_and_a_new_login_requires_
         scenarios.request(subject, 'POST', '/api/owned-command', {'requestId': 'isolated-command'})
     assert 'access-A' in first_wire.requests[-1].get_header('Cookie')
     assert 'access-B' not in first_wire.requests[-1].get_header('Cookie')
+    assert second_wire.requests[-1].get_header('X-xsrf-token') == 'csrf-B'
     assert second_wire.requests[-1].get_header('X-account-context') == 'B' * 43
     first.observe_auth('/api/auth/login', {'accountContext': 'B' * 43})
     assert first.account_context is None
