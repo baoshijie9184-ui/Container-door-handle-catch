@@ -106,7 +106,10 @@ class DetectionScopeLocalMysqlTest {
         Files.writeString(root.resolve("work/task-scope-local-mysql.json"),new ObjectMapper().writerWithDefaultPrettyPrinter().writeValueAsString(report));
     }
     private static HttpHeaders login(RestTemplate client,String base,String username) {
-        var response=client.postForEntity(base+"/api/auth/login",Map.of("username",username,"password",LocalMysqlFixture.value("loginPassword")),Map.class);
+        var origin=new HttpHeaders();
+        origin.setOrigin(LocalMysqlFixture.value("backendOrigin"));
+        var credentials=Map.of("username",username,"password",LocalMysqlFixture.value("loginPassword"));
+        var response=client.postForEntity(base+"/api/auth/login",new HttpEntity<>(credentials,origin),Map.class);
         assertThat(response.getBody().get("code")).isEqualTo(200);var headers=new HttpHeaders();
         headers.set(HttpHeaders.COOKIE,String.join("; ",response.getHeaders().get(HttpHeaders.SET_COOKIE).stream().map(cookie->cookie.split(";",2)[0]).toList()));
         return headers;

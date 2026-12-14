@@ -32,7 +32,7 @@ class ModelBudgetMySqlTest {
     static final String FIRST="dashscope:qwen-feature",SECOND="dashscope:glm-feature";
     @BeforeAll void start()throws Exception{context=new AnnotationConfigApplicationContext();context.getEnvironment().getPropertySources().addFirst(new org.springframework.core.env.MapPropertySource("budget-test",Map.of("app.model-budget.enabled","true")));context.register(Config.class,ModelBudgetService.class);context.refresh();jdbc=context.getBean(JdbcTemplate.class);service=context.getBean(ModelBudgetService.class);directory=context.getBean(Directory.class);fixture=new CompactQuotaFixture(context.getBean(DataSource.class));}
     @AfterAll void close(){try{if(fixture!=null)fixture.close();}finally{if(context!=null)context.close();}}
-    @BeforeEach void reset(){jdbc.update("DELETE FROM audit_event");jdbc.update("DELETE FROM llm_usage");jdbc.update("DELETE FROM workflow_instance WHERE parent_workflow_id IS NOT NULL");jdbc.update("DELETE FROM workflow_instance");jdbc.update("DELETE FROM llm_quota");jdbc.update("DELETE FROM users");jdbc.update("INSERT INTO users(id,username,password) VALUES(3,'boss','fixture'),(4,'member','fixture')");tickets.clear();directory.roles.put(3L,true);directory.account.set(new Identity(3,"boss",true));}
+    @BeforeEach void reset(){service.setQuotaManagementEnabled(false);jdbc.update("DELETE FROM audit_event");jdbc.update("DELETE FROM llm_usage");jdbc.update("DELETE FROM workflow_instance WHERE parent_workflow_id IS NOT NULL");jdbc.update("DELETE FROM workflow_instance");jdbc.update("DELETE FROM llm_quota");jdbc.update("DELETE FROM users");jdbc.update("INSERT INTO users(id,username,password) VALUES(3,'boss','fixture'),(4,'member','fixture')");tickets.clear();directory.roles.put(3L,true);directory.account.set(new Identity(3,"boss",true));}
     void policy(String id,long total){service.policy(new ModelBudgetService.Policy(id,total,80,null,0));}
     String key(){return UUID.randomUUID().toString();}
     Map<String,Object> usage(long input,long output){return Map.of("modelId",FIRST,"status","COMPLETED","inputTokens",input,"outputTokens",output,"cachedTokens",5);}
@@ -51,8 +51,12 @@ class ModelBudgetMySqlTest {
     @Test void unknownUsageRemainsUnknownAndNoProviderBalanceIsInvented(){policy(FIRST,1_000_000);start("attempt-missing",FIRST);finish("attempt-missing",Map.of("modelId",FIRST,"status","FAILED"));var row=entry(FIRST);assertThat(row.get("alert")).isEqualTo("USAGE_INCOMPLETE");@SuppressWarnings("unchecked")var use=(Map<String,Object>)row.get("usage");assertThat(((Number)use.get("unknownAttempts")).longValue()).isEqualTo(1);assertThat(row.get("liveProviderRemaining")).isNull();}
     @Test void observationsAreAppendOnlyIdempotentAndCannotBeDefaultedToZero(){policy(FIRST,1000);assertThatThrownBy(()->service.observe(new ModelBudgetService.Observation(FIRST,null,OffsetDateTime.now(ZoneOffset.UTC),"控制台核对",key()))).isInstanceOf(BusinessException.class);var request=new ModelBudgetService.Observation(FIRST,10L,OffsetDateTime.now(ZoneOffset.UTC),"控制台实际余额","observation-repeat");service.observe(request);service.observe(request);assertThat(service.observations(FIRST)).hasSize(1);assertThat(entry(FIRST).get("alert")).isEqualTo("LAST_OBSERVATION_WARNING");assertThatThrownBy(()->service.observe(new ModelBudgetService.Observation(FIRST,20L,request.observedAt(),"不同余额",request.requestId()))).isInstanceOf(BusinessException.class);}
     @Test void stalePolicyAndRevokedRoleCannotChangeQuota(){policy(FIRST,1000);assertThatThrownBy(()->service.policy(new ModelBudgetService.Policy(FIRST,2000L,80,null,1))).isInstanceOf(BusinessException.class);directory.roles.put(3L,false);assertThatThrownBy(()->service.overview()).isInstanceOf(BusinessException.class);assertThatThrownBy(()->service.policy(new ModelBudgetService.Policy(FIRST,5000L,80,null,2))).isInstanceOf(BusinessException.class);assertThat(jdbc.queryForObject("SELECT total_tokens FROM llm_quota WHERE scope_type='MODEL' AND model_id=?",Long.class,FIRST)).isEqualTo(1000);}
-    @Test void expiredAndExhaustedObservationsBlockOnlyTheirCandidate(){service.policy(new ModelBudgetService.Policy(FIRST,1000L,80,OffsetDateTime.now(ZoneOffset.UTC).minusHours(1),0));assertThatThrownBy(()->start("expired-attempt",FIRST)).isInstanceOf(ModelBudgetService.Exhausted.class);policy(SECOND,1000);service.observe(new ModelBudgetService.Observation(SECOND,0L,OffsetDateTime.now(ZoneOffset.UTC),"核对已耗尽",key()));assertThatThrownBy(()->start("empty-attempt",SECOND)).isInstanceOf(ModelBudgetService.Exhausted.class);assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM workflow_instance WHERE kind='LLM_PROVIDER_ATTEMPT'",Long.class)).isZero();}
-    @Test void routedFallbackRecordsActualCandidateWithoutCallingBlockedProvider(){policy(FIRST,0);policy(SECOND,1000);var primary=mock(Model.class);var fallback=mock(Model.class);when(primary.getModelName()).thenReturn("primary");when(fallback.getModelName()).thenReturn("backup");var response=ChatResponse.builder().content(List.of(TextBlock.builder().text("本地脚本响应").build())).build();when(fallback.stream(anyList(),anyList(),any())).thenReturn(Flux.just(response));var settings=new AgentModelProperties();settings.setMaxOutputTokens(64);var route=new ManagedAgentModel(List.of(new ManagedAgentModel.Candidate(FIRST,"dashscope",primary,circuit()),new ManagedAgentModel.Candidate(SECOND,"dashscope",fallback,circuit())),null,settings,true).budget(service);assertThat(routed(route)).isSameAs(response);verify(primary,never()).stream(anyList(),anyList(),any());verify(fallback,times(1)).stream(anyList(),anyList(),any());assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM workflow_instance WHERE kind='LLM_PROVIDER_ATTEMPT' AND resource_id=?",Long.class,FIRST)).isZero();assertThat(jdbc.queryForObject("SELECT status FROM workflow_instance WHERE kind='LLM_PROVIDER_ATTEMPT' AND resource_id=?",String.class,SECOND)).isEqualTo("NEEDS_REVIEW");}
+    @Test void expiredAndExhaustedObservationsBlockOnlyTheirCandidate(){
+        service.setQuotaManagementEnabled(true);
+        service.policy(new ModelBudgetService.Policy(FIRST,1000L,80,OffsetDateTime.now(ZoneOffset.UTC).minusHours(1),0));assertThatThrownBy(()->start("expired-attempt",FIRST)).isInstanceOf(ModelBudgetService.Exhausted.class);policy(SECOND,1000);service.observe(new ModelBudgetService.Observation(SECOND,0L,OffsetDateTime.now(ZoneOffset.UTC),"核对已耗尽",key()));assertThatThrownBy(()->start("empty-attempt",SECOND)).isInstanceOf(ModelBudgetService.Exhausted.class);assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM workflow_instance WHERE kind='LLM_PROVIDER_ATTEMPT'",Long.class)).isZero();}
+    @Test void routedFallbackRecordsActualCandidateWithoutCallingBlockedProvider(){
+        service.setQuotaManagementEnabled(true);
+        policy(FIRST,0);policy(SECOND,1000);var primary=mock(Model.class);var fallback=mock(Model.class);when(primary.getModelName()).thenReturn("primary");when(fallback.getModelName()).thenReturn("backup");var response=ChatResponse.builder().content(List.of(TextBlock.builder().text("本地脚本响应").build())).build();when(fallback.stream(anyList(),anyList(),any())).thenReturn(Flux.just(response));var settings=new AgentModelProperties();settings.setMaxOutputTokens(64);var route=new ManagedAgentModel(List.of(new ManagedAgentModel.Candidate(FIRST,"dashscope",primary,circuit()),new ManagedAgentModel.Candidate(SECOND,"dashscope",fallback,circuit())),null,settings,true).budget(service);assertThat(routed(route)).isSameAs(response);verify(primary,never()).stream(anyList(),anyList(),any());verify(fallback,times(1)).stream(anyList(),anyList(),any());assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM workflow_instance WHERE kind='LLM_PROVIDER_ATTEMPT' AND resource_id=?",Long.class,FIRST)).isZero();assertThat(jdbc.queryForObject("SELECT status FROM workflow_instance WHERE kind='LLM_PROVIDER_ATTEMPT' AND resource_id=?",String.class,SECOND)).isEqualTo("NEEDS_REVIEW");}
     @Test void failedLedgerCannotEmitAProviderRequestOrTryAnotherProvider(){policy(FIRST,1000);var primary=mock(Model.class);var fallback=mock(Model.class);when(primary.getModelName()).thenReturn("primary");when(fallback.getModelName()).thenReturn("backup");jdbc.execute("ALTER TABLE workflow_instance ADD CONSTRAINT deny_attempt CHECK(kind<>'LLM_PROVIDER_ATTEMPT' OR resource_id<>'"+FIRST+"')");try{var route=new ManagedAgentModel(List.of(new ManagedAgentModel.Candidate(FIRST,"dashscope",primary,circuit()),new ManagedAgentModel.Candidate(SECOND,"dashscope",fallback,circuit())),null,new AgentModelProperties(),true).budget(service);assertThatThrownBy(()->routed(route)).isInstanceOf(IllegalStateException.class);verify(primary,never()).stream(anyList(),anyList(),any());verify(fallback,never()).stream(anyList(),anyList(),any());}finally{jdbc.execute("ALTER TABLE workflow_instance DROP CHECK deny_attempt");}}
     @Test void concurrentObservationRetryHasOnlyOnePersistentCheckpoint()throws Exception{policy(FIRST,1000);var request=new ModelBudgetService.Observation(FIRST,900L,OffsetDateTime.now(ZoneOffset.UTC),"相同控制台核对","concurrent-observation");var pool=Executors.newFixedThreadPool(2);try{var a=pool.submit(()->service.observe(request));var b=pool.submit(()->service.observe(request));a.get(5,TimeUnit.SECONDS);b.get(5,TimeUnit.SECONDS);assertThat(service.observations(FIRST)).hasSize(1);}finally{pool.shutdownNow();}}
     @Test void concurrentCrossModelObservationIdentityHasOneWinnerAndOneBusinessConflict()throws Exception {
@@ -140,20 +144,42 @@ class ModelBudgetMySqlTest {
                 .isEqualTo("NEEDS_REVIEW");
         assertThatThrownBy(()->service.finished(ticket,usage(20,5))).isInstanceOf(ModelAttemptTrace.RecordingException.class);
     }
+    private void startMember(String key) {
+        var context = new ModelBudgetContext(new AgentActor(4,"member",AgentActor.Role.INSPECTOR),"member-fixture-run");
+        tickets.put(key, service.started(context,key(),key(),FIRST,200,"TEXT_UTF8_ESTIMATE_V1"));
+    }
+
+    @Test void usageOnlyIgnoresOldPersonalLimitsAndCountsBothRolesOnce() {
+        policy(FIRST,1000);
+        jdbc.update("INSERT INTO llm_quota(scope_type,owner_user_id,model_id,total_tokens,created_at,updated_at) VALUES('USER',4,?,0,UTC_TIMESTAMP(6),UTC_TIMESTAMP(6))",FIRST);
+        startMember("staff");
+        finish("staff",usage(10,5));
+        start("boss",FIRST);
+        finish("boss",usage(20,5));
+        var today=java.time.LocalDate.now(ModelQuotaAnalytics.BEIJING);
+        var team=ModelQuotaAnalytics.read(jdbc,null,7,today);
+        assertThat(team.calls()).isEqualTo(2);
+        assertThat(team.tokens()).isEqualTo(40);
+        assertThat(ModelQuotaAnalytics.read(jdbc,4L,7,today).tokens()).isEqualTo(15);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM llm_usage u JOIN llm_quota q ON q.id=u.account_id WHERE q.scope_type='USER'",Long.class)).isZero();
+    }
+
     @Test void serviceAppliesExistingPersonalQuotaAndDoesNotCreateOneImplicitly() {
-        policy(FIRST,1000);start("before-grant",FIRST);
+        service.setQuotaManagementEnabled(true);
+        policy(FIRST,1000);startMember("before-grant");
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM llm_quota WHERE scope_type='USER'",Long.class)).isZero();
-        jdbc.update("INSERT INTO llm_quota(scope_type,owner_user_id,model_id,total_tokens,created_at,updated_at) VALUES('USER',3,?,300,UTC_TIMESTAMP(6),UTC_TIMESTAMP(6))",FIRST);
-        finish("before-grant",usage(20,10));start("after-grant",FIRST);
+        jdbc.update("INSERT INTO llm_quota(scope_type,owner_user_id,model_id,total_tokens,created_at,updated_at) VALUES('USER',4,?,300,UTC_TIMESTAMP(6),UTC_TIMESTAMP(6))",FIRST);
+        finish("before-grant",usage(20,10));startMember("after-grant");
         finish("after-grant",usage(40,20));
         assertThat(jdbc.queryForMap("SELECT reserved_tokens,spent_tokens FROM llm_quota WHERE scope_type='USER'"))
                 .containsEntry("reserved_tokens",0L).containsEntry("spent_tokens",60L);
         assertThat(entry(FIRST)).containsEntry("spent_tokens",90L);
     }
     @Test void admissionFailureRollsBackTheNewRequestAndBothBalances() {
+        service.setQuotaManagementEnabled(true);
         policy(FIRST,1000);
-        jdbc.update("INSERT INTO llm_quota(scope_type,owner_user_id,model_id,total_tokens,created_at,updated_at) VALUES('USER',3,?,100,UTC_TIMESTAMP(6),UTC_TIMESTAMP(6))",FIRST);
-        assertThatThrownBy(()->start("too-large",FIRST)).isInstanceOf(ModelBudgetService.Exhausted.class);
+        jdbc.update("INSERT INTO llm_quota(scope_type,owner_user_id,model_id,total_tokens,created_at,updated_at) VALUES('USER',4,?,100,UTC_TIMESTAMP(6),UTC_TIMESTAMP(6))",FIRST);
+        assertThatThrownBy(()->startMember("too-large")).isInstanceOf(ModelBudgetService.Exhausted.class);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM workflow_instance WHERE kind IN ('LLM_REQUEST','LLM_PROVIDER_ATTEMPT')",Long.class)).isZero();
         assertThat(jdbc.queryForObject("SELECT SUM(reserved_tokens) FROM llm_quota",Long.class)).isZero();
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM llm_usage WHERE entry_type='RESERVE'",Long.class)).isZero();

@@ -91,7 +91,8 @@ class AgentCardsLocalMysqlTest {
             var request=new ChatSendMessageRequest();request.setSessionId(session);request.setContent("查询指定任务 七天统计及本人报告");
             var saved=chat.handleUserMessage(actor.username(),request);
             assertThat(saved.getMessageType()).isEqualTo("AGENT_CARDS");
-            var envelope=json.readValue(saved.getContent(),AgentCards.Envelope.class);assertThat(envelope.cards()).hasSize(4);
+            var envelope=json.readValue(saved.getContent(),AgentCards.Envelope.class);assertThat(envelope.cards()).extracting(AgentCards.Reference::type).containsExactly("TASKS","METRICS","REPORTS");
+            assertThat(envelope.cards().get(0).ids()).containsExactly(task,revoked);
             assertThat(steps.get()).isEqualTo(11);assertThat(sessions.listMessages(actor.username(),session)).anySatisfy(message->{assertThat(message.getId()).isEqualTo(saved.getId());assertThat(message.getContent()).isEqualTo(saved.getContent());});
             SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(new TenantPrincipal(otherUser.getId(),otherUser.getUsername(),"",roles),null,roles));
             assertThatThrownBy(()->sessions.listMessages(other.username(),session)).isInstanceOf(com.ruanzhu.doorhandle.common.BusinessException.class);
@@ -99,8 +100,12 @@ class AgentCardsLocalMysqlTest {
             var cards=new AgentCardService(detection,beans.getBeanProvider(QualityReportAgentApi.class),context.getBean(BusinessUserDirectory.class),resources,models);
             assertThat(cards.resolve(actor,envelope.cards())).allMatch(v->v.status().equals("OK"));
             jdbc.update("UPDATE detection_task SET assignee=?,updated_at=NOW() WHERE task_id=?",other.username(),revoked);
-            var current=cards.resolve(actor,envelope.cards());assertThat(current.get(1).items()).isEmpty();assertThat(current.get(1).status()).isEqualTo("PARTIAL");
-            var otherViews=cards.resolve(other,envelope.cards());assertThat(otherViews.get(0).items()).isEmpty();assertThat(otherViews.get(3).items()).isEmpty();
+            var current=cards.resolve(actor,envelope.cards());assertThat(current.get(0).items()).hasSize(1);
+            assertThat(current.get(0).items().get(0).toString()).contains(task).doesNotContain(revoked);
+            assertThat(current.get(0).status()).isEqualTo("PARTIAL");
+            var otherViews=cards.resolve(other,envelope.cards());assertThat(otherViews.get(0).items()).hasSize(1);
+            assertThat(otherViews.get(0).items().get(0).toString()).contains(revoked);
+            assertThat(otherViews.get(2).items()).isEmpty();
             assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM workflow_instance WHERE kind='REPORT_DELIVERY' AND resource_type='QUALITY_REPORT' AND resource_id=?",Long.class,report.reportId())).isZero();
             assertThat(context.getBean(JdbcAgentJournal.class).events(actor,envelope.runId(),0,100).toString()).doesNotContain("私人验收草稿","卡片验收报告");
             var evidence=new LinkedHashMap<String,Object>();evidence.put("taskId",task);evidence.put("revokedTaskId",revoked);evidence.put("reportId",report.reportId());evidence.put("sessionId",session);evidence.put("runId",envelope.runId());evidence.put("envelope",envelope);evidence.put("modelResponsesScripted",true);evidence.put("paidModelsCalled",false);evidence.put("sdkModelCalls",steps.get());evidence.put("actualMysqlAndServices",true);evidence.put("passed",true);

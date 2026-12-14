@@ -25,7 +25,7 @@ import java.util.*;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-/** 显式 ECS 隔离验证：只新增带标记的测试任务，保留数据；无需模型或检测 worker。 */
+/** 显式本机隔离验证：只新增带标记的测试任务，保留数据；无需模型或检测 worker。 */
 @EnabledIfSystemProperty(named="agent.actions.local.mysql",matches="true")
 class AgentConfirmationLocalMysqlTest {
     @Test void validatesProductionConfirmationWithRealMysqlAndBackend() throws Exception {
@@ -90,7 +90,10 @@ class AgentConfirmationLocalMysqlTest {
         Files.writeString(root.resolve("work/stage-c-local-mysql.json"),json.writerWithDefaultPrettyPrinter().writeValueAsString(result));
     }
     private static HttpHeaders login(RestTemplate client,String base,String username) {
-        var response=client.postForEntity(base+"/api/auth/login",Map.of("username",username,"password",LocalMysqlFixture.value("loginPassword")),Map.class);
+        var origin=new HttpHeaders();
+        origin.setOrigin(LocalMysqlFixture.value("backendOrigin"));
+        var credentials=Map.of("username",username,"password",LocalMysqlFixture.value("loginPassword"));
+        var response=client.postForEntity(base+"/api/auth/login",new HttpEntity<>(credentials,origin),Map.class);
         assertThat(response.getBody().get("code")).isEqualTo(200);var headers=new HttpHeaders();
         var setCookies=response.getHeaders().get(HttpHeaders.SET_COOKIE);
         headers.set(HttpHeaders.COOKIE,String.join("; ",setCookies.stream().map(cookie->cookie.split(";",2)[0]).toList()));
