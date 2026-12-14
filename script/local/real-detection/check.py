@@ -45,7 +45,14 @@ class Storage(BaseHTTPRequestHandler):
             self.wfile.write(data)
 
     def do_PUT(self):
-        objects[self.key()] = self.rfile.read(int(self.headers["Content-Length"]))
+        if self.headers.get("Transfer-Encoding","").lower() == "chunked":
+            chunks = []
+            while size := int(self.rfile.readline().split(b";")[0],16):
+                chunks.append(self.rfile.read(size))
+                assert self.rfile.read(2) == b"\r\n"
+            objects[self.key()] = b"".join(chunks)
+        else:
+            objects[self.key()] = self.rfile.read(int(self.headers.get("Content-Length",0)))
         self.respond(b"")
 
     def do_GET(self):
