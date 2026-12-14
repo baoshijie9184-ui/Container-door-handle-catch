@@ -89,12 +89,12 @@ def inspect(ctx, cid, image, network, inputs, evidence):
 
 
 def run(ctx):
-    require(os.getuid() == 1000 and os.getgid() == 1000, 'Reuse the admitted non-root ECS execution identity')
+    require(os.getuid() == 1000 and os.getgid() == 1000, 'Reuse the admitted non-root Docker execution identity')
     require(isinstance(getattr(ctx, 'report_task_id', None), str), 'Browser needs the actual worker-completed task')
     image = ctx.owner['browserImage']
     inputs, evidence = ctx.directory / 'browser-inputs', ctx.directory / 'browser-evidence'
     inputs.mkdir(mode=0o700); evidence.mkdir(mode=0o700)
-    # The browser uses the existing non-root ECS UID; private inputs remain 0600.
+    # The browser uses the existing non-root container UID; private inputs remain 0600.
     ctx.common.write_json(inputs / 'users.json', {'accounts': ctx.accounts})
     network = ctx.config['networks']['doorhandle-network']['name']
     probes = ctx.owner.get('modelStreamProbes', {})

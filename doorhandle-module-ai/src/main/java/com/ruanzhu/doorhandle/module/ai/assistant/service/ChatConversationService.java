@@ -1,6 +1,5 @@
 package com.ruanzhu.doorhandle.module.ai.assistant.service;
 
-import com.ruanzhu.doorhandle.module.ai.assistant.dto.chat.ChatConfirmActionRequest;
 import com.ruanzhu.doorhandle.module.ai.assistant.dto.chat.ChatMessageResponse;
 import com.ruanzhu.doorhandle.module.ai.assistant.dto.chat.ChatSendMessageRequest;
 
@@ -13,6 +12,5 @@ public interface ChatConversationService {
     ChatMessageResponse handleUserMessage(String username, ChatSendMessageRequest request);
     default ChatMessageResponse handleQueuedMessage(String username,ChatSendMessageRequest request,String inputId,String entryPoint){return handleUserMessage(username,request);}
     SseEmitter streamUserMessage(String username, ChatSendMessageRequest request);
-    ChatMessageResponse confirmAction(String username, ChatConfirmActionRequest request);
     AgentConversationApi.Status status(String username);
 }

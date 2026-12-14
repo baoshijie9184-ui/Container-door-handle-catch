@@ -51,7 +51,6 @@ import com.ruanzhu.doorhandle.contracts.detection.DetectionNotificationPort;
 import com.ruanzhu.doorhandle.module.detection.service.DetectionTaskDispatchService;
 import com.ruanzhu.doorhandle.module.detection.service.DetectionTaskLifecyclePhases;
 import com.ruanzhu.doorhandle.module.detection.service.DetectionTaskService;
-import com.ruanzhu.doorhandle.module.detection.service.DetectionTraceQuery;
 import com.ruanzhu.doorhandle.module.detection.service.detection.UploadFolders;
 import com.ruanzhu.doorhandle.module.detection.service.detection.DetectionUploadMetadataStore;
 import com.ruanzhu.doorhandle.module.detection.service.detection.DetectionUploadPipelineStore;
@@ -66,7 +65,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
@@ -182,9 +180,6 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
 
     @org.springframework.beans.factory.annotation.Autowired
     private com.ruanzhu.doorhandle.module.detection.service.DetectionUploadApproval uploadApproval;
-
-    @org.springframework.beans.factory.annotation.Autowired
-    private DetectionTraceQuery traceQuery;
 
     @Value("${detection.max-images-per-batch:2000}")
     private int maxImagesPerBatch;
@@ -1287,95 +1282,6 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
     }
 
     @Override
-    public java.util.Map<String, Object> listQualityQueue(String queue, int page, int size) {
-        String normalizedQueue = normalizeQualityQueue(queue);
-        com.baomidou.mybatisplus.core.metadata.IPage<DetectionTask> taskPage = new com.baomidou.mybatisplus.extension.plugins.pagination.Page<>(page, size);
-        LambdaQueryWrapper<DetectionTask> wrapper = new LambdaQueryWrapper<DetectionTask>()
-                .orderByDesc(DetectionTask::getUpdatedAt)
-                .orderByDesc(DetectionTask::getCreatedAt)
-                .orderByDesc(DetectionTask::getId);
-        applyListProjection(wrapper);
-        applyOwnerFilter(wrapper);
-        wrapper.apply(BusinessDetectionTasks.FILTER);
-        wrapper.apply(BusinessDetectionTasks.verificationTaskFilter("detection_task."));
-        applyQualityQueueFilter(wrapper, normalizedQueue);
-
-        detectionTaskMapper.selectPage(taskPage, wrapper);
-        var tasks = taskPage.getRecords();
-        var selfReviews = historicalSelfReviewNumbers(tasks);
-        var records = tasks.stream().map(task -> buildProgressResponse(task, null, selfReviews)).toList();
-
-        java.util.Map<String, Object> result = new java.util.HashMap<>();
-        result.put("queue", normalizedQueue);
-        result.put("records", records);
-        result.put("total", taskPage.getTotal());
-        return result;
-    }
-
-    @Override
-    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    public Map<String, Object> getBatchTraceReport(String batchNo, int page, int size) {
-        return buildTraceReport(true, batchNo, page, size);
-    }
-
-    @Override
-    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    public Map<String, Object> getWorkOrderTraceReport(String workOrderNo, int page, int size) {
-        return buildTraceReport(false, workOrderNo, page, size);
-    }
-
-    private Map<String, Object> buildTraceReport(boolean batch, String reference, int page, int size) {
-        if (!StringUtils.hasText(reference)) {
-            throw new BusinessException(batch ? "批次号不能为空" : "工单号不能为空");
-        }
-        if (page < 1 || size < 1 || size > 100) throw new BusinessException(400, "请输入有效的追溯页码和每页条数");
-        String normalized = reference.trim();
-        var snapshot = traceQuery.read(batch, normalized, page, size);
-        var rows = snapshot.summaryRows();
-        if (rows.isEmpty()) {
-            throw new BusinessException(404, (batch ? "批次不存在: " : "工单不存在: ") + normalized);
-        }
-
-        var tasks = rows.stream().map(DetectionTraceQuery.Row::task).toList();
-        var effective = batch ? effectiveBatchTraceTasks(rows) : tasks;
-        var summary = batch ? buildBatchSummary(tasks, rows.stream().filter(row -> row.sourceTaskId() == null)
-                .findFirst().orElse(rows.get(0)).task()) : buildWorkOrderSummary(tasks);
-        summary.put("formalTaskCount", rows.stream().filter(row -> "FORMAL_TASK".equals(row.traceRole())).count());
-        Map<String, Object> report = new LinkedHashMap<>();
-        report.put("reportType", batch ? "BATCH_TRACE_REPORT" : "WORK_ORDER_TRACE_REPORT");
-        report.put(batch ? "batchNo" : "workOrderNo", normalized);
-        report.put("generatedAt", formatDateTime(LocalDateTime.now()));
-        report.put("page", page);
-        report.put("size", size);
-        report.put("total", tasks.size());
-        report.put("summary", summary);
-        report.put("inspection", buildBatchInspection(effective));
-        report.put("quality", buildBatchQuality(effective));
-        report.put("distribution", buildBatchDistribution(effective));
-        report.put("timeRange", buildBatchTimeRange(tasks));
-        var selfReviews = historicalSelfReviewNumbers(snapshot.pageRows().stream().map(DetectionTraceQuery.Row::task).toList());
-        report.put("records", snapshot.pageRows().stream().map(row -> {
-            var progress = buildProgressResponse(row.task(), null, selfReviews);
-            progress.setTraceRole(row.traceRole());
-            progress.setSourceTaskId(row.sourceTaskId());
-            return progress;
-        }).toList());
-        return report;
-    }
-
-    private List<DetectionTask> effectiveBatchTraceTasks(List<DetectionTraceQuery.Row> rows) {
-        Map<String, DetectionTask> currentFormalTasks = new LinkedHashMap<>();
-        for (var row : rows) {
-            if (row.sourceTaskId() != null) currentFormalTasks.put(row.sourceTaskId(), row.task());
-        }
-        var results = rows.stream().filter(row -> row.sourceTaskId() == null
-                        && !currentFormalTasks.containsKey(row.task().getTaskId()))
-                .map(DetectionTraceQuery.Row::task).collect(Collectors.toCollection(ArrayList::new));
-        results.addAll(currentFormalTasks.values());
-        return results;
-    }
-
-    @Override
     @CacheEvict(cacheNames = {"detection-task", "dashboard"}, allEntries = true)
     @com.ruanzhu.doorhandle.contracts.agent.BusinessMutation(domain="DETECTION",action="advanceTaskFlow",supervisorOnly=true)
     public DetectionTaskProgressResponse advanceTaskFlow(String taskId, String targetFlowStatus) {
@@ -2020,106 +1926,6 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
         return evidence;
     }
 
-    private java.util.Map<String, Object> buildBatchSummary(List<DetectionTask> tasks, DetectionTask first) {
-        java.util.Map<String, Object> summary = new LinkedHashMap<>();
-        summary.put("taskCount", tasks.size());
-        summary.put("captureDate", first.getCaptureDate());
-        summary.put("region", RegisteredRegionNames.lookup(first.getRegion()));
-        summary.put("collector", first.getCollector());
-        summary.put("workOrders", distinctTexts(tasks.stream().map(DetectionTask::getWorkOrderNo).toList()));
-        summary.put("devices", distinctTexts(tasks.stream().map(DetectionTask::getDeviceName).toList()));
-        summary.put("models", distinctTexts(tasks.stream()
-                .map(task -> task.getModelId() == null ? null : task.getModelId() + "/" + safeText(task.getModelVersion()))
-                .toList()));
-        summary.put("sourcePrefixes", distinctTexts(tasks.stream().map(DetectionTask::getSourceOssPrefix).toList()));
-        summary.put("resultPrefixes", distinctTexts(tasks.stream().map(DetectionTask::getResultOssPrefix).toList()));
-        return summary;
-    }
-
-    private java.util.Map<String, Object> buildWorkOrderSummary(List<DetectionTask> tasks) {
-        DetectionTask first = tasks.get(0);
-        java.util.Map<String, Object> summary = new LinkedHashMap<>();
-        summary.put("taskCount", tasks.size());
-        summary.put("captureDate", first.getCaptureDate());
-        summary.put("regions", distinctTexts(tasks.stream().map(DetectionTask::getRegion).toList()));
-        summary.put("collectors", distinctTexts(tasks.stream().map(DetectionTask::getCollector).toList()));
-        summary.put("batchNos", distinctTexts(tasks.stream().map(DetectionTask::getBatchNo).toList()));
-        summary.put("devices", distinctTexts(tasks.stream().map(DetectionTask::getDeviceName).toList()));
-        summary.put("models", distinctTexts(tasks.stream()
-                .map(task -> task.getModelId() == null ? null : task.getModelId() + "/" + safeText(task.getModelVersion()))
-                .toList()));
-        summary.put("sourcePrefixes", distinctTexts(tasks.stream().map(DetectionTask::getSourceOssPrefix).toList()));
-        summary.put("resultPrefixes", distinctTexts(tasks.stream().map(DetectionTask::getResultOssPrefix).toList()));
-        return summary;
-    }
-
-    private java.util.Map<String, Object> buildBatchInspection(List<DetectionTask> tasks) {
-        int totalImages = tasks.stream().mapToInt(task -> defaultInt(task.getTotalImages())).sum();
-        int processedImages = tasks.stream().mapToInt(task -> defaultInt(task.getProcessedImages())).sum();
-        int successfulImages = tasks.stream().mapToInt(task -> defaultInt(task.getSuccessfulImages())).sum();
-        int failedImages = tasks.stream().mapToInt(task -> defaultInt(task.getFailedImages())).sum();
-        int defectCount = tasks.stream().mapToInt(task -> defaultInt(task.getDefectCount())).sum();
-        int confirmedDefects = tasks.stream().mapToInt(task -> defaultInt(task.getConfirmedDefectCount())).sum();
-        int falsePositives = tasks.stream().mapToInt(task -> defaultInt(task.getFalsePositiveCount())).sum();
-
-        java.util.Map<String, Object> inspection = new LinkedHashMap<>();
-        inspection.put("totalImages", totalImages);
-        inspection.put("processedImages", processedImages);
-        inspection.put("successfulImages", successfulImages);
-        inspection.put("failedImages", failedImages);
-        inspection.put("defectCount", defectCount);
-        inspection.put("confirmedDefectCount", confirmedDefects);
-        inspection.put("falsePositiveCount", falsePositives);
-        inspection.put("defectRate", totalImages == 0 ? 0.0 : defectCount * 1.0 / totalImages);
-        inspection.put("successRate", totalImages == 0 ? 0.0 : successfulImages * 1.0 / totalImages);
-        return inspection;
-    }
-
-    private java.util.Map<String, Object> buildBatchQuality(List<DetectionTask> tasks) {
-        long pendingReview = tasks.stream().filter(task -> "PENDING".equals(task.getReviewStatus())).count();
-        long reviewed = tasks.stream().filter(task -> "REVIEWED".equals(task.getReviewStatus())).count();
-        long disposed = tasks.stream().filter(task -> "DISPOSED".equals(task.getDispositionStatus())).count();
-        long reworkRequired = tasks.stream().filter(task -> "REWORK_REQUIRED".equals(task.getFlowStatus())).count();
-        long recheckRequired = tasks.stream()
-                .filter(task -> "RECHECK_REQUIRED".equals(task.getFlowStatus()) || Boolean.TRUE.equals(task.getRecheckRequired()))
-                .count();
-        long closed = tasks.stream().filter(this::isFinalQualityClosed).count();
-
-        java.util.Map<String, Object> quality = new LinkedHashMap<>();
-        quality.put("pendingReview", pendingReview);
-        quality.put("reviewed", reviewed);
-        quality.put("disposed", disposed);
-        quality.put("reworkRequired", reworkRequired);
-        quality.put("recheckRequired", recheckRequired);
-        quality.put("closed", closed);
-        quality.put("reviewCompletionRate", tasks.isEmpty() ? 0.0 : reviewed * 1.0 / tasks.size());
-        quality.put("closureRate", tasks.isEmpty() ? 0.0 : closed * 1.0 / tasks.size());
-        return quality;
-    }
-
-    private java.util.Map<String, Object> buildBatchDistribution(List<DetectionTask> tasks) {
-        java.util.Map<String, Object> distribution = new LinkedHashMap<>();
-        distribution.put("status", countByText(tasks.stream().map(DetectionTask::getStatus).toList()));
-        distribution.put("flowStatus", countByText(tasks.stream().map(DetectionTask::getFlowStatus).toList()));
-        distribution.put("defectType", countByText(tasks.stream().map(DetectionTask::getPrimaryDefectType).toList()));
-        distribution.put("severity", countByText(tasks.stream().map(DetectionTask::getMaxDefectSeverity).toList()));
-        distribution.put("device", countByText(tasks.stream().map(DetectionTask::getDeviceName).toList()));
-        distribution.put("model", countByText(tasks.stream()
-                .map(task -> task.getModelId() == null ? null : String.valueOf(task.getModelId()))
-                .toList()));
-        return distribution;
-    }
-
-    private java.util.Map<String, Object> buildBatchTimeRange(List<DetectionTask> tasks) {
-        java.util.Map<String, Object> timeRange = new LinkedHashMap<>();
-        timeRange.put("createdFrom", formatDateTime(minTime(tasks.stream().map(DetectionTask::getCreatedAt).toList())));
-        timeRange.put("createdTo", formatDateTime(maxTime(tasks.stream().map(DetectionTask::getCreatedAt).toList())));
-        timeRange.put("startedFrom", formatDateTime(minTime(tasks.stream().map(DetectionTask::getStartedAt).toList())));
-        timeRange.put("finishedTo", formatDateTime(maxTime(tasks.stream().map(DetectionTask::getFinishedAt).toList())));
-        timeRange.put("lastUpdatedAt", formatDateTime(maxTime(tasks.stream().map(DetectionTask::getUpdatedAt).toList())));
-        return timeRange;
-    }
-
     private String safeText(String value) {
         return StringUtils.hasText(value) ? value : "--";
     }
@@ -2607,61 +2413,6 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
             case "MINOR" -> 1;
             default -> 0;
         };
-    }
-
-    private String normalizeQualityQueue(String queue) {
-        if (!StringUtils.hasText(queue)) {
-            throw new BusinessException("请选择复检任务范围");
-        }
-        String normalizedQueue = queue.trim().toUpperCase(Locale.ROOT);
-        Set<String> supportedQueues = Set.of(
-                "PENDING_REVIEW",
-                "PENDING_DISPOSITION",
-                "RECHECK_REQUIRED",
-                "REWORK_REQUIRED",
-                "HOLD",
-                "FAILED",
-                "ALL_ACTIONABLE"
-        );
-        if (!supportedQueues.contains(normalizedQueue)) {
-            throw new BusinessException("不支持的复检任务范围: " + normalizedQueue);
-        }
-        return normalizedQueue;
-    }
-
-    private void applyQualityQueueFilter(LambdaQueryWrapper<DetectionTask> wrapper, String queue) {
-        switch (queue) {
-            case "PENDING_REVIEW" -> wrapper
-                    .in(DetectionTask::getStatus, List.of("COMPLETED", "PARTIAL_FAILED"))
-                    .eq(DetectionTask::getReviewStatus, "PENDING");
-            case "PENDING_DISPOSITION" -> wrapper
-                    .eq(DetectionTask::getReviewStatus, "REVIEWED")
-                    .and(w -> w.isNull(DetectionTask::getDispositionStatus)
-                            .or()
-                            .eq(DetectionTask::getDispositionStatus, "PENDING"));
-            case "RECHECK_REQUIRED" -> wrapper
-                    .and(w -> w.eq(DetectionTask::getFlowStatus, "RECHECK_REQUIRED")
-                            .or()
-                            .eq(DetectionTask::getRecheckRequired, true));
-            case "REWORK_REQUIRED" -> wrapper.eq(DetectionTask::getFlowStatus, "REWORK_REQUIRED");
-            case "HOLD" -> wrapper.eq(DetectionTask::getFlowStatus, "HOLD");
-            case "FAILED" -> wrapper
-                    .and(w -> w.eq(DetectionTask::getStatus, "FAILED")
-                            .or()
-                            .eq(DetectionTask::getFlowStatus, "FAILED"));
-            case "ALL_ACTIONABLE" -> wrapper.and(w -> w
-                    .in(DetectionTask::getFlowStatus, List.of("PENDING_REVIEW", "RECHECK_REQUIRED", "REWORK_REQUIRED", "HOLD", "FAILED"))
-                    .or()
-                    .eq(DetectionTask::getReviewStatus, "PENDING")
-                    .or()
-                    .eq(DetectionTask::getStatus, "FAILED")
-                    .or()
-                    .and(inner -> inner.eq(DetectionTask::getReviewStatus, "REVIEWED")
-                            .and(disposition -> disposition.isNull(DetectionTask::getDispositionStatus)
-                                    .or()
-                                    .eq(DetectionTask::getDispositionStatus, "PENDING"))));
-            default -> throw new BusinessException("不支持的复检任务范围: " + queue);
-        }
     }
 
     private void validateUploadFiles(List<DetectionUploadFileRequest> files) {

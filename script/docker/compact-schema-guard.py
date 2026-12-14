@@ -125,10 +125,6 @@ def metadata_sha256(snapshot):
     return hashlib.sha256(json.dumps(snapshot, sort_keys=True, ensure_ascii=False, separators=(',', ':')).encode('utf8')).hexdigest()
 
 
-def retired_release_target(expected):
-    raise ValueError("Historical remote cutover retired. Use the local Docker migration entry.")
-
-
 def read_private(path):
     path = Path(path)
     require(path.is_absolute() and path.resolve(strict=True) == path, 'Admission receipt must be an explicit canonical path')
@@ -307,50 +303,7 @@ def connection_binding(state, config, migration_receipt=None):
 
 
 def guard(state, config, source_root, migration_receipt=None, recovery_receipt=None, *, project='doorhandlecatch-monolith', write_receipt=True, allow_cutover=False):
-    # recovery_receipt is deliberately not accepted as an unbound shortcut: both proofs
-    # must occur in the final migration receipt's checksummed evidence chain.
-    common = module('compact_release_common', Path(__file__).with_name('assignment-compat.py'))
-    binding, migration_receipt = connection_binding(state, config, migration_receipt)
-    require(binding.get('phase') == 'ACTIVE' or allow_cutover and binding.get('phase') in ('MIGRATED', 'ACTIVATING'),
-            'The first compact cutover has not completed its health and publication checks')
-    original, _ = read_private(migration_receipt)
-    admitted_ecs = retired_release_target(original.get('ecs'))
-    backend = config.get('services', {}).get('backend', {})
-    environment = backend.get('environment', {})
-    require(isinstance(environment, dict) and not common.boolean(environment, 'APP_BUSINESS_SEED_ENABLED'), 'Legacy startup business seeding must remain disabled')
-    target = compact_image(backend.get('image'), common)
-    mysql = common.selected_mysql(common.container(project, 'mysql'), environment)
-    observed = inspect_database(mysql, source_root)
-    require(binding.get('targetSchema') == observed['targetSchema'] and binding.get('serverUuid') == observed['serverUuid'],
-            'Actual compact database differs from the cutover connection journal')
-    application_grants(mysql, environment, common)
-    worker = config.get('services', {}).get('detection-worker', {}).get('environment', {})
-    compact_image(config['services']['detection-worker'].get('image'), common)
-    require(worker.get('DETECTION_RECEIPT_DB_HOST') == 'mysql'
-            and str(worker.get('DETECTION_RECEIPT_DB_PORT')) == '3306'
-            and worker.get('DETECTION_RECEIPT_DB_DATABASE') == observed['targetSchema'],
-            'Worker receipt storage must target the same owned compact MySQL endpoint')
-    application_grants(mysql, {'DB_USERNAME': worker.get('DETECTION_RECEIPT_DB_USER'),
-                              'DB_PASSWORD': worker.get('DETECTION_RECEIPT_DB_PASSWORD')}, common)
-    if not allow_cutover:
-        live_worker = common.container(project, 'detection-worker')
-        live_environment = common.environment(live_worker)
-        require(live_worker['Image'] == compact_image(config['services']['detection-worker'].get('image'), common)
-                and live_worker['State']['Running'] and live_worker['State'].get('Health', {}).get('Status') == 'healthy'
-                and all(str(live_environment.get(name)) == str(worker.get(name)) for name in (
-                    'DETECTION_WORKER_RECEIPTS_ENABLED', 'DETECTION_RECEIPT_DB_HOST', 'DETECTION_RECEIPT_DB_PORT',
-                    'DETECTION_RECEIPT_DB_DATABASE', 'DETECTION_RECEIPT_DB_USER', 'DETECTION_RECEIPT_DB_PASSWORD')),
-                'Running worker identity or actual receipt database binding differs from the pinned compact runtime')
-    proof = validate_migration_receipts(migration_receipt, contract_sha=observed['contractSha256'],
-                                      sql_sha=observed['sqlSha256'], server_uuid=observed['serverUuid'],
-                                      target_schema=observed['targetSchema'], live_metadata_sha=observed['metadataSha256'],
-                                      scope='production-migration' if project == 'doorhandlecatch-monolith' else 'ecs-disposable-migration')
-    require(proof['ecs'] == admitted_ecs, 'Migration ECS binding changed during admission')
-    result = {'schemaVersion': 1, 'kind': 'doorhandle-compact-deployment', 'project': project,
-              'targetImage': target, 'tableCount': 29, 'status': 'VERIFIED', **proof}
-    if write_receipt:
-        common.write_json(common.private_state(state)/'compact-schema-admission.json', result)
-    return result
+    raise ValueError("Historical remote cutover retired. Use the local Docker migration entry.")
 
 
 def main():
@@ -361,7 +314,7 @@ def main():
     parser.add_argument('--project', default='doorhandlecatch-monolith')
     args = parser.parse_args()
     try:
-        require(sys.platform == 'linux', 'Compact release admission runs on ECS Linux only')
+        require(sys.platform == 'linux', 'Compact release admission requires Linux')
         raw = sys.stdin.buffer.read(8*1024*1024+1)
         require(len(raw) <= 8*1024*1024, 'Compose metadata exceeded its reviewed bound')
         config = json.loads(raw)

@@ -25,7 +25,7 @@ const keywords = {
   '/devices': '找设备 设备台账 设备目录 查设备',
   '/models': '检测模型 模型版本',
   '/agent/chat': '问助手 聊天 AI 对话',
-  '/agent/model-quotas': '用量统计 我的用量 使用量 token 成本 请求日志 大模型',
+  '/agent/model-usage': '用量统计 我的用量 使用量 token 大模型',
   '/agent/model-config': '配置连接 密钥 API'
 }
 
@@ -34,8 +34,7 @@ const actions = {
   upload: { label:'批量上传图片', icon:'Upload', path:'/upload' },
   detect: { label:'单图检测', icon:'Search', path:'/inspection/workbench' },
   reports: { label:'查看检测报告', icon:'DocumentChecked', path:'/quality/reports' },
-  quotas: { label:'查看用量统计', icon:'DataAnalysis', path:'/agent/model-quotas' },
-  budgets: { label:'模型用量统计', keywords:'用量统计 调用消耗 请求日志 token', icon:'DataAnalysis', path:'/agent/model-quotas' },
+  usage: { label:'模型用量统计', keywords:'用量统计 调用消耗 token', icon:'DataAnalysis', path:'/agent/model-usage' },
   approve: { label:'审批检测报告', keywords:'审批报告 审核报告 待审批', icon:'DocumentChecked', path:'/quality/reports', query:{status:'SUBMITTED',awaitingMyApproval:'1'} }
 }
 export function folderInferenceLocation(supervisor) {
@@ -53,12 +52,6 @@ export function detectionHistoryLocation(number) {
   return { path: '/inspection/history', query: keyword ? { keyword } : {} }
 }
 
-export function legacyTraceHistory(tab, query) {
-  if (tab !== 'work-order-trace' && tab !== 'batch-trace') return null
-  const number = tab === 'work-order-trace' ? query.workOrderNo : query.batchNo
-  return detectionHistoryLocation(typeof number === 'string' && number.trim() ? number : query.keyword)
-}
-
 export function inspectionActions(supervisor) {
   const upload = { key:'upload', label:'上传图片', icon:'Upload', path:'/upload' }
   const records = supervisor
@@ -73,7 +66,7 @@ export function inspectionActions(supervisor) {
   return supervisor ? [upload,records,verification,detection] : [detection,verification,upload,records]
 }
 export function homeActions(supervisor) {
-  return (supervisor ? ['approve','budgets','browse'] : ['upload','browse','reports']).map(key => actions[key])
+  return (supervisor ? ['approve','usage','browse'] : ['upload','browse','reports']).map(key => actions[key])
 }
 export function actionLocation(item) {
   return { path:item.path, query:item.query }
@@ -85,7 +78,7 @@ export function findWorkspaceActions(groups, role, search) {
   })))
   const visible = new Map(pages.map(page => [page.path,page]))
   const inspectionShortcuts = inspectionActions(role==='SUPERVISOR').filter(item => visible.get(item.path)?.label !== item.label)
-  const extra = [...inspectionShortcuts,...homeActions(role==='SUPERVISOR'),actions.detect,actions.quotas]
+  const extra = [...inspectionShortcuts,...homeActions(role==='SUPERVISOR'),actions.detect,actions.usage]
   if (role==='SUPERVISOR') {
     extra.push({label:'新增人员',icon:'User',path:'/employees/add',parent:'/employees',keywords:'登记员工 添加人员'},
                {label:'新增设备',icon:'Monitor',path:'/devices/add',parent:'/devices',keywords:'登记设备 添加设备'})

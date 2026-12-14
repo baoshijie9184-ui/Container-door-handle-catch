@@ -73,20 +73,6 @@ public interface DetectionTaskService {
                                   String collector, String deviceName, String region, boolean businessOnly,
                                   boolean completedResults, String reviewStage);
 
-    Map<String, Object> listQualityQueue(String queue, int page, int size);
-
-    default Map<String, Object> getBatchTraceReport(String batchNo) {
-        return getBatchTraceReport(batchNo, 1, 50);
-    }
-
-    Map<String, Object> getBatchTraceReport(String batchNo, int page, int size);
-
-    default Map<String, Object> getWorkOrderTraceReport(String workOrderNo) {
-        return getWorkOrderTraceReport(workOrderNo, 1, 50);
-    }
-
-    Map<String, Object> getWorkOrderTraceReport(String workOrderNo, int page, int size);
-
     DetectionTaskProgressResponse advanceTaskFlow(String taskId, String targetFlowStatus);
 
     DetectionTaskProgressResponse assignQualityTask(String taskId, DetectionTaskAssignmentRequest request);

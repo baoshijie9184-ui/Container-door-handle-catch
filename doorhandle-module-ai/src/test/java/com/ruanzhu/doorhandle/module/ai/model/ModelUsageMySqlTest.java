@@ -103,7 +103,7 @@ class ModelUsageMySqlTest {
     @Test void usageScopeIsBoundToCurrentRoleAndNeverCached() throws Exception {
         var http=org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup(new ModelUsageController(service))
                 .setControllerAdvice(new com.ruanzhu.doorhandle.common.GlobalExceptionHandler()).build();
-        http.perform(get("/api/agent/model-quotas/analytics").param("scope","mine"))
+        http.perform(get("/api/agent/model-usage/analytics").param("scope","mine"))
                 .andExpect(header().string("Cache-Control","private, no-store"))
                 .andExpect(jsonPath("$.data.calls").value(0)).andExpect(jsonPath("$.data.tokens").value(0));
         failure(()->service.analytics("team",7),403);

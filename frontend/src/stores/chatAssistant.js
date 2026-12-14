@@ -4,7 +4,6 @@ import { computed, ref, watch, onScopeDispose } from 'vue'
 import { ElMessage } from 'element-plus'
 import {
   archiveSession,
-  confirmChatAction,
   createSession,
   deleteSession as deleteSessionApi,
   fetchAgentHealth,
@@ -39,7 +38,6 @@ export const useChatAssistantStore = defineStore('chatAssistant', () => {
   const bootstrapped = ref(false)
   const pendingOpens = ref(0)
   const openingFirstSession = computed(() => !sessionId.value && pendingOpens.value > 0)
-  const confirmingActionIds = ref(new Set())
 
   // 多会话
   const sessions = ref([])
@@ -566,31 +564,6 @@ export const useChatAssistantStore = defineStore('chatAssistant', () => {
     }
   }
 
-  const confirmAction = async (actionId, confirmed) => {
-    if (!actionId) return
-    if (confirmingActionIds.value.has(actionId)) return
-    stopPolling()
-    confirmingActionIds.value.add(actionId)
-    confirmingActionIds.value = new Set(confirmingActionIds.value)
-    loading.value = true
-    try {
-      await confirmChatAction({
-        sessionId: sessionId.value,
-        actionId,
-        confirmed
-      })
-      await loadSession(sessionId.value, true)
-      startPolling()
-    } catch (error) {
-      ElMessage.error(error.response?.data?.message || error.message || '执行确认失败')
-      throw error
-    } finally {
-      confirmingActionIds.value.delete(actionId)
-      confirmingActionIds.value = new Set(confirmingActionIds.value)
-      loading.value = false
-    }
-  }
-
   /** 重试最后一条用户消息 */
   const retryLastMessage = async () => {
     const lastUserMsg = [...messages.value].reverse().find(m => m.role === 'user')
@@ -637,7 +610,6 @@ export const useChatAssistantStore = defineStore('chatAssistant', () => {
     messages,
     loading,
     openingFirstSession,
-    confirmingActionIds,
     sessions,
     sessionsLoading,
     sessionsError,
@@ -674,7 +646,6 @@ export const useChatAssistantStore = defineStore('chatAssistant', () => {
     close,
     sendMessage,
     refreshControlHistory,
-    confirmAction,
     retryLastMessage,
     clearConversation
   }

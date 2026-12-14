@@ -204,33 +204,6 @@ public class DetectionTaskController {
         return Result.success(detectionTaskService.listTasks(page, size, null, null, null, deviceName, null));
     }
 
-    @GetMapping("/quality-queue")
-    public Result<java.util.Map<String, Object>> listQualityQueue(
-            @RequestParam @NotBlank(message = "请选择复检任务范围") String queue,
-            @RequestParam(defaultValue = "1") @Min(value = 1, message = "页码不能小于 1") int page,
-            @RequestParam(defaultValue = "5") @Min(value = 1, message = "每页数量不能小于 1") @Max(value = 200, message = "每页数量不能超过 200") int size
-    ) {
-        return Result.success(detectionTaskService.listQualityQueue(queue, page, size));
-    }
-
-    @GetMapping("/batch-trace")
-    public Result<java.util.Map<String, Object>> getBatchTraceReport(
-            @RequestParam @NotBlank(message = "批次号不能为空") String batchNo,
-            @RequestParam(defaultValue = "1") @Min(value = 1, message = "页码不能小于 1") int page,
-            @RequestParam(defaultValue = "50") @Min(value = 1, message = "每页至少 1 条") @Max(value = 100, message = "每页最多 100 条") int size
-    ) {
-        return Result.success(detectionTaskService.getBatchTraceReport(batchNo, page, size));
-    }
-
-    @GetMapping("/work-order-trace")
-    public Result<java.util.Map<String, Object>> getWorkOrderTraceReport(
-            @RequestParam @NotBlank(message = "工单号不能为空") String workOrderNo,
-            @RequestParam(defaultValue = "1") @Min(value = 1, message = "页码不能小于 1") int page,
-            @RequestParam(defaultValue = "50") @Min(value = 1, message = "每页至少 1 条") @Max(value = 100, message = "每页最多 100 条") int size
-    ) {
-        return Result.success(detectionTaskService.getWorkOrderTraceReport(workOrderNo, page, size));
-    }
-
     @PostMapping("/{taskId}/flow")
     @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('SUPERVISOR','ADMIN')")
     public Result<DetectionTaskProgressResponse> advanceTaskFlow(

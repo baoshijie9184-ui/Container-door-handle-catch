@@ -20,7 +20,7 @@ class ModelUsageControllerTest {
         var http = MockMvcBuilders.standaloneSetup(controller)
                 .build();
 
-        http.perform(get("/api/agent/model-quotas/analytics").param("scope", "team").param("days", "30"))
+        http.perform(get("/api/agent/model-usage/analytics").param("scope", "team").param("days", "30"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200))
                 .andExpect(header().string("Cache-Control", "private, no-store"))
@@ -30,10 +30,11 @@ class ModelUsageControllerTest {
                 .andExpect(jsonPath("$.data.usage").doesNotExist())
                 .andExpect(jsonPath("$.data.requests").doesNotExist())
                 .andExpect(jsonPath("$.data.allocations").doesNotExist());
+        http.perform(get("/api/agent/model-quotas/analytics")).andExpect(status().isNotFound());
         for (String path : new String[]{"mine", "logs", "applications"})
-            http.perform(get("/api/agent/model-quotas/" + path)).andExpect(status().isNotFound());
+            http.perform(get("/api/agent/model-usage/" + path)).andExpect(status().isNotFound());
         for (String path : new String[]{"applications", "applications/id/decision", "applications/id/cancel"})
-            http.perform(post("/api/agent/model-quotas/" + path)).andExpect(status().isNotFound());
+            http.perform(post("/api/agent/model-usage/" + path)).andExpect(status().isNotFound());
         for (String path : new String[]{"provider-budgets", "model-budgets"}) {
             http.perform(get("/api/agent/" + path)).andExpect(status().isNotFound());
             http.perform(put("/api/agent/" + path)).andExpect(status().isNotFound());

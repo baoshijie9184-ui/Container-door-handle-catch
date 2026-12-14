@@ -1,4 +1,4 @@
-"""Headless browser acceptance of the report page using report_local_acceptance.py fixtures."""
+"""Headless browser acceptance of the report page using isolated fixtures."""
 import json
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect

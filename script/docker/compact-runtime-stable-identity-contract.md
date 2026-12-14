@@ -1,5 +1,7 @@
 # 候选 runtime 稳定身份准入
 
+> 历史验收设计归档。文中的远端环境和流水线记录仅用于核对旧回执，当前执行方式见[本机单体开发](../../docs/monolith/README.md)。
+
 状态：源码及静态编译。本轮没有启动 ECS、容器、后端、数据库或测试；下述 hook 必须由维护 `compact-runtime-acceptance.py` 的主代理集成到同一固定提交，再交原 Jenkins 完整 verify-runtime 执行。没有生产迁移、人工 SQL 激活或减少原 9 场景的旁路。
 
 ## 核心 runtime 的具体 hook

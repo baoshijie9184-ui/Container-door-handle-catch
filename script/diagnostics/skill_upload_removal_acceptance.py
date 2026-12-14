@@ -42,9 +42,9 @@ with sync_playwright() as p:
     passed('authenticated_skill_history_and_source_queries_remain_available')
 
     upload = context.request.post(base + '/api/agent/skills/imports', headers={'X-Skill-Action':'update'}, multipart={'file':{'name':'removed.zip','mimeType':'application/zip','buffer':b'PK\x03\x04'}, 'sourceUrl':'https://example.org/skill','sourceVersion':'v1','requestId':'removed-zip-request','licenseAcknowledged':'true'})
-    assert upload.status == 410, upload.status
-    assert context.request.get(base + '/api/agent/skills/imports').status == 410
-    assert context.request.get(base + '/api/agent/skills/imports/tool-options').status == 410
+    assert upload.status == 404, upload.status
+    assert context.request.get(base + '/api/agent/skills/imports').status == 404
+    assert context.request.get(base + '/api/agent/skills/imports/tool-options').status == 404
     passed('upload_source_list_and_tool_mapping_routes_are_removed')
 
     rejected = context.request.post(base + '/api/agent/skills', headers={'X-Skill-Action':'update'}, data={'name':'blocked-upload','targetRole':'INSPECTOR','description':'查询任务时使用的经验步骤','instructions':'先确认用户提供的任务编号 再调用已授权任务查询工具 核对处理图片数量和复核状态 无数据依据时明确说明 不将查询结果视为审批或放行','tools':['get_task_detail'],'sourceRunId':'source-1','sourceImportId':'import-00000000-0000-0000-0000-000000000000','requestId':'blocked-upload-request'})

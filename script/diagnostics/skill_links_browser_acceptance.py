@@ -24,7 +24,7 @@ with sync_playwright() as p:
         for payload in [{'url':url,'targetRole':'INSPECTOR','requestId':uuid.uuid4().hex,'confirmed':False},{'url':'https://127.0.0.1/secret','targetRole':'INSPECTOR','requestId':uuid.uuid4().hex,'confirmed':True}]:
             response=employee.request.post(base+'/api/agent/skills/links',data=payload,headers={'X-Skill-Action':'update'});assert response.status==400
         escalation=employee.request.post(base+'/api/agent/skills/links',data={'url':url,'targetRole':'SUPERVISOR','requestId':uuid.uuid4().hex,'confirmed':True},headers={'X-Skill-Action':'update'});assert escalation.status==403
-        assert employee.request.get(base+'/api/agent/skills/imports').status==410
+        assert employee.request.get(base+'/api/agent/skills/imports').status==404
         passed('unconfirmed_download_private_sources_role_escalation_and_retired_zip_are_rejected')
         page.goto(base+'/#/agent/skills?installUrl='+url,wait_until='networkidle');expect(page.get_by_role('heading',name='从链接安装 Skill')).to_be_visible();expect(page.get_by_role('textbox',name='Skill 来源链接')).to_have_value(url)
         button=page.get_by_role('button',name='确认下载为私人草稿',exact=True);expect(button).to_be_enabled();button.click();expect(page.get_by_role('dialog',name='确认链接下载')).to_be_visible();page.get_by_role('button',name='取消',exact=True).last.click();assert not mutations

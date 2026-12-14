@@ -1,10 +1,8 @@
 package com.ruanzhu.doorhandle.module.ai.assistant.service;
 
 import com.ruanzhu.doorhandle.module.ai.assistant.dto.chat.ChatMessageResponse;
-import com.ruanzhu.doorhandle.module.ai.assistant.dto.chat.ChatPendingActionPayload;
 import com.ruanzhu.doorhandle.module.ai.assistant.dto.chat.ChatSessionResponse;
 import com.ruanzhu.doorhandle.module.ai.assistant.dto.chat.ConversationTraceResponse;
-import com.ruanzhu.doorhandle.module.ai.assistant.entity.ChatPendingAction;
 import com.ruanzhu.doorhandle.framework.security.TenantContext;
 
 import java.util.List;
@@ -46,16 +44,6 @@ public interface ChatSessionService {
                                                 String messageType, String intent, String actionId);
 
     List<ChatMessageResponse> listMessages(String username, String sessionId);
-
-    ChatPendingAction savePendingAction(TenantContext tenant, String sessionId, String actionId,
-                                        String actionType, ChatPendingActionPayload payload);
-
-    ChatPendingAction getPendingAction(TenantContext tenant, String sessionId, String actionId);
-
-    void markPendingActionStatus(TenantContext tenant, String sessionId, String actionId, String status);
-
-    boolean transitionPendingAction(TenantContext tenant, String sessionId, String actionId,
-                                    String expectedStatus, String targetStatus, String errorMessage);
 
     void verifySessionOwner(String username, String sessionId);
 

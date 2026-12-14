@@ -1611,7 +1611,7 @@
         "tests/image-folder-label.test.cjs",
         "tests/memory-management.test.cjs",
         "tests/model-maintenance.test.cjs",
-        "tests/model-quota-insights.test.cjs",
+        "tests/model-usage-insights.test.cjs",
         "tests/pagination.test.cjs",
         "tests/personal-profile.test.cjs",
         "tests/project-source-helper.test.cjs",

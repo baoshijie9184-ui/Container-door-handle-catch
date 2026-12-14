@@ -1,6 +1,5 @@
 package com.ruanzhu.doorhandle.module.infra.controller;
 
-import com.ruanzhu.doorhandle.common.Result;
 import com.ruanzhu.doorhandle.common.SafePathResolver;
 import com.ruanzhu.doorhandle.contracts.agent.FileDelivery;
 import com.ruanzhu.doorhandle.contracts.files.*;
@@ -13,11 +12,8 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -116,13 +112,6 @@ public class FileController {
             log.warn("Authorized annotated folder could not be listed");
             return ResponseEntity.badRequest().build();
         }
-    }
-
-    @PostMapping("/upload/model")
-    @org.springframework.web.bind.annotation.ResponseStatus(org.springframework.http.HttpStatus.GONE)
-    @org.springframework.security.access.prepost.PreAuthorize("hasRole('SUPERVISOR')")
-    public Result<String> uploadModel(@RequestParam("file") MultipartFile file) {
-        return Result.error(410,"旧的未登记上传入口已停用，请使用 /api/models/upload 并提供模型名称、版本及文件");
     }
 
     @GetMapping("/direct/annotated/{folder}/{fileName:.+}")

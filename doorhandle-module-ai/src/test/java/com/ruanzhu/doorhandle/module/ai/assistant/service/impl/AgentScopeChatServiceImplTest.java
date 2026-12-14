@@ -1,6 +1,5 @@
 package com.ruanzhu.doorhandle.module.ai.assistant.service.impl;
 
-import com.ruanzhu.doorhandle.module.ai.assistant.dto.chat.ChatConfirmActionRequest;
 import com.ruanzhu.doorhandle.module.ai.assistant.dto.chat.ChatMessageResponse;
 import com.ruanzhu.doorhandle.module.ai.assistant.dto.chat.ChatSendMessageRequest;
 import com.ruanzhu.doorhandle.module.ai.assistant.service.ChatSessionService;
@@ -162,10 +161,10 @@ class AgentScopeChatServiceImplTest {
         verify(sessions, never()).appendAssistantMessage(any(), any(), any(), any(), any(), any());
         verify(sessions).saveExecutionTrace(any(), eq("s1"), argThat(trace -> trace.contains("ERROR") && !trace.contains("secret")));
     }
-    @Test void oldConfirmedActionsCannotResumeLegacyExecution() {
-        var request = new ChatConfirmActionRequest(); request.setSessionId("s1"); request.setActionId("a1"); request.setConfirmed(true);
-        assertThatThrownBy(() -> service.confirmAction("alice", request)).hasMessageContaining("旧版 Agent 动作已停用");
-        verifyNoInteractions(api); verify(sessions, never()).transitionPendingAction(any(), any(), any(), any(), any(), any());
+    @Test void historicalMessagesCannotBeUsedToResumeAnAction() {
+        assertThat(java.util.Arrays.stream(com.ruanzhu.doorhandle.module.ai.assistant.service.ChatConversationService.class.getMethods())
+                .map(java.lang.reflect.Method::getName)).doesNotContain("confirmAction");
+        verifyNoInteractions(api);
     }
     @Test void slashCommandsArePersistedButSkipRagMemorySearchAndMemoryExtraction(){
         var command=request();command.setContent("/skills");

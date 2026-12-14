@@ -470,12 +470,11 @@ class DetectionTaskQualityTest {
     }
 
     @Test
-    void listQualityQueueReturnsActionableTaskRecords() {
+    void taskBoardReturnsActionableTaskRecords() {
         DetectionTask task = new DetectionTask();
         task.setTaskId("det_queue");
         task.setStatus("COMPLETED");
         task.setFlowStatus("PENDING_REVIEW");
-        task.setReviewStatus("PENDING");
         task.setReviewStatus("PENDING");
         task.setTotalImages(2);
         task.setCreatedAt(LocalDateTime.of(2026, 6, 10, 10, 0));
@@ -487,9 +486,7 @@ class DetectionTaskQualityTest {
             return page;
         }).when(fixture.detectionTaskMapper).selectPage(any(), any());
 
-        java.util.Map<String, Object> result = fixture.service.listQualityQueue("PENDING_REVIEW", 1, 20);
-
-        assertEquals("PENDING_REVIEW", result.get("queue"));
+        var result = fixture.service.listTasks(1, 20, null, null, null, null, null, true, false, null);
         assertEquals(1L, result.get("total"));
         @SuppressWarnings("unchecked")
         List<DetectionTaskProgressResponse> records = (List<DetectionTaskProgressResponse>) result.get("records");
@@ -516,12 +513,8 @@ class DetectionTaskQualityTest {
     }
 
     @Test
-    void listQualityQueueRejectsUnsupportedQueue() {
-        BusinessException exception = assertThrows(
-                BusinessException.class,
-                () -> fixture.service.listQualityQueue("UNKNOWN", 1, 20)
-        );
-
-        assertEquals("不支持的复检任务范围: UNKNOWN", exception.getMessage());
+    void taskBoardRejectsUnsupportedReviewStage() {
+        assertThrows(BusinessException.class, () -> fixture.service.listTasks(
+                1, 20, null, null, null, null, null, true, false, "UNKNOWN"));
     }
 }

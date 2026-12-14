@@ -1,7 +1,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { readFrontendFile } = require('./helpers/project-source.cjs')
-const code = readFrontendFile('src','utils','modelQuotaInsights.js')
+const code = readFrontendFile('src','utils','modelUsageInsights.js')
 const modulePromise = import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'))
 const sample = { scope:'mine', startDate:'2026-11-28', endDate:'2026-12-04', calls:'3', tokens:19 }
 test('personal and team totals accept zero and exact integer strings across month boundaries', async () => {
@@ -18,7 +18,7 @@ test('wrong scopes, invalid periods and malformed values never render as zero', 
   }
 })
 test('usage page exposes only summary metrics and discards stale account reads', () => {
-  const view = readFrontendFile('src','components','ModelQuotaInsights.vue')
+  const view = readFrontendFile('src','components','ModelUsageInsights.vue')
   assert.match(view,/Token 总量/)
   assert.match(view,/已结算调用次数/)
   assert.match(view,/reads.current\(token\)/)

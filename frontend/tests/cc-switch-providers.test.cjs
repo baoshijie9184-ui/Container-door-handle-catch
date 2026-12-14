@@ -59,7 +59,7 @@ test('ccSwitchProviders normalizes providers, groups summaries, and filters clea
 test('CC Switch API-Key scope excludes direct/local-routing proxy modes and keeps required hubs', () => {
   const layoutSrc = readFrontendFile('src', 'layout', 'index.vue')
   const configSrc = readFrontendFile('src', 'views', 'AgentModelConfig.vue')
-  const quotaSrc = readFrontendFile('src', 'views', 'AgentLlmManagement.vue')
+  const usageSrc = readFrontendFile('src', 'views', 'AgentModelUsage.vue')
   const overviewSrc = readProjectFile('frontend-agent', 'src', 'AgentModelOverview.jsx')
 
   // Required CC Switch hubs in Agent rail
@@ -75,9 +75,9 @@ test('CC Switch API-Key scope excludes direct/local-routing proxy modes and keep
 
   // Credentials remain never persisted in browser storage
   assert.doesNotMatch(configSrc, /localStorage|sessionStorage/)
-  assert.ok(quotaSrc.includes('cc-usage-header'))
-  assert.ok(quotaSrc.includes(':scope="listScope"'))
-  assert.doesNotMatch(quotaSrc, /ProviderBudgetPanel|provider-budgets|model-budgets|申请额度|申请追加额度|额度审批|个人额度/)
+  assert.ok(usageSrc.includes('cc-usage-header'))
+  assert.ok(usageSrc.includes(':scope="listScope"'))
+  assert.doesNotMatch(usageSrc, /ProviderBudgetPanel|provider-budgets|model-budgets|申请额度|申请追加额度|额度审批|个人额度/)
   assert.doesNotMatch(layoutSrc, /\/agent\/model-budgets|企业额度|模型额度审批|我的模型额度/)
   assert.ok(overviewSrc.includes('onSelectModel'))
 
@@ -220,8 +220,8 @@ test('CC Switch validates custom providers and per-model thinking config', async
   for (const rel of [
     ['src', 'views', 'AgentModelConfig.vue'],
     ['src', 'components', 'chat', 'ProviderEditorDialog.vue'],
-    ['src', 'views', 'AgentLlmManagement.vue'],
-    ['src', 'components', 'ModelQuotaInsights.vue']
+    ['src', 'views', 'AgentModelUsage.vue'],
+    ['src', 'components', 'ModelUsageInsights.vue']
   ]) {
     const vueSrc = readFrontendFile(...rel)
     const tplMatch = vueSrc.match(/<template>[\s\S]*<\/template>/)

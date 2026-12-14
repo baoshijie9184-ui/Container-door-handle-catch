@@ -1,4 +1,4 @@
-"""Browser UI regression with isolated API fixtures; never connects to ECS or an LLM.
+"""Browser UI regression with isolated API fixtures; never connects to remote servers or an LLM.
 
 Run both Vite frontends on ports 3011/5175, then use the project's leetcode Python.
 Screenshots and a result manifest are written under work/ui-refresh.

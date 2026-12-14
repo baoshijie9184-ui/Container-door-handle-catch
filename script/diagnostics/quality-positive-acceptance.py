@@ -1,4 +1,4 @@
-"""Explicit demo-only ECS quality verification: two new tasks, actual PTH, approval/export and rework/recheck."""
+"""Explicit isolated demo quality verification: two new tasks, actual PTH, approval/export and rework/recheck."""
 import argparse
 from datetime import datetime,timedelta,timezone
 import hashlib

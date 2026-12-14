@@ -14,11 +14,7 @@ test('检测记录是按工单和批次查结果的页面，主管和员工均�
   assert.match(group, /path: '\/device-records', label: '设备使用记录'/)
   assert.doesNotMatch(detection, /work-order-trace|batch-trace|useTraceReports/)
   assert.match(detection, /onHistorySearch/)
-  for (const tab of ['work-order-trace','batch-trace']) {
-    const route = routes.slice(routes.indexOf(`path: 'quality/${tab}'`)).split('\n      },')[0]
-    assert.ok(route.includes(`redirect: to => legacyTraceHistory('${tab}', to.query)`))
-    assert.doesNotMatch(route, /component:/)
-  }
+  assert.doesNotMatch(routes, /quality\/(work-order-trace|batch-trace)|legacyTraceHistory/)
 })
 
 test('candidate read permission suppresses task write hints until a fresh claimed task arrives', async () => {
@@ -98,13 +94,13 @@ test('tests\\quality-workflow-contract.test.cjs', () => {
   console.log('quality workflow contract assertions passed')
 })
 
-test('verification uses the task board and old queue addresses lead back to verification', () => {
+test('verification uses the task board without the old queue', () => {
   const imageDetectionSource = readFrontendFile('src', 'views', 'ImageDetection.vue')
   const router = readFrontendFile('src', 'router', 'index.js')
   assert.doesNotMatch(imageDetectionSource, /name="quality"|useQualityQueue|fetchQualityQueue/)
   assert.match(router, /name:\s*'supervisorVerificationTasks'/)
-  assert.match(router, /to.name === 'legacyQualityQueue'/)
-  assert.match(router, /kind:\s*'verification'/)
+  assert.doesNotMatch(router, /legacyQualityQueue|quality\/queue|inspection\/(my-)?applications/)
+  assert.match(router, /taskList: 'verification'/)
 })
 
 test('tests\\use-quality-report-downloads-contract.test.cjs', () => {

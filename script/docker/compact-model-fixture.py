@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Owned local OpenAI-compatible scripted fixture; performs no outbound requests.
 
-The ECS runtime controller alone arms marker queues. Real application/SDK HTTP
+The local runtime controller alone arms marker queues. Real application/SDK HTTP
 clients consume them. Prompts, arguments, authorization values and response text
 are never logged or included in the public state endpoint.
 """

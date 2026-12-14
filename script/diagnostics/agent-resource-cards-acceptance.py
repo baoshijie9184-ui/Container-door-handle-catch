@@ -1,4 +1,4 @@
-"""Resource-card browser checks with isolated API fixtures; no ECS, database or LLM calls."""
+"""Resource-card browser checks with isolated API fixtures; no external server, database or LLM calls."""
 import json
 from pathlib import Path
 from urllib.parse import urlparse

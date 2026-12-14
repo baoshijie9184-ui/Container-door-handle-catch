@@ -28,7 +28,7 @@ const sections = [
   ['/agent/plugins', '内置插件', 'Operation', '智能助手'],
   ['/agent/mcp', 'MCP', 'Operation', '智能助手'],
   ['/agent/model-config', '模型配置', 'Tickets', '智能助手'],
-  ['/agent/model-quotas', '用量统计', 'DataAnalysis', '智能助手'],
+  ['/agent/model-usage', '用量统计', 'DataAnalysis', '智能助手'],
   ['/upload', '图片上传', 'Upload', '检测业务'],
   ['/home', '首页总览', 'DataAnalysis', '工作空间'],
 ]
@@ -43,7 +43,7 @@ export function pagePresentation(route) {
   if (route.path === '/detection' || route.meta?.detectionTab) {
     return { group: '检测与复检', ...(detectionPresentation[tab] || detectionPresentation.workspace) }
   }
-  if (route.path === '/agent/model-quotas' && route.query?.hub === 'agent') {
+  if (route.path === '/agent/model-usage' && route.query?.hub === 'agent') {
     return { title: '用量统计', icon: 'DataAnalysis', group: '智能助手' }
   }
   const entry = sections.find(([path]) => route.path === path || route.path.startsWith(path + '/'))

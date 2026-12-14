@@ -21,12 +21,8 @@ public class SkillEvolutionController {
             @RequestParam(required=false) String before,@RequestParam(defaultValue="20") int limit){
         return service.page(AgentIdentity.from(auth),group,before,limit);
     }
-    @GetMapping("/{id}") public Object get(Authentication auth,@PathVariable String id){return service.get(AgentIdentity.from(auth),id);}
+    @GetMapping("/{id:skill-[a-zA-Z0-9-]+}") public Object get(Authentication auth,@PathVariable String id){return service.get(AgentIdentity.from(auth),id);}
     @GetMapping("/sources") public Object sources(Authentication auth){return service.sources(AgentIdentity.from(auth));}
-    /** 旧地址明确告知已移除，避免通用异常处理将不存在的上传请求包装成 HTTP 200。 */
-    @RequestMapping(value={"/imports","/imports/tool-options"}) public ResponseEntity<?> removedImports(Authentication auth){
-        AgentIdentity.from(auth);return ResponseEntity.status(org.springframework.http.HttpStatus.GONE).body(Map.of("message","Skill ZIP 上传功能已移除"));
-    }
     @PostMapping("/sources/{runId}/consent") public Object capture(Authentication auth,@PathVariable String runId,@RequestHeader(value="X-Skill-Action",defaultValue="") String action){write(action);return service.capture(AgentIdentity.from(auth),runId);}
     @PostMapping public Object create(Authentication auth,@Valid @RequestBody SkillDtos.Draft draft,@RequestHeader(value="X-Skill-Action",defaultValue="") String action){write(action);return service.create(AgentIdentity.from(auth),draft);}
     @PostMapping("/{id}/versions") public Object revise(Authentication auth,@PathVariable String id,@RequestParam int expectedRevision,@Valid @RequestBody SkillDtos.Draft draft,@RequestHeader(value="X-Skill-Action",defaultValue="") String action){write(action);return service.revise(AgentIdentity.from(auth),id,expectedRevision,draft);}

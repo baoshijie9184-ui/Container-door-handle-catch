@@ -17,7 +17,6 @@ class DetectionTaskAccessPolicyTest {
         var identities=org.mockito.Mockito.mock(com.ruanzhu.doorhandle.module.detection.service.DetectionIdentityService.class);
         var fresh=new com.ruanzhu.doorhandle.contracts.security.BusinessUserDirectory.Identity(7,"boss",false);
         org.mockito.Mockito.when(identities.current(7,"boss")).thenReturn(fresh);
-        org.mockito.Mockito.when(identities.current("boss")).thenReturn(fresh);
         org.mockito.Mockito.when(identities.active()).thenReturn(true);
         org.mockito.Mockito.when(identities.predicate("","{0}")).thenReturn("(created_user_id={0} OR (assignee_user_id={0} AND assignee_identity_name=assignee))");
         var policy=new DetectionTaskAccessPolicy();policy.setIdentities(identities);

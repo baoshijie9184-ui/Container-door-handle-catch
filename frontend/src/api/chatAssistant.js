@@ -100,7 +100,6 @@ export const streamChatMessage = async (payload, handlers = {}) => {
   }
 }
 
-export const confirmChatAction = (payload) => request.post('/api/chat-assistant/confirm', payload)
 
 // 持久事件补读只执行 GET，不发起模型或工具请求。
 export const fetchAgentRuns = (params = {}) => request.get('/api/agent/runs', { params })

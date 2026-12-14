@@ -153,13 +153,6 @@ public class DetectionTaskAccessPolicy {
         var authentication=SecurityContextHolder.getContext().getAuthentication();
         return canAccess(task,authentication)&&!canMutate(task,authentication);
     }
-    /** Legacy source signature; caller-supplied names and role flags no longer establish identity. */
-    @Deprecated public boolean canAccess(DetectionTask task,String username,boolean supervisor) {
-        var authentication=SecurityContextHolder.getContext().getAuthentication();
-        assertAuthenticated(authentication);
-        if(!java.util.Objects.equals(username,authentication.getName()))throw new AccessDeniedException("缺少原账号的稳定身份");
-        return canAccess(task,authentication);
-    }
     private BusinessUserDirectory.Identity current(AgentActor actor){
         if(users!=null)return users.current(actor.userId(),actor.username());
         if(identities!=null)return identities.current(actor.userId(),actor.username());

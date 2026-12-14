@@ -113,8 +113,8 @@ class AgentCardsLocalMysqlTest {
         } finally {SecurityContextHolder.clearContext();}
     }
     @Configuration static class Config extends AgentReportLocalMysqlTest.Config {
-        @Bean LegacyChatActionStore legacyChatActions(JdbcTemplate jdbc,ObjectMapper json,DataSourceTransactionManager transaction) {
-            return new LegacyChatActionStore(jdbc,json,transaction);
+        @Bean LegacyChatActionStore legacyChatActions(JdbcTemplate jdbc) {
+            return new LegacyChatActionStore(jdbc);
         }
         @Override @Bean SqlSessionTemplate sql(DataSource source)throws Exception {
             var configuration=new MybatisConfiguration();configuration.setMapUnderscoreToCamelCase(true);

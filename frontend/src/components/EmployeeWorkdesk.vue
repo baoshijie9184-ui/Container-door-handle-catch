@@ -33,7 +33,7 @@
       <router-link v-for="tool in shortcuts" :key="tool.path" :to="tool.path">
         <span class="tool-icon"><AppIcon :name="tool.icon" :size="18" /></span><span>{{ tool.label }}</span><AppIcon name="ArrowRight" :size="14" />
       </router-link>
-      <router-link class="personal-usage" to="/agent/model-quotas">
+      <router-link class="personal-usage" to="/agent/model-usage">
         <span class="usage-heading"><span>我的模型用量</span><AppIcon name="ArrowRight" :size="14" /></span>
         <template v-if="usage.report">
           <span class="usage-period">近 7 天 · {{ usage.report.calls.toLocaleString('zh-CN') }} 次已结算调用</span>

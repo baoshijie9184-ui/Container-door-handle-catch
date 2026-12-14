@@ -35,10 +35,10 @@ class SkillEvolutionControllerTest {
     }
     @Test void removedUploadAndToolMappingRoutesCannotCreateImports()throws Exception {
         var file=new org.springframework.mock.web.MockMultipartFile("file","skill.zip","application/zip",new byte[]{'P','K',3,4});
-        mvc.perform(multipart("/api/agent/skills/imports").file(file).principal(auth).header("X-Skill-Action","update")).andExpect(status().isGone());
-        mvc.perform(get("/api/agent/skills/imports").principal(auth)).andExpect(status().isGone());
-        mvc.perform(get("/api/agent/skills/imports/tool-options").principal(auth)).andExpect(status().isGone());
-        mvc.perform(get("/api/agent/skills/imports")).andExpect(status().isForbidden());
+        mvc.perform(multipart("/api/agent/skills/imports").file(file).principal(auth).header("X-Skill-Action","update")).andExpect(status().isNotFound());
+        mvc.perform(get("/api/agent/skills/imports").principal(auth)).andExpect(status().isNotFound());
+        mvc.perform(get("/api/agent/skills/imports/tool-options").principal(auth)).andExpect(status().isNotFound());
+        mvc.perform(get("/api/agent/skills/imports")).andExpect(status().isNotFound());
         verifyNoInteractions(service);
     }
     @Test void externalSourceCannotBypassRemovalThroughOrdinaryDraftEndpoint()throws Exception {

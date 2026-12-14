@@ -369,7 +369,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } 
 import { useUserStore } from '../stores/user'
 import {beijingDateTime} from '@/utils/beijingTime'
 import { knownCount } from '@/utils/countPresentation'
-import { readModelInsights } from '@/utils/modelQuotaInsights'
+import { readModelInsights } from '@/utils/modelUsageInsights'
 import CollectionEmptyState from '@/components/CollectionEmptyState.vue'
 import DashboardStageCounts from '@/components/DashboardStageCounts.vue'
 import ChartDataDetails from '@/components/ChartDataDetails.vue'
@@ -636,7 +636,7 @@ const usageRead = inboxScope.channel()
 async function readEmployeeUsage() {
   const token = usageRead.begin()
   try {
-    const response = await request.get('/api/agent/model-quotas/analytics', {params:{scope:'mine',days:7}, signal:token.signal})
+    const response = await request.get('/api/agent/model-usage/analytics', {params:{scope:'mine',days:7}, signal:token.signal})
     if (response.data?.code !== 200) throw new Error('个人用量读取失败')
     const report = readModelInsights(response.data.data, 'mine', 7)
     if (usageRead.current(token)) employeeUsage.value = {report, error:false}

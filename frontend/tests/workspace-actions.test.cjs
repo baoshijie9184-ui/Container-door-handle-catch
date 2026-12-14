@@ -2,17 +2,13 @@ const test=require('node:test'), assert=require('node:assert/strict')
 const {importFrontendModule, readFrontendFile}=require('./helpers/project-source.cjs')
 const actions=importFrontendModule('src','utils','workspaceActions.js')
 
-test('旧工单和批次链接将原编号带入检测记录，不执行旧链接里的业务操作', async () => {
-  const {legacyTraceHistory, detectionHistoryLocation} = await actions
-  const history = '/inspection/history'
-  const oldQuery = {workOrderNo:' WO-321 ', batchNo:'SC-017', boardAction:'assign', taskId:'private', page:'8'}
-  assert.deepEqual(legacyTraceHistory('work-order-trace', oldQuery), {path:history, query:{keyword:'WO-321'}})
-  assert.deepEqual(legacyTraceHistory('batch-trace', oldQuery), {path:history, query:{keyword:'SC-017'}})
-  assert.deepEqual(legacyTraceHistory('batch-trace', {batchNo:[], keyword:'旧批次 7'}), detectionHistoryLocation('旧批次 7'))
-  assert.deepEqual(legacyTraceHistory('work-order-trace', {}), {path:history, query:{}})
-  assert.deepEqual(detectionHistoryLocation(' A+B & 左门 '), {path:history, query:{keyword:'A+B & 左门'}})
-  assert.equal(legacyTraceHistory('history', oldQuery), null)
-  assert.equal(legacyTraceHistory('workspace', oldQuery), null)
+test('检测记录只接受检索关键字', async () => {
+  const {detectionHistoryLocation} = await actions
+  const path = '/inspection/history'
+  assert.deepEqual(detectionHistoryLocation(' A+B & 左门 '), {path, query:{keyword:'A+B & 左门'}})
+  for (const input of [null, [], ' ', {boardAction:'assign',taskId:'private'}]) {
+    assert.deepEqual(detectionHistoryLocation(input), {path,query:{}})
+  }
 })
 test('常用操作按角色和实际菜单过滤，支持用户常用的动作词',async()=>{
   const {findWorkspaceActions,homeActions}=await actions
@@ -20,13 +16,13 @@ test('常用操作按角色和实际菜单过滤，支持用户常用的动作�
     {path:'/inspection/history',label:'检测记录'},
     {path:'/employees',label:'人员管理'},
     {path:'/quality/reports',label:'报告与审批'},
-    {path:'/agent/model-quotas',label:'用量统计'}
+    {path:'/agent/model-usage',label:'用量统计'}
   ]}]
   assert.equal(findWorkspaceActions(groups,'INSPECTOR','看图')[0].path,'/inspection/history')
   assert.equal(findWorkspaceActions(groups,'SUPERVISOR','查人')[0].path,'/employees')
   assert.deepEqual(findWorkspaceActions(groups,'INSPECTOR','分配员工额度'),[])
   assert.deepEqual(findWorkspaceActions(groups,'SUPERVISOR','分配员工额度'),[])
-  assert.equal(findWorkspaceActions(groups,'SUPERVISOR','用量统计')[0].path,'/agent/model-quotas')
+  assert.equal(findWorkspaceActions(groups,'SUPERVISOR','用量统计')[0].path,'/agent/model-usage')
   assert.deepEqual(findWorkspaceActions(groups,'INSPECTOR','新增人员'),[])
   assert.equal(findWorkspaceActions(groups,'SUPERVISOR','审批检测报告')[0].query.status,'SUBMITTED')
   assert.equal(findWorkspaceActions(groups,'SUPERVISOR','审批质检报告')[0].label,'审批检测报告')

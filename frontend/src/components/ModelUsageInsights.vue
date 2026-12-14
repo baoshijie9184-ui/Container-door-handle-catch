@@ -20,7 +20,7 @@ import { ref, watch } from 'vue'
 import { captureAccountRequest } from '../api/request'
 import { useAccountOperationScope } from '../composables/useAccountOperationScope'
 import { useUserStore } from '../stores/user'
-import { readModelInsights } from '../utils/modelQuotaInsights'
+import { readModelInsights } from '../utils/modelUsageInsights'
 
 const props = defineProps({ scope: { type: String, required: true } })
 const emit = defineEmits(['loading'])
@@ -41,7 +41,7 @@ async function load() {
   loading.value = true
   emit('loading', true)
   try {
-    const response = await captureAccountRequest().get('/api/agent/model-quotas/analytics', { params, signal: token.signal })
+    const response = await captureAccountRequest().get('/api/agent/model-usage/analytics', { params, signal: token.signal })
     if (response.data?.code !== 200) throw new Error('用量读取失败')
     if (reads.current(token)) report.value = readModelInsights(response.data.data, params.scope, params.days)
   } catch {

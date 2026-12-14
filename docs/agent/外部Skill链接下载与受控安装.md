@@ -34,11 +34,7 @@
 
 ## 配置与迁移
 
-需要已有 V16、V23、V24 与运行日志、技能演化开关。V27 只新增 `agent_skill_download`，根 SQL 和 App 资源副本一致；启动不自动执行 DDL。
-
-```powershell
-& 'D:/ruanjian/anaconda3/envs/leetcode/python.exe' script/shell/migrate-local-skill-links.py --apply
-```
+旧库迁移脚本已退役。当前单体使用[隔离迁移流程](../database/compact-migration-orchestration.md)，保留原始 SQL 与迁移回执。
 
 本地 `.env` 配置 `AGENT_SKILL_LINK_ENABLED=true`、`AGENT_SKILL_LINK_PYTHON` 指向已有 Python；示例默认关闭。回退先关闭链接下载开关，保留表、包和旧版本；关闭后 LINK 版本不会进入运行仓库，RUN 经验流程继续使用。
 

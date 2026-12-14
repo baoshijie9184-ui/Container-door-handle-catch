@@ -70,9 +70,6 @@ class SystemDetectionHistoryMySqlTest {
             return mock(com.ruanzhu.doorhandle.module.model.service.DetectionModelCalls.class);
         }
         @Bean DetectionUploadApproval uploadApproval(){return mock(DetectionUploadApproval.class);}
-        @Bean DetectionTraceQuery traceQuery(JdbcTemplate jdbc, DetectionTaskAccessPolicy policy) {
-            return new DetectionTraceQuery(new org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate(jdbc), policy);
-        }
         @Bean AgentUserDirectory assignmentDirectory(){return mock(AgentUserDirectory.class);}
         @Bean DetectionMutationParticipant access(JdbcTemplate jdbc,DetectionTaskAccessPolicy policy){return new DetectionMutationParticipant(jdbc,policy);}
         @Bean com.ruanzhu.doorhandle.module.system.mapper.AccountEmployeeBindingMapper bindings(){return mock(com.ruanzhu.doorhandle.module.system.mapper.AccountEmployeeBindingMapper.class);}

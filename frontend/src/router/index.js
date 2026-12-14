@@ -1,6 +1,6 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
 import {systemPageTitle} from '../utils/systemBrand'
-import { legacyTraceHistory, productionDispatch } from '../utils/workspaceActions.js'
+import { productionDispatch } from '../utils/workspaceActions.js'
 import { useUserStore } from '../stores/user'
 import { recordNavigationFailure, clearNavigationFailure } from '../utils/navigationFeedback'
 
@@ -55,30 +55,14 @@ const routes = [
         meta: { title: '全部上传记录', requiresAuth: true, uploadScope: 'team' }
       },
       {
-        path: 'inspection/uploads/recent',
-        redirect: to => ({ path: '/inspection/uploads', query: to.query, hash: to.hash })
-      },
-      {
         path: 'inspection/tasks', name: 'folderTaskBoard',
         component: () => import('../views/FolderTaskBoard.vue'),
         meta: { title: '个人检测任务', requiresAuth: true }
       },
       {
-        path: 'inspection/tasks/detection',
-        redirect: to => ({ path: '/inspection/tasks', query: to.query, hash: to.hash })
-      },
-      {
         path: 'inspection/tasks/verification', name: 'supervisorVerificationTasks',
         component: () => import('../views/FolderTaskBoard.vue'),
         meta: { title: productionDispatch.verification.label, requiresAuth: true, supervisorOnly: true, taskList: 'verification' }
-      },
-      {
-        path: 'inspection/applications',
-        redirect: '/approvals/todos'
-      },
-      {
-        path: 'inspection/my-applications',
-        redirect: '/inspection/tasks'
       },
       {
         path: 'inspection/historical-ledger', name: 'historicalDetectionLedger',
@@ -104,25 +88,10 @@ const routes = [
         meta: { title: '检测记录', requiresAuth: true, uploadScope: 'team', historyLedger: true }
       },
       {
-        path: 'quality/queue',
-        name: 'legacyQualityQueue',
-        meta: { requiresAuth: true, hidden: true }
-      },
-      {
         path: 'quality/reports',
         name: 'qualityReports',
         component: () => import('../views/QualityReports.vue'),
         meta: { title: '报告与审批', requiresAuth: true }
-      },
-      {
-        path: 'quality/work-order-trace',
-        name: 'workOrderTrace',
-        redirect: to => legacyTraceHistory('work-order-trace', to.query)
-      },
-      {
-        path: 'quality/batch-trace',
-        name: 'batchTrace',
-        redirect: to => legacyTraceHistory('batch-trace', to.query)
       },
       {
         path: 'devices',
@@ -245,7 +214,7 @@ const routes = [
         path: 'agent/markets', name: 'agentMarkets', component: () => import('../views/AgentMarkets.vue'),
         meta: { title: '资源市场', requiresAuth: true, icon: 'Operation' }
       },
-      {path:'agent/model-quotas',name:'agentLlmManagement',component:()=>import('../views/AgentLlmManagement.vue'),meta:{title:'用量统计',requiresAuth:true}},
+      {path:'agent/model-usage',name:'agentModelUsage',component:()=>import('../views/AgentModelUsage.vue'),meta:{title:'用量统计',requiresAuth:true}},
       {path:'agent/model-config',name:'agentModelConfig',component:()=>import('../views/AgentModelConfig.vue'),meta:{title:'Agent 模型配置',requiresAuth:true,supervisorOnly:true,requiresCapability:'agentModelConfig'}},
       {path:'operations/identity',name:'detectionIdentity',component:()=>import('../views/DetectionIdentity.vue'),meta:{title:'任务归属核对',requiresAuth:true,supervisorOnly:true,requiresCapability:'detectionIdentity'}},
       {path:'operations/audit',name:'operationsAudit',component:()=>import('../views/OperationsAudit.vue'),meta:{title:'系统审计日志',requiresAuth:true}},
@@ -285,11 +254,6 @@ const router = createRouter({
   routes
 })
 
-const detectionTabTitles = {
-  workspace: '图片检测',
-  history: '检测记录'
-}
-
 // 页面加载进度条
 let progressTimer = null
 let progressFadeTimer = null
@@ -323,7 +287,6 @@ function finishProgress() {
 
 router.beforeEach(async (to, from, next) => {
   const userStore = useUserStore()
-  const detectionTitle = to.path === '/detection' ? detectionTabTitles[String(to.query.tab || 'workspace')] : ''
 
   if (to.meta.requiresAuth && !userStore.isAuthenticated) {
     const authenticated = userStore.hasCheckedAuth ? false : await userStore.checkAuth()
@@ -334,24 +297,8 @@ router.beforeEach(async (to, from, next) => {
   }
 
   const supervisor = ['SUPERVISOR','ADMIN'].includes(userStore.role)
-  document.title = systemPageTitle(detectionTitle || (!supervisor && to.meta.employeeTitle) || to.meta.title)
+  document.title = systemPageTitle((!supervisor && to.meta.employeeTitle) || to.meta.title)
   const tab = to.query.tab || to.meta.detectionTab
-  const history = to.meta.detectionTab && legacyTraceHistory(tab, to.query)
-  if (history) {
-    next({ ...history, replace: true })
-    return
-  }
-  if (to.path === '/detection' && tab === 'history') {
-    const { tab: _ignored, ...query } = to.query
-    next({ path: '/inspection/history', query, hash: to.hash, replace: true })
-    return
-  }
-  if (to.name === 'legacyQualityQueue' || (to.path === '/detection' && tab === 'quality')) {
-    const query = supervisor ? {} : { inbox: '1', kind: 'verification' }
-    if (typeof to.query.keyword === 'string') query.keyword = to.query.keyword
-    next({ name: supervisor ? 'supervisorVerificationTasks' : 'folderTaskBoard', query, replace: true })
-    return
-  }
   const taskId = to.query.taskId
   if (to.meta.detectionTab && tab === 'workspace' && typeof taskId === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(taskId)) {
     const action = ['images', 'review', 'assign'].includes(to.query.boardAction) ? to.query.boardAction : 'trace'

@@ -55,7 +55,7 @@ const PLUGINS = LOGIN.replace(/#.*$/, '') + '#/agent/plugins';
 const SKILLS = LOGIN.replace(/#.*$/, '') + '#/agent/skills';
 const MCP = LOGIN.replace(/#.*$/, '') + '#/agent/mcp';
 const MARKETS = LOGIN.replace(/#.*$/, '') + '#/agent/markets';
-const MODEL_QUOTAS=LOGIN.replace(/#.*$/,'')+'#/agent/model-quotas';
+const MODEL_USAGE=LOGIN.replace(/#.*$/,'')+'#/agent/model-usage';
 const MODEL_CONFIG=LOGIN.replace(/#.*$/,'')+'#/agent/model-config';
 const BUSINESS = LOGIN.replace(/#.*$/, '') + '#/home';
 const TRACE = LOGIN.replace(/#.*$/, '') + '#/agent/trace';
@@ -488,14 +488,14 @@ function App() {
   const activeSession = sessions.find(session => session.sessionId === threadId);
   const traceHref=TRACE+(threadId?'?sessionId='+encodeURIComponent(threadId):'');
   const actionsHref=ACTIONS+(threadId?'?sessionId='+encodeURIComponent(threadId):'');
-  const moreLinks={modelsConfig:MODEL_CONFIG,mcp:MCP,skills:SKILLS,plugins:PLUGINS,memory:MEMORIES,quotas:MODEL_QUOTAS,trace:traceHref,actions:actionsHref};
+  const moreLinks={modelsConfig:MODEL_CONFIG,mcp:MCP,skills:SKILLS,plugins:PLUGINS,memory:MEMORIES,usage:MODEL_USAGE,trace:traceHref,actions:actionsHref};
   const moreActions=[
     ...(catalog && catalog.role === 'SUPERVISOR' ? [{key:'modelsConfig',label:<a href={moreLinks.modelsConfig}>供应商</a>,icon:<Cpu size={15} aria-hidden="true"/>}] : []),
     {key:'mcp',label:<a href={moreLinks.mcp}>MCP（工具协议）</a>,icon:<Plug size={15} aria-hidden="true"/>},
     {key:'skills',label:<a href={moreLinks.skills}>Skills（技能）</a>,icon:<Compass size={15} aria-hidden="true"/>},
     {key:'plugins',label:<a href={moreLinks.plugins}>插件</a>,icon:<Blocks size={15} aria-hidden="true"/>},
     {key:'memory',label:<a href={moreLinks.memory}>提示词</a>,icon:<BrainCircuit size={15} aria-hidden="true"/>},
-    {key:'quotas',label:<a href={moreLinks.quotas}>用量统计</a>,icon:<ChartNoAxesCombined size={15} aria-hidden="true"/>},
+    {key:'usage',label:<a href={moreLinks.usage}>用量统计</a>,icon:<ChartNoAxesCombined size={15} aria-hidden="true"/>},
   ];
   function showWorkbench(){
     if(showModels){
@@ -624,7 +624,7 @@ function App() {
           <AgentWorkbenchPanel sessionId={threadId} base={new URL(API,window.location.href).origin} client={workbench.client} state={workbench.state} messages={items} attentionPhase={attentionPhase} onPendingReview={setReportedToolReview} onFork={openForkInSidePanel} onSource={loadSession}/>
         </div>
         {showModels&&<div className="agent-info-body">
-          <AgentModelOverview catalog={catalog} modelCatalog={modelCatalog} catalogLoading={catalogLoading} modelLoading={modelCatalogLoading} catalogError={catalogError} modelError={modelCatalogError} authRequired={catalogAuthRequired || modelAuthRequired} onRefresh={refreshServiceCatalogs} activeSessionModel={composerModelState.modelId} canSwitchModel={Boolean(threadId && composerModelState.ready && !composerModelState.busy && !loading && !isRunBlockingComposer(controlState.run))} onSelectModel={id=>resourcesRef.current?.selectModel?.(id)} loginHref={LOGIN} traceHref={traceHref} actionsHref={ACTIONS} reportsHref={REPORTS} modelQuotasHref={MODEL_QUOTAS} modelConfigHref={MODEL_CONFIG} mcpHref={MCP} skillsHref={SKILLS} pluginsHref={PLUGINS} memoryHref={MEMORIES}/>
+          <AgentModelOverview catalog={catalog} modelCatalog={modelCatalog} catalogLoading={catalogLoading} modelLoading={modelCatalogLoading} catalogError={catalogError} modelError={modelCatalogError} authRequired={catalogAuthRequired || modelAuthRequired} onRefresh={refreshServiceCatalogs} activeSessionModel={composerModelState.modelId} canSwitchModel={Boolean(threadId && composerModelState.ready && !composerModelState.busy && !loading && !isRunBlockingComposer(controlState.run))} onSelectModel={id=>resourcesRef.current?.selectModel?.(id)} loginHref={LOGIN} traceHref={traceHref} actionsHref={ACTIONS} reportsHref={REPORTS} modelUsageHref={MODEL_USAGE} modelConfigHref={MODEL_CONFIG} mcpHref={MCP} skillsHref={SKILLS} pluginsHref={PLUGINS} memoryHref={MEMORIES}/>
         </div>}
       </aside>
     </Layout>

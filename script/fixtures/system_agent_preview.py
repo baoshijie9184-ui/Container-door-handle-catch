@@ -231,12 +231,6 @@ def response(path, method='GET', role='SUPERVISOR', url='', body=None):
     formal = [t for t in TASKS if t.get('taskType') != 'SINGLE']
     finished = [t for t in formal if t['status'] in ('COMPLETED','PARTIAL_FAILED')]
     if path=='/api/detection/tasks': return wrapped(page(formal if query.get('businessOnly') == ['true'] else TASKS,query))
-    if path=='/api/detection/tasks/quality-queue':
-        rows=[t for t in formal if t['flowStatus'] not in ('RELEASED','ARCHIVED')]
-        queue=query.get('queue',[''])[0]
-        flows={'PENDING_REVIEW':'PENDING_REVIEW','PENDING_DISPOSITION':'CONFIRMED','REWORK_REQUIRED':'REWORK_REQUIRED','RECHECK_REQUIRED':'RECHECK_REQUIRED','HOLD':'HOLD','FAILED':'FAILED'}
-        if queue in flows: rows=[t for t in rows if t['flowStatus']==flows[queue]]
-        return wrapped(page(rows,query))
     if path.startswith('/api/detection/tasks/'):
         tid=path.split('/')[4]; task=next((t for t in TASKS if t['taskId']==tid),None)
         if task: return wrapped(task)

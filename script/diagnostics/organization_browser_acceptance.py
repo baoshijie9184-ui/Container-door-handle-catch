@@ -1,4 +1,4 @@
-"""Browser acceptance after organization_local_acceptance.py. Uses retained fixtures only."""
+"""Browser acceptance with retained, isolated organization fixtures."""
 import json
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect

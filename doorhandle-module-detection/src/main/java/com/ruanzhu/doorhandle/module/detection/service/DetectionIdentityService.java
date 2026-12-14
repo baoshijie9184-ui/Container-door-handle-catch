@@ -12,7 +12,6 @@ import org.springframework.web.server.ResponseStatusException;
 import org.springframework.http.HttpStatus;
 import java.util.*;
 import java.security.MessageDigest;
-import java.nio.charset.StandardCharsets;
 
 /** Detection owns these columns. Other modules obtain account mappings through contracts. */
 @Service @ConditionalOnProperty(prefix="detection.identity",name="enabled",havingValue="true")
@@ -32,7 +31,6 @@ public class DetectionIdentityService {
     public boolean active(){String mode=Objects.toString(storage.control(false,false).get("mode"),"");if(!Set.of("ACTIVE","PREVIEW").contains(Objects.toString(mode,""))||(evidence!=null&&evidence.active()&&!"ACTIVE".equals(mode)))throw bad(503,"身份授权模式未能核对");return "ACTIVE".equals(mode);}
     public long userId(String username){var id=accounts.findExactUserId(username);if(id==null)throw new SecurityException("账号不存在");return id;}
     public BusinessUserDirectory.Identity current(long userId,String username){return users.current(userId,username);}
-    @Deprecated public BusinessUserDirectory.Identity current(String username){var current=users.authenticated();if(!Objects.equals(username,current.username()))throw new SecurityException("缺少原账号稳定身份");return current;}
     public boolean canAccess(String task,long id){return Boolean.TRUE.equals(jdbc.queryForObject("SELECT COUNT(*)>0 FROM detection_task WHERE task_id=? AND "+predicate("","?"),Boolean.class,task,id,id));}
     public String qualityAssigneePredicate(String alias,String userId,String username){
         return qualityAssigneePredicate(alias,userId,username,active());

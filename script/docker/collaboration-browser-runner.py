@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Actual Vue/React collaboration acceptance, inside a runtime-owned ECS container.
+"""Actual Vue/React collaboration acceptance, inside a runtime-owned Docker container.
 
 No mock routes, alternate business pages, external model calls, host Docker access, or
 credential artifacts. Runtime owns provisioning/cleanup and the full nine
@@ -1000,7 +1000,7 @@ class Runner:
             'serverTimestampIsPreCommitAuditTime': True, 'quantile': 'nearest-rank', 'samples': len(samples),
             'accountsWithSamples': len(covered), 'p95Ms': p95, 'performanceSloVerified': False,
             'loadTestStatus': 'DEFERRED_BY_USER',
-            'clockTopology': 'browser and backend containers share ECS kernel clock; negative or absent timestamps fail',
+            'clockTopology': 'browser and backend containers share host kernel clock; negative or absent timestamps fail',
             'backgroundTabsIncludedInP95': False, 'backgroundFocusRecoveryAsserted': True}
         self.evidence.passed('four-accounts-multi-tab', functionalAccounts=4, actualTabs=8, backgroundFocusRecovery=True,
             visibleWatcherAccountsPerRound=3, actualMutationRounds=rounds, allAccountsSampled=True)

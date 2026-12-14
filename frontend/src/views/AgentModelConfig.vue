@@ -107,7 +107,7 @@
         </nav>
 
         <div class="cc-hub-sidebar-footer">
-          <router-link to="/agent/model-quotas" class="cc-hub-footer-btn">
+          <router-link to="/agent/model-usage" class="cc-hub-footer-btn">
             <AppIcon name="DataAnalysis" :size="14" />
             <span>用量统计</span>
           </router-link>

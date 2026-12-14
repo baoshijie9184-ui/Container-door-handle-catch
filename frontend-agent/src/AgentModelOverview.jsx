@@ -49,7 +49,7 @@ export default function AgentModelOverview({
   traceHref,
   actionsHref,
   reportsHref,
-  modelQuotasHref,
+  modelUsageHref,
   modelConfigHref,
   mcpHref,
   skillsHref,
@@ -89,7 +89,7 @@ export default function AgentModelOverview({
     skillsHref && { label: 'Skills（技能）', href: skillsHref, icon: Sparkles },
     pluginsHref && { label: '插件', href: pluginsHref, icon: Blocks },
     memoryHref && { label: '提示词', href: memoryHref, icon: BookText },
-    modelQuotasHref && { label: '用量统计', href: modelQuotasHref, icon: ChartColumn },
+    modelUsageHref && { label: '用量统计', href: modelUsageHref, icon: ChartColumn },
     traceHref && { label: '执行记录', href: traceHref, icon: Workflow },
     actionsHref && { label: '操作确认', href: actionsHref, icon: ShieldCheck }
   ].filter(Boolean);

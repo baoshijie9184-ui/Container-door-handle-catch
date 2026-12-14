@@ -5,7 +5,6 @@ import com.ruanzhu.doorhandle.common.BusinessException;
 import com.ruanzhu.doorhandle.module.ai.assistant.config.properties.ChatAssistantProperties;
 import com.ruanzhu.doorhandle.module.ai.assistant.dto.chat.ChatSessionResponse;
 import com.ruanzhu.doorhandle.module.ai.assistant.entity.ChatMessage;
-import com.ruanzhu.doorhandle.module.ai.assistant.entity.ChatPendingAction;
 import com.ruanzhu.doorhandle.module.ai.assistant.entity.ChatSession;
 import com.ruanzhu.doorhandle.module.ai.assistant.mapper.ChatMessageMapper;
 import com.ruanzhu.doorhandle.module.ai.assistant.mapper.ChatSessionMapper;
@@ -237,31 +236,22 @@ class ChatSessionServiceImplTest {
     }
 
     @Test
-    void shouldMarkPendingActionBySessionAndActionId() {
+    void sessionDeletionCleansOnlyOwnedSessionDependencies() {
         ChatSession session = new ChatSession();
         session.setSessionId("sess_admin_default");
         session.setUserId(1L);
+        session.setId(42L);
         when(chatSessionMapper.selectOne(any())).thenReturn(session);
-        chatSessionService.markPendingActionStatus(
-                new TenantContext(1L, "admin"), "sess_admin_default", "action-1", "CONFIRMED");
-
-        verify(pendingActionStore).mark(1L,"sess_admin_default","action-1","CONFIRMED");
+        chatSessionService.deleteSession("admin", "sess_admin_default");
+        verify(pendingActionStore).deleteSession(1L, "sess_admin_default");
+        verify(chatSessionMapper).deleteById(42L);
     }
 
     @Test
-    void transitionsOnlyFromExpectedPendingStatus() {
-        ChatSession session = new ChatSession();
-        session.setSessionId("sess_admin_default");
-        session.setUserId(1L);
-        when(chatSessionMapper.selectOne(any())).thenReturn(session);
-        when(pendingActionStore.transition(1L,
-                "sess_admin_default", "action-1", "PENDING", "EXECUTING", null))
-                .thenReturn(true);
-
-        boolean claimed = chatSessionService.transitionPendingAction(
-                new TenantContext(1L, "admin"), "sess_admin_default", "action-1",
-                "PENDING", "EXECUTING", null);
-
-        assertThat(claimed).isTrue();
+    void foreignSessionCannotRemoveHistoricalActions() {
+        when(chatSessionMapper.selectOne(any())).thenReturn(null);
+        assertThatThrownBy(() -> chatSessionService.deleteSession("admin", "foreign"))
+                .isInstanceOf(BusinessException.class);
+        org.mockito.Mockito.verifyNoInteractions(pendingActionStore);
     }
 }

@@ -1,6 +1,5 @@
 package com.ruanzhu.doorhandle.module.ai.assistant.service.impl;
 
-import com.ruanzhu.doorhandle.module.ai.assistant.dto.chat.ChatConfirmActionRequest;
 import com.ruanzhu.doorhandle.module.ai.assistant.dto.chat.ChatMessageResponse;
 import com.ruanzhu.doorhandle.module.ai.assistant.dto.chat.ChatSendMessageRequest;
 import com.ruanzhu.doorhandle.module.ai.assistant.dto.chat.ChatStreamEvent;
@@ -359,16 +358,6 @@ public class AgentScopeChatServiceImpl implements ChatConversationService, Agent
         placeholder.setMessageType("TEXT");
         placeholder.setContent("[先前回答保留在聊天记录，业务事实请重新查询]");
         return placeholder;
-    }
-    @Override @org.springframework.transaction.annotation.Transactional(rollbackFor=Exception.class)
-    public ChatMessageResponse confirmAction(String username, ChatConfirmActionRequest request) {
-        var actor = actor(username); var tenant = new TenantContext(actor.userId(), actor.username());
-        sessions.verifySessionOwner(username, request.getSessionId());
-        if (request.isConfirmed()) throw new BusinessException(410, "旧版 Agent 动作已停用，请到业务页面执行操作");
-        sessions.getPendingAction(tenant, request.getSessionId(), request.getActionId());
-        if (!sessions.transitionPendingAction(tenant, request.getSessionId(), request.getActionId(), "PENDING", "CANCELLED", null))
-            throw new BusinessException(409, "此动作已处理");
-        return sessions.appendAssistantMessage(tenant, request.getSessionId(), "已取消旧版待确认动作", "TEXT", "AGENTSCOPE", null);
     }
     private void enforceRate(long userId) {
         long now = System.currentTimeMillis(); var window = rateWindows.computeIfAbsent(userId, ignored -> new ArrayDeque<>());

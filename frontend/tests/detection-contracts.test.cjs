@@ -96,7 +96,8 @@ test('quality navigation and detection API expose task review and trace without 
   const api = readFrontendFile('src', 'api', 'detection.js')
   assert.doesNotMatch(router, /quality\/evidence|defect-gallery/)
   assert.doesNotMatch(api, /defect-gallery/)
-  assert.match(router, /quality\/queue/)
+  assert.doesNotMatch(router, /quality\/queue/)
+  assert.match(router, /inspection\/tasks\/verification/)
   assert.match(api, /fetchDetectionTaskTrace/)
 })
 

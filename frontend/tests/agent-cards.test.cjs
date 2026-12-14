@@ -13,7 +13,7 @@ test('persisted card envelope restores text and references without accepting arb
 })
 test('card links only permit known business routes and reject malicious IDs', async () => {
   const { cardRoute, validCardReference } = await modulePromise
-  assert.equal(cardRoute('TASKS', 'task-1'), '#/inspection/workbench?taskId=task-1')
+  assert.equal(cardRoute('TASKS', 'task-1'), '#/inspection/tasks?boardAction=trace&taskId=task-1')
   for (const id of ['javascript:alert(1)', '../secret', 'task-1&runId=other', '//external']) assert.equal(cardRoute('TASKS', id), '')
   assert.equal(cardRoute('HTML', 'task-1'), '')
   assert.equal(validCardReference({ type: 'METRICS', tool: 'get_my_work_metrics', ids: [], days: 1.5 }), false)

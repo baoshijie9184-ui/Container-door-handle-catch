@@ -32,13 +32,10 @@
             :execution-source-wall-times="item.executionSourceWallTimes"
           />
 
-          <!-- PendingAction 卡片 -->
-          <ChatPendingActionCard
-            v-if="item.messageType === 'PENDING_ACTION'"
-            :message="item"
-            :busy="confirmingActionIds.has(item.actionId)"
-            @confirm="handleConfirm"
-          />
+          <div v-if="item.messageType === 'PENDING_ACTION'" class="msg-bubble assistant">
+            <strong>历史操作记录</strong>
+            <p>{{ item.content }}</p>
+          </div>
 
           <AgentResultCards v-else-if="item.messageType === 'AGENT_CARDS'" :message="item" />
 
@@ -143,7 +140,6 @@ import ChatFileReferences from './ChatFileReferences.vue'
 import { splitFileReferences } from '@/utils/chatFileReferences'
 import { beijingClock } from '@/utils/beijingTime'
 import AgentResultCards from './AgentResultCards.vue'
-import ChatPendingActionCard from './ChatPendingActionCard.vue'
 import { buildChatMessageKey } from '@/utils/chatMessageNavigation'
 import { parseAgentCardEnvelope } from '@/utils/agentCards'
 import { messageRunId } from '@/utils/toolExecution'
@@ -153,10 +149,9 @@ defineProps({
   sessionId: String,
   messages: { type: Array, default: () => [] },
   loading: { type: Boolean, default: false },
-  confirmingActionIds: { type: Object, default: () => new Set() }
 })
 
-const emit = defineEmits(['confirm', 'send'])
+const emit = defineEmits(['send'])
 
 const listRef = ref(null)
 const copiedKey = ref('')
@@ -184,10 +179,6 @@ onUnmounted(() => {
   if (highlightTimer) window.clearTimeout(highlightTimer)
   if (copyTimer) window.clearTimeout(copyTimer)
 })
-
-const handleConfirm = (actionId, confirmed) => {
-  emit('confirm', actionId, confirmed)
-}
 
 const SOURCE_PATTERN = /(?:^|\n)\s*来源[:：]\s*(.+?)\s*$/
 

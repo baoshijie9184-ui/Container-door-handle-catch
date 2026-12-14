@@ -37,7 +37,7 @@ export function parseAgentCardEnvelope(content) {
 }
 
 export function cardRoute(type, id) {
-  if (type === 'TASKS' && typeof id === 'string' && taskId.test(id)) return '#/inspection/workbench?taskId=' + encodeURIComponent(id)
+  if (type === 'TASKS' && typeof id === 'string' && taskId.test(id)) return '#/inspection/tasks?boardAction=trace&taskId=' + encodeURIComponent(id)
   if (type === 'REPORTS' && typeof id === 'string' && reportId.test(id)) return '#/quality/reports?reportId=' + encodeURIComponent(id)
   if (type === 'DEVICES' && validResourceId(id, type)) return '#/devices/' + id
   if (['MODELS', 'MODEL_OPERATIONS'].includes(type) && validResourceId(id, type)) return '#/models?modelId=' + id

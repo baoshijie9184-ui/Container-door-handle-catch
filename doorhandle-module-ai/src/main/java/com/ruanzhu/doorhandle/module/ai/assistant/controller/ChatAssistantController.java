@@ -1,7 +1,6 @@
 package com.ruanzhu.doorhandle.module.ai.assistant.controller;
 
 import com.ruanzhu.doorhandle.common.Result;
-import com.ruanzhu.doorhandle.module.ai.assistant.dto.chat.ChatConfirmActionRequest;
 import com.ruanzhu.doorhandle.module.ai.assistant.dto.chat.ChatMessageResponse;
 import com.ruanzhu.doorhandle.module.ai.assistant.dto.chat.ChatSendMessageRequest;
 import com.ruanzhu.doorhandle.module.ai.assistant.dto.chat.ChatSessionResponse;
@@ -119,12 +118,6 @@ public class ChatAssistantController {
     public SseEmitter streamMessage(Authentication authentication,
                                     @Valid @RequestBody ChatSendMessageRequest request) {
         return conversation.streamUserMessage(authentication.getName(), request);
-    }
-
-    @PostMapping("/confirm")
-    public Result<ChatMessageResponse> confirm(Authentication authentication,
-                                               @Valid @RequestBody ChatConfirmActionRequest request) {
-        return Result.success(conversation.confirmAction(authentication.getName(), request));
     }
 
     @PostMapping(value = "/voice/transcribe", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)

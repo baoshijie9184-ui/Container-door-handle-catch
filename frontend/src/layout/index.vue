@@ -250,7 +250,7 @@ watch(() => route.path, () => {
 }, {flush:'post'})
 const showBackTop = ref(false)
 const isAgentChatRoute = computed(() => route.path === '/agent/chat')
-const isAgentSection = computed(() => route.path.startsWith('/agent/') && (route.path !== '/agent/model-quotas' || route.query.hub === 'agent'))
+const isAgentSection = computed(() => route.path.startsWith('/agent/') && (route.path !== '/agent/model-usage' || route.query.hub === 'agent'))
 const effectiveSidebarWidth = computed(() => clampSidebarWidth(sidebarWidth.value, viewportWidth.value))
 const effectiveAgentRailWidth = computed(() => clampAgentRailWidth(agentRailWidth.value, viewportWidth.value))
 const canResizeSidebar = computed(() => isAgentSection.value ? viewportWidth.value >= 480 : !isMobile.value)
@@ -448,7 +448,7 @@ const navGroups = [
     icon: ChatDotRound,
     items: [
       { path: '/agent/chat', label: '对话', icon: 'ChatDotRound', desc: '与智能助手对话' },
-      { path: '/agent/model-quotas', label: '用量统计', employeeLabel: '我的用量', icon: 'DataAnalysis', advanced: true, desc: '按供应商与模型查看调用消耗与请求日志' },
+      { path: '/agent/model-usage', label: '用量统计', employeeLabel: '我的用量', icon: 'DataAnalysis', advanced: true, desc: '按供应商与模型查看调用消耗与请求日志' },
       { path: '/agent/memory', label: '个人记忆', icon: 'User', advanced: true, desc: '本人记忆与保存设置' },
       { path: '/agent/plugins', label: '内置插件', icon: 'Operation', advanced: true, desc: '查看内置会话插件、工具与 Agent 预设' }
     ]
@@ -529,7 +529,7 @@ const agentNavigation = computed(() => {
     pick('/agent/plugins', '插件', 'Operation'),
     pick('/agent/memory', '个人记忆', 'Document'),
     pick('/agent/chat', '会话', 'ChatDotRound'),
-    pick('/agent/model-quotas', '用量统计', 'DataAnalysis', false, { hub: 'agent' })
+    pick('/agent/model-usage', '用量统计', 'DataAnalysis', false, { hub: 'agent' })
   ].filter(Boolean)
   const extra = []
   return { providers, core, extra }

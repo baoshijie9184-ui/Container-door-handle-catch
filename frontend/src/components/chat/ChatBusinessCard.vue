@@ -75,7 +75,7 @@
         <div v-if="batchRecords.length" class="task-list">
           <article v-for="task in batchRecords" :key="task.taskId" class="task-card">
             <div class="task-main">
-              <a v-if="legacyTaskRoute(task.taskId)" class="task-id" :href="legacyTaskRoute(task.taskId)"><TaskNumber :task-id="task.taskId" :number="task.taskNumber" /></a><span v-else class="task-id">任务编号未记录或不可用</span>
+              <a v-if="taskHistoryRoute(task.taskId)" class="task-id" :href="taskHistoryRoute(task.taskId)"><TaskNumber :task-id="task.taskId" :number="task.taskNumber" /></a><span v-else class="task-id">任务编号未记录或不可用</span>
             </div>
             <div class="task-meta">
               <span>设备 {{ task.deviceName || '未知' }}</span>
@@ -145,7 +145,6 @@
 <script setup>
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
-import { legacyTraceHistory } from '@/utils/workspaceActions.js'
 import { knownCount } from '@/utils/countPresentation'
 import { beijingDateTime } from '@/utils/beijingTime'
 
@@ -221,14 +220,12 @@ function businessHref(card) {
   try {
     const target = router.resolve(route.slice(1))
     if (!target.matched.length || target.name === 'notFound') return ''
-    const tab = { workOrderTrace:'work-order-trace', batchTrace:'batch-trace' }[target.name] || (target.meta.detectionTab && target.query.tab)
-    const history = legacyTraceHistory(tab, {workOrderNo:card.workOrderNo, batchNo:card.batchNo, ...target.query})
-    return history ? router.resolve(history).href : route
+    return route
   } catch {
     return ''
   }
 }
-const legacyTaskRoute=id=>typeof id==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(id)?'#/inspection/workbench?taskId='+encodeURIComponent(id):''
+const taskHistoryRoute=id=>typeof id==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(id)?'#/inspection/tasks?boardAction=trace&taskId='+encodeURIComponent(id):''
 const contextList = (value) => Array.isArray(value) ? value.filter(item=>typeof item==='string'&&item.trim()).slice(0,3) : []
 </script>
 

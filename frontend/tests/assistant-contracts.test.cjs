@@ -12,23 +12,13 @@ test('tests\\chat-business-card-contract.test.cjs', () => {
   console.log('chat business card source contract assertions passed')
 })
 
-test('tests\\chat-confirm-action-guard-contract.test.cjs', () => {
-  const storeSource = readFrontendFile('src', 'stores', 'chatAssistant.js')
-  const listSource = readFrontendFile('src', 'components', 'chat', 'ChatMessageList.vue')
-  const cardSource = readFrontendFile('src', 'components', 'chat', 'ChatPendingActionCard.vue')
-
-  assert.match(storeSource, /confirmingActionIds/)
-  assert.match(storeSource, /confirmingActionIds\.value\.has\(actionId\)/)
-  assert.match(storeSource, /confirmingActionIds\.value\.add\(actionId\)/)
-  assert.match(storeSource, /confirmingActionIds\.value\.delete\(actionId\)/)
-
-  assert.match(listSource, /:busy="confirmingActionIds\.has\(item\.actionId\)"/)
-  assert.match(cardSource, /busy:\s*\{\s*type:\s*Boolean/)
-  assert.match(cardSource, /:disabled="busy \|\| !message\.actionId"/)
-  assert.match(cardSource, /class="pending-btn confirm" disabled/)
-  assert.doesNotMatch(cardSource, /\$emit\('confirm', message\.actionId, true\)/)
-
-  console.log('chat confirm action guard contract assertions passed')
+test('historical actions are read-only while current Agent decisions stay available', () => {
+  const store = readFrontendFile('src', 'stores', 'chatAssistant.js')
+  const list = readFrontendFile('src', 'components', 'chat', 'ChatMessageList.vue')
+  const api = readFrontendFile('src', 'api', 'chatAssistant.js')
+  assert.match(list, /PENDING_ACTION[\s\S]*历史操作记录[\s\S]*item.content/)
+  assert.doesNotMatch(store + list + api, /confirmChatAction|confirmingActionIds|ChatPendingActionCard|chat-assistant\/confirm/)
+  assert.match(api, /confirmAgentAction/)
 })
 
 {

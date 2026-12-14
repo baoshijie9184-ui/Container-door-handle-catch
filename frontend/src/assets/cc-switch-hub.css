@@ -794,7 +794,7 @@
   width: 210px;
 }
 
-/* ---------- Unified Page Topbar & Underline Tabs (MCP / Skills / Prompts / Budgets / Actions) ---------- */
+/* ---------- Unified Page Topbar & Underline Tabs (MCP / Skills / Prompts / Usage / Actions) ---------- */
 .cc-page-header {
   display: flex;
   align-items: center;

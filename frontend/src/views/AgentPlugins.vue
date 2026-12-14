@@ -222,7 +222,7 @@
         <section class="plugin-group">
           <div class="plugin-group-header">
             <span class="plugin-group-title">当前可用对话模型</span>
-            <router-link to="/agent/model-quotas" class="plugin-manage-link">{{ isSupervisor ? '查看用量统计 →' : '查看我的用量 →' }}</router-link>
+            <router-link to="/agent/model-usage" class="plugin-manage-link">{{ isSupervisor ? '查看用量统计 →' : '查看我的用量 →' }}</router-link>
           </div>
           <div class="plugin-grid">
             <article v-for="m in pagedModels" :key="m.id || m.modelId" class="plugin-card" :class="{ 'is-disabled': m.available === false }">

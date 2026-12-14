@@ -6,11 +6,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ruanzhu.doorhandle.common.BusinessException;
 import com.ruanzhu.doorhandle.module.ai.assistant.config.properties.ChatAssistantProperties;
 import com.ruanzhu.doorhandle.module.ai.assistant.dto.chat.ChatMessageResponse;
-import com.ruanzhu.doorhandle.module.ai.assistant.dto.chat.ChatPendingActionPayload;
 import com.ruanzhu.doorhandle.module.ai.assistant.dto.chat.ChatSessionResponse;
 import com.ruanzhu.doorhandle.module.ai.assistant.dto.chat.ConversationTraceResponse;
 import com.ruanzhu.doorhandle.module.ai.assistant.entity.ChatMessage;
-import com.ruanzhu.doorhandle.module.ai.assistant.entity.ChatPendingAction;
 import com.ruanzhu.doorhandle.module.ai.assistant.entity.ChatSession;
 import com.ruanzhu.doorhandle.module.ai.assistant.mapper.ChatMessageMapper;
 import com.ruanzhu.doorhandle.module.ai.assistant.mapper.ChatSessionMapper;
@@ -24,10 +22,8 @@ import org.springframework.util.StringUtils;
 
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -264,56 +260,6 @@ public class ChatSessionServiceImpl implements ChatSessionService {
         var links=executionLinks==null?null:executionLinks.getIfAvailable();
         if(links!=null&&session.getUserId()!=null)links.hydrate(new TenantContext(session.getUserId(),session.getUsername()),session.getSessionId(),response);
         return response;
-    }
-
-    private ChatPendingAction savePendingActionInternal(long userId,String sessionId, String actionId, String actionType,
-                                                        ChatPendingActionPayload payload) {
-        ChatPendingAction action = new ChatPendingAction();
-        action.setActionId(StringUtils.hasText(actionId) ? actionId : UUID.randomUUID().toString());
-        action.setSessionId(sessionId);
-        action.setActionType(actionType);
-        action.setActionPayloadJson(writeJson(payload));
-        action.setStatus("PENDING");
-        return chatPendingActionStore.insert(userId,action);
-    }
-
-    @Override
-    public ChatPendingAction savePendingAction(TenantContext tenant, String sessionId, String actionId,
-                                               String actionType, ChatPendingActionPayload payload) {
-        requireOwnedSession(tenant, sessionId);
-        return savePendingActionInternal(tenant.userId(),sessionId, actionId, actionType, payload);
-    }
-
-    private ChatPendingAction getPendingActionInternal(long userId,String sessionId, String actionId) {
-        return chatPendingActionStore.get(userId,sessionId,actionId);
-    }
-
-    @Override
-    public ChatPendingAction getPendingAction(TenantContext tenant, String sessionId, String actionId) {
-        requireOwnedSession(tenant, sessionId);
-        return getPendingActionInternal(tenant.userId(),sessionId, actionId);
-    }
-
-    private void markPendingActionStatusInternal(long userId,String sessionId, String actionId, String status) {
-        chatPendingActionStore.mark(userId,sessionId,actionId,status);
-    }
-
-    @Override
-    public void markPendingActionStatus(TenantContext tenant, String sessionId, String actionId, String status) {
-        requireOwnedSession(tenant, sessionId);
-        markPendingActionStatusInternal(tenant.userId(),sessionId, actionId, status);
-    }
-
-    private boolean transitionPendingActionInternal(long userId,String sessionId, String actionId, String expectedStatus,
-                                                    String targetStatus, String errorMessage) {
-        return chatPendingActionStore.transition(userId,sessionId, actionId, expectedStatus, targetStatus, errorMessage);
-    }
-
-    @Override
-    public boolean transitionPendingAction(TenantContext tenant, String sessionId, String actionId,
-                                           String expectedStatus, String targetStatus, String errorMessage) {
-        requireOwnedSession(tenant, sessionId);
-        return transitionPendingActionInternal(tenant.userId(),sessionId, actionId, expectedStatus, targetStatus, errorMessage);
     }
 
     @Override

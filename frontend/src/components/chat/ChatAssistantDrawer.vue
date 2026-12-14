@@ -84,8 +84,6 @@
               :messages="controlledMessages"
               :session-id="chatStore.sessionId"
               :loading="chatStore.loading"
-              :confirming-action-ids="chatStore.confirmingActionIds"
-              @confirm="handleConfirm"
               @send="handleSend"
             />
             <AgentActionList v-if="chatStore.sessionId" compact :session-id="chatStore.sessionId" :refresh-key="chatStore.loading ? 'running' : chatStore.messages.at(-1)?.id || ''" />
@@ -462,11 +460,6 @@ const handleSend = async (content, guideRunId) => {
   } finally {
     sendingToAgent.value = false
   }
-}
-
-const handleConfirm = async (actionId, confirmed) => {
-  await chatStore.confirmAction(actionId, confirmed)
-  scrollToBottom()
 }
 
 const handleRetry = async () => {

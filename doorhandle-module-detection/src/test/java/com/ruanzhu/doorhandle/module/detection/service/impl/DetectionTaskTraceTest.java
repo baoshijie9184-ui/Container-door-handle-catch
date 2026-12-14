@@ -1,19 +1,15 @@
 package com.ruanzhu.doorhandle.module.detection.service.impl;
 
 import com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionTaskTraceResponse;
-import com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionTaskProgressResponse;
 import com.ruanzhu.doorhandle.module.detection.entity.DetectionTask;
-import com.ruanzhu.doorhandle.module.detection.service.DetectionTraceQuery;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
-import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -23,14 +19,11 @@ import static org.mockito.Mockito.when;
 class DetectionTaskTraceTest {
 
     private DetectionTaskServiceFixture fixture;
-    private DetectionTraceQuery traceQuery;
 
     @BeforeEach
     void setUp() {
         fixture = new DetectionTaskServiceFixture();
         fixture.setUp();
-        traceQuery = Mockito.mock(DetectionTraceQuery.class);
-        ReflectionTestUtils.setField(fixture.service, "traceQuery", traceQuery);
     }
 
     @AfterEach
@@ -39,208 +32,15 @@ class DetectionTaskTraceTest {
     }
 
     @Test
-    void getBatchTraceReportAggregatesBatchInspectionAndQuality() {
-        DetectionTask task1 = new DetectionTask();
-        task1.setTaskId("det_batch_1");
-        task1.setBatchNo("2026-06-11_SH_CAM01_A");
-        task1.setWorkOrderNo("WO-1");
-        task1.setStatus("COMPLETED");
-        task1.setFlowStatus("RELEASED");
-        task1.setCaptureDate("2026-06-11");
-        task1.setRegion("上海");
-        task1.setCollector("collector-a");
-        task1.setDeviceName("CAM01");
-        task1.setModelId(7);
-        task1.setModelVersion("v1");
-        task1.setTotalImages(10);
-        task1.setProcessedImages(10);
-        task1.setSuccessfulImages(9);
-        task1.setFailedImages(1);
-        task1.setDefectCount(3);
-        task1.setConfirmedDefectCount(2);
-        task1.setFalsePositiveCount(1);
-        task1.setPrimaryDefectType("scratch");
-        task1.setMaxDefectSeverity("MAJOR");
-        task1.setReviewStatus("REVIEWED");
-        task1.setDispositionStatus("DISPOSED");
-        task1.setCreatedAt(LocalDateTime.of(2026, 6, 11, 9, 0));
-        task1.setFinishedAt(LocalDateTime.of(2026, 6, 11, 9, 10));
-        task1.setUpdatedAt(LocalDateTime.of(2026, 6, 11, 9, 20));
-
-        DetectionTask task2 = new DetectionTask();
-        task2.setTaskId("det_batch_2");
-        task2.setBatchNo("2026-06-11_SH_CAM01_A");
-        task2.setWorkOrderNo("WO-2");
-        task2.setStatus("COMPLETED");
-        task2.setFlowStatus("PENDING_REVIEW");
-        task2.setCaptureDate("2026-06-11");
-        task2.setRegion("上海");
-        task2.setCollector("collector-a");
-        task2.setDeviceName("CAM02");
-        task2.setModelId(8);
-        task2.setModelVersion("v2");
-        task2.setTotalImages(5);
-        task2.setProcessedImages(5);
-        task2.setSuccessfulImages(5);
-        task2.setFailedImages(0);
-        task2.setDefectCount(0);
-        task2.setReviewStatus("PENDING");
-        task2.setCreatedAt(LocalDateTime.of(2026, 6, 11, 10, 0));
-        task2.setUpdatedAt(LocalDateTime.of(2026, 6, 11, 10, 5));
-
-        var rows = List.of(traceRow(task1), traceRow(task2));
-        when(traceQuery.read(true, "2026-06-11_SH_CAM01_A", 1, 50)).thenReturn(new DetectionTraceQuery.Snapshot(rows, rows));
-
-        java.util.Map<String, Object> report = fixture.service.getBatchTraceReport("2026-06-11_SH_CAM01_A");
-
-        assertEquals("BATCH_TRACE_REPORT", report.get("reportType"));
-        @SuppressWarnings("unchecked")
-        Map<String, Object> inspection = (Map<String, Object>) report.get("inspection");
-        assertEquals(15, inspection.get("totalImages"));
-        assertEquals(3, inspection.get("defectCount"));
-        assertEquals(0.2, (Double) inspection.get("defectRate"), 0.0001);
-
-        @SuppressWarnings("unchecked")
-        Map<String, Object> quality = (Map<String, Object>) report.get("quality");
-        assertEquals(1L, quality.get("pendingReview"));
-        assertEquals(1L, quality.get("reviewed"));
-        assertEquals(0.5, (Double) quality.get("reviewCompletionRate"), 0.0001);
-
-        @SuppressWarnings("unchecked")
-        Map<String, Object> distribution = (Map<String, Object>) report.get("distribution");
-        @SuppressWarnings("unchecked")
-        Map<String, Long> deviceDistribution = (Map<String, Long>) distribution.get("device");
-        assertEquals(1L, deviceDistribution.get("CAM01"));
-        assertEquals(1L, deviceDistribution.get("CAM02"));
-
-        @SuppressWarnings("unchecked")
-        List<DetectionTaskProgressResponse> records = (List<DetectionTaskProgressResponse>) report.get("records");
-        assertEquals(2, records.size());
-        assertEquals("det_batch_1", records.get(0).getTaskId());
+    void taskHistoryDoesNotExposeRetiredAggregateQueries() {
+        var routes = java.util.Arrays.stream(com.ruanzhu.doorhandle.module.detection.controller.DetectionTaskController.class.getDeclaredMethods())
+                .map(method -> method.getAnnotation(org.springframework.web.bind.annotation.GetMapping.class))
+                .filter(java.util.Objects::nonNull)
+                .flatMap(mapping -> java.util.Arrays.stream(mapping.value())).toList();
+        org.assertj.core.api.Assertions.assertThat(routes)
+                .contains("/{taskId}/trace", "/{taskId}/quality-report")
+                .doesNotContain("/batch-trace", "/work-order-trace", "/quality-queue");
     }
-
-    @Test
-    void getWorkOrderTraceReportAggregatesAcrossBatches() {
-        DetectionTask task1 = new DetectionTask();
-        task1.setTaskId("det_work_order_1");
-        task1.setBatchNo("BATCH-A");
-        task1.setWorkOrderNo("WO-20260611-001");
-        task1.setStatus("COMPLETED");
-        task1.setFlowStatus("REWORK_REQUIRED");
-        task1.setRegion("上海");
-        task1.setCollector("collector-a");
-        task1.setDeviceName("CAM01");
-        task1.setModelId(7);
-        task1.setModelVersion("v1");
-        task1.setTotalImages(12);
-        task1.setSuccessfulImages(12);
-        task1.setDefectCount(4);
-        task1.setConfirmedDefectCount(3);
-        task1.setReviewStatus("REVIEWED");
-        task1.setDispositionStatus("PENDING");
-        task1.setCreatedAt(LocalDateTime.of(2026, 6, 11, 9, 0));
-        task1.setUpdatedAt(LocalDateTime.of(2026, 6, 11, 9, 30));
-
-        DetectionTask task2 = new DetectionTask();
-        task2.setTaskId("det_work_order_2");
-        task2.setBatchNo("BATCH-B");
-        task2.setWorkOrderNo("WO-20260611-001");
-        task2.setStatus("COMPLETED");
-        task2.setFlowStatus("RELEASED");
-        task2.setRegion("苏州");
-        task2.setCollector("collector-b");
-        task2.setDeviceName("CAM02");
-        task2.setModelId(7);
-        task2.setModelVersion("v1");
-        task2.setTotalImages(8);
-        task2.setSuccessfulImages(8);
-        task2.setDefectCount(0);
-        task2.setReviewStatus("REVIEWED");
-        task2.setDispositionStatus("DISPOSED");
-        task2.setCreatedAt(LocalDateTime.of(2026, 6, 11, 10, 0));
-        task2.setUpdatedAt(LocalDateTime.of(2026, 6, 11, 10, 30));
-
-        var rows = List.of(traceRow(task1), traceRow(task2));
-        when(traceQuery.read(false, "WO-20260611-001", 1, 50)).thenReturn(new DetectionTraceQuery.Snapshot(rows, rows));
-
-        java.util.Map<String, Object> report = fixture.service.getWorkOrderTraceReport("WO-20260611-001");
-
-        assertEquals("WORK_ORDER_TRACE_REPORT", report.get("reportType"));
-        assertEquals("WO-20260611-001", report.get("workOrderNo"));
-        @SuppressWarnings("unchecked")
-        Map<String, Object> summary = (Map<String, Object>) report.get("summary");
-        assertEquals(2, summary.get("taskCount"));
-        @SuppressWarnings("unchecked")
-        List<String> batchNos = (List<String>) summary.get("batchNos");
-        assertEquals(List.of("BATCH-A", "BATCH-B"), batchNos);
-
-        @SuppressWarnings("unchecked")
-        Map<String, Object> inspection = (Map<String, Object>) report.get("inspection");
-        assertEquals(20, inspection.get("totalImages"));
-        assertEquals(4, inspection.get("defectCount"));
-
-        @SuppressWarnings("unchecked")
-        Map<String, Object> quality = (Map<String, Object>) report.get("quality");
-        assertEquals(1L, quality.get("disposed"));
-        assertEquals(1L, quality.get("reworkRequired"));
-        assertEquals(1L, quality.get("closed"));
-        assertEquals(0.5, (Double) quality.get("closureRate"), 0.0001);
-    }
-
-    @Test
-    void batchIncludesActualFormalReviewAndContinuesPastFiftyWithoutCountingItsOriginalsTwice() {
-        var independent = IntStream.rangeClosed(1, 51).mapToObj(index -> traceRow(traceTask("det-" + index, 1)))
-                .toList();
-        var upload = traceTask("upload", 20);
-        upload.setReviewStatus("PENDING");
-        upload.setRegion("上海");
-        var formal = traceTask("formal", 20);
-        formal.setReviewStatus("REVIEWED");
-        formal.setConfirmedDefectCount(16);
-        var sourceRow = new DetectionTraceQuery.Row(upload, "SOURCE_UPLOAD", null);
-        var formalRow = new DetectionTraceQuery.Row(formal, "FORMAL_TASK", "upload");
-        var all = new java.util.ArrayList<>(List.of(sourceRow, formalRow));
-        all.addAll(independent);
-        var first = new java.util.ArrayList<>(List.of(formalRow, sourceRow));
-        first.addAll(independent.subList(0, 48));
-        when(traceQuery.read(true, "original-batch", 1, 50)).thenReturn(new DetectionTraceQuery.Snapshot(all, first));
-        when(traceQuery.read(true, "original-batch", 2, 50)).thenReturn(new DetectionTraceQuery.Snapshot(all, independent.subList(48, 51)));
-        when(traceQuery.read(true, "original-batch", 3, 50)).thenReturn(new DetectionTraceQuery.Snapshot(all, List.of()));
-
-        var firstPage = fixture.service.getBatchTraceReport("original-batch", 1, 50);
-        var secondPage = fixture.service.getBatchTraceReport("original-batch", 2, 50);
-        var emptyPage = fixture.service.getBatchTraceReport("original-batch", 3, 50);
-
-        assertEquals(53, secondPage.get("total"));
-        assertEquals(2, secondPage.get("page"));
-        assertEquals(50, secondPage.get("size"));
-        assertEquals(firstPage.get("summary"), secondPage.get("summary"));
-        assertEquals(firstPage.get("inspection"), emptyPage.get("inspection"));
-        assertEquals(71, ((Map<?, ?>)secondPage.get("inspection")).get("totalImages"));
-        assertEquals(16, ((Map<?, ?>)secondPage.get("inspection")).get("confirmedDefectCount"));
-        assertEquals(0L, ((Map<?, ?>)secondPage.get("quality")).get("pendingReview"));
-        assertEquals(1L, ((Map<?, ?>)secondPage.get("quality")).get("reviewed"));
-        var firstRecord = (DetectionTaskProgressResponse)((List<?>)firstPage.get("records")).get(0);
-        assertEquals("FORMAL_TASK", firstRecord.getTraceRole());
-        assertEquals("upload", firstRecord.getSourceTaskId());
-        assertEquals(3, ((List<?>)secondPage.get("records")).size());
-        var lastRecord = (DetectionTaskProgressResponse)((List<?>)secondPage.get("records")).get(2);
-        assertEquals("det-51", lastRecord.getTaskId());
-        assertEquals(List.of(), emptyPage.get("records"));
-    }
-
-    private static DetectionTraceQuery.Row traceRow(DetectionTask task) {
-        return new DetectionTraceQuery.Row(task, "TASK", null);
-    }
-
-    private static DetectionTask traceTask(String taskId, int images) {
-        var task = new DetectionTask();
-        task.setTaskId(taskId);
-        task.setStatus("COMPLETED");
-        task.setTotalImages(images);
-        return task;
-    }
-
     @Test
     void getQualityReportBuildsReportReadyTaskSnapshot() {
         DetectionTask task = new DetectionTask();

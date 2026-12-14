@@ -580,7 +580,7 @@ def run_http_scenarios(ctx):
     for key, client in session.items():
         scope = 'mine' if key in ('inspector', 'peer') else 'team'
         other = 'team' if scope == 'mine' else 'mine'
-        path = '/api/agent/model-quotas/analytics?days=7&scope='
+        path = '/api/agent/model-usage/analytics?days=7&scope='
         request(client, 'GET', path + other, denied=(403,))
         totals = request(client, 'GET', path + scope)
         require(set(totals) == {'scope', 'startDate', 'endDate', 'calls', 'tokens'}
@@ -590,7 +590,7 @@ def run_http_scenarios(ctx):
         for retired in ('provider-budgets', 'model-budgets'):
             request(client, 'GET', '/api/agent/' + retired, denied=(404,))
         for retired in ('applications', 'logs', 'mine'):
-            request(client, 'GET', '/api/agent/model-quotas/' + retired, denied=(404,))
+            request(client, 'GET', '/api/agent/model-usage/' + retired, denied=(404,))
     evidence.append(ctx.record('model-usage-totals', {
         'configuredModelVisible': True, 'scopesVerified': ['mine', 'team'],
         'crossScopeDenied': True, 'detailsAndApplicationsDisabled': True}))

@@ -1,5 +1,5 @@
 <template>
-  <div class="operation-page llm-management cc-usage-page cc-surface">
+  <div class="operation-page cc-usage-page cc-surface">
     <header class="cc-usage-header">
       <div class="cc-usage-title-wrap">
         <span class="cc-usage-icon" aria-hidden="true"><AppIcon name="DataAnalysis" :size="18" /></span>
@@ -19,7 +19,7 @@
       </div>
     </header>
 
-    <ModelQuotaInsights :scope="listScope" @loading="refreshing = $event" ref="insights" />
+    <ModelUsageInsights :scope="listScope" @loading="refreshing = $event" ref="insights" />
   </div>
 </template>
 
@@ -27,7 +27,7 @@
 import { computed, ref } from 'vue'
 import { useUserStore } from '../stores/user'
 import AppIcon from '../components/AppIcon.vue'
-import ModelQuotaInsights from '../components/ModelQuotaInsights.vue'
+import ModelUsageInsights from '../components/ModelUsageInsights.vue'
 import '../assets/quality-operations.css'
 import '../assets/cc-switch-hub.css'
 

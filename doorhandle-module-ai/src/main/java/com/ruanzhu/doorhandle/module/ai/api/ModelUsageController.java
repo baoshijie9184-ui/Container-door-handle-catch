@@ -6,7 +6,7 @@ import com.ruanzhu.doorhandle.module.ai.model.ModelUsageTotals;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
-@RequestMapping("/api/agent/model-quotas")
+@RequestMapping("/api/agent/model-usage")
 public class ModelUsageController {
     private final ModelUsageService service;
 
