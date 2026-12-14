@@ -566,7 +566,6 @@ onBeforeUnmount(()=>{detailGeneration++;loadGeneration++;events.value=[];eventsE
 .report-detail-heading h2 { margin:0; color:var(--app-text); font-size:23px; font-weight:650; line-height:1.6; overflow-wrap:anywhere; }
 .report-detail-heading > div { display:flex; align-items:center; flex-wrap:wrap; gap:10px 16px; }
 .report-detail-heading .report-version { color:var(--app-text-secondary); font-size:16px; font-variant-numeric:tabular-nums; }
-.report-audit-reading-hint { margin:0 0 12px; color:var(--app-text-secondary); font-size:15.5px; line-height:1.8; }
 .report-identity-strip { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.5fr) minmax(0,1.5fr); gap:16px; margin:18px 0; }
 .report-identity-strip dt { font-size:15.5px; line-height:1.7; color:var(--app-text-secondary); }
 .report-identity-strip dd { margin:5px 0 0; color:var(--app-text); font-size:16px; line-height:1.7; overflow-wrap:anywhere; }

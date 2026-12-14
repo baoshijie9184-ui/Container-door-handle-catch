@@ -1,5 +1,5 @@
 <template>
-  <el-menu ref="menu" :default-active="active" router unique-opened :collapse="collapsed" :collapse-transition="false" :default-openeds="activeGroup ? [activeGroup] : []" class="nav-menu" @select="$emit('navigate')">
+  <el-menu ref="menu" :default-active="active" router unique-opened :collapse="collapsed" :collapse-transition="false" :default-openeds="activeGroup ? [activeGroup] : []" class="nav-menu">
     <template v-for="group in groups" :key="group.key">
       <el-menu-item v-if="group.items.length === 1" :index="group.items[0].path" :route="actionLocation(group.items[0])" :title="group.items[0].label" :aria-current="active===group.items[0].path ? 'page' : undefined">
         <el-icon aria-hidden="true"><component :is="group.icon" /></el-icon>
@@ -18,7 +18,6 @@
 import {computed,reactive,ref,watch} from 'vue'
 import {actionLocation} from '@/utils/workspaceActions.js'
 const props=defineProps({ groups: { type: Array, required: true }, active: String, collapsed: Boolean, homeGroup: String })
-defineEmits(['navigate'])
 const menu=ref(null)
 const activeGroup=computed(()=>props.active==='/home' ? props.homeGroup : props.groups.find(group=>group.items.length>1&&group.items.some(item=>item.path===props.active))?.key)
 const mountedGroups = reactive(new Set())
