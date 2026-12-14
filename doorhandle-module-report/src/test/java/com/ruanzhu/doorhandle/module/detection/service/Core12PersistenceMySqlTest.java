@@ -53,6 +53,7 @@ class Core12PersistenceMySqlTest {
                 .as("this contract requires its own empty local schema").isZero();
         try (var connection = source.getConnection()) {
             ScriptUtils.executeSqlScript(connection, new FileSystemResource("../sql/mysql/compact/baseline/10-core.sql"));
+            ScriptUtils.executeSqlScript(connection, new FileSystemResource("../sql/mysql/compact/baseline/30-operations.sql"));
         }
         jdbc.execute("""
                 ALTER TABLE detection_task
@@ -80,11 +81,13 @@ class Core12PersistenceMySqlTest {
     @Test void physicalTablesAreDedicatedAndHaveNoWithdrawnDiscriminators() {
         assertThat(jdbc.queryForList("SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE()", String.class))
                 .containsExactlyInAnyOrder("users", "employee", "organization_department", "device_management", "device_usage", "device_alert",
-                        "model_management", "detection_task", "detection_work_unit", "detection_input", "quality_report", "historical_detection_summary", "detection_duplicate_ticket");
+                        "model_management", "detection_task", "detection_work_unit", "detection_input", "quality_report", "historical_detection_summary", "detection_duplicate_ticket",
+                        "runtime_state", "workflow_instance", "audit_event");
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND column_name IN ('record_kind','document_kind','image_kind','legacy_record_id')", Long.class)).isZero();
     }
 
     @Test void historicalCrudKeepsOriginalSemanticsAndCannotDeleteEqualTaskId() {
+        jdbc.execute("ALTER TABLE historical_detection_summary AUTO_INCREMENT = 1000000");
         var row = new ImageDetectionData();
         row.setFolderPath(""); row.setResultPath("old/results"); row.setAnnotatedImagesPath("old/annotations");
         row.setDetectedImagesCount(5077456); row.setDetectionInstancesCount(null);

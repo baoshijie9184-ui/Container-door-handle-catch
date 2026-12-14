@@ -37,6 +37,16 @@ class ModelBudgetMySqlTest {
     String key(){return UUID.randomUUID().toString();}
     Map<String,Object> usage(long input,long output){return Map.of("modelId",FIRST,"status","COMPLETED","inputTokens",input,"outputTokens",output,"cachedTokens",5);}
     Map<String,Object> entry(String id){return service.overview().stream().filter(row->row.get("model_id").equals(id)).findFirst().orElseThrow();}
+    @Test void totalsCountSettledModelEntriesOnceAndExcludeOtherOwners() {
+        policy(FIRST,1000);
+        start("aggregate-one",FIRST);
+        finish("aggregate-one",usage(100,20));
+        var today=java.time.LocalDate.now(ModelQuotaAnalytics.BEIJING);
+        assertThat(ModelQuotaAnalytics.read(jdbc,null,7,today).tokens()).isEqualTo(120);
+        assertThat(ModelQuotaAnalytics.read(jdbc,3L,7,today).calls()).isEqualTo(1);
+        assertThat(ModelQuotaAnalytics.read(jdbc,4L,7,today).tokens()).isZero();
+        assertThat(ModelQuotaAnalytics.read(jdbc,null,7,today.minusDays(1)).calls()).isZero();
+    }
     @Test void eachModelHasItsOwnQuotaAndCachedTokensAreNotChargedTwice(){policy(FIRST,1000);policy(SECOND,1000);start("attempt-one",FIRST);finish("attempt-one",usage(100,20));@SuppressWarnings("unchecked")var use=(Map<String,Object>)entry(FIRST).get("usage");assertThat(((Number)use.get("reportedTokens")).longValue()).isEqualTo(120);@SuppressWarnings("unchecked")var other=(Map<String,Object>)entry(SECOND).get("usage");assertThat(((Number)other.get("reportedTokens")).longValue()).isZero();assertThat(entry(FIRST).get("liveProviderRemaining")).isNull();assertThat(entry(FIRST).get("providerObservation")).isNull();}
     @Test void unknownUsageRemainsUnknownAndNoProviderBalanceIsInvented(){policy(FIRST,1_000_000);start("attempt-missing",FIRST);finish("attempt-missing",Map.of("modelId",FIRST,"status","FAILED"));var row=entry(FIRST);assertThat(row.get("alert")).isEqualTo("USAGE_INCOMPLETE");@SuppressWarnings("unchecked")var use=(Map<String,Object>)row.get("usage");assertThat(((Number)use.get("unknownAttempts")).longValue()).isEqualTo(1);assertThat(row.get("liveProviderRemaining")).isNull();}
     @Test void observationsAreAppendOnlyIdempotentAndCannotBeDefaultedToZero(){policy(FIRST,1000);assertThatThrownBy(()->service.observe(new ModelBudgetService.Observation(FIRST,null,OffsetDateTime.now(ZoneOffset.UTC),"控制台核对",key()))).isInstanceOf(BusinessException.class);var request=new ModelBudgetService.Observation(FIRST,10L,OffsetDateTime.now(ZoneOffset.UTC),"控制台实际余额","observation-repeat");service.observe(request);service.observe(request);assertThat(service.observations(FIRST)).hasSize(1);assertThat(entry(FIRST).get("alert")).isEqualTo("LAST_OBSERVATION_WARNING");assertThatThrownBy(()->service.observe(new ModelBudgetService.Observation(FIRST,20L,request.observedAt(),"不同余额",request.requestId()))).isInstanceOf(BusinessException.class);}

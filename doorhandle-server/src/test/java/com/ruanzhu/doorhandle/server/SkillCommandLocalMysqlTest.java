@@ -28,7 +28,7 @@ class SkillCommandLocalMysqlTest {
         Path root=Path.of(System.getProperty("agent.report.project","..")).toAbsolutePath().normalize();
         try(var context=new AnnotationConfigApplicationContext(SkillEvolutionLocalMysqlTest.Config.class)){
             var users=context.getBean(UserMapper.class);var json=context.getBean(ObjectMapper.class);var service=context.getBean(SkillEvolutionService.class);var journal=context.getBean(JdbcAgentJournal.class);
-            var employee=users.findByUsername("DET-001");var supervisor=users.findByUsername("SUP-001");
+            var employee=users.findByUsername("inspector.demo");var supervisor=users.findByUsername("supervisor.demo");
             var actor=new AgentActor(employee.getId(),employee.getUsername(),AgentActor.Role.INSPECTOR);var boss=new AgentActor(supervisor.getId(),supervisor.getUsername(),AgentActor.Role.SUPERVISOR);
             String source=json.readTree(Files.readString(root.resolve("work/agent-cards-local-mysql.json"))).path("runId").asText();
             service.capture(actor,source);String suffix=UUID.randomUUID().toString().substring(0,8),name="fixture-slash-"+suffix;

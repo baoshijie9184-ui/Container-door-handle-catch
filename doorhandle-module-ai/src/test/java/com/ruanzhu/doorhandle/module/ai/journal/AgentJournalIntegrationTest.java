@@ -142,12 +142,16 @@ class AgentJournalIntegrationTest {
         assertThat(journal.list(actor,"s1",null,20)).singleElement().satisfies(saved->assertThat(saved.runId()).isEqualTo(run.runId()));
     }
     @Test void cancellationUsesTheActualNativeRunAndReleasesBothDatabaseAndProcessLocks() throws Exception {
-        when(model.stream(anyList(),anyList(),any())).thenReturn(Flux.never());
+        var subscribed = new java.util.concurrent.CountDownLatch(1);
+        when(model.stream(anyList(),anyList(),any()))
+                .thenReturn(Flux.<ChatResponse>never().doOnSubscribe(ignored -> subscribed.countDown()))
+                .thenReturn(Flux.just(ChatResponse.builder().content(List.of(TextBlock.builder()
+                        .text("PRIVATE_REPLY").build())).finishReason("stop").build()));
         var service=new AgentScopeConversationService(factory,new AgentRunRegistry(),settings,journal);
         var run=service.start(actor,"s1",List.of(new AgentConversationApi.Message("user","PRIVATE_QUESTION")),"",event->{});
+        assertThat(subscribed.await(10,TimeUnit.SECONDS)).isTrue();
         assertThat(journal.cancel(actor,run.runId()).status()).isEqualTo("CANCELLED");
         assertThat(run.result().isCancelled()).isTrue();
-        when(model.stream(anyList(),anyList(),any())).thenReturn(Flux.just(ChatResponse.builder().content(List.of(TextBlock.builder().text("PRIVATE_REPLY").build())).finishReason("stop").build()));
         var next=service.start(actor,"s1",List.of(new AgentConversationApi.Message("user","next")),"",event->{});
         assertThat(next.result().get(10,TimeUnit.SECONDS)).isEqualTo("PRIVATE_REPLY");
         assertThat(journal.get(actor,next.runId()).status()).isEqualTo("COMPLETED");

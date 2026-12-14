@@ -99,6 +99,7 @@ class MemoryGovernanceLocalMysqlTest {
                 else if(path.endsWith("/add")){additions.incrementAndGet();response=Map.of("code",200,"data",Map.of());}
                 else if(path.endsWith("/list")){response=Map.of("code",200,"data",Map.of("items",deleted.get()?List.of():List.of(new MemoryDtos.Item(memoryId,privateMemory,"fixture-source",null,null,digest)),"hasMore",false));}
                 else if(!memoryId.equals(body.path("memory_id").asText())||deleted.get()){status=404;response=Map.of("detail","unavailable");}
+                else if(path.endsWith("/owned/get")){response=Map.of("code",200,"data",new MemoryDtos.Item(memoryId,privateMemory,"fixture-source",null,null,digest,new MemoryDtos.Lifecycle(memoryId,1,"ACTIVE",null,false,"NONE",null)));}
                 else if(!digest.equals(body.path("expected_digest").asText())){status=409;response=Map.of("detail","changed");}
                 else {deleted.set(true);response=Map.of("code",200,"data",Map.of("deleted",true));}
                 byte[] bytes=json.writeValueAsBytes(response);exchange.getResponseHeaders().set("Content-Type","application/json");exchange.sendResponseHeaders(status,bytes.length);exchange.getResponseBody().write(bytes);exchange.close();

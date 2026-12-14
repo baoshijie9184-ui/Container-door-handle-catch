@@ -76,7 +76,7 @@ test('CC Switch API-Key scope excludes direct/local-routing proxy modes and keep
   // Credentials remain never persisted in browser storage
   assert.doesNotMatch(configSrc, /localStorage|sessionStorage/)
   assert.ok(quotaSrc.includes('cc-usage-header'))
-  assert.ok(quotaSrc.includes(':provider="providerFilter"'))
+  assert.ok(quotaSrc.includes(':scope="listScope"'))
   assert.doesNotMatch(quotaSrc, /ProviderBudgetPanel|provider-budgets|model-budgets|申请额度|申请追加额度|额度审批|个人额度/)
   assert.doesNotMatch(layoutSrc, /\/agent\/model-budgets|企业额度|模型额度审批|我的模型额度/)
   assert.ok(overviewSrc.includes('onSelectModel'))

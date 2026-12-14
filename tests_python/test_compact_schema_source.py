@@ -724,17 +724,24 @@ def test_employee_creator_guard_is_registered_and_matches_incremental_migration(
 
 
 def test_core_copy_checks_every_target_column_against_the_baseline():
-    from script.schema import build_compact_schema as schema
-
     directory = ROOT / 'sql/mysql/compact'
     baseline = (directory / 'baseline/10-core.sql').read_text()
     copy = (directory / 'copy/10-core.sql').read_text()
-    tables = [schema.parse_table(statement, '10-core.sql')
-              for statement in schema.split_top_level(schema.without_comments(baseline), ';')
+    tables = [builder.parse_table(statement, '10-core.sql')
+              for statement in builder.split_top_level(builder.without_comments(baseline), ';')
               if statement.startswith('CREATE TABLE ')]
     assert tables
     for table in tables:
         name, fields = table['name'], table['columns']
+        if name == 'detection_duplicate_ticket':
+            # The dedicated copy compares the source and target catalogs by name.
+            duplicate = ' '.join((directory / 'copy/11-duplicate-ticket.sql').read_text().split())
+            for database in ("'__SOURCE_SCHEMA__'", "DATABASE()"):
+                assert (f"INSERT INTO compact_duplicate_guard SELECT IF(COUNT(*)={len(fields)},1,0) "
+                        f"FROM information_schema.columns WHERE table_schema={database} AND table_name='{name}';") in duplicate
+            assert 't.column_name=s.column_name' in duplicate
+            assert 't.column_name IS NULL' in duplicate
+            continue
         guard = (f"INSERT INTO compact_core_guard SELECT IF(COUNT(*)={len(fields)},1,0) "
                  f"FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='{name}'")
         assert guard + ';' in copy

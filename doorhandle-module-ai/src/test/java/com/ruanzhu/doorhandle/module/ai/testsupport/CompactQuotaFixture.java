@@ -16,7 +16,7 @@ import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 /** Actual quota/account constraints in a dedicated, already local-admitted empty MySQL schema. */
 public final class CompactQuotaFixture implements AutoCloseable {
     private final DataSource source;
-    private final Set<String> owned = Set.of("users", "runtime_state", "workflow_instance", "audit_event", "llm_quota", "llm_usage");
+    private final Set<String> owned = Set.of("employee", "users", "runtime_state", "workflow_instance", "audit_event", "llm_quota", "llm_usage");
     private boolean emptySchemaOwned;
 
     public CompactQuotaFixture(DataSource admitted) throws Exception {
@@ -30,7 +30,7 @@ public final class CompactQuotaFixture implements AutoCloseable {
         emptySchemaOwned=true;
         try {
             CompactWorkflowFixture.install(new JdbcTemplate(source));
-            table("10-core.sql","users");table("25-agent.sql","llm_quota");table("25-agent.sql","llm_usage");
+            table("10-core.sql","employee");table("10-core.sql","users");table("25-agent.sql","llm_quota");table("25-agent.sql","llm_usage");
             String relations=Files.readString(Path.of("../sql/mysql/compact/baseline/40-relations.sql"));
             for(String name:List.of("llm_quota","llm_usage","workflow_instance")) {
                 var match=Pattern.compile("(?s)ALTER TABLE "+name+"\\s+.*?;").matcher(relations);

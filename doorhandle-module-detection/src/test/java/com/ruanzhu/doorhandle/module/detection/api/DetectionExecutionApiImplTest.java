@@ -70,6 +70,8 @@ class DetectionExecutionApiImplTest {
         var service=new DetectionTaskServiceImpl(tasks,mock(ModelInfoMapper.class),mock(ModelService.class),storage,new OssProperties(),mock(DetectionTaskDispatchService.class),mock(DetectionNotificationPort.class),json,access);
         org.springframework.test.util.ReflectionTestUtils.setField(service,"uploadApproval",mock(com.ruanzhu.doorhandle.module.detection.service.DetectionUploadApproval.class));
         service.setOutbox(outbox);
+        service.setAssignmentDirectory(mock(com.ruanzhu.doorhandle.contracts.agent.AgentUserDirectory.class), users);
+        when(users.employeeNumber(employee.userId())).thenReturn("DET-001");
         var client=mock(com.ruanzhu.doorhandle.module.detection.service.detection.VisionReceiptClient.class);
         when(client.read(anyString(),anyString())).thenAnswer(call -> jdbc.query(
                 "SELECT resource_id,run_id,status,result_json,result_sha256 FROM workflow_instance WHERE kind='DETECTION_WORKER' AND resource_id=? AND run_id=?",
@@ -78,7 +80,7 @@ class DetectionExecutionApiImplTest {
                 (String)call.getArgument(0),(String)call.getArgument(1)).stream().findFirst());
         api=new DetectionExecutionApiImpl(tasks,service,access,users,audit,jdbc,json,client);api.verifySchema();
         jdbc.update("INSERT INTO model_management(model_id,model_name,version,model_path,status,validation_status) VALUES(12,'retry-fixture-model','v1','models/retry-fixture.onnx','READY','PASSED')");
-        var task=new DetectionTask();task.setTaskId("task-1");task.setCreatedBy("alice");task.setModelId(12);task.setThreshold(new BigDecimal("0.5"));
+        var task=new DetectionTask();task.setTaskId("task-1");task.setUploadNumber("SC-001");task.setDetectionNumber("JC-001");task.setCreatedBy("alice");task.setModelId(12);task.setThreshold(new BigDecimal("0.5"));
         task.setStatus("FAILED");task.setFlowStatus("FAILED");task.setStage("FAILED");task.setOriginalImageKeysJson("[\"private/originals/one.jpg\"]");task.setSourceOssPrefix("private/originals/");
         task.setTotalImages(1);task.setDispatchId("dispatch-old");task.setLastFinishedEventId("finished-old");task.setFinishedAt(LocalDateTime.of(2026,10,21,15,0));
         task.setReviewConclusion("CONFIRMED_DEFECT");task.setReviewer("chief");task.setReviewStatus("REVIEWED");task.setReviewedAt(task.getFinishedAt());

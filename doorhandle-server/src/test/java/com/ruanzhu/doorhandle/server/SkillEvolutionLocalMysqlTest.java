@@ -29,7 +29,7 @@ class SkillEvolutionLocalMysqlTest {
         Path root=Path.of(System.getProperty("agent.report.project","..")).toAbsolutePath();
         try(var context=new AnnotationConfigApplicationContext(Config.class)){
             var users=context.getBean(UserMapper.class);var json=context.getBean(ObjectMapper.class);var service=context.getBean(SkillEvolutionService.class);var journal=context.getBean(JdbcAgentJournal.class);
-            var staff=users.findByUsername("DET-001");var supervisor=users.findByUsername("SUP-001");var actor=new AgentActor(staff.getId(),staff.getUsername(),AgentActor.Role.INSPECTOR);var boss=new AgentActor(supervisor.getId(),supervisor.getUsername(),AgentActor.Role.SUPERVISOR);
+            var staff=users.findByUsername("inspector.demo");var supervisor=users.findByUsername("supervisor.demo");var actor=new AgentActor(staff.getId(),staff.getUsername(),AgentActor.Role.INSPECTOR);var boss=new AgentActor(supervisor.getId(),supervisor.getUsername(),AgentActor.Role.SUPERVISOR);
             for(var previous:service.list(actor))if(previous.name().startsWith("fixture-progress-")&&previous.activeVersion()!=null)service.archive(actor,previous.skillId(),new SkillDtos.Command(previous.revision(),"停用此前未完成的验收样本 保留历史"));
             var fixture=json.readTree(Files.readString(root.resolve("work/agent-cards-local-mysql.json")));String source=fixture.path("runId").asText();service.capture(actor,source);
             String suffix=UUID.randomUUID().toString().substring(0,8),name="fixture-progress-"+suffix;

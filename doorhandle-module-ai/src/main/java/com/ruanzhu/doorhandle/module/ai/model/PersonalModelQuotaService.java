@@ -63,9 +63,6 @@ public class PersonalModelQuotaService {
     private final JdbcAuditStore audits;
     private final QuotaAccountStore accounts;
     private AiCollaborationHistory collaborationHistory;
-    private boolean quotaManagementEnabled = true;
-    @org.springframework.beans.factory.annotation.Value("${app.model-budget.quota-management:false}")
-    public void setQuotaManagementEnabled(boolean enabled) { this.quotaManagementEnabled = enabled; }
     @org.springframework.beans.factory.annotation.Value("${collaboration.change-history.enabled:false}") private boolean requireHistory;
     @org.springframework.beans.factory.annotation.Value("${collaboration.mutations.enabled:false}") private boolean requireCommands;
     @org.springframework.beans.factory.annotation.Autowired(required=false) public void collaborationHistory(AiCollaborationHistory history){this.collaborationHistory=history;}
@@ -97,29 +94,9 @@ public class PersonalModelQuotaService {
         var actor = current();
         if (!"mine".equals(scope) && !"team".equals(scope) || days != 7 && days != 30)
             throw bad("统计范围仅支持本人或团队，时间范围仅支持近 7 天或 30 天");
-        if ("team".equals(scope) && !actor.supervisor()) throw forbidden();
-        return ModelQuotaAnalytics.read(jdbc, "team".equals(scope) ? null : actor.userId(), days,
-                java.time.LocalDate.now(ModelQuotaAnalytics.BEIJING), quotaManagementEnabled);
-    }
-
-    @org.springframework.transaction.annotation.Transactional(readOnly=true)
-    public ModelQuotaAnalytics.LogPage logs(String scope, int days, String provider, String modelId, String status, int page, int size) {
-        var actor = current();
-        if (!"mine".equals(scope) && !"team".equals(scope) || days != 7 && days != 30)
-            throw bad("统计范围仅支持本人或团队，时间范围仅支持近 7 天或 30 天");
-        if ("team".equals(scope) && !actor.supervisor()) throw forbidden();
-        if (page < 1 || page > 1000 || size < 1 || size > 100)
-            throw bad("请求日志分页参数不正确");
-        if (modelId != null && modelId.length() > 180)
-            throw bad("模型标识过长");
-        if (provider != null && provider.length() > 40)
-            throw bad("供应商筛选参数过长");
-        try {
-            return ModelQuotaAnalytics.readLogs(jdbc, "team".equals(scope) ? null : actor.userId(), days,
-                    java.time.LocalDate.now(ModelQuotaAnalytics.BEIJING), provider, modelId, status, page, size);
-        } catch (IllegalArgumentException invalid) {
-            throw bad(invalid.getMessage());
-        }
+        if (actor.supervisor() != "team".equals(scope)) throw forbidden();
+        return ModelQuotaAnalytics.read(jdbc, actor.supervisor() ? null : actor.userId(), days,
+                java.time.LocalDate.now(ModelQuotaAnalytics.BEIJING));
     }
 
     public Page applications(String scope,String status,long before,int limit) {

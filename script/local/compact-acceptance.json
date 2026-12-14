@@ -1696,8 +1696,8 @@
         "required": true
       },
       {
-        "id": "model-quota-workflow",
-        "requirement": "Display usable models and personal quota; request, supervisor approval, token reservation/deduction, preexisting-access fallback and denied cross-user changes.",
+        "id": "model-usage-totals",
+        "requirement": "Verify configured model access and aggregate settled calls and tokens. Inspectors see only their own totals and supervisors see team totals. Deny other scopes, detail logs and applications.",
         "relatedLegacySuites": [
           "ModelFactsMySqlTest"
         ],

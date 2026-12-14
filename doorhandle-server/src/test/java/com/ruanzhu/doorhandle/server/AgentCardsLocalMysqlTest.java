@@ -85,8 +85,8 @@ class AgentCardsLocalMysqlTest {
             var settings=new AgentScopeProperties();settings.setWorkspace(root.resolve("work/agent-card-sdk").toString());
             var conversation=new AgentScopeConversationService(new RoleAgentFactory(settings,toolkit,id->model),new AgentRunRegistry(),settings,context.getBean(JdbcAgentJournal.class));
             var beans=new DefaultListableBeanFactory();beans.registerSingleton("conversation",conversation);beans.registerSingleton("reports",context.getBean(QualityReportAgentApi.class));
-            var knowledge=mock(RagKnowledgeService.class);when(knowledge.retrieveContext(anyString())).thenReturn("");
-            var memory=mock(Mem0Client.class);when(memory.searchMemories(any(),anyString(),anyString(),anyInt())).thenReturn(List.of());
+            var knowledge=mock(RagKnowledgeService.class);
+            var memory=mock(Mem0Client.class);when(memory.accountReference(any(),anyString(),anyString(),eq(10),eq(2000))).thenReturn(new com.ruanzhu.doorhandle.contracts.agent.AgentConversationApi.ReferenceContext("",List.of()));
             var chat=new AgentScopeChatServiceImpl(sessions,beans.getBeanProvider(AgentConversationApi.class),knowledge,memory,new org.springframework.core.task.SyncTaskExecutor(),new ChatAssistantProperties(),json);
             var request=new ChatSendMessageRequest();request.setSessionId(session);request.setContent("查询指定任务 七天统计及本人报告");
             var saved=chat.handleUserMessage(actor.username(),request);

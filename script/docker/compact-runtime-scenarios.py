@@ -195,13 +195,6 @@ def clients(ctx):
     return result
 
 
-def mine(client, model):
-    records = request(client, 'GET', '/api/agent/model-quotas/mine')
-    matches = [row for row in records if row.get('modelId') == model]
-    require(len(matches) == 1, 'Configured model quota is absent or ambiguous')
-    return matches[0]
-
-
 def journal_events(ctx, account, run_id):
     result = []; cursor = 0
     for _ in range(100):
@@ -572,13 +565,8 @@ def run_http_scenarios(ctx):
     persisted = ctx.db.one("SELECT JSON_OBJECT('n',COUNT(*)) FROM chat_session WHERE session_id="
         + ctx.db.literal(session_id) + ' AND user_id=' + str(ctx.accounts['inspector']['userId']) + ';')
     require(persisted['n'] == 1, 'HTTP session did not retain the real business owner ID')
-    for key in ('inspector', 'peer'):
-        request(session[key], 'GET', '/api/agent/model-quotas/applications?scope=team', denied=(403,))
-        request(session[key], 'GET', '/api/agent/model-budgets', denied=(403,))
-    request(session['supervisor'], 'GET', '/api/agent/model-quotas/applications?scope=team')
     evidence = [ctx.record('auth-role-isolation', {'distinctUsers': len(session),
         'provisionedQualifiedUsers': len(ctx.accounts),
-        'inspectorDeniedTeamQuota': True, 'inspectorDeniedEnterpriseBudget': True,
         'rolesVerified': ['INSPECTOR', 'SUPERVISOR'], 'privateSessionId': session_id,
         'crossUserReadsAndWritesDenied': True})]
     catalog = request(session['inspector'], 'GET', '/agui/models')
@@ -586,78 +574,22 @@ def run_http_scenarios(ctx):
     require(isinstance(entries, list), 'Actual model catalog has no model entries')
     configured = [row for row in entries if row.get('configured') is True]
     require(configured, 'Owned scripted model must be published through the real model configuration API')
-    model = configured[0]['id']
-    before = mine(session['inspector'], model); peer = mine(session['peer'], model)
-    require(before['configured'] is True and before['hasPersonalQuota'] is False and before['availableTokens'] is None
-            and peer['configured'] is True and peer['hasPersonalQuota'] is False,
-            'Fresh users lost their preexisting model access without a personal quota')
-    amount = 100000
-    application_request = {'modelId': model, 'requestedTokens': amount,
-        'reason': '本轮隔离验收的模型额度申请', 'requestId': 'quota-apply-' + ctx.token}
-    application = request(session['inspector'], 'POST', '/api/agent/model-quotas/applications', application_request)
-    require(application['status'] == 'PENDING' and application['requestedTokens'] == amount
-            and same_user(application['applicantUserId'], ctx.accounts['inspector']['userId']), 'Quota request was not durably pending')
-    repeated = request(session['inspector'], 'POST', '/api/agent/model-quotas/applications', application_request)
-    require(repeated['id'] == application['id'] and repeated['version'] == application['version'], 'Quota request replay created or changed an application')
-    request(session['inspector'], 'POST', '/api/agent/model-quotas/applications',
-            dict(application_request, requestedTokens=1.5, requestId='quota-fraction-' + ctx.token), denied=(400,))
-    mine_applications = request(session['peer'], 'GET', '/api/agent/model-quotas/applications?scope=mine')['items']
-    require(all(item['id'] != application['id'] for item in mine_applications), 'Peer application list disclosed another user\'s request')
-    application_path = '/api/agent/model-quotas/applications/' + application['id']
-    decision = {'decision': 'APPROVE', 'reason': '隔离场景主管确认使用额度', 'expectedVersion': application['version'],
-                'requestId': 'quota-approve-' + ctx.token}
-    request(session['peer'], 'POST', application_path + '/decision', decision, denied=(403,))
-    request(session['peer'], 'POST', application_path + '/cancel',
-            {'expectedVersion': application['version'], 'requestId': 'quota-peer-cancel-' + ctx.token}, denied=(403,))
-    approved = request(session['supervisor'], 'POST', application_path + '/decision', decision)
-    require(approved['status'] == 'APPROVED' and same_user(approved['deciderUserId'], ctx.accounts['supervisor']['userId']),
-            'Independent supervisor did not approve the actual application')
-    replayed = request(session['supervisor'], 'POST', application_path + '/decision', decision)
-    require(replayed['version'] == approved['version'], 'Approval replay granted quota twice')
-    granted = mine(session['inspector'], model)
-    require(granted['hasPersonalQuota'] is True and granted['totalTokens'] == amount
-            and granted['availableTokens'] == amount and granted['reservedTokens'] == granted['spentTokens'] == 0,
-            'Visible personal quota does not equal its one approved grant')
-    require(mine(session['peer'], model)['hasPersonalQuota'] is False, 'An unrelated peer received the applicant\'s quota')
-    ctx.quota_scenario = {'model': model, 'amount': amount, 'applicationId': application['id'],
-                          'version': approved['version'], 'beforeSpent': granted['spentTokens']}
-    if callable(getattr(ctx, 'invoke_model', None)):
-        evidence.append(run_quota_consumption_scenario(ctx))
+    for key, client in session.items():
+        scope = 'mine' if key in ('inspector', 'peer') else 'team'
+        other = 'team' if scope == 'mine' else 'mine'
+        path = '/api/agent/model-quotas/analytics?days=7&scope='
+        request(client, 'GET', path + other, denied=(403,))
+        totals = request(client, 'GET', path + scope)
+        require(set(totals) == {'scope', 'startDate', 'endDate', 'calls', 'tokens'}
+                and totals['scope'] == scope
+                and all(exact_integer(totals[field]) >= 0 for field in ('calls', 'tokens')),
+                'Model usage must expose only role-scoped totals')
+        for retired in ('applications', 'logs', 'mine'):
+            request(client, 'GET', '/api/agent/model-quotas/' + retired, denied=(404,))
+    evidence.append(ctx.record('model-usage-totals', {
+        'configuredModelVisible': True, 'scopesVerified': ['mine', 'team'],
+        'crossScopeDenied': True, 'detailsAndApplicationsDisabled': True}))
     return evidence
-
-
-def run_quota_consumption_scenario(ctx):
-    scenario = ctx.quota_scenario
-    require(callable(getattr(ctx, 'invoke_model', None)), 'Actual SDK/local-provider invocation is required to prove quota deduction')
-    session = clients(ctx)
-    invocation = ctx.invoke_model('inspector', scenario['model'])
-    require(isinstance(invocation, dict) and invocation.get('runId'), 'Actual model run linkage is absent')
-    current = mine(session['inspector'], scenario['model'])
-    require(current['spentTokens'] > scenario['beforeSpent'] and current['reservedTokens'] == 0
-            and current['totalTokens'] == scenario['amount']
-            and current['availableTokens'] == scenario['amount'] - current['spentTokens'],
-            'Actual completed model usage did not deduct and release the personal quota')
-    owner = ctx.accounts['inspector']['userId']
-    ledger = ctx.db.one("SELECT JSON_OBJECT('n',COUNT(u.id),'spent',COALESCE(SUM(u.spent_delta),0),"
-        "'reserved',COALESCE(SUM(u.reserved_delta),0)) FROM llm_quota q JOIN llm_usage u ON u.account_id=q.id "
-        "WHERE q.scope_type='USER' AND q.owner_user_id=" + str(owner) + ' AND q.model_id=' + ctx.db.literal(scenario['model']) + ";")
-    require(ledger['n'] > 1 and ledger['spent'] == current['spentTokens'] and ledger['reserved'] == 0,
-            'Visible deducted quota differs from its durable original ledger entries')
-    run = ctx.db.one("SELECT JSON_OBJECT('n',COUNT(*)) FROM agent_run WHERE run_id=" + ctx.db.literal(invocation['runId'])
-        + ' AND user_id=' + str(owner) + " AND status='COMPLETED';")
-    require(run['n'] == 1, 'Quota consumption is not linked to the actual completed owner run')
-    fallback = ctx.invoke_model('peer', scenario['model'])
-    peer = mine(session['peer'], scenario['model'])
-    require(isinstance(fallback, dict) and fallback.get('runId') and peer['configured'] is True
-            and peer['hasPersonalQuota'] is False and peer['availableTokens'] is None,
-            'An existing model user without a personal quota lost the ability to execute')
-    fallback_run = ctx.db.one("SELECT JSON_OBJECT('n',COUNT(*)) FROM agent_run WHERE run_id="
-        + ctx.db.literal(fallback['runId']) + ' AND user_id=' + str(ctx.accounts['peer']['userId']) + " AND status='COMPLETED';")
-    require(fallback_run['n'] == 1, 'No-quota fallback lacks its actual completed SDK run')
-    return ctx.record('model-quota-workflow', {'applicationId': scenario['applicationId'], 'approvedTokens': scenario['amount'],
-        'spentTokens': current['spentTokens'], 'availableTokens': current['availableTokens'],
-        'ledgerEntries': ledger['n'], 'runId': invocation['runId'], 'peerChangesDenied': True,
-        'existingAccessWithoutPersonalQuotaRetained': True, 'fallbackRunId': fallback['runId']})
 
 
 def run_report_scenario(ctx):

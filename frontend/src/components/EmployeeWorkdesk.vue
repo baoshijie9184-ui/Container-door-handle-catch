@@ -38,10 +38,9 @@
         <template v-if="usage.report">
           <span class="usage-period">近 7 天 · {{ usage.report.calls.toLocaleString('zh-CN') }} 次已结算调用</span>
           <span class="usage-volume"><strong>{{ usage.report.tokens.toLocaleString('zh-CN') }} <small>token</small></strong>
-            <span v-if="usagePeak" class="spark" aria-hidden="true"><i v-for="d in usage.report.daily" :key="d.day" :style="{height:(100 * d.tokens / usagePeak)+'%'}"></i></span>
           </span>
         </template>
-        <small v-else class="usage-period">{{ usage.error ? '用量暂不可读取，打开明细核对' : '正在读取近 7 天用量…' }}</small>
+        <small v-else class="usage-period">{{ usage.error ? '用量暂不可读取，请稍后重试' : '正在读取近 7 天用量…' }}</small>
       </router-link>
     </nav>
   </div>
@@ -84,7 +83,6 @@ function destination(kind, row) {
   if (kind === 'verification' && reviewReady(row)) Object.assign(query, { taskId:row.taskId, boardAction:'review' })
   return { path:'/inspection/tasks', query }
 }
-const usagePeak = computed(() => props.usage.report?.daily.reduce((max, d) => Math.max(max, d.tokens), 0) ?? 0)
 const shortcuts = computed(() => [
   props.canUpload ? {label:'我的上传记录', icon:'FolderOpened', path:'/inspection/uploads/mine'} : {label:'设备使用记录',icon:'Monitor',path:'/device-records'},
   {label:'检测记录',icon:'Picture',path:'/inspection/history'},
@@ -130,8 +128,6 @@ const shortcuts = computed(() => [
 .usage-heading .el-icon,.usage-period,.usage-volume small { color:var(--app-text-secondary); }
 .usage-period,.usage-volume small { font-size:12px; font-weight:400; }
 .usage-volume strong { font-size:21px; color:var(--app-text); font-weight:600; font-variant-numeric:tabular-nums; }
-.spark { display:flex; align-items:flex-end; gap:3px; height:21px; flex:0 1 62px; min-width:20px; border-bottom:1px solid var(--app-border); }
-.spark i { flex:1; border-radius:2px 2px 0 0; background:var(--app-primary); }
 .employee-desk a:hover,.read-error button:hover { color:var(--app-primary-active); text-decoration:underline; }
 .employee-desk :is(a,button):focus-visible { outline:2px solid var(--app-primary); outline-offset:2px; }
 @container dashboard (max-width:850px) {

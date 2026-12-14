@@ -167,17 +167,17 @@ class PersonalModelQuotaMySqlTest {
         jdbc.update("INSERT INTO llm_quota(scope_type,owner_user_id,model_id,total_tokens,created_at,updated_at) VALUES('USER',4,?,50,UTC_TIMESTAMP(6),UTC_TIMESTAMP(6))",MODEL);
         var mine=service.mine().get(0);assertThat(mine.availableTokens()).isEqualTo(50);assertThat(mine.enterpriseBlockedReason()).isEqualTo("HISTORY_UNRECONCILED");
     }
-    @Test void httpRequiresMutationMarkerAndExactIntegersAndDisablesCaching()throws Exception {
+    @Test void usageScopeIsBoundToCurrentRoleAndNeverCached() throws Exception {
         var http=org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup(new PersonalModelQuotaController(service))
                 .setControllerAdvice(new com.ruanzhu.doorhandle.common.GlobalExceptionHandler()).build();
-        String body=context.getBean(ObjectMapper.class).writeValueAsString(request(10));
-        http.perform(get("/api/agent/model-quotas/mine")).andExpect(jsonPath("$.code").value(200)).andExpect(header().string("Cache-Control","private, no-store"));
-        http.perform(post("/api/agent/model-quotas/applications").contentType("application/json").content(body)).andExpect(jsonPath("$.code").value(400));
-        http.perform(post("/api/agent/model-quotas/applications").header("X-Budget-Action","update").contentType("application/json").content(body.replace("\"requestedTokens\":10","\"requestedTokens\":10.5")))
-                .andExpect(jsonPath("$.code").value(400));
+        http.perform(get("/api/agent/model-quotas/analytics").param("scope","mine"))
+                .andExpect(header().string("Cache-Control","private, no-store"))
+                .andExpect(jsonPath("$.data.calls").value(0)).andExpect(jsonPath("$.data.tokens").value(0));
+        failure(()->service.analytics("team",7),403);
+        as(3);
+        failure(()->service.analytics("mine",7),403);
+        assertThat(service.analytics("team",30).scope()).isEqualTo("team");
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM workflow_instance",Long.class)).isZero();
-        http.perform(post("/api/agent/model-quotas/applications").header("X-Budget-Action","update").contentType("application/json").content(body))
-                .andExpect(jsonPath("$.code").value(200)).andExpect(jsonPath("$.data.status").value("PENDING"));
     }
 
     static final class Directory implements BusinessUserDirectory {
