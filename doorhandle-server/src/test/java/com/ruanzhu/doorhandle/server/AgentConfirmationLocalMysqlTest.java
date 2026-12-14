@@ -59,7 +59,13 @@ class AgentConfirmationLocalMysqlTest {
         List<String> ids=new ArrayList<>();List<AgentActionService.View> pending=new ArrayList<>();
         for(String scenario:List.of("approve","reject","expired","changed","browser")) {
             String id="agent-confirm-fixture-"+scenario+"-"+suffix;ids.add(id);
-            jdbc.update("INSERT INTO detection_task(task_id,status,flow_status,created_by,total_images,processed_images) VALUES(?,?,?,?,0,0)",id,"COMPLETED","PENDING_REVIEW",boss.username());
+            long sequence = Long.parseLong(suffix,16) * 10 + ids.size();
+            String upload = com.ruanzhu.doorhandle.contracts.agent.TaskNumbers.format("SC",sequence);
+            String detection = com.ruanzhu.doorhandle.contracts.agent.TaskNumbers.format("JC",sequence);
+            jdbc.update("""
+                    INSERT INTO detection_task(task_id,status,flow_status,created_by,total_images,processed_images,upload_number,detection_number)
+                    VALUES(?,'COMPLETED','PENDING_REVIEW',?,1,1,?,?)
+                    """,id,boss.username(),upload,detection);
             pending.add(actions.propose(boss,run.id(),"fixture-"+scenario,new DetectionAssignmentApi.Command(id,"本地测试复检站","inspector.demo","2026-11-01T15:30:00","确认联调固定样本")));
         }
         var a=pending.get(0);
