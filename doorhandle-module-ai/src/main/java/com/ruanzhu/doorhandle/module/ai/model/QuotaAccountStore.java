@@ -4,7 +4,6 @@ import com.ruanzhu.doorhandle.framework.persistence.JdbcTransactions;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -13,7 +12,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 /**
  * Atomic token accounting. The caller owns authentication, the provider protocol and
  * the transaction; these writes never perform network I/O. Lock order is request,
- * provider attempt, MODEL account, then its optional USER account.
+ * provider attempt, then the MODEL account.
  */
 final class QuotaAccountStore {
     record Account(long id, String scope, Long owner, String model, String period, Long limit,
@@ -27,50 +26,35 @@ final class QuotaAccountStore {
 
     QuotaAccountStore(JdbcTemplate jdbc) { this.jdbc = Objects.requireNonNull(jdbc); }
 
-    /** A replay returns the original account set; a newly granted personal quota is never charged retroactively. */
     Reservation reserve(long root, long attempt, long owner, String model, long ceiling) {
-        return reserve(root, attempt, owner, model, ceiling, true, true);
+        return reserve(root, attempt, owner, model, ceiling, true);
     }
 
-    Reservation reserve(long root, long attempt, long owner, String model, long ceiling, boolean usePersonalQuota) {
-        return reserve(root, attempt, owner, model, ceiling, usePersonalQuota, true);
-    }
-
-    Reservation reserve(long root, long attempt, long owner, String model, long ceiling, boolean usePersonalQuota, boolean enforceLimits) {
+    Reservation reserve(long root, long attempt, long owner, String model, long ceiling, boolean enforceLimits) {
         if (ceiling <= 0) throw new IllegalArgumentException("A provider attempt needs a positive token ceiling");
         String state = lockOperation(root, attempt, owner, model);
-        var previous = reservations(root, attempt, owner, model);
-        if (!previous.isEmpty()) {
-            for (var entry : previous) if (entry.amount() != ceiling) throw conflict();
-            return new Reservation(false, previous.stream().map(Reserved::account).toList());
+        var previous = reservation(root, attempt, model);
+        if (previous != null) {
+            if (previous.amount() != ceiling) throw conflict();
+            return new Reservation(false, List.of(previous.account()));
         }
         if (!"RESERVED".equals(state)) throw new IllegalStateException("Only an undispatched attempt can reserve tokens");
-        Account enterprise = lockModel(model);
-        var accounts = new ArrayList<Account>(); accounts.add(enterprise);
-        boolean shared = GeminiFreeTier.shared(model);
-        if (enforceLimits && usePersonalQuota && !shared) accounts.addAll(jdbc.query("""
-                SELECT * FROM llm_quota WHERE scope_type='USER' AND owner_user_id=?
-                    AND model_id=? AND period_key='TOTAL' FOR UPDATE
-                """, this::account, owner, enterprise.model()));
-        LocalDateTime now = jdbc.queryForObject("SELECT UTC_TIMESTAMP(6)", LocalDateTime.class);
-        // Validate both accounts before changing either; all deltas and ledger entries commit together.
-        for (var account : accounts) {
-            if (enforceLimits && !shared && account.expiresAt() != null && !account.expiresAt().isAfter(now))
+        var account = lockModel(model);
+        if (enforceLimits && !GeminiFreeTier.shared(model)) {
+            LocalDateTime now = jdbc.queryForObject("SELECT UTC_TIMESTAMP(6)", LocalDateTime.class);
+            if (account.expiresAt() != null && !account.expiresAt().isAfter(now))
                 throw new ModelBudgetService.Exhausted("该模型的额度已到期");
-            if (enforceLimits && !shared && account.limit() != null && account.unreconciledLegacyAttempts() > 0)
+            if (account.limit() != null && account.unreconciledLegacyAttempts() > 0)
                 throw new ModelBudgetService.Exhausted("该模型仍有未核实的历史用量，请先完成有审计证据的核对");
-            if (enforceLimits && !shared && account.remaining() != null && account.remaining() < ceiling)
+            if (account.remaining() != null && account.remaining() < ceiling)
                 throw new ModelBudgetService.Exhausted("该模型的可用额度不足以预留本次调用");
-            Math.addExact(Math.addExact(account.reserved(), account.spent()), ceiling);
         }
-        var after = new ArrayList<Account>();
-        for (var account : accounts) {
-            updateCounters(account, Math.addExact(account.reserved(), ceiling), account.spent());
-            insert(account.id(), root, attempt, "RESERVE", "RESERVE", ceiling, 0, null, null, null,
-                    digest("RESERVE", root, attempt, account.id(), ceiling), owner);
-            after.add(lockAccount(account.id()));
-        }
-        return new Reservation(true, List.copyOf(after));
+        long reserved = Math.addExact(account.reserved(), ceiling);
+        Math.addExact(reserved, account.spent());
+        updateCounters(account, reserved, account.spent());
+        insert(account.id(), root, attempt, "RESERVE", "RESERVE", ceiling, 0, null, null, null,
+                digest("RESERVE", root, attempt, account.id(), ceiling), owner);
+        return new Reservation(true, List.of(lockAccount(account.id())));
     }
 
     /**
@@ -83,36 +67,26 @@ final class QuotaAccountStore {
             throw new IllegalArgumentException("Invalid provider token report");
         long actual = Math.addExact(input, output);
         String state = lockOperation(root, attempt, owner, model);
-        var reserved = reservations(root, attempt, owner, model);
-        if (reserved.isEmpty()) throw new IllegalStateException("Provider usage has no reservation to reconcile");
-        boolean replay = false, fresh = false, overdrawn = false;
-        var after = new ArrayList<Account>();
-        for (var entry : reserved) {
-            Account account = entry.account();
-            String hash = digest("SETTLE", root, attempt, account.id(), input, output, cached, entry.amount());
-            var terminal = terminalEntry(account.id(), attempt);
-            if (terminal != null) {
-                assertEntry(terminal, root, "SETTLE", hash);
-                replay = true;
-                if (fresh) throw new IllegalStateException("Partially settled account set");
-                overdrawn |= account.remaining() != null && account.remaining() < 0;
-                after.add(account); continue;
-            }
-            if (replay) throw new IllegalStateException("Partially settled account set");
-            if (!List.of("STARTED", "NEEDS_REVIEW").contains(state))
-                throw new IllegalStateException("Usage settlement requires a dispatched or reviewed attempt");
-            long remainingReservation = Math.subtractExact(account.reserved(), entry.amount());
-            if (remainingReservation < 0) throw new IllegalStateException("Reservation balance is inconsistent");
-            long spent = Math.addExact(account.spent(), actual);
-            Math.addExact(spent, remainingReservation);
-            updateCounters(account, remainingReservation, spent);
-            insert(account.id(), root, attempt, "FINAL", "SETTLE", -entry.amount(), actual,
-                    input, output, cached, hash, owner);
-            var updated = lockAccount(account.id());
-            overdrawn |= updated.remaining() != null && updated.remaining() < 0;
-            after.add(updated); fresh = true;
+        var entry = reservation(root, attempt, model);
+        if (entry == null) throw new IllegalStateException("Provider usage has no reservation to reconcile");
+        Account account = entry.account();
+        String hash = digest("SETTLE", root, attempt, account.id(), input, output, cached, entry.amount());
+        var terminal = terminalEntry(account.id(), attempt);
+        if (terminal != null) {
+            assertEntry(terminal, root, "SETTLE", hash);
+            return new Settlement(false, account.remaining() != null && account.remaining() < 0, List.of(account));
         }
-        return new Settlement(fresh, overdrawn, List.copyOf(after));
+        if (!List.of("STARTED", "NEEDS_REVIEW").contains(state))
+            throw new IllegalStateException("Usage settlement requires a dispatched or reviewed attempt");
+        long remainingReservation = Math.subtractExact(account.reserved(), entry.amount());
+        if (remainingReservation < 0) throw new IllegalStateException("Reservation balance is inconsistent");
+        long spent = Math.addExact(account.spent(), actual);
+        Math.addExact(spent, remainingReservation);
+        updateCounters(account, remainingReservation, spent);
+        insert(account.id(), root, attempt, "FINAL", "SETTLE", -entry.amount(), actual,
+                input, output, cached, hash, owner);
+        var updated = lockAccount(account.id());
+        return new Settlement(true, updated.remaining() != null && updated.remaining() < 0, List.of(updated));
     }
 
     /** Only a RESERVED attempt may be released; STARTED/timeout/unknown never proves non-dispatch. */
@@ -121,28 +95,23 @@ final class QuotaAccountStore {
     }
     boolean release(long root,long attempt,long owner,String model,boolean confirmedUnsent) {
         String state = lockOperation(root, attempt, owner, model);
-        var reserved = reservations(root, attempt, owner, model);
-        if (reserved.isEmpty()) throw new IllegalStateException("No reservation exists for cancellation");
-        boolean fresh = false, replay = false;
-        for (var entry : reserved) {
-            var account = entry.account();
-            String hash = digest("RELEASE", root, attempt, account.id(), entry.amount());
-            var terminal = terminalEntry(account.id(), attempt);
-            if (terminal != null) {
-                assertEntry(terminal, root, "RELEASE", hash);
-                if (fresh) throw new IllegalStateException("Partially released account set");
-                replay = true; continue;
-            }
-            if (replay) throw new IllegalStateException("Partially released account set");
-            if (!"RESERVED".equals(state) && !(confirmedUnsent && "STARTED".equals(state))) throw new IllegalStateException("A possibly dispatched request cannot release its reservation");
-            long balance = Math.subtractExact(account.reserved(), entry.amount());
-            if (balance < 0) throw new IllegalStateException("Reservation balance is inconsistent");
-            updateCounters(account, balance, account.spent());
-            insert(account.id(), root, attempt, "FINAL", "RELEASE", -entry.amount(), 0,
-                    null, null, null, hash, owner);
-            fresh = true;
+        var entry = reservation(root, attempt, model);
+        if (entry == null) throw new IllegalStateException("No reservation exists for cancellation");
+        var account = entry.account();
+        String hash = digest("RELEASE", root, attempt, account.id(), entry.amount());
+        var terminal = terminalEntry(account.id(), attempt);
+        if (terminal != null) {
+            assertEntry(terminal, root, "RELEASE", hash);
+            return false;
         }
-        return fresh;
+        if (!"RESERVED".equals(state) && !(confirmedUnsent && "STARTED".equals(state)))
+            throw new IllegalStateException("A possibly dispatched request cannot release its reservation");
+        long balance = Math.subtractExact(account.reserved(), entry.amount());
+        if (balance < 0) throw new IllegalStateException("Reservation balance is inconsistent");
+        updateCounters(account, balance, account.spent());
+        insert(account.id(), root, attempt, "FINAL", "RELEASE", -entry.amount(), 0,
+                null, null, null, hash, owner);
+        return true;
     }
 
     private String lockOperation(long root, long attempt, long owner, String model) {
@@ -179,40 +148,26 @@ final class QuotaAccountStore {
         return rows.get(0);
     }
 
-    private List<Reserved> reservations(long root, long attempt, long owner, String model) {
+    private Reserved reservation(long root, long attempt, String model) {
         // Request lock prevents another writer from adding this attempt's ledger concurrently.
         var entries = jdbc.queryForList("""
                 SELECT account_id,root_operation_id,reserved_delta,entry_type,request_sha256
                 FROM llm_usage WHERE operation_id=? AND entry_key='RESERVE' FOR UPDATE
                 """, attempt);
-        if (entries.isEmpty()) return List.of();
-        // Do not rely on ORDER BY to dictate InnoDB's lock-acquisition order for
-        // a joined plan. Take the two account locks explicitly, MODEL before USER.
+        if (entries.isEmpty()) return null;
         var models = jdbc.query("SELECT * FROM llm_quota WHERE scope_type='MODEL' AND subject_key=0 AND model_id=? AND period_key='TOTAL' FOR UPDATE",
                 this::account, model);
         if (models.size() != 1) throw new IllegalStateException("Reservation lacks its enterprise account");
-        var accounts = new ArrayList<Account>(models);
-        accounts.addAll(jdbc.query("SELECT * FROM llm_quota WHERE scope_type='USER' AND owner_user_id=? AND model_id=? AND period_key='TOTAL' FOR UPDATE",
-                this::account, owner, model));
-        entries.sort(java.util.Comparator.comparingInt(entry -> number(entry.get("account_id")) == models.get(0).id() ? 0 : 1));
-        var result = new ArrayList<Reserved>();
-        boolean enterprise = false, personal = false;
-        for (var entry : entries) {
-            Account account = accounts.stream().filter(value -> value.id() == number(entry.get("account_id")))
-                    .findFirst().orElseThrow(() -> new IllegalStateException("Reservation references another quota account"));
-            long amount = number(entry.get("reserved_delta"));
-            if (!"TOTAL".equals(account.period())
-                    || !account.model().equalsIgnoreCase(model) || amount <= 0
-                    || number(entry.get("root_operation_id")) != root || !"RESERVE".equals(entry.get("entry_type"))
-                    || !digest("RESERVE", root, attempt, account.id(), amount).equals(entry.get("request_sha256")))
-                throw new IllegalStateException("Reservation ledger identity is inconsistent");
-            if ("MODEL".equals(account.scope()) && account.owner() == null && !enterprise) enterprise = true;
-            else if ("USER".equals(account.scope()) && Objects.equals(account.owner(), owner) && !personal) personal = true;
-            else throw new IllegalStateException("Reservation references an unexpected quota account");
-            result.add(new Reserved(account, amount));
-        }
-        if (!enterprise) throw new IllegalStateException("Reservation lacks its enterprise account");
-        return List.copyOf(result);
+        var account = models.get(0);
+        var matches = entries.stream().filter(row -> number(row.get("account_id")) == account.id()).toList();
+        if (matches.size() != 1) throw new IllegalStateException("Reservation lacks its unique model entry");
+        var entry = matches.get(0);
+        long amount = number(entry.get("reserved_delta"));
+        if (account.owner() != null || !account.model().equalsIgnoreCase(model) || amount <= 0
+                || number(entry.get("root_operation_id")) != root || !"RESERVE".equals(entry.get("entry_type"))
+                || !digest("RESERVE", root, attempt, account.id(), amount).equals(entry.get("request_sha256")))
+            throw new IllegalStateException("Reservation ledger identity is inconsistent");
+        return new Reserved(account, amount);
     }
 
     private Account lockAccount(long id) {

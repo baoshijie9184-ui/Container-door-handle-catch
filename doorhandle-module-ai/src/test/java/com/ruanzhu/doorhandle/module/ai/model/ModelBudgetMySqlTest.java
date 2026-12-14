@@ -41,11 +41,11 @@ class ModelBudgetMySqlTest {
         policy(FIRST,1000);
         start("aggregate-one",FIRST);
         finish("aggregate-one",usage(100,20));
-        var today=java.time.LocalDate.now(ModelQuotaAnalytics.BEIJING);
-        assertThat(ModelQuotaAnalytics.read(jdbc,null,7,today).tokens()).isEqualTo(120);
-        assertThat(ModelQuotaAnalytics.read(jdbc,3L,7,today).calls()).isEqualTo(1);
-        assertThat(ModelQuotaAnalytics.read(jdbc,4L,7,today).tokens()).isZero();
-        assertThat(ModelQuotaAnalytics.read(jdbc,null,7,today.minusDays(1)).calls()).isZero();
+        var today=java.time.LocalDate.now(ModelUsageTotals.BEIJING);
+        assertThat(ModelUsageTotals.read(jdbc,null,7,today).tokens()).isEqualTo(120);
+        assertThat(ModelUsageTotals.read(jdbc,3L,7,today).calls()).isEqualTo(1);
+        assertThat(ModelUsageTotals.read(jdbc,4L,7,today).tokens()).isZero();
+        assertThat(ModelUsageTotals.read(jdbc,null,7,today.minusDays(1)).calls()).isZero();
     }
     @Test void eachModelHasItsOwnQuotaAndCachedTokensAreNotChargedTwice(){policy(FIRST,1000);policy(SECOND,1000);start("attempt-one",FIRST);finish("attempt-one",usage(100,20));@SuppressWarnings("unchecked")var use=(Map<String,Object>)entry(FIRST).get("usage");assertThat(((Number)use.get("reportedTokens")).longValue()).isEqualTo(120);@SuppressWarnings("unchecked")var other=(Map<String,Object>)entry(SECOND).get("usage");assertThat(((Number)other.get("reportedTokens")).longValue()).isZero();assertThat(entry(FIRST).get("liveProviderRemaining")).isNull();assertThat(entry(FIRST).get("providerObservation")).isNull();}
     @Test void unknownUsageRemainsUnknownAndNoProviderBalanceIsInvented(){policy(FIRST,1_000_000);start("attempt-missing",FIRST);finish("attempt-missing",Map.of("modelId",FIRST,"status","FAILED"));var row=entry(FIRST);assertThat(row.get("alert")).isEqualTo("USAGE_INCOMPLETE");@SuppressWarnings("unchecked")var use=(Map<String,Object>)row.get("usage");assertThat(((Number)use.get("unknownAttempts")).longValue()).isEqualTo(1);assertThat(row.get("liveProviderRemaining")).isNull();}
@@ -156,29 +156,28 @@ class ModelBudgetMySqlTest {
         finish("staff",usage(10,5));
         start("boss",FIRST);
         finish("boss",usage(20,5));
-        var today=java.time.LocalDate.now(ModelQuotaAnalytics.BEIJING);
-        var team=ModelQuotaAnalytics.read(jdbc,null,7,today);
+        var today=java.time.LocalDate.now(ModelUsageTotals.BEIJING);
+        var team=ModelUsageTotals.read(jdbc,null,7,today);
         assertThat(team.calls()).isEqualTo(2);
         assertThat(team.tokens()).isEqualTo(40);
-        assertThat(ModelQuotaAnalytics.read(jdbc,4L,7,today).tokens()).isEqualTo(15);
+        assertThat(ModelUsageTotals.read(jdbc,4L,7,today).tokens()).isEqualTo(15);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM llm_usage u JOIN llm_quota q ON q.id=u.account_id WHERE q.scope_type='USER'",Long.class)).isZero();
     }
 
-    @Test void serviceAppliesExistingPersonalQuotaAndDoesNotCreateOneImplicitly() {
+    @Test void modelBudgetNeverConsumesAnOldPersonalBalance() {
         service.setQuotaManagementEnabled(true);
         policy(FIRST,1000);startMember("before-grant");
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM llm_quota WHERE scope_type='USER'",Long.class)).isZero();
-        jdbc.update("INSERT INTO llm_quota(scope_type,owner_user_id,model_id,total_tokens,created_at,updated_at) VALUES('USER',4,?,300,UTC_TIMESTAMP(6),UTC_TIMESTAMP(6))",FIRST);
+        jdbc.update("INSERT INTO llm_quota(scope_type,owner_user_id,model_id,total_tokens,created_at,updated_at) VALUES('USER',4,?,0,UTC_TIMESTAMP(6),UTC_TIMESTAMP(6))",FIRST);
         finish("before-grant",usage(20,10));startMember("after-grant");
         finish("after-grant",usage(40,20));
         assertThat(jdbc.queryForMap("SELECT reserved_tokens,spent_tokens FROM llm_quota WHERE scope_type='USER'"))
-                .containsEntry("reserved_tokens",0L).containsEntry("spent_tokens",60L);
+                .containsEntry("reserved_tokens",0L).containsEntry("spent_tokens",0L);
         assertThat(entry(FIRST)).containsEntry("spent_tokens",90L);
     }
-    @Test void admissionFailureRollsBackTheNewRequestAndBothBalances() {
+    @Test void modelLimitFailureRollsBackTheRequestAndReservation() {
         service.setQuotaManagementEnabled(true);
-        policy(FIRST,1000);
-        jdbc.update("INSERT INTO llm_quota(scope_type,owner_user_id,model_id,total_tokens,created_at,updated_at) VALUES('USER',4,?,100,UTC_TIMESTAMP(6),UTC_TIMESTAMP(6))",FIRST);
+        policy(FIRST,100);
         assertThatThrownBy(()->startMember("too-large")).isInstanceOf(ModelBudgetService.Exhausted.class);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM workflow_instance WHERE kind IN ('LLM_REQUEST','LLM_PROVIDER_ATTEMPT')",Long.class)).isZero();
         assertThat(jdbc.queryForObject("SELECT SUM(reserved_tokens) FROM llm_quota",Long.class)).isZero();

@@ -33,11 +33,8 @@ class GeminiModelTest {
             String id = "gemini:" + name;
             boolean shared = !name.equals("gemini-4-carbon");
             assertThat(GeminiFreeTier.shared(id)).isEqualTo(shared);
-            var employee = new PersonalModelQuotaService.MineModel(id, "gemini", name, true, false,
-                    null, 0, 0, null, null, null, null);
             var catalog = new AgentModelService.ModelInfo(id, "gemini", name, "GENERATE_CONTENT", true,
                     false, "CLOSED", null, 0);
-            assertThat(json.valueToTree(employee).required("sharedFreeTier").asBoolean()).isEqualTo(shared);
             assertThat(json.valueToTree(catalog).required("sharedFreeTier").asBoolean()).isEqualTo(shared);
             assertThat(GeminiFreeTier.shared("openai-official:" + name)).isFalse();
         }

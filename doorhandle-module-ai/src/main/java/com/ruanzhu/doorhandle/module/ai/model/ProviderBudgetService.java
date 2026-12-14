@@ -45,9 +45,16 @@ public class ProviderBudgetService {
     public record Usage(long attempt,String model,String unit,String held,String cost,String status,String basis,
                         Long inputTokens,Long outputTokens,Long cachedTokens,String time) {}
     public record View(List<Account> accounts,List<Usage> usage) {}
-    public record Review(@com.fasterxml.jackson.databind.annotation.JsonDeserialize(using=PersonalModelQuotaService.ExactInteger.class) Long input,
-                         @com.fasterxml.jackson.databind.annotation.JsonDeserialize(using=PersonalModelQuotaService.ExactInteger.class) Long output,
-                         @com.fasterxml.jackson.databind.annotation.JsonDeserialize(using=PersonalModelQuotaService.ExactInteger.class) Long cached,BigDecimal amount,String reference,String requestId) {}
+    public static final class ExactInteger extends com.fasterxml.jackson.databind.JsonDeserializer<Long> {
+        @Override public Long deserialize(com.fasterxml.jackson.core.JsonParser parser,com.fasterxml.jackson.databind.DeserializationContext context)throws java.io.IOException {
+            if(!parser.hasToken(com.fasterxml.jackson.core.JsonToken.VALUE_NUMBER_INT))
+                return context.reportInputMismatch(Long.class,"用量须为 JSON 整数");
+            return parser.getLongValue();
+        }
+    }
+    public record Review(@com.fasterxml.jackson.databind.annotation.JsonDeserialize(using=ExactInteger.class) Long input,
+                         @com.fasterxml.jackson.databind.annotation.JsonDeserialize(using=ExactInteger.class) Long output,
+                         @com.fasterxml.jackson.databind.annotation.JsonDeserialize(using=ExactInteger.class) Long cached,BigDecimal amount,String reference,String requestId) {}
     record Verified(long supervisor,String reference,String requestId,String amount,long input,long output,Long cached) {}
     record Snapshot(String model,String unit,ProviderMeter.Rate rate) {}
     record Hold(long account,BigDecimal amount,Snapshot snapshot) {}

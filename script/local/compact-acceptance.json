@@ -673,15 +673,15 @@
       ]
     },
     {
-      "id": "PersonalModelQuotaMySqlTest",
-      "className": "com.ruanzhu.doorhandle.module.ai.model.PersonalModelQuotaMySqlTest",
+      "id": "ModelUsageMySqlTest",
+      "className": "com.ruanzhu.doorhandle.module.ai.model.ModelUsageMySqlTest",
       "fixtureProperties": [
         "doorhandle.feature.mysql.config"
       ],
-      "source": "doorhandle-module-ai/src/test/java/com/ruanzhu/doorhandle/module/ai/model/PersonalModelQuotaMySqlTest.java",
-      "minimumTests": 13,
+      "source": "doorhandle-module-ai/src/test/java/com/ruanzhu/doorhandle/module/ai/model/ModelUsageMySqlTest.java",
+      "minimumTests": 14,
       "coverage": [
-        "model configuration, quota and token accounts"
+        "role-scoped settled usage totals, date boundaries, account isolation and role changes"
       ]
     },
     {
@@ -1571,9 +1571,9 @@
         "allowedSkippedTests": []
       },
       {
-        "module": "tests_python.test_quota_receipt_renumber",
+        "module": "tests_python.test_usage_only_workflows",
         "minimumTests": 2,
-        "source": "tests_python/test_quota_receipt_renumber.py",
+        "source": "tests_python/test_usage_only_workflows.py",
         "allowedSkippedTests": []
       }
     ]

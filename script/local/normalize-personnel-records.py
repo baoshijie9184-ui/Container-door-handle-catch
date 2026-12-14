@@ -14,7 +14,7 @@ from personnel_numbers import PersonnelNumbers, historical_numbers
 ROOT = Path(__file__).resolve().parents[2]
 MAP014 = ROOT / 'sql/mysql/compact/014-complete-three-digit-employee-numbers.sql'
 CONSTRAINTS = ROOT / 'sql/mysql/compact/027-canonical-staff-numbers.sql'
-QUOTA_RECEIPTS = ROOT / 'sql/mysql/compact/028-quota-receipt-staff-numbers.sql'
+
 
 
 def compact(value):
@@ -123,7 +123,7 @@ def make_plan(read):
                 elif json.loads(existing)!=display:raise ValueError('Report display differs from prior migration')
         change('quality_report',r,edits)
 
-    for r in rows(read,'workflow_instance','id kind owner_user_id mcp_owner_username payload_json result_json result_sha256',"kind IN ('MCP_INSTALL_JOB','CONVERSATION_INPUT','LLM_QUOTA_APPLICATION') OR kind LIKE 'WORKBENCH\\_%'"):
+    for r in rows(read,'workflow_instance','id kind owner_user_id mcp_owner_username payload_json result_json',"kind IN ('MCP_INSTALL_JOB','CONVERSATION_INPUT') OR kind LIKE 'WORKBENCH\\_%'"):
         edits={}
         if r['mcp_owner_username'] in staff.aliases:
             owner=users.get(r['owner_user_id'])
@@ -133,13 +133,8 @@ def make_plan(read):
             if r[col]:
                 original=json.loads(r[col]);new=staff.fields(original)
                 if original!=new:edits[col]=compact(new)
-        if r['kind'] == 'LLM_QUOTA_APPLICATION' and 'result_json' in edits:
-            original_digest = hashlib.sha256(r['result_json'].encode('utf-8')).hexdigest()
-            if original_digest != r['result_sha256']:
-                raise ValueError('Quota decision receipt differs from its recorded digest')
-            edits['result_sha256'] = hashlib.sha256(edits['result_json'].encode('utf-8')).hexdigest()
         change('workflow_instance',r,edits,version=None)
-    statements+=['COMMIT;','DROP TEMPORARY TABLE directory_guard;',CONSTRAINTS.read_text(),QUOTA_RECEIPTS.read_text()]
+    statements+=['COMMIT;','DROP TEMPORARY TABLE directory_guard;',CONSTRAINTS.read_text()]
     return '\n'.join(statements),dict(counts)
 
 

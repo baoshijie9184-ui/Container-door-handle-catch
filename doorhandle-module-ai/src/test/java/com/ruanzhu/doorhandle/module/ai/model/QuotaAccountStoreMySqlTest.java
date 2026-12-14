@@ -60,13 +60,14 @@ class QuotaAccountStoreMySqlTest {
     Map<String,Object> balance(long id){return jdbc.queryForMap("SELECT reserved_tokens,spent_tokens FROM llm_quota WHERE id=?",id);}
     void dispatched(Attempt a){jdbc.update("UPDATE workflow_instance SET status='STARTED' WHERE id=?",a.id());}
 
-    @Test void enterpriseAndPersonalBalancesSettleAtomicallyAndCachedTokensAreNotDoubleCharged() {
+    @Test void onlyModelBalanceIsSettledAndCachedTokensAreNotDoubleCharged() {
         long enterprise=account("MODEL",null,100),personal=account("USER",3L,70);var a=attempt(3);
         assertThat(reserve(a,3,50).created()).isTrue();assertThat(reserve(a,3,50).created()).isFalse();
         dispatched(a);assertThat(settle(a,20,10,5L).created()).isTrue();
         assertThat(settle(a,20,10,5L).created()).isFalse();
-        for(long id:new long[]{enterprise,personal})assertThat(balance(id)).containsEntry("reserved_tokens",0L).containsEntry("spent_tokens",30L);
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM llm_usage",Long.class)).isEqualTo(4);
+        assertThat(balance(enterprise)).containsEntry("reserved_tokens",0L).containsEntry("spent_tokens",30L);
+        assertThat(balance(personal)).containsEntry("reserved_tokens",0L).containsEntry("spent_tokens",0L);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM llm_usage",Long.class)).isEqualTo(2);
         assertThatThrownBy(()->settle(a,20,11,5L)).hasMessageContaining("内容不一致");
     }
     @Test void absentPersonalQuotaPreservesPermissionAndLaterGrantDoesNotChargeAnEarlierAdmission() {
@@ -79,11 +80,12 @@ class QuotaAccountStoreMySqlTest {
         assertThat(balance(enterprise)).containsEntry("spent_tokens",15L);
         assertThat(balance(personal)).containsEntry("reserved_tokens",0L).containsEntry("spent_tokens",0L);
     }
-    @Test void insufficientPersonalQuotaDoesNotLeaveAnEnterpriseReservation() {
-        long enterprise=account("MODEL",null,100);account("USER",3L,10);var a=attempt(3);
-        assertThatThrownBy(()->reserve(a,3,50)).isInstanceOf(ModelBudgetService.Exhausted.class);
-        assertThat(balance(enterprise)).containsEntry("reserved_tokens",0L);
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM llm_usage",Long.class)).isZero();
+    @Test void stalePersonalLimitsNeverBlockAdmission() {
+        long enterprise=account("MODEL",null,100);
+        account("USER",3L,0);
+        assertThat(reserve(attempt(3),3,50).accounts()).hasSize(1);
+        assertThat(balance(enterprise)).containsEntry("reserved_tokens",50L);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM llm_usage",Long.class)).isEqualTo(1);
     }
     @Test void concurrentAdmissionsCannotReserveTheSameAvailableTokens() throws Exception {
         long enterprise=account("MODEL",null,100);account("USER",3L,100);
@@ -93,7 +95,7 @@ class QuotaAccountStoreMySqlTest {
             var second=executor.submit(()->{gate.await();try{reserve(b,3,60);return true;}catch(ModelBudgetService.Exhausted exhausted){return false;}});
             gate.countDown();assertThat(first.get(10,TimeUnit.SECONDS)^second.get(10,TimeUnit.SECONDS)).isTrue();
             assertThat(balance(enterprise)).containsEntry("reserved_tokens",60L).containsEntry("spent_tokens",0L);
-            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM llm_usage",Long.class)).isEqualTo(2);
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM llm_usage",Long.class)).isEqualTo(1);
         } finally {executor.shutdownNow();}
     }
     @Test void uncertainDispatchCannotReleaseTokensAndCanLaterSettleTheActualReport() {
@@ -111,14 +113,14 @@ class QuotaAccountStoreMySqlTest {
         assertThatThrownBy(()->settle(a,0,0,null)).hasMessageContaining("内容不一致");
         assertThat(balance(enterprise)).containsEntry("reserved_tokens",0L).containsEntry("spent_tokens",0L);
     }
-    @Test void secondAccountLedgerFailureRollsBackBothBalancesAndAllEntries() {
+    @Test void modelLedgerFailureRollsBackReservationAndLeavesOtherRowsIntact() {
         long enterprise=account("MODEL",null,100),personal=account("USER",3L,100);var a=attempt(3);
-        jdbc.execute("ALTER TABLE llm_usage ADD CONSTRAINT reject_personal_entry CHECK(account_id<>"+personal+")");
+        jdbc.execute("ALTER TABLE llm_usage ADD CONSTRAINT reject_model_entry CHECK(account_id<>"+enterprise+")");
         try {
             assertThatThrownBy(()->reserve(a,3,50)).isInstanceOf(org.springframework.dao.DataAccessException.class);
             for(long id:new long[]{enterprise,personal})assertThat(balance(id)).containsEntry("reserved_tokens",0L).containsEntry("spent_tokens",0L);
             assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM llm_usage",Long.class)).isZero();
-        } finally {jdbc.execute("ALTER TABLE llm_usage DROP CHECK reject_personal_entry");}
+        } finally {jdbc.execute("ALTER TABLE llm_usage DROP CHECK reject_model_entry");}
     }
     @Test void unexpectedProviderOverrunIsRecordedInFullAndBlocksFurtherAdmission() {
         long enterprise=account("MODEL",null,100);var a=attempt(3);reserve(a,3,50);dispatched(a);

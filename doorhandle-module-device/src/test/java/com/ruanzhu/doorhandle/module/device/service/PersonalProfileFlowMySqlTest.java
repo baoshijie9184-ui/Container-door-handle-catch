@@ -160,18 +160,12 @@ class PersonalProfileFlowMySqlTest {
         as("SUPERVISOR");code(409,()->service.decide(pending.id(),new Decide(uuid(),9L,"APPROVE","")));
         assertThat(service.get(pending.id()).version()).isZero();
     }
-    @Test void profileReviewersDoNotWeakenQuotaApplicationConstraints(){
-        long owner=as("DETECTION");var pending=apply();
-        assertThatThrownBy(()->jdbc.update("UPDATE workflow_instance SET requested_tokens=1 WHERE workflow_id=?",pending.id()))
-                .hasMessageContaining("ck_workflow_quota_application");
-        String quota=uuid();
-        jdbc.update("INSERT INTO workflow_instance(workflow_id,kind,idempotency_scope,request_id,request_sha256,owner_user_id,actor_user_id,resource_type,resource_id,status,payload_version,payload_json,requested_tokens) VALUES(?,'LLM_QUOTA_APPLICATION',?,?,?, ?,?,'LLM_MODEL','profile-fixture-model','PENDING',1,'{}',10)",
-                quota,"OWNER:"+owner,uuid(),"a".repeat(64),owner,owner);
-        assertThatThrownBy(()->jdbc.update("UPDATE workflow_instance SET requested_tokens=0 WHERE workflow_id=?",quota))
-                .hasMessageContaining("ck_workflow_quota_application");
-        assertThatThrownBy(()->jdbc.update("UPDATE workflow_instance SET status='APPROVED',finished_at=UTC_TIMESTAMP(6) WHERE workflow_id=?",quota))
-                .hasMessageContaining("ck_workflow_quota_application");
-        assertThat(jdbc.update("UPDATE workflow_instance SET status='APPROVED',decider_user_id=?,finished_at=UTC_TIMESTAMP(6) WHERE workflow_id=?",ids.get("SUPERVISOR"),quota)).isEqualTo(1);
+    @Test void profileWorkflowCannotCarryUnrelatedTokenFields(){
+        as("DETECTION");
+        var pending = apply();
+        assertThatThrownBy(() -> jdbc.update("UPDATE workflow_instance SET requested_tokens=1 WHERE workflow_id=?", pending.id()))
+                .isInstanceOf(org.springframework.dao.DataAccessException.class);
+        assertThat(service.get(pending.id()).version()).isZero();
     }
     @Test void concurrentSubmissionsAndSupervisorsOnlyProduceOneChange()throws Exception{
         as("MAINTENANCE");var original=service.mine();var a=proposal();var b=proposal();var pool=Executors.newFixedThreadPool(2);

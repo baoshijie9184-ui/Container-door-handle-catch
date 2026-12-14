@@ -10,8 +10,7 @@ for BOTH supervisors (SUP-0001 id=19, SUP-0002 id=21):
 
 Also populates matching audit_event entries (DETECTION_APPLICATION_APPROVED / REJECTED /
 DETECTION_FOLDER_ASSIGNED / assignQualityTask / reviewTask), distributes quality_report
-and detection_task review ownership across SUP-0001 & SUP-0002, and adds decided
-LLM_QUOTA_APPLICATION history for both supervisors.
+and detection_task review ownership across SUP-0001 & SUP-0002.
 """
 import hashlib
 import json
@@ -363,50 +362,6 @@ def main():
              AND task_id NOT LIKE 'det_folder_s1%';"""
     )
 
-    # 4. Also seed decided LLM_QUOTA_APPLICATION records for BOTH SUP-0001 and SUP-0002
-    lines.append("")
-    lines.append("-- 4. 补齐两位主管的大模型额度审批历史记录 (APPROVED / REJECTED)")
-    quota_decisions = [
-        ("wf-quota-sup1-ok", "APPROVED", 29, 19, 300000, "dashscope:qwen-plus", "陈静季度检测报告分析额度追加，SUP-0001 审批通过。"),
-        ("wf-quota-sup2-ok", "APPROVED", 30, 21, 450000, "deepseek:deepseek-chat", "吴磊深圳港批量复核智能体额度追加，SUP-0002 审批通过。"),
-        ("wf-quota-sup2-rej", "REJECTED", 31, 21, 900000, "openai-official:gpt-6.2-sol", "单次申请额度偏高，SUP-0002 驳回请按月分批申请。"),
-    ]
-    for wfid, qst, own_uid, dec_uid, toks, model_res, reason in quota_decisions:
-        req_id = str(uuid.uuid5(uuid.NAMESPACE_DNS, wfid))
-        dec_req_id = str(uuid.uuid5(uuid.NAMESPACE_DNS, "dec-" + wfid))
-        payload = json.dumps({"reason": reason}, ensure_ascii=False)
-        req_sha = hashlib.sha256(payload.encode("utf-8")).hexdigest()
-        res_json = json.dumps(
-            {
-                "decision": "APPROVE" if qst == "APPROVED" else "REJECT",
-                "actorUserId": dec_uid,
-                "requestId": dec_req_id,
-                "requestSha256": hashlib.sha256((dec_req_id + qst).encode("utf-8")).hexdigest(),
-                "reason": reason,
-                "expectedVersion": 0,
-                "totalBefore": 1000000 if qst == "APPROVED" else None,
-                "totalAfter": (1000000 + toks) if qst == "APPROVED" else None,
-            },
-            ensure_ascii=False,
-        )
-        res_sha = hashlib.sha256(res_json.encode("utf-8")).hexdigest()
-        lines.append(
-            f"""INSERT INTO workflow_instance (
-                workflow_id, kind, idempotency_scope, request_id, request_sha256,
-                owner_user_id, actor_user_id, resource_type, resource_id,
-                requested_tokens, decider_user_id, status, revision, fence, attempts,
-                payload_version, payload_json, result_version, result_json, result_sha256,
-                created_at, updated_at, finished_at
-            ) VALUES (
-                {sql_str(wfid)}, 'LLM_QUOTA_APPLICATION', {sql_str(f'OWNER:{own_uid}')},
-                {sql_str(req_id)}, {sql_str(req_sha)},
-                {own_uid}, {own_uid}, 'LLM_MODEL', {sql_str(model_res)},
-                {toks}, {dec_uid}, {sql_str(qst)}, 1, 1, 1,
-                1, {sql_str(payload)}, 1, {sql_str(res_json)}, {sql_str(res_sha)},
-                UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), UTC_TIMESTAMP(6)
-            ) ON DUPLICATE KEY UPDATE status = VALUES(status), decider_user_id = VALUES(decider_user_id);"""
-        )
-
     lines.append("COMMIT;")
     run_sql("\n".join(lines))
 
@@ -427,12 +382,6 @@ def main():
         GROUP BY decider_username, status
         ORDER BY decider_username, status;
 
-        SELECT u.username AS decider, wi.status, COUNT(*) AS quota_cnt
-        FROM workflow_instance wi
-        JOIN users u ON u.id = wi.decider_user_id
-        WHERE wi.kind = 'LLM_QUOTA_APPLICATION'
-        GROUP BY u.username, wi.status
-        ORDER BY u.username, wi.status;
         """,
         fetch=True,
     )

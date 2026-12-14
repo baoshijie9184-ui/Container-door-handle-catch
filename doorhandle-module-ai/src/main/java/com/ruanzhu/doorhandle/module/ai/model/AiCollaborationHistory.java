@@ -33,9 +33,7 @@ public class AiCollaborationHistory {
             Map.entry("memoryModel","记忆提炼模型"),Map.entry("activeRevision","生效配置编号"),Map.entry("probeStatus","JSON格式检查状态"),
             Map.entry("geminiCredential","Gemini连接凭据"),Map.entry("dashscopeCredential","DashScope连接凭据"),Map.entry("deepseekCredential","DeepSeek连接凭据"),Map.entry("openaiCredential","OpenAI连接凭据"),
             Map.entry("totalTokens","登记总额度"),Map.entry("warningPercent","提醒阈值百分比"),Map.entry("expiresAt","免费额度到期时间"),Map.entry("freeOnly","仅使用免费额度"),
-            Map.entry("ownerUserId","申请账号ID"),Map.entry("ownerUsername","申请时账号"),Map.entry("requestedTokens","申请额度"),
-            Map.entry("reasonDigest","申请说明摘要"),Map.entry("decisionReasonDigest","审批说明摘要"),Map.entry("deciderUserId","处理账号ID"),
-            Map.entry("deciderUsername","处理时账号"),Map.entry("remainingTokens","实际核对剩余额度"),Map.entry("observedAt","核对时间"),Map.entry("sourceNoteDigest","核对来源说明摘要"));
+            Map.entry("remainingTokens","实际核对剩余额度"),Map.entry("observedAt","核对时间"),Map.entry("sourceNoteDigest","核对来源说明摘要"));
     OperationsAuditApi.ChangeReceipt record(AgentActor actor,String domain,String type,String id,String action,String request,String result,
                 Long beforeVersion,Long afterVersion,Map<String,Object> before,Map<String,Object> after,Set<String> secrets){
         if(!enabled())return null;

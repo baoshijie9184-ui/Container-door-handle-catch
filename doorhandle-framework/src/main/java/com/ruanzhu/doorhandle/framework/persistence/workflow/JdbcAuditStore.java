@@ -91,18 +91,6 @@ public final class JdbcAuditStore {
         WorkflowPayloads.text(event.requestId(),64,"memory mutation request");
         return append(event,null,outcome,null,null,null);
     }
-    /** Applicant ownership and decision actor differ; request identities belong to the acting account. */
-    public String appendQuotaApplication(AuditEvent event,String outcome) {
-        if(!"LLM_QUOTA_APPLICATION".equals(event.kind())||event.ownerUserId()==null||event.ownerUserId()<=0
-                ||event.actorUserId()==null||event.actorUserId()<=0||!"LLM_QUOTA_APPLICATION".equals(event.resourceType())
-                ||event.revision()==null||event.revision()<0||event.contentSha256()==null
-                ||event.action()==null||outcome==null||!Map.of("APPLY","PENDING","APPROVE","APPROVED","REJECT","REJECTED","CANCEL","CANCELLED").containsKey(event.action())
-                ||!Map.of("APPLY","PENDING","APPROVE","APPROVED","REJECT","REJECTED","CANCEL","CANCELLED").get(event.action()).equals(outcome))
-            throw new IllegalArgumentException("Quota application audit requires its committed application and actor request");
-        WorkflowPayloads.text(event.resourceId(),64,"quota application identity");
-        WorkflowPayloads.text(event.requestId(),128,"quota application request");
-        return append(event,null,outcome,null,null,"OWNER:"+event.actorUserId());
-    }
     /** The original signed INT model key is a live CASCADE reference, not a historical string snapshot. */
     public String appendDetectionModelOperation(AuditEvent event,int modelId) {
         requireAnonymousOperation(event,"DETECTION_MODEL_OPERATION");

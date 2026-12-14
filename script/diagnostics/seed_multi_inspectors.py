@@ -5,7 +5,6 @@ Creates bound login accounts (password copied from DET-0001 -> 123456) and linke
   +16 detection_task (4 per inspector across Shanghai/Shenzhen/Qingdao/Guangzhou)
   +8  detection_work_unit (WU-<32hex> WAITING applications visible on SUP-0001 Home)
   +12 quality_report (DRAFT / SUBMITTED / APPROVED, 3 per inspector)
-  +4  workflow_instance (PENDING LLM_QUOTA_APPLICATION, 1 per inspector)
 """
 import hashlib
 import json
@@ -188,30 +187,6 @@ def build_sql():
             )
 
     lines.append("")
-    lines.append("-- 5. 为 4 位检测员工各新增 1 条待审批 LLM 额度申请 (+4 workflow_instance)")
-    quota_models = [
-        ("openai-official:gpt-6.2-sol", 400000, "洋山批次缺陷归因与检测报告智能草拟"),
-        ("dashscope:qwen-plus",         600000, "盐田港区日常复检问答与工单排查"),
-        ("deepseek:deepseek-chat",      500000, "青岛前湾多批次对比分析与复核汇总"),
-        ("openai-official:gpt-6.2-sol", 350000, "广州南沙冷链箱门把手专项异常分析"),
-    ]
-    for i, ((eno, name, *_), (qmid, qtok, qreason)) in enumerate(zip(inspectors, quota_models), start=1):
-        wfid = f"wf-quota-mi-{i:03d}"
-        req_id = str(uuid.uuid5(uuid.NAMESPACE_DNS, f"quota.mi.{wfid}"))
-        payload = json.dumps({"reason": f"{name}（{eno}）：{qreason}"}, ensure_ascii=False, separators=(",", ":"))
-        sha = hashlib.sha256((req_id + "|" + qmid + "|" + str(qtok) + "|" + payload).encode("utf-8")).hexdigest()
-        ts = f"2026-11-26 {10 + i:02d}:12:00"
-        lines.append(
-            "INSERT IGNORE INTO workflow_instance ("
-            "workflow_id, kind, idempotency_scope, request_id, request_sha256, owner_user_id, actor_user_id, "
-            "resource_type, resource_id, requested_tokens, status, revision, fence, attempts, "
-            "payload_version, payload_json, created_at, updated_at"
-            ") VALUES ("
-            f"{sql_str(wfid)}, 'LLM_QUOTA_APPLICATION', CONCAT('OWNER:', @uid_{i}), {sql_str(req_id)}, {sql_str(sha)}, @uid_{i}, @uid_{i}, "
-            f"'LLM_MODEL', {sql_str(qmid)}, {qtok}, 'PENDING', 0, 0, 0, "
-            f"1, {sql_str(payload)}, {sql_str(ts)}, {sql_str(ts)});"
-        )
-
     lines.extend([
         "",
         "COMMIT;",

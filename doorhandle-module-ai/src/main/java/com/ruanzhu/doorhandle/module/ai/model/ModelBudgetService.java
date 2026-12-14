@@ -227,7 +227,7 @@ public class ModelBudgetService {
                     "LLM_MODEL",modelId,null,null,context.runId(),"RESERVED",null,1,payload));
             attempt=workflows.findLocked(WorkflowKind.LLM_PROVIDER_ATTEMPT,attempt.workflowId()).orElseThrow();
             if(!"RESERVED".equals(attempt.status()))throw new ModelAttemptTrace.RecordingException();
-            var reservation=accounts.reserve(root.id(),attempt.id(),actor.userId(),modelId,reservedTokens,!actor.supervisor(),quotaManagementEnabled);
+            var reservation=accounts.reserve(root.id(),attempt.id(),actor.userId(),modelId,reservedTokens,quotaManagementEnabled);
             if(!reservation.created())throw new ModelAttemptTrace.RecordingException();
             if(quotaManagementEnabled && providerBudgets!=null) providerBudgets.hold(root.id(),attempt.id(),actor,modelId,reservedTokens);
             // MODEL locking serializes a supervisor's new observation with this admission.
@@ -257,7 +257,7 @@ public class ModelBudgetService {
     private void complete(Ticket ticket,Map<String,Object> fields,boolean confirmedUnsent) {
         Objects.requireNonNull(ticket);Objects.requireNonNull(fields);validate(ticket.modelId());
         if(!ticket.modelId().equals(fields.get("modelId")))throw new IllegalStateException("Provider report model changed");
-        // Owner-before-workflow ordering matches admission and personal-account FK checks.
+        // Owner-before-workflow ordering matches admission and usage ledger FK checks.
         if(jdbc.queryForList("SELECT id FROM users WHERE id=? FOR SHARE",Long.class,ticket.owner()).size()!=1)
             throw new IllegalStateException("Model accounting owner disappeared");
         var rootRows=rows("SELECT workflow_id FROM workflow_instance WHERE id=? AND kind='LLM_REQUEST' FOR UPDATE",ticket.rootId());

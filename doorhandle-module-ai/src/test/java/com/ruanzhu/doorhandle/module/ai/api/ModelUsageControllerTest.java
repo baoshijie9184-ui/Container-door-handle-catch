@@ -1,7 +1,7 @@
 package com.ruanzhu.doorhandle.module.ai.api;
 
-import com.ruanzhu.doorhandle.module.ai.model.ModelQuotaAnalytics;
-import com.ruanzhu.doorhandle.module.ai.model.PersonalModelQuotaService;
+import com.ruanzhu.doorhandle.module.ai.model.ModelUsageTotals;
+import com.ruanzhu.doorhandle.module.ai.model.ModelUsageService;
 import java.time.LocalDate;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -10,13 +10,13 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-class PersonalModelQuotaControllerTest {
+class ModelUsageControllerTest {
     @Test
     void onlyAggregateUsageIsExposed() throws Exception {
-        var service = mock(PersonalModelQuotaService.class);
-        when(service.analytics("team", 30)).thenReturn(new ModelQuotaAnalytics(
+        var service = mock(ModelUsageService.class);
+        when(service.analytics("team", 30)).thenReturn(new ModelUsageTotals(
                 "team", LocalDate.of(2026, 11, 9), LocalDate.of(2026, 12, 8), 2, 35));
-        var controller = new PersonalModelQuotaController(service);
+        var controller = new ModelUsageController(service);
         var http = MockMvcBuilders.standaloneSetup(controller)
                 .build();
 
