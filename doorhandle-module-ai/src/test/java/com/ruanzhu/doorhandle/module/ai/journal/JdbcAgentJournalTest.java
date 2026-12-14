@@ -145,6 +145,20 @@ class JdbcAgentJournalTest {
         run.finish("COMPLETED");assertThat(journal.events(alice,run.id(),0,100)).extracting(AgentJournal.EventView::type).contains("COMMAND_RECEIVED","SKILL_COMMAND_LOADED","RUN_COMPLETED");
         assertThat(journal.events(alice,run.id(),0,100).toString()).doesNotContain("private-question","instructions");
     }
+    @Test void reportSummariesProtectTitlesEvenWhenLocalizedOrTruncated() {
+        String title = "私人草稿标题";
+        for (String status : List.of("DRAFT", "已保存（待提交）", "")) {
+            String result = """
+                    {"report":{"reportId":"r1","status":"%s","title":"%s"},"narrative":"报告正文"}
+                    """.formatted(status, title);
+            assertThat(ToolSummaryRedactor.summarizeResult("get_quality_report", result))
+                    .contains("r1").doesNotContain(title, "报告正文");
+            assertThat(ToolSummaryRedactor.summarizeResult("get_quality_report", result.strip().substring(0, result.strip().length()-1)))
+                    .doesNotContain(title, "报告正文");
+        }
+        assertThat(ToolSummaryRedactor.summarizeArgs("create_report_draft", Map.of("title",title))).doesNotContain(title);
+    }
+
     @Test void persistsRedactedBoundedToolSummariesAndRejectsUnredactedSecrets(){
         var run=begin("summary-session","summary-request");
         String args=ToolSummaryRedactor.summarizeArgs("create_artifact",Map.of("filename","note.md","content","正文内容","apiKey","sk-secret1234567890","url","https://example.com/a?token=hidden"));

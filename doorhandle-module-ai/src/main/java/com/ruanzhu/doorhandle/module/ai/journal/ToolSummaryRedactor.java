@@ -2,6 +2,7 @@ package com.ruanzhu.doorhandle.module.ai.journal;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.ruanzhu.doorhandle.contracts.agent.AgentCards;
 import com.ruanzhu.doorhandle.module.ai.evolution.SkillEvolutionService;
 
 import java.util.*;
@@ -67,6 +68,8 @@ public final class ToolSummaryRedactor {
                 // Fall back to redacted plain-text summary when output is truncated or non-JSON text.
             }
         }
+        // Truncated report JSON cannot be safely inspected for private fields.
+        if (tool != null && AgentCards.REPORT_TOOLS.contains(tool)) return "[报告内容已隐藏]";
         String scrubbed = redactText(slice);
         return scrubbed.isEmpty() ? "" : finalizeSummary(scrubbed, MAX_RESULT_CHARS);
     }
@@ -166,6 +169,9 @@ public final class ToolSummaryRedactor {
     private static boolean isBodyKey(String tool, String key) {
         if (key == null) return false;
         String normalized = key.toLowerCase(Locale.ROOT).replace("_", "").replace("-", "");
+        // Tool results may already have a localized status. A title remains private
+        // regardless of presentation language or whether the status is present.
+        if ("title".equals(normalized) && tool != null && AgentCards.REPORT_TOOLS.contains(tool)) return true;
         if (BODY_KEYS.contains(normalized)) return true;
         return "submit_plan".equals(tool) && "text".equals(normalized);
     }
@@ -247,8 +253,6 @@ public final class ToolSummaryRedactor {
     }
 
     private static void appendObjectFields(String tool, JsonNode obj, Map<String, String> out, int depth, int maxFields) {
-        boolean draftReport = "DRAFT".equals(obj.path("status").asText(""))
-                || "DRAFT".equals(obj.path("report").path("status").asText(""));
         var names = obj.fieldNames();
         int count = 0;
         while (names.hasNext()) {
@@ -263,8 +267,6 @@ public final class ToolSummaryRedactor {
                 out.put(key, quote("[已脱敏]"));
             } else if (isBodyKey(tool, key) && val != null && val.isTextual()) {
                 out.put(key, quote("[正文 " + val.asText().length() + " 字]"));
-            } else if ("title".equals(key) && draftReport && tool != null && tool.contains("report")) {
-                out.put(key, quote("[个人草稿]"));
             } else {
                 out.put(key, formatJsonNode(tool, val, depth + 1));
             }
