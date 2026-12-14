@@ -68,7 +68,7 @@ class AgentConfirmationLocalMysqlTest {
                 new HttpEntity<>(Map.of("assignee","inspector.demo","qualityStation","绕过入口"),staff),Map.class))
                 .isInstanceOf(org.springframework.web.client.HttpClientErrorException.Forbidden.class);
         assertThatThrownBy(()->get(client,base,other,a.actionId())).isInstanceOf(org.springframework.web.client.HttpClientErrorException.NotFound.class);
-        var emptyHeader=new HttpHeaders();emptyHeader.add(HttpHeaders.COOKIE,owner.getFirst(HttpHeaders.COOKIE));
+        var emptyHeader=new HttpHeaders();emptyHeader.putAll(owner);emptyHeader.remove("X-Agent-Action");
         assertThatThrownBy(()->decide(client,base,emptyHeader,a,"APPROVE",Map.of())).isInstanceOf(org.springframework.web.client.HttpClientErrorException.BadRequest.class);
         assertThatThrownBy(()->decide(client,base,owner,a,"APPROVE",Map.of("assignee","supervisor.demo2"))).isInstanceOf(org.springframework.web.client.HttpClientErrorException.BadRequest.class);
         var foreign=new HttpHeaders();foreign.putAll(owner);foreign.set(HttpHeaders.ORIGIN,"https://foreign.invalid");

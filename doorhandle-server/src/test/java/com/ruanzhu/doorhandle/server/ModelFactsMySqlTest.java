@@ -42,6 +42,13 @@ class ModelFactsMySqlTest {
             }
             ScriptUtils.executeSqlScript(connection, migration);
             ScriptUtils.executeSqlScript(connection, migration);
+            // V62 predates optimistic locking. Apply the current compact version column
+            // before exercising the current mapper against these legacy records.
+            String column = Files.readAllLines(project.resolve("sql/mysql/compact/baseline/10-core.sql")).stream()
+                    .map(String::strip).filter(line -> line.startsWith("row_version BIGINT ")).findFirst().orElseThrow();
+            try (var statement = connection.createStatement()) {
+                statement.executeUpdate("ALTER TABLE model_management ADD COLUMN " + column.replaceFirst(",$",""));
+            }
         }
 
         var configuration = new MybatisConfiguration();
@@ -60,6 +67,7 @@ class ModelFactsMySqlTest {
 
             var model = new ModelInfo();
             model.setModelId(105);
+            model.setRowVersion(0L);
             model.setModelName("isolated-facts");
             model.setVersion("v62");
             model.setModelPath("isolated.onnx");

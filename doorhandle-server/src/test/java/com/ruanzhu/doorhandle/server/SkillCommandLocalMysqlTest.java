@@ -51,7 +51,17 @@ class SkillCommandLocalMysqlTest {
                 assertThat(captured.get().stream().map(Msg::getTextContent).collect(java.util.stream.Collectors.joining("\n"))).contains("<selected_skill>",instructions,"查询当前任务进度");
                 assertThat(service.get(actor,id).useCount()).isEqualTo(2);
                 var events=journal.events(actor,applied.runId(),0,100);assertThat(events).anySatisfy(e->{assertThat(e.type()).isEqualTo("SKILL_COMMAND_LOADED");assertThat(e.payload()).containsEntry("skillId",id).containsEntry("version",1);});
-                assertThat(events.toString()).doesNotContain(instructions,"查询当前任务进度");assertThatThrownBy(()->journal.get(boss,applied.runId())).hasMessageContaining("404");
+                assertThat(events.toString()).doesNotContain("查询当前任务进度");
+                for (var event : events) {
+                    var fields = new java.util.LinkedHashMap<>(event.payload());
+                    if ("SKILL_COMMAND_LOADED".equals(event.type())) {
+                        var preview = (String) fields.remove("skillPreview");
+                        assertThat(preview).isNotBlank().hasSizeLessThanOrEqualTo(2000);
+                        assertThat(com.ruanzhu.doorhandle.module.ai.journal.ToolSummaryRedactor.isSafePreview(preview)).isTrue();
+                    }
+                    assertThat(fields.toString()).doesNotContain(instructions);
+                }
+                assertThatThrownBy(()->journal.get(boss,applied.runId())).hasMessageContaining("404");
                 assertThat(service.get(actor,id).audit()).filteredOn(row->"COMMAND_LOAD".equals(row.get("action_name"))).hasSize(2);
                 var denied=engine.start(boss,"slash-other-"+suffix,List.of(new AgentConversationApi.Message("user","/skill "+id)),"",e->{});assertThat(denied.result().get()).contains("不可用");assertThat(calls).hasValue(1);
                 Files.writeString(root.resolve("work/skill-command-local-mysql.json"),json.writerWithDefaultPrettyPrinter().writeValueAsString(Map.of("skillId",id,"name",name,"sourceRunId",source,"listRunId",listed.runId(),"loadRunId",loaded.runId(),"useRunId",applied.runId(),"paidModelsCalled",false,"actualSdkAndMysql",true,"keptForBrowser",keep,"passed",true)));
