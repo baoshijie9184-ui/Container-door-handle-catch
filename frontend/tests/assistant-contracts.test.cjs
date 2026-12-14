@@ -108,7 +108,7 @@ test('historical actions are read-only while current Agent decisions stay availa
     assert.match(layoutSource, /window\.innerWidth <= 1024 \? 'COMPACT' : 'DESKTOP'/)
     assert.match(layoutSource, /'sidebar-collapsed': collapsed/)
     assert.match(layoutSource, /height:\s*100dvh/)
-    assert.match(layoutSource, /@media \(max-width: 960px\)/)
+    assert.match(layoutSource, /@media\s*\(max-width:\s*960px\)/)
   })
 }
 

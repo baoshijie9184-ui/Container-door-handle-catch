@@ -112,7 +112,7 @@ with sync_playwright() as p:
         page.locator('.memory-audit summary').click();expect(page.locator('.memory-audit')).to_contain_text('编辑记忆')
         passed('pagination_failure_preserves_loaded_rows_refresh_failure_clears_rows_and_edit_audit_is_labeled')
 
-        page.get_by_role('button',name='编辑记忆',exact=True).first.click();editor.fill('桌面和手机编辑布局检查')
+        page.get_by_role('button',name='编辑记忆',exact=True).first.click();editor.fill('桌面窗口缩放编辑布局检查')
         page.screenshot(path=str(root/'work/memory-edit-desktop.png'),animations='disabled')
         page.set_viewport_size({'width':1024,'height':768});expect(dialog).to_be_visible()
         dialog.scroll_into_view_if_needed()
