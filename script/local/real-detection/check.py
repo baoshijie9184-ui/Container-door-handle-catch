@@ -95,24 +95,21 @@ def annotation(name, data):
 
 
 def batch(mid):
-    label = f"CDHC-{mid}"
-    file = dict(fileName="sample.jpg", contentType="image/jpeg", relativePath=label+"/sample.jpg", fileSize=len(sample))
-    path = "detection/tasks"
-    created = api(path, dict(taskType="BATCH", modelId=mid, threshold=0.5, requestId=str(uuid.uuid4()),
-        captureInfo=dict(captureDate="unknown-date", region="未知", collector="unknown-collector",
-                         deviceName="unknown-device", imageFolderName=label),
-        metadata=dict(rootDirectory=label, images=[dict(path="sample.jpg", attributes={"SHA256": digest})]), files=[file]))
-    task = created["taskId"]
-    path += "/" + task
-    upload, = created["uploadUrls"]
-    signed = urlsplit(upload["putUrl"])
-    assert signed.hostname == "127.0.0.1" and signed.port == 9876
-    session.put(upload["putUrl"], data=sample, headers={"Content-Type":"image/jpeg"}, timeout=10, allow_redirects=False).raise_for_status()
-    assert objects[upload["objectKey"]] == sample
-    version = str(api(path)["version"])
-    api(path + "/mark-uploaded", dict(requestId=str(uuid.uuid4()), uploadedFiles=[
-        dict(fileName="sample.jpg", objectKey=upload["objectKey"])]),
-        headers={"If-Match":'"'+version+'"', "X-Expected-Version":version})
+    task = "det_folder_" + uuid.uuid4().hex
+    prefix = f"CDHC/员工/DET-001/SC/SC-{mid}/images/"
+    key = prefix + "sample.jpg"
+    objects[key] = sample
+    with pymysql.connect(host="127.0.0.1",database="acceptance",user="backend",password=os.environ["DB_PASSWORD"]) as db, db.cursor() as c:
+        c.execute("""INSERT INTO detection_work_unit(work_unit_id,applicant_user_id,assignee_user_id,
+            assigned_user_name,strategy,status,image_count,assigned_at)
+            VALUES(%s,'1','1','inspector.demo','OSS_FOLDER','ASSIGNED',1,NOW())""",(task,))
+        c.execute("""INSERT INTO detection_task(task_id,task_type,status,stage,total_images,created_by,created_user_id,
+            assignee_user_id,source_oss_prefix,original_image_keys_json,upload_number,workflow_uuid)
+            VALUES(%s,'OSS_FOLDER','READY','READY',1,'inspector.demo',1,1,%s,%s,%s,%s)""",
+            (task,prefix,json.dumps([key]),f"SC-{mid}",str(uuid.uuid4())))
+        db.commit()
+    path = "detection/tasks/" + task
+    api(f"detection/board/{task}/start?version=0&modelId={mid}&threshold=0.5", {})
     previous = None
     for _ in range(120):
         state = api(path)
@@ -133,9 +130,9 @@ def batch(mid):
     assert event["taskId"] == task and event["eventId"] == row[5] and event["status"] == status
     report = json.loads(objects[row[6]])
     Path(f"report-{mid}.json").write_bytes(objects[row[6]])
-    assert report["summary"]["taskId"] == task
+    assert report["taskId"] == task and report["modelId"] == mid and report["dispatchId"] == row[4]
     item, = report["results"]
-    assert item["detections"]
+    assert item["sourceKey"] == key and isinstance(item["detections"], list)
     annotation(f"batch-{mid}.jpg", objects[item["previewKey"]])
     return dict(taskId=task, modelId=mid, status=status, successfulImages=1, failedImages=0,
                 dispatchId=row[4], eventId=row[5], receiptSha256=sha, detections=item["detections"])
@@ -150,6 +147,16 @@ for mid, folder in [(106,Path("/models")), (107,Path("/models/comparison"))]:
     manifest = json.loads((folder/"manifest.json").read_text())
     models[mid] = hashlib.sha256((folder/manifest["modelFile"]).read_bytes()).hexdigest()
     assert models[mid] == manifest["checkpointSha256"]
+extra = json.loads(Path("/models/extra_models_manifest.json").read_text())["models"]
+with pymysql.connect(host="127.0.0.1",database="acceptance",user="backend",password=os.environ["DB_PASSWORD"]) as db, db.cursor() as c:
+    for spec in extra:
+        mid = spec["modelId"]
+        models[mid] = hashlib.sha256(Path(spec["checkpointPath"]).read_bytes()).hexdigest()
+        assert models[mid] == spec["checkpointSha256"]
+        c.execute("""INSERT INTO model_management(model_id,model_name,version,model_path,status,published_at)
+          VALUES(%s,%s,%s,%s,'PUBLISHED',NOW())""",(mid,spec["name"],models[mid][:16],f"inference://models/{mid}"))
+    db.commit()
+assert set(range(106,119)) <= set(models)
 inventory = ready("http://127.0.0.1:9087/models", headers={"Authorization":"Bearer "+os.environ["DETECTION_PREVIEW_TOKEN"]})
 print(inventory)
 assert {m["modelId"]:m["revision"] for m in inventory} == {k:v[:16] for k,v in models.items()}
@@ -158,17 +165,31 @@ session.headers["Origin"] = base
 auth = api("auth/login", dict(username="inspector.demo", password=os.environ["LOGIN"]))
 session.headers["X-Account-Context"] = auth["accountContext"]
 assert {m["modelId"] for m in api("models/single-test-models")} == set(models)
+def evidence():
+    lines = Path("gpu.jsonl").read_text().splitlines()
+    assert len(lines) == len(previews) + len(batches) + 1
+    return json.loads(lines[-1])
+
+
 previews = []
+batches = []
 for mid in models:
     data = api(f"image-detection/preview?modelId={mid}&threshold=0.5", data=sample, headers={"Content-Type":"image/jpeg"})
     annotation(f"preview-{mid}.jpg",base64.b64decode(data.pop("annotationBase64")))
-    print(mid,data)
-    assert data["modelId"] == mid and data["targetCount"] > 0
+    data["cuda"] = evidence()
+    print(mid,data["targetCount"],data["category"],data["cuda"])
+    assert data["modelId"] == mid and data["targetCount"] >= 0
     previews.append(data)
 assert query("acceptance","SELECT COUNT(*) FROM detection_task") == ((0,),)
-batches = [batch(mid) for mid in models]
-assert query("vision_test","SELECT COUNT(*) FROM detection_receipt") == ((2,),)
-assert query("acceptance","SELECT COUNT(*) FROM detection_task") == ((2,),)
+assert any(p["targetCount"] for p in previews)
+Path("previews.json").write_text(json.dumps(previews,ensure_ascii=False,indent=2))
+for mid in models:
+    result = batch(mid)
+    result["cuda"] = evidence()
+    assert len(result["detections"]) == previews[len(batches)]["targetCount"]
+    batches.append(result)
+assert query("vision_test","SELECT COUNT(*) FROM detection_receipt") == ((len(models),),)
+assert query("acceptance","SELECT COUNT(*) FROM detection_task") == ((len(models),),)
 Path("verified.json").write_text(json.dumps(dict(sampleSha256=digest, models=models, previews=previews, batches=batches),
                                           ensure_ascii=False, indent=2))
 print("Verified",len(batches),"tasks")

@@ -54,6 +54,6 @@
 
 - `JAR`、`JAR_REV`、`JAR_SHA256` 分别指定服务包、对应提交与构建回执摘要。
 - `WORKER_IMAGE` 使用从当前提交的 python/worker 和 python/shared 更新 /app 的本机 Worker 镜像，构建时添加 `--label "worker.tree=$(git rev-parse HEAD:python)"`。
-- `MODELS` 目录含 106 的 manifest.json 和权重，comparison 子目录含 107 的清单和权重。`SAMPLE` 选用两模型在 0.5 阈值下均应有目标的真实 JPEG。
+- `MODELS` 目录含 106 的 manifest.json 和权重，comparison 子目录含 107 的清单和权重。extra_models_manifest.json 登记扩展模型。`LUNWEN1` 指向模型源目录，`SAMPLE` 选用有目标的真实 JPEG。
 
-脚本仅共享本轮无外网的网络命名空间。临时对象存储只负责文件读写，不验收云端鉴权。核对输出目录中的 revision、artifacts、verified.json、单图和批量标注图。真实模型目录、两个预览、批量派发、结果读回和两库回执都通过后才能报告通过。缺少模型或服务时停止验收并报告缺口。
+脚本仅共享本轮无外网的网络命名空间。临时对象存储只负责文件读写，不验收云端鉴权。核对输出目录中的 revision、artifacts、verified.json、单图和批量标注图。真实模型目录、全部模型（目前 106–118）的 GPU 单图预览、已派单文件夹的 GPU 检测派发、结果读回和两库回执都通过后才能报告通过。每次推理检查卷积权重和输出设备，记录 gpu.jsonl，禁止 CPU 回退。缺少模型、GPU 或服务时停止验收并报告缺口。
