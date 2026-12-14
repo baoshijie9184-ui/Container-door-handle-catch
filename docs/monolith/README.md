@@ -47,3 +47,13 @@
 此增量使用 [迁移 017](../../sql/mysql/compact/017-employee-creator.sql)，不新增业务表。先运行 `script/local/check-employee-creator.py --prepare` 生成独立构建输入，跳测试构建 `work/employee-creator-8080/Dockerfile.backend` 的 `runtime` 和 `compile-check`，固定提交后运行该脚本验证真实 MySQL 迁移、幂等、防篡改、创建身份及资料审批回归。`deploy-cdhc-8080.py --employee-creator` 消费该轮证据并备份/迁移本机主库，只更新本轮变动镜像。`verify-employee-creator.py` 从 8080 验证三类临时人员的创建者、防伪造及员工越权拒绝，最后删除所建人员并核对原数据；需要已获准使用临时人员资料。失败时保留本轮 `work/employee-creator-8080` 的恢复输入，在同一业务库前向修复，不以旧快照覆盖新写入。
 
 上传、模型检测和人工校验使用同批同尾号的环节编号，规则与本机迁移验收见 [业务环节编号](上传检测校验编号.md)。
+
+## 真实模型检测验收
+
+检测业务变更必须使用本地真实权重、真实 Python Worker 和独立 MySQL 验收，单元测试不能替代此项。执行 `bash script/local/real-detection/run.sh`，需要本地 Docker、Python bcrypt 和已构建的制品。通过环境变量提供以下输入。
+
+- `JAR`、`JAR_REV`、`JAR_SHA256` 分别指定服务包、对应提交与构建回执摘要。
+- `WORKER_IMAGE` 使用从当前提交的 python/worker 和 python/shared 更新 /app 的本机 Worker 镜像，构建时添加 `--label "worker.tree=$(git rev-parse HEAD:python)"`。
+- `MODELS` 目录含 106 的 manifest.json 和权重，comparison 子目录含 107 的清单和权重。`SAMPLE` 选用两模型在 0.5 阈值下均应有目标的真实 JPEG。
+
+脚本仅共享本轮无外网的网络命名空间。临时对象存储只负责文件读写，不验收云端鉴权。核对输出目录中的 revision、artifacts、verified.json、单图和批量标注图。真实模型目录、两个预览、批量派发、结果读回和两库回执都通过后才能报告通过。缺少模型或服务时停止验收并报告缺口。
