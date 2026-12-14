@@ -8,10 +8,10 @@ import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-/** Pure request construction checks; executed only by the ECS verification entrypoint. */
+/** Offline request construction checks. */
 class ModelTokenReservationTest {
-    @Test void officialProviderRejectsUnsupportedOptionsBeforeAnyQuotaAdmission() {
-        assertThatThrownBy(()->io.agentscope.extensions.model.openaiofficial.OpenAIResponsesIoBridge.validateBudgetRequest(
+    @Test void officialProviderRejectsUnsupportedOptionsBeforeRecordingAnAttempt() {
+        assertThatThrownBy(()->io.agentscope.extensions.model.openaiofficial.OpenAIResponsesIoBridge.validateUsageRequest(
                 List.of(new UserMessage("hello")),List.of(),GenerateOptions.builder().thinkingBudget(10).build(),"gpt-fixture"))
                 .isInstanceOf(RuntimeException.class);
     }
@@ -25,6 +25,14 @@ class ModelTokenReservationTest {
         assertThat(request.basis()).isEqualTo("TEXT_UTF8_ESTIMATE_V1");
         verifyNoInteractions(model);
     }
+    @Test void unknownMediaWindowDoesNotBlockRecording() {
+        var model = mock(Model.class);
+        var image = new ImageBlock(new URLSource("https://fixture.invalid/image.jpg"));
+        var plan = ModelTokenReservation.prepare(List.of(new UserMessage(image)), List.of(), null, 100, model);
+        assertThat(plan.basis()).isEqualTo("MEDIA_METADATA_ESTIMATE_V1");
+        assertThat(plan.options().getMaxTokens()).isEqualTo(100);
+    }
+
     @Test void enforcesOutputCeilingsAndOneSdkAttemptWhilePreservingStreamMode() {
         var options=GenerateOptions.builder().maxTokens(500).maxCompletionTokens(80).stream(false)
                 .executionConfig(ExecutionConfig.builder().maxAttempts(5).build()).build();

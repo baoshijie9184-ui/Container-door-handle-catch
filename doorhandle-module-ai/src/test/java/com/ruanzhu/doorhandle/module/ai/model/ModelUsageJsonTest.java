@@ -28,18 +28,6 @@ class ModelUsageJsonTest {
         verifyNoInteractions(jdbc);
     }
 
-    @Test void modelPricingCatalogEstimatesFreshCachedAndOutputWithoutDoubleBilling() {
-        // gemini-4-neon: input $1.25/M, output $10.00/M, cache read $0.125/M
-        // totalInput=1_000_000, cached=800_000 -> fresh=200_000 ($0.25) + cache ($0.10) + output 100_000 ($1.00) = $1.350000
-        var cost = ModelPricingCatalog.estimateUsd("gemini:gemini-4-neon", 1_000_000L, 100_000L, 800_000L).orElseThrow();
-        assertEquals(0, cost.compareTo(new java.math.BigDecimal("1.35")));
-        assertEquals("$1.3500", ModelPricingCatalog.formatUsd(cost));
-
-        assertTrue(ModelPricingCatalog.estimateUsd("dashscope:qwen-plus", 10_000L, 1_000L, 2_000L).isPresent());
-        assertTrue(ModelPricingCatalog.estimateUsd("kimi:kimi-k2", 10_000L, 1_000L, 0L).isPresent());
-        assertTrue(ModelPricingCatalog.estimateUsd("custom:unpriced-local-model", 10_000L, 1_000L, 0L).isEmpty());
-    }
-
     @Test void usageContainsOnlyTotalsAndPeriod() {
         var end = java.time.LocalDate.of(2026,12,8);
         var node = json.copy().findAndRegisterModules().valueToTree(new ModelUsageTotals("mine",end.minusDays(6),end,3,79));

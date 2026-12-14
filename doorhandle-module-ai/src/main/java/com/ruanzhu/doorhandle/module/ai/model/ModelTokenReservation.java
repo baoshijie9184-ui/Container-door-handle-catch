@@ -18,18 +18,18 @@ final class ModelTokenReservation {
         if(serverMaxOutput<=0)throw new IllegalArgumentException("缺少模型输出上限");
         if(options==null)options=GenerateOptions.builder().build();
         if(options.getApiKey()!=null||options.getBaseUrl()!=null||options.getEndpointPath()!=null||options.getModelName()!=null)
-            throw new IllegalArgumentException("额度调用不能覆盖已登记的模型连接");
+            throw new IllegalArgumentException("模型请求不能覆盖已登记的模型连接");
         if(options.getAdditionalHeaders()!=null&&!options.getAdditionalHeaders().isEmpty()
                 ||options.getAdditionalQueryParams()!=null&&!options.getAdditionalQueryParams().isEmpty())
-            throw new IllegalArgumentException("额度调用不能覆盖已登记的鉴权或路由参数");
+            throw new IllegalArgumentException("模型请求不能覆盖已登记的鉴权或路由参数");
         if(options.getAdditionalBodyParams()!=null&&options.getAdditionalBodyParams().keySet().stream()
                 .anyMatch(key->OVERRIDES.contains(key.toLowerCase(Locale.ROOT))))
-            throw new IllegalArgumentException("额度调用参数不能覆盖计量边界");
+            throw new IllegalArgumentException("模型请求参数不能覆盖计量边界");
         int output=serverMaxOutput;
         if(options.getMaxTokens()!=null)output=Math.min(output,positive(options.getMaxTokens()));
         if(options.getMaxCompletionTokens()!=null)output=Math.min(output,positive(options.getMaxCompletionTokens()));
         Integer thinking=options.getThinkingBudget();
-        if(thinking!=null&&thinking<0)throw new IllegalArgumentException("思考额度必须明确且非负");
+        if(thinking!=null&&thinking<0)throw new IllegalArgumentException("思考 Token 数必须明确且非负");
         var forced=GenerateOptions.builder().maxTokens(output)
                 .executionConfig(ExecutionConfig.mergeConfigs(ExecutionConfig.builder().maxAttempts(1).build(),options.getExecutionConfig()));
         if(options.getMaxCompletionTokens()!=null)forced.maxCompletionTokens(output);
@@ -49,17 +49,21 @@ final class ModelTokenReservation {
         if(options.getAdditionalBodyParams()!=null)estimate=Math.addExact(estimate,bytes(options.getAdditionalBodyParams()));
         String basis="TEXT_UTF8_ESTIMATE_V1";
         if(!textOnly) {
-            // URL length cannot estimate image/audio/video tokenization. Never pretend a remote object is free.
-            int window=model.getContextWindowSize();
-            if(window<=0)throw new IllegalArgumentException("该多模态模型尚未登记可用于额度预留的上下文窗口");
-            estimate=Math.max(estimate,window);basis="MODEL_CONTEXT_ESTIMATE_V1";
+            // The pending estimate is never counted as settled usage.
+            int window = model.getContextWindowSize();
+            if (window > 0) {
+                estimate = Math.max(estimate, window);
+                basis = "MODEL_CONTEXT_ESTIMATE_V1";
+            } else {
+                basis = "MEDIA_METADATA_ESTIMATE_V1";
+            }
         }
         estimate=Math.addExact(estimate,output);
         if(thinking!=null)estimate=Math.addExact(estimate,Math.min(thinking,output));
         return new Plan(estimate,basis,enforced);
     }
     private static int positive(int value) {
-        if(value<=0)throw new IllegalArgumentException("模型输出额度必须大于零");return value;
+        if(value<=0)throw new IllegalArgumentException("模型输出上限必须大于零");return value;
     }
     private static long bytes(Object value) {
         try{return JSON.writeValueAsBytes(value).length;}

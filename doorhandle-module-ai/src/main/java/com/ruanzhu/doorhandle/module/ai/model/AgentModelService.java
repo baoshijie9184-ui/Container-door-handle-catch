@@ -200,7 +200,7 @@ public class AgentModelService implements AutoCloseable {
     }
 
     private ExecutionConfig execution(AgentModelProperties.Connection config) {
-        // Every paid attempt must have its own durable quota admission; hidden SDK retries cannot share one receipt.
+        // Each provider attempt needs its own usage record; hidden SDK retries cannot share one receipt.
         boolean disableRetry = config != null && "NONE".equalsIgnoreCase(config.getRetryPolicy());
         int attempts = disableRetry || recorder != null || connections.isFallbackEnabled()
                 ? 1 : connections.getMaxRetries() + 1;

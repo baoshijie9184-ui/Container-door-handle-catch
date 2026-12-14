@@ -112,7 +112,7 @@ final class ManagedAgentModel implements Model {
                         if(recorder!=null) {
                             var plan=ModelTokenReservation.prepare(messages,tools,options,maxOutputTokens,candidate.model());
                             if("openai".equals(candidate.provider()))
-                                io.agentscope.extensions.model.openaiofficial.OpenAIResponsesIoBridge.validateBudgetRequest(
+                                io.agentscope.extensions.model.openaiofficial.OpenAIResponsesIoBridge.validateUsageRequest(
                                         messages,tools,plan.options(),candidate.model().getModelName());
                             var admitted=recorder.started(identity,requestId,usageId,candidate.id(),plan.tokens(),plan.basis());
                             attemptOptions=plan.options();
