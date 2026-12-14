@@ -1,4 +1,4 @@
-"""Historical clock SQL contracts and real MySQL checks; execute on ECS only."""
+"""Historical clock SQL contracts and real MySQL checks; use the isolated local MySQL instance."""
 import importlib.util
 import json
 import os
@@ -174,19 +174,19 @@ def mysql(tmp_path):
     specification = importlib.util.spec_from_file_location('clock_mysql_runtime', DIRECTORY / 'compact_migration_runtime.py')
     common = importlib.util.module_from_spec(specification); specification.loader.exec_module(common)
     config, _, _ = common.load_config(Path(os.environ['DOORHANDLE_COMPACT_MIGRATION_CONFIG']))
-    assert config['scope'] == 'ecs-disposable-migration'
+    assert config['scope'] == common.LAB_SCOPE
     # Only session-local temporary data is written; no legacy business table is
     # created, modified, locked or replaced by these protocol probes.
     private = tmp_path / 'private'; private.mkdir(mode=0o700)
     connection = common.Mysql(config, tmp_path)
     connection.admitted_server()
-    # The migration account has deliberately read-only grants on the source.
+    # The source is reserved for migration reads.
     # Whole-migration acceptance provisions this owned target; temporary probes
     # use its grants and disappear with each client session.
     return connection, config['targetSchema']
 
 
-@pytest.mark.skipif(os.environ.get('DOORHANDLE_COMPACT_MIGRATION_TESTS') != '1', reason='Explicit admitted ECS MySQL fixture required')
+@pytest.mark.skipif(os.environ.get('DOORHANDLE_COMPACT_MIGRATION_TESTS') != '1', reason='Explicit isolated local MySQL fixture required')
 @pytest.mark.parametrize('filename,source_name', [
     ('25-agent-runs.sql', 'agent_research_answer'), ('23-skill-downloads.sql', 'agent_skill_download_lease')])
 @pytest.mark.parametrize('unknown,count,refused', [(True, 1, True), (True, 0, False), (False, 1, False)])
@@ -217,7 +217,7 @@ def test_mysql_multisource_unknown_nonempty_fails_but_known_offset_remains_suppo
         assert json.loads(response.splitlines()[-1])['admitted'] is True
 
 
-@pytest.mark.skipif(os.environ.get('DOORHANDLE_COMPACT_MIGRATION_TESTS') != '1', reason='Explicit admitted ECS MySQL fixture required')
+@pytest.mark.skipif(os.environ.get('DOORHANDLE_COMPACT_MIGRATION_TESTS') != '1', reason='Explicit isolated local MySQL fixture required')
 def test_mysql_json_schema_rejects_extra_keys_and_preserves_raw_null_clock(tmp_path):
     connection, database = mysql(tmp_path)
     source = clock.catalog()['agent_workspace_file']
@@ -232,7 +232,7 @@ def test_mysql_json_schema_rejects_extra_keys_and_preserves_raw_null_clock(tmp_p
     assert result == {'valid': 1, 'extra': 0}
 
 
-@pytest.mark.skipif(os.environ.get('DOORHANDLE_COMPACT_MIGRATION_TESTS') != '1', reason='Explicit admitted ECS MySQL fixture required')
+@pytest.mark.skipif(os.environ.get('DOORHANDLE_COMPACT_MIGRATION_TESTS') != '1', reason='Explicit isolated local MySQL fixture required')
 @pytest.mark.parametrize('filename,source_name,target,time_column', [
     ('32-agent-journal.sql', 'agent_run_event', 'audit_event', 'occurred_at'),
     ('33-sdk-checkpoint.sql', 'agent_workbench_sdk_state', 'runtime_state', 'updated_at'),
@@ -299,7 +299,7 @@ def test_mysql_generated_clock_join_binds_the_source_and_rejects_changed_target_
         assert result == {'sourceRows': 1, 'targetRows': 1, 'guardRows': 1, 'valid': 1}
 
 
-@pytest.mark.skipif(os.environ.get('DOORHANDLE_COMPACT_MIGRATION_TESTS') != '1', reason='Explicit admitted ECS MySQL fixture required')
+@pytest.mark.skipif(os.environ.get('DOORHANDLE_COMPACT_MIGRATION_TESTS') != '1', reason='Explicit isolated local MySQL fixture required')
 @pytest.mark.parametrize('unknown', [False, True])
 @pytest.mark.parametrize('legacy_id', ['0', '18446744073709551615'])
 @pytest.mark.parametrize('corrupt_id', [False, True])

@@ -182,7 +182,7 @@ class CollaborationHttpMySqlTest {
         fixture=new OperationsMySqlFixture(false);jdbc=fixture.target();
         try{
             String verificationRoot=System.getProperty("doorhandle.verification-root");
-            if(verificationRoot==null)throw new SecurityException("HTTP fixture requires the owned ECS verification build directory");
+            if(verificationRoot==null)throw new SecurityException("HTTP fixture requires the owned local verification build directory");
             Path buildRoot=Path.of(verificationRoot).toAbsolutePath().normalize().toRealPath();
             Path temporaryRoot=Path.of(System.getProperty("java.io.tmpdir")).toAbsolutePath().normalize();
             if(!temporaryRoot.startsWith(buildRoot))throw new SecurityException("HTTP fixture temporary files must stay inside the owned verification build");

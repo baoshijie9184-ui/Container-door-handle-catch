@@ -238,13 +238,22 @@ class DeviceUsageHistoryMySqlTest {
     void assignmentAndReceiptKeepTheIntendedDeviceState(String deviceType, String employeeType, String expectedStatus) {
         jdbc.update("UPDATE employee SET employee_type=?,status='ACTIVE' WHERE id=11", employeeType);
         jdbc.update("UPDATE device_management SET employee_id=NULL,status='IDLE',device_type=? WHERE id=9", deviceType);
+        assertThatThrownBy(() -> tx.executeWithoutResult(status -> employees.assignDeviceToEmployee(11L, 9L)))
+                .isInstanceOfSatisfying(BusinessException.class, error -> assertThat(error.getCode()).isEqualTo(403));
+        assertThat(jdbc.queryForObject("SELECT employee_id FROM device_management WHERE id=9", Long.class)).isNull();
+        var record = new DeviceUsageRecord();
+        record.setDeviceId(9L);
+        record.setDeviceType(deviceType);
+        record.setEmployeeId(11L);
+        record.setEmployeeName("Current employee");
         if ("REJECTED".equals(expectedStatus)) {
-            assertThatThrownBy(() -> tx.executeWithoutResult(status -> employees.assignDeviceToEmployee(11L, 9L)))
+            assertThatThrownBy(() -> tx.executeWithoutResult(status -> service.createDeviceUsageRecord(record)))
                     .isInstanceOfSatisfying(BusinessException.class, error -> assertThat(error.getCode()).isEqualTo(400));
             assertThat(jdbc.queryForObject("SELECT employee_id FROM device_management WHERE id=9", Long.class)).isNull();
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM device_usage", Integer.class)).isEqualTo(1);
             return;
         }
-        assertThat(tx.<Boolean>execute(status -> employees.assignDeviceToEmployee(11L, 9L))).isTrue();
+        tx.executeWithoutResult(status -> service.createDeviceUsageRecord(record));
         assertThat(jdbc.queryForObject("SELECT status FROM device_management WHERE id=9", String.class)).isEqualTo(expectedStatus);
         assertThat(jdbc.queryForObject("SELECT employee_id FROM device_management WHERE id=9", Long.class)).isEqualTo(11L);
         var newest = jdbc.queryForMap("SELECT * FROM device_usage ORDER BY id DESC LIMIT 1");
@@ -252,22 +261,24 @@ class DeviceUsageHistoryMySqlTest {
         assertThat(newest.get("end_time")).isNull();
     }
 
-    @Test void receiptFailureRollsBackTheAlreadyWrittenAssignment() {
+    @Test void assignmentConflictRollsBackTheAlreadyWrittenReceipt() {
         jdbc.update("UPDATE employee SET employee_type='MAINTENANCE',status='ACTIVE' WHERE id=11");
         jdbc.update("UPDATE device_management SET employee_id=NULL,status='IDLE',device_type='IMAGE_CAPTURE' WHERE id=9");
         var before = jdbc.queryForMap("SELECT * FROM device_management WHERE id=9");
-        var failingHistory = mock(DeviceUsageRecordService.class);
-        when(failingHistory.createRecordOnAssign(eq(9L), eq(11L), anyString())).thenAnswer(call -> {
-            // The failure must follow the real device write, not a mapper binding error.
-            assertThat(jdbc.queryForObject("SELECT employee_id FROM device_management WHERE id=9", Long.class)).isEqualTo(11L);
-            assertThat(jdbc.queryForObject("SELECT status FROM device_management WHERE id=9", String.class)).isEqualTo("MAINTENANCE");
-            assertThat(jdbc.queryForObject("SELECT version FROM device_management WHERE id=9", Integer.class)).isEqualTo(1);
-            return false;
-        });
-        ReflectionTestUtils.setField(employees, "deviceUsageRecordService", failingHistory);
-        assertThatThrownBy(() -> tx.executeWithoutResult(status -> employees.assignDeviceToEmployee(11L, 9L)))
-                .isInstanceOf(BusinessException.class);
-        verify(failingHistory).createRecordOnAssign(eq(9L), eq(11L), anyString());
+        // The current usage service writes the receipt before binding the device.
+        var deviceMapper = (DeviceMapper) ReflectionTestUtils.getField(service, "deviceMapper");
+        var conflict = mock(DeviceMapper.class, org.mockito.AdditionalAnswers.delegatesTo(deviceMapper));
+        doAnswer(call -> {
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM device_usage", Integer.class)).isEqualTo(2);
+            Device proposed = call.getArgument(0);
+            assertThat(proposed.getEmployeeId()).isEqualTo(11L);
+            assertThat(proposed.getStatus()).isEqualTo("MAINTENANCE");
+            return 0;
+        }).when(conflict).updateById(any(Device.class));
+        ReflectionTestUtils.setField(service, "deviceMapper", conflict);
+        assertThatThrownBy(() -> tx.executeWithoutResult(status -> service.createRecordOnAssign(9L, 11L, "Maintenance")))
+                .isInstanceOfSatisfying(BusinessException.class, error -> assertThat(error.getCode()).isEqualTo(409));
+        verify(conflict).updateById(any(Device.class));
         assertThat(jdbc.queryForMap("SELECT * FROM device_management WHERE id=9")).isEqualTo(before);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM device_usage", Integer.class)).isEqualTo(1);
     }

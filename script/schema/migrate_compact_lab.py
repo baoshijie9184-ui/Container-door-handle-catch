@@ -96,6 +96,8 @@ def main():
     parser.add_argument('--port', type=int, required=True)
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--clock-settings', type=Path)
+    parser.add_argument('--prepare-test-source', action='store_true',
+                        help='Leave the verified source and empty target for the local whole-migration test')
     args = parser.parse_args()
     os.umask(0o077)
     machine = Path('/etc/machine-id').read_text(encoding='ascii').strip()
@@ -177,6 +179,10 @@ def main():
         write_json(observation_config, settings)
         config, identity, _ = load_config(observation_config)
         print('131-table source restored and verified', flush=True)
+
+        if args.prepare_test_source:
+            print(json.dumps({'status': 'SOURCE_READY', 'config': str(observation_config)}), flush=True)
+            return 0
 
         step = 'observe-frozen-source'
         observation = fresh_output(output/'observe')

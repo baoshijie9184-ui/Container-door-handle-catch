@@ -1,4 +1,4 @@
-"""Remote ECS Qdrant fixture; never starts an embedded/local fallback or downloads a model."""
+"""Isolated Qdrant fixture; never starts an embedded/local fallback or downloads a model."""
 import os
 import uuid
 import pytest
@@ -11,8 +11,8 @@ def ecs_memory_qdrant():
     host = os.getenv("DOORHANDLE_TEST_QDRANT_HOST", "")
     if not host:
         if os.getenv("DOORHANDLE_REQUIRE_QDRANT_TESTS") == "true":
-            pytest.fail("Required ECS Qdrant fixture endpoint is not configured")
-        pytest.skip("ECS-only Qdrant integration endpoint is not configured")
+            pytest.fail("Required isolated Qdrant fixture endpoint is not configured")
+        pytest.skip("Isolated Qdrant integration endpoint is not configured")
     name = "doorhandle_test_memory_" + uuid.uuid4().hex
     settings = {"EMBEDDING_PROFILE": "explicit-openai-compatible", "EMBEDDING_MODEL": "fixture-model",
         "EMBEDDING_DIMENSIONS": "32", "MEM0_STORAGE_GENERATION": "qdrant-explicit-test-v1",

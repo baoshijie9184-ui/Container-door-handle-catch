@@ -48,6 +48,13 @@ class DetectionExecutionApiImplTest {
         fixture=new com.ruanzhu.doorhandle.module.detection.support.CompactDetectionMySqlFixture("detection.command.mysql-file");
         var source=fixture.source();
         jdbc=new JdbcTemplate(source);tx=new TransactionTemplate(new DataSourceTransactionManager(source));
+        jdbc.execute("""
+                ALTER TABLE detection_task
+                  ADD COLUMN upload_number VARCHAR(32) COLLATE utf8mb4_bin,
+                  ADD COLUMN detection_number VARCHAR(32) COLLATE utf8mb4_bin,
+                  ADD COLUMN verification_number VARCHAR(32) COLLATE utf8mb4_bin,
+                  ADD COLUMN registered_folder_name VARCHAR(128) COLLATE utf8mb4_unicode_ci
+                """);
         fixture.ownFixtureTable("test_audit");
         jdbc.execute("CREATE TABLE test_audit(actor BIGINT,resource VARCHAR(128),action VARCHAR(64),request_id VARCHAR(128))");
         var config=new MybatisConfiguration();config.setMapUnderscoreToCamelCase(true);config.addMapper(DetectionTaskMapper.class);

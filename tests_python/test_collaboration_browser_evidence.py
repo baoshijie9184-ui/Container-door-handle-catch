@@ -1,4 +1,4 @@
-"""ECS-only source counterexamples. Synthetic bytes never count as browser acceptance."""
+"""Isolated source counterexamples. Synthetic bytes never count as browser acceptance."""
 import copy
 import asyncio
 import hashlib

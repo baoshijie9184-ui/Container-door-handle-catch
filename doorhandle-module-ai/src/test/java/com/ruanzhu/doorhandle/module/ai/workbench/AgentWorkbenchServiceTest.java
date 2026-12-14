@@ -290,6 +290,7 @@ class AgentWorkbenchServiceTest {
         store.update(store.require(1,"s1",interruptedChild.id()),"NEEDS_REVIEW",store.require(1,"s1",interruptedChild.id()).data(),"SECOND_FAILURE");
         assertThat(service.waitingPhase(alice,"s1")).isEqualTo("AWAITING_RECOVERY");
         var freshTurn=service.prepare(alice,"s1","开始新的检测查询","fresh-run");
+        assertThat(item("EXECUTION").data().get("logicalTaskId")).isNotEqualTo(parent.data().get("logicalTaskId"));
         assertThat(store.require(1,"s1",interruptedChild.id()).status()).isEqualTo("CANCELLED");
         assertThat(item("EXECUTION").status()).isEqualTo("RUNNING");
         freshTurn.release();
@@ -589,7 +590,9 @@ class AgentWorkbenchServiceTest {
     @Order(1)
     @Test void actualHarnessFacadeYieldsForPlanAndContinuesTheSameLogicalTask(@TempDir Path workspace)throws Exception{
         var model=mock(Model.class);when(model.getModelName()).thenReturn("scripted");var calls=new AtomicInteger();when(model.stream(anyList(),anyList(),any())).thenAnswer(inv->calls.getAndIncrement()==0?Flux.just(ChatResponse.builder().content(List.of(new ToolUseBlock("plan-tool","submit_plan",Map.of("title","检测分析计划","text","查询任务再整理报告")))).finishReason("tool_calls").build()):Flux.just(ChatResponse.builder().content(List.of(TextBlock.builder().text("已按计划完成分析").build())).finishReason("stop").build()));
-        var runtimeProperties=new AgentScopeProperties();runtimeProperties.setWorkspace(workspace.toString());var toolkits=mock(BusinessToolkitFactory.class);var roles=new RoleAgentFactory(runtimeProperties,toolkits,id->model);
+        var runtimeProperties=new AgentScopeProperties();runtimeProperties.setWorkspace(workspace.toString());var toolkits=mock(BusinessToolkitFactory.class);
+        when(toolkits.create(any(),any(),any(),any(),any())).thenAnswer(inv -> new Toolkit());
+        var roles=new RoleAgentFactory(runtimeProperties,toolkits,id->model);
         var journal=mock(AgentJournal.class);when(journal.enabled()).thenReturn(true);when(journal.begin(any(),anyString(),anyString(),anyString(),anyString(),anyString())).thenAnswer(inv->{var run=mock(AgentJournal.Run.class);when(run.id()).thenReturn(UUID.randomUUID().toString());return run;});
         var facade=new com.ruanzhu.doorhandle.module.ai.service.AgentScopeConversationService(roles,new AgentRunRegistry(),runtimeProperties,journal);facade.setWorkbench(service);
         var first=facade.start(alice,"s1",List.of(new AgentConversationApi.Message("user","/plan 分析检测情况并生成报告")),"",event->{});

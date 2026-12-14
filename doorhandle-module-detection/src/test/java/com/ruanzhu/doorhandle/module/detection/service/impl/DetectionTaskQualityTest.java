@@ -49,7 +49,7 @@ class DetectionTaskQualityTest {
         when(fixture.detectionTaskMapper.selectOne(any())).thenReturn(task);
         var gate=(com.ruanzhu.doorhandle.module.detection.service.IndependentVerification)
                 org.springframework.test.util.ReflectionTestUtils.getField(fixture.service,"verification");
-        Mockito.doReturn(1L).when(gate).detector("self-review");
+        org.junit.jupiter.api.Assertions.assertNull(com.ruanzhu.doorhandle.module.detection.service.IndependentVerification.blockedReason(1L, 1L));
         fixture.service.reviewTask("self-review",null);
         verify(gate).check("self-review",1L);
         verify(fixture.detectionTaskMapper).updateById(task);

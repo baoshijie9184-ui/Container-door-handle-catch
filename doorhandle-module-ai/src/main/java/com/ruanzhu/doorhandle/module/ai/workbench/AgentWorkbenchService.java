@@ -184,6 +184,10 @@ public class AgentWorkbenchService implements AgentWorkbenchApi,AutoCloseable {
             if(!continuation&&job!=null&&job.data().get("logicalTaskId") instanceof String supersededTask){
                 cancelInteractions(actor,session,id,supersededTask);
                 cancelChildren(actor,session,id,supersededTask);
+                if ("WAITING_CHILD".equals(job.status())) {
+                    // Close the stalled logical task before reusing its main slot for a fresh turn.
+                    job=store.update(job,"CANCELLED",job.data(),"EXECUTION_CANCELLED");
+                }
             }
             var data=continuation?new LinkedHashMap<>(job.data()):new LinkedHashMap<String,Object>();
             if(continuation&&!actor.role().name().equals(data.get("role")))throw fail(403,"账号角色已变化，不能继续原任务");

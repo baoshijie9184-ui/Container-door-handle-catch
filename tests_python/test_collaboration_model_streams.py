@@ -1,4 +1,4 @@
-"""ECS-only regressions; local development compiles source and never runs these.
+"""Isolated model stream regressions.
 
 Transport tests use owned loopback sockets and synthetic credentials, without
 external providers. They verify fixture framing, not replace the actual browser

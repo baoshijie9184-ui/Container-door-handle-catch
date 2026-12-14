@@ -1,4 +1,4 @@
-"""Real ECS Prometheus scrape of the shared Python runtime, not a mock exporter."""
+"""Real local Prometheus scrape of the shared Python runtime, not a mock exporter."""
 import json
 import os
 from pathlib import Path
@@ -10,7 +10,7 @@ from urllib.request import ProxyHandler,Request,build_opener
 import pytest
 from runtime_telemetry import RuntimeTelemetry
 
-pytestmark=pytest.mark.skipif(os.getenv('DOORHANDLE_REQUIRE_OBSERVABILITY_TESTS')!='true',reason='Owned ECS observability fixture is not configured')
+pytestmark=pytest.mark.skipif(os.getenv('DOORHANDLE_REQUIRE_OBSERVABILITY_TESTS')!='true',reason='Owned local observability fixture is not configured')
 
 def query(opener,prometheus,expression):
     with opener.open(prometheus+'/api/v1/query?'+urlencode({'query':expression}),timeout=5) as response:

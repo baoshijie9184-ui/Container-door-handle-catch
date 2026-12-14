@@ -1,4 +1,4 @@
-"""Source-contract regression cases. Execute with the project suite on ECS only."""
+"""Source contracts for the local compact schema and acceptance profile."""
 from contextlib import contextmanager
 from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
@@ -721,3 +721,33 @@ def test_employee_creator_guard_is_registered_and_matches_incremental_migration(
     assert declaration in migration
     for name in ('created_by_user_id', 'created_by_username', 'created_by_employee_number', 'created_by_name'):
         assert name in catalog['tables']['employee']['columns']
+
+
+def test_core_copy_checks_every_target_column_against_the_baseline():
+    from script.schema import build_compact_schema as schema
+
+    directory = ROOT / 'sql/mysql/compact'
+    baseline = (directory / 'baseline/10-core.sql').read_text()
+    copy = (directory / 'copy/10-core.sql').read_text()
+    tables = [schema.parse_table(statement, '10-core.sql')
+              for statement in schema.split_top_level(schema.without_comments(baseline), ';')
+              if statement.startswith('CREATE TABLE ')]
+    assert tables
+    for table in tables:
+        name, fields = table['name'], table['columns']
+        guard = (f"INSERT INTO compact_core_guard SELECT IF(COUNT(*)={len(fields)},1,0) "
+                 f"FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='{name}'")
+        assert guard + ';' in copy
+        (columns,) = [line for line in copy.splitlines() if line.startswith(guard + ' AND column_name IN (')]
+        assert set(re.findall(r"'([^']+)'", columns.split(' IN (', 1)[1])) == set(fields)
+
+
+def test_local_acceptance_profile_includes_current_test_sources():
+    profile = json.loads((ROOT / 'script/local/compact-acceptance.json').read_text())
+    suites = profile['python']['requiredSuites']
+    assert sorted(s['source'] for s in suites) == sorted(
+        f'tests_python/{p.name}' for p in (ROOT / 'tests_python').glob('test_*.py'))
+    for frontend in profile['frontends']:
+        directory = ROOT / frontend['directory']
+        pattern = 'tests/*.test.cjs' if directory.name == 'frontend' else 'src/*.test.js'
+        assert sorted(frontend['testFiles']) == sorted(str(p.relative_to(directory)) for p in directory.glob(pattern))

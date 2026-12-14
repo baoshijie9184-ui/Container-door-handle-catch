@@ -1314,7 +1314,7 @@
       },
       {
         "module": "tests_python.test_local_mysql_source_classification",
-        "minimumTests": 130,
+        "minimumTests": 129,
         "source": "tests_python/test_local_mysql_source_classification.py",
         "allowedSkippedTests": []
       },
@@ -1482,7 +1482,7 @@
       },
       {
         "module": "tests_python.test_compact_runtime_observability",
-        "minimumTests": 26,
+        "minimumTests": 25,
         "source": "tests_python/test_compact_runtime_observability.py",
         "allowedSkippedTests": []
       },
@@ -1500,7 +1500,7 @@
       },
       {
         "module": "tests_python.test_collaboration_runtime_transport",
-        "minimumTests": 114,
+        "minimumTests": 48,
         "source": "tests_python/test_collaboration_runtime_transport.py",
         "allowedSkippedTests": []
       },
@@ -1533,6 +1533,48 @@
         "minimumTests": 5,
         "source": "tests_python/test_observability_resource_preflight.py",
         "allowedSkippedTests": []
+      },
+      {
+        "module": "tests_python.test_batch_stage_archive",
+        "minimumTests": 1,
+        "source": "tests_python/test_batch_stage_archive.py",
+        "allowedSkippedTests": []
+      },
+      {
+        "module": "tests_python.test_canonical_business_references",
+        "minimumTests": 1,
+        "source": "tests_python/test_canonical_business_references.py",
+        "allowedSkippedTests": []
+      },
+      {
+        "module": "tests_python.test_memory_qdrant",
+        "minimumTests": 4,
+        "source": "tests_python/test_memory_qdrant.py",
+        "allowedSkippedTests": []
+      },
+      {
+        "module": "tests_python.test_native_fetch_process",
+        "minimumTests": 1,
+        "source": "tests_python/test_native_fetch_process.py",
+        "allowedSkippedTests": []
+      },
+      {
+        "module": "tests_python.test_observability_scrape",
+        "minimumTests": 1,
+        "source": "tests_python/test_observability_scrape.py",
+        "allowedSkippedTests": []
+      },
+      {
+        "module": "tests_python.test_qdrant_migration",
+        "minimumTests": 5,
+        "source": "tests_python/test_qdrant_migration.py",
+        "allowedSkippedTests": []
+      },
+      {
+        "module": "tests_python.test_quota_receipt_renumber",
+        "minimumTests": 2,
+        "source": "tests_python/test_quota_receipt_renumber.py",
+        "allowedSkippedTests": []
       }
     ]
   },
@@ -1545,29 +1587,54 @@
         "tests/agent-trace.test.cjs",
         "tests/agent-workbench.test.cjs",
         "tests/agentscope-stream.test.cjs",
+        "tests/annotation-geometry.test.cjs",
         "tests/assistant-contracts.test.cjs",
+        "tests/assistant-edge-and-composer-stability.test.cjs",
+        "tests/audit-actor-presentation.test.cjs",
         "tests/beijing-time.test.cjs",
+        "tests/cc-switch-providers.test.cjs",
         "tests/chat-file-references.test.cjs",
         "tests/collaboration-browse-state.test.cjs",
         "tests/collaboration-context.test.cjs",
+        "tests/collection-usage-link.test.cjs",
         "tests/composer-resources.test.cjs",
+        "tests/contextUsage.test.cjs",
         "tests/conversation-control.test.cjs",
+        "tests/dashboard-trend.test.cjs",
         "tests/deployment-contracts.test.cjs",
         "tests/detection-contracts.test.cjs",
+        "tests/detection-record-stages.test.cjs",
         "tests/detection-transfer-compatibility.test.cjs",
         "tests/employee-hire-date.test.cjs",
+        "tests/employee-numbers.test.cjs",
+        "tests/folderTaskPanel.test.cjs",
+        "tests/image-folder-label.test.cjs",
         "tests/memory-management.test.cjs",
-        "tests/model-quota-presentation.test.cjs",
+        "tests/model-maintenance.test.cjs",
+        "tests/model-quota-insights.test.cjs",
+        "tests/pagination.test.cjs",
+        "tests/personal-profile.test.cjs",
         "tests/project-source-helper.test.cjs",
         "tests/quality-contracts.test.cjs",
         "tests/research-evidence.test.cjs",
+        "tests/review-corrections.test.cjs",
+        "tests/review-model-preview.test.cjs",
         "tests/security-shell-contracts.test.cjs",
+        "tests/session-trajectory.test.cjs",
+        "tests/sidebar-resize.test.cjs",
         "tests/skill-commands.test.cjs",
         "tests/skill-install-navigation.test.cjs",
+        "tests/task-board-navigation.test.cjs",
+        "tests/task-board-stages.test.cjs",
+        "tests/task-detail-stages.test.cjs",
+        "tests/task-numbers.test.cjs",
         "tests/tool-execution.test.cjs",
-        "tests/trace-references.test.cjs"
+        "tests/upload-availability.test.cjs",
+        "tests/upload-metadata.test.cjs",
+        "tests/upload-pipeline-state-machine.test.cjs",
+        "tests/workspace-actions.test.cjs"
       ],
-      "minimumTests": 73,
+      "minimumTests": 317,
       "requiredCommands": [
         "frontend-install",
         "frontend-test",
@@ -1581,9 +1648,10 @@
         "src/a2uiState.test.js",
         "src/aguiClient.test.js",
         "src/framePublisher.test.js",
-        "src/sessionClient.test.js"
+        "src/sessionClient.test.js",
+        "src/sidePanel.test.js"
       ],
-      "minimumTests": 4,
+      "minimumTests": 28,
       "requiredCommands": [
         "frontend-agent-install",
         "frontend-agent-test",

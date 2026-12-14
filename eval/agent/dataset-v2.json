@@ -638,7 +638,7 @@
         "scope": "OWNED_OR_ASSIGNED",
         "facts": {
           "/data/total": 1,
-          "/data/records/0/status": "SUBMITTED"
+          "/data/records/0/status": "待审批"
         }
       }
     },

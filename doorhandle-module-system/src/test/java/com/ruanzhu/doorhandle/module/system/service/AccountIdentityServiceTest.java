@@ -24,7 +24,7 @@ import java.util.concurrent.*;
 import static org.assertj.core.api.Assertions.*;
 import static com.ruanzhu.doorhandle.module.system.support.LocalIsolatedMysql.assertCheckViolation;
 
-/** Actual compact DDL, mapper, FK, triggers and transaction behavior; ECS execution only. */
+/** Actual compact DDL, mapper, FK, triggers and transaction behavior; isolated local execution only. */
 @EnabledIfSystemProperty(named="doorhandle.operations.mysql.config",matches=".+")
 class AccountIdentityServiceTest {
     AnnotationConfigApplicationContext context;
@@ -195,7 +195,7 @@ class AccountIdentityServiceTest {
     static TenantPrincipal principal(long id, String username, String role) {
         return new TenantPrincipal(id, username, "", List.of(new SimpleGrantedAuthority("ROLE_" + role)));
     }
-    @Configuration @EnableTransactionManagement
+    @Configuration @EnableTransactionManagement(proxyTargetClass=true)
     static class Config {
         @Bean JdbcTemplate jdbc(DataSource source) { return new JdbcTemplate(source); }
         @Bean DataSourceTransactionManager transactions(DataSource source) { return new DataSourceTransactionManager(source); }

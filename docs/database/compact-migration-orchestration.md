@@ -27,9 +27,11 @@ python3 script/schema/migrate_compact_lab.py \
   --port 13309 --output "$PWD/work/local-migration-attempt"
 ```
 
-脚本为本轮创建专属网络、回环端口、MySQL 容器和数据目录，从后端镜像提取同版本 Java 17 与 JAR 执行 Workbench 阶段。它先恢复并核对 131 表源，再冻结源快照并迁移到同一独立实例内的新 29 表库，执行两份恢复和最终读回。未提供 `--clock-settings` 时，受协议支持的历史时间保留原始值，对其余域要求备份和恢复后读回均证实相关输入表为空。已知非空的固定偏移域需要单独提供受审配置。
+脚本为本轮创建专属网络、回环端口、MySQL 容器和数据目录，从后端镜像提取同版本 Java 17 与 JAR 执行 Workbench 阶段。它先恢复并核对 131 表源，再冻结源快照并迁移到同一独立实例内的新 27 表库，执行两份恢复和最终读回。未提供 `--clock-settings` 时，受协议支持的历史时间保留原始值，对其余域要求备份和恢复后读回均证实相关输入表为空。已知非空的固定偏移域需要单独提供受审配置。
 
 成功时保留专属 MySQL 与 `migration/migration-receipt.json` 供后续使用；失败或收到取消信号时请求停止本轮 MySQL，保留数据和私有诊断。每轮使用新输出目录。该回执用于本机隔离候选，业务应用和入口在后续部署阶段接入。
+
+整库回归使用额外参数 `--prepare-test-source`，只恢复并核对独立源库。返回的 `SOURCE_READY` 仅说明源库就绪。将输出的 `config` 绝对路径设为 `DOORHANDLE_COMPACT_MIGRATION_CONFIG`，指定本轮独立的 `DOORHANDLE_CI_EVIDENCE_DIR` 并设置 `DOORHANDLE_COMPACT_MIGRATION_TESTS=1`，执行 `python -m pytest tests_python/test_compact_migration_orchestration_local.py tests_python/test_legacy_clock_sql.py`。验收仍要求迁移、双恢复、防重放和最终读回全部通过。
 
 ## 历史 ECS 入口、连接与私有配置
 

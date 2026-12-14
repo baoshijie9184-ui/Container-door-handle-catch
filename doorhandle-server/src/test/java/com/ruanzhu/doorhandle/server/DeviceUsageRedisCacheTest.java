@@ -53,7 +53,7 @@ import static org.mockito.Mockito.*;
 class DeviceUsageRedisCacheTest {
     enum Write { CREATE_USAGE, UPDATE_USAGE, DELETE_USAGE, CREATE_HISTORY, UPDATE_HISTORY,
         DELETE_HISTORY, RETURN, ASSIGN, UNASSIGN }
-    private static final List<String> DEVICE_KEYS = List.of("all", "unassigned", "detail:9", "stats", "capture-alerts:test");
+    private static final List<String> DEVICE_KEYS = List.of("cam-only:all", "cam-only:unassigned", "cam-only:detail:9", "cam-only:stats", "cam-only:capture-alerts:test");
     private LettuceConnectionFactory connection;
     private RedisCacheManager caches;
     private Cache unrelated;
@@ -191,8 +191,12 @@ class DeviceUsageRedisCacheTest {
 
     @Test void maintenanceAssignmentReadsBackMaintenanceAfterNestedCacheEviction() {
         databaseDevice.get().setEmployeeId(null); databaseDevice.get().setStatus("IDLE");
+        assertThatThrownBy(() -> employees.assignDeviceToEmployee(11L, 9L))
+                .isInstanceOfSatisfying(com.ruanzhu.doorhandle.common.BusinessException.class,
+                        denied -> assertThat(denied.getCode()).isEqualTo(403));
+        assertWarm();
         tx.executeWithoutResult(status -> {
-            assertThat(employees.assignDeviceToEmployee(11L, 9L)).isTrue();
+            assertThat(usage.createRecordOnAssign(9L, 11L, "Maintenance")).isTrue();
             assertWarm();
         });
         assertEvicted();
@@ -217,7 +221,7 @@ class DeviceUsageRedisCacheTest {
 
     private void warm() {
         devices.getAllDevices(); devices.getUnassignedDevices(); devices.getDeviceById(9L); devices.getDeviceStats();
-        caches.getCache("device").put("capture-alerts:test", "owned alert page");
+        caches.getCache("device").put("cam-only:capture-alerts:test", "owned alert page");
         caches.getCache("dashboard").put("stats", Map.of("total", 1));
         assertWarm();
     }

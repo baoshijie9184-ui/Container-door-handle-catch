@@ -24,9 +24,16 @@ class HistoricalDetectionSummaryTest {
         return new DriverManagerDataSource("jdbc:h2:mem:historical-summary;MODE=MySQL;DB_CLOSE_DELAY=-1", "sa", "");
     }
 
+    private boolean ownsTable;
+
+    @AfterAll void releaseTable() {
+        if (ownsTable) jdbc.execute("DROP TABLE historical_detection_summary");
+    }
+
     @BeforeAll void start() {
         jdbc = new JdbcTemplate(dataSource());
-        jdbc.execute("CREATE TABLE IF NOT EXISTS historical_detection_summary(id BIGINT AUTO_INCREMENT PRIMARY KEY,detected_images_count BIGINT,detection_instances_count BIGINT,model_id BIGINT,start_time DATETIME,finished_at DATETIME,folder_path VARCHAR(255),result_path VARCHAR(255))");
+        jdbc.execute("CREATE TABLE historical_detection_summary(id BIGINT AUTO_INCREMENT PRIMARY KEY,detected_images_count BIGINT,detection_instances_count BIGINT,model_id BIGINT,start_time DATETIME,finished_at DATETIME,folder_path VARCHAR(255),result_path VARCHAR(255))");
+        ownsTable = true;
         service = new HistoricalDetectionSummaryService(jdbc, new DetectionTaskAccessPolicy());
     }
 

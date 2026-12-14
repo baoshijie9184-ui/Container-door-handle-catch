@@ -1,4 +1,4 @@
-"""ECS-only original-byte and business-policy receipt regressions; synthetic fixtures."""
+"""Isolated original-byte and business-policy receipt regressions; synthetic fixtures."""
 import copy
 import hashlib
 import importlib.util

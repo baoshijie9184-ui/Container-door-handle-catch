@@ -1,4 +1,4 @@
-"""Synthetic byte fixture for ECS-only validator tests; never runtime acceptance evidence."""
+"""Synthetic byte fixture for Isolated validator tests; never runtime acceptance evidence."""
 import hashlib
 import importlib.util
 import json

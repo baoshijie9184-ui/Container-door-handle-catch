@@ -54,6 +54,13 @@ class Core12PersistenceMySqlTest {
         try (var connection = source.getConnection()) {
             ScriptUtils.executeSqlScript(connection, new FileSystemResource("../sql/mysql/compact/baseline/10-core.sql"));
         }
+        jdbc.execute("""
+                ALTER TABLE detection_task
+                  ADD COLUMN upload_number VARCHAR(32) COLLATE utf8mb4_bin,
+                  ADD COLUMN detection_number VARCHAR(32) COLLATE utf8mb4_bin,
+                  ADD COLUMN verification_number VARCHAR(32) COLLATE utf8mb4_bin,
+                  ADD COLUMN registered_folder_name VARCHAR(128) COLLATE utf8mb4_unicode_ci
+                """);
         var config = new MybatisConfiguration();
         config.setMapUnderscoreToCamelCase(true);
         config.addMapper(DetectionTaskMapper.class);
@@ -62,7 +69,7 @@ class Core12PersistenceMySqlTest {
         var factory = new MybatisSqlSessionFactoryBean();
         factory.setDataSource(source);
         factory.setConfiguration(config);
-        factory.setMapperLocations(new FileSystemResource("src/main/resources/mapper/ImageDetectionDataMapper.xml"));
+        factory.setMapperLocations(new org.springframework.core.io.ClassPathResource("mapper/ImageDetectionDataMapper.xml"));
         var session = new SqlSessionTemplate(factory.getObject());
         tasks = session.getMapper(DetectionTaskMapper.class);
         duplicates = session.getMapper(DetectionDuplicateTicketMapper.class);

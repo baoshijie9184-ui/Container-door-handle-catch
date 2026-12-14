@@ -17,8 +17,8 @@ import static org.assertj.core.api.Assertions.*;
 class QdrantSemanticIntegrationTest {
     @Test void denseNativeRoundtripNamespaceAuthFiltersAndReopenKeepExactStoredProof() throws Exception {
         String host=System.getProperty("doorhandle.qdrant.host",System.getenv().getOrDefault("DOORHANDLE_TEST_QDRANT_HOST",""));
-        if(Boolean.getBoolean("doorhandle.qdrant.required")||"true".equals(System.getenv("DOORHANDLE_REQUIRE_QDRANT_TESTS")))assertThat(host).as("Required ECS Qdrant fixture").isNotBlank();
-        Assumptions.assumeTrue(!host.isBlank(),"ECS-only Qdrant fixture is not configured");
+        if(Boolean.getBoolean("doorhandle.qdrant.required")||"true".equals(System.getenv("DOORHANDLE_REQUIRE_QDRANT_TESTS")))assertThat(host).as("Required local Qdrant fixture").isNotBlank();
+        Assumptions.assumeTrue(!host.isBlank(),"Local Qdrant fixture is not configured");
         var properties=new SemanticProperties();properties.setQdrantHost(host);
         properties.setQdrantGrpcPort(Integer.parseInt(System.getProperty("doorhandle.qdrant.grpc.port",System.getenv().getOrDefault("DOORHANDLE_TEST_QDRANT_GRPC_PORT","6334"))));
         properties.setQdrantTls(Boolean.parseBoolean(System.getProperty("doorhandle.qdrant.tls",System.getenv().getOrDefault("DOORHANDLE_TEST_QDRANT_TLS","false"))));

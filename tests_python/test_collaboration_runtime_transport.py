@@ -1,4 +1,4 @@
-"""ECS-only regression contracts for the complete candidate's HTTP/fixture wiring.
+"""Isolated regression contracts for the complete candidate's HTTP/fixture wiring.
 
 These use urllib's actual cookie processor with an in-memory transport. They do
 not replace the nine full-stack scenarios or the real browser acceptance.
