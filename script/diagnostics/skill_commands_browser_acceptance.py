@@ -32,7 +32,7 @@ with sync_playwright() as p:
     browser=p.chromium.launch(headless=True)
     employee=browser.new_context(viewport={'width':1440,'height':1000},reduced_motion='reduce')
     page=employee.new_page();page.on('pageerror',lambda e:errors.append(str(e)))
-    supervisor=browser.new_context(viewport={'width':390,'height':844},reduced_motion='reduce')
+    supervisor=browser.new_context(viewport={'width':1024,'height':768},reduced_motion='reduce')
     boss=supervisor.new_page();boss.on('pageerror',lambda e:errors.append(str(e)))
     try:
         login(page,'inspector.demo');login(boss,'supervisor.demo')
@@ -90,14 +90,14 @@ with sync_playwright() as p:
         passed('unsupported_install_is_explicitly_rejected_without_model_or_url_in_journal')
 
         boss.get_by_title('智能助手',exact=True).click()
-        mobile=boss.get_by_role('textbox',name='聊天消息或技能命令',exact=True)
-        expect(mobile).to_be_enabled();mobile.fill('/')
-        mobile_menu=boss.get_by_role('listbox',name='技能命令',exact=True);expect(mobile_menu).to_be_visible()
-        bounds=mobile_menu.bounding_box();assert bounds['x']>=0 and bounds['x']+bounds['width']<=391
-        assert mobile_menu.get_by_role('option',name=re.compile(re.escape(name))).count()==0
-        boss.screenshot(path=str(root/'work/skill-commands-vue-mobile.png'),animations='disabled')
-        mobile.press('Escape');expect(mobile_menu).to_be_hidden()
-        passed('mobile_menu_fits_viewport_and_does_not_leak_other_role_skill')
+        supervisor_input=boss.get_by_role('textbox',name='聊天消息或技能命令',exact=True)
+        expect(supervisor_input).to_be_enabled();supervisor_input.fill('/')
+        supervisor_menu=boss.get_by_role('listbox',name='技能命令',exact=True);expect(supervisor_menu).to_be_visible()
+        bounds=supervisor_menu.bounding_box();assert bounds['x']>=0 and bounds['x']+bounds['width']<=1025
+        assert supervisor_menu.get_by_role('option',name=re.compile(re.escape(name))).count()==0
+        boss.screenshot(path=str(root/'work/skill-commands-vue-supervisor.png'),animations='disabled')
+        supervisor_input.press('Escape');expect(supervisor_menu).to_be_hidden()
+        passed('supervisor_menu_fits_viewport_and_does_not_leak_other_role_skill')
 
         current=employee.request.get(base+'/api/agent/skills/'+skill_id).json()
         assert current['useCount']>=4

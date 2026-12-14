@@ -122,7 +122,7 @@ try:
             with supervisor.expect_download() as download:detail.get_by_role('button',name='导出已审批报告',exact=True).click()
             download.value.save_as(out/'approved-demo-report.md');content=(out/'approved-demo-report.md').read_text(encoding='utf8');assert release in content and '演示' in content
             assert api(staff,'GET','/api/detection/reports/'+report['reportId'])['status']=='APPROVED';audit=api(boss,'GET','/api/detection/reports/'+report['reportId']+'/audit');assert {'CREATE','SUBMIT','APPROVE','EXPORT'}.issubset({a['action'] for a in audit});check('approved Markdown download, persisted status and all four audit actions verified')
-            supervisor.screenshot(path=str(out/'approved-desktop.png'),full_page=True);supervisor.set_viewport_size({'width':390,'height':844});assert supervisor.evaluate('document.documentElement.scrollWidth<=innerWidth+1');supervisor.screenshot(path=str(out/'approved-mobile.png'),full_page=True)
+            supervisor.screenshot(path=str(out/'approved-desktop.png'),full_page=True);supervisor.set_viewport_size({'width':1024,'height':768});assert supervisor.evaluate('document.documentElement.scrollWidth<=innerWidth+1');supervisor.screenshot(path=str(out/'approved-compact.png'),full_page=True)
         finally:browser.close()
     ensure_demo(rework);counts=max(1,int(reworked.get('defectCount') or 0))
     mutate(rework,'review',{'reviewConclusion':'CONFIRMED_DEFECT','severityLevel':'MAJOR','confirmedDefectCount':counts,'falsePositiveCount':0,'reviewRemark':'演示验收：依据模型缺陷候选登记模拟复核结论，不作为真实产品判断。'})

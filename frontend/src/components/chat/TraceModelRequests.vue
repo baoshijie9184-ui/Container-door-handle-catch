@@ -75,6 +75,5 @@ const fallbacks = request => request.events.filter(event => event.type === 'MODE
 .model-route-fallback strong { color: var(--app-text, #0f172a); font-size: 12px; font-weight: 550; }
 .model-route-fallback p { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; margin: 5px 0; color: var(--app-text-secondary, #475569); font-size: 12px; line-height: 1.8; overflow-wrap: anywhere; }
 .model-route-records :is(button, summary):focus-visible { outline: 2px solid var(--app-primary, #2563eb); outline-offset: 3px; }
-@media (max-width: 480px) { .model-route-attempt { padding-left: 10px; } .model-route-attempt dl { grid-template-columns: minmax(0, 1fr); gap: 10px; } .model-route-event-link { min-height: 36px; } }
 @media (prefers-reduced-motion: reduce) { .model-route-event-link { transition: none; } }
 </style>

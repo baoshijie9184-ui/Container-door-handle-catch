@@ -28,7 +28,7 @@ def restore(context,original):
     assert response.ok,response.status
 
 with sync_playwright() as p:
-    browser=p.chromium.launch(headless=True);employee=browser.new_context(viewport={'width':1440,'height':1000},reduced_motion='reduce');boss_context=browser.new_context(viewport={'width':390,'height':844},reduced_motion='reduce')
+    browser=p.chromium.launch(headless=True);employee=browser.new_context(viewport={'width':1440,'height':1000},reduced_motion='reduce');boss_context=browser.new_context(viewport={'width':1024,'height':768},reduced_motion='reduce')
     page=employee.new_page();page.on('pageerror',lambda e:errors.append(str(e)));boss=boss_context.new_page();boss.on('pageerror',lambda e:errors.append(str(e)));original=None;boss_original=None
     try:
         login(page,'inspector.demo');login(boss,'supervisor.demo')
@@ -61,10 +61,10 @@ with sync_playwright() as p:
         passed('stale_memory_is_retained_and_confirmed_fixture_deletion_removes_only_that_item')
         deleted=False;unavailable=True;page.get_by_role('button',name='刷新',exact=True).click();expect(page.get_by_text('记忆服务暂不可用',exact=True).first).to_be_visible();expect(page.locator('.memory-content')).to_have_count(0);unavailable=False;page.get_by_role('button',name='刷新',exact=True).click();expect(page.locator('.memory-content')).to_be_visible()
         passed('memory_service_failure_clears_old_data_and_is_not_reported_as_an_empty_success')
-        page.screenshot(path=str(root/'work/memory-governance-desktop.png'),animations='disabled');page.set_viewport_size({'width':390,'height':844});page.locator('.memory-page').scroll_into_view_if_needed();bounds=page.locator('.memory-page').bounding_box();assert bounds['x']>=0 and bounds['x']+bounds['width']<=391;page.screenshot(path=str(root/'work/memory-governance-mobile.png'),animations='disabled');assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+        page.screenshot(path=str(root/'work/memory-governance-desktop.png'),animations='disabled');page.set_viewport_size({'width':1024,'height':768});page.locator('.memory-page').scroll_into_view_if_needed();bounds=page.locator('.memory-page').bounding_box();assert bounds['x']>=0 and bounds['x']+bounds['width']<=1025;page.screenshot(path=str(root/'work/memory-governance-compact.png'),animations='disabled');assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
         boss.goto(base+'/#/agent/memory',wait_until='networkidle');expect(boss.get_by_role('heading',name='个人记忆',exact=True)).to_be_visible();expect(boss.locator('.memory-page')).not_to_contain_text(fixture['memory'])
         anonymous=browser.new_context();assert anonymous.request.get(base+'/api/agent/memories').status in (401,403);anonymous.close();assert not errors
-        passed('mobile_layout_and_supervisor_personal_scope_and_anonymous_protection')
+        passed('compact_layout_and_supervisor_personal_scope_and_anonymous_protection')
     finally:
         if original is not None:restore(employee,original)
         if boss_original is not None:restore(boss_context,boss_original)

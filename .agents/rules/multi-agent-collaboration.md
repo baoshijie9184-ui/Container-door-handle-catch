@@ -20,7 +20,7 @@
 | # | 智能体角色 | 负责范围与代码/文档边界 | 绑定 Skills（严格 ≤ 3） | 核心交付物 |
 |---|---|---|---|---|
 | **1** | **业务流程与风险评审智能体** | 员工/主管双角色主流程梳理、功能“去繁就简”裁剪清单、前置风险预演、验收场景矩阵 | `pre-mortem`、`test-scenarios` | 流程精简清单、Pre-Mortem 风险表、双角色验收场景集 |
-| **2** | **页面截图与视觉高级感评审智能体** | 对运行中的 Vue 3 主站（`frontend/`）与 React 18 Agent UI（`frontend-agent/`）进行桌面端（1440px）与移动端（390px）截图，按 100 分制量化打分 | `webapp-testing`、`impeccable`、`frontend-design` | 带截图证据的逐页打分表、视觉层次与高级感整改单 |
+| **2** | **页面截图与视觉高级感评审智能体** | 对运行中的 Vue 3 主站（`frontend/`）与 React 18 Agent UI（`frontend-agent/`）进行PC 网页全宽与缩放窗口截图，按 100 分制量化打分 | `webapp-testing`、`impeccable`、`frontend-design` | 带截图证据的逐页打分表、视觉层次与高级感整改单 |
 | **3** | **后端单体开发智能体（`java-cloud`）** | `doorhandle-contracts`、`doorhandle-module-{system,infra,device,detection,model,app}`、`doorhandle-server`、MySQL 8.4（29 表迁移与索引）、Redis 7.4、Kafka 4.2.2、OSS、Python CPU PTH Worker 协议 | `springboot-patterns`、`mysql-patterns`、`redis-patterns` | 后端整合代码、SQL 迁移脚本、跳测试构建产物 |
 | **4** | **前端开发智能体（双前端）** | `frontend/`（Vue 3 + Element Plus + ECharts）与 `frontend-agent/`（React 18 + Ant Design + Spark），按视觉评审单执行界面升级与交互减法，维护双端协议一致性 | `frontend-design`、`frontend-patterns`、`webapp-testing` | 双前端整合代码、双端生产构建产物 |
 | **5** | **AI Agent 开发智能体** | `doorhandle-module-ai`（AgentScope Java 2.0.5）、角色工具白名单与人工确认、Qdrant 1.20.0 检索、Mem0 账号隔离记忆、Higress 隔离 Fetch MCP、离线规则 Eval | `ai-agent-development`、`prompt-engineering-patterns`、`agent-evaluation` | Agent 能力整合代码、Prompt/工具契约、Eval 用例与基线 |
@@ -33,7 +33,7 @@
 
 ### Phase 1：基线摸底与评审（只读，不改业务代码）
 - **主导**：智能体 2（截图打分）+ 智能体 1（流程去繁与风控）。
-- **动作**：访问本机运行中的 8080/8081 站点，采集核心页面桌面与窄屏截图，按 `.agents/rules/scoring-rubric-90plus.md` 完成现状逐页打分与繁琐点清单，明确从现状提升至 **≥ 90 分**的改造项。
+- **动作**：访问本机运行中的 8080/8081 站点，采集核心页面PC 网页全宽与缩放窗口截图，按 `.agents/rules/scoring-rubric-90plus.md` 完成现状逐页打分与繁琐点清单，明确从现状提升至 **≥ 90 分**的改造项。
 - **出口**：用户确认本轮改造范围。
 
 ### Phase 2：集中开发整合（禁止提前运行测试）

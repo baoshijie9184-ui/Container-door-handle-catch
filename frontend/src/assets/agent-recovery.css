@@ -14,5 +14,4 @@
 .agent-workbench .wb-recovery-blocked { margin:10px 0; padding:10px 12px; border-radius:7px; color:var(--app-warning); background:var(--app-warning-soft); font-size:12px; line-height:1.85; overflow-wrap:anywhere; }
 .agent-workbench .wb-recovery-end { margin-top:18px; padding-top:10px; border-top:1px solid var(--app-border); }
 .agent-workbench .wb-recovery-panel :is(button,select):focus-visible { outline:2px solid var(--app-primary); outline-offset:3px; }
-@media(max-width:480px) { .agent-workbench .wb-recovery-original { grid-template-columns:minmax(0,1fr); }.agent-workbench .wb-recovery-restore { width:100%; } }
 @media(prefers-reduced-motion:reduce) { .agent-workbench .wb-recovery-panel button,.agent-workbench .wb-recovery-panel button:hover,.agent-workbench .wb-recovery-panel button:active { transition:none; transform:none; } }

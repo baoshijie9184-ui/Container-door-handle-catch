@@ -17,7 +17,7 @@ def reply(route,body,status=200):route.fulfill(status=status,content_type='appli
 
 with sync_playwright() as playwright:
     browser=playwright.chromium.launch(headless=True)
-    for label,viewport in [('desktop',{'width':1440,'height':1100}),('mobile',{'width':390,'height':844})]:
+    for label,viewport in [('desktop',{'width':1440,'height':1100}),('compact',{'width':1024,'height':768})]:
         state={'activeRevision':1,'versions':[{'revision':1,'baseRevision':0,'status':'PUBLISHED','document':copy.deepcopy(document),'credentials':{'dashscope':True,'deepseek':True,'openai':False},'memoryState':'ENVIRONMENT','jsonProbes':[]}]}
         writes=[]
         failure={'enabled':False,'body':None}

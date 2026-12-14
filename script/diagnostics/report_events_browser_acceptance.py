@@ -59,10 +59,10 @@ with sync_playwright() as p:
         passed('conflict_and_unavailable_state_are_visible_then_sent_and_received_are_distinguished')
         staff.goto(base+'/#/quality/reports?reportId='+report_id,wait_until='networkidle');staff_panel=staff.get_by_role('region',name='报告状态同步');expect(staff_panel).to_contain_text('已接收');expect(staff_panel.get_by_role('button',name='重新发送',exact=True)).to_have_count(0)
         panel.scroll_into_view_if_needed();page.screenshot(path=str(root/'work/report-events-desktop.png'),animations='disabled')
-        page.set_viewport_size({'width':390,'height':844});panel.scroll_into_view_if_needed();bounds=dialog.bounding_box();assert bounds['x']>=0 and bounds['x']+bounds['width']<=391
+        page.set_viewport_size({'width':1024,'height':768});panel.scroll_into_view_if_needed();bounds=dialog.bounding_box();assert bounds['x']>=0 and bounds['x']+bounds['width']<=1025
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
-        page.screenshot(path=str(root/'work/report-events-mobile.png'),animations='disabled');assert not errors
-        passed('employee_has_read_only_delivery_view_and_mobile_dialog_remains_within_viewport')
+        page.screenshot(path=str(root/'work/report-events-compact.png'),animations='disabled');assert not errors
+        passed('employee_has_read_only_delivery_view_and_compact_dialog_remains_within_viewport')
     finally:
         (root/'work/report-events-browser-acceptance.json').write_text(json.dumps({'checks':checks,'passed':len(checks)==5 and not errors,'javascriptErrors':errors,'realBusinessDecisionsChanged':False,'uiWritesWereFixtures':True,'paidModelsCalled':False},ensure_ascii=False,indent=2),encoding='utf-8')
         boss.close();employee.close();browser.close()

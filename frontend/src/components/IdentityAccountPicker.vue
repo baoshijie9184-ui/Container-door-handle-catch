@@ -53,5 +53,4 @@ onBeforeUnmount(() => { generation++; clearTimeout(timer) })
 .account-proof .el-icon { flex-shrink: 0; margin-top: 4px; color: var(--app-primary, #2563eb); }
 .account-error { display: block; color: #b91c1c; font-size: 12px; line-height: 1.8; margin-top: 6px; overflow-wrap: anywhere; }
 :global(.identity-account-menu) { max-width: calc(100vw - 32px); }
-@media (max-width: 640px) { .account-option { flex-direction: column; align-items: flex-start; gap: 0; line-height: 1.6; } .account-option strong { max-width: 100%; } }
 </style>

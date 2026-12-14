@@ -125,7 +125,7 @@ function App() {
     let openState=sidebarOpen;
     const onMove=e=>{
       if(!leftResizeRef.current)return;
-      const x=e.touches?e.touches[0].clientX:e.clientX;
+      const x=e.clientX;
       if(x<LEFT_COLLAPSE_THRESHOLD){openState=false;setSidebarOpen(false);return;}
       openState=true;setSidebarOpen(true);
       latest=clampLeftWidth(x,window.innerWidth);
@@ -138,16 +138,10 @@ function App() {
       document.body.style.userSelect='';
       window.removeEventListener('mousemove',onMove);
       window.removeEventListener('mouseup',onUp);
-      window.removeEventListener('touchmove',onMove);
-      window.removeEventListener('touchend',onUp);
-      window.removeEventListener('touchcancel',onUp);
       if(openState)saveLeftWidth(latest);
     };
     window.addEventListener('mousemove',onMove);
     window.addEventListener('mouseup',onUp);
-    window.addEventListener('touchmove',onMove,{passive:false});
-    window.addEventListener('touchend',onUp);
-    window.addEventListener('touchcancel',onUp);
   }
   function resetLeftWidth(){
     if(viewportWidth<=900)return;
@@ -179,13 +173,10 @@ function App() {
     document.body.style.cursor='ew-resize';
     document.body.style.userSelect='none';
     let latest=clampedInfoWidth;
-    const onMove=e=>{if(!infoResizeRef.current)return;const x=e.touches?e.touches[0].clientX:e.clientX;latest=clampSidePanelWidth(window.innerWidth-x,window.innerWidth,sidebarOpen);setInfoWidth(latest);};
-    const onUp=()=>{infoResizeRef.current=false;setResizingInfo(false);document.body.style.cursor='';document.body.style.userSelect='';window.removeEventListener('mousemove',onMove);window.removeEventListener('mouseup',onUp);window.removeEventListener('touchmove',onMove);window.removeEventListener('touchend',onUp);window.removeEventListener('touchcancel',onUp);saveInfoWidth(latest);};
+    const onMove=e=>{if(!infoResizeRef.current)return;const x=e.clientX;latest=clampSidePanelWidth(window.innerWidth-x,window.innerWidth,sidebarOpen);setInfoWidth(latest);};
+    const onUp=()=>{infoResizeRef.current=false;setResizingInfo(false);document.body.style.cursor='';document.body.style.userSelect='';window.removeEventListener('mousemove',onMove);window.removeEventListener('mouseup',onUp);saveInfoWidth(latest);};
     window.addEventListener('mousemove',onMove);
     window.addEventListener('mouseup',onUp);
-    window.addEventListener('touchmove',onMove,{passive:false});
-    window.addEventListener('touchend',onUp);
-    window.addEventListener('touchcancel',onUp);
   }
   function handleInfoResizeKeyDown(event){
     if(viewportWidth<=900||event.altKey||event.ctrlKey||event.metaKey)return;
@@ -548,7 +539,7 @@ function App() {
         <div aria-hidden="true"/>
         <a href={BUSINESS} aria-label="返回业务系统" title="返回业务系统"><ArrowLeft size={18} aria-hidden="true"/></a>
       </nav>}
-      {viewportWidth > 900 && <div className={`agent-left-resize-handle ${resizingLeft ? 'is-dragging' : ''}`} role="separator" aria-orientation="vertical" aria-label="拖拽调整左侧导航栏宽度" aria-valuenow={activeLeftWidth} aria-valuemin={LEFT_MIN_WIDTH} aria-valuemax={clampLeftWidth(LEFT_MAX_WIDTH, viewportWidth)} tabIndex={0} title="拖拽调整左侧导航栏宽度，双击恢复默认" onMouseDown={startLeftResize} onTouchStart={startLeftResize} onDoubleClick={resetLeftWidth} onKeyDown={handleLeftResizeKeyDown}><span className="agent-left-resize-grip" aria-hidden="true" /></div>}
+      {viewportWidth > 900 && <div className={`agent-left-resize-handle ${resizingLeft ? 'is-dragging' : ''}`} role="separator" aria-orientation="vertical" aria-label="拖拽调整左侧导航栏宽度" aria-valuenow={activeLeftWidth} aria-valuemin={LEFT_MIN_WIDTH} aria-valuemax={clampLeftWidth(LEFT_MAX_WIDTH, viewportWidth)} tabIndex={0} title="拖拽调整左侧导航栏宽度，双击恢复默认" onMouseDown={startLeftResize} onDoubleClick={resetLeftWidth} onKeyDown={handleLeftResizeKeyDown}><span className="agent-left-resize-grip" aria-hidden="true" /></div>}
       {sidebarOpen && <button className="sidebar-scrim" aria-label="收起会话列表" onClick={closeSessionSidebar} />}
       <main className="agent-main">
         <header className="agent-header">
@@ -603,7 +594,6 @@ function App() {
           aria-valuetext={`${clampedInfoWidth} 像素，左右方向键调整，Home 最窄，End 最宽`}
           title="拖拽调整右侧栏宽度"
           onMouseDown={startInfoResize}
-          onTouchStart={startInfoResize}
           onKeyDown={handleInfoResizeKeyDown}
         />}
         <header className="info-heading">

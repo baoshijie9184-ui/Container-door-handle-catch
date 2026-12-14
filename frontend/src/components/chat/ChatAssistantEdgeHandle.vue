@@ -161,7 +161,6 @@ onUnmounted(() => {
   backdrop-filter: blur(8px);
   cursor: pointer;
   user-select: none;
-  touch-action: none;
   transition: padding-right 160ms ease, background-color 160ms ease, border-color 160ms ease, color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
 }
 
@@ -222,17 +221,6 @@ onUnmounted(() => {
   line-height: 1;
 }
 
-@media (max-width: 640px) {
-  .assistant-edge-handle {
-    padding: 9px 5px 9px 7px;
-    gap: 4px;
-    border-radius: 10px 0 0 10px;
-  }
-
-  .edge-label {
-    display: none;
-  }
-}
 
 @media (prefers-reduced-motion: reduce) {
   .assistant-edge-handle,

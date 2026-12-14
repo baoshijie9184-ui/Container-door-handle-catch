@@ -19,5 +19,4 @@
 .agent-reload-confirm { margin-top:20px; padding:14px 16px; border-left:3px solid var(--app-primary, #2563eb); background:var(--app-primary-soft, #eff6ff); animation:agent-error-appear 180ms ease; }
 .agent-reload-confirm p { margin:0 0 12px; }
 @keyframes agent-error-appear { from { opacity:0; transform:translateY(4px); } to { opacity:1; transform:none; } }
-@media(max-width:540px) { .agent-error-page { padding:18px 12px; place-items:start center; }.agent-error-content { padding:22px 18px; }.agent-error-heading h1 { font-size:24px; }.agent-error-actions :is(a,button) { flex:1 1 160px; }.agent-error-brand { margin-bottom:24px; } }
 @media(prefers-reduced-motion:reduce) { .agent-error-content,.agent-reload-confirm { animation:none; }.agent-error-actions :is(a,button),.agent-reload-confirm button { transition:none; transform:none; } }

@@ -33,4 +33,3 @@
 .agent-shell .conversation-messages pre.agent-message-code { max-width:100%; max-height:480px; max-height:min(480px,65dvh); overflow:auto; overscroll-behavior:contain; scrollbar-gutter:stable; tab-size:2; font:13.5px/1.68 Consolas,"Cascadia Code",monospace; }
 .agent-shell .conversation-messages pre.agent-message-code-frame { max-height:none; padding:0; margin:10px 0; overflow:visible; white-space:normal; background:transparent; }
 .agent-shell .conversation-messages :is(.agent-message-table,.agent-message-code):focus-visible { outline:2px solid var(--app-primary); outline-offset:-2px; }
-@media(max-width:640px) { .agent-markdown h2 { font-size: 17.5px; }.agent-markdown h3 { font-size: 16px; }.agent-code pre { padding: 11px; } }

@@ -168,10 +168,4 @@ const briefMeta = computed(() => {
 .history-report-link { margin-left:auto; font-size:12.5px; font-weight:550; color:var(--app-primary); text-decoration:none; }
 .history-report-link:hover { text-decoration:underline; }
 .detection-history-card :is(button,a):focus-visible { outline:2px solid var(--app-primary); outline-offset:3px; border-radius:4px; }
-@media(max-width:640px) {
-  .detection-history-card { padding:16px; }
-  .history-card-heading { flex-wrap:wrap; }
-  .history-head-badges { width:100%; justify-content:flex-start; }
-  .stage-summary-row { grid-template-columns:minmax(0, 1fr); gap:2px; }
-}
 </style>

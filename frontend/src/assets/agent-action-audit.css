@@ -24,5 +24,4 @@
 .action-audit-enter-active, .action-audit-leave-active { transition: opacity 180ms ease; }
 .action-audit-enter-from, .action-audit-leave-to { opacity: 0; }
 @keyframes action-audit-open { from { opacity: 0; } to { opacity: 1; } }
-@media (max-width: 480px) { .agent-action-list .action-audit-heading > button { min-height: 36px; } .agent-action-list .action-audit-events { padding-right: 2px; } }
 @media (prefers-reduced-motion: reduce) { .agent-action-list .action-audit-panel { animation: none; } .action-audit-enter-active, .action-audit-leave-active { transition: none; } }

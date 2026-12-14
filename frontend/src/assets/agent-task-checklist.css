@@ -24,4 +24,3 @@
 .agent-workbench .wb-checklist-evidence > p { margin:7px 0; white-space:pre-wrap; overflow-wrap:anywhere; }
 .agent-workbench .wb-checklist-evidence > a { display:inline-flex; align-items:center; gap:4px; color:var(--app-primary,#2563eb); }
 .agent-workbench .wb-checklist :is(summary,a,.wb-checklist-scroll):focus-visible { outline:2px solid var(--app-primary,#2563eb); outline-offset:2px; border-radius:3px; }
-@media(max-width:480px) { .agent-workbench .wb-checklist-scroll.is-long { max-height:310px; }.agent-workbench .wb-checklist-title > strong { flex-basis:100%; } }

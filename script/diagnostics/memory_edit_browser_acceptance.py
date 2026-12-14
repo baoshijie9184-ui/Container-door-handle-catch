@@ -114,12 +114,12 @@ with sync_playwright() as p:
 
         page.get_by_role('button',name='编辑记忆',exact=True).first.click();editor.fill('桌面和手机编辑布局检查')
         page.screenshot(path=str(root/'work/memory-edit-desktop.png'),animations='disabled')
-        page.set_viewport_size({'width':390,'height':844});expect(dialog).to_be_visible()
+        page.set_viewport_size({'width':1024,'height':768});expect(dialog).to_be_visible()
         dialog.scroll_into_view_if_needed()
-        bounds=dialog.bounding_box();assert bounds['x']>=0 and bounds['x']+bounds['width']<=391 and bounds['y']>=0 and bounds['y']+bounds['height']<=845
+        bounds=dialog.bounding_box();assert bounds['x']>=0 and bounds['x']+bounds['width']<=1025 and bounds['y']>=0 and bounds['y']+bounds['height']<=769
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
-        page.screenshot(path=str(root/'work/memory-edit-mobile.png'),animations='disabled')
-        passed('desktop_and_mobile_dialog_stay_within_viewport_without_javascript_errors')
+        page.screenshot(path=str(root/'work/memory-edit-compact.png'),animations='disabled')
+        passed('desktop_and_compact_dialog_stay_within_viewport_without_javascript_errors')
         assert not errors
     finally:
         (root/'work/memory-edit-browser-acceptance.json').write_text(json.dumps({'checks':checks,'passed':len(checks)==7 and not errors,'javascriptErrors':errors,'paidModelsCalled':False,'existingMemoryModified':False,'uiMemoryMutationsWereFixtures':True},ensure_ascii=False,indent=2),encoding='utf-8')

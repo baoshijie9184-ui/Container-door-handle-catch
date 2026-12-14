@@ -210,6 +210,5 @@ defineExpose({openFor})
 .employee-assignment-options .assignment-option small { font-size:11px; }
 .assignment-review-enter-active,.assignment-review-leave-active { transition:opacity 180ms ease,transform 180ms ease; }
 .assignment-review-enter-from,.assignment-review-leave-to { opacity:0;transform:translateY(4px); }
-@media(max-width:600px) { .employee-assignment-dialog .assignment-person { flex-wrap:wrap; } .employee-assignment-dialog .assignment-proposal dl { grid-template-columns:minmax(0,1fr); } }
 @media(prefers-reduced-motion:reduce) { .assignment-review-enter-active,.assignment-review-leave-active { transition:none!important;transform:none!important; } .employee-assignment-dialog,.el-overlay:has(.employee-assignment-dialog) { animation:none!important; transition:none!important; } }
 </style>

@@ -93,5 +93,4 @@ function goBack() {
 .nf-shortcuts a { display:inline-flex; align-items:center; gap:6px; border-radius:5px; padding:4px 0; color:var(--app-text-secondary); font-size:12px; line-height:1.8; text-decoration:none; }
 .nf-shortcuts a:hover { color:var(--app-primary); }
 .nf-shortcuts a:focus-visible { outline:2px solid var(--app-primary); outline-offset:4px; }
-@media(max-width:480px) { .not-found-page { padding:30px 18px; }.nf-title { font-size:24px; }.nf-desc { font-size:13px; }.nf-actions > button { flex:1 1 auto; }.nf-shortcuts { gap:10px 16px; } }
 </style>

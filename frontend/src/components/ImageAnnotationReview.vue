@@ -215,7 +215,7 @@ onBeforeUnmount(()=>{controller.abort();if(renderedUrl.value)URL.revokeObjectURL
 .annotation-controls:empty{display:none}.annotation-controls a{color:var(--app-primary)}
 .annotation-edit-dialog.el-dialog{margin-top:4vh;max-height:92vh;overflow:auto}.annotation-editor{display:grid;grid-template-columns:minmax(0,1fr) 190px;gap:18px}
 .annotation-stage{display:grid;place-items:center;background:#edf1f6;border-radius:8px;overflow:hidden}
-.annotation-stage svg{width:100%;max-height:65vh;touch-action:none;user-select:none}
+.annotation-stage svg{width:100%;max-height:65vh;user-select:none}
 .annotation-stage .edit-box{stroke-width:2;vector-effect:non-scaling-stroke;fill:transparent;cursor:move}
 .annotation-stage .active{stroke-width:3}.annotation-stage .handle{fill:#fff;stroke:#165cd4;stroke-width:2;vector-effect:non-scaling-stroke}
 .selected-outline{fill:transparent;stroke:transparent;stroke-width:3;pointer-events:all;cursor:move}

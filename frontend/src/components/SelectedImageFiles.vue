@@ -184,6 +184,5 @@ onBeforeUnmount(releasePreviews)
 .selected-image-manifest small{font-size:12px;line-height:1.8;white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--app-text-secondary)}
 .selected-image-empty{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:12px 0;color:var(--app-text-secondary);font-size:12px;line-height:1.8}.selected-image-empty p{margin:0}.selected-image-empty button{border:0;padding:3px 0;background:transparent;color:var(--app-primary);font:inherit;cursor:pointer}
 .selected-image-review :is(summary,button):focus-visible{outline:2px solid var(--app-primary);outline-offset:3px;border-radius:3px}.selected-image-manifest:focus-visible{outline:2px solid var(--app-primary);outline-offset:-2px}
-@media(max-width:420px){.selected-image-previews{grid-template-columns:repeat(2,minmax(0,1fr))}.local-image-stage{height:min(38vh,320px)}}
 @media(prefers-reduced-motion:reduce){.selected-image-review>summary,.selected-image-chevron{transition:none}}
 </style>

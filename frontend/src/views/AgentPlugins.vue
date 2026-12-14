@@ -565,7 +565,6 @@ onMounted(loadAll)
   align-items: center;
   justify-content: center;
   cursor: col-resize;
-  touch-action: none;
   outline: none;
 }
 

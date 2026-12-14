@@ -248,7 +248,6 @@ onBeforeUnmount(() => { disposed = true; channel.version++ })
 .audit-cell small { font-size: 12px; color: var(--app-text-secondary); overflow-wrap: anywhere; }
 .audit-query-note { padding: 9px 14px; border: 1px solid #d4e3fc; background: var(--app-primary-soft); border-radius: 8px; color: var(--app-text-secondary); font-size: 13px; line-height: 1.55; margin: 0; }
 .audit-retry { align-self: flex-start; }
-@media (max-width: 600px) { .audit-filter-form { grid-template-columns: minmax(0, 1fr); } }
 </style>
 <style>
 .operations-audit-dialog .el-dialog__body { max-height: 70dvh; overflow-y: auto; overscroll-behavior: contain; }

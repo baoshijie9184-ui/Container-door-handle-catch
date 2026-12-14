@@ -36,7 +36,6 @@
 .agent-result .card-alert-identity summary > :is(svg,.el-icon) { flex:0 0 auto; }
 .agent-result .card-alert-chevron { transition:transform 180ms ease; }
 .agent-result .card-alert-identity[open] summary .card-alert-chevron { transform:rotate(180deg); }
-@media(max-width:480px) { .agent-result .card-device-states,.agent-result dl.card-record-facts { grid-template-columns:minmax(0,1fr); } .agent-result .card-device-states > div:first-child { grid-column:auto; } .agent-result .card-record-facts dd { margin-bottom:5px; } }
 @media(prefers-reduced-motion:reduce) { .agent-result .card-alert-identity summary,.agent-result .card-alert-chevron { transition:none; } }
 .agent-action-list .action-review-meta { margin:6px 0 10px; color:var(--app-text-secondary,#475569); font-size:12.5px; line-height:1.55; overflow-wrap:anywhere; }
 .agent-action-list > header > strong { display:flex; align-items:center; flex-wrap:wrap; gap:6px; font-size:14px; color:var(--app-text,#0f172a); }
@@ -49,7 +48,6 @@
 .agent-action-list .action-impact > span { min-width:0; overflow-wrap:anywhere; }
 .agent-action-list .action-buttons { padding-top:10px; border-top:1px solid var(--app-border,#e2e8f0); }
 .agent-action-list .action-buttons :is(button,a):focus-visible { outline:2px solid var(--app-primary,#2563eb); outline-offset:3px; }
-@media(max-width:480px) { .agent-action-list .action-buttons > button { flex:1 1 auto; min-height:34px; } }
 #app .is-agent-section .skill-list-name { display:grid; gap:3px; min-width:0; line-height:1.5; }
 #app .is-agent-section .skill-list-name strong { color:var(--app-text); font-size:14px; font-weight:600; overflow-wrap:anywhere; }
 #app .is-agent-section .skill-list-name small { color:var(--app-text-secondary); font-size:12.5px; }
@@ -125,7 +123,6 @@
 #app .is-agent-section .config-draft-note { display:flex; align-items:flex-start; gap:7px; padding:9px 12px; border:1px solid #f3d7a3; border-radius:7px; color:var(--app-text-secondary); background:var(--app-warning-soft,#fffbeb); font-size:13px; line-height:1.6; }
 #app .is-agent-section .config-draft-note .el-icon { flex-shrink:0; margin-top:2px; }
 #app .is-agent-section :is(.trace-json,.trace-inspector):focus-visible { outline:2px solid var(--app-primary); outline-offset:-2px; }
-@media(max-width:600px) { #app .is-agent-section .config-review-facts { grid-template-columns:1fr; gap:4px; } #app .is-agent-section .config-review-facts dd { margin-bottom:10px; } }
 #app .is-agent-section .config-editor .el-input-number { max-width: 100%; }
 #app .is-agent-section .fallback-order { margin-top: 8px; padding: 14px; border-radius: 10px; background: #f8fafc; }
 #app .is-agent-section .fallback-order li { padding-block: 7px; border-bottom: 1px solid var(--app-border); }
@@ -309,29 +306,6 @@
 .agent-shell .workspace-resource { border-radius: 9px; }
 .agent-shell .workspace-resource-icon { background: white; border-color: var(--app-border); color: var(--app-primary); }
 .agent-shell :is(.agent-result-card, .agent-business-card, .agent-action-card) { border-radius: 12px; box-shadow: none; }
-@media(max-width: 640px) {
-  #app .is-agent-section .skill-storage-metrics { grid-template-columns: minmax(0, 1fr); gap: 12px; }
-  #app .is-agent-section .skill-link-form > label { flex-basis: 100%; }
-  #app .is-agent-section .skill-link-form > .el-button { width: 100%; }
-  #app .is-agent-section .config-editor { padding: 16px; }
-  #app .is-agent-section .version-strip { padding: 14px; }
-  #app .is-agent-section .version-picker { align-items: stretch; }
-  #app .is-agent-section .version-picker .el-select { flex: 1 1 100%; width: 100%; }
-  #app .is-agent-section .fallback-order li > span { flex-basis: 100%; }
-  #app .is-agent-section .credential-row { padding-bottom: 14px; border-bottom: 1px solid var(--app-border); }
-  #app .is-agent-section .memory-settings label { align-items: flex-start; }
-  #app .is-agent-section .memory-settings label > span { min-width: 0; flex: 1; overflow-wrap: anywhere; }
-  #app .is-agent-section .memory-settings label > .el-switch { flex: 0 0 auto; }
-  #app .is-agent-section :is(.source-panel, .server-card) { padding: 16px; }
-  #app .is-agent-section .layout-content :is(.memory-page, .mcp-page, .skills-page, .action-page, .model-config-page) > header { flex-direction: column; align-items: flex-start; gap: 12px; }
-  #app .is-agent-section .layout-content :is(.memory-page, .mcp-page, .skills-page, .action-page, .model-config-page) > header > div { flex:0 1 auto; width:100%; min-width:0; }
-  #app .is-agent-section :is(.memory-page, .mcp-page, .skills-page, .action-page, .model-config-page) h2 { font-size: 18px; }
-  #app .is-agent-workspace .chat-workspace .composer-toolbar select { max-width: calc(100vw - 150px); }
-  #app .is-agent-workspace .chat-workspace .composer-context { display: none; }
-  .agent-shell .composer-area { padding-inline: 12px; }
-  .agent-shell .chat-panel > .conversation-controls { width: calc(100% - 24px); }
-  .agent-shell .agent-info { width: min(370px, 100vw); }
-}
 @media(prefers-reduced-motion: reduce) {
   :is(.is-agent-section, .agent-shell) *, :is(.is-agent-section, .agent-shell) *::before, :is(.is-agent-section, .agent-shell) *::after { animation-duration: .01ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; transition-duration: 0s !important; transition-delay: 0ms !important; scroll-behavior: auto !important; }
   #app .is-agent-workspace .msg-empty .welcome-prompt:hover, .agent-shell .welcome-prompts > button:hover:not(:disabled), #app .is-agent-section .market-item:hover { transform: none; }
@@ -352,15 +326,3 @@
 .agent-shell.ant-layout .bubble-list { padding-block:16px 48px; }
 .agent-shell.ant-layout .composer-area { padding-block:8px 10px; }
 .agent-shell .composer-area .resource-input { padding:4px 10px 6px; }
-@media(max-width:640px) {
- /* The compact history already opens over the chat; do not reserve a second rail while closed. */
- #app .is-agent-workspace .chat-workspace .chat-sidebar.compact.collapsed { width:0; border-right:0; z-index:25; }
- #app .is-agent-workspace .chat-workspace .chat-sidebar.compact.collapsed .sidebar-toggle { left:10px; right:auto; top:10px; width:30px; height:30px; border-radius:7px; box-shadow:none; }
- #app .is-agent-workspace .chat-workspace .chat-header-main { padding-left:34px; }
- #app .is-agent-workspace .chat-workspace .chat-header-main .chat-avatar { display:none; }
- #app .is-agent-workspace .chat-workspace .chat-header { min-height:52px; padding:8px 12px; }
- #app .is-agent-workspace .chat-workspace .composer { padding-inline:12px; }
- #app .is-agent-workspace .chat-workspace .composer .conversation-queue { max-height:96px; }
- .agent-shell.ant-layout .agent-header { min-height:56px; padding:8px 12px; gap:8px; }
- .agent-shell.ant-layout .composer-area { padding-inline:12px; }
-}

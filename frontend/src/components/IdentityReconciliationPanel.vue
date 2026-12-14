@@ -193,16 +193,5 @@ onMounted(async () => { const id = route.query.identityScan; if (validId(id)) { 
 .reconciliation-panel :deep(button:focus-visible) { outline: 2px solid var(--app-primary, #2563eb); outline-offset: 3px; }
 .reconciliation-panel :deep(.el-input__wrapper:focus-within) { outline: 2px solid var(--app-primary, #2563eb); outline-offset: 2px; }
 @keyframes snapshot-enter { from { opacity: 0; } to { opacity: 1; } }
-@media (max-width: 640px) {
-  .reconciliation-panel { padding-top: 20px; }
-  .report-summary { padding: 14px; }
-  .reconciliation-header { align-items: flex-start; }
-  .report-totals { grid-template-columns: minmax(0, 1fr); gap: 12px; }
-  .report-totals > div { padding: 0 0 12px; border-left: 0; border-bottom: 1px solid var(--app-border, #e2e8f0); }
-  .report-totals > div:last-child { padding-bottom: 0; border-bottom: 0; }
-  .report-totals dd { font-size: 24px; }
-  .snapshot-metadata { grid-template-columns: minmax(0, 1fr); }
-  .report-search .el-input { flex-basis: 100%; min-width: 0; }
-}
 @media (prefers-reduced-motion: reduce) { .report-summary { animation: none; } }
 </style>

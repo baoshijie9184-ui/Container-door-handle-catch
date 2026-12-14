@@ -16,7 +16,7 @@ export async function preserveBrowseState(read, { documentRef = globalThis.docum
   for (const type of ['popstate', 'hashchange']) view?.addEventListener?.(type, navigated)
   view?.navigation?.addEventListener?.('currententrychange', navigated)
   const changed = () => { interacted = true }
-  const events = ['pointerdown', 'wheel', 'touchmove', 'keydown', 'input']
+  const events = ['pointerdown', 'wheel', 'keydown', 'input']
   for (const type of events) documentRef.addEventListener(type, changed, { capture: true, passive: true })
   try {
     const result = await read()

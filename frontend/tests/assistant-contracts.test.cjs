@@ -85,9 +85,8 @@ test('historical actions are read-only while current Agent decisions stay availa
 
   test('assistant drawer recalculates its width from the current viewport', () => {
     assert.match(drawerSource, /size: drawerSize\.value/)
-    assert.match(drawerSource, /v-if="!isMobile && !fullScreen"/)
+    assert.match(drawerSource, /v-if="!fullScreen"/)
     assert.match(drawerSource, /const viewportWidth = ref\(window\.innerWidth\)/)
-    assert.match(drawerSource, /const isMobile = computed\(/)
     assert.match(drawerSource, /const drawerSize = computed\(/)
     assert.match(drawerSource, /const handleViewportResize\s*=\s*\(\)\s*=>/)
     assert.match(drawerSource, /window\.addEventListener\('resize', handleViewportResize\)/)
@@ -106,10 +105,10 @@ test('historical actions are read-only while current Agent decisions stay availa
   })
 
   test('application shell adapts navigation to viewport width', () => {
-    assert.match(layoutSource, /const isMobile = computed/)
+    assert.match(layoutSource, /window\.innerWidth <= 1024 \? 'COMPACT' : 'DESKTOP'/)
     assert.match(layoutSource, /'sidebar-collapsed': collapsed/)
     assert.match(layoutSource, /height:\s*100dvh/)
-    assert.match(layoutSource, /@media \(max-width: 640px\)/)
+    assert.match(layoutSource, /@media \(max-width: 960px\)/)
   })
 }
 

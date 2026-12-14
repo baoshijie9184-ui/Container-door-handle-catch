@@ -121,7 +121,7 @@ def main():
                     assert response.ok
                     path = '/#/agent/chat?sessionId='+state['id'] if entry == 'vue' else '/agent-ui/?sessionId='+state['id']
                     page.goto(base+path, wait_until='networkidle')
-                    check(entry+' uses standards mode and a mobile viewport', page.evaluate('document.compatMode==="CSS1Compat"&&document.querySelector("meta[name=viewport]")?.content.includes("width=device-width")'))
+                    check(entry+' uses standards mode and a viewport declaration', page.evaluate('document.compatMode==="CSS1Compat"&&document.querySelector("meta[name=viewport]")?.content.includes("width=device-width")'))
                     toggle = page.get_by_role('button', name='任务与资料', exact=True)
                     if toggle.get_attribute('aria-expanded') != 'true':
                         toggle.click()
@@ -187,10 +187,7 @@ def main():
                     check(entry+' offline text and attachment draft survive reconnect and refresh',True)
                     check(entry+' reconnect never submits the unsent draft',before_inputs==after_inputs)
                     check(entry+' no queued messages means no queue panel', page.get_by_role('list', name='待处理消息', exact=True).count() == 0)
-                    page.set_viewport_size({'width': 390, 'height': 844})
                     check(entry+' reduced motion preference is active', page.evaluate('matchMedia("(prefers-reduced-motion: reduce)").matches'))
-                    check(entry+' mobile page has no horizontal overflow', page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'))
-                    page.screenshot(path=str(out/(entry+'-mobile.png')), full_page=True, animations='disabled')
                     context.close()
                 check('Both entries have no JavaScript runtime errors', not report['pageErrors'])
             finally:

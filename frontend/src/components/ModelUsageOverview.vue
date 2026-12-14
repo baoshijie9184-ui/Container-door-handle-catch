@@ -87,5 +87,4 @@ const total = computed(() => rows.value.some(row => row.value === null) ? null :
 .usage-rate-card { min-width:0; padding:12px; border:1px solid var(--app-border); border-radius:8px; }
 .usage-rate-card h4 { margin:0; color:var(--app-text); font-size:18px; overflow-wrap:anywhere; }
 @media(max-width:960px) { .usage-rows { grid-template-columns:1fr; } }
-@media(max-width:640px) { .usage-row { grid-template-columns:minmax(90px,40%) minmax(0,1fr) auto; gap:8px; } }
 </style>

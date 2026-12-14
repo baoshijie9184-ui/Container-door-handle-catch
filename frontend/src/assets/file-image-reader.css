@@ -19,5 +19,4 @@
 .file-image-unavailable>strong{font-weight:600;font-size:14px;color:var(--app-text,#0f172a)}
 .file-image-unavailable>p{font-size:12px;line-height:1.85;margin:0;max-width:54ch}
 .file-image-reader :is(button,.file-image-viewport):focus-visible{outline:2px solid var(--app-primary,#2563eb);outline-offset:3px}
-@media(max-width:540px){.file-image-toolbar{align-items:flex-start;flex-direction:column}.file-image-viewport{padding:6px}.file-image-viewport .file-image-content{max-height:calc(52vh - 12px);max-height:calc(52dvh - 12px)}.file-image-viewport.is-actual .file-image-content{max-height:none}}
 @media(prefers-reduced-motion:reduce){.file-image-reader button,.file-image-reader button:active:not(:disabled){transition:none;transform:none}}

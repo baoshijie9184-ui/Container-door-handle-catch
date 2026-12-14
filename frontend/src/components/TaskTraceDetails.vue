@@ -288,15 +288,6 @@ const reworkLabel = value => REWORK_RESULT_LABELS[String(value || '').trim().toU
     gap: 12px 18px;
   }
 }
-@media (max-width: 540px) {
-  .detail-card {
-    padding: 14px;
-  }
-  .detail-grid {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 10px;
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   .stage-ref-chip {
     transition: none;

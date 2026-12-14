@@ -47,7 +47,7 @@
           type="button"
           :aria-label="collapsed ? '展开菜单' : '收起菜单'"
           :title="collapsed ? '展开菜单' : '收起菜单'"
-          :aria-expanded="isMobile ? mobileNavVisible : !collapsed"
+          :aria-expanded="!collapsed"
           aria-controls="system-sidebar"
           @click="toggleNavigation"
         >
@@ -63,7 +63,7 @@
       </button>
       <WorkspaceNavigation :groups="sidebarNavGroups" :home-group="isSupervisor ? 'approval' : 'inspection'" :active="activeMenu" :collapsed="collapsed" />
 
-      <ChatAssistantLauncher v-if="!isMobile" :compact="collapsed" @open="handleOpenAssistant" />
+      <ChatAssistantLauncher :compact="collapsed" @open="handleOpenAssistant" />
     </aside>
 
     <div
@@ -85,11 +85,6 @@
       <span class="sidebar-resize-grip" aria-hidden="true" />
     </div>
 
-    <el-drawer v-model="mobileNavVisible" title="工作空间导航" direction="ltr" size="min(310px, 88vw)" class="mobile-system-navigation">
-      <div class="mobile-nav-scope"><AppIcon name="User" />{{ accountPresentation.role }} · {{ accountPresentation.scope }}</div>
-      <button type="button" class="sidebar-finder drawer-assistant" @click="mobileNavVisible=false;handleOpenAssistant()"><AppIcon name="ChatDotRound" />打开侧边助手</button>
-      <WorkspaceNavigation id="mobile-system-menu" :groups="sidebarNavGroups" :home-group="isSupervisor ? 'approval' : 'inspection'" :active="activeMenu" :collapsed="false" @navigate="mobileNavVisible = false" />
-    </el-drawer>
 
     <div ref="layoutMainEl" class="layout-main">
       <header v-if="!isAgentChatRoute" class="layout-header">
@@ -98,14 +93,13 @@
             class="collapse-btn"
             type="button"
             @click="toggleNavigation"
-            :title="isMobile ? '打开系统导航' : collapsed ? '展开菜单' : '收起菜单'"
-            :aria-label="isMobile ? '打开系统导航' : collapsed ? '展开菜单' : '收起菜单'"
-            :aria-expanded="isMobile ? mobileNavVisible : !collapsed"
-            :aria-controls="isMobile ? 'mobile-system-menu' : 'system-sidebar'"
+            :title="collapsed ? '展开菜单' : '收起菜单'"
+            :aria-label="collapsed ? '展开菜单' : '收起菜单'"
+            :aria-expanded="!collapsed"
+            aria-controls="system-sidebar"
           >
-            <AppIcon :name="isMobile ? 'Menu' : collapsed ? 'Expand' : 'Fold'" :size="20" />
+            <AppIcon :name="collapsed ? 'Expand' : 'Fold'" :size="20" />
           </button>
-          <button v-if="isMobile && !isAgentSection" type="button" class="mobile-find" aria-label="查找功能" @click="finder.open()"><AppIcon name="Search" /></button>
           <AppBreadcrumbs v-if="breadcrumbs.length" :items="breadcrumbs" />
           <div v-else>
             <div class="header-caption">工业视觉检测平台</div>
@@ -114,7 +108,7 @@
         </div>
 
         <div class="header-actions">
-          <BeijingClock v-if="!isMobile" />
+          <BeijingClock />
           <span class="workspace-scope"><AppIcon name="User" :size="14" />{{ accountPresentation.scope }}</span>
           <AppAccountMenu :username="userStore.username" :role="accountPresentation.role" :department="userStore.identity?.departmentName" :scope="accountPresentation.scope" @home="router.push('/home')" @logout="handleLogout" />
         </div>
@@ -195,19 +189,17 @@ import {
 } from '@element-plus/icons-vue'
 
 const finder = ref(null)
-const finderShortcut = /Mac|iPad|iPhone/.test(navigator.platform) ? '⌘ K' : 'Ctrl K'
+const finderShortcut = /Mac/.test(navigator.platform) ? '⌘ K' : 'Ctrl K'
 const userStore = useUserStore()
 const chatAssistantStore = useChatAssistantStore()
 const router = useRouter()
 const route = useRoute()
 const hasCapability = name => !name || userStore.capabilities?.[name] === true
 
-const navigationSize = () => window.innerWidth <= 640 ? 'MOBILE' : window.innerWidth <= 1024 ? 'COMPACT' : 'DESKTOP'
+const navigationSize = () => window.innerWidth <= 1024 ? 'COMPACT' : 'DESKTOP'
 const viewportWidth = ref(window.innerWidth)
 const navigationRange = ref(navigationSize())
 const collapsed = ref(navigationRange.value === 'COMPACT')
-const isMobile = computed(() => navigationRange.value === 'MOBILE')
-const mobileNavVisible = ref(false)
 const sidebarWidth = ref(readStoredSidebarWidth(window.localStorage, SIDEBAR_STORAGE_KEY, SIDEBAR_DEFAULT_WIDTH))
 const agentRailWidth = ref(readStoredSidebarWidth(window.localStorage, AGENT_RAIL_STORAGE_KEY, AGENT_RAIL_DEFAULT_WIDTH))
 const agentRailCollapsed = ref(readStoredBoolean(window.localStorage, AGENT_RAIL_COLLAPSED_STORAGE_KEY, window.innerWidth < 1050))
@@ -236,14 +228,11 @@ const updateNavigationWidth = () => {
   const next = navigationSize()
   if (next === navigationRange.value) return
   navigationRange.value = next
-  if (next !== 'MOBILE') collapsed.value = next === 'COMPACT'
-  mobileNavVisible.value = false
+  collapsed.value = next === 'COMPACT'
 }
 const toggleNavigation = () => {
-  if (isMobile.value) mobileNavVisible.value = !mobileNavVisible.value
-  else collapsed.value = !collapsed.value
+  collapsed.value = !collapsed.value
 }
-watch(() => route.fullPath, () => { mobileNavVisible.value = false })
 // Each business destination starts with its title, actions and search controls.
 watch(() => route.path, () => {
   document.getElementById('main-content')?.scrollTo({top:0,left:0,behavior:'instant'})
@@ -253,7 +242,7 @@ const isAgentChatRoute = computed(() => route.path === '/agent/chat')
 const isAgentSection = computed(() => route.path.startsWith('/agent/') && (route.path !== '/agent/model-usage' || route.query.hub === 'agent'))
 const effectiveSidebarWidth = computed(() => clampSidebarWidth(sidebarWidth.value, viewportWidth.value))
 const effectiveAgentRailWidth = computed(() => clampAgentRailWidth(agentRailWidth.value, viewportWidth.value))
-const canResizeSidebar = computed(() => isAgentSection.value ? viewportWidth.value >= 480 : !isMobile.value)
+const canResizeSidebar = computed(() => activeSidebarBounds.value.max > activeSidebarBounds.value.min)
 const activeSidebarWidth = computed(() => isAgentSection.value
   ? (agentRailCollapsed.value ? AGENT_RAIL_COLLAPSED_WIDTH : effectiveAgentRailWidth.value)
   : (collapsed.value ? SIDEBAR_COLLAPSED_WIDTH : effectiveSidebarWidth.value))
@@ -661,7 +650,7 @@ onBeforeUnmount(() => {
 .layout-shell { position:relative; display:grid; grid-template-columns:var(--sidebar-width, 276px) minmax(0,1fr); width:100%; max-width:100vw; height:100vh; height:100dvh; overflow:hidden; background:var(--app-bg); transition:grid-template-columns var(--app-transition-base); }
 .layout-shell.sidebar-collapsed { grid-template-columns:68px minmax(0,1fr); }
 .layout-shell.is-resizing-sidebar { transition:none; user-select:none; }
-.sidebar-resize-handle { position:absolute; top:0; bottom:0; left:calc(var(--resize-handle-left, 276px) - 5px); width:10px; z-index:25; display:flex; align-items:center; justify-content:center; cursor:col-resize; touch-action:none; outline:none; }
+.sidebar-resize-handle { position:absolute; top:0; bottom:0; left:calc(var(--resize-handle-left, 276px) - 5px); width:10px; z-index:25; display:flex; align-items:center; justify-content:center; cursor:col-resize; outline:none; }
 .sidebar-resize-handle::before { content:''; position:absolute; top:0; bottom:0; left:50%; width:2px; transform:translateX(-50%); background:transparent; transition:background-color .16s ease; }
 .sidebar-resize-grip { width:4px; height:36px; border-radius:999px; background:transparent; transition:background-color .16s ease,transform .16s ease; }
 .sidebar-resize-handle:hover::before,.sidebar-resize-handle.is-dragging::before,.sidebar-resize-handle:focus-visible::before { background:var(--app-primary); }
@@ -698,33 +687,21 @@ onBeforeUnmount(() => {
 .back-top-btn { display:grid; place-items:center; position:absolute; bottom:82px; right:24px; width:36px; height:36px; border:1px solid var(--app-border); border-radius:9px; background:white; color:var(--app-text-secondary); box-shadow:var(--app-shadow-sm); cursor:pointer; }
 .back-top-btn:hover { background:var(--app-primary-soft); color:var(--app-primary); }
 @media(max-width:1100px) { .workspace-scope { display:none; } .header-actions { gap:8px; } }
-@media (min-width:641px) and (max-width:960px) {
+@media (max-width:960px) {
   .layout-header { grid-template-columns:minmax(0,1fr) auto; gap:3px 12px; }
   .layout-header > .header-actions { grid-column:2; grid-row:1; }
 }
-@media (max-width: 640px) {
-  .layout-shell,.layout-shell.sidebar-collapsed { grid-template-columns:minmax(0,1fr); }
-  .layout-sidebar { display:none; }
-  .layout-header { grid-template-columns:minmax(0,1fr) auto; min-height:54px; padding:9px 14px; gap:6px 8px; }
-  .header-left { grid-column:1; grid-row:1; gap:8px; }
-  .header-actions { grid-column:2; grid-row:1; gap:4px; }
-  .assistant-entry-link { padding:6px; width:30px; height:30px; justify-content:center; }
-  .assistant-entry-link > span { display:none; }
-  .layout-content { padding:22px 16px 78px; }
-  .is-agent-workspace .layout-content,.is-trace-workspace .layout-content { padding:0; }
-  .back-top-btn { bottom:78px; right:20px; }
-}
 @media(prefers-reduced-motion:reduce) { .layout-shell,.brand-mark { transition:none; } .brand-mark:hover { transform:none; } .layout-content { scroll-behavior:auto; } }
-.sidebar-finder,.mobile-find,.rail-find {font:inherit;cursor:pointer;color:var(--app-text-secondary);border:1px solid var(--app-border);background:var(--app-surface-muted);border-radius:8px}
+.sidebar-finder,.rail-find {font:inherit;cursor:pointer;color:var(--app-text-secondary);border:1px solid var(--app-border);background:var(--app-surface-muted);border-radius:8px}
 .sidebar-finder {display:flex;align-items:center;gap:8px;padding:7px 10px;margin:0 2px 12px;font-size:13px;text-align:left;min-width:0;overflow:hidden}
 .sidebar-finder > span {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sidebar-finder kbd {flex-shrink:0;margin-left:auto;padding:1px 6px;border:1px solid var(--app-border);border-radius:4px;font:11.5px/1.4 system-ui;background:white}
-.mobile-find,.rail-find {display:grid;place-items:center;min-width:34px;min-height:36px}
+.rail-find {display:grid;place-items:center;min-width:34px;min-height:36px}
 .rail-find {flex-shrink:0;padding:6px;gap:3px}
 .rail-find span,.rail-item-name {display:none}
 .sidebar-collapsed .sidebar-finder {justify-content:center;padding:9px 0}
-:is(.rail-find,.sidebar-finder,.mobile-find):hover {color:var(--app-primary);border-color:var(--app-border-focus)}
-:is(.rail-find,.sidebar-finder,.mobile-find):focus-visible {outline:2px solid var(--app-primary);outline-offset:2px}
+:is(.rail-find,.sidebar-finder):hover {color:var(--app-primary);border-color:var(--app-border-focus)}
+:is(.rail-find,.sidebar-finder):focus-visible {outline:2px solid var(--app-primary);outline-offset:2px}
 .agent-rail-head {display:flex;align-items:center;justify-content:center;gap:9px;width:100%}
 .agent-rail-title,.agent-rail-group-label,.agent-rail-foot-link span {display:none}
 .agent-rail-divider {height:1px;width:100%;margin:5px 0;background:#e5e7eb}

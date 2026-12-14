@@ -53,6 +53,4 @@ function display(field) {
 .report-basis-group dt { font-size:12px; line-height:1.85; color:var(--app-text-secondary); }
 .report-basis-group dd { margin:5px 0 0; color:var(--app-text); font-size:13px; line-height:1.8; overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
 .report-basis-note { margin:12px 0 0; color:var(--app-text-secondary); font-size:12px; line-height:1.8; }
-@media(max-width:620px) { .report-basis-groups { grid-template-columns:minmax(0,1fr); gap:8px; } .report-basis-group:first-child dl,.report-basis-group:last-child dl { grid-template-columns:repeat(2,minmax(0,1fr)); } }
-@media(max-width:420px) { .report-basis-group dl,.report-basis-group:first-child dl,.report-basis-group:last-child dl { grid-template-columns:minmax(0,1fr); } }
 </style>

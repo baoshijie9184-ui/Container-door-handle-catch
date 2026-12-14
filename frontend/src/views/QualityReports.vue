@@ -185,15 +185,6 @@
           <ResourceChangeHistory v-if="userStore.capabilities?.changeHistory === true" resource-type="QUALITY_REPORT" :resource-id="detail.reportId" domain="QUALITY_REPORT" compact />
           <h3><AppIcon name="DocumentCopy" :size="18" />操作记录<span class="report-section-count">本次读取 {{ audits.length }} 条</span></h3>
           <el-table class="report-audit-table" :scrollbar-tabindex="0" role="region" aria-label="报告操作记录" :data="audits" max-height="260"><el-table-column prop="actorUsername" label="操作账号" min-width="140" /><el-table-column label="操作" min-width="90"><template #default="{ row }">{{ auditLabels[row.action] || row.action }}</template></el-table-column><el-table-column label="来源" min-width="150"><template #default="{ row }"><router-link v-if="row.runId" :to="{ path: '/agent/trace', query: { runId: row.runId } }">助手运行轨迹</router-link><span v-else>业务页面</span></template></el-table-column><el-table-column prop="reason" label="意见" min-width="160" /><el-table-column label="时间" min-width="190"><template #default="{ row }">{{ row.clockStatus==='UNRESOLVED' && !row.createdAt ? '历史时区未确认' : reportTime(row.createdAt) }}</template></el-table-column></el-table>
-          <div class="report-audit-mobile" role="region" aria-label="报告操作记录" tabindex="0">
-            <ol v-if="audits.length">
-              <li v-for="(row,index) in audits" :key="row.id ?? index">
-                <header><strong><AppIcon :name="auditIcons[row.action] || 'Document'" :size="15" />{{ auditLabels[row.action] || row.action || '操作未记录' }}</strong></header>
-                <dl><div><dt>操作账号</dt><dd>{{ row.actorUsername || '未记录' }}</dd></div><div><dt>时间</dt><dd>{{ row.clockStatus==='UNRESOLVED' && !row.createdAt ? '历史时区未确认' : reportTime(row.createdAt) }}</dd></div><div><dt>来源</dt><dd><router-link v-if="row.runId" :to="{path:'/agent/trace',query:{runId:row.runId}}">助手运行轨迹<AppIcon name="ArrowRight" :size="13" /></router-link><span v-else>业务页面</span></dd></div><div><dt>意见</dt><dd>{{ row.reason || '未记录意见' }}</dd></div></dl>
-              </li>
-            </ol>
-            <p v-else>本次未返回报告操作记录</p>
-          </div>
         </template>
       </div>
       <template #footer>
@@ -259,7 +250,6 @@ const exportFormat = ref('md')
 const route = useRoute(), userStore = useUserStore()
 const states = { DRAFT: '已保存（待提交）', SUBMITTED: '待审批', APPROVED: '审批通过', REJECTED: '已驳回', WITHDRAWN: '已撤回' }
 const auditLabels = { CREATE: '保存报告', EDIT: '更新报告', SUBMIT: '提交审批', WITHDRAW: '撤回', REVISE: '创建修订', APPROVE: '审批通过', REJECT: '驳回', EXPORT: '导出', EVENT_RETRY: '重新发送状态' }
-const auditIcons = { APPROVE:'CircleCheck', REJECT:'CircleClose', EXPORT:'Download', EDIT:'Edit', SUBMIT:'DocumentChecked', WITHDRAW:'RefreshLeft', REVISE:'DocumentCopy', EVENT_RETRY:'Refresh' }
 const records = ref([]), status = ref(''), keyword = ref(''), page = ref(1), pageSize = ref(defaultPageSize.value), total = ref(null), loading = ref(false), error = ref('')
 const { latest:latestChanges } = useLatestChanges(records,'QUALITY_REPORT','QUALITY_REPORT','reportId')
 const appliedQuery = reactive({ keyword:'', status:'' })
@@ -576,22 +566,7 @@ onBeforeUnmount(()=>{detailGeneration++;loadGeneration++;events.value=[];eventsE
 .report-detail-heading h2 { margin:0; color:var(--app-text); font-size:23px; font-weight:650; line-height:1.6; overflow-wrap:anywhere; }
 .report-detail-heading > div { display:flex; align-items:center; flex-wrap:wrap; gap:10px 16px; }
 .report-detail-heading .report-version { color:var(--app-text-secondary); font-size:16px; font-variant-numeric:tabular-nums; }
-.report-audit-mobile { display:none; min-width:0; max-height:360px; max-height:min(360px,50dvh); overflow:auto; overscroll-behavior:contain; scrollbar-gutter:stable; }
-.report-audit-mobile ol { list-style:none; padding:0; margin:0; }
 .report-audit-reading-hint { margin:0 0 12px; color:var(--app-text-secondary); font-size:15.5px; line-height:1.8; }
-.report-audit-mobile li { padding:16px 0; border-top:1px solid var(--app-border); }
-.report-audit-mobile li:first-child { padding-top:6px; border-top:0; }
-.report-audit-mobile li > header { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; }
-.report-audit-mobile li > header strong { display:inline-flex; align-items:center; gap:6px; color:var(--app-text); font-size:16.5px; font-weight:600; }
-.report-audit-mobile li > header .el-icon { color:var(--app-primary); }
-.report-audit-mobile li > header > span { color:var(--app-text-secondary); font-size:15.5px; }
-.report-audit-mobile dl { display:grid; gap:10px; margin:12px 0 0; }
-.report-audit-mobile dl > div { min-width:0; }
-.report-audit-mobile dt { color:var(--app-text-secondary); font-size:15.5px; line-height:1.8; }
-.report-audit-mobile dd { margin:3px 0 0; color:var(--app-text); font-size:16.5px; line-height:1.8; white-space:pre-wrap; overflow-wrap:anywhere; }
-.report-audit-mobile a { display:inline-flex; align-items:center; gap:5px; color:var(--app-primary); text-underline-offset:3px; }
-.report-audit-mobile a:hover { text-decoration:underline; }
-.report-audit-mobile:focus-visible { outline:2px solid var(--app-primary); outline-offset:3px; }
 .report-identity-strip { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.5fr) minmax(0,1.5fr); gap:16px; margin:18px 0; }
 .report-identity-strip dt { font-size:15.5px; line-height:1.7; color:var(--app-text-secondary); }
 .report-identity-strip dd { margin:5px 0 0; color:var(--app-text); font-size:16px; line-height:1.7; overflow-wrap:anywhere; }
@@ -607,25 +582,6 @@ onBeforeUnmount(()=>{detailGeneration++;loadGeneration++;events.value=[];eventsE
 .report-operation-context { padding:14px 16px; margin:16px 0; border:1px solid var(--app-border); border-radius:8px; background:var(--app-primary-light); overflow-wrap:anywhere; }
 .report-operation-context strong { color:var(--app-text); font-size:17px; line-height:1.7; }
 .report-operation-context :is(p,small) { color:var(--app-text-secondary); font-size:15.5px; line-height:1.75; }
-@media(max-width:640px) {
-  #app .reports-page { gap:12px; }
-  .report-page-heading { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; }
-  .report-page-heading :deep(.page-hero-title) { font-size:24px; letter-spacing:0; }
-  .report-page-heading :deep(.panel-actions) { margin:0; justify-content:flex-end; }
-  .report-page-heading :deep(.panel-actions .el-button) { padding-inline:9px; }
-  .report-collection > .collection-heading { padding:12px 14px 0; }
-  #app .reports-page .report-toolbar { display:grid; grid-template-columns:minmax(0,1fr) auto; padding:10px 14px 12px; }
-  .report-collection :deep(.el-table__empty-text) { width:min(100%,440px); }
-  .report-keyword-field { grid-column:1/-1; width:100%; }
-  .report-state-field { width:100%; }
-  .report-search-actions { grid-column:2; justify-content:flex-end; }
-  .report-applied-query,.report-query-note { margin-inline:14px; }
-  .report-table-hint { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
-  .report-audit-mobile { display:block; }
-  .report-audit-table { display:none; }
-  .report-detail-heading h2 { font-size:20px; }
-  .report-identity-strip { gap:8px; grid-template-columns:minmax(0,1fr); }
-}
 .source-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; }.source-grid div { display: flex; flex-direction: column; gap: 6px; }
 .source-grid span, .muted { font-size: 16px; color: #64748b; }.source-grid strong { font-weight: 500; overflow-wrap: anywhere; }
 .narrative { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.75; }

@@ -94,6 +94,5 @@ watch(() => props.contextKey, () => { query.value = '' }, { flush: 'sync' })
 .collection-records-no-match p{margin:0;line-height:1.85}
 .collection-task-records :is(.collection-records-reading,summary,a):focus-visible{outline:2px solid var(--app-primary);outline-offset:3px}
 @media(max-width:800px){.collection-record-facts{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:540px){.collection-records-search{flex-basis:100%}.collection-record-heading>div{flex-basis:100%}.collection-record-created,.collection-record-facts,.collection-record-source{margin-left:0}.collection-record-source dl{grid-template-columns:1fr;gap:3px}.collection-record-source dd{margin-bottom:7px}}
 @media(prefers-reduced-motion:reduce){.collection-record-source>summary{transition:none}}
 </style>

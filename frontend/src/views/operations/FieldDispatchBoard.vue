@@ -1514,7 +1514,4 @@ th.col-actions { width: 11%; }
   .kpi-value { font-size: 23px; }
   .kpi-label { font-size: 14px; margin-top: 2px; }
 }
-@media (max-width: 640px) {
-  .form-row-two { grid-template-columns: minmax(0, 1fr); }
-}
 </style>

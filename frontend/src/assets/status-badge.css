@@ -11,8 +11,3 @@
 .agent-workbench article > header > .business-status[data-tone=warning] { color: var(--app-warning); }
 .agent-workbench article > header > .business-status[data-tone=danger] { color: var(--app-danger); }
 @media(forced-colors: active) { .business-status { border: 1px solid currentColor; } }
-@media(max-width:480px) {
-  .business-status { align-items:flex-start; white-space:normal; }
-  .business-status > :is(svg,.el-icon) { margin-top:1px; }
-  .business-status > :last-child { overflow:visible; text-overflow:clip; overflow-wrap:anywhere; }
-}

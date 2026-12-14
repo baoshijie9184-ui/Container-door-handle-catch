@@ -39,5 +39,4 @@ const current=computed(()=>{
 .step-arrow { margin-left:auto;flex:none;color:var(--app-text-muted) }.flow-steps a:hover { background:var(--app-primary-light);border-color:var(--app-border-focus);color:var(--app-primary) }.flow-steps a[aria-current=step] { background:var(--app-primary-soft);border-color:var(--app-border-focus);color:var(--app-primary) }.flow-steps a[aria-current=step] .step-icon { background:var(--app-primary);color:white }
 .step-count { font-size:16px;color:var(--app-text-secondary);font-variant-numeric:tabular-nums }.step-count.pending { color:var(--app-primary);font-weight:700 }.flow-steps a:focus-visible { outline:2px solid var(--app-primary);outline-offset:1px }
 @media(max-width:1100px){.flow-steps { grid-template-columns:repeat(2,minmax(0,1fr)) }}
-@media(max-width:580px){.inspection-flow{padding:9px}.flow-steps{gap:3px}.flow-steps a{gap:6px;padding:5px}.step-arrow{display:none}}
 </style>

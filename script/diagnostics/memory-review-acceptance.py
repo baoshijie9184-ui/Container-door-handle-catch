@@ -83,10 +83,10 @@ with sync_playwright() as p:
     expect(dialog).to_contain_text('上次处理已核对 不会再次执行');assert len(mutations())==count
     checks.append('an unknown HTTP result is reconciled from the original decision receipt without replay')
     page.screenshot(path=str(OUT/'desktop-review.png'),full_page=True)
-    page.set_viewport_size({'width':390,'height':844});expect(dialog).to_be_visible()
+    page.set_viewport_size({'width':1024,'height':768});expect(dialog).to_be_visible()
     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
     assert dialog.locator('.review-grid').evaluate('(e)=>getComputedStyle(e).gridTemplateColumns.split(" ").length')==1
-    page.screenshot(path=str(OUT/'mobile-review.png'),full_page=True);checks.append('mobile review uses one column, keeps all actions and respects reduced motion')
+    page.screenshot(path=str(OUT/'compact-review.png'),full_page=True);checks.append('compact review uses one column, keeps all actions and respects reduced motion')
     dialog.get_by_role('button',name='关闭',exact=True).click();page.get_by_role('button',name='查找相似',exact=True).click();dialog.get_by_role('button',name='开始分析').click();dialog.get_by_role('button',name='读取结果核对').click()
     current=reviews[list(reviews)[-1]];current['sourceStale']=True;current['source']=None;current['judgmentStatus']='UNAVAILABLE';current['candidates'][0]['label']='UNSURE'
     dialog.get_by_role('button',name='读取结果核对').click();expect(dialog).to_contain_text('本次建议失效');expect(dialog).to_contain_text('不表示没有重复');expect(dialog.get_by_role('button',name='保留两条',exact=True)).to_be_disabled()

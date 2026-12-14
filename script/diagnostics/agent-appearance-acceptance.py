@@ -26,7 +26,7 @@ def api(route):
 with sync_playwright() as p:
     browser = p.chromium.launch(headless=True)
     for kind, url in [('vue', 'http://127.0.0.1:3011/#/agent/chat'), ('react', 'http://127.0.0.1:5175/')]:
-        for size, width, height in [('desktop', 1600, 1000), ('mobile', 390, 844)]:
+        for size, width, height in [('desktop', 1600, 1000), ('compact', 1024, 768)]:
             context = browser.new_context(viewport={'width': width, 'height': height}, reduced_motion='reduce')
             context.route('**/api/**', api)
             context.route('**/agui/**', api)

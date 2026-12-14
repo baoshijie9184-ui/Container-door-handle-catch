@@ -45,5 +45,4 @@
 .proposal-image-modal :is(.ant-modal-header, .ant-modal-footer) { flex-shrink: 0; }
 .proposal-image-modal .ant-modal-title { padding-right: 28px; overflow-wrap: anywhere; line-height: 1.8; }
 :is(.proposal-gallery, .proposal-image-dialog, .proposal-image-modal) :is(button, summary, [tabindex]):focus-visible { outline: 2px solid var(--app-primary, #2563eb); outline-offset: 3px; }
-@media (max-width: 480px) { .proposal-gallery .proposal-gallery-grid { gap: 10px; } .proposal-preview-actions { align-items: flex-start; } .proposal-preview-actions button { min-height: 36px; } }
 @media (prefers-reduced-motion: reduce) { .proposal-gallery .proposal-image-overlay { transition: none; } }

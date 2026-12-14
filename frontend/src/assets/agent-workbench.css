@@ -136,5 +136,4 @@
 .agent-workbench .wb-interaction .wb-actions > button { display:inline-flex; align-items:center; justify-content:center; gap:5px; min-height:34px; }
 .agent-workbench .wb-interaction button.wb-button-quiet { border-color:transparent; background:transparent; color:var(--app-text-secondary,#475569); }
 .agent-workbench .wb-interaction :is(input,textarea,summary,button):focus-visible { outline:2px solid var(--app-primary,#2563eb); outline-offset:3px; }
-@media (max-width:480px) { .agent-workbench .wb-interaction .wb-actions > button { flex:1 1 auto; min-height:38px; } }
 @media (prefers-reduced-motion:reduce) { .agent-workbench .wb-answer-option,.agent-workbench .wb-plan-feedback > summary,.agent-workbench .wb-feedback-chevron { transition:none; } }

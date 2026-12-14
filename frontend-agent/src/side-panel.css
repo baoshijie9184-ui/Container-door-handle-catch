@@ -1,5 +1,5 @@
 /* 右侧栏：可拖拽宽度分隔条 + 子智能体、侧边聊天与任务三个视图 */
-.sp-resizer { position: absolute; left: 0; top: 0; bottom: 0; width: 8px; z-index: 20; cursor: ew-resize; touch-action: none; display: flex; align-items: center; justify-content: flex-start; }
+.sp-resizer { position: absolute; left: 0; top: 0; bottom: 0; width: 8px; z-index: 20; cursor: ew-resize; display: flex; align-items: center; justify-content: flex-start; }
 .sp-resizer::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background: transparent; transition: background-color .15s ease; }
 .sp-resizer:hover::before, .sp-resizer.is-active::before, .sp-resizer:focus-visible::before { background: var(--app-primary, #2563eb); }
 .sp-resizer:focus-visible { outline: none; }

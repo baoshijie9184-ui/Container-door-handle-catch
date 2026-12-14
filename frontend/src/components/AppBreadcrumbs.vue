@@ -28,17 +28,5 @@ const parent=computed(()=>props.items.slice(0,-1).reverse().find(crumb=>typeof c
 .app-breadcrumb-current{font-size:18px;color:var(--app-text);font-weight:600;overflow-wrap:anywhere}
 .app-breadcrumb-back{display:none}
 .app-breadcrumbs a:focus-visible{outline:2px solid var(--app-primary);outline-offset:3px;border-radius:3px}
-@media(max-width:640px){
- .app-breadcrumbs{display:grid;gap:3px}
- .app-breadcrumbs ol{display:block}
- .app-breadcrumbs li:not(.is-current),.app-breadcrumbs .app-breadcrumb-separator{display:none}
- .app-breadcrumbs li.is-current{display:block;margin-left:0}
- .app-breadcrumb-back{display:inline-flex;align-items:center;gap:5px;min-height:26px;width:fit-content;max-width:100%;color:var(--app-primary);font-size:15.5px;line-height:1.65;text-decoration:none;transition:color 180ms ease}
- .app-breadcrumb-back>.el-icon{flex:0 0 auto;transition:transform 180ms ease}
- .app-breadcrumb-back>span{min-width:0;overflow-wrap:anywhere}
- .app-breadcrumb-back:hover{color:var(--app-primary-hover)}
- .app-breadcrumb-back:hover>.el-icon{transform:translateX(-1px)}
- .app-breadcrumb-current{font-size:17px;line-height:1.65;white-space:normal}
-}
 @media(prefers-reduced-motion:reduce){.app-breadcrumbs li>a,.app-breadcrumb-back,.app-breadcrumb-back>.el-icon{transition:none}.app-breadcrumb-back:hover>.el-icon{transform:none}}
 </style>

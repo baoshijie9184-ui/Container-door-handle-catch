@@ -69,8 +69,8 @@ with sync_playwright() as p:
                 if extension=='pdf':
                     expect(dialog).to_contain_text('第 1 / 2 页');dialog.get_by_role('button',name='下一页').click();expect(dialog).to_contain_text('第 2 / 2 页');expect(dialog.get_by_role('button',name='下一页')).to_be_disabled()
                     page.screenshot(path=str(OUT/(kind+'-pdf-desktop.png')),full_page=True)
-                    page.set_viewport_size({'width':390,'height':844});assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
-                    page.screenshot(path=str(OUT/(kind+'-pdf-mobile.png')),full_page=True);page.set_viewport_size({'width':1500,'height':1050})
+                    page.set_viewport_size({'width':1024,'height':768});assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
+                    page.screenshot(path=str(OUT/(kind+'-pdf-compact.png')),full_page=True);page.set_viewport_size({'width':1500,'height':1050})
                     # A slow page request must remain cancellable by keyboard, and its late reply cannot reopen the dialog.
                     hold=True
                     with page.expect_request('**/preview?page=1'):dialog.get_by_role('button',name='上一页').click()

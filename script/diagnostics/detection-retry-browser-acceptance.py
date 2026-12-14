@@ -21,7 +21,7 @@ assignment = dict(actionId='assignment-1', runId='run-1', operation='ASSIGN_QUAL
 with sync_playwright() as p:
     browser = p.chromium.launch(headless=True)
     for kind, url in [('vue', 'http://127.0.0.1:3011/#/agent/actions'), ('react', 'http://127.0.0.1:5175/')]:
-        for size, width, height in [('desktop', 1500, 1050), ('mobile', 390, 844)]:
+        for size, width, height in [('desktop', 1500, 1050), ('compact', 1024, 768)]:
             print(f'Checking {kind} {size}', flush=True)
             state = {'actions': [copy.deepcopy(pending), copy.deepcopy(assignment)], 'failure': None, 'malformed': False}
             writes = []

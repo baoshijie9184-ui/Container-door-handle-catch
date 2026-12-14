@@ -70,7 +70,6 @@ watch(()=>[props.annotationUrl,props.localPreview],()=>{generation.value++;zoomO
 .single-evidence-file { display:flex; align-items:flex-start; gap:6px; margin:10px 0 0; font-size:12px; line-height:1.8; color:var(--app-text-secondary); overflow-wrap:anywhere; }
 .single-evidence-file > .el-icon { flex-shrink:0; margin-top:3px; }
 .single-evidence :is(button):focus-visible { outline:2px solid var(--app-primary); outline-offset:-3px; }
-@media(max-width:480px) { .single-evidence-images { grid-template-columns:minmax(0,1fr); }.single-evidence-image img { height:240px; } }
 @media(prefers-reduced-motion:reduce) { .single-evidence-image img,.single-evidence-image:hover img,.single-evidence-unavailable button { transition:none; transform:none; } }
 </style>
 

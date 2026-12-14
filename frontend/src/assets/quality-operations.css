@@ -33,12 +33,4 @@
 .operation-page :is(button,summary,input,a):focus-visible { outline:2px solid var(--app-primary); outline-offset:3px; }
 .operation-page .el-button { transition:transform var(--app-transition-fast),background-color var(--app-transition-fast),border-color var(--app-transition-fast); }
 .operation-page .el-button:active { transform:scale(.98); }
-@media(max-width:640px) {
-  .operation-page { gap:14px; }
-  .operation-panel,.operation-card { padding:16px; }
-  .operation-toolbar { padding:12px 14px; align-items:stretch; }
-  .operation-toolbar .el-input { width:100%; }
-  .operation-metrics { gap:14px; }
-  .operation-metrics strong { font-size:20px; }
-}
 @media(prefers-reduced-motion:reduce) { .operation-page .el-button { transition:none; transform:none; } }

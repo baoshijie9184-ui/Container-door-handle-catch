@@ -149,7 +149,4 @@ const verificationSearchQuery = row => {
 .row-actions :is(a,button):focus-visible { outline:2px solid var(--app-primary); outline-offset:2px; }
 .row-actions :deep(.el-button) { min-height:36px; margin:0; white-space:nowrap; }
 .action-note { flex-basis:100%; color:var(--app-text-secondary); font-size:15.5px; }
-@media (pointer:coarse), (max-width:600px) {
-  .row-actions a,.row-actions > button:not(.el-button),.row-actions :deep(.el-button) { min-height:44px; }
-}
 </style>

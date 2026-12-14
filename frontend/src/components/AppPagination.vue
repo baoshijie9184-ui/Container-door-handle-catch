@@ -8,7 +8,7 @@
         :current-page="safePage"
         :page-size="safeSize"
         :page-sizes="resolvedSizes"
-        :pager-count="compact || isNarrow ? 5 : 7"
+        :pager-count="compact ? 5 : 7"
         :total="safeTotal"
         :disabled="disabled || loading"
         :layout="resolvedLayout"
@@ -82,7 +82,7 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import AppIcon from '@/components/AppIcon.vue'
 import { useDefaultPageSize } from '@/composables/useDefaultPageSize'
@@ -117,17 +117,6 @@ const {
 } = useDefaultPageSize()
 
 const defaultPopoverOpen = ref(false)
-const isNarrow = ref(typeof window !== 'undefined' ? window.innerWidth <= 640 : false)
-function updateViewport() {
-  if (typeof window !== 'undefined') isNarrow.value = window.innerWidth <= 640
-}
-onMounted(() => {
-  updateViewport()
-  window.addEventListener('resize', updateViewport)
-})
-onBeforeUnmount(() => {
-  window.removeEventListener('resize', updateViewport)
-})
 
 const safePage = computed(() => normalizePage(props.currentPage, 1))
 const safeSize = computed(() => normalizePage(props.pageSize, defaultPageSize.value))
@@ -137,7 +126,7 @@ const resolvedSizes = computed(() => {
   return base.includes(safeSize.value) ? base : [...base, safeSize.value].sort((a, b) => a - b)
 })
 const showPager = computed(() => props.total !== null && (safeTotal.value > 0 || safePage.value > 1))
-const showDefaultControls = computed(() => props.showDefaultSetting && props.showSizes && !props.compact && !isNarrow.value)
+const showDefaultControls = computed(() => props.showDefaultSetting && props.showSizes && !props.compact)
 const canSetCurrentAsDefault = computed(() => safeSize.value !== defaultPageSize.value && pageSizeOptions.includes(safeSize.value))
 const summaryText = computed(() => {
   if (props.loading && props.total === null) return '正在读取…'
@@ -146,9 +135,9 @@ const summaryText = computed(() => {
 })
 const resolvedLayout = computed(() => {
   const parts = []
-  if (props.showSizes && !isNarrow.value) parts.push('sizes')
+  if (props.showSizes) parts.push('sizes')
   parts.push('prev', 'pager', 'next')
-  if (props.showJumper && !props.compact && !isNarrow.value) parts.push('jumper')
+  if (props.showJumper && !props.compact) parts.push('jumper')
   return parts.join(', ')
 })
 
@@ -360,23 +349,5 @@ function chooseDefaultSize(option) {
   font-size: 12px;
   line-height: 1.5;
   color: var(--app-text-secondary);
-}
-@media (max-width: 640px) {
-  .app-pagination {
-    justify-content: center;
-    padding: 10px 12px;
-  }
-  .app-pagination-summary {
-    width: 100%;
-    text-align: center;
-    font-size: 13.5px;
-  }
-  .app-pagination-controls {
-    margin-left: 0;
-    justify-content: center;
-  }
-  .app-pagination :deep(.el-pagination) {
-    justify-content: center;
-  }
 }
 </style>

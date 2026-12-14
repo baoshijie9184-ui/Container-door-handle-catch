@@ -44,7 +44,7 @@ with sync_playwright() as p:
   expect(page.get_by_role('button',name='发送消息',exact=True)).not_to_be_visible()
   if kind=='vue':expect(page.get_by_role('button',name='语音输入',exact=True)).to_be_visible()
   page.get_by_role('button',name='停止任务',exact=True).click();expect(page.get_by_role('button',name='继续执行',exact=True)).to_be_visible();page.get_by_role('button',name='继续执行',exact=True).click();assert namespace['run']['phase']=='RUNNING';checks.append(kind+' composer stop requires explicit confirmation and preserves queue')
-  page.screenshot(path=str(OUT/(kind+'-desktop.png')),full_page=True);page.set_viewport_size({'width':390,'height':844});assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1');expect(page.get_by_role('button',name='添加附件',exact=True)).to_be_visible();page.screenshot(path=str(OUT/(kind+'-mobile.png')),full_page=True);checks.append(kind+' mobile controls reachable')
+  page.screenshot(path=str(OUT/(kind+'-desktop.png')),full_page=True);page.set_viewport_size({'width':1024,'height':768});assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1');expect(page.get_by_role('button',name='添加附件',exact=True)).to_be_visible();page.screenshot(path=str(OUT/(kind+'-compact.png')),full_page=True);checks.append(kind+' compact controls reachable')
   context.close()
  browser.close()
 assert not errors,errors

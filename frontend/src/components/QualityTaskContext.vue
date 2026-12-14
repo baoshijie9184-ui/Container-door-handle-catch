@@ -48,5 +48,4 @@ const operationNote=computed(()=>({
 .quality-task-context dt { font-size:12px; line-height:1.85; color:var(--app-text-secondary); }
 .quality-task-context dd { margin:4px 0 0; font-size:12px; line-height:1.8; color:var(--app-text); overflow-wrap:anywhere; }
 .quality-task-context p { margin:14px 0 0; padding-top:12px; border-top:1px solid var(--app-border); font-size:12px; color:var(--app-text-secondary); line-height:1.85; }
-@media(max-width:480px) { .quality-task-context { padding:12px; } .quality-task-context dl { grid-template-columns:minmax(0,1fr); gap:10px; } }
 </style>

@@ -9,7 +9,7 @@
     <div class="chat-panel" :class="{ 'drawer-panel': !fullScreen }">
       <!-- 拖拽手柄 -->
       <div
-        v-if="!isMobile && !fullScreen"
+        v-if="!fullScreen"
         class="resize-handle"
         role="separator"
         tabindex="0"
@@ -21,7 +21,6 @@
         :aria-valuetext="`${clampPanelWidth(panelWidth)} 像素，左右方向键调整，Home 最窄，End 最宽`"
         @keydown="resizeWithKeyboard"
         @mousedown.prevent="startResize"
-        @touchstart.prevent="startResizeTouch"
       >
         <div class="resize-knob" :title="resizeTooltip">
           <svg width="10" height="20" viewBox="0 0 10 20" fill="none" aria-hidden="true">
@@ -271,13 +270,11 @@ const closeSidebarMenu = () => {
 const STORAGE_KEY = 'chat_panel_width'
 const MIN_WIDTH = 360
 const DEFAULT_WIDTH = 480
-const MOBILE_BREAKPOINT = 768
 
 const viewportWidth = ref(window.innerWidth)
 const panelWidth = ref(DEFAULT_WIDTH)
 let resizing = false
 
-const isMobile = computed(() => viewportWidth.value <= MOBILE_BREAKPOINT)
 const maxPanelWidth = computed(() => Math.min(1200, Math.floor(viewportWidth.value * 0.75)))
 const clampPanelWidth = (width) => Math.min(
   maxPanelWidth.value,
@@ -285,10 +282,10 @@ const clampPanelWidth = (width) => Math.min(
 )
 const drawerSize = computed(() => {
   if (props.fullScreen) return '100%'
-  const width = isMobile.value ? viewportWidth.value : clampPanelWidth(panelWidth.value)
+  const width = clampPanelWidth(panelWidth.value)
   return `${width}px`
 })
-const compactSidebar=computed(()=>isMobile.value||(!props.fullScreen&&clampPanelWidth(panelWidth.value)<700))
+const compactSidebar=computed(()=>(props.fullScreen ? viewportWidth.value : clampPanelWidth(panelWidth.value)) < 700)
 const containerProps = computed(() => props.fullScreen
   ? { 'aria-label': '智能对话工作区' }
   : { modelValue: chatStore.visible, title: '智能助手', size: drawerSize.value, appendToBody: true, withHeader: false, direction: 'rtl', class: 'assistant-drawer' })
@@ -310,7 +307,7 @@ const savePanelWidth = () => {
 }
 
 const resizeWithKeyboard = event => {
-  if (props.fullScreen || isMobile.value || event.altKey || event.ctrlKey || event.metaKey) return
+  if (props.fullScreen || event.altKey || event.ctrlKey || event.metaKey) return
   if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
   event.preventDefault()
   const step = event.shiftKey ? 64 : 16
@@ -328,13 +325,6 @@ const startResize = (e) => {
   document.addEventListener('mouseup', onMouseUp)
 }
 
-const startResizeTouch = (e) => {
-  resizing = true
-  document.addEventListener('touchmove', onTouchMove, { passive: false })
-  document.addEventListener('touchend', onTouchEnd)
-  document.addEventListener('touchcancel', onTouchEnd)
-}
-
 const onMouseMove = (e) => {
   if (!resizing) return
   const newWidth = window.innerWidth - e.clientX
@@ -350,28 +340,8 @@ const onMouseUp = () => {
   savePanelWidth()
 }
 
-const onTouchMove = (e) => {
-  if (!resizing) return
-  e.preventDefault()
-  const touch = e.touches[0]
-  const newWidth = window.innerWidth - touch.clientX
-  panelWidth.value = clampPanelWidth(newWidth)
-}
-
-const onTouchEnd = () => {
-  resizing = false
-  document.removeEventListener('touchmove', onTouchMove)
-  document.removeEventListener('touchend', onTouchEnd)
-  document.removeEventListener('touchcancel', onTouchEnd)
-  savePanelWidth()
-}
-
 const handleViewportResize = () => {
   viewportWidth.value = window.innerWidth
-  if (!isMobile.value) {
-    panelWidth.value = clampPanelWidth(panelWidth.value)
-    savePanelWidth()
-  }
 }
 
 onMounted(() => {
@@ -386,9 +356,6 @@ onUnmounted(() => {
   window.removeEventListener('resize', handleViewportResize)
   document.removeEventListener('mousemove', onMouseMove)
   document.removeEventListener('mouseup', onMouseUp)
-  document.removeEventListener('touchmove', onTouchMove)
-  document.removeEventListener('touchend', onTouchEnd)
-  document.removeEventListener('touchcancel', onTouchEnd)
   if (resizing) { document.body.style.cursor = ''; document.body.style.userSelect = ''; resizing = false }
 })
 
@@ -694,12 +661,6 @@ const handleDrawerChange = (value) => {
 .workspace-context-enter-active,.workspace-context-leave-active{transition:opacity .18s ease,transform .18s ease}
 .workspace-context-enter-from,.workspace-context-leave-to{opacity:0;transform:translateX(14px)}
 @media(prefers-reduced-motion:reduce){.workspace-context-enter-active,.workspace-context-leave-active{transition:none}}
-@media (max-width: 768px) {
-  .chat-workspace { border-radius: 12px; }
-  .chat-header { padding: 12px 14px; gap: 8px; }
-  .chat-header-main { gap: 8px; overflow: hidden; }
-  .chat-header-title { font-size: 13px; }
-}
 
 .chat-header-title {
   margin: 0;
@@ -784,9 +745,6 @@ const handleDrawerChange = (value) => {
 }
 .drawer-sidebar-close:focus-visible, .drawer-panel :deep(.sidebar-toggle:focus-visible) {
   outline: 2px solid var(--app-primary); outline-offset: -2px;
-}
-@media (max-width: 768px) {
-  .drawer-panel :deep(.chat-sidebar.collapsed) { width: 42px; }
 }
 .drawer-panel .resize-handle { left: 0; width: 12px; }
 .drawer-panel .resize-knob { width: 10px; height: 36px; border-radius: 5px; }

@@ -76,6 +76,5 @@ const { page, pageSize, total, items: pagedRows, setPage, setPageSize } = useCli
 .operation-details .operation-trace{display:inline-flex;align-items:center;gap:7px;font-size:12px;line-height:1.9;padding:5px 0;margin:0;color:var(--app-primary);text-decoration:none}
 .operation-trace:hover{text-decoration:underline}
 .agent-operation-history :is(.operation-reading,summary,.operation-reason,a):focus-visible{outline:2px solid var(--app-primary);outline-offset:3px}
-@media(max-width:540px){.operation-time,.operation-details,.agent-operation-history .operation-note{margin-left:0}.operation-details dl{grid-template-columns:1fr;gap:2px}.operation-details dd{margin-bottom:7px}.operation-title{align-items:flex-start}}
 @media(prefers-reduced-motion:reduce){.operation-details>summary{transition:none}}
 </style>

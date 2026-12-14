@@ -173,8 +173,6 @@ async function focusSource(id){
 .research-reference:active:not(:disabled) { transform:scale(.98); }
 .research-reference:disabled { color:var(--app-text-secondary,#475569); background:var(--app-info-soft,#f1f5f9); cursor:default; }
 .research-sources :is(a,button,summary,pre,input):focus-visible { outline:2px solid var(--app-primary,#2563eb); outline-offset:3px; }
-@media(max-width:640px) { .research-source { padding-block:18px; } .research-source dl { grid-template-columns:minmax(0,1fr); gap:5px; } .research-source dd { margin-bottom:8px; } .research-excerpt { padding:12px; } }
-@media(max-width:480px) { .research-browser-query { grid-template-columns:minmax(0,1fr); gap:7px; }.research-directory button { align-items:flex-start; } }
 @media(prefers-reduced-motion:reduce) { .research-reference,.research-reference:active:not(:disabled),.research-directory button { transition:none; transform:none; } }
 </style>
 

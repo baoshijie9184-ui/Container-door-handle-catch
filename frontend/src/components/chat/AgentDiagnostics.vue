@@ -46,6 +46,5 @@ const navigate = () => { emit('update:modelValue',false); emit('navigate') }
 .agent-diagnostics-dialog .diagnostics-flags dl { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; margin:15px 0; }
 .agent-diagnostics-dialog .diagnostics-flags dd { margin:5px 0 0; color:var(--app-text); }
 .agent-diagnostics-dialog summary:focus-visible { outline:2px solid var(--app-primary); outline-offset:4px; border-radius:3px; }
-@media(max-width:480px) { .agent-diagnostics-dialog .diagnostics-flags dl { grid-template-columns:minmax(0,1fr); gap:10px; } }
 @media(prefers-reduced-motion:reduce) { .agent-diagnostics-dialog,.el-overlay:has(.agent-diagnostics-dialog) { animation:none!important; transition:none!important; } }
 </style>

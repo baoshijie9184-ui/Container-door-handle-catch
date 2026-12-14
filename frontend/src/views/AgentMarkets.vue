@@ -216,7 +216,6 @@ onBeforeUnmount(() => { generation++ })
 .market-card-enter-from,.market-card-leave-to { opacity:0; transform:translateY(6px); }
 .market-card-leave-active { position:absolute; width:var(--market-card-width); box-sizing:border-box; pointer-events:none; }
 @media(max-width:1100px) { .market-grid { --market-card-width:calc((100% - 18px) / 2); grid-template-columns:repeat(2,minmax(0,1fr)); } }
-@media(max-width:640px) { .market-header { flex-wrap:wrap; } .market-grid { --market-card-width:100%; } .market-grid,.market-management-links { grid-template-columns:minmax(0,1fr); } .market-intro,.market-item { padding:16px; } .search-filters { grid-template-columns:minmax(0,1fr); } .market-result-heading { flex-wrap:wrap; } .market-capabilities dt { flex-wrap:wrap; } }
 @media(prefers-reduced-motion:reduce) { .market-card-enter-active,.market-card-leave-active,.market-card-move,.type-filters button { transition:none; } .market-card-enter-from,.market-card-leave-to,.type-filters button:active { transform:none; } }
 </style>
 

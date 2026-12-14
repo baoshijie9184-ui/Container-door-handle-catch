@@ -154,6 +154,5 @@ onUnmounted(() => {
 .question-nav-text { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; white-space:normal; overflow-wrap:anywhere; font-size:12px; line-height:1.75; }
 .question-popover-enter-active,.question-popover-leave-active { transition:opacity 180ms ease,transform 180ms ease; transform-origin:top right; }
 .question-popover-enter-from,.question-popover-leave-to { opacity:0; transform:translateY(-4px); }
-@media(max-width:480px) { .question-navigator { right:8px; } .question-nav-popover { right:-2px; } }
 @media(prefers-reduced-motion:reduce) { .question-nav-trigger,.question-nav-item,.question-popover-enter-active,.question-popover-leave-active { transition:none; } .question-popover-enter-from,.question-popover-leave-to { transform:none; } }
 </style>

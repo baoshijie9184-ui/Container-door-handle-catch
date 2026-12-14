@@ -1056,10 +1056,6 @@ async function validateCollaborationAccess(){
 :global(.board-calibration-dialog .el-dialog__footer) {
   flex:none; padding-top:12px; border-top:1px solid var(--app-border); background:var(--app-surface);
 }
-@media (max-width:600px) {
-  :global(.board-calibration-dialog .el-dialog__footer .el-button) { min-height:42px; }
-  .board-calibration-form :deep(.el-select__placeholder),.board-calibration-form :deep(input),.board-calibration-form :deep(textarea) { font-size:16px; }
-}
 .image-detection-container {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -1395,7 +1391,6 @@ async function validateCollaborationAccess(){
 .single-submission-summary dt { color:var(--app-text-secondary); font-size:12px; line-height:1.8; }
 .single-submission-summary dd { margin:4px 0 0; color:var(--app-text); font-size:12px; line-height:1.8; overflow-wrap:anywhere; }
 .detection-input-note button:focus-visible { outline:2px solid var(--app-primary); outline-offset:3px; }
-@media(max-width:480px) { .single-submission-summary { grid-template-columns:minmax(0,1fr); } }
 .detection-entry-btn {
   cursor: pointer;
   font: inherit;

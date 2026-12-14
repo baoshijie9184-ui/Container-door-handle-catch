@@ -39,7 +39,6 @@
 .detection-transfer-reviews button { transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease, transform 150ms ease; }
 .detection-transfer-reviews button:not(:disabled):active { transform: scale(.985); }
 @keyframes transfer-decision-in { from { opacity: 0; } to { opacity: 1; } }
-@media (max-width: 480px) { .detection-transfer-reviews .transfer-record { padding: 14px; } .detection-transfer-reviews .transfer-buttons > button { flex: 1 1 auto; min-height: 36px; } .detection-transfer-reviews .transfer-decision-actions > button { min-height: 36px; } }
 @media (prefers-reduced-motion: reduce) { .detection-transfer-reviews .transfer-decision { animation: none; } .detection-transfer-reviews button { transition: none; transform: none; } }
 .detection-transfer-reviews.is-unavailable { padding: 8px 0; border: 0; background: transparent; }
 .detection-transfer-reviews .transfer-availability { color: var(--app-text-secondary, #475569); font-size: 12px; line-height: 1.85; }

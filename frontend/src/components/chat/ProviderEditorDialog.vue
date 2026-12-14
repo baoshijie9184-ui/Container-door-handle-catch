@@ -1128,10 +1128,4 @@ function submit() {
   background: #27272a;
   border-color: #27272a;
 }
-@media (max-width: 640px) {
-  .dsh-two-col,
-  .dsh-custom-param {
-    grid-template-columns: 1fr;
-  }
-}
 </style>

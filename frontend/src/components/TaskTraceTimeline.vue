@@ -238,13 +238,4 @@ const count = computed(() => groups.value?.reduce((sum, group) => sum + group.ro
   outline: 2px solid var(--app-primary, #2563eb);
   outline-offset: 3px;
 }
-@media (max-width: 580px) {
-  .task-trace-timeline {
-    padding: 14px;
-  }
-  .task-trace-timeline time {
-    flex-basis: 100%;
-    margin-left: 0;
-  }
-}
 </style>

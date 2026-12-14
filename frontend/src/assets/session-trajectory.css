@@ -127,7 +127,6 @@
 
 .session-trajectory :is(button,input,.trajectory-list):focus-visible { outline:2px solid #86a9ed; outline-offset:2px; }
 @media(max-width:860px){ .trajectory-workspace-body { flex-direction:column; } .ti-inspector { flex:0 0 auto; max-width:none; min-width:0; max-height:52%; border-left:0; border-top:1px solid #e5e7eb; } }
-@media(max-width:640px){ .trajectory-toolbar,.trajectory-map{padding-inline:12px} .trajectory-search{margin-left:0;width:100%} .trajectory-time,.trajectory-turn-gutter{display:none} }
 @media(prefers-reduced-motion:reduce){ .trajectory-block,.trajectory-row-main{transition:none} }
 
 /* View switch shared by the main-site chat and the Agent workbench. */

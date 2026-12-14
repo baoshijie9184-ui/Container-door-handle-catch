@@ -86,6 +86,5 @@ const longText=value=>typeof value==='string' && (value.length>480 || value.spli
 .model-storage-chevron{transition:transform 180ms ease}
 .model-storage-details[open] summary .model-storage-chevron{transform:rotate(180deg)}
 .model-storage-details summary:focus-visible{outline:2px solid var(--app-primary);outline-offset:3px;border-radius:3px}
-@media(max-width:600px){.model-detail-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.model-detail-facts{grid-template-columns:1fr;gap:4px}.model-detail-facts dd{margin-bottom:9px}}
 @media(prefers-reduced-motion:reduce){.model-storage-details summary,.model-storage-chevron{transition:none}}
 </style>

@@ -6,7 +6,6 @@
     :class="{ 'is-dragging': isDragging, 'is-docked': posX===null, 'is-compact': compact }"
     :style="btnStyle"
     @mousedown="onMouseDown"
-    @touchstart.passive="onTouchStart"
     @click="onClick"
     title="打开智能助手"
     aria-label="打开智能助手"
@@ -85,13 +84,6 @@ const onMouseDown = (e) => {
   document.addEventListener('mouseup', onMouseUp)
 }
 
-const onTouchStart = (e) => {
-  const touch = e.touches[0]
-  startDrag(touch.clientX, touch.clientY)
-  document.addEventListener('touchmove', onTouchMove, { passive: false })
-  document.addEventListener('touchend', onTouchEnd)
-}
-
 const startDrag = (clientX, clientY) => {
   isDragging.value = true
   hasMoved = false
@@ -104,12 +96,6 @@ const startDrag = (clientX, clientY) => {
 
 const onMouseMove = (e) => {
   moveDrag(e.clientX, e.clientY)
-}
-
-const onTouchMove = (e) => {
-  e.preventDefault()
-  const touch = e.touches[0]
-  moveDrag(touch.clientX, touch.clientY)
 }
 
 const moveDrag = (clientX, clientY) => {
@@ -138,12 +124,6 @@ const onMouseUp = () => {
   document.removeEventListener('mouseup', onMouseUp)
 }
 
-const onTouchEnd = () => {
-  endDrag()
-  document.removeEventListener('touchmove', onTouchMove)
-  document.removeEventListener('touchend', onTouchEnd)
-}
-
 const endDrag = () => {
   isDragging.value = false
   if (hasMoved && posX.value !== null) {
@@ -166,8 +146,6 @@ onUnmounted(() => {
   window.removeEventListener('resize', clampToViewport)
   document.removeEventListener('mousemove', onMouseMove)
   document.removeEventListener('mouseup', onMouseUp)
-  document.removeEventListener('touchmove', onTouchMove)
-  document.removeEventListener('touchend', onTouchEnd)
 })
 </script>
 
@@ -193,7 +171,6 @@ onUnmounted(() => {
   transition: background-color 180ms ease,box-shadow 180ms ease,transform 180ms ease;
   letter-spacing: 0.02em;
   user-select: none;
-  touch-action: none;
 }
 
 .launcher-btn.is-docked {
@@ -232,25 +209,5 @@ onUnmounted(() => {
   white-space: nowrap;
 }
 
-@media (max-width: 768px) {
-  .launcher-btn {
-    width:44px;
-    height:44px;
-    right:16px;
-    bottom:calc(16px + env(safe-area-inset-bottom,0px));
-    justify-content:center;
-    padding:0;
-    gap:0;
-  }
-
-  .launcher-icon {
-    width: 32px;
-    height: 32px;
-  }
-
-  .launcher-text {
-    display:none;
-  }
-}
 @media(prefers-reduced-motion:reduce) { .launcher-btn { transition:none; }.launcher-btn:active:not(.is-dragging) { transform:none; } }
 </style>

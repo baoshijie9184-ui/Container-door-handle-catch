@@ -28,12 +28,4 @@
 .assignment-review-registration[open] > summary .assignment-review-chevron { transform:rotate(180deg); }
 .assignment-review :is(summary,pre):focus-visible { outline:2px solid var(--app-primary); outline-offset:3px; border-radius:3px; }
 .assignment-review pre:focus-visible { outline-offset:-2px; }
-@media(max-width:520px) {
- .assignment-review-columns { display:none; }
- .assignment-review-pair { grid-template-columns:minmax(0,1fr); gap:10px; }
- .assignment-review-side { position:static; display:block; width:auto; height:auto; margin:0 0 3px; overflow:visible; clip:auto; clip-path:none; white-space:normal; color:var(--app-text-secondary); font-size:12px; line-height:1.8; }
- .assignment-review-value[data-side=proposed] .assignment-review-side { color:var(--app-primary); }
- :is(.agent-shell,.chat-workspace,.action-page) .agent-action-list .assignment-review dl.assignment-review-facts { grid-template-columns:minmax(0,1fr); gap:3px; }
- .assignment-review .assignment-review-facts dd { margin-bottom:7px; }
-}
 @media(prefers-reduced-motion:reduce) { .assignment-review-full summary,.assignment-review-registration > summary,.assignment-review-chevron { transition:none; } }

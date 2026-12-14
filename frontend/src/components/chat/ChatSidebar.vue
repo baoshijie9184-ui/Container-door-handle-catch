@@ -974,7 +974,6 @@ const handleDeleteProject = async (projectId) => {
   align-items: center;
   justify-content: center;
   cursor: col-resize;
-  touch-action: none;
   outline: none;
 }
 
@@ -1521,7 +1520,6 @@ const handleDeleteProject = async (projectId) => {
 .session-empty button { border: 0; border-radius: 6px; padding: 6px 10px; color: #2563eb; background: #eff6ff; cursor: pointer; }
 .chat-sidebar button:focus-visible, .chat-sidebar input:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
 .session-item:focus-within .session-more-btn { opacity: 1; }
-@media (hover: none) { .session-more-btn { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .chat-sidebar, .session-item, .sidebar-history-heading button { transition: none; } .session-item.dragging { transform: none; } }
 </style>
 <style>

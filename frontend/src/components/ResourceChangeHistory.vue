@@ -221,10 +221,4 @@ async function validateDetailAccess() {
 .change-diff h4 { font-size: 12.5px; margin: 0 0 5px; color: var(--app-text-secondary); }
 .change-diff pre { margin: 0; padding: 10px 12px; background: var(--app-surface-muted); border: 1px solid var(--app-border); border-radius: 6px; max-height: 240px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: 13px/1.65 inherit; }
 .change-diff pre:focus-visible { outline: 2px solid var(--app-primary); }
-@media (max-width: 640px) {
-  .change-history { padding: 14px; }
-  .change-history-heading { flex-direction: column; }
-  .change-diff > div { grid-template-columns: 1fr; }
-  .change-timeline-heading time { margin-left: 0; width: 100%; }
-}
 </style>

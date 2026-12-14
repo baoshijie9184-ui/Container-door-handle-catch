@@ -387,19 +387,5 @@ useResourceChanges({resourceType:'DEVICE',resourceId:deviceId,isEditing:()=>dele
   }
 }
 
-@media (max-width: 640px) {
-  .device-facts {
-    grid-template-columns: 1fr;
-    gap: 10px;
-  }
-  .emp-info-grid {
-    grid-template-columns: 1fr;
-    width: 100%;
-  }
-  .employee-card-inner {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-}
 
 </style>

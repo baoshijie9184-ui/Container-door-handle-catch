@@ -29,6 +29,6 @@ with sync_playwright() as p:
   with page.expect_download() as downloaded:rail.get_by_role('button',name='下载',exact=True).click()
   assert downloaded.value.suggested_filename=='_script_验收.html' or downloaded.value.suggested_filename=='<script>验收.html';checks.append(kind+' authorized download uses filename')
   denied=True;rail.get_by_role('button',name='预览',exact=True).click();expect(rail.get_by_role('alert')).to_contain_text('无权读取');expect(dialog).not_to_be_visible();expect(rail.get_by_role('button',name='预览',exact=True)).not_to_be_visible();expect(rail).not_to_contain_text('<script>验收.html');checks.append(kind+' revoked read removes metadata and actions');denied=False
-  page.screenshot(path=str(OUT/(kind+'-desktop.png')),full_page=True);page.set_viewport_size({'width':390,'height':844});assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1');page.screenshot(path=str(OUT/(kind+'-mobile.png')),full_page=True);page.close();context.close()
+  page.screenshot(path=str(OUT/(kind+'-desktop.png')),full_page=True);page.set_viewport_size({'width':1024,'height':768});assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1');page.screenshot(path=str(OUT/(kind+'-compact.png')),full_page=True);page.close();context.close()
  browser.close()
 assert not errors,errors;(OUT/'results.json').write_text(json.dumps({'checks':checks,'javascriptErrors':errors},ensure_ascii=False,indent=2),encoding='utf8');print(json.dumps({'passed':len(checks),'javascriptErrors':errors}))

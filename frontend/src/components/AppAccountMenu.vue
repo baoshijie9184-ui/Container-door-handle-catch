@@ -62,7 +62,6 @@ watch(()=>[props.username,props.role,props.department,props.scope],()=>{menu.val
 .app-account-menu.is-compact { width:36px; max-width:36px; }
 .app-account-trigger.is-compact { justify-content:center; width:36px; min-height:36px; padding:1px; }
 .app-account-trigger:focus-visible { outline:2px solid var(--app-primary); outline-offset:3px; }
-@media(max-width:640px) { .app-account-trigger:not(.is-compact) { gap:5px; padding:4px; }.app-account-trigger-copy { display:none; }.app-account-trigger:not(.is-compact) .app-account-avatar { width:30px; height:30px; flex-basis:30px; } }
 @media(prefers-reduced-motion:reduce) { .app-account-trigger,.app-account-chevron { transition:none; }.app-account-trigger:active { transform:none; } }
 </style>
 <style>

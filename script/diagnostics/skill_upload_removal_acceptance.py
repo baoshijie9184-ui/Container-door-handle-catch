@@ -73,14 +73,14 @@ with sync_playwright() as p:
     assert state.ok and state.json()['status']=='INSTALLED' and not state.json()['enabled']
     passed('market_navigation_and_existing_local_mcp_are_preserved')
 
-    mobile = browser.new_context(viewport={'width':390, 'height':844}, reduced_motion='reduce')
-    mobile_page = mobile.new_page()
-    mobile_page.on('pageerror', lambda error: errors.append(str(error)))
-    login(mobile_page, 'supervisor.demo')
-    assert mobile_page.locator('input[type=file]').count() == 0
-    assert mobile.request.get(base + '/api/agent/skills/sources').ok
-    mobile_page.screenshot(path=str(root / 'work/skill-upload-removed-mobile.png'), full_page=True, animations='disabled')
-    passed('supervisor_mobile_page_loads_without_upload_controls')
+    supervisor_context = browser.new_context(viewport={'width':1024, 'height':768}, reduced_motion='reduce')
+    supervisor_page = supervisor_context.new_page()
+    supervisor_page.on('pageerror', lambda error: errors.append(str(error)))
+    login(supervisor_page, 'supervisor.demo')
+    assert supervisor_page.locator('input[type=file]').count() == 0
+    assert supervisor_context.request.get(base + '/api/agent/skills/sources').ok
+    supervisor_page.screenshot(path=str(root / 'work/skill-upload-removed-compact.png'), full_page=True, animations='disabled')
+    passed('supervisor_page_loads_without_upload_controls')
 
     anonymous = browser.new_context()
     assert anonymous.request.get(base + '/api/agent/skills').status in (401,403)

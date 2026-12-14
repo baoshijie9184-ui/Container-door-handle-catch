@@ -13,7 +13,7 @@ checks=[];errors=[]
 with sync_playwright() as playwright:
  browser=playwright.chromium.launch(headless=True)
  for kind,url in [('Vue','http://127.0.0.1:3011/#/agent/chat'),('React','http://127.0.0.1:5175/')]:
-  for size,viewport in [('desktop',{'width':1500,'height':1100}),('mobile',{'width':390,'height':844})]:
+  for size,viewport in [('desktop',{'width':1500,'height':1100}),('compact',{'width':1024,'height':768})]:
    namespace['run'].update(phase='IDLE',runId=None,local=False,text='');namespace['inputs'].clear()
    state={'version':9,'posts':[],'catalogReads':0}
    item={'id':str(uuid.uuid4()),'kind':'EXECUTION','status':'NEEDS_REVIEW','revision':0,'data':{'title':'模型恢复验收任务','modelConfigVersion':7,'modelDefault':'dashscope:old','modelId':''}}

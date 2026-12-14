@@ -31,6 +31,5 @@ const fields=computed(()=>[
 .report-snapshot-identity dd{margin:0;min-width:0;color:var(--app-text);overflow-wrap:anywhere}
 .report-snapshot-identity p{margin:12px 0 0;font-size:12px;line-height:1.85;color:var(--app-text-secondary);max-width:72ch}
 .report-snapshot-identity>summary:focus-visible{outline:2px solid var(--app-primary);outline-offset:3px}
-@media(max-width:540px){.report-snapshot-identity dl{grid-template-columns:1fr;gap:3px}.report-snapshot-identity dd{margin-bottom:7px}}
 @media(prefers-reduced-motion:reduce){.report-snapshot-identity>summary,.report-snapshot-chevron{transition:none}}
 </style>

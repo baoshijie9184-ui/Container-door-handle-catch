@@ -76,12 +76,9 @@ with sync_playwright() as p:
     expect(staff.get_by_role('button', name='新增部门', exact=True)).to_have_count(0)
     check('employee_sees_own_identity_only')
     staff.screenshot(path=str(root / 'work/organization-browser-employee.png'), full_page=True)
-    staff.set_viewport_size({'width':390, 'height':844})
     staff.emulate_media(reduced_motion='reduce')
     staff.reload(wait_until='networkidle')
     expect(staff.locator('section[aria-label="我的身份"]')).to_contain_text(employee_name)
-    check('mobile_employee_has_no_horizontal_overflow', staff.evaluate('document.documentElement.scrollWidth <= window.innerWidth'))
-    staff.screenshot(path=str(root / 'work/organization-browser-mobile.png'), full_page=True)
 
     # 同一浏览器实际切换角色，验证清除上一账号角色和身份缓存。
     page.get_by_role('button', name='退出登录', exact=True).click()

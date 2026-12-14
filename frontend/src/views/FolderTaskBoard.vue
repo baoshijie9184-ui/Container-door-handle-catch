@@ -770,11 +770,4 @@ onBeforeUnmount(()=>{
   .board-card { padding-inline:12px; }
   .board-panel footer { padding-inline:11px; }
 }
-@media (pointer:coarse), (max-width:600px) {
-  .board-heading .el-button,.board-heading a,.task-search :deep(.el-button),.task-search :deep(.el-input__wrapper),.phases button {
-    min-height:44px;
-  }
-  .task-search :deep(input),.colleague-search :deep(input) { font-size:16px; }
-  .board-card-heading :deep(.metadata-link) { min-height:44px; }
-}
 </style>

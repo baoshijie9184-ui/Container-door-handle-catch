@@ -933,16 +933,6 @@ onMounted(async () => {
 .upload-feedback-enter-active,.upload-feedback-leave-active { transition:opacity var(--app-transition-base); }
 .upload-feedback-enter-from,.upload-feedback-leave-to { opacity:0; }
 
-@media (max-width:500px) {
-  .folder-picker { min-height:158px; padding:15px; }
-  .selected-folder { gap:8px; padding:9px; }
-  .selected-folder-icon { width:34px; height:34px; font-size:19px; }
-  .replace-folder { padding-inline:8px; font-size:12px; }
-  .capture-meta-form, .capture-location { grid-template-columns:1fr; gap:9px; }
-  .capture-json-row { padding:6px 9px; }
-  .upload-submit-row { align-items:stretch; flex-direction:column; }
-  .upload-action { width:100%; }
-}
 :global(.upload-capture-dialog) { display:flex; flex-direction:column; max-height:88dvh; }
 :global(.upload-capture-dialog .el-dialog__body) { min-height:0; overflow:auto; overscroll-behavior:contain; }
 @media (prefers-reduced-motion:reduce) {

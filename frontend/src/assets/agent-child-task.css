@@ -15,5 +15,4 @@
 .agent-workbench .wb-child-cancel { margin-top:18px; padding-top:12px; border-top:1px solid var(--app-border); }
 .agent-workbench .wb-child-cancel > p { margin:0 0 10px; color:var(--app-text-secondary); font-size:12px; line-height:1.9; }
 .agent-workbench .wb-child-task :is(summary,pre,button,textarea):focus-visible { outline:2px solid var(--app-primary); outline-offset:3px; }
-@media(max-width:480px) { .agent-workbench .wb-child-followup > button { width:100%; justify-content:center; }.agent-workbench .wb-child-result pre { max-height:260px; } }
 @media(prefers-reduced-motion:reduce) { .agent-workbench .wb-child-task button,.agent-workbench .wb-child-task button:hover,.agent-workbench .wb-child-task button:active { transition:none; transform:none; } }

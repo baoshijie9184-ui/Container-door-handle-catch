@@ -1,4 +1,4 @@
-"""Read-only desktop/mobile inspection after the mutating skill review acceptance."""
+"""Read-only desktop inspection after the mutating skill review acceptance."""
 import json
 from pathlib import Path
 from playwright.sync_api import sync_playwright,expect
@@ -8,7 +8,7 @@ fixture=json.loads((root/'work/skill-evolution-local-mysql.json').read_text(enco
 checks=[]; errors=[]
 with sync_playwright() as p:
     browser=p.chromium.launch(headless=True)
-    for role,width,height in [('supervisor.demo',1440,1000),('inspector.demo',390,844)]:
+    for role,width,height in [('supervisor.demo',1440,1000),('inspector.demo',1024,768)]:
         context=browser.new_context(viewport={'width':width,'height':height},reduced_motion='reduce'); page=context.new_page()
         page.on('pageerror',lambda error:errors.append(str(error)))
         page.goto('http://127.0.0.1:3001/#/login',wait_until='networkidle')
@@ -22,7 +22,7 @@ with sync_playwright() as p:
         body=dialog.locator('.el-dialog__body');assert body.evaluate('(node)=>node.scrollHeight>node.clientHeight && node.scrollWidth<=node.clientWidth+1')
         checks.append({'name':role+'_dialog_fits_viewport_and_scrolls_internally','passed':True})
         body.evaluate('(node)=>node.scrollTop=0')
-        page.screenshot(path=str(root/('work/skill-evolution-browser-desktop.png' if width>1000 else 'work/skill-evolution-browser-mobile.png')),full_page=True,animations='disabled')
+        page.screenshot(path=str(root/('work/skill-evolution-browser-desktop.png' if role=='supervisor.demo' else 'work/skill-evolution-browser-compact.png')),full_page=True,animations='disabled')
         context.close()
     assert not errors
     browser.close()

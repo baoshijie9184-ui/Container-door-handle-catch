@@ -56,7 +56,7 @@ with sync_playwright() as p:
         dialog.get_by_role('button',name='卸载此链接技能').click();page.get_by_role('button',name='确认卸载',exact=True).click();expect(dialog.get_by_role('button',name='卸载此链接技能')).to_have_count(0)
         after=employee.request.get(base+'/api/agent/skills/'+skill_id).json();assert after['lifecycle']=='ARCHIVED' and after.get('activeVersion') is None and after['versions'][0]['sha256']==v['sha256']
         passed('owner_uninstall_disables_loading_and_preserves_original_version_and_audit')
-        dialog.locator('.el-dialog__headerbtn').click();page.set_viewport_size({'width':390,'height':844});page.locator('.link-install-panel').evaluate("el=>el.scrollIntoView({block:'start'})");page.screenshot(path=str(root/'work/skill-links-mobile.png'),animations='disabled');assert page.evaluate('document.documentElement.scrollWidth <= innerWidth');assert not errors
-        passed('mobile_layout_has_no_page_overflow_or_javascript_errors')
+        dialog.locator('.el-dialog__headerbtn').click();page.set_viewport_size({'width':1024,'height':768});page.locator('.link-install-panel').evaluate("el=>el.scrollIntoView({block:'start'})");page.screenshot(path=str(root/'work/skill-links-compact.png'),animations='disabled');assert page.evaluate('document.documentElement.scrollWidth <= innerWidth');assert not errors
+        passed('compact_layout_has_no_page_overflow_or_javascript_errors')
     finally:
         artifact.update({'passed':len(checks)==7 and not errors,'javascriptErrors':errors});(root/'work/skill-links-browser-acceptance.json').write_text(json.dumps(artifact,ensure_ascii=False,indent=2),encoding='utf-8');employee.close();boss.close();browser.close()

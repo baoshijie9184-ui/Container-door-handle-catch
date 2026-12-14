@@ -126,8 +126,6 @@ onErrorCaptured((err, instance, info) => {
 }
 .global-notice-enter-active,.global-notice-leave-active { transition:opacity 180ms ease,transform 180ms ease; }
 .global-notice-enter-from,.global-notice-leave-to { opacity:0; transform:translateY(-4px); }
-@media(max-width:640px) { .global-error-bar { gap:8px; padding:12px; } .global-error-home { align-self:center; } }
-@media(max-width:420px) { .global-error-home { flex-basis:52px; flex-shrink:1; flex-wrap:wrap; justify-content:center; text-align:center; } }
 @media(prefers-reduced-motion:reduce) { .global-notice-enter-active,.global-notice-leave-active,.nprogress-bar,.global-error-close,.global-error-actions :is(button,a) { transition:none; transform:none; } }
 
 /* 页面过渡动画 */

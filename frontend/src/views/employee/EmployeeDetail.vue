@@ -391,14 +391,5 @@ useResourceChanges({resourceType:'EMPLOYEE',resourceId:employeeId,refresh:async(
   }
 }
 
-@media (max-width: 640px) {
-  .profile-grid {
-    grid-template-columns: 1fr;
-    width: 100%;
-  }
-  .employee-profile {
-    flex-direction: column;
-  }
-}
 
 </style>

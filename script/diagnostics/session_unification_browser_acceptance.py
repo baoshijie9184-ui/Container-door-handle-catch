@@ -20,7 +20,7 @@ with sync_playwright() as p:
     browser=p.chromium.launch(headless=True)
     employee=browser.new_context(viewport={'width':1440,'height':1000},reduced_motion='reduce')
     page=employee.new_page();page.on('pageerror',lambda e:errors.append(str(e)))
-    other=browser.new_context(viewport={'width':390,'height':844},reduced_motion='reduce')
+    other=browser.new_context(viewport={'width':1024,'height':768},reduced_motion='reduce')
     boss=other.new_page();boss.on('pageerror',lambda e:errors.append(str(e)))
     try:
         login(page,'inspector.demo');login(boss,'supervisor.demo')
@@ -67,11 +67,9 @@ with sync_playwright() as p:
         selected=agent.url;assert 'sessionId=' in selected and session not in selected
         agent.reload(wait_until='networkidle');expect(sender).to_be_enabled();assert agent.url==selected;expect(bubbles).not_to_contain_text('主站第一轮问题')
         passed('new_session_keeps_chat_history_separate')
-        agent.set_viewport_size({'width':390,'height':844});agent.screenshot(path=str(root/'work/session-unification-react-mobile.png'),animations='disabled')
-        assert agent.evaluate('document.documentElement.scrollWidth <= innerWidth')
         agent.set_viewport_size({'width':1440,'height':1000});agent.screenshot(path=str(root/'work/session-unification-react-desktop.png'),animations='disabled')
         page.screenshot(path=str(root/'work/session-unification-vue.png'),animations='disabled')
-        passed('desktop_mobile_toolbar_and_history_render_without_overflow')
+        passed('desktop_compact_toolbar_and_history_render_without_overflow')
         anonymous=browser.new_context();assert anonymous.request.get(base+'/api/chat-assistant/sessions').status in (401,403);anonymous.close()
         health=employee.request.get('http://127.0.0.1:8081/health').json();assert 'ACCOUNT' in health['memory_scopes']
         assert not errors,errors

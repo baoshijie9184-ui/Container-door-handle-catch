@@ -369,10 +369,6 @@
   .agent-shell .chat-welcome { padding: 24px 0 16px; }
 }
 
-@media (max-width: 540px) {
-  .agent-chat-page .empty-title,
-  .agent-shell .chat-welcome h2 { font-size: 20px; line-height: 28px; }
-}
 
 @media (prefers-reduced-motion: reduce) {
   :is(.agent-chat-page, .agent-shell) *,

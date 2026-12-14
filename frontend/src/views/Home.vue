@@ -1634,11 +1634,6 @@ button.highlight-card { text-align:left; font:inherit; color:inherit; cursor:poi
   line-height: 1.35;
   color: var(--app-text-secondary);
 }
-@media (max-width: 640px) {
-  .distribution-maintenance-strip {
-    grid-template-columns: 1fr;
-  }
-}
 
 /* ── 摘要列表 ── */
 

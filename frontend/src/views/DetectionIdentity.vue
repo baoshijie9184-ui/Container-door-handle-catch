@@ -247,16 +247,6 @@ onMounted(async () => { await refresh(); const id = route.query.identityReceipt;
 :global(.identity-confirmation-dialog) { width: calc(100vw - 32px); max-width: 680px; max-height: 90vh; max-height: 90dvh; overflow-y: auto; }
 :global(.identity-confirmation-dialog .el-message-box__btns) { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
 :global(.identity-confirmation-dialog .el-message-box__btns .el-button + .el-button) { margin-left: 0; }
-@media (max-width: 640px) {
-  .identity-page-header { align-items: flex-start; }
-  .identity-page h2 { font-size: 21px; }
-  .identity-overview { grid-template-columns: minmax(0, 1fr); gap: 10px; }
-  .identity-overview > div { padding: 14px; }
-  .receipt-search { flex-wrap: wrap; }
-  .receipt-search .el-input { flex-basis: 100%; }
-  .receipt-detail { padding-left: 10px; }
-  .heading-icon { flex-basis: 40px; width: 40px; height: 40px; }
-}
 @media (prefers-reduced-motion: reduce) {
   .identity-receipt-enter-active, .identity-receipt-leave-active { transition: none; }
   .identity-receipt-enter-from, .identity-receipt-leave-to { transform: none; }

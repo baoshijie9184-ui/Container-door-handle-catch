@@ -231,20 +231,6 @@ defineExpose({ focusNavigation: () => pager.value?.focus() })
 .evidence-comparison :is(button,a):focus-visible,.comparison-zoom-actions :is(button,a):focus-visible { outline:2px solid var(--app-primary); outline-offset:3px; }
 .comparison-image-button > span { transition:background-color 180ms ease,color 180ms ease; }
 @media(max-width:920px) { .comparison-images.has-trial { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media(max-width:640px) { .evidence-comparison { padding-bottom:18px; }.comparison-images, .comparison-images.has-trial { grid-template-columns:minmax(0,1fr); }.comparison-image-button { height:230px; }.comparison-image-empty { min-height:230px; } }
-@media(max-width:640px) {
-  .compact-comparison > header { gap:8px; margin-bottom:8px; }
-  .compact-comparison header p { display:none; }
-  .compact-comparison .comparison-toolbar { margin-bottom:8px; }
-  .compact-comparison .comparison-images { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
-  .compact-comparison figcaption { padding:0 7px; gap:0 4px; }
-  .compact-comparison figcaption a { justify-content:center; width:36px; min-height:36px; }
-  .compact-comparison .external-label { display:none; }
-  .compact-comparison .comparison-image-button { height:clamp(104px, 34vw, 158px); }
-  .compact-comparison .comparison-image-button > span { right:4px; bottom:4px; gap:3px; padding:3px 4px; }
-  .compact-comparison .comparison-image-empty { min-height:132px; padding:8px; }
-  .compact-comparison .comparison-filename { padding:5px 7px; font-size:11px; }
-}
 .no-annotation-alert {
   display: flex;
   align-items: center;

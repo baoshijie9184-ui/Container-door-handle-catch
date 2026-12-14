@@ -280,10 +280,6 @@ const formatTime = beijingClock
   color: #0f1115;
 }
 
-@media (max-width: 540px) {
-  .msg-empty { min-height: 220px; padding-top: 16px; }
-  .empty-title { font-size: 20px; line-height: 28px; }
-}
 
 /* ── 消息行 ── */
 .msg-row {

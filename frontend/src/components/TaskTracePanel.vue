@@ -497,32 +497,6 @@ defineExpose({
   outline: 2px solid var(--app-primary, #2563eb);
   outline-offset: 3px;
 }
-@media (max-width: 640px) {
-  .task-trace-heading h3 {
-    font-size: 16px;
-  }
-  .task-trace-navigation {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .task-trace-responsibility {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .task-trace-storage > div {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 3px;
-  }
-  .task-trace-image-counts {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 8px;
-  }
-  .task-trace-image-counts .metric-card {
-    padding: 10px 12px;
-  }
-  .task-trace-image-counts dd {
-    font-size: 21px;
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   .task-trace-navigation button,
   .task-trace-chevron,

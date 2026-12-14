@@ -13,7 +13,6 @@
 .wb-interaction-record .wb-record-copy:focus-visible { outline:2px solid var(--app-primary); outline-offset:-2px; border-radius:3px; }
 .agent-workbench .wb-interaction-record .wb-record-reading-hint { display:flex; align-items:flex-start; gap:6px; margin:8px 0 0; font-size:12px; line-height:1.85; color:var(--app-text-secondary); overflow-wrap:anywhere; }
 .wb-interaction-record .wb-record-reading-hint > :is(svg,.el-icon) { flex:0 0 auto; margin-top:4px; }
-@media(max-width:480px) { .wb-interaction-record .wb-record-copy.is-long { max-height:300px; max-height:min(300px,42dvh); } }
 
 /* Plan reading uses the same safe Markdown subset in both clients. */
 .agent-workbench .wb-record-copy .wb-record-markdown { font:inherit; color:inherit; }

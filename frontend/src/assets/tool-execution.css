@@ -718,16 +718,6 @@
   to { opacity:1; transform:scale(1.06); }
 }
 
-@media (max-width: 480px) {
-  .dsh-think-body,
-  .dsh-io-card,
-  .dsh-subcall-list {
-    margin-left:14px;
-  }
-  .dsh-accessory .dsh-duration {
-    display:none;
-  }
-}
 
 @media (prefers-reduced-motion: reduce) {
   .reply-process-chevron,

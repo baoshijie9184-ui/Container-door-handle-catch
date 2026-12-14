@@ -31,9 +31,9 @@ test('automatic read restores window, table position and text selection after th
   assert.equal(value.listeners.size, 0)
 })
 
-test('new pointer, keyboard, touch, wheel or typing intent during the read is never rolled back', async () => {
+test('new pointer, keyboard, wheel or typing intent during the read is never rolled back', async () => {
   const { preserveBrowseState } = await subject
-  for (const type of ['pointerdown', 'keydown', 'touchmove', 'wheel', 'input']) {
+  for (const type of ['pointerdown', 'keydown', 'wheel', 'input']) {
     const value = documentFixture()
     await preserveBrowseState(async () => { value.listeners.get(type)(); value.root.scrollTop = 900;
       value.table.scrollLeft = 100; value.input.selectionStart = 4 }, { documentRef: value.doc })

@@ -49,6 +49,5 @@ const expiryText=computed(()=>!props.item.lifecycle?'有效期设置未读取':p
 .memory-record .memory-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
 .memory-record .memory-actions>.el-button+.el-button{margin-left:0}
 .memory-record :is(summary,pre,a):focus-visible{outline:2px solid var(--app-primary);outline-offset:3px}
-@media(max-width:540px){.memory-record-source dl{grid-template-columns:1fr;gap:3px}.memory-record-source dd{margin-bottom:7px}.memory-record .memory-actions{width:100%}}
 @media(prefers-reduced-motion:reduce){.memory-record summary{transition:none}}
 </style>

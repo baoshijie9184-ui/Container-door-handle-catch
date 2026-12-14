@@ -20,5 +20,4 @@
 .agent-workbench .wb-context-identifiers dd + dt { margin-top:8px; }
 .agent-workbench .wb-context-identifiers code { font-size:12px; line-height:1.8; overflow-wrap:anywhere; }
 .agent-workbench .wb-context-summary :is(button,summary):focus-visible { outline:2px solid var(--app-primary); outline-offset:3px; }
-@media(max-width:420px) { .agent-workbench .wb-context-scope { grid-template-columns:minmax(0,1fr); gap:4px; }.agent-workbench .wb-context-scope dd + dt { margin-top:5px; } }
 @media(prefers-reduced-motion:reduce) { .agent-workbench .wb-context-files,.agent-workbench .wb-context-files:hover { transition:none; transform:none; } }

@@ -92,7 +92,7 @@ with sync_playwright() as p:
     passed('refresh_failure_hides_previous_catalog')
     context.close()
 
-    context = browser.new_context(viewport={'width': 390, 'height': 844}, reduced_motion='reduce')
+    context = browser.new_context(viewport={'width': 1024, 'height': 768}, reduced_motion='reduce')
     page = context.new_page()
     page.on('pageerror', lambda e: errors.append(str(e)))
     login(page, 'supervisor.demo')
@@ -104,10 +104,10 @@ with sync_playwright() as p:
     dialog = page.get_by_role('dialog', name='平台能力与接入说明')
     expect(dialog).to_be_visible()
     bounds = dialog.bounding_box()
-    assert bounds['x'] >= 0 and bounds['y'] >= 0 and bounds['x'] + bounds['width'] <= 391 and bounds['y'] + bounds['height'] <= 845
+    assert bounds['x'] >= 0 and bounds['y'] >= 0 and bounds['x'] + bounds['width'] <= 1025 and bounds['y'] + bounds['height'] <= 769
     assert dialog.locator('.el-dialog__body').evaluate('(e) => e.scrollWidth <= e.clientWidth + 1')
-    page.screenshot(path=str(ROOT / 'work/agent-market-mobile.png'), full_page=True, animations='disabled')
-    passed('supervisor_catalog_and_mobile_dialog_fit_viewport')
+    page.screenshot(path=str(ROOT / 'work/agent-market-compact.png'), full_page=True, animations='disabled')
+    passed('supervisor_catalog_and_compact_dialog_fit_viewport')
     context.close()
     browser.close()
 

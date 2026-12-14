@@ -281,6 +281,5 @@ span.task-id { color:var(--app-text-secondary); text-decoration:none; }
 .example-chip:active { transform:scale(.98); }
 .business-note { margin-top:16px; padding-top:12px; border-top:1px solid var(--app-border); color:var(--app-text-secondary); font-size:12px; line-height:1.85; }
 .business-card :is(button,a):focus-visible { outline:2px solid var(--app-primary); outline-offset:3px; border-radius:3px; }
-@media(max-width:560px) { .business-card { padding:14px; } .business-grid { grid-template-columns:minmax(0,1fr); } .metric-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media(prefers-reduced-motion:reduce) { .route-btn,.route-btn:active,.example-chip,.example-chip:active { transition:none; transform:none; } }
 </style>

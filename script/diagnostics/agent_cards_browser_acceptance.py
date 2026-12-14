@@ -51,8 +51,6 @@ with sync_playwright() as p:
         if 'collapsed' in (sidebar.get_attribute('class') or ''):
             page.get_by_title('展开会话列表', exact=True).click()
         page.locator('[data-session-id="' + fixture['sessionId'] + '"]').click()
-        if page.viewport_size['width'] < 600 and page.get_by_title('收起会话列表', exact=True).count():
-            page.get_by_title('收起会话列表', exact=True).click()
 
     context = browser.new_context(viewport={'width': 1440, 'height': 1100}); page = context.new_page(); login(page)
     page.goto('http://127.0.0.1:3001/#/agent/chat', wait_until='networkidle')
@@ -80,13 +78,6 @@ with sync_playwright() as p:
     page.wait_for_url('**/#/quality/reports?reportId=' + fixture['reportId'])
     expect(page.get_by_role('dialog', name='报告详情', exact=True)).to_contain_text('卡片验收报告 <script>文本</script>')
     check('card_link_opens_authorized_report')
-
-    mobile = browser.new_context(viewport={'width': 390, 'height': 844}, reduced_motion='reduce'); mp = mobile.new_page(); login(mp)
-    mp.goto('http://127.0.0.1:3001/#/agent/chat', wait_until='networkidle')
-    select_fixture_session(mp)
-    expect(mp.locator('.agent-result .result-card')).to_have_count(4)
-    check('mobile_cards_no_horizontal_overflow', mp.locator('.agent-result').evaluate('(node) => node.scrollWidth <= node.clientWidth + 1'))
-    mp.screenshot(path=str(root / 'work/agent-cards-browser-mobile.png'), full_page=True, animations='disabled')
 
     react = context.new_page()
     react.on('pageerror', lambda error: errors.append(str(error)))
