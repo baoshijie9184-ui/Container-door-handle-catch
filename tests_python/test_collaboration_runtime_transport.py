@@ -199,7 +199,7 @@ def test_runtime_checks_current_qualified_personnel_instead_of_only_the_role_lab
 class OwnedDatabase:
     schema = SCHEMA
 
-    def __init__(self, fk=1, tables=29, conflict=None):
+    def __init__(self, fk=1, tables=27, conflict=None):
         self.fk, self.tables, self.conflict, self.writes, self.index = fk, tables, conflict, [], 0
 
     def literal(self, value):
@@ -215,8 +215,10 @@ class OwnedDatabase:
             return {'n': int(bool(self.conflict and self.conflict in sql))}
         self.index += 1
         username = re.search(r"BINARY u.username=BINARY '([^']+)'", sql).group(1)
-        return {'id': 100 + self.index, 'role': 'SUPERVISOR' if username.endswith(('_supervisor', '_reviewer')) else 'INSPECTOR',
-                'enabled': 1, 'accountVersion': 0, 'employeeId': 200 + self.index, 'employeeType': 'DETECTION',
+        supervisor = username.endswith(('_supervisor', '_reviewer'))
+        return {'id': 100 + self.index, 'role': 'SUPERVISOR' if supervisor else 'INSPECTOR',
+                'enabled': 1, 'accountVersion': 0, 'employeeId': 200 + self.index,
+                'employeeType': 'SUPERVISOR' if supervisor else 'DETECTION',
                 'employeeStatus': 'ACTIVE', 'departmentId': 90, 'department': 'runtime-' + TOKEN,
                 'bindingVersion': 0, 'history': 1}
 
@@ -233,7 +235,8 @@ def test_seed_owns_four_distinct_qualified_people_in_one_transaction_without_fab
     assert sql.count('INSERT INTO organization_department') == 1
     assert sql.count('INSERT INTO employee(') == sql.count('INSERT INTO users(') == 4
     assert sql.count(',TRUE,0,LAST_INSERT_ID(),0,TRUE,') == 4
-    assert "'ACTIVE',0,@runtime_department" in sql and "'DETECTION','UNKNOWN'" in sql
+    assert "'ACTIVE',0,@runtime_department" in sql and sql.count("'DETECTION','UNKNOWN'") == 2
+    assert sql.count("'SUPERVISOR','UNKNOWN'") == 2
     assert not any(forbidden in sql.upper() for forbidden in ('FOREIGN_KEY_CHECKS', 'UPDATE ', 'AUDIT_EVENT', 'WORKFLOW_INSTANCE'))
     assert all(set(value) == {'username', 'password', 'role', 'userId', 'employeeId', 'departmentId'}
                for value in accounts.values())
@@ -242,7 +245,7 @@ def test_seed_owns_four_distinct_qualified_people_in_one_transaction_without_fab
 @pytest.mark.parametrize('damage', ['foreign-schema', 'foreign-key-off', 'incomplete-schema'])
 def test_seed_never_writes_an_unowned_or_incomplete_target(damage):
     database = OwnedDatabase(fk=0 if damage == 'foreign-key-off' else 1,
-                             tables=28 if damage == 'incomplete-schema' else 29)
+                             tables=26 if damage == 'incomplete-schema' else 27)
     schema = 'doorhandle' if damage == 'foreign-schema' else SCHEMA
     with pytest.raises(RuntimeError):
         scenarios.seed_owned_users(database, schema, TOKEN)
@@ -267,7 +270,7 @@ def test_fixture_account_count_is_bounded_before_database_access(count):
 
 class EmployeeDateDatabase(OwnedDatabase):
     def __init__(self, damage=None):
-        super().__init__(fk=0 if damage == 'foreign-key-off' else 1, tables=28 if damage == 'incomplete-schema' else 29)
+        super().__init__(fk=0 if damage == 'foreign-key-off' else 1, tables=26 if damage == 'incomplete-schema' else 27)
         self.damage = damage
 
     def one(self, sql):
@@ -303,3 +306,21 @@ def test_browser_employee_seed_checks_actual_legacy_text_and_absent_account_bind
     database = EmployeeDateDatabase(damage)
     with pytest.raises(RuntimeError, match='persisted unbound and unchanged'):
         scenarios.seed_employee_hire_date_fixture(database, SCHEMA, TOKEN, 90)
+
+
+def test_old_29_table_fixture_is_not_a_current_candidate():
+    database = OwnedDatabase(tables=29)
+    with pytest.raises(RuntimeError):
+        scenarios.seed_owned_users(database, SCHEMA, TOKEN)
+    with pytest.raises(RuntimeError):
+        scenarios.seed_employee_hire_date_fixture(database, SCHEMA, TOKEN, 90)
+    assert database.writes == []
+
+
+def test_supervisor_requires_the_qualified_supervisor_fixture():
+    supervisor = dict(account(), role='SUPERVISOR')
+    identity = dict(checked(), role='SUPERVISOR')
+    with pytest.raises(RuntimeError):
+        scenarios.require_account(identity, supervisor)
+    identity['identity']['employeeType'] = 'SUPERVISOR'
+    scenarios.require_account(identity, supervisor)

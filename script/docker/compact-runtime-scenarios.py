@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""HTTP assertions for an owned migrated compact target, invoked by its ECS runner.
+"""HTTP assertions for an owned migrated compact target, invoked by the local runner.
 
 No scenario creates successful inference, SDK origin, token usage or delivery
 receipts with SQL. Those facts must be produced by the candidate application,
@@ -52,6 +52,9 @@ def command_headers(resource, request_id):
     return {'X-Expected-Version': str(exact_integer(resource['version'])), 'X-Request-ID': request_id}
 
 
+EMPLOYEE_TYPES = {'INSPECTOR': 'DETECTION', 'SUPERVISOR': 'SUPERVISOR'}
+
+
 def require_account(checked, account):
     require(isinstance(checked, dict) and checked.get('authenticated') is True
             and same_user(checked.get('userId'), account['userId'])
@@ -64,7 +67,7 @@ def require_account(checked, account):
     require(same_user(identity.get('userId'), account['userId'])
             and same_user(identity.get('employeeId'), account['employeeId'])
             and same_user(identity.get('departmentId'), account['departmentId'])
-            and identity.get('employeeStatus') == 'ACTIVE' and identity.get('employeeType') == 'DETECTION'
+            and identity.get('employeeStatus') == 'ACTIVE' and identity.get('employeeType') == EMPLOYEE_TYPES[account['role']]
             and exact_integer(identity.get('bindingVersion')) == exact_integer(account.get('bindingVersion', 0)),
             'HTTP identity did not resolve its actual qualified employee binding and observed revision')
 
@@ -77,7 +80,7 @@ def seed_owned_users(db, schema, token, candidate_load_user_count=4):
             'The functional candidate needs exactly four owned qualified accounts')
     actual = db.one("SELECT JSON_OBJECT('schema',DATABASE(),'fk',@@foreign_key_checks,'tables',"
         "(SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_type='BASE TABLE'));")
-    require(actual['schema'] == schema and actual['fk'] == 1 and actual['tables'] == 29,
+    require(actual['schema'] == schema and actual['fk'] == 1 and actual['tables'] == 27,
             'Account fixture requires the complete enforced compact target')
     accounts = {}; department = 'runtime-' + token
     require(db.one('SELECT JSON_OBJECT(\'n\',COUNT(*)) FROM organization_department WHERE name='
@@ -95,7 +98,7 @@ def seed_owned_users(db, schema, token, candidate_load_user_count=4):
                        + db.literal(username) + ';')['n'] == 0, 'Owned employee already exists; do not change its qualification')
         statements.append('INSERT INTO employee(name,employee_number,contact,department,employee_type,gender,hire_date,status,version,department_id) VALUES('
             + ','.join(db.literal(value) for value in (username, username, 'fixture-not-contactable', department,
-                                                       'DETECTION', 'UNKNOWN'))
+                                                       EMPLOYEE_TYPES[role], 'UNKNOWN'))
             + ',UTC_DATE(),\'ACTIVE\',0,@runtime_department);')
         # Provisioning initial fixture facts is not an executed binding command.
         # Keep version 0 and do not manufacture a business/audit receipt with SQL.
@@ -115,7 +118,7 @@ def seed_owned_users(db, schema, token, candidate_load_user_count=4):
         require(exact_integer(identity['id'], 1) > 0 and identity['role'] == account['role']
                 and identity['enabled'] == 1 and identity['accountVersion'] == 0 and identity['bindingVersion'] == 0
                 and identity['history'] == 1 and identity['employeeStatus'] == 'ACTIVE'
-                and identity['employeeType'] == 'DETECTION' and identity['department'] == department,
+                and identity['employeeType'] == EMPLOYEE_TYPES[account['role']] and identity['department'] == department,
                 'New owned qualified account was not persisted with its initial binding')
         account.update(userId=exact_integer(identity['id'], 1), employeeId=exact_integer(identity['employeeId'], 1),
                        departmentId=exact_integer(identity['departmentId'], 1))
@@ -130,7 +133,7 @@ def seed_employee_hire_date_fixture(db, schema, token, department_id):
     department_id = exact_integer(department_id, 1)
     actual = db.one("SELECT JSON_OBJECT('schema',DATABASE(),'fk',@@foreign_key_checks,'tables',"
         "(SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_type='BASE TABLE'));")
-    require(actual['schema'] == schema and actual['fk'] == 1 and actual['tables'] == 29,
+    require(actual['schema'] == schema and actual['fk'] == 1 and actual['tables'] == 27,
             'Employee fixture requires the complete enforced compact target')
     department = 'runtime-' + token
     number, legacy = 'BD' + token[:16], '2020年春'
