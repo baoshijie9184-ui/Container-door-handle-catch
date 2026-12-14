@@ -13,7 +13,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.jdbc.datasource.init.ScriptUtils;
 
-/** Actual V53 source, compact target, and two pre-provisioned empty schemas on one admitted ECS. */
+/** Actual V53 source, compact target, and two pre-provisioned empty schemas on one isolated local instance. */
 public final class ModelFileMigrationFixture implements AutoCloseable {
     private final DualSchemaCopyMySqlFixture databases;
     private final Path sql;

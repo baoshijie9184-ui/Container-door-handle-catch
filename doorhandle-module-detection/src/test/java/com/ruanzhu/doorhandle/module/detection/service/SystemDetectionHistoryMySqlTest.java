@@ -44,6 +44,9 @@ class SystemDetectionHistoryMySqlTest {
         @TransactionalEventListener public void committed(BusinessResourceChanged event){events.add(event);}
     }
     @Configuration @EnableTransactionManagement(proxyTargetClass=true)
+    @org.springframework.context.annotation.Import({TaskStageLedger.class, IndependentVerification.class,
+            com.ruanzhu.doorhandle.framework.sequence.TaskNumberSequence.class,
+            com.ruanzhu.doorhandle.module.device.service.CollectionDispatchUploads.class})
     static class Config {
         @Bean(destroyMethod="close") ReportMySqlFixture fixture(){return new ReportMySqlFixture();}
         @Bean DataSource data(ReportMySqlFixture fixture){return fixture.source();}
@@ -62,6 +65,10 @@ class SystemDetectionHistoryMySqlTest {
             public Identity authenticated(){throw new AssertionError("System execution must not request a logged-in actor");}
         };}
         @Bean DetectionTaskAccessPolicy policy(){return new DetectionTaskAccessPolicy();}
+        @Bean ReviewImageArchive reviewArchive(){return mock(ReviewImageArchive.class);}
+        @Bean com.ruanzhu.doorhandle.module.model.service.DetectionModelCalls modelCalls(){
+            return mock(com.ruanzhu.doorhandle.module.model.service.DetectionModelCalls.class);
+        }
         @Bean DetectionUploadApproval uploadApproval(){return mock(DetectionUploadApproval.class);}
         @Bean DetectionTraceQuery traceQuery(JdbcTemplate jdbc, DetectionTaskAccessPolicy policy) {
             return new DetectionTraceQuery(new org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate(jdbc), policy);

@@ -10,7 +10,7 @@ public final class FeatureMySql {
             return com.ruanzhu.doorhandle.module.ai.assistant.LocalIsolatedMysql.open(
                     System.getProperty("doorhandle.feature.mysql.config"), "doorhandle_feature_");
         } catch (Exception error) {
-            throw new IllegalStateException("Cannot initialize the explicit ECS feature fixture", error);
+            throw new IllegalStateException("Cannot initialize the explicit local feature fixture", error);
         }
     }
 }

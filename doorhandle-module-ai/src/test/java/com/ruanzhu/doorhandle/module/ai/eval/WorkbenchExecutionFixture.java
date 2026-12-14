@@ -43,7 +43,7 @@ final class WorkbenchExecutionFixture implements AutoCloseable {
 
     @SuppressWarnings("unchecked")
     WorkbenchExecutionFixture(Path project,Path workspace,String modelId,Function<String,Model> models,Path mysql) throws Exception {
-        if(mysql==null||!mysql.isAbsolute()||!mysql.toRealPath().startsWith(project.resolve("work").toRealPath()))throw new IllegalArgumentException("An explicit ECS MySQL fixture config is required");
+        if(mysql==null||!mysql.isAbsolute()||!mysql.toRealPath().startsWith(project.resolve("work").toRealPath()))throw new IllegalArgumentException("An explicit local MySQL fixture config is required");
         var config=json.readTree(mysql.toFile());String database=config.path("database").asText();
         pool=com.ruanzhu.doorhandle.module.ai.LocalIsolatedMysql.pool(mysql.toString(),"doorhandle_wb_live_","localit_",6);
         javax.sql.DataSource dataSource=pool;databaseKind="MYSQL_ISOLATED";jdbc=new JdbcTemplate(dataSource);
@@ -128,10 +128,10 @@ final class WorkbenchExecutionFixture implements AutoCloseable {
     @Override public void close(){try{
         for(var run:admissions.values())if(!run.result().isDone())run.cancel().run();workbench.close();
         var actual=new HashSet<>(jdbc.queryForList("SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE()",String.class));
-        if(!ownedTables.equals(actual))throw new SecurityException("Unowned fixture table; preserving ECS verification schema");
+        if(!ownedTables.equals(actual))throw new SecurityException("Unowned fixture table; preserving local verification schema");
         try(var connection=pool.getConnection();var statement=connection.createStatement()){
             statement.execute("SET FOREIGN_KEY_CHECKS=0");try{for(String table:actual.stream().sorted().toList())statement.execute("DROP TABLE `"+table+"`");}finally{statement.execute("SET FOREIGN_KEY_CHECKS=1");}
-        }catch(java.sql.SQLException error){throw new IllegalStateException("ECS workbench fixture cleanup failed",error);}
+        }catch(java.sql.SQLException error){throw new IllegalStateException("local workbench fixture cleanup failed",error);}
     }finally{pool.close();}}
 
 }

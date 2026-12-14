@@ -40,6 +40,7 @@ import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 /** Creator persistence plus inherited profile approval regression against the same isolated database. */
+@EnabledIfSystemProperty(named="doorhandle.profile.mysql.config",matches=".+")
 class EmployeeCreatorMySqlTest extends PersonalProfileFlowMySqlTest {
     // Creator attribution uses the real identity directory, mapper and transaction on the disposable database.
     private com.ruanzhu.doorhandle.module.device.service.impl.EmployeeServiceImpl creatorService() {

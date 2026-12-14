@@ -46,8 +46,8 @@ class DetectionTaskCompletedResultsTest {
                 page.setTotal(7);
                 return page;
             });
-            assertThatThrownBy(() -> fixture.service.listTasks(2, 5, "batch", null, "collector", null, "北京市", false, true))
-                    .isInstanceOf(BusinessException.class).hasMessageContaining("名单内的采集城市");
+            assertThatThrownBy(() -> fixture.service.listTasks(2, 5, "batch", null, "collector", null, "无效城市", false, true))
+                    .isInstanceOf(BusinessException.class).hasMessage(com.ruanzhu.doorhandle.contracts.detection.CollectionCities.INVALID);
             var result = fixture.service.listTasks(2, 5, "batch", null, "collector", null, "青岛", false, true);
             assertThat(result).containsEntry("total", 7L);
         } finally {

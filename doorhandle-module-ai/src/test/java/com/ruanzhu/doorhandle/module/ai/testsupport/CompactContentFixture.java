@@ -36,7 +36,7 @@ public final class CompactContentFixture {
     private static Path sourceRoot() {
         for(Path path=Path.of("").toAbsolutePath();path!=null;path=path.getParent())
             if(Files.isRegularFile(path.resolve("sql/mysql/compact/baseline/20-content.sql")))return path;
-        throw new IllegalStateException("The isolated ECS checkout must contain the compact baseline sources");
+        throw new IllegalStateException("The isolated local checkout must contain the compact baseline sources");
     }
     public static boolean jsonValid(String value) {
         try{return value!=null&&JSON.readTree(value)!=null;}catch(Exception invalid){return false;}

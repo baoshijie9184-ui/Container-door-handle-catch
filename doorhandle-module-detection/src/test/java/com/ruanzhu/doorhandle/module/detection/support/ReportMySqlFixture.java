@@ -38,6 +38,14 @@ public final class ReportMySqlFixture implements AutoCloseable {
         try {
             for(String part:new String[]{"10-core.sql","20-content.sql","25-agent.sql","30-operations.sql","35-runtime-guards.sql","36-identity-guards.sql","36-employee-creator-guards.sql","37-audit-guards.sql","38-quota-guards.sql","39-workflow-guards.sql","40-relations.sql"})
                 install(Path.of("../sql/mysql/compact/baseline",part),part.endsWith("-guards.sql")?"$$":";");
+            // TaskStageLedger writes the number columns from 018 and the original folder from 022 together.
+            new JdbcTemplate(source).execute("""
+                    ALTER TABLE detection_task
+                      ADD COLUMN upload_number VARCHAR(32) COLLATE utf8mb4_bin,
+                      ADD COLUMN detection_number VARCHAR(32) COLLATE utf8mb4_bin,
+                      ADD COLUMN verification_number VARCHAR(32) COLLATE utf8mb4_bin,
+                      ADD COLUMN registered_folder_name VARCHAR(128) COLLATE utf8mb4_unicode_ci
+                    """);
             FixtureSourceSnapshot.installLegacyClockGuards(new JdbcTemplate(source),Path.of("../sql/mysql/compact/baseline"));
         } catch(Exception error) {close();throw new IllegalStateException("Cannot create report compact-schema fixture",error);}
     }

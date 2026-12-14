@@ -30,7 +30,7 @@ public final class ModelBudgetMigrationFixture implements AutoCloseable {
         sourceName=String.valueOf(left.get("db"));
         if(sourceName.equals(right.get("db")) || !left.get("uuid").equals(right.get("uuid"))
                 || !left.get("port").equals(right.get("port")) || !left.get("datadir").equals(right.get("datadir")))
-            throw new SecurityException("Budget migration requires distinct schemas on the same admitted ECS MySQL instance");
+            throw new SecurityException("Budget migration requires distinct schemas on the same isolated local MySQL instance");
         if(!tables(source).isEmpty() || !tables(target).isEmpty())throw new SecurityException("Budget migration requires two empty schemas");
         var grants=new JdbcTemplate(target).queryForList("SELECT privilege_type FROM information_schema.schema_privileges WHERE table_schema=? "
                 + "AND grantee=CONCAT(QUOTE(SUBSTRING_INDEX(CURRENT_USER(),'@',1)),'@',QUOTE(SUBSTRING_INDEX(CURRENT_USER(),'@',-1)))",String.class,sourceName);

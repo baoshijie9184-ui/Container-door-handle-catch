@@ -22,7 +22,7 @@ import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 import static org.assertj.core.api.Assertions.*;
 
-/** Full current DDL installation on ECS H2; native MySQL/trigger acceptance remains separate. */
+/** Full current DDL installation on local H2; native MySQL/trigger acceptance remains separate. */
 class CompactH2FixtureInstallationTest {
     private static final Map<String, String> INLINE_VERSION_CHECKS = Map.of(
             "organization_department", "version", "device_usage", "version",
@@ -251,6 +251,6 @@ class CompactH2FixtureInstallationTest {
     private static Path sourceRoot() {
         for (Path path = Path.of("").toAbsolutePath(); path != null; path = path.getParent())
             if (Files.isRegularFile(path.resolve("sql/mysql/compact/baseline/10-core.sql"))) return path;
-        throw new IllegalStateException("The isolated ECS checkout must retain the actual compact baseline");
+        throw new IllegalStateException("The isolated local checkout must retain the actual compact baseline");
     }
 }

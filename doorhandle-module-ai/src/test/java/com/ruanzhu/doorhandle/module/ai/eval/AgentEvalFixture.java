@@ -21,7 +21,7 @@ import java.nio.file.Path;
 import java.util.concurrent.atomic.AtomicInteger;
 import static org.mockito.Mockito.*;
 
-/** 合成业务门面、真实 ECS MySQL compact DDL；SDK、校验与确认事务调用生产实现。 */
+/** 合成业务门面、真实 local MySQL compact DDL；SDK、校验与确认事务调用生产实现。 */
 final class AgentEvalFixture implements AutoCloseable {
     static final String VERSION="synthetic-business-compact-mysql-v3";
     final ObjectMapper json=new ObjectMapper().findAndRegisterModules().disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);

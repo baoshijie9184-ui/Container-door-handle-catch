@@ -13,7 +13,7 @@ import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 
-/** Actual quota/account constraints in a dedicated, already ECS-admitted empty MySQL schema. */
+/** Actual quota/account constraints in a dedicated, already local-admitted empty MySQL schema. */
 public final class CompactQuotaFixture implements AutoCloseable {
     private final DataSource source;
     private final Set<String> owned = Set.of("users", "runtime_state", "workflow_instance", "audit_event", "llm_quota", "llm_usage");
@@ -24,7 +24,7 @@ public final class CompactQuotaFixture implements AutoCloseable {
         try(var connection=source.getConnection()) {
             if(!"MySQL".equals(connection.getMetaData().getDatabaseProductName())
                     || connection.getCatalog()==null || !connection.getCatalog().matches("doorhandle_feature_[a-f0-9]{12}"))
-                throw new SecurityException("Quota fixture requires its admitted ECS feature schema");
+                throw new SecurityException("Quota fixture requires its admitted local feature schema");
         }
         if(!tables().isEmpty())throw new IllegalStateException("Quota fixture requires an empty schema");
         emptySchemaOwned=true;

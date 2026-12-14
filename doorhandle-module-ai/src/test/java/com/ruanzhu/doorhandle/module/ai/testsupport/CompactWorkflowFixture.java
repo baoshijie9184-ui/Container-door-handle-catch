@@ -9,7 +9,7 @@ import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 
-/** Exact production DDL on ECS MySQL; documented function adaptations for unit fixtures. */
+/** Exact production DDL on local MySQL; documented function adaptations for unit fixtures. */
 public final class CompactWorkflowFixture {
     private static final ObjectMapper JSON=new ObjectMapper();
     private CompactWorkflowFixture() { }

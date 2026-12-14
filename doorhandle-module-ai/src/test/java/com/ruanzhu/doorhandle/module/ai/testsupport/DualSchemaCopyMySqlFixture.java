@@ -25,7 +25,7 @@ public final class DualSchemaCopyMySqlFixture implements AutoCloseable {
         sourceIdentity=identity(source);targetIdentity=identity(target);
         if(sourceIdentity.get("db").equals(targetIdentity.get("db"))
                 || !sourceIdentity.get("uuid").equals(targetIdentity.get("uuid")) || !sourceIdentity.get("port").equals(targetIdentity.get("port")))
-            throw new SecurityException("Copy requires distinct source/target schemas on the same admitted ECS server");
+            throw new SecurityException("Copy requires distinct source/target schemas on the same admitted local server");
         if(!tables(source).isEmpty() || !tables(target).isEmpty())throw new SecurityException("Both copy schemas must be empty before fixture setup");
         var privileges=new HashSet<>(target().queryForList("SELECT privilege_type FROM information_schema.schema_privileges "
                 +"WHERE table_schema=? AND grantee=CONCAT(QUOTE(SUBSTRING_INDEX(CURRENT_USER(),'@',1)),'@',QUOTE(SUBSTRING_INDEX(CURRENT_USER(),'@',-1)))",String.class,sourceName()));

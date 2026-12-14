@@ -81,7 +81,7 @@ final class LocalMysqlFixture {
         String base = value("backendBaseUrl");
         if (!base.matches("http://127\\.0\\.0\\.1:[0-9]{4,5}")
                 || java.net.URI.create(base).getPort() <= 1024 || java.net.URI.create(base).getPort() > 65535) {
-            throw new SecurityException("Backend must be the isolated HTTP fixture on this ECS host");
+            throw new SecurityException("Backend must be the isolated HTTP fixture on this local host");
         }
         return base;
     }

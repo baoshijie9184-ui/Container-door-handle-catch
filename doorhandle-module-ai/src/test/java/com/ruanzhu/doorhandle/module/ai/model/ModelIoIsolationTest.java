@@ -54,7 +54,7 @@ class ModelIoIsolationTest {
                 exchange.getResponseBody().write(body);
             } finally {exchange.close();}
         });server.start();
-        var frozen=new AgentModelProperties();frozen.getDeepseek().setBaseUrl("https://frozen-provider.invalid/v1");
+        var frozen=new AgentModelProperties();frozen.getDeepseek().setBaseUrl("https://api.deepseek.com/v1");
         frozen.getDeepseek().setApiKey("frozen-fixture-key");frozen.setMaxRetries(0);
         var deployment=new AgentModelProperties();deployment.setGatewayBaseUrl("http://127.0.0.1:"+server.getAddress().getPort());
         var settings=new AgentScopeProperties();settings.setModel("deepseek:deepseek-flash");

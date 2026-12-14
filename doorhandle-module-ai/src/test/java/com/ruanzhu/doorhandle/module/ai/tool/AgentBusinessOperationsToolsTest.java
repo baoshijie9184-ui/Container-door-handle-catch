@@ -291,7 +291,7 @@ class AgentBusinessOperationsToolsTest {
         var supRepTk = toolkits.create(supervisor, supReportDef, "run-rep2");
         assertThat(extractText(supRepTk.getTool("get_report_audit_trail")
                 .callAsync(ToolCallParam.builder().input(Map.of("reportId", sampleReportId)).build())
-                .block(Duration.ofSeconds(5)))).contains("SUBMIT");
+                .block(Duration.ofSeconds(5)))).contains("提交审批", "get_report_audit_trail");
     }
 
     private static String extractText(ToolResultBlock block) {

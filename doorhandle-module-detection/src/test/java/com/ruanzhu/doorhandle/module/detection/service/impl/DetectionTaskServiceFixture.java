@@ -75,7 +75,7 @@ final class DetectionTaskServiceFixture {
         Mockito.lenient().when(actors.employeeNumber(1L)).thenReturn("SUP-0001");
         Mockito.lenient().when(actors.authenticated()).thenReturn(
                 new com.ruanzhu.doorhandle.contracts.security.BusinessUserDirectory.Identity(1,"admin",true));
-        Mockito.lenient().when(assignmentUsers.inspector("qa-user")).thenReturn(
+        Mockito.lenient().when(assignmentUsers.detectionOperator("qa-user")).thenReturn(
                 new com.ruanzhu.doorhandle.contracts.agent.AgentUserDirectory.Inspector(2,"qa-user","a".repeat(64)));
         var verification=Mockito.mock(com.ruanzhu.doorhandle.module.detection.service.IndependentVerification.class,Mockito.CALLS_REAL_METHODS);
         Mockito.lenient().doReturn(99L).when(verification).detector(Mockito.anyString());

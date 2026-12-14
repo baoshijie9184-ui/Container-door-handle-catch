@@ -18,7 +18,7 @@ public final class CompactMcpFixture {
             Path candidate = path.resolve("sql/mysql/compact/baseline/25-agent.sql");
             if (Files.isRegularFile(candidate)) { baseline = candidate; break; }
         }
-        if (baseline == null) throw new IllegalStateException("The isolated ECS checkout must contain the compact baseline sources");
+        if (baseline == null) throw new IllegalStateException("The isolated local checkout must contain the compact baseline sources");
         var match = Pattern.compile("(?ms)^CREATE TABLE agent_connector \\(.*?^\\) ENGINE=[^;]+;")
                 .matcher(Files.readString(baseline));
         if (!match.find()) throw new IllegalStateException("The reviewed compact connector table is absent");

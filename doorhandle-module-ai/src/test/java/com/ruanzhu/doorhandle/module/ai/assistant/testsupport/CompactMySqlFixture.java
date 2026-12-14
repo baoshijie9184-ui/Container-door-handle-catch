@@ -23,7 +23,7 @@ public final class CompactMySqlFixture implements AutoCloseable {
         source = admittedSource;
         try (var connection = source.getConnection()) {
             if (!"MySQL".equals(connection.getMetaData().getDatabaseProductName()))
-                throw new IllegalArgumentException("Native compact fixture requires admitted ECS MySQL");
+                throw new IllegalArgumentException("Native compact fixture requires isolated local MySQL");
         }
         if (!tables().isEmpty()) throw new IllegalStateException("Compact fixture requires its own empty local schema");
         ownsEmptySchema = true;

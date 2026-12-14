@@ -43,7 +43,7 @@ import static org.assertj.core.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
-/** Actual task participant, claim identity and report services on admitted ECS MySQL only. */
+/** Actual task participant, claim identity and report services on isolated local MySQL only. */
 @EnabledIfSystemProperty(named="doorhandle.report.mysql.config",matches=".+")
 class DetectionCollaborationMySqlTest {
     static final AtomicBoolean rejectAudit=new AtomicBoolean();
@@ -104,13 +104,6 @@ class DetectionCollaborationMySqlTest {
                 "operations.audit.enabled","true","collaboration.mutations.enabled","true","collaboration.change-history.enabled","true",
                 "detection.identity.assignment-binding-enabled","true")));
         context.register(Config.class);context.refresh();jdbc=context.getBean(JdbcTemplate.class);claims=context.getBean(DetectionTaskClaimService.class);reports=context.getBean(QualityReportService.class);
-        // The 018 stage columns follow the compact baseline. Give the claim a real JC/FJ lineage.
-        jdbc.execute("""
-                ALTER TABLE detection_task
-                  ADD COLUMN upload_number VARCHAR(32) COLLATE utf8mb4_bin,
-                  ADD COLUMN detection_number VARCHAR(32) COLLATE utf8mb4_bin,
-                  ADD COLUMN verification_number VARCHAR(32) COLLATE utf8mb4_bin
-                """);
         jdbc.update("INSERT INTO users(id,username,password,role) VALUES(1,'alice','fixture','INSPECTOR'),(2,'other','fixture','INSPECTOR'),(3,'boss','fixture','SUPERVISOR')");
         jdbc.update("INSERT INTO detection_task(task_id,created_by,created_user_id,created_identity_name,claim_candidate_ids,status,flow_status,total_images,processed_images,successful_images,failed_images,defect_count,review_status,review_conclusion,recheck_required,source_oss_prefix) VALUES('claim-task','alice',1,'alice','[\"1\"]','COMPLETED','PENDING_REVIEW',12,12,12,0,2,'PENDING','PENDING',false,'private-source')");
         jdbc.update("INSERT INTO detection_task(task_id,created_by,assignee,status,flow_status,total_images,processed_images,successful_images,failed_images,defect_count,review_status,review_conclusion,recheck_required,source_oss_prefix) VALUES('report-task','alice','alice','COMPLETED','REVIEWED',12,12,12,0,2,'REVIEWED','DEFECT',false,'private-source')");

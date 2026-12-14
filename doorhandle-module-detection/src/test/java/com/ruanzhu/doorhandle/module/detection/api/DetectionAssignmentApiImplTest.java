@@ -20,7 +20,7 @@ class DetectionAssignmentApiImplTest {
         api=new DetectionAssignmentApiImpl(mapper,service,users,new ObjectMapper().findAndRegisterModules(), verification);
         when(verification.detector("task-1")).thenReturn(9L);
         task=new DetectionTask();task.setTaskId("task-1");task.setStatus("COMPLETED");task.setFlowStatus("PENDING_REVIEW");task.setDueAt(LocalDateTime.of(2026,10,30,15,0));
-        when(mapper.selectOne(any())).thenReturn(task);when(users.inspector("alice")).thenReturn(new AgentUserDirectory.Inspector(2L,"alice","a".repeat(64)));
+        when(mapper.selectOne(any())).thenReturn(task);when(users.detectionOperator("alice")).thenReturn(new AgentUserDirectory.Inspector(2L,"alice","a".repeat(64)));
     }
     @AfterEach void cleanup(){TransactionSynchronizationManager.setActualTransactionActive(false);}
     @Test void previewsPreserveExistingDeadlineAndNeverCallBusinessWrite(){
@@ -49,16 +49,25 @@ class DetectionAssignmentApiImplTest {
         assertThatThrownBy(()->api.apply(boss,preview.command(),preview.resourceVersion())).isInstanceOf(DetectionAssignmentApi.ResourceChanged.class);
         assertThatThrownBy(()->api.preview(boss,command)).isInstanceOf(IllegalArgumentException.class);verifyNoInteractions(service);
     }
-    @Test void sameDetectorIsDeniedAtProposalAndRecheckedAtConfirmation() {
-        var preview=api.preview(boss,command);
+    @Test void sameDetectorCanBeAssignedAndIsRecheckedAtConfirmation() {
         when(verification.detector("task-1")).thenReturn(2L);
-        assertThatThrownBy(()->api.preview(boss,command)).isInstanceOf(DetectionAssignmentApi.IndependentReviewerRequired.class);
+        var preview=api.preview(boss,command);
         TransactionSynchronizationManager.setActualTransactionActive(true);
-        assertThatThrownBy(()->api.apply(boss,preview.command(),preview.resourceVersion())).isInstanceOf(DetectionAssignmentApi.IndependentReviewerRequired.class);
-        verifyNoInteractions(service);
+        when(service.assignQualityTask(anyString(),any())).thenAnswer(inv->{
+            var request=(com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionTaskAssignmentRequest)inv.getArgument(1);
+            task.setAssignee(request.getAssignee());
+            task.setQualityStation(request.getQualityStation());
+            task.setDueAt(OffsetDateTime.parse(request.getDueAt()).toLocalDateTime());
+            task.setAssignmentRemark(request.getAssignmentRemark());
+            task.setFlowStatus("REVIEWING");
+            return null;
+        });
+        assertThat(api.apply(boss,preview.command(),preview.resourceVersion()).after().assignee()).isEqualTo("alice");
+        verify(verification,atLeast(2)).detector("task-1");
+        verify(users).lockDetectionOperator(any());
     }
     @Test void badParametersOrMissingEmployeeFailBeforeAnyBusinessWrite(){
         assertThatThrownBy(()->api.preview(boss,new DetectionAssignmentApi.Command("../task","站点","alice",null,null))).isInstanceOf(IllegalArgumentException.class);
-        when(users.inspector("alice")).thenThrow(new IllegalArgumentException("员工不存在"));assertThatThrownBy(()->api.preview(boss,command)).isInstanceOf(IllegalArgumentException.class);verifyNoInteractions(service);
+        when(users.detectionOperator("alice")).thenThrow(new IllegalArgumentException("员工不存在"));assertThatThrownBy(()->api.preview(boss,command)).isInstanceOf(IllegalArgumentException.class);verifyNoInteractions(service);
     }
 }

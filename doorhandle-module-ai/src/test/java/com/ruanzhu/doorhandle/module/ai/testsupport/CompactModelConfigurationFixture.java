@@ -43,6 +43,6 @@ public final class CompactModelConfigurationFixture {
     private static Path sourceRoot() {
         for (Path path = Path.of("").toAbsolutePath(); path != null; path = path.getParent())
             if (Files.isRegularFile(path.resolve("sql/mysql/compact/baseline/25-agent.sql"))) return path;
-        throw new IllegalStateException("The isolated ECS checkout must contain the compact baseline sources");
+        throw new IllegalStateException("The isolated local checkout must contain the compact baseline sources");
     }
 }
