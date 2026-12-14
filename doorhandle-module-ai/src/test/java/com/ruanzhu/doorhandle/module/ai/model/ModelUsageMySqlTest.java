@@ -25,7 +25,6 @@ class ModelUsageMySqlTest {
 
     @BeforeAll void start() {
         context=new AnnotationConfigApplicationContext();
-        context.getEnvironment().getPropertySources().addFirst(new org.springframework.core.env.MapPropertySource("quota-test",Map.of("app.model-budget.enabled","true")));
         context.register(Config.class,ModelUsageService.class);context.refresh();
         jdbc=context.getBean(JdbcTemplate.class);service=context.getBean(ModelUsageService.class);users=context.getBean(Directory.class);
     }

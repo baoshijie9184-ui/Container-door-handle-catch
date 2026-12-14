@@ -27,8 +27,8 @@ public class AgentModelService implements AutoCloseable {
     private final Map<String, ModelCircuit> health = new ConcurrentHashMap<>();
     private boolean closed;
     private ModelConfigurationService configurations;
-    private ModelBudgetService budget;
-    public void setBudget(ModelBudgetService value){budget=value;}
+    private ModelUsageRecorder recorder;
+    public void setUsageRecorder(ModelUsageRecorder value){recorder=value;}
     private static final int MAX_CACHED_VERSIONS = 16;
     private final Map<Long, VersionClient> versions = new java.util.LinkedHashMap<>(16, .75f, true);
     private final List<AutoCloseable> ownedResources = new ArrayList<>();
@@ -100,7 +100,7 @@ public class AgentModelService implements AutoCloseable {
         }
         runtime.setModelThinking(thinkingByModel);
         var client=new AgentModelService(runtime,settings,providerSlots);
-        client.budget=budget;
+        client.recorder=recorder;
         if(circuitRedis==null)throw new RedisModelCircuit.Unavailable();
         client.circuitRedis=circuitRedis;client.circuitRevision=revision;
         client.configurationGuard=id->configurations.assertUsable(revision,id);
@@ -167,7 +167,7 @@ public class AgentModelService implements AutoCloseable {
         var primaryConfig = connection(candidates.get(0).provider());
         return new ManagedAgentModel(candidates, GenerateOptions.builder()
                 .maxTokens(connections.getMaxOutputTokens()).executionConfig(execution(primaryConfig)).build(), connections,
-                connections.isFallbackEnabled() || circuitRedis != null,providerSlots).budget(budget);
+                connections.isFallbackEnabled() || circuitRedis != null,providerSlots).recorder(recorder);
     }
     private ModelCircuit circuit(String id){return circuitRedis==null?new ModelCircuit(connections.getFailureThreshold(),connections.getCircuitCooldown(),connections.getQuotaCooldown()):new RedisModelCircuit(circuitRedis,circuitRevision,id,connections.getFailureThreshold(),connections.getCircuitCooldown(),connections.getQuotaCooldown(),connections.getTimeout());}
 
@@ -202,7 +202,7 @@ public class AgentModelService implements AutoCloseable {
     private ExecutionConfig execution(AgentModelProperties.Connection config) {
         // Every paid attempt must have its own durable quota admission; hidden SDK retries cannot share one receipt.
         boolean disableRetry = config != null && "NONE".equalsIgnoreCase(config.getRetryPolicy());
-        int attempts = disableRetry || budget != null || connections.isFallbackEnabled()
+        int attempts = disableRetry || recorder != null || connections.isFallbackEnabled()
                 ? 1 : connections.getMaxRetries() + 1;
         return ExecutionConfig.builder().timeout(connections.getTimeout())
                 .maxAttempts(attempts).build();

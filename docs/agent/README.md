@@ -11,7 +11,7 @@
 | 要改什么 | 入口 |
 | --- | --- |
 | 角色、模型或路由 | [平台配置](agentscope-platform-config.md)；修改角色工具登记或模型路由，而不是在页面写死某个账号或供应商 |
-| 厂家与员工额度 | [预算、员工分配与调用结算](厂家与员工额度.md) |
+| 模型用量 | [本人及团队统计口径](../database/compact-llm-quota.md) |
 | 聊天、追溯、任务队列 | [Harness 布局](Agent前端Harness布局设计.md)、[会话与记忆](Agent会话历史与记忆统一.md)、[暂停与消息队列](Agent任务暂停与消息队列.md) |
 | 运行事件和上下文 | [运行日志](agentscope-run-journal.md)、[持久上下文与卸载](Agent持久上下文与受控卸载.md)；按同一账号、会话、运行及消息身份关联 |
 | RAG 和长期记忆 | 运行路径见 [Qdrant 向量存储](middleware/semantic-vector-storage.md)，用户范围与治理见 [个人长期记忆](个人长期记忆治理.md)；旧 Chroma 仅作为迁移来源 |
@@ -37,7 +37,7 @@
 | 技能、自进化与 SOP | 用 SDK 技能加载器读取当前可用版本。当前任务固定读取的版本，续跑和历史引用重新核对发布状态。从本人授权的运行生成或修订个人 SOP，规则校验通过即在本人账号启用。每次调用继续核对账号、角色、工具和业务权限。外链技能单独审核，脚本仅归档。 [技能与自学习流程](https://raw.githubusercontent.com/agentscope-ai/agentscope-java/v2.0.5/docs/v2/en/docs/harness/skill.md) |
 | 检索与个人记忆 | Mem0 和 Qdrant 按账号提炼和召回。召回的记忆及受控知识保留原始编号和内容依据，复用时检查当前读取偏好、访问权限和生命周期。Mem0 是唯一长期记忆入口。 [记忆](https://raw.githubusercontent.com/agentscope-ai/agentscope-java/v2.0.5/docs/v2/en/docs/harness/memory.md) · [Mem0 集成](https://raw.githubusercontent.com/agentscope-ai/agentscope-java/v2.0.5/docs/v2/en/integration/memory/mem0.md) |
 | MCP 与工作区 | SDK 处理协议与工具发现。应用核对固定 Fetch 安装、启用状态、请求网址和退出回执。8080 的 MCP 可使用受控 Stdio，或经内网 Higress 调用隔离 Fetch 容器；启用网关时迁移本人安装，业务会话文件仍走业务接口。SDK 文件工具、Shell 和远程沙箱没有暴露给业务 Agent。 [工具与 MCP](https://raw.githubusercontent.com/agentscope-ai/agentscope-java/v2.0.5/docs/v2/en/docs/building-blocks/tool.md) · [工作区](https://raw.githubusercontent.com/agentscope-ai/agentscope-java/v2.0.5/docs/v2/en/docs/harness/workspace.md) · [文件系统](https://raw.githubusercontent.com/agentscope-ai/agentscope-java/v2.0.5/docs/v2/en/docs/harness/filesystem.md) · [沙箱](https://raw.githubusercontent.com/agentscope-ai/agentscope-java/v2.0.5/docs/v2/en/docs/harness/sandbox.md) |
-| 模型与用量 | 使用 SDK 模型扩展，应用按实际供应商请求记录模型、额度及用量。模型回退需要显式模型列表和启用配置。 [模型](https://raw.githubusercontent.com/agentscope-ai/agentscope-java/v2.0.5/docs/v2/en/docs/building-blocks/model.md) |
+| 模型与用量 | 使用 SDK 模型扩展，应用按实际供应商请求记录模型和已结算用量。模型回退需要显式模型列表和启用配置。 [模型](https://raw.githubusercontent.com/agentscope-ai/agentscope-java/v2.0.5/docs/v2/en/docs/building-blocks/model.md) |
 | 渠道与实时事件 | 主站和 AG-UI 共用账号、会话和工作台。AgentScope 的增量事件负责进度，工具进度实时返回，最终回答通过来源与执行回执检查才显示。外部渠道属于独立接入范围。 [消息与事件](https://raw.githubusercontent.com/agentscope-ai/agentscope-java/v2.0.5/docs/v2/en/docs/building-blocks/message-and-event.md) · [渠道](https://raw.githubusercontent.com/agentscope-ai/agentscope-java/v2.0.5/docs/v2/en/docs/harness/channel.md) · [AG-UI](https://raw.githubusercontent.com/agentscope-ai/agentscope-java/v2.0.5/docs/v2/en/integration/protocol/agui.md) |
 | 观测与评测 | Java 和 Mem0 的追踪进入 Langfuse；按需启用 Higress 时可接入同一 Collector。只有实际模型供应商尝试计入用量，SDK 生命周期保留为追踪。Prometheus 负责运行指标，离线规则评测校验工具权限、写入副作用和业务事实。 [中间件](https://raw.githubusercontent.com/agentscope-ai/agentscope-java/v2.0.5/docs/v2/en/docs/building-blocks/middleware.md) · [本项目评测](agentscope-eval.md) |
 

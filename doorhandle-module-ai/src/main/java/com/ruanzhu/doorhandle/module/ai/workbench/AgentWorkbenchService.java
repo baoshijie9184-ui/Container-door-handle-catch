@@ -9,7 +9,7 @@ import com.ruanzhu.doorhandle.module.ai.agent.*;
 import com.ruanzhu.doorhandle.module.ai.context.DurableContextStore;
 import com.ruanzhu.doorhandle.module.ai.journal.AgentJournal;
 import com.ruanzhu.doorhandle.module.ai.model.AgentModelService;
-import com.ruanzhu.doorhandle.module.ai.model.ModelBudgetContext;
+import com.ruanzhu.doorhandle.module.ai.model.ModelUsageContext;
 import io.agentscope.core.ReActAgent;
 import io.agentscope.core.agent.*;
 import io.agentscope.core.event.*;
@@ -512,11 +512,11 @@ public class AgentWorkbenchService implements AgentWorkbenchApi,AutoCloseable {
             if(store.require(actor.userId(),session,job.id()).status().equals("CANCELLED"))throw new CancellationException();
             var context=RuntimeContext.builder().userId(Long.toString(actor.userId())).sessionId(scope.sdkSession()).build();
             scope.repairState();
-            var modelBudget=new ModelBudgetContext(actor,attemptRun);
+            var modelBudget=new ModelUsageContext(actor,attemptRun);
             var call=agent.call(List.of(new UserMessage((String)job.data().get("question"))),context);
             var parent=taskTrace(job.data().get("parentTaskId"));
             String text=ContextPropagationOperator.runWithContext(call,parent)
-                    .contextWrite(reactorContext->reactorContext.put(ModelBudgetContext.CONTEXT_KEY,modelBudget))
+                    .contextWrite(reactorContext->reactorContext.put(ModelUsageContext.CONTEXT_KEY,modelBudget))
                     .timeout(Duration.ofMinutes(10)).block().getTextContent();
             scope.finish("COMPLETED",text);String settled=store.require(actor.userId(),session,job.id()).status();audit.finish(settled.equals("CANCELLED")?"CANCELLED":settled.startsWith("WAITING_")?"INTERRUPTED":"COMPLETED");
         }catch(RuntimeException error){

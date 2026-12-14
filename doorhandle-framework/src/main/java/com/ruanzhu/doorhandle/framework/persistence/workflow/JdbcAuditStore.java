@@ -43,15 +43,6 @@ public final class JdbcAuditStore {
         WorkflowPayloads.text(policyVersion,64,"evaluation policy version");
         return append(event,policyVersion,passed?"PASSED":"FAILED",null,null,null);
     }
-    public String appendObservation(AuditEvent event,long quantity,LocalDateTime observedAt) {
-        if(!"MODEL_QUOTA_OBSERVATION".equals(event.kind())||!"LLM_MODEL".equals(event.resourceType())
-                ||event.ownerUserId()==null||event.ownerUserId()<=0||!event.ownerUserId().equals(event.actorUserId())
-                ||event.resourceId()==null||event.contentSha256()==null||quantity<0||observedAt==null)
-            throw new IllegalArgumentException("Quota observation requires its actor, model, request digest, observed time and token quantity");
-        WorkflowPayloads.text(event.resourceId(),180,"observed model");
-        WorkflowPayloads.text(event.requestId(),64,"observation request");
-        return append(event,null,null,quantity,"TOKENS","OWNER:"+event.actorUserId(),observedAt);
-    }
     /** Immutable evidence authorization; a request identity cannot be reassigned to another run. */
     public String appendSkillSourceGrant(AuditEvent event) {
         if(!"SKILL_SOURCE_GRANT".equals(event.kind())||event.ownerUserId()==null||event.ownerUserId()<=0

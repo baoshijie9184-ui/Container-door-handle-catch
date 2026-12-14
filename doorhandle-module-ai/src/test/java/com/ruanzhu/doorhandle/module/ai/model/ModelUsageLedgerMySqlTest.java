@@ -18,14 +18,14 @@ import static org.assertj.core.api.Assertions.*;
 /** Native locking, constraints and rollback; never falls back to an in-memory database. */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @EnabledIfSystemProperty(named="doorhandle.feature.mysql.config",matches=".+")
-class QuotaAccountStoreMySqlTest {
+class ModelUsageLedgerMySqlTest {
     static final String MODEL="dashscope:qwen-quota-fixture";
-    CompactQuotaFixture fixture;JdbcTemplate jdbc;TransactionTemplate tx;QuotaAccountStore store;
+    CompactQuotaFixture fixture;JdbcTemplate jdbc;TransactionTemplate tx;ModelUsageLedger store;
     record Attempt(long root,long id) { }
 
     @BeforeEach void start() throws Exception {
         var source=FeatureMySql.source();fixture=new CompactQuotaFixture(source);jdbc=new JdbcTemplate(source);
-        store=new QuotaAccountStore(jdbc);tx=new TransactionTemplate(new DataSourceTransactionManager(source));
+        store=new ModelUsageLedger(jdbc);tx=new TransactionTemplate(new DataSourceTransactionManager(source));
         tx.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
         jdbc.update("INSERT INTO users(id,username,password) VALUES(3,'quota-owner','fixture'),(4,'quota-other','fixture')");
     }
@@ -51,10 +51,10 @@ class QuotaAccountStoreMySqlTest {
                 """,attemptId,"LLM_REQUEST:"+root,attemptId,hash,owner,owner,root,MODEL);
         return new Attempt(root,jdbc.queryForObject("SELECT id FROM workflow_instance WHERE workflow_id=?",Long.class,attemptId));
     }
-    QuotaAccountStore.Reservation reserve(Attempt a,long owner,long ceiling) {
+    ModelUsageLedger.Reservation reserve(Attempt a,long owner,long ceiling) {
         return tx.execute(status->store.reserve(a.root(),a.id(),owner,MODEL,ceiling));
     }
-    QuotaAccountStore.Settlement settle(Attempt a,long input,long output,Long cached) {
+    ModelUsageLedger.Settlement settle(Attempt a,long input,long output,Long cached) {
         return tx.execute(status->store.settle(a.root(),a.id(),3,MODEL,input,output,cached));
     }
     Map<String,Object> balance(long id){return jdbc.queryForMap("SELECT reserved_tokens,spent_tokens FROM llm_quota WHERE id=?",id);}
@@ -87,15 +87,17 @@ class QuotaAccountStoreMySqlTest {
         assertThat(balance(enterprise)).containsEntry("reserved_tokens",50L);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM llm_usage",Long.class)).isEqualTo(1);
     }
-    @Test void concurrentAdmissionsCannotReserveTheSameAvailableTokens() throws Exception {
-        long enterprise=account("MODEL",null,100);account("USER",3L,100);
+    @Test void concurrentCallsBothRecordUsageEvenAboveTheOldLimit() throws Exception {
+        long enterprise=account("MODEL",null,100);
         var a=attempt(3);var b=attempt(3);var gate=new CountDownLatch(1);var executor=Executors.newFixedThreadPool(2);
         try {
-            var first=executor.submit(()->{gate.await();try{reserve(a,3,60);return true;}catch(ModelBudgetService.Exhausted exhausted){return false;}});
-            var second=executor.submit(()->{gate.await();try{reserve(b,3,60);return true;}catch(ModelBudgetService.Exhausted exhausted){return false;}});
-            gate.countDown();assertThat(first.get(10,TimeUnit.SECONDS)^second.get(10,TimeUnit.SECONDS)).isTrue();
-            assertThat(balance(enterprise)).containsEntry("reserved_tokens",60L).containsEntry("spent_tokens",0L);
-            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM llm_usage",Long.class)).isEqualTo(1);
+            var first=executor.submit(()->{gate.await();return reserve(a,3,60).created();});
+            var second=executor.submit(()->{gate.await();return reserve(b,3,60).created();});
+            gate.countDown();
+            assertThat(first.get(10,TimeUnit.SECONDS)).isTrue();
+            assertThat(second.get(10,TimeUnit.SECONDS)).isTrue();
+            assertThat(balance(enterprise)).containsEntry("reserved_tokens",120L).containsEntry("spent_tokens",0L);
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM llm_usage",Long.class)).isEqualTo(2);
         } finally {executor.shutdownNow();}
     }
     @Test void uncertainDispatchCannotReleaseTokensAndCanLaterSettleTheActualReport() {
@@ -122,11 +124,11 @@ class QuotaAccountStoreMySqlTest {
             assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM llm_usage",Long.class)).isZero();
         } finally {jdbc.execute("ALTER TABLE llm_usage DROP CHECK reject_model_entry");}
     }
-    @Test void unexpectedProviderOverrunIsRecordedInFullAndBlocksFurtherAdmission() {
+    @Test void actualUsageAboveEstimateIsRecordedInFullAndDoesNotBlockNewCalls() {
         long enterprise=account("MODEL",null,100);var a=attempt(3);reserve(a,3,50);dispatched(a);
-        assertThat(settle(a,100,21,null).exceedsCurrentLimit()).isTrue();
+        assertThat(settle(a,100,21,null).created()).isTrue();
         assertThat(balance(enterprise)).containsEntry("reserved_tokens",0L).containsEntry("spent_tokens",121L);
-        var b=attempt(3);assertThatThrownBy(()->reserve(b,3,1)).isInstanceOf(ModelBudgetService.Exhausted.class);
+        assertThat(reserve(attempt(3),3,1).created()).isTrue();
     }
     @Test void mismatchedOwnerAndRootCannotWriteAnotherUsersQuota() {
         account("MODEL",null,100);var a=attempt(3);var b=attempt(4);
@@ -134,17 +136,17 @@ class QuotaAccountStoreMySqlTest {
         assertThatThrownBy(()->tx.execute(status->store.reserve(a.root(),b.id(),3,MODEL,20))).hasMessageContaining("ownership");
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM llm_usage",Long.class)).isZero();
     }
-    @Test void incompleteHistoricalUsageBlocksLimitedAdmissionBeforeEitherAccountIsCharged() {
-        long enterprise=account("MODEL",null,1000),personal=account("USER",3L,1000);var a=attempt(3);
+    @Test void unknownLegacyCallsDoNotBlockOrConsumePersonalBalances() {
+        long enterprise=account("MODEL",null,0),personal=account("USER",3L,0);
         jdbc.update("UPDATE llm_quota SET unreconciled_legacy_attempts=2 WHERE id=?",enterprise);
-        assertThatThrownBy(()->reserve(a,3,10)).isInstanceOf(ModelBudgetService.Exhausted.class).hasMessageContaining("历史用量");
-        assertThat(balance(enterprise)).containsEntry("reserved_tokens",0L);assertThat(balance(personal)).containsEntry("reserved_tokens",0L);
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM llm_usage",Long.class)).isZero();
+        assertThat(reserve(attempt(3),3,10).created()).isTrue();
+        assertThat(balance(enterprise)).containsEntry("reserved_tokens",10L);
+        assertThat(balance(personal)).containsEntry("reserved_tokens",0L);
     }
     @Test void unlimitedHistoricalAccountRetainsAccessWithoutClearingUnresolvedEvidence() {
         long enterprise=account("MODEL",null,1000);var a=attempt(3);
         jdbc.update("UPDATE llm_quota SET total_tokens=NULL,unreconciled_legacy_attempts=2 WHERE id=?",enterprise);
-        var admission=reserve(a,3,10);assertThat(admission.created()).isTrue();assertThat(admission.accounts().get(0).unreconciledLegacyAttempts()).isEqualTo(2L);
+        var admission=reserve(a,3,10);assertThat(admission.created()).isTrue();
         dispatched(a);settle(a,5,3,null);
         assertThat(balance(enterprise)).containsEntry("spent_tokens",8L).containsEntry("reserved_tokens",0L);
         assertThat(jdbc.queryForObject("SELECT unreconciled_legacy_attempts FROM llm_quota WHERE id=?",Long.class,enterprise)).isEqualTo(2L);

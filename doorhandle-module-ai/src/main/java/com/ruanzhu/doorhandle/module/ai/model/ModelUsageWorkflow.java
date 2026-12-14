@@ -1,17 +1,14 @@
 package com.ruanzhu.doorhandle.module.ai.model;
 
 import com.ruanzhu.doorhandle.framework.persistence.workflow.*;
-import java.time.LocalDateTime;
 import java.util.Map;
 import java.util.Set;
 
 /** Durable admission and completion receipts contain metadata, never prompts or credentials. */
-final class ModelBudgetWorkflow {
-    private ModelBudgetWorkflow() { }
+final class ModelUsageWorkflow {
+    private ModelUsageWorkflow() { }
     record RequestV1(String runId) { }
     record AttemptV1(String modelId, long reservedTokens, String reservationBasis) { }
-    record ChangeV1(Long totalTokens, int warningPercent, LocalDateTime expiresAt) { }
-    record ObservationV1(String sourceNote) { }
     record ReportV1(String status, Long inputTokens, Long outputTokens, Long cachedTokens) { }
 
     static WorkflowProtocols protocols() {
@@ -29,18 +26,12 @@ final class ModelBudgetWorkflow {
                                 "NEEDS_REVIEW", Set.of("COMPLETED", "FAILED", "CANCELLED")), value -> {
                             model(value.modelId()); text(value.reservationBasis(), 64);
                             if (value.reservedTokens() <= 0) throw new IllegalArgumentException("Invalid token reservation");
-                        }))
-                .with(new WorkflowProtocol<>(WorkflowKind.LLM_QUOTA_CHANGE, 1, ChangeV1.class,
-                        Set.of("COMPLETED"), Set.of("COMPLETED"), Map.of(), value -> {
-                            if (value.totalTokens() != null && value.totalTokens() < 0
-                                    || value.warningPercent() < 1 || value.warningPercent() > 100)
-                                throw new IllegalArgumentException("Invalid quota policy");
                         }));
     }
     static void model(String id) {
         // openai-official is the actual ID produced by AgentModelService; custom provider keys match [a-z][a-z0-9_-]{1,23}.
         if (id == null || !id.matches("([a-z][a-z0-9_-]{1,23}|openai-official):[A-Za-z0-9._/-]{1,140}"))
-            throw new IllegalArgumentException("Invalid model quota identity");
+            throw new IllegalArgumentException("Invalid model identity");
     }
     private static void text(String value, int limit) {
         if (value == null || value.isBlank() || value.length() > limit)

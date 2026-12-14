@@ -28,12 +28,6 @@ class ModelUsageJsonTest {
         verifyNoInteractions(jdbc);
     }
 
-    @Test void providerReviewRejectsCoercedTokenCounts() {
-        for (String input : List.of("1.5", "\"2\"", "true"))
-            assertThrows(com.fasterxml.jackson.core.JsonProcessingException.class,
-                    () -> new ObjectMapper().readValue("{\"input\":" + input + "}", ProviderBudgetService.Review.class));
-    }
-
     @Test void modelPricingCatalogEstimatesFreshCachedAndOutputWithoutDoubleBilling() {
         // gemini-4-neon: input $1.25/M, output $10.00/M, cache read $0.125/M
         // totalInput=1_000_000, cached=800_000 -> fresh=200_000 ($0.25) + cache ($0.10) + output 100_000 ($1.00) = $1.350000

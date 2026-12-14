@@ -162,7 +162,7 @@ test('tests\\hash-route-anchor-contract.test.cjs', () => {
     assert.match(router, /path:\s*'approvals\/todos'/)
     assert.match(router, /path:\s*'inspection\/applications',\s*redirect:\s*'\/approvals\/todos'/)
     assert.match(router, /path:\s*'inspection\/my-applications',\s*redirect:\s*'\/inspection\/tasks'/)
-    assert.match(router, /path:\s*'agent\/model-budgets',\s*redirect:\s*'\/agent\/model-quotas'/)
+    assert.doesNotMatch(router, /agent\/model-budgets/)
     assert.doesNotMatch(router, /DetectionApplicationHistory\.vue|MyDetectionApplications\.vue|AgentModelBudgets\.vue|任务申请审批|我的任务申请|企业模型额度/)
     assert.match(layout, /path:\s*'\/approvals\/todos',\s*label:\s*'审批待办'/)
     assert.doesNotMatch(layout, /任务申请审批|我的任务申请|\/inspection\/applications|\/inspection\/my-applications|模型额度审批|我的模型额度|企业额度/)

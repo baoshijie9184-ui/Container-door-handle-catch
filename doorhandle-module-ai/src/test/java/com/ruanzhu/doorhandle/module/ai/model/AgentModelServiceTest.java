@@ -121,17 +121,17 @@ class AgentModelServiceTest {
         });
         var actor=new AgentActor(7,"fixture",AgentActor.Role.INSPECTOR);
         try(var models=new AgentModelService(connections,agent)){
-            var budget=mock(ModelBudgetService.class);
+            var recorder=mock(ModelUsageRecorder.class);
             var charged=new CopyOnWriteArrayList<String>();
-            when(budget.started(any(),anyString(),anyString(),anyString(),anyLong(),anyString())).thenAnswer(call->{
-                ModelBudgetContext identity=call.getArgument(0);
+            when(recorder.started(any(),anyString(),anyString(),anyString(),anyLong(),anyString())).thenAnswer(call->{
+                ModelUsageContext identity=call.getArgument(0);
                 assertThat(identity.actor()).isEqualTo(actor);
                 String id=call.getArgument(3);
-                return new ModelBudgetService.Ticket(1,2,actor.userId(),id,identity.runId());
+                return new ModelUsageRecorder.Ticket(1,2,actor.userId(),id,identity.runId());
             });
-            doAnswer(call->{ModelBudgetService.Ticket ticket=call.getArgument(0);charged.add(ticket.modelId());return null;})
-                    .when(budget).finished(any(),anyMap());
-            models.setBudget(budget);
+            doAnswer(call->{ModelUsageRecorder.Ticket ticket=call.getArgument(0);charged.add(ticket.modelId());return null;})
+                    .when(recorder).finished(any(),anyMap());
+            models.setUsageRecorder(recorder);
             var factory=new RoleAgentFactory(agent,mock(BusinessToolkitFactory.class),models::resolve);
             factory.setVersionedModels(models::resolveAt,models::currentDefault);
             var chat=new AgentScopeConversationService(factory,new AgentRunRegistry(),agent);

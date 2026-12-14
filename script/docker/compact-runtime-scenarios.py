@@ -163,7 +163,7 @@ def request(client, method, path, value=None, *, denied=(), headers=None):
     require(re.fullmatch(r'http://127\.0\.0\.1:[1-9][0-9]*', client.base) and path.startswith(('/api/', '/agui/')),
             'Runtime HTTP must remain on the runner-owned loopback endpoint')
     message = client.prepare_request(method, path, value, headers={
-        'X-Budget-Action': 'update', 'X-Report-Action': 'update', 'X-Skill-Action': 'update', **(headers or {})})
+        'X-Report-Action': 'update', 'X-Skill-Action': 'update', **(headers or {})})
     try:
         response = client.opener.open(message, timeout=30)
     except urllib.error.HTTPError as error:
@@ -587,6 +587,8 @@ def run_http_scenarios(ctx):
                 and totals['scope'] == scope
                 and all(exact_integer(totals[field]) >= 0 for field in ('calls', 'tokens')),
                 'Model usage must expose only role-scoped totals')
+        for retired in ('provider-budgets', 'model-budgets'):
+            request(client, 'GET', '/api/agent/' + retired, denied=(404,))
         for retired in ('applications', 'logs', 'mine'):
             request(client, 'GET', '/api/agent/model-quotas/' + retired, denied=(404,))
     evidence.append(ctx.record('model-usage-totals', {

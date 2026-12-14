@@ -32,8 +32,8 @@ final class ManagedAgentModel implements Model {
     private final boolean circuitEnabled;
     private final int maxOutputTokens;
     private final Bulkhead bulkhead;
-    private ModelBudgetService budget;
-    ManagedAgentModel budget(ModelBudgetService value){this.budget=value;return this;}
+    private ModelUsageRecorder recorder;
+    ManagedAgentModel recorder(ModelUsageRecorder value){this.recorder=value;return this;}
     ManagedAgentModel(String id, Model primary, Model fallback) {
         this(id, primary, fallback, null);
     }
@@ -63,8 +63,8 @@ final class ManagedAgentModel implements Model {
     public Flux<ChatResponse> stream(List<Msg> messages, List<ToolSchema> tools, GenerateOptions options) {
         GenerateOptions enforced = policy == null ? options : GenerateOptions.mergeOptions(policy, options);
         return Flux.deferContextual(context -> {
-                    ModelBudgetContext identity=context.getOrDefault(ModelBudgetContext.CONTEXT_KEY,null);
-                    if(budget!=null&&identity==null)return Flux.error(new IllegalStateException("缺少服务端模型额度身份"));
+                    ModelUsageContext identity=context.getOrDefault(ModelUsageContext.CONTEXT_KEY,null);
+                    if(recorder!=null&&identity==null)return Flux.error(new IllegalStateException("缺少服务端用量记录身份"));
                     return attempt(0,messages,tools,enforced,
                             context.getOrDefault(ModelAttemptTrace.CONTEXT_KEY,ModelAttemptTrace.NONE),
                             context.getOrDefault(ModelUsageTrace.CONTEXT_KEY,ModelUsageTrace.NONE),identity,
@@ -72,19 +72,19 @@ final class ManagedAgentModel implements Model {
                 })
                 .transformDeferred(io.github.resilience4j.reactor.bulkhead.operator.BulkheadOperator.of(bulkhead))
                 .onErrorMap(error -> {
-                    if(error instanceof RedisModelCircuit.Unavailable||error instanceof ModelBudgetService.Exhausted)return error;
+                    if(error instanceof RedisModelCircuit.Unavailable)return error;
                     log.warn("模型路由失败：model={}, reason={}, status={}", candidates.get(0).id(),
                             ModelFailureClassifier.classify(error), ModelFailureClassifier.status(error));
                     return new IllegalStateException("模型调用失败，请稍后重试（" + candidates.get(0).id() + "）");
                 });
     }
     private Flux<ChatResponse> attempt(int index, List<Msg> messages, List<ToolSchema> tools, GenerateOptions options,
-                                      ModelAttemptTrace trace,ModelUsageTrace usageTrace,ModelBudgetContext identity,String requestId) {
+                                      ModelAttemptTrace trace,ModelUsageTrace usageTrace,ModelUsageContext identity,String requestId) {
         return attempt(index, 0, messages, tools, options, trace, usageTrace, identity, requestId);
     }
 
     private Flux<ChatResponse> attempt(int index, int retryCount, List<Msg> messages, List<ToolSchema> tools, GenerateOptions options,
-                                      ModelAttemptTrace trace,ModelUsageTrace usageTrace,ModelBudgetContext identity,String requestId) {
+                                      ModelAttemptTrace trace,ModelUsageTrace usageTrace,ModelUsageContext identity,String requestId) {
         if (index >= candidates.size()) return Flux.error(new IllegalStateException("暂无可用模型"));
         return Flux.defer(() -> {
             var candidate = candidates.get(index);
@@ -103,22 +103,22 @@ final class ManagedAgentModel implements Model {
             String usageId=java.util.UUID.randomUUID().toString();
             var reportedUsage=new java.util.concurrent.atomic.AtomicReference<ChatUsage>();
             var telemetry=new java.util.concurrent.atomic.AtomicReference<ProviderAttemptTelemetry>();
-            var ticket=new java.util.concurrent.atomic.AtomicReference<ModelBudgetService.Ticket>();
+            var ticket=new java.util.concurrent.atomic.AtomicReference<ModelUsageRecorder.Ticket>();
             long started = System.nanoTime();
             // STARTED 写入失败时仍释放恢复探测 permit，不发出供应商请求。
             return Flux.defer(() -> {
                         trace.event("MODEL_ATTEMPT_STARTED", fields(candidate, index));
                         GenerateOptions attemptOptions=options;
-                        if(budget!=null) {
+                        if(recorder!=null) {
                             var plan=ModelTokenReservation.prepare(messages,tools,options,maxOutputTokens,candidate.model());
                             if("openai".equals(candidate.provider()))
                                 io.agentscope.extensions.model.openaiofficial.OpenAIResponsesIoBridge.validateBudgetRequest(
                                         messages,tools,plan.options(),candidate.model().getModelName());
-                            var admitted=budget.started(identity,requestId,usageId,candidate.id(),plan.tokens(),plan.basis());
+                            var admitted=recorder.started(identity,requestId,usageId,candidate.id(),plan.tokens(),plan.basis());
                             attemptOptions=plan.options();
                             synchronized(ticket) {
                                 if(terminal.get()) {
-                                    budget.cancelUnsent(admitted);
+                                    recorder.cancelUnsent(admitted);
                                     return Flux.empty();
                                 }
                                 ticket.set(admitted);
@@ -192,7 +192,6 @@ final class ManagedAgentModel implements Model {
                         if (status != null && status >= 100 && status <= 599) failed.put("httpStatus", status);
                         trace.event("MODEL_ATTEMPT_ERROR", failed);
                         if (!emitted.get() && reason == ModelFailureClassifier.Failure.TRANSIENT
-                                && !(error instanceof ModelBudgetService.Exhausted)
                                 && retryCount < candidate.transientRetries()) {
                             long backoffMs = Math.min(2000L, 350L * (1L << retryCount));
                             log.warn("供应商临时错误重试：model={}, retry={}, backoffMs={}, status={}",
@@ -206,7 +205,7 @@ final class ManagedAgentModel implements Model {
                                     .thenMany(attempt(index, retryCount + 1, messages, tools, options, trace, usageTrace, identity, requestId));
                         }
                         // A local account limit does not measure provider availability for other employees.
-                        if (circuitEnabled && !(error instanceof ModelBudgetService.Exhausted) && reason != ModelFailureClassifier.Failure.OTHER)
+                        if (circuitEnabled && reason != ModelFailureClassifier.Failure.OTHER)
                             candidate.circuit().failure(permit, reason);
                         if (emitted.get() || reason == ModelFailureClassifier.Failure.OTHER || index + 1 >= candidates.size()) return Flux.error(error);
                         log.warn("切换备用模型：from={}, to={}, reason={}, status={}", candidate.id(), candidates.get(index + 1).id(),
@@ -221,7 +220,7 @@ final class ManagedAgentModel implements Model {
                         if(signal==SignalType.CANCEL&&telemetry.get()!=null)telemetry.get().cancelled();
                         try {
                             boolean cancelled;
-                            ModelBudgetService.Ticket active;
+                            ModelUsageRecorder.Ticket active;
                             synchronized(ticket) {
                                 cancelled=signal==SignalType.CANCEL && terminal.compareAndSet(false,true);
                                 active=ticket.get();
@@ -236,8 +235,8 @@ final class ManagedAgentModel implements Model {
                     });
         });
     }
-    private void recordUsage(ModelBudgetService.Ticket ticket,ModelUsageTrace usageTrace,String usageId,Map<String,Object> fields) {
-        if(ticket!=null)try { budget.finished(ticket,fields); }
+    private void recordUsage(ModelUsageRecorder.Ticket ticket,ModelUsageTrace usageTrace,String usageId,Map<String,Object> fields) {
+        if(ticket!=null)try { recorder.finished(ticket,fields); }
         catch(RuntimeException failure) { throw new ModelAttemptTrace.RecordingException(); }
         usageTrace.record(usageId,fields);
     }

@@ -2,7 +2,6 @@ package com.ruanzhu.doorhandle.module.ai.model;
 
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.ruanzhu.doorhandle.contracts.security.BusinessUserDirectory;
 import com.ruanzhu.doorhandle.module.ai.testsupport.ModelBudgetMigrationFixture;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -114,25 +113,18 @@ class ModelBudgetMigrationMySqlTest {
         assertThat(count("llm_usage")).isEqualTo(8);assertThat(account(A)).containsEntry("spent_tokens",38L);
     }
 
-    @Test void importedFailureAndCancellationStayUncertainWhileUnlimitedPermissionAndLegacyOverviewRemainVisible() throws Exception {
-        seed();fixture.migrate();
-        var directory=mock(BusinessUserDirectory.class);
-        when(directory.authenticated()).thenReturn(new BusinessUserDirectory.Identity(3,"migration-owner",true));
-        when(directory.current(3,"migration-owner")).thenReturn(new BusinessUserDirectory.Identity(3,"migration-owner",true));
-        var overview=new ModelBudgetService(target,directory,json).overview();
-        var row=overview.stream().filter(v->A.equals(v.get("model_id"))).findFirst().orElseThrow();
-        assertThat(row).containsEntry("available_tokens",null).containsEntry("remaining_upper_bound",962L).containsEntry("alert","USAGE_INCOMPLETE");
-        @SuppressWarnings("unchecked") var usage=(Map<String,Object>)row.get("usage");
-        assertThat(((Number)usage.get("attempts")).longValue()).isEqualTo(6);
-        assertThat(((Number)usage.get("legacyAttempts")).longValue()).isEqualTo(6);
-        assertThat(((Number)usage.get("unknownAttempts")).longValue()).isEqualTo(4);
-        assertThat(((Number)usage.get("activeAttempts")).longValue()).isEqualTo(1);
-        var store=new QuotaAccountStore(target);var limited=newAttempt(A);var failed=newAttempt(C);var unlimited=newAttempt(B);
-        for(var rejected:List.of(limited,failed))assertThatThrownBy(()->tx.execute(status->store.reserve(rejected.root(),rejected.id(),3,rejected.model(),10)))
-                .isInstanceOf(ModelBudgetService.Exhausted.class).hasMessageContaining("历史用量");
-        assertThat(tx.execute(status->store.reserve(unlimited.root(),unlimited.id(),3,B,10)).created()).isTrue();
-        assertThat(account(B)).containsEntry("reserved_tokens",10L).containsEntry("unreconciled_legacy_attempts",1L);
-        assertThat(account(A)).containsEntry("reserved_tokens",0L);
+    @Test void preservedUncertainHistoryDoesNotBlockNewUsage() throws Exception {
+        seed();
+        fixture.migrate();
+        var store = new ModelUsageLedger(target);
+        for (String model : List.of(A, B, C)) {
+            var history = account(model).get("unreconciled_legacy_attempts");
+            var attempt = newAttempt(model);
+            var result = tx.execute(status -> store.reserve(attempt.root(), attempt.id(), 3, model, 10));
+            assertThat(result.created()).isTrue();
+            assertThat(account(model)).containsEntry("reserved_tokens",10L)
+                    .containsEntry("unreconciled_legacy_attempts",history);
+        }
         assertThat(target.queryForObject("SELECT spent_tokens+reserved_tokens FROM llm_quota WHERE scope_type='USER'",Long.class)).isZero();
     }
 

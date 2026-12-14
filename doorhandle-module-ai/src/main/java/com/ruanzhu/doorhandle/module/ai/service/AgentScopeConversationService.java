@@ -363,8 +363,8 @@ public class AgentScopeConversationService implements AgentConversationApi {
                     : control.guidedStream(initial, input -> agent.stream(input,stream), () -> work!=null && work.waiting());
             Disposable disposable = ContextPropagationOperator.runWithContext(events, Context.current())
                     .contextWrite(context -> context.put(AgentBase.RUNTIME_CONTEXT_KEY, runtime)
-                            .put(com.ruanzhu.doorhandle.module.ai.model.ModelBudgetContext.CONTEXT_KEY,
-                                    new com.ruanzhu.doorhandle.module.ai.model.ModelBudgetContext(actor,audit.id())))
+                            .put(com.ruanzhu.doorhandle.module.ai.model.ModelUsageContext.CONTEXT_KEY,
+                                    new com.ruanzhu.doorhandle.module.ai.model.ModelUsageContext(actor,audit.id())))
                     .subscribeOn(Schedulers.boundedElastic()).timeout(Duration.ofSeconds(maxRunSeconds()))
                     .doFinally(signal -> { if (!outcome.isDone()) outcome.cancel(false); }).subscribe(event -> {
                         if (closed.get()) return;

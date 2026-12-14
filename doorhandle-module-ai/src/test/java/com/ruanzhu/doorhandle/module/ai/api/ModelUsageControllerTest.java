@@ -34,6 +34,11 @@ class ModelUsageControllerTest {
             http.perform(get("/api/agent/model-quotas/" + path)).andExpect(status().isNotFound());
         for (String path : new String[]{"applications", "applications/id/decision", "applications/id/cancel"})
             http.perform(post("/api/agent/model-quotas/" + path)).andExpect(status().isNotFound());
+        for (String path : new String[]{"provider-budgets", "model-budgets"}) {
+            http.perform(get("/api/agent/" + path)).andExpect(status().isNotFound());
+            http.perform(put("/api/agent/" + path)).andExpect(status().isNotFound());
+            http.perform(post("/api/agent/" + path + "/observations")).andExpect(status().isNotFound());
+        }
         verify(service).analytics("team", 30);
         verifyNoMoreInteractions(service);
     }

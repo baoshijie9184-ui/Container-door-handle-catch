@@ -244,12 +244,12 @@ class AgentScopeConversationServiceTest {
     }
 
     @Test void accountingIdentityReachesTheModelWhenJournalIsDisabled() throws Exception {
-        var seen=new java.util.concurrent.atomic.AtomicReference<com.ruanzhu.doorhandle.module.ai.model.ModelBudgetContext>();
+        var seen=new java.util.concurrent.atomic.AtomicReference<com.ruanzhu.doorhandle.module.ai.model.ModelUsageContext>();
         Model model=new Model() {
             public String getModelName(){return "identity-fixture";}
             public Flux<ChatResponse> stream(List<Msg> messages,List<ToolSchema> tools,GenerateOptions options){
                 return Flux.deferContextual(context->{
-                    seen.set(context.get(com.ruanzhu.doorhandle.module.ai.model.ModelBudgetContext.CONTEXT_KEY));
+                    seen.set(context.get(com.ruanzhu.doorhandle.module.ai.model.ModelUsageContext.CONTEXT_KEY));
                     return Flux.just(ChatResponse.builder().content(List.of(TextBlock.builder().text("完成").build())).finishReason("stop").build());
                 });
             }

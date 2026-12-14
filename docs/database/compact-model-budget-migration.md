@@ -29,9 +29,9 @@
 - 缺少 `finished_at`。
 - 缺少 input 或 output 任一分量。
 
-有限总额且未核实数大于零时，`QuotaAccountStore` 在修改任何账户前阻断新准入。无限额账户维持已有权限，但保留未知记录与提示。界面 `available_tokens=NULL`；`total-knownSpent-reserved` 只作为 `remaining_upper_bound`，即剩余额度上界，不当作可用额度。概览把旧 attempt 总数、旧 STARTED 数和未核实数纳入显示，原供应商核对记录仍可查看。
+旧限额和未核实数保留为历史数据。它们不参与新调用的准入，也不计入本人或团队的已结算总量。
 
-`38-quota-guards.sql` 禁止删除、减少未核实数或移动仍有未知历史的账户身份。正常额度策略和新调用计数仍可更新。**人工核实、补差及解除门禁协议尚未实现**；不能直接把计数清零，不自动丢弃未完成历史。
+`38-quota-guards.sql` 禁止删除、减少未核实数或移动仍有未知历史的账户身份。新调用独立记录，历史未核实数仍受保护。
 
 源模型账户按旧 `utf8mb4_0900_ai_ci` 等价关系聚合，所以同一原账户的大小写别名落到同一 MODEL 账户；每条快照仍保留原模型字符串。原 attempt 全局唯一和 observation 的 `(actor,request)` 唯一沿用其原排序规则。导入账本另有 `(account_id,source_audit_event_id,entry_key)` 唯一约束，防止同一来源再次记账。
 

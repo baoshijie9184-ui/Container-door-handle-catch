@@ -150,7 +150,7 @@
       "source": "doorhandle-module-ai/src/test/java/com/ruanzhu/doorhandle/module/ai/model/AiCollaborationMySqlTest.java",
       "minimumTests": 18,
       "coverage": [
-        "actual configuration and quota command replay, required history rollback, current authorization and original response receipts"
+        "configuration command replay, required history rollback, current authorization and metadata isolation"
       ]
     },
     {
@@ -561,15 +561,15 @@
       ]
     },
     {
-      "id": "ModelBudgetMySqlTest",
-      "className": "com.ruanzhu.doorhandle.module.ai.model.ModelBudgetMySqlTest",
+      "id": "ModelUsageRecorderMySqlTest",
+      "className": "com.ruanzhu.doorhandle.module.ai.model.ModelUsageRecorderMySqlTest",
       "fixtureProperties": [
         "doorhandle.feature.mysql.config"
       ],
-      "source": "doorhandle-module-ai/src/test/java/com/ruanzhu/doorhandle/module/ai/model/ModelBudgetMySqlTest.java",
+      "source": "doorhandle-module-ai/src/test/java/com/ruanzhu/doorhandle/module/ai/model/ModelUsageRecorderMySqlTest.java",
       "minimumTests": 17,
       "coverage": [
-        "model configuration, quota and token accounts"
+        "settled usage, idempotent receipts and independence from obsolete limits"
       ]
     },
     {
@@ -697,15 +697,15 @@
       ]
     },
     {
-      "id": "QuotaAccountStoreMySqlTest",
-      "className": "com.ruanzhu.doorhandle.module.ai.model.QuotaAccountStoreMySqlTest",
+      "id": "ModelUsageLedgerMySqlTest",
+      "className": "com.ruanzhu.doorhandle.module.ai.model.ModelUsageLedgerMySqlTest",
       "fixtureProperties": [
         "doorhandle.feature.mysql.config"
       ],
-      "source": "doorhandle-module-ai/src/test/java/com/ruanzhu/doorhandle/module/ai/model/QuotaAccountStoreMySqlTest.java",
+      "source": "doorhandle-module-ai/src/test/java/com/ruanzhu/doorhandle/module/ai/model/ModelUsageLedgerMySqlTest.java",
       "minimumTests": 12,
       "coverage": [
-        "model configuration, quota and token accounts"
+        "settled usage, idempotent receipts and independence from obsolete limits"
       ]
     },
     {

@@ -3,7 +3,6 @@ package com.ruanzhu.doorhandle.module.ai.model;
 import com.ruanzhu.doorhandle.framework.persistence.JdbcTransactions;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -14,23 +13,16 @@ import org.springframework.jdbc.core.JdbcTemplate;
  * the transaction; these writes never perform network I/O. Lock order is request,
  * provider attempt, then the MODEL account.
  */
-final class QuotaAccountStore {
-    record Account(long id, String scope, Long owner, String model, String period, Long limit,
-                   long reserved, long spent, long version, LocalDateTime expiresAt,long unreconciledLegacyAttempts) {
-        Long remaining() { return limit == null ? null : Math.subtractExact(Math.subtractExact(limit, spent), reserved); }
-    }
+final class ModelUsageLedger {
+    record Account(long id, Long owner, String model, long reserved, long spent, long version) { }
     record Reservation(boolean created, List<Account> accounts) { }
-    record Settlement(boolean created, boolean exceedsCurrentLimit, List<Account> accounts) { }
+    record Settlement(boolean created, List<Account> accounts) { }
     private record Reserved(Account account, long amount) { }
     private final JdbcTemplate jdbc;
 
-    QuotaAccountStore(JdbcTemplate jdbc) { this.jdbc = Objects.requireNonNull(jdbc); }
+    ModelUsageLedger(JdbcTemplate jdbc) { this.jdbc = Objects.requireNonNull(jdbc); }
 
     Reservation reserve(long root, long attempt, long owner, String model, long ceiling) {
-        return reserve(root, attempt, owner, model, ceiling, true);
-    }
-
-    Reservation reserve(long root, long attempt, long owner, String model, long ceiling, boolean enforceLimits) {
         if (ceiling <= 0) throw new IllegalArgumentException("A provider attempt needs a positive token ceiling");
         String state = lockOperation(root, attempt, owner, model);
         var previous = reservation(root, attempt, model);
@@ -40,15 +32,6 @@ final class QuotaAccountStore {
         }
         if (!"RESERVED".equals(state)) throw new IllegalStateException("Only an undispatched attempt can reserve tokens");
         var account = lockModel(model);
-        if (enforceLimits && !GeminiFreeTier.shared(model)) {
-            LocalDateTime now = jdbc.queryForObject("SELECT UTC_TIMESTAMP(6)", LocalDateTime.class);
-            if (account.expiresAt() != null && !account.expiresAt().isAfter(now))
-                throw new ModelBudgetService.Exhausted("该模型的额度已到期");
-            if (account.limit() != null && account.unreconciledLegacyAttempts() > 0)
-                throw new ModelBudgetService.Exhausted("该模型仍有未核实的历史用量，请先完成有审计证据的核对");
-            if (account.remaining() != null && account.remaining() < ceiling)
-                throw new ModelBudgetService.Exhausted("该模型的可用额度不足以预留本次调用");
-        }
         long reserved = Math.addExact(account.reserved(), ceiling);
         Math.addExact(reserved, account.spent());
         updateCounters(account, reserved, account.spent());
@@ -59,8 +42,7 @@ final class QuotaAccountStore {
 
     /**
      * Settle only actual, complete provider usage. Unknown results leave their reservation
-     * untouched. An unexpectedly large report is recorded in full and blocks new admission;
-     * silently capping it to the reservation would falsify the account.
+     * untouched. The full reported usage counts even when it exceeds the estimate.
      */
     Settlement settle(long root, long attempt, long owner, String model, long input, long output, Long cached) {
         if (input < 0 || output < 0 || cached != null && (cached < 0 || cached > input))
@@ -74,7 +56,7 @@ final class QuotaAccountStore {
         var terminal = terminalEntry(account.id(), attempt);
         if (terminal != null) {
             assertEntry(terminal, root, "SETTLE", hash);
-            return new Settlement(false, account.remaining() != null && account.remaining() < 0, List.of(account));
+            return new Settlement(false, List.of(account));
         }
         if (!List.of("STARTED", "NEEDS_REVIEW").contains(state))
             throw new IllegalStateException("Usage settlement requires a dispatched or reviewed attempt");
@@ -86,7 +68,7 @@ final class QuotaAccountStore {
         insert(account.id(), root, attempt, "FINAL", "SETTLE", -entry.amount(), actual,
                 input, output, cached, hash, owner);
         var updated = lockAccount(account.id());
-        return new Settlement(true, updated.remaining() != null && updated.remaining() < 0, List.of(updated));
+        return new Settlement(true, List.of(updated));
     }
 
     /** Only a RESERVED attempt may be released; STARTED/timeout/unknown never proves non-dispatch. */
@@ -134,7 +116,7 @@ final class QuotaAccountStore {
     }
 
     /** Called after the request/attempt lock. The model row serializes all updates for this model. */
-    Account lockModel(String model) {
+    private Account lockModel(String model) {
         JdbcTransactions.requireActive(jdbc); model(model);
         jdbc.update("""
                 INSERT INTO llm_quota(scope_type,owner_user_id,model_id,period_key,total_tokens,
@@ -142,7 +124,7 @@ final class QuotaAccountStore {
                 VALUES('MODEL',NULL,?,'TOTAL',NULL,0,0,80,TRUE,1,UTC_TIMESTAMP(6),UTC_TIMESTAMP(6))
                 ON DUPLICATE KEY UPDATE id=id
                 """, model);
-        var rows = jdbc.query("SELECT * FROM llm_quota WHERE scope_type='MODEL' AND subject_key=0 AND model_id=? AND period_key='TOTAL' FOR UPDATE",
+        var rows = jdbc.query("SELECT id,owner_user_id,model_id,reserved_tokens,spent_tokens,version FROM llm_quota WHERE scope_type='MODEL' AND subject_key=0 AND model_id=? AND period_key='TOTAL' FOR UPDATE",
                 this::account, model);
         if (rows.size() != 1) throw new IllegalStateException("Missing enterprise model account");
         return rows.get(0);
@@ -155,7 +137,7 @@ final class QuotaAccountStore {
                 FROM llm_usage WHERE operation_id=? AND entry_key='RESERVE' FOR UPDATE
                 """, attempt);
         if (entries.isEmpty()) return null;
-        var models = jdbc.query("SELECT * FROM llm_quota WHERE scope_type='MODEL' AND subject_key=0 AND model_id=? AND period_key='TOTAL' FOR UPDATE",
+        var models = jdbc.query("SELECT id,owner_user_id,model_id,reserved_tokens,spent_tokens,version FROM llm_quota WHERE scope_type='MODEL' AND subject_key=0 AND model_id=? AND period_key='TOTAL' FOR UPDATE",
                 this::account, model);
         if (models.size() != 1) throw new IllegalStateException("Reservation lacks its enterprise account");
         var account = models.get(0);
@@ -171,7 +153,7 @@ final class QuotaAccountStore {
     }
 
     private Account lockAccount(long id) {
-        var rows = jdbc.query("SELECT * FROM llm_quota WHERE id=? FOR UPDATE", this::account, id);
+        var rows = jdbc.query("SELECT id,owner_user_id,model_id,reserved_tokens,spent_tokens,version FROM llm_quota WHERE id=? FOR UPDATE", this::account, id);
         if (rows.size() != 1) throw new IllegalStateException("Quota account disappeared");
         return rows.get(0);
     }
@@ -199,9 +181,8 @@ final class QuotaAccountStore {
                 """, account, root, attempt, key, type, reserved, spent, input, output, cached, hash, actor);
     }
     private Account account(ResultSet row, int ignored) throws SQLException {
-        return new Account(row.getLong("id"), row.getString("scope_type"), row.getObject("owner_user_id", Long.class),
-                row.getString("model_id"), row.getString("period_key"), row.getObject("total_tokens", Long.class), row.getLong("reserved_tokens"),
-                row.getLong("spent_tokens"), row.getLong("version"), row.getObject("expires_at", LocalDateTime.class),row.getLong("unreconciled_legacy_attempts"));
+        return new Account(row.getLong("id"), row.getObject("owner_user_id", Long.class), row.getString("model_id"),
+                row.getLong("reserved_tokens"), row.getLong("spent_tokens"), row.getLong("version"));
     }
     private static long number(Object value) {
         if (!(value instanceof Number number)) throw new IllegalStateException("Missing quota identity or amount");
@@ -213,7 +194,7 @@ final class QuotaAccountStore {
         return ModelConfigurationStore.digest(fields);
     }
     private static void model(String value) {
-        ModelBudgetWorkflow.model(value);
+        ModelUsageWorkflow.model(value);
     }
-    private static IllegalStateException conflict() { return new IllegalStateException("模型额度操作已记录且内容不一致"); }
+    private static IllegalStateException conflict() { return new IllegalStateException("模型用量已记录且内容不一致"); }
 }

@@ -40,7 +40,7 @@ class AiCollaborationMySqlTest {
     static final String MODEL="dashscope:qwen-plus";
     static final AtomicBoolean REJECT=new AtomicBoolean();
     AnnotationConfigApplicationContext context;CompactQuotaFixture fixture;JdbcTemplate jdbc;Directory users;
-    ModelConfigurationService config;ModelBudgetService budget;AiCollaborationResourceAccess access;
+    ModelConfigurationService config;AiCollaborationResourceAccess access;
     OperationsAuditService history;Committed committed;Path privateDirectory;boolean configurationTable;
     @BeforeEach void open()throws Exception{
         var source=FeatureMySql.source();fixture=new CompactQuotaFixture(source);jdbc=new JdbcTemplate(source);
@@ -60,9 +60,9 @@ class AiCollaborationMySqlTest {
         Files.setPosixFilePermissions(key,java.nio.file.attribute.PosixFilePermissions.fromString("rw-------"));
         jdbc.update("INSERT INTO users(id,username,password,role,enabled) VALUES(1,'boss','fixture','SUPERVISOR',TRUE),(2,'other-boss','fixture','SUPERVISOR',TRUE),(3,'alice','fixture','INSPECTOR',TRUE),(4,'bob','fixture','INSPECTOR',TRUE)");
         REJECT.set(false);context=new AnnotationConfigApplicationContext();
-        context.getEnvironment().getPropertySources().addFirst(new MapPropertySource("owned-ai-history",Map.of("app.model-budget.enabled","true","agentscope.model-config.enabled","true","operations.audit.enabled","true","collaboration.mutations.enabled","true","collaboration.change-history.enabled","true","fixture.key",key.toAbsolutePath().toString())));
-        context.registerBean(DataSource.class,()->source);context.register(Config.class,ModelBudgetService.class);context.refresh();
-        users=context.getBean(Directory.class);config=context.getBean(ModelConfigurationService.class);budget=context.getBean(ModelBudgetService.class);
+        context.getEnvironment().getPropertySources().addFirst(new MapPropertySource("owned-ai-history",Map.of("agentscope.model-config.enabled","true","operations.audit.enabled","true","collaboration.mutations.enabled","true","collaboration.change-history.enabled","true","fixture.key",key.toAbsolutePath().toString())));
+        context.registerBean(DataSource.class,()->source);context.register(Config.class);context.refresh();
+        users=context.getBean(Directory.class);config=context.getBean(ModelConfigurationService.class);
         access=context.getBean(AiCollaborationResourceAccess.class);history=context.getBean(OperationsAuditService.class);committed=context.getBean(Committed.class);
         when(context.getBean(MemoryModelConfigApi.class).appliedRevision()).thenAnswer(ignored->config.active().version());
     }
@@ -78,9 +78,6 @@ class AiCollaborationMySqlTest {
     void as(long id){users.id.set(id);}
     long count(String kind){return jdbc.queryForObject("SELECT COUNT(*) FROM "+(kind.equals("OPERATIONS")?"audit_event":"workflow_instance")+" WHERE kind=?",Long.class,kind);}
     ModelConfigurationService.Draft draft(String request){return new ModelConfigurationService.Draft(config.active().version(),request,config.get(actor(1),config.active().version()).document(),Map.of());}
-    ModelBudgetService.Policy policy(String request,long amount,long expected){return new ModelBudgetService.Policy(MODEL,amount,80,null,expected,request);}
-    long quotaVersion(){return jdbc.queryForObject("SELECT version FROM llm_quota WHERE scope_type='MODEL' AND model_id=?",Long.class,MODEL);}
-    void business409(Runnable action){assertThatThrownBy(action::run).isInstanceOfSatisfying(BusinessException.class,error->assertThat(error.getCode()).isEqualTo(409));}
     void configuration409(Runnable action){assertThatThrownBy(action::run).isInstanceOfSatisfying(ResponseStatusException.class,error->assertThat(error.getStatusCode().value()).isEqualTo(409));}
     MockHttpServletResponse responseHeaders(){var response=new MockHttpServletResponse();RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(new MockHttpServletRequest(),response));return response;}
 
@@ -129,58 +126,28 @@ class AiCollaborationMySqlTest {
         new org.springframework.transaction.support.TransactionTemplate(context.getBean(DataSourceTransactionManager.class)).executeWithoutResult(status->new ModelConfigurationStore(jdbc,context.getBean(ObjectMapper.class)).receipt(1,"old-validation","VALIDATE",Long.toString(candidate.revision()),candidate.revision()));
         configuration409(()->config.validate(actor(1),candidate.revision(),"old-validation"));assertThat(config.get(actor(1),candidate.revision()).status()).isEqualTo("DRAFT");
     }
-    @Test void quotaPolicyReturnsItsOriginalSuccessAfterFurtherPolicyChanges(){
-        as(1);var first=policy("policy-original",100,0);var original=responseHeaders();budget.policy(first);String audit=original.getHeader("X-Audit-ID"),resourceVersion=original.getHeader("X-Resource-Version");budget.policy(policy("policy-later",200,quotaVersion()));long version=quotaVersion(),events=count("OPERATIONS");
-        var replay=responseHeaders();budget.policy(first);assertThat(replay.getHeader("X-Audit-ID")).isNotBlank().isEqualTo(audit);assertThat(replay.getHeader("X-Resource-Version")).isEqualTo(resourceVersion);assertThat(quotaVersion()).isEqualTo(version);assertThat(count("OPERATIONS")).isEqualTo(events);assertThat(count("LLM_QUOTA_CHANGE")).isEqualTo(2);
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM llm_usage WHERE entry_key='POLICY'",Long.class)).isEqualTo(2);
-    }
-    @Test void quotaRequestContentAndStaleVersionsConflictWithoutMoreLedgerEntries(){
-        as(1);budget.policy(policy("quota-conflict",100,0));business409(()->budget.policy(policy("quota-conflict",200,0)));business409(()->budget.policy(policy("quota-stale",200,1)));assertThat(count("LLM_QUOTA_CHANGE")).isEqualTo(1);
-    }
-    @Test void requiredQuotaHistoryFailureRollsBackQuotaLedgerAndReceipt(){
-        as(1);REJECT.set(true);assertThatThrownBy(()->budget.policy(policy("quota-failed-audit",100,0))).hasMessage("required history unavailable");
-        assertThat(count("LLM_QUOTA_CHANGE")).isZero();assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM llm_quota",Long.class)).isZero();assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM llm_usage",Long.class)).isZero();assertThat(committed.events).isEmpty();
-    }
-    @Test void unchangedQuotaPolicyKeepsTheVersionAndOnlySavesAnIdempotentReceipt(){
-        as(1);budget.policy(policy("quota-first",100,0));long version=quotaVersion(),events=count("OPERATIONS");budget.policy(policy("quota-no-change",100,version));budget.policy(policy("quota-no-change",100,version));assertThat(quotaVersion()).isEqualTo(version);assertThat(count("OPERATIONS")).isEqualTo(events);assertThat(count("LLM_QUOTA_CHANGE")).isEqualTo(2);
-    }
-    @Test void twoSupervisorsUpdatingTheSameQuotaVersionHaveOneWinner()throws Exception{
-        as(1);budget.policy(policy("quota-initial",100,0));long version=quotaVersion();var start=new CountDownLatch(1);var pool=Executors.newFixedThreadPool(2);
-        try{var outcomes=new ArrayList<Future<Boolean>>();for(long id:List.of(1L,2L))outcomes.add(pool.submit(()->{as(id);start.await(10,TimeUnit.SECONDS);try{budget.policy(policy("quota-race-"+id,200+id,version));return true;}catch(BusinessException conflict){assertThat(conflict.getCode()).isEqualTo(409);return false;}finally{users.id.remove();}}));start.countDown();assertThat(List.of(outcomes.get(0).get(20,TimeUnit.SECONDS),outcomes.get(1).get(20,TimeUnit.SECONDS))).containsExactlyInAnyOrder(true,false);}finally{pool.shutdownNow();}
-        assertThat(count("LLM_QUOTA_CHANGE")).isEqualTo(2);assertThat(quotaVersion()).isEqualTo(version+1);
-    }
-    @Test void usageDoesNotGrantEnterpriseBudgetHistoryAccess() {
-        as(1); budget.policy(policy("budget-history",100,0));
-        assertThat(access.mayRead(actor(3),"ENTERPRISE","MODEL_BUDGET","LLM_MODEL",MODEL)).isFalse();
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.CsvSource({
+        "1,ENTERPRISE,MODEL_CONFIG,LLM_CONFIGURATION,1,true",
+        "2,ENTERPRISE,MODEL_CONFIG,LLM_CONFIGURATION,1,true",
+        "3,ENTERPRISE,MODEL_CONFIG,LLM_CONFIGURATION,1,false",
+        "4,ENTERPRISE,MODEL_CONFIG,LLM_CONFIGURATION,1,false",
+        "1,ENTERPRISE,MODEL_CONFIG,LLM_CONFIGURATION,0,false",
+        "1,ENTERPRISE,MODEL_CONFIG,LLM_CONFIGURATION,999,false",
+        "1,ENTERPRISE,MODEL_CONFIG,LLM_CONFIGURATION,9223372036854775808,false",
+        "1,PRIVATE,MODEL_CONFIG,LLM_CONFIGURATION,1,false",
+        "1,ENTERPRISE,MODEL_CONFIG,LLM_MODEL,1,false",
+        "1,ENTERPRISE,MODEL_BUDGET,LLM_MODEL,dashscope:qwen-plus,false"
+    })
+    void onlyExistingConfigurationHistoryIsReadableBySupervisors(long user, String scope, String domain,
+                                                                 String type, String id, boolean expected) {
+        assertThat(access.mayRead(actor(user),scope,domain,type,id)).isEqualTo(expected);
     }
 
-    @Test void supervisorCanVerifyExistingModelBudgetHistory() {
-        as(1); budget.policy(policy("budget-access",100,0));
-        assertThat(access.mayRead(actor(2),"ENTERPRISE","MODEL_BUDGET","LLM_MODEL",MODEL)).isTrue();
-    }
-
-    @Test void revokedSupervisionCannotReadBudgetHistory() {
-        as(1); budget.policy(policy("budget-revoked",100,0));
+    @Test void revokedSupervisionCannotReadConfigurationHistory() {
         var previous = actor(2);
         jdbc.update("UPDATE users SET role='INSPECTOR' WHERE id=2");
-        assertThat(access.mayRead(previous,"ENTERPRISE","MODEL_BUDGET","LLM_MODEL",MODEL)).isFalse();
-    }
-
-    @Test void budgetChangesPreserveTypedIdentityAndCommitNotifications() {
-        as(1); budget.policy(policy("budget-event",100,0));
-        var payload = jdbc.queryForObject("SELECT payload_json FROM audit_event WHERE kind='OPERATIONS'", String.class);
-        assertThat(payload).contains("actorUsername","actorRole","totalTokens");
-        assertThat(committed.events).hasSize(1);
-        assertThat(committed.events.get(0).auditId()).isNotBlank();
-    }
-
-    @Test void enterprisePolicyRequiresClientRequestIdAndNeverGrantsMissingPersonalQuota(){
-        as(1);assertThatThrownBy(()->budget.policy(new ModelBudgetService.Policy(MODEL,100L,80,null,0))).isInstanceOfSatisfying(BusinessException.class,error->assertThat(error.getCode()).isEqualTo(400));
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM llm_quota WHERE scope_type='USER'", Long.class)).isZero();
-        assertThat(count("LLM_QUOTA_CHANGE")).isZero();
-        as(1);var request=new ModelBudgetService.Observation(MODEL,1000L,java.time.OffsetDateTime.now(java.time.ZoneOffset.UTC),"private observation source","observation-original");
-        var first=responseHeaders();budget.observe(request);String original=first.getHeader("X-Audit-ID");var replay=responseHeaders();budget.observe(request);assertThat(replay.getHeader("X-Audit-ID")).isNotBlank().isEqualTo(original);
-        assertThat(count("OPERATIONS")).isEqualTo(1);assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM audit_event WHERE kind='MODEL_QUOTA_OBSERVATION'",Long.class)).isEqualTo(1);
+        assertThat(access.mayRead(previous,"ENTERPRISE","MODEL_CONFIG","LLM_CONFIGURATION","1")).isFalse();
     }
 
     static class Directory implements BusinessUserDirectory{

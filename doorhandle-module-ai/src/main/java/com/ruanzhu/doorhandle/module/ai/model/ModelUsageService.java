@@ -3,13 +3,11 @@ package com.ruanzhu.doorhandle.module.ai.model;
 import com.ruanzhu.doorhandle.common.BusinessException;
 import com.ruanzhu.doorhandle.contracts.security.BusinessUserDirectory;
 import java.time.LocalDate;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
-@ConditionalOnProperty(prefix = "app.model-budget", name = "enabled", havingValue = "true")
 public class ModelUsageService {
     private final JdbcTemplate jdbc;
     private final BusinessUserDirectory users;
