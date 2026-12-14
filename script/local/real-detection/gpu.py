@@ -22,6 +22,7 @@ def observe(layer, args, result):
 
 def measure(detect):
     def checked(engine, *args, **kwargs):
+        print("CUDA inference", type(engine).__name__, flush=True)
         local.devices = set()
         result = detect(engine, *args, **kwargs)
         if local.devices != {("cuda:0", "cuda:0")}:

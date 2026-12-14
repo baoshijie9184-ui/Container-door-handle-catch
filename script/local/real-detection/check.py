@@ -104,8 +104,8 @@ def batch(mid):
             assigned_user_name,strategy,status,image_count,assigned_at)
             VALUES(%s,'1','1','inspector.demo','OSS_FOLDER','ASSIGNED',1,NOW())""",(task,))
         c.execute("""INSERT INTO detection_task(task_id,task_type,status,stage,total_images,created_by,created_user_id,
-            assignee_user_id,source_oss_prefix,original_image_keys_json,upload_number,workflow_uuid)
-            VALUES(%s,'OSS_FOLDER','READY','READY',1,'inspector.demo',1,1,%s,%s,%s,%s)""",
+            flow_status,review_status,assignee_user_id,source_oss_prefix,original_image_keys_json,upload_number,workflow_uuid)
+            VALUES(%s,'OSS_FOLDER','READY','READY',1,'inspector.demo',1,'PENDING_DETECTION','PENDING',1,%s,%s,%s,%s)""",
             (task,prefix,json.dumps([key]),f"SC-{mid}",str(uuid.uuid4())))
         db.commit()
     path = "detection/tasks/" + task
