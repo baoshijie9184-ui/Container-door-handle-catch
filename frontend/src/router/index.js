@@ -265,12 +265,6 @@ const routes = [
       {path:'agent/plugins',name:'agentPlugins',component:()=>import('../views/AgentPlugins.vue'),meta:{title:'内置插件',requiresAuth:true,icon:'Operation'}},
       { path:'agent/mcp',name:'agentMcp',component:()=>import('../views/AgentMcp.vue'),meta:{title:'MCP',requiresAuth:true,icon:'Operation'} },
       {
-        path: 'test-upload',
-        name: 'testUpload',
-        component: () => import('../views/TestUpload.vue'),
-        meta: { title: '兼容上传诊断', requiresAuth: true, hidden: true }
-      },
-      {
         path: '/:pathMatch(.*)*',
         name: 'notFound',
         component: () => import('../views/NotFound.vue'),

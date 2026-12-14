@@ -1,16 +1,12 @@
 package com.ruanzhu.doorhandle.server.config;
 
-import com.ruanzhu.doorhandle.server.config.properties.BusinessSeedDataProperties;
-import lombok.RequiredArgsConstructor;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 @Configuration
-@RequiredArgsConstructor
 public class BusinessSeedDataConfig {
-    private final BusinessSeedDataProperties properties;
 
     @Bean
     @ConditionalOnProperty(prefix = "app.business-seed", name = "enabled", havingValue = "true")

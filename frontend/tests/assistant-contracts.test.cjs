@@ -166,9 +166,7 @@ test('tests\\chat-voice-input-contract.test.cjs', () => {
   console.log('chat voice input contract assertions passed')
 })
 
-test('tests\\business-trace-presets-contract.test.cjs', () => {
-  const presetSource = readFrontendFile('src', 'config', 'businessTracePresets.js')
-  const businessSeedEmptyHintSource = readFrontendFile('src', 'components', 'BusinessSeedEmptyHint.vue')
+test('current detection screens and startup reject retired business seeds', () => {
   const dbReadmeSource = readProjectFile('doorhandle-server', 'src', 'main', 'resources', 'db', 'README.md')
   const userGuideSource = readProjectFile('docs', 'system-user-guide.md')
   const businessSeedConfig = readProjectFile('doorhandle-server', 'src', 'main', 'java', 'com', 'ruanzhu',
@@ -180,17 +178,10 @@ test('tests\\business-trace-presets-contract.test.cjs', () => {
   ]
   const normalizedPages = [
     readFrontendFile('src', 'views', 'ImageDetection.vue'),
-    readFrontendFile('src', 'views', 'inspection', 'InspectionHistory.vue'),
-    readFrontendFile('src', 'views', 'inspection', 'InspectionWorkbench.vue')
+    readFrontendFile('src', 'views', 'FolderTaskBoard.vue'),
+    readFrontendFile('src', 'views', 'inspection', 'HistoricalDetectionLedger.vue')
   ]
   const migrationSource = readProjectFile('doorhandle-server', 'src', 'main', 'resources', 'db', 'migration-V13-business-seed-data-normalization.sql')
-
-  assert.match(presetSource, /businessWorkOrderNos/)
-  assert.match(presetSource, /businessBatchNos/)
-  assert.doesNotMatch(presetSource, /WO-SH-A-001|BATCH-SH-A-20260615-001/)
-  assert.match(presetSource, /Object\.freeze\(\[\]\)/)
-  assert.doesNotMatch(presetSource, /DEMO|demo|示例|演示/)
-
 
   for (const source of normalizedPages) {
     assert.doesNotMatch(source, /demoWorkOrderNos|demoBatchNos|useDemoWorkOrder|useDemoBatch/)
@@ -207,9 +198,6 @@ test('tests\\business-trace-presets-contract.test.cjs', () => {
   assert.match(dbReadmeSource, /APP_BUSINESS_SEED_ENABLED=false/)
   assert.doesNotMatch(dbReadmeSource, /APP_BUSINESS_SEED_ENABLED=true|start-backend-with-business-seed\.ps1/)
   assert.doesNotMatch(userGuideSource, /初始化演示数据/)
-  assert.doesNotMatch(businessSeedEmptyHintSource, /APP_BUSINESS_SEED_ENABLED|业务预置数据导入/)
-  assert.match(businessSeedEmptyHintSource, /当前范围暂无记录/)
-  assert.doesNotMatch(businessSeedEmptyHintSource, /\/manual|查看使用手册/)
   assert.match(businessSeedConfig, /throw new IllegalStateException\("APP_BUSINESS_SEED_ENABLED 已退役/)
 
   assert.match(migrationSource, /REPLACE\(`work_order_no`, 'WO-DEMO-', 'WO-'\)/)

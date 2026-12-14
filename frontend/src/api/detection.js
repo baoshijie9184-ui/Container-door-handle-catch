@@ -1,16 +1,5 @@
 import request from './request'
 
-export const detectSingleImage = (formData) => request.post('/api/image-detection/upload', formData)
-
-export const previewReviewTaskModel = (taskId, payload, config = {}) =>
-  request.post(`/api/detection/tasks/${encodeURIComponent(taskId)}/annotations/model-preview`, payload, config)
-
-export const fetchAvailableModels = () => request.get('/api/models')
-
-export const advanceDetectionTaskFlow = (taskId, target) => request.post(`/api/detection/tasks/${taskId}/flow`, null, {
-  params: { target }
-})
-
 export const assignDetectionQualityTask = (taskId, payload) => request.post(`/api/detection/tasks/${taskId}/assignment`, payload)
 
 export const reviewDetectionTask = (taskId, payload) => request.post(`/api/detection/tasks/${taskId}/review`, payload)
@@ -19,18 +8,6 @@ export const disposeDetectionTask = (taskId, payload) => request.post(`/api/dete
 
 export const submitDetectionReworkResult = (taskId, payload) => request.post(`/api/detection/tasks/${taskId}/rework-result`, payload)
 
-export const fetchQualityQueue = (queue, page = 1, size = 20) => request.get('/api/detection/tasks/quality-queue', {
-  params: { queue, page, size }
-})
-
 export const fetchQualityReport = (taskId) => request.get(`/api/detection/tasks/${taskId}/quality-report`)
 
 export const fetchDetectionTaskTrace = (taskId, config = {}) => request.get(`/api/detection/tasks/${encodeURIComponent(taskId)}/trace`, config)
-
-export const fetchBatchTraceReport = (batchNo, config = {}) => request.get('/api/detection/tasks/batch-trace', {
-  ...config, params: { ...config.params, batchNo }
-})
-
-export const fetchWorkOrderTraceReport = (workOrderNo, config = {}) => request.get('/api/detection/tasks/work-order-trace', {
-  ...config, params: { ...config.params, workOrderNo }
-})

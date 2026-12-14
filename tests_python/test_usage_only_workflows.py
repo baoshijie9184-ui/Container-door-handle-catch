@@ -32,9 +32,9 @@ def test_staff_renumbering_excludes_retired_workflows(migration, monkeypatch):
     assert 'QUOTA' not in filters[0] and 'quota_028_digest' not in script
 
 
-def test_diagnostics_only_seed_business_approvals():
+def test_diagnostic_scripts_do_not_target_the_local_business_database():
     directory = Path(__file__).resolve().parents[1] / 'script/diagnostics'
-    for name in ('seed_dual_supervisor_approvals.py', 'seed_multi_inspectors.py'):
-        source = (directory / name).read_text()
-        assert 'quality_report' in source and 'detection_work_unit' in source
-        assert 'requested_tokens' not in source and 'wf-quota-' not in source
+    for path in directory.glob('*.py'):
+        source = path.read_text()
+        assert '340e254220' not in source, path.name
+        assert 'requested_tokens' not in source and 'wf-quota-' not in source, path.name

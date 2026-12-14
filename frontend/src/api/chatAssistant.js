@@ -23,8 +23,6 @@ export const togglePinSession = (sessionId, pinned) => request.put(`/api/chat-as
 
 export const deleteSession = (sessionId) => request.delete(`/api/chat-assistant/sessions/${sessionId}`)
 
-export const sendChatMessage = (payload) => request.post('/api/chat-assistant/messages', payload, { timeout: 300000 })
-
 export const transcribeChatVoice = (audioBlob, filename = 'voice.webm') => {
   const form = new FormData()
   form.append('file', audioBlob, filename)
@@ -112,7 +110,6 @@ export const fetchAgentRunSources = (runId) => request.get(`/api/agent/runs/${en
 export const exportAgentRunSources = (runId) => request.post(`/api/agent/runs/${encodeURIComponent(runId)}/sources/export`, { confirmed: true }, { responseType: 'arraybuffer', timeout: 35000, headers: { 'X-Agent-Action': 'export' } })
 export const cancelAgentRun = (runId) => request.post(`/api/agent/runs/${encodeURIComponent(runId)}/cancel`, null, { headers: { 'X-Agent-Action': 'cancel' } })
 
-export const fetchAgentActions = (params = {}) => request.get('/api/agent/actions', { params })
 export const fetchAgentActionPage = (params = {}) => request.get('/api/agent/actions/page', { params })
 export const fetchAgentActionAudit = (id, config = {}) => request.get(`/api/agent/actions/${encodeURIComponent(id)}/audit`, config)
 export const confirmAgentAction = (id, decision, version) => request.post(`/api/agent/actions/${encodeURIComponent(id)}/confirm`, { decision, version }, { headers: { 'X-Agent-Action': 'confirm' } })

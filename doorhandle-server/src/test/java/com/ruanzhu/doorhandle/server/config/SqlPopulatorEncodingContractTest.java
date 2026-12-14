@@ -1,7 +1,6 @@
 package com.ruanzhu.doorhandle.server.config;
 
 import org.junit.jupiter.api.Test;
-import com.ruanzhu.doorhandle.server.config.properties.BusinessSeedDataProperties;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
@@ -37,13 +36,9 @@ class SqlPopulatorEncodingContractTest {
 
     @Test
     void explicitlyEnablingRetiredSeedStillRejectsLegacyScripts() {
-        BusinessSeedDataProperties properties = new BusinessSeedDataProperties();
-        properties.setEnabled(true);
-        properties.setContinueOnError(true);
-        properties.setScripts(List.of("business-seed-new-features.sql"));
         new ApplicationContextRunner().withUserConfiguration(BusinessSeedDataConfig.class)
-                .withBean(BusinessSeedDataProperties.class, () -> properties)
-                .withPropertyValues("app.business-seed.enabled=true")
+                .withPropertyValues("app.business-seed.enabled=true", "app.business-seed.continue-on-error=true",
+                        "app.business-seed.scripts[0]=business-seed-new-features.sql")
                 .run(context -> {
                     assertThat(context).hasNotFailed();
                     assertThat(context.getBeansOfType(CommandLineRunner.class)).hasSize(1);
@@ -56,7 +51,6 @@ class SqlPopulatorEncodingContractTest {
     void defaultAndExplicitlyDisabledSeedDoNotCreateAnImporter() {
         for (String[] values : new String[][] { {}, { "app.business-seed.enabled=false" } }) {
             new ApplicationContextRunner().withUserConfiguration(BusinessSeedDataConfig.class)
-                    .withBean(BusinessSeedDataProperties.class, BusinessSeedDataProperties::new)
                     .withPropertyValues(values).run(context -> {
                         assertThat(context).hasNotFailed();
                         assertThat(context).doesNotHaveBean(CommandLineRunner.class);

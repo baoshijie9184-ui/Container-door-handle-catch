@@ -96,15 +96,13 @@ test('CC Switch API-Key scope excludes direct/local-routing proxy modes and keep
   assert.ok(!controlCss.includes('.conversation-control-host{display:contents}'), 'conversation-control-host must not break composer centering with display:contents')
 })
 
-test('CC Switch custom provider presets, per-model thinking config, validation and diffing work end-to-end', async () => {
+test('CC Switch validates custom providers and per-model thinking config', async () => {
   const presetsUrl = pathToFileURL(path.resolve(__dirname, '..', 'src', 'utils', 'providerPresets.js')).href
   const responseUrl = pathToFileURL(path.resolve(__dirname, '..', 'src', 'utils', 'modelConfigResponse.js')).href
-  const presUrl = pathToFileURL(path.resolve(__dirname, '..', 'src', 'utils', 'modelConfigPresentation.js')).href
 
   const { summarizeProviders, filterModelsByProviderAndQuery, providerKeyFromModelId } = await import(helperUrl)
   const { CC_PROVIDER_PRESETS, RETRY_POLICY_OPTIONS, normalizeThinkingPolicy, formatThinkingBadge, customThinkingPlaceholder } = await import(presetsUrl)
   const { readModelConfiguration } = await import(responseUrl)
-  const { modelConfigChanges } = await import(presUrl)
 
   assert.deepEqual(RETRY_POLICY_OPTIONS.map(o => o.value), ['DEFAULT', 'TRANSIENT_RETRY', 'NONE'])
   assert.equal(RETRY_POLICY_OPTIONS[0].label, '默认（仅临时错误）')
@@ -162,20 +160,11 @@ test('CC Switch custom provider presets, per-model thinking config, validation a
   }
   assert.equal(readModelConfiguration(payload).activeRevision, 5)
 
-  const beforeDoc = {
-    providers: [],
-    models: [{ id: 'gemini:gemini-4-neon', enabled: true }],
-    defaultModel: 'gemini:gemini-4-neon',
-    fallbackModels: [],
-    fallbackEnabled: false,
-    timeoutMs: 60000,
-    firstTokenTimeoutMs: 15000,
-    maxOutputTokens: 2048,
-    memoryModel: 'gemini:gemini-4-neon'
+  for (const invalid of [{ models: [] }, { providers: [null] }]) {
+    const version = payload.versions[0]
+    const document = { ...version.document, ...invalid }
+    assert.throws(() => readModelConfiguration({ ...payload, versions: [{ ...version, document }] }))
   }
-  const diffFields = modelConfigChanges(beforeDoc, payload.versions[0].document).map(c => c.field)
-  assert.ok(diffFields.includes('providers'))
-  assert.ok(diffFields.includes('models'))
 
   const dialogSrc = readFrontendFile('src', 'components', 'chat', 'ProviderEditorDialog.vue')
   const panelSrc = readFrontendFile('src', 'components', 'chat', 'ProviderInlinePanel.vue')

@@ -81,8 +81,7 @@ test('operations audit removes file delivery records and system UI suppresses ex
   const tableReadHint = readFrontendFile('src', 'components', 'TableReadHint.vue')
   assert.ok(!tableReadHint.includes('横向滚动或用方向键查看更多列'))
 
-  const lifecycleGuide = readFrontendFile('src', 'components', 'chat', 'AgentLifecycleGuide.vue')
-  assert.ok(!lifecycleGuide.includes('操作流程说明'))
+  assert.doesNotMatch(readFrontendFile('src', 'views', 'AgentSkills.vue'), /AgentLifecycleGuide|操作流程说明/)
 
   const vueControls = readFrontendFile('src', 'components', 'chat', 'ConversationControls.vue')
   const reactControls = readProjectFile('frontend-agent', 'src', 'ConversationControls.jsx')

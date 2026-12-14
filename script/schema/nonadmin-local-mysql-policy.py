@@ -24,8 +24,7 @@ SCHEMAS = frozenset(SCHEMA_ORDER)
 EXECUTABLE = r'C:\Program Files\MySQL\MySQL Server 8.3\bin\mysqld.exe'
 DEFAULTS = r'--defaults-file=C:\ProgramData\MySQL\MySQL Server 8.3\my.ini'
 DATA_DIRECTORY = r'C:\ProgramData\MySQL\MySQL Server 8.3\Data'
-HISTORY_BUNDLE = Path('D:/AI/lunwen1/DoorHandleCatch/work/jenkins/nonadmin-local-export-assessment-20261109T230447Z/'
-                      'source-pins-20261109T232421Z-f085d724/history-pins-private.json')
+HISTORY_BUNDLE = Path(__file__).absolute().parents[2] / 'work' / 'migration-evidence' / 'history-pins-private.json'
 HISTORY_BUNDLE_SHA256 = '1b7e580828c50d815d5d470461681a313867d07e9ef69c26e4b9b07371c3d530'
 HISTORY_CANONICAL_SHA256 = '3d1c7615f3fb372cf9780ae2507054775821b152e6249e1b35a68ee7155c0ecb'
 OWNERSHIP_SHA256 = 'e8d8bfab9bb8cdcdda0c9d437fadcf4802b205c5eaa1cb9dfcbd61f3169a8a1c'

@@ -31,7 +31,6 @@ const sections = [
   ['/agent/model-quotas', '用量统计', 'DataAnalysis', '智能助手'],
   ['/upload', '图片上传', 'Upload', '检测业务'],
   ['/home', '首页总览', 'DataAnalysis', '工作空间'],
-  ['/test-upload', '上传诊断', 'Upload', '诊断工具']
 ]
 
 export const detectionPresentation = {

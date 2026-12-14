@@ -8,11 +8,9 @@ import com.ruanzhu.doorhandle.contracts.security.BusinessUserDirectory;
 import com.ruanzhu.doorhandle.module.detection.entity.DetectionTask;
 import com.ruanzhu.doorhandle.module.detection.entity.DetectionDuplicateTicket;
 import com.ruanzhu.doorhandle.module.detection.entity.DetectionWorkUnitImage;
-import com.ruanzhu.doorhandle.module.detection.entity.ImageDetectionData;
 import com.ruanzhu.doorhandle.module.detection.mapper.DetectionTaskMapper;
 import com.ruanzhu.doorhandle.module.detection.mapper.DetectionDuplicateTicketMapper;
 import com.ruanzhu.doorhandle.module.detection.mapper.DetectionWorkUnitImageMapper;
-import com.ruanzhu.doorhandle.module.detection.mapper.ImageDetectionDataMapper;
 import com.ruanzhu.doorhandle.module.report.repository.QualityReportRepository;
 import com.ruanzhu.doorhandle.module.detection.security.DetectionTaskAccessPolicy;
 import org.junit.jupiter.api.*;
@@ -44,7 +42,6 @@ class Core12PersistenceMySqlTest {
     DetectionTaskMapper tasks;
     DetectionDuplicateTicketMapper duplicates;
     DetectionWorkUnitImageMapper inputs;
-    ImageDetectionDataMapper history;
 
     @BeforeAll void createEmptyBaseline() throws Exception {
         var source = LocalIsolatedMysql.open(System.getProperty("doorhandle.core.mysql.config"), "doorhandle_detection_verify_");
@@ -70,12 +67,10 @@ class Core12PersistenceMySqlTest {
         var factory = new MybatisSqlSessionFactoryBean();
         factory.setDataSource(source);
         factory.setConfiguration(config);
-        factory.setMapperLocations(new org.springframework.core.io.ClassPathResource("mapper/ImageDetectionDataMapper.xml"));
         var session = new SqlSessionTemplate(factory.getObject());
         tasks = session.getMapper(DetectionTaskMapper.class);
         duplicates = session.getMapper(DetectionDuplicateTicketMapper.class);
         inputs = session.getMapper(DetectionWorkUnitImageMapper.class);
-        history = session.getMapper(ImageDetectionDataMapper.class);
     }
 
     @Test void physicalTablesAreDedicatedAndHaveNoWithdrawnDiscriminators() {
@@ -86,25 +81,29 @@ class Core12PersistenceMySqlTest {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND column_name IN ('record_kind','document_kind','image_kind','legacy_record_id')", Long.class)).isZero();
     }
 
-    @Test void historicalCrudKeepsOriginalSemanticsAndCannotDeleteEqualTaskId() {
-        jdbc.execute("ALTER TABLE historical_detection_summary AUTO_INCREMENT = 1000000");
-        var row = new ImageDetectionData();
-        row.setFolderPath(""); row.setResultPath("old/results"); row.setAnnotatedImagesPath("old/annotations");
-        row.setDetectedImagesCount(5077456); row.setDetectionInstancesCount(null);
-        row.setMissDetectionRate(12.34); row.setStartTime(LocalDateTime.of(2021, 1, 1, 1, 2, 3));
-        assertThat(history.insert(row)).isEqualTo(1);
-        var task = new DetectionTask(); task.setId(row.getId()); task.setTaskId("core-history-isolation");
+    @Test void historicalSummaryAndCurrentTaskWithSameIdRemainIndependent() {
+        long id = 1000000L;
+        var start = LocalDateTime.of(2021, 1, 1, 1, 2, 3);
+        assertThat(jdbc.update("""
+                INSERT INTO historical_detection_summary
+                (id,folder_path,result_path,annotated_images_path,detected_images_count,
+                 detection_instances_count,miss_detection_rate,start_time)
+                VALUES (?, '','old/results','old/annotations',5077456,NULL,12.34,?)
+                """, id, start)).isOne();
+        var task = new DetectionTask(); task.setId(id); task.setTaskId("core-history-isolation");
         task.setTaskType("BATCH"); task.setStatus("FAILED");
         assertThat(tasks.insert(task)).isEqualTo(1);
-        var loaded = history.selectById(row.getId());
-        assertThat(loaded.getDetectedImagesCount()).isEqualTo(5077456);
-        assertThat(loaded.getDetectionInstancesCount()).isNull();
-        assertThat(loaded.getMissDetectionRate()).isEqualTo(12.34);
-        assertThat(loaded.getStartTime()).isEqualTo(row.getStartTime());
-        loaded.setResultPath("corrected/results");
-        assertThat(history.updateDetectionDataRecord(loaded)).isEqualTo(1);
-        assertThat(history.selectAll()).extracting(ImageDetectionData::getResultPath).contains("corrected/results");
-        assertThat(history.deleteById(row.getId())).isEqualTo(1);
+
+        var summary = new HistoricalDetectionSummaryService(jdbc, mock(DetectionTaskAccessPolicy.class)).summary();
+        assertThat(summary.imageCount()).isEqualTo(5077456L);
+        assertThat(summary.targetCount()).isNull();
+        assertThat(summary.firstRecordedAt()).isEqualTo(start);
+        assertThat(jdbc.queryForObject("SELECT miss_detection_rate FROM historical_detection_summary WHERE id=?",
+                Double.class, id)).isEqualTo(12.34);
+        assertThat(jdbc.update("UPDATE historical_detection_summary SET result_path='corrected/results' WHERE id=?", id)).isOne();
+        assertThat(jdbc.queryForObject("SELECT result_path FROM historical_detection_summary WHERE id=?",
+                String.class, id)).isEqualTo("corrected/results");
+        assertThat(jdbc.update("DELETE FROM historical_detection_summary WHERE id=?", id)).isOne();
         assertThat(tasks.selectById(task.getId()).getTaskId()).isEqualTo("core-history-isolation");
     }
 

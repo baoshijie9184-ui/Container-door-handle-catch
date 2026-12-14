@@ -42,6 +42,6 @@ class ProductionConfigDefaultsTest {
         assertThat(properties.getProperty("app.business-seed.enabled")).isEqualTo("${APP_BUSINESS_SEED_ENABLED:false}");
         assertThat(properties.getProperty("app.business-seed.scripts", "")).isEmpty();
         assertThat(properties.stringPropertyNames()).noneMatch(name -> name.startsWith("app.business-seed.scripts["));
-        assertThat(new com.ruanzhu.doorhandle.server.config.properties.BusinessSeedDataProperties().getScripts()).isEmpty();
+        assertThat(properties).doesNotContainKeys("app.business-seed.scripts", "app.business-seed.continue-on-error");
     }
 }

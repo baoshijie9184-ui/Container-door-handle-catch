@@ -90,8 +90,6 @@ test('all paginated views and list components use unified AppPagination, default
     'src/views/Organization.vue',
     'src/views/employee/PersonalProfile.vue',
     'src/views/inspection/HistoricalDetectionLedger.vue',
-    'src/views/inspection/InspectionHistory.vue',
-    'src/views/inspection/InspectionWorkbench.vue',
     'src/views/device/DeviceCaptureAlerts.vue',
     'src/views/operations/FieldDispatchBoard.vue',
     'src/views/device/DeviceList.vue',
@@ -113,7 +111,6 @@ test('all paginated views and list components use unified AppPagination, default
     'src/components/EmployeeDeviceAssignment.vue',
     'src/components/ModelCallCatalog.vue',
     'src/components/ModelFileJournal.vue',
-    'src/components/RecentUploadRecords.vue',
     'src/components/CollaborationTodos.vue',
     'src/components/TaskTraceDetails.vue',
     'src/components/IdentityReconciliationPanel.vue',
@@ -139,9 +136,7 @@ test('all paginated views and list components use unified AppPagination, default
   assert.match(board, /route\.query\.size/)
   assert.match(board, /useDefaultPageSize/)
 
-  const history = fs.readFileSync(path.join(__dirname, '../src/views/inspection/InspectionHistory.vue'), 'utf8')
-  assert.doesNotMatch(history, /page-size-options/)
-  assert.match(history, /:page-sizes="\[5, 10, 20, 50, 100\]"/)
+  assert.doesNotMatch(board, /page-size-options/)
 
   const appPagination = fs.readFileSync(path.join(__dirname, '../src/components/AppPagination.vue'), 'utf8')
   assert.match(appPagination, /设为默认/)

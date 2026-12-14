@@ -148,3 +148,7 @@ python3 -B script/schema/restore_compact.py \
 日报专项类为 `DigestCopyMigrationMySqlTest`，私有 properties 为 `doorhandle.digest.copy.source.config` 与 `doorhandle.digest.copy.mysql.config`，分别指向两个预置空隔离 schema。使用实际 V65 DDL、完整候选 DDL、实际 49 SQL 及真实业务下载，验证原 JSON/哈希、NULL/微秒、claim、高水位、0900 唯一性、源契约漂移和拒绝重放。
 
 只有以上实际执行全部通过后，suite 才向 `DOORHANDLE_CI_EVIDENCE_DIR/migration.json` 写固定十字段公开摘要，包含 source/target 表数、迁移 SHA、两份快照 SHA、两份恢复回执 SHA。私有配置、原始 SQL、行数据、dump、错误诊断和完整迁移 bundle 留在 ECS 的 owner-only work，不归档到 Jenkins。当前尚无这轮真实 PASS；本地 AST 和源码生成只是静态检查。
+
+### 历史 Windows 非管理员导出凭据核验
+
+仅在需要重新核对旧导出时，使用项目根目录下的私有证据文件 `work/migration-evidence/history-pins-private.json`。该文件不入库。导出策略仍校验原始摘要、文件身份与内容，缺失或不匹配时停止导出。日常单体启动和历史台账查询无需该文件。

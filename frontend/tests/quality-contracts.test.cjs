@@ -34,7 +34,6 @@ test('tests\\quality-records-contract.test.cjs', () => {
   const recordsSource = readFrontendFile('src', 'utils', 'qualityRecords.js')
   const imageDetectionSource = readFrontendFile('src', 'views', 'ImageDetection.vue')
   const evidenceSource = readFrontendFile('src', 'components', 'TaskTracePanel.vue')
-  const resultSource = readFrontendFile('src', 'components', 'TaskResultSnapshot.vue')
 
   for (const exportName of [
     'buildTraceEvidenceRows',
@@ -43,7 +42,7 @@ test('tests\\quality-records-contract.test.cjs', () => {
   ]) {
     assert.match(recordsSource, new RegExp(`export const ${exportName}`))
     if (exportName === 'formatEvidenceConfidence') {
-      assert.match(imageDetectionSource + evidenceSource + resultSource, new RegExp(exportName))
+      assert.match(imageDetectionSource + evidenceSource, new RegExp(exportName))
     }
   }
 

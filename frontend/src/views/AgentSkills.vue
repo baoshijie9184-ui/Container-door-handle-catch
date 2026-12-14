@@ -147,7 +147,6 @@
 </template>
 <script setup>
 import AgentSectionIcon from "@/components/chat/AgentSectionIcon.vue"
-import AgentLifecycleGuide from '@/components/chat/AgentLifecycleGuide.vue'
 import AgentOperationHistory from '@/components/chat/AgentOperationHistory.vue'
 import CollectionEmptyState from '@/components/CollectionEmptyState.vue'
 import AppPagination from '@/components/AppPagination.vue'

@@ -2,21 +2,14 @@ const assert = require('node:assert/strict')
 const test = require('node:test')
 const { importFrontendModule, readFrontendFile, readProjectFile } = require('./helpers/project-source.cjs')
 
-test('application approvals include pending and approved requests without a bound batch', async () => {
-  const { needsDetectionBatch } = await importFrontendModule('src', 'utils', 'workUnitApplications.js')
-  const pending = {
-    workUnitId: 'WU-' + 'a'.repeat(32), strategy: 'UNDETECTED_ONLY', status: 'WAITING',
-    applicantUserId: 'DET-0001', assigneeUserId: null, sourceBatchId: null, batchId: null
+test('current inspection routes keep task history and the historical ledger separate', () => {
+  const router = readFrontendFile('src', 'router', 'index.js')
+  for (const [route, view] of [['workbench', 'ImageDetection'], ['history', 'FolderTaskBoard'], ['historical-ledger', 'inspection/HistoricalDetectionLedger']]) {
+    const block = router.split("path: 'inspection/" + route + "'")[1]?.split('},')[0]
+    assert.ok(block?.includes("import('../views/" + view + ".vue')"), route)
+    assert.match(block, /requiresAuth: true/)
   }
-  const approved = { ...pending, status: 'ASSIGNED', assigneeUserId: pending.applicantUserId }
-  const projections = [pending, approved,
-    { ...approved, sourceBatchId: 'upload-1' },
-    { ...approved, batchId: 'det_folder_1' },
-    { ...approved, assigneeUserId: 'another-inspector' },
-    { ...pending, strategy: 'OSS_FOLDER' },
-    { ...pending, status: 'REJECTED' },
-    { ...pending, status: 'WITHDRAWN' }]
-  assert.deepEqual(projections.filter(needsDetectionBatch), [pending, approved])
+  assert.doesNotMatch(router, /test-upload|TestUpload|InspectionWorkbench\.vue|InspectionHistory\.vue/)
 })
 
 test('tests\\detection-category-contract.test.cjs', () => {
@@ -61,31 +54,17 @@ test('tests\\single-image-preview-contract.test.cjs', () => {
   assert.match(composableSource, /onBeforeUnmount/)
   assert.match(composableSource, /onReset/)
 
-  const pages = [
-    ['src', 'views', 'ImageDetection.vue'],
-    ['src', 'views', 'inspection', 'InspectionWorkbench.vue'],
-    ['src', 'views', 'inspection', 'InspectionHistory.vue']
-  ]
-
-  for (const pagePath of pages) {
-    const source = readFrontendFile(...pagePath)
-    assert.match(source, /useSingleImageUploadPreview/)
-    assert.doesNotMatch(source, /const beforeUpload = \(file\) =>/)
-    assert.doesNotMatch(source, /originFileObj:\s*file/)
-  }
-
-  for (const pagePath of pages.slice(0, 2)) {
-    const source = readFrontendFile(...pagePath)
-    assert.match(source, /:auto-upload="false"/)
-    assert.match(source, /:on-change="handleUploadChange"/)
-    assert.match(source, /:limit="1"/)
-    assert.match(source, /:on-remove="handleRemove"/)
-    assert.doesNotMatch(source, /:remove="handleRemove"/)
-    assert.doesNotMatch(source, /:before-upload=/)
-    assert.doesNotMatch(source, /:max-count=/)
-  }
-
   const activeDetectionPage = readFrontendFile('src', 'views', 'ImageDetection.vue')
+  assert.match(activeDetectionPage, /useSingleImageUploadPreview/)
+  assert.doesNotMatch(activeDetectionPage, /const beforeUpload = \(file\) =>/)
+  assert.doesNotMatch(activeDetectionPage, /originFileObj:\s*file/)
+  assert.match(activeDetectionPage, /:auto-upload="false"/)
+  assert.match(activeDetectionPage, /:on-change="handleUploadChange"/)
+  assert.match(activeDetectionPage, /:limit="1"/)
+  assert.match(activeDetectionPage, /:on-remove="handleRemove"/)
+  assert.doesNotMatch(activeDetectionPage, /:remove="handleRemove"/)
+  assert.doesNotMatch(activeDetectionPage, /:before-upload=/)
+  assert.doesNotMatch(activeDetectionPage, /:max-count=/)
   const previewService = readFrontendFile('src', 'services', 'singleImagePreview.js')
   const comparison = readFrontendFile('src', 'components', 'SingleModelComparison.vue')
   assert.match(previewService, /post\('\/api\/image-detection\/preview', file,/)
