@@ -27,12 +27,12 @@ cleanup(){
  done
 }
 trap cleanup EXIT
-run --network none redis:7.4.12-alpine3.22 redis-server --save ""
+run --network none --hostname localhost redis:7.4.12-alpine3.22 redis-server --save ""
 net=("--network=container:$last")
 export MYSQL_ROOT_PASSWORD=$(openssl rand -hex 24)
 run "${net[@]}" --tmpfs /var/lib/mysql:rw,size=1g -e MYSQL_ROOT_PASSWORD m.daocloud.io/docker.io/library/mysql:8.4 --skip-log-bin --innodb-flush-log-at-trx-commit=2
 db=$last
-run "${net[@]}" -e KAFKA_NODE_ID=1 -e KAFKA_PROCESS_ROLES=broker,controller -e KAFKA_LISTENERS=PLAINTEXT://:9092,CONTROLLER://:9093 -e KAFKA_ADVERTISED_LISTENERS=PLAINTEXT://127.0.0.1:9092 -e KAFKA_CONTROLLER_LISTENER_NAMES=CONTROLLER -e KAFKA_CONTROLLER_QUORUM_VOTERS=1@localhost:9093 -e KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR=1 -e KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR=1 -e KAFKA_TRANSACTION_STATE_LOG_MIN_ISR=1 m.daocloud.io/docker.io/apache/kafka:4.2.2
+run "${net[@]}" -e KAFKA_NODE_ID=1 -e KAFKA_PROCESS_ROLES=broker,controller -e KAFKA_LISTENERS=PLAINTEXT://127.0.0.1:9092,CONTROLLER://127.0.0.1:9093 -e KAFKA_ADVERTISED_LISTENERS=PLAINTEXT://127.0.0.1:9092 -e KAFKA_CONTROLLER_LISTENER_NAMES=CONTROLLER -e KAFKA_CONTROLLER_QUORUM_VOTERS=1@localhost:9093 -e KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR=1 -e KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR=1 -e KAFKA_TRANSACTION_STATE_LOG_MIN_ISR=1 m.daocloud.io/docker.io/apache/kafka:4.2.2
 sql(){ docker exec -i "$db" sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -uroot -NB --default-character-set=utf8mb4 "$@"' sh "$@"; }
 for i in {1..75}; do
  if [ "$(sql -e 'select @@skip_networking' 2>/dev/null || true)" = 0 ]; then break; fi

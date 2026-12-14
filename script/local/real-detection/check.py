@@ -71,6 +71,8 @@ def ready(url, **kwargs):
 
 def api(path, body=None, **kwargs):
     headers = kwargs.pop("headers", {})
+    if "XSRF-TOKEN" in session.cookies:
+        headers["X-XSRF-TOKEN"] = unquote(session.cookies["XSRF-TOKEN"])
     headers["X-Request-ID"] = (body or {}).get("requestId", str(uuid.uuid4()))
     method = "POST" if body is not None or "data" in kwargs else "GET"
     r = session.request(method, base + "/api/" + path, json=body, headers=headers, timeout=90, **kwargs)
