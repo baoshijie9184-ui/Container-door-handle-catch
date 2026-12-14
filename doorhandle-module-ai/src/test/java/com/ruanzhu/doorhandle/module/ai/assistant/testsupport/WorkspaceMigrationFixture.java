@@ -8,7 +8,7 @@ import java.util.Set;
 import java.util.regex.Pattern;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-/** Existing admitted ECS schemas only; actual V38 source and the complete current baseline target. */
+/** Existing admitted local schemas only; actual V38 source and the complete current baseline target. */
 public final class WorkspaceMigrationFixture implements AutoCloseable {
     public static final Set<String> SOURCES=Set.of("agent_workspace_owner","agent_workspace_file","agent_workspace_file_ref",
             "agent_workspace_request","agent_session_fork","agent_workspace_audit","agent_workspace_business_ref");

@@ -1,4 +1,4 @@
-"""Clock preservation policy contracts; execute in Jenkins on the admitted ECS."""
+"""Clock preservation policy contracts."""
 import importlib.util
 from pathlib import Path
 

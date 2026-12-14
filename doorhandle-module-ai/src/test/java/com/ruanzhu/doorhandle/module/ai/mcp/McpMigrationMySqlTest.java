@@ -11,7 +11,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import static org.assertj.core.api.Assertions.*;
 
-/** Thirteen original sources and complete 29-table target, only on bound disposable ECS schemas. */
+/** Thirteen original sources and complete 27-table target, only on bound disposable local schemas. */
 @EnabledIfSystemProperty(named="doorhandle.mcp.source.config",matches=".+")
 class McpMigrationMySqlTest {
     private CompactMcpMySqlFixture fixture;

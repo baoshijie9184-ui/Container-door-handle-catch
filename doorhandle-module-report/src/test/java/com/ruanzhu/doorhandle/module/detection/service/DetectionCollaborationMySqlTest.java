@@ -50,6 +50,9 @@ class DetectionCollaborationMySqlTest {
     static final BusinessUserDirectory.Identity alice=new BusinessUserDirectory.Identity(1,"alice",false),boss=new BusinessUserDirectory.Identity(3,"boss",true);
     AnnotationConfigApplicationContext context;JdbcTemplate jdbc;DetectionTaskClaimService claims;QualityReportService reports;
     @Configuration @EnableAspectJAutoProxy(proxyTargetClass=true) @EnableTransactionManagement
+    @org.springframework.context.annotation.Import({TaskStageLedger.class, IndependentVerification.class,
+            com.ruanzhu.doorhandle.framework.sequence.TaskNumberSequence.class,
+            com.ruanzhu.doorhandle.module.device.service.CollectionDispatchUploads.class})
     static class Config {
         @Bean(destroyMethod="close") ReportMySqlFixture fixture(){return new ReportMySqlFixture();}
         @Bean DataSource data(ReportMySqlFixture fixture){return fixture.source();}
@@ -84,7 +87,7 @@ class DetectionCollaborationMySqlTest {
             return new DetectionTaskAccessPolicy(){@Override public void setIdentities(DetectionIdentityService ignored){}};
         }
         @Bean DetectionMutationParticipant participant(JdbcTemplate jdbc,DetectionTaskAccessPolicy policy){return new DetectionMutationParticipant(jdbc,policy);}
-        @Bean AgentUserDirectory inspectors(){var directory=mock(AgentUserDirectory.class);when(directory.inspector("alice")).thenReturn(new AgentUserDirectory.Inspector(1,"alice","a".repeat(64)));when(directory.inspector("other")).thenReturn(new AgentUserDirectory.Inspector(2,"other","b".repeat(64)));when(directory.lockInspector(any())).thenAnswer(call->call.getArgument(0));return directory;}
+        @Bean AgentUserDirectory inspectors(){var directory=mock(AgentUserDirectory.class);when(directory.detectionOperator(anyString())).thenCallRealMethod();when(directory.lockDetectionOperator(any())).thenCallRealMethod();when(directory.inspector("alice")).thenReturn(new AgentUserDirectory.Inspector(1,"alice","a".repeat(64)));when(directory.inspector("other")).thenReturn(new AgentUserDirectory.Inspector(2,"other","b".repeat(64)));when(directory.lockInspector(any())).thenAnswer(call->call.getArgument(0));return directory;}
         @Bean BusinessAccountLookupApi accounts(JdbcTemplate jdbc){var lookup=mock(BusinessAccountLookupApi.class);when(lookup.username(anyLong())).thenAnswer(call->{var rows=jdbc.queryForList("SELECT username FROM users WHERE id=?",String.class,(long)call.getArgument(0));return rows.isEmpty()?null:rows.get(0);});return lookup;}
         @Bean DetectionIdentityReviewService identityReview(){return mock(DetectionIdentityReviewService.class);}
         @Bean DetectionIdentityService identity(JdbcTemplate jdbc,BusinessUserDirectory users,OperationsAuditApi audit,ObjectMapper json){return new DetectionIdentityService(jdbc,mock(BusinessAccountLookupApi.class),users,audit,json);}
@@ -101,9 +104,19 @@ class DetectionCollaborationMySqlTest {
                 "operations.audit.enabled","true","collaboration.mutations.enabled","true","collaboration.change-history.enabled","true",
                 "detection.identity.assignment-binding-enabled","true")));
         context.register(Config.class);context.refresh();jdbc=context.getBean(JdbcTemplate.class);claims=context.getBean(DetectionTaskClaimService.class);reports=context.getBean(QualityReportService.class);
+        // The 018 stage columns follow the compact baseline. Give the claim a real JC/FJ lineage.
+        jdbc.execute("""
+                ALTER TABLE detection_task
+                  ADD COLUMN upload_number VARCHAR(32) COLLATE utf8mb4_bin,
+                  ADD COLUMN detection_number VARCHAR(32) COLLATE utf8mb4_bin,
+                  ADD COLUMN verification_number VARCHAR(32) COLLATE utf8mb4_bin
+                """);
         jdbc.update("INSERT INTO users(id,username,password,role) VALUES(1,'alice','fixture','INSPECTOR'),(2,'other','fixture','INSPECTOR'),(3,'boss','fixture','SUPERVISOR')");
         jdbc.update("INSERT INTO detection_task(task_id,created_by,created_user_id,created_identity_name,claim_candidate_ids,status,flow_status,total_images,processed_images,successful_images,failed_images,defect_count,review_status,review_conclusion,recheck_required,source_oss_prefix) VALUES('claim-task','alice',1,'alice','[\"1\"]','COMPLETED','PENDING_REVIEW',12,12,12,0,2,'PENDING','PENDING',false,'private-source')");
         jdbc.update("INSERT INTO detection_task(task_id,created_by,assignee,status,flow_status,total_images,processed_images,successful_images,failed_images,defect_count,review_status,review_conclusion,recheck_required,source_oss_prefix) VALUES('report-task','alice','alice','COMPLETED','REVIEWED',12,12,12,0,2,'REVIEWED','DEFECT',false,'private-source')");
+        var claimTask=jdbc.queryForObject("SELECT * FROM detection_task WHERE task_id='claim-task'",
+                BeanPropertyRowMapper.newInstance(DetectionTask.class));
+        context.getBean(TaskStageLedger.class).detection(claimTask);
         request(1,"claim-initial");
     }
     @AfterEach void close(){SecurityContextHolder.clearContext();RequestContextHolder.resetRequestAttributes();if(context!=null)context.close();}
@@ -230,6 +243,8 @@ class DetectionCollaborationMySqlTest {
     @Test void directSupervisorAssignmentClearsCandidatesInTheSameVersionedAuditedTransaction() throws Exception {
         supervisorOwnedTask();authorize("assign-grant");request(3,"direct-assignment");((MockHttpServletRequest)((ServletRequestAttributes)RequestContextHolder.getRequestAttributes()).getRequest()).addHeader("X-Expected-Version","1");
         var service=new com.ruanzhu.doorhandle.module.detection.service.impl.DetectionTaskServiceImpl(context.getBean(DetectionTaskMapper.class),null,null,null,null,null,null,context.getBean(ObjectMapper.class),context.getBean(DetectionTaskAccessPolicy.class));
+        org.springframework.test.util.ReflectionTestUtils.setField(service, "verification", context.getBean(IndependentVerification.class));
+        org.springframework.test.util.ReflectionTestUtils.setField(service, "stageLedger", context.getBean(TaskStageLedger.class));
         service.setAssignmentDirectory(context.getBean(AgentUserDirectory.class),context.getBean(BusinessUserDirectory.class));
         var factory=new org.springframework.aop.aspectj.annotation.AspectJProxyFactory(service);factory.setProxyTargetClass(true);factory.addAspect(context.getBean(BusinessMutationAudit.class));
         com.ruanzhu.doorhandle.module.detection.service.impl.DetectionTaskServiceImpl proxied=factory.getProxy();

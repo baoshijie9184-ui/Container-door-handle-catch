@@ -8,7 +8,7 @@ import java.util.Set;
 import java.util.regex.Pattern;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-/** Two already admitted empty ECS schemas, actual V44/V45/V66 and actual 29-table target DDL. */
+/** Two already admitted empty local schemas, actual V44/V45/V66 and actual 27-table target DDL. */
 public final class ChatEvidenceMigrationFixture implements AutoCloseable {
     private final DualSchemaCopyMySqlFixture schemas;
     public ChatEvidenceMigrationFixture() throws Exception {

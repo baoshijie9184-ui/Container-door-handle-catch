@@ -14,7 +14,7 @@ import java.util.HashSet;
 import java.util.Set;
 import java.util.regex.Pattern;
 
-/** Two pre-admitted empty ECS schemas; no database creation, grants, or local fallback. */
+/** Two pre-admitted empty local schemas; no database creation, grants, or local fallback. */
 public final class BindingAuditMigrationMySqlFixture implements AutoCloseable {
     private final DriverManagerDataSource targetData,sourceData;
     private final Set<String> targetTables=new HashSet<>(),sourceTables=new HashSet<>();

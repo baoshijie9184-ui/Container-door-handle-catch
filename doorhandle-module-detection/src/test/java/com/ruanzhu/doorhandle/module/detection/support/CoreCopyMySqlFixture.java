@@ -17,7 +17,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 
-/** Two existing, empty, host/account/server-verified ECS schemas; never creates databases or grants privileges. */
+/** Two existing, empty, host/account/server-verified local schemas; never creates databases or grants privileges. */
 public final class CoreCopyMySqlFixture implements AutoCloseable {
     private final DriverManagerDataSource source;
     private final DriverManagerDataSource target;
@@ -34,7 +34,7 @@ public final class CoreCopyMySqlFixture implements AutoCloseable {
         Map<String,Object> left=identity(source),right=identity(target);
         sourceName=String.valueOf(left.get("db"));
         if(sourceName.equals(right.get("db")) || !left.get("uuid").equals(right.get("uuid")) || !left.get("port").equals(right.get("port")))
-            throw new SecurityException("Core copy requires two distinct schemas on the same admitted ECS fixture");
+            throw new SecurityException("Core copy requires two distinct schemas on the same admitted local fixture");
         if(!tables(source).isEmpty() || !tables(target).isEmpty())throw new SecurityException("Both core-copy fixture schemas must be empty");
         // Direct schema privileges make source trigger metadata visible; role/global privilege assumptions are not accepted.
         Set<String> privileges=new HashSet<>(new JdbcTemplate(target).queryForList("SELECT privilege_type FROM information_schema.schema_privileges "

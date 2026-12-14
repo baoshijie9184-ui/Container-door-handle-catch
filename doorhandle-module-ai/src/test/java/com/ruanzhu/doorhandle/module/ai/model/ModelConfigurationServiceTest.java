@@ -185,7 +185,7 @@ class ModelConfigurationServiceTest {
     }
     @Test void mysqlProtectsPermanentRevocationsAndConfigurationControl() {
         Assumptions.assumeTrue(System.getProperty("agent.model-config.mysql-file")!=null,
-                "MySQL triggers require the admitted ECS fixture; H2 cannot prove them");
+                "MySQL triggers require the admitted local fixture; H2 cannot prove them");
         doThrow(new IllegalStateException("bridge unavailable")).when(memory).revokeCredential(anyString());
         service.revoke(boss,"dashscope",1,"guard-revoke");
         assertThatThrownBy(()->jdbc.update("DELETE FROM runtime_state WHERE namespace='MODEL_KEY_REVOCATION'"))

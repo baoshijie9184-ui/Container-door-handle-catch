@@ -11,7 +11,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.jdbc.datasource.init.ScriptUtils;
 
-/** Exact source declarations and public target audit/FK/trigger DDL on two admitted ECS fixture schemas. */
+/** Exact source declarations and public target audit/FK/trigger DDL on two admitted local fixture schemas. */
 public final class OperationLogCopyFixture implements AutoCloseable {
     private final DualSchemaCopyMySqlFixture databases;
     private final Path sql;

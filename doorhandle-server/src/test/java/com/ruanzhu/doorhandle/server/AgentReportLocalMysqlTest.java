@@ -103,7 +103,7 @@ class AgentReportLocalMysqlTest {
         /** Requires an already provisioned compact fixture; never overlays new DDL on historical tables. */
         @Bean DataSource source() {
             var admitted=LocalMysqlFixture.source();
-            if(!(admitted instanceof DriverManagerDataSource source))throw new IllegalStateException("Unexpected ECS fixture data source");
+            if(!(admitted instanceof DriverManagerDataSource source))throw new IllegalStateException("Unexpected local fixture data source");
             source.setUrl(source.getUrl().replace("serverTimezone=Asia/Shanghai","connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true"));
             requireCompactSchema(new JdbcTemplate(source));return source;
         }
@@ -117,14 +117,14 @@ class AgentReportLocalMysqlTest {
                     collect(text,"(?i)\\bCONSTRAINT\\s+`?([a-z_][a-z0-9_]*)`?\\s+(?:CHECK|FOREIGN KEY)\\b",expectedConstraints);
                     collect(text,"(?im)^CREATE TRIGGER\\s+([a-z_][a-z0-9_]*)\\b",expectedTriggers);
                 }
-            } catch(java.io.IOException error){throw new IllegalStateException("Compact baseline checkout is required for ECS fixture admission",error);}
+            } catch(java.io.IOException error){throw new IllegalStateException("Compact baseline checkout is required for local fixture admission",error);}
             var actualTables=new TreeSet<>(jdbc.queryForList("SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE()",String.class));
-            if(expectedTables.size()!=29||!actualTables.equals(expectedTables))
-                throw new IllegalStateException("These server tests require exactly the current 29-table compact ECS fixture; historical or partial schemas are not supported");
+            if(expectedTables.size()!=27||!actualTables.equals(expectedTables))
+                throw new IllegalStateException("These server tests require exactly the current 27-table compact local fixture; historical or partial schemas are not supported");
             var constraints=new HashSet<>(jdbc.queryForList("SELECT constraint_name FROM information_schema.table_constraints WHERE table_schema=DATABASE() AND constraint_type IN ('CHECK','FOREIGN KEY')",String.class));
             var triggers=new HashSet<>(jdbc.queryForList("SELECT trigger_name FROM information_schema.triggers WHERE trigger_schema=DATABASE()",String.class));
             if(!constraints.containsAll(expectedConstraints)||!triggers.containsAll(expectedTriggers))
-                throw new IllegalStateException("The compact ECS fixture is missing baseline CHECK/FK constraints or guards");
+                throw new IllegalStateException("The compact local fixture is missing baseline CHECK/FK constraints or guards");
             var relation=jdbc.queryForList("SELECT update_rule,delete_rule FROM information_schema.referential_constraints WHERE constraint_schema=DATABASE() AND constraint_name='fk_workflow_legacy_chat_session'");
             if(relation.size()!=1||!"CASCADE".equals(relation.get(0).get("update_rule"))||!"CASCADE".equals(relation.get(0).get("delete_rule")))
                 throw new IllegalStateException("Legacy action fixtures require the actual session UPDATE/DELETE CASCADE relation");
@@ -132,7 +132,7 @@ class AgentReportLocalMysqlTest {
             jdbc.queryForList("SELECT kind,owner_user_id,actor_user_id,resource_id,request_id,content_sha256,outcome,revision,payload_json FROM audit_event WHERE 1=0");
             jdbc.queryForList("SELECT namespace,owner_id,scope_key,revision,payload_version,payload_json FROM runtime_state WHERE 1=0");
             if(jdbc.queryForObject("SELECT COUNT(*) FROM users WHERE username IN ('inspector.demo','inspector.demo2','supervisor.demo')",Long.class)!=3L)
-                throw new IllegalStateException("The compact ECS fixture must seed the three existing acceptance identities");
+                throw new IllegalStateException("The compact local fixture must seed the three existing acceptance identities");
         }
         private static void collect(String text,String regex,Set<String> values) {
             var matcher=java.util.regex.Pattern.compile(regex).matcher(text);while(matcher.find())values.add(matcher.group(1));

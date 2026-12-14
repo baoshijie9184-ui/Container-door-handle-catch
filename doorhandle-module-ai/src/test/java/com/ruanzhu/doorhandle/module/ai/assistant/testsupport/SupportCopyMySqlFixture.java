@@ -9,7 +9,7 @@ import java.util.Set;
 import java.util.regex.Pattern;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-/** Actual support source DDL and the complete target in two pre-provisioned ECS schemas. */
+/** Actual support source DDL and the complete target in two pre-provisioned local schemas. */
 public final class SupportCopyMySqlFixture implements AutoCloseable {
     public static final List<String> SUPPORT=List.of("chat_project","chat_session","chat_message","detection_image_fingerprint",
             "agent_research_storage_owner","agent_skill_download_owner");

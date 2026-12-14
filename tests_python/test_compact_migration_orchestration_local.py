@@ -1,4 +1,4 @@
-"""Actual 131→29 copy and both restore executions on an explicitly owned local fixture.
+"""Actual 131→27 copy and both restore executions on an explicitly owned local fixture.
 
 This module never provisions a server, loads a production dump, or alters the
 source. The private manifest must point at a separately prepared, populated
@@ -87,7 +87,7 @@ def test_actual_whole_copy_both_restores_readback_and_unknown_result_stop():
     assert receipt['foreignKeysValidated'] is True
     java = [step for step in receipt['executedSteps'] if step['kind'] == 'java']
     assert len(java) == 1 and java[0]['name'] == 'workbench-java'
-    for purpose, count in (('source', 131), ('target', 29)):
+    for purpose, count in (('source', 131), ('target', 27)):
         proof = common.receipt_member(migrated, receipt['recovery'][purpose])
         assert proof['restoredTableCount'] == count
         assert proof['restoredSnapshotSha256'] == receipt[purpose + 'SnapshotSha256']
@@ -121,7 +121,7 @@ def test_actual_whole_copy_both_restores_readback_and_unknown_result_stop():
         'reviewedConfigFile': str(reviewed_config), 'reviewedConfigSha256': common.sha_file(reviewed_config)})
     common.write_json(evidence_dir / 'migration.json', {
         'schemaVersion': 1, 'kind': 'doorhandle-compact-migration-acceptance', 'status': 'VERIFIED',
-        'sourceTableCount': 131, 'targetTableCount': 29,
+        'sourceTableCount': 131, 'targetTableCount': 27,
         'migrationReceiptSha256': common.sha_file(receipt_file),
         'sourceSnapshotSha256': receipt['sourceSnapshotSha256'],
         'targetSnapshotSha256': receipt['targetSnapshotSha256'],

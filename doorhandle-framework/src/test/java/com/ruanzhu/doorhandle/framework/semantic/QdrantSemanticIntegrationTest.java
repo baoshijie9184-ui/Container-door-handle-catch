@@ -13,7 +13,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Assumptions;
 import static org.assertj.core.api.Assertions.*;
 
-/** Actual official SDK/server integration on the existing ECS fixture, with no provider requests. */
+/** Actual official SDK/server integration on the existing local fixture, with no provider requests. */
 class QdrantSemanticIntegrationTest {
     @Test void denseNativeRoundtripNamespaceAuthFiltersAndReopenKeepExactStoredProof() throws Exception {
         String host=System.getProperty("doorhandle.qdrant.host",System.getenv().getOrDefault("DOORHANDLE_TEST_QDRANT_HOST",""));

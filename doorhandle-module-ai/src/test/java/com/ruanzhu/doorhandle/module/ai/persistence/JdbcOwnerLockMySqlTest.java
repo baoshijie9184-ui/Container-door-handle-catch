@@ -9,7 +9,7 @@ import org.springframework.dao.InvalidDataAccessResourceUsageException;
 import static org.assertj.core.api.Assertions.*;
 import static com.ruanzhu.doorhandle.module.ai.LocalIsolatedMysql.assertCheckViolation;
 
-/** Executes the same concurrency contracts on MySQL 8.4 after the existing ECS fixture guard. */
+/** Executes the same concurrency contracts on MySQL 8.4 after the existing local fixture guard. */
 @EnabledIfSystemProperty(named = "agent.journal.mysql", matches = "true")
 class JdbcOwnerLockMySqlTest extends JdbcOwnerLockTest {
     @Override protected DataSource dataSource() throws Exception {

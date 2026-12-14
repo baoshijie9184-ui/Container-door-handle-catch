@@ -9,7 +9,7 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import static org.assertj.core.api.Assertions.*;
 
-/** Full compact baseline, including MySQL-only identity guards; an admitted ECS schema is mandatory. */
+/** Full compact baseline, including MySQL-only identity guards; an admitted local schema is mandatory. */
 @EnabledIfSystemProperty(named="doorhandle.report.mysql.config",matches=".+")
 class IdentityPersistenceMySqlTest {
     ReportMySqlFixture fixture;

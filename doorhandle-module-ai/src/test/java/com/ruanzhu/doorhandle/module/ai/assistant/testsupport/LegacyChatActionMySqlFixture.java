@@ -5,7 +5,7 @@ import java.util.Map;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
-/** Opt-in legacy.chat.mysql.config: a pre-provisioned empty doorhandle_agent_verify_ ECS schema. */
+/** Opt-in legacy.chat.mysql.config: a pre-provisioned empty doorhandle_agent_verify_ local schema. */
 public final class LegacyChatActionMySqlFixture implements AutoCloseable {
     private final DriverManagerDataSource source;
     private final Map<String,Object> identity;
@@ -17,8 +17,8 @@ public final class LegacyChatActionMySqlFixture implements AutoCloseable {
         identity=identity();
         schema=new CompactMySqlFixture(source);
         try {
-            if(jdbc().queryForObject("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_type='BASE TABLE'",Long.class)!=29L)
-                throw new IllegalStateException("Legacy chat verification requires the complete 29-table candidate");
+            if(jdbc().queryForObject("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_type='BASE TABLE'",Long.class)!=27L)
+                throw new IllegalStateException("Legacy chat verification requires the complete 27-table candidate");
         } catch(Exception failure){try{schema.close();}catch(Exception cleanup){failure.addSuppressed(cleanup);}throw failure;}
     }
     public DriverManagerDataSource dataSource(){return source;}

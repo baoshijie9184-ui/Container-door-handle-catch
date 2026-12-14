@@ -13,7 +13,7 @@ import org.springframework.core.io.support.EncodedResource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.init.ScriptUtils;
 
-/** Original V64 source and actual compact quota DDL, in two existing, distinct, verified ECS schemas. */
+/** Original V64 source and actual compact quota DDL, in two existing, distinct, verified local schemas. */
 public final class ModelBudgetMigrationFixture implements AutoCloseable {
     private static final Set<String> SOURCE_TABLES=Set.of("agent_model_budget","agent_model_budget_attempt",
             "agent_model_budget_observation","agent_model_budget_audit");

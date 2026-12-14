@@ -12,7 +12,7 @@ import org.springframework.core.io.support.EncodedResource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.init.ScriptUtils;
 
-/** Eleven exact source declarations, complete 29-table target, distinct disposable ECS schemas. */
+/** Eleven exact source declarations, complete 27-table target, distinct disposable local schemas. */
 public final class IdentityMigrationMySqlFixture implements AutoCloseable {
     private final DualSchemaCopyMySqlFixture fixture;
     public static final Set<String> SOURCES=Set.of("detection_identity_control","detection_identity_source_control",
@@ -24,7 +24,7 @@ public final class IdentityMigrationMySqlFixture implements AutoCloseable {
         var targetTables=new HashSet<String>();
         new ObjectMapper().readTree(Path.of("../docs/database/compact-schema-contract.json").toFile())
                 .path("expectedTargetTables").forEach(value->targetTables.add(value.asText()));
-        if(targetTables.size()!=29)throw new IllegalStateException("Review the identity fixture after changing the compact target");
+        if(targetTables.size()!=27)throw new IllegalStateException("Review the identity fixture after changing the compact target");
         fixture=new DualSchemaCopyMySqlFixture(System.getProperty("detection.identity.source.config"),
                 System.getProperty("detection.identity.mysql.config"),"doorhandle_detection_verify_",SOURCES,targetTables);
         try {

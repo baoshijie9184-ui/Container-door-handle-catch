@@ -24,7 +24,7 @@ def profile(source):
             'A bounded fixed-source compact acceptance profile is required')
     raw = file.read_bytes(); value = json.loads(raw)
     require(value.get('schemaVersion') == 1 and value.get('kind') == 'doorhandle-compact-acceptance-profile'
-            and value.get('sourceTableCount') == 131 and value.get('targetTableCount') == 29,
+            and value.get('sourceTableCount') == 131 and value.get('targetTableCount') == 27,
             'Unexpected fixed-source compact acceptance profile')
     return value, hashlib.sha256(raw).hexdigest()
 

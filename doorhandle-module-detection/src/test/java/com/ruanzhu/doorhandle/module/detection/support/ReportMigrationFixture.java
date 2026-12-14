@@ -14,7 +14,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.jdbc.datasource.init.ScriptUtils;
 
-/** Actual V21/V22/V30 source and complete compact target, in distinct pre-provisioned ECS schemas. */
+/** Actual V21/V22/V30 source and complete compact target, in distinct pre-provisioned local schemas. */
 public final class ReportMigrationFixture implements AutoCloseable {
     private static final Pattern TABLE=Pattern.compile("(?im)^CREATE TABLE(?: IF NOT EXISTS)?\\s+`?([a-z_]+)`?\\s*\\(");
     private final DualSchemaCopyMySqlFixture databases;
@@ -35,7 +35,7 @@ public final class ReportMigrationFixture implements AutoCloseable {
                 String text=Files.readString(file);targets.put(file,text);collectTables(text,targetTables);
             }
         }
-        if(targetTables.size()!=29)throw new IllegalStateException("Report migration verification requires the complete 29-table candidate");
+        if(targetTables.size()!=27)throw new IllegalStateException("Report migration verification requires the complete 27-table candidate");
         databases=new DualSchemaCopyMySqlFixture(System.getProperty("report.copy.source-config"),System.getProperty("report.copy.target-config"),
                 "doorhandle_detection_verify_",sourceTables,targetTables);
         try {

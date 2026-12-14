@@ -24,7 +24,7 @@ import java.util.concurrent.*;
 import static com.ruanzhu.doorhandle.module.system.support.LocalIsolatedMysql.assertCheckViolation;
 import static org.assertj.core.api.Assertions.*;
 
-/** Real MySQL, full 29-table DDL, current account facts, durable session races. ECS only. */
+/** Real MySQL, full 27-table DDL, current account facts, durable session races. Local Linux only. */
 @EnabledIfSystemProperty(named="doorhandle.operations.mysql.config",matches=".+")
 class LoginSessionMySqlTest {
     OperationsMySqlFixture fixture;JdbcTemplate jdbc;JwtUtil jwt;LoginSessionService sessions;LoginEligibilityService eligibility;AccountAccessService accounts;

@@ -3,7 +3,7 @@
   "kind": "doorhandle-compact-acceptance-profile",
   "profileId": "compact-local-v1",
   "sourceTableCount": 131,
-  "targetTableCount": 29,
+  "targetTableCount": 27,
   "externalModelPolicy": {
     "paidCallsAllowed": false,
     "modelModes": [
@@ -1596,7 +1596,7 @@
     "required": true,
     "pythonSuite": "tests_python.test_compact_migration_orchestration_local",
     "sourceTableCount": 131,
-    "targetTableCount": 29,
+    "targetTableCount": 27,
     "sourceRestoreRequired": true,
     "targetRestoreRequired": true
   },
@@ -1690,7 +1690,7 @@
       },
       {
         "id": "compact-application-upgrade-recovery",
-        "requirement": "Boot candidate backend/web/worker against an owned migrated 29-table clone; verify health and persisted data, same-schema application recovery and failure-maintenance boundary.",
+        "requirement": "Boot candidate backend/web/worker against an owned migrated 27-table clone; verify health and persisted data, same-schema application recovery and failure-maintenance boundary.",
         "relatedLegacySuites": [
           "LocalMysqlFixtureTest"
         ],

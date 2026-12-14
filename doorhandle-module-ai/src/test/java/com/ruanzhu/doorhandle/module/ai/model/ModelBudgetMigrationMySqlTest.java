@@ -25,7 +25,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-/** Executes the real V64 and copy38 SQL only in two pre-provisioned, independently admitted ECS schemas. */
+/** Executes the real V64 and copy38 SQL only in two pre-provisioned, independently admitted local schemas. */
 @EnabledIfSystemProperty(named="doorhandle.model-budget.source.config",matches=".+")
 class ModelBudgetMigrationMySqlTest {
     static final String A="dashscope:qwen-legacy-a", B="dashscope:qwen-legacy-unlimited",

@@ -269,7 +269,7 @@ class ConversationInboxServiceTest {
             jdbc.execute("ALTER TABLE audit_event ADD CONSTRAINT deny_delivery CHECK(action<>'APPLIED_AT_BOUNDARY')");
             assertThatThrownBy(()->inbox.take(alice,"s1","run-1")).isInstanceOf(org.springframework.dao.DataAccessException.class);assertThat(status(queued.id())).isEqualTo("QUEUED");assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM fixture_chat",Integer.class)).isZero();
         } finally {
-            // Only this successfully created helper belongs to this test, not to the 29-table fixture.
+            // Only this successfully created helper belongs to this test, not to the 27-table fixture.
             jdbc.execute("DROP TABLE fixture_chat");
         }
     }

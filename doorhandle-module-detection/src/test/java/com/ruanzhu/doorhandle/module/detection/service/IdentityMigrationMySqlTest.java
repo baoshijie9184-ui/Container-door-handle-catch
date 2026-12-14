@@ -12,7 +12,7 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import static org.assertj.core.api.Assertions.*;
 
-/** Actual eleven-table source -> complete compact model; requires two admitted disposable ECS schemas. */
+/** Actual eleven-table source -> complete compact model; requires two admitted disposable local schemas. */
 @EnabledIfSystemProperty(named="detection.identity.source.config",matches=".+")
 class IdentityMigrationMySqlTest {
     private static final LocalDateTime WALL=LocalDateTime.of(2026,2,3,14,15,16,123456000);

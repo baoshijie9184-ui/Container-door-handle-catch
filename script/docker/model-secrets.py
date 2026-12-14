@@ -316,7 +316,7 @@ def restore_bundle(bundle, recipient, private_key, destination, *, passphrase_fd
     else:
         password=os.read(passphrase_fd,4097)
     # The descriptor is duplicated for signing because OpenSSL consumes it during decryption.
-    # A private passphrase file is never passed to Jenkins or the deployment server.
+    # A private passphrase file is never passed to the deployment server.
     if len(password)>4096 or b'\x00' in password:
         raise SecretError('Invalid private passphrase descriptor')
     def private_operation(*args,data):

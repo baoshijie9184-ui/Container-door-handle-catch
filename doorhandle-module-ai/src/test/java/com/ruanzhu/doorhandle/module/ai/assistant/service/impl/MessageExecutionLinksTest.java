@@ -25,7 +25,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import static org.assertj.core.api.Assertions.*;
 
-/** Actual 29-table MySQL schema on an admitted ECS fixture; no embedded database fallback. */
+/** Actual 27-table MySQL schema on an admitted local fixture; no embedded database fallback. */
 @EnabledIfSystemProperty(named="doorhandle.feature.mysql.config",matches=".+")
 class MessageExecutionLinksTest {
     JdbcTemplate jdbc;

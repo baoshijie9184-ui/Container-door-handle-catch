@@ -1,4 +1,4 @@
-"""Byte-only Docker identity regressions, run by Jenkins on ECS only."""
+"""Byte-only Docker identity regressions."""
 import copy
 import gzip
 import hashlib

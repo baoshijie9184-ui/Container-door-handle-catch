@@ -12,7 +12,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.jdbc.datasource.init.ScriptUtils;
 
-/** Two pre-provisioned EMPTY ECS schemas; no CREATE DATABASE/GRANT and no business-schema fallback. */
+/** Two pre-provisioned EMPTY local schemas; no CREATE DATABASE/GRANT and no business-schema fallback. */
 public final class DualSchemaCopyMySqlFixture implements AutoCloseable {
     private final DriverManagerDataSource source,target;
     private final Set<String> sourceTables,targetTables;
@@ -71,7 +71,7 @@ public final class DualSchemaCopyMySqlFixture implements AutoCloseable {
 
     /** Only the report data-only class opts in; other copy fixtures keep per-case DDL. */
     void enableReportDataReset() throws Exception {
-        if(!ownsSchemas||sourceResetShape!=null||!sourceTables.equals(REPORT_SOURCE_TABLES)||targetTables.size()!=29)
+        if(!ownsSchemas||sourceResetShape!=null||!sourceTables.equals(REPORT_SOURCE_TABLES)||targetTables.size()!=27)
             throw new IllegalStateException("Report data reset requires its newly installed complete fixture");
         sourceResetShape=resetShape(source,sourceTables,Set.of());
         targetResetShape=resetShape(target,targetTables,Set.of());

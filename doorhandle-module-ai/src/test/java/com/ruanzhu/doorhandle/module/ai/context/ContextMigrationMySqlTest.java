@@ -14,7 +14,7 @@ import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import static org.assertj.core.api.Assertions.*;
 
-/** Native MySQL only on independently admitted ECS schemas; never creates a database or runs locally. */
+/** Native MySQL only on independently admitted local schemas; never creates a database or runs locally. */
 @EnabledIfSystemProperty(named="doorhandle.context.source.config",matches=".+")
 class ContextMigrationMySqlTest {
     private CompactContextMySqlFixture fixture;

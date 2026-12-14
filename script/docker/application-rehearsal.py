@@ -304,7 +304,7 @@ class Rehearsal:
         try:
             return self.ops.docker('compose', '--project-name', self.project, '-f', str(file), *args, **kwargs)
         except self.ops.OpsError:
-            # Detailed diagnostics stay on the server, never in Jenkins console/artifacts.
+            # Detailed diagnostics stay on the server, never in console output or artifacts.
             with (self.directory/'compose-diagnostics.log').open('ab') as log:
                 os.chmod(log.name, 0o600)
                 subprocess.run(['docker', 'compose', '--project-name', self.project, '-f', str(file),

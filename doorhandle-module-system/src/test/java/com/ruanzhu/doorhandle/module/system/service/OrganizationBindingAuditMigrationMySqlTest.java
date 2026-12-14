@@ -15,7 +15,7 @@ import java.util.List;
 import java.util.Map;
 import static org.assertj.core.api.Assertions.*;
 
-/** Native MySQL only, inside two independently admitted empty ECS schemas. Not a renamed target fixture. */
+/** Native MySQL only, inside two independently admitted empty local schemas. Not a renamed target fixture. */
 @EnabledIfSystemProperty(named="doorhandle.binding.source.config",matches=".+")
 class OrganizationBindingAuditMigrationMySqlTest {
     private BindingAuditMigrationMySqlFixture fixture;

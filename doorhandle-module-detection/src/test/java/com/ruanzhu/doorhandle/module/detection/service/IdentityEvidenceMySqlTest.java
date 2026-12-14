@@ -20,7 +20,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-/** Business authorization and immutable evidence on the complete compact ECS schema. */
+/** Business authorization and immutable evidence on the complete compact local schema. */
 @EnabledIfSystemProperty(named="detection.identity.mysql.config",matches=".+")
 class IdentityEvidenceMySqlTest {
     private static final String REVISION="a".repeat(64);

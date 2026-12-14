@@ -76,7 +76,7 @@ python3 deploy/mcp/egress-acceptance.py \
 
 上面的 IP 行是配置内容示例，应写入服务器私有 env 文件。脚本构建两份镜像、生成随机服务密钥和签名密钥，先启动三项新基础服务；不会重启业务后端或替用户启用 MCP。私有配置自动保留一份权限为 0600 的备份，不能加入 Git。验收脚本验证网关鉴权、两个身份的真实 Fetch、内网拒绝、取消后凭证拒绝及容器清理，不调用收费生成模型。
 
-通过后创建显式发布标记，再由本机 Jenkins 发布：
+通过后创建显式发布标记，再按本机发布流程操作：
 
 ```bash
 touch /home/ecs-user/doorhandle-release-20261014/deploy/ai-gateway.enabled

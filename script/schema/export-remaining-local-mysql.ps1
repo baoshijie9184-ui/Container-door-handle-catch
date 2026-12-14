@@ -127,7 +127,7 @@ if ($NonAdministratorReadOnlyExport) {
 $schemas = @('doorhandle_agent_verify_ef8d5844c1', 'doorhandle_model_verify_22e4bc5566')
 if ($IncludeLegacyBusinessSource) { $schemas += 'doorhandledb' }
 
-$parent = Join-Path $project 'work/jenkins'
+$parent = Join-Path $project 'work/local-export'
 Assert-BatchUnlinked $parent
 $directory = Join-Path $parent ('remaining-local-mysql-export-' + [DateTime]::UtcNow.ToString('yyyyMMddTHHmmssZ') + '-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
 New-Item -ItemType Directory -Path $directory -ErrorAction Stop | Out-Null

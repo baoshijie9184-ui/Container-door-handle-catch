@@ -1,7 +1,6 @@
 """Bounded keyed digests from the exact complete-row stream, without row values.
 
-Only fake client processes are used here. Actual execution belongs to the ECS
-Jenkins test matrix; editing or compiling this file is not a local test run.
+Only fake client processes are used here.
 """
 import hashlib
 import importlib.util

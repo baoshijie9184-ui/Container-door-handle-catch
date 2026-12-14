@@ -15,7 +15,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.jdbc.datasource.init.ScriptUtils;
 
-/** Actual compact DDL in admitted disposable ECS schemas. No local fallback or CREATE DATABASE. */
+/** Actual compact DDL in admitted disposable local schemas. No local fallback or CREATE DATABASE. */
 public final class CompactMcpMySqlFixture implements AutoCloseable {
     private final DriverManagerDataSource targetData,sourceData;
     private final Set<String> targetTables=new HashSet<>(),sourceTables=new HashSet<>();

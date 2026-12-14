@@ -78,4 +78,4 @@ except urllib.error.HTTPError as error:
 print('Gateway rejects MCP requests without the service credential')
 PY
 echo 'Gateway infrastructure is ready; run the authenticated acceptance test before enabling deployment overlay.'
-echo 'After acceptance: touch the private runtime deploy/ai-gateway.enabled marker, then publish with Jenkins.'
+echo 'After acceptance: touch the private runtime deploy/ai-gateway.enabled marker, then follow the local release procedure.'

@@ -12,14 +12,14 @@ import org.springframework.core.io.support.EncodedResource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.init.ScriptUtils;
 
-/** Seven original tables to the complete compact model, in two controller-owned ECS schemas. */
+/** Seven original tables to the complete compact model, in two controller-owned local schemas. */
 public final class DetectionRuntimeCopyMySqlFixture implements AutoCloseable {
     private final DualSchemaCopyMySqlFixture fixture;
     public DetectionRuntimeCopyMySqlFixture() throws Exception {
         var targetTables=new HashSet<String>();
         new ObjectMapper().readTree(Path.of("../docs/database/compact-schema-contract.json").toFile())
                 .path("expectedTargetTables").forEach(value->targetTables.add(value.asText()));
-        if(targetTables.size()!=29)throw new IllegalStateException("Review detection fixture after changing the compact model");
+        if(targetTables.size()!=27)throw new IllegalStateException("Review detection fixture after changing the compact model");
         fixture=new DualSchemaCopyMySqlFixture(System.getProperty("doorhandle.detection.runtime.copy.source.config"),
                 System.getProperty("doorhandle.detection.runtime.copy.target.config"),"doorhandle_detection_verify_",
                 Set.of("detection_creation_owner","detection_creation_job","detection_creation_object","detection_creation_review",

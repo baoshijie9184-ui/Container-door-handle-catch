@@ -36,7 +36,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static com.ruanzhu.doorhandle.module.detection.LocalIsolatedMysql.assertCheckViolation;
 
-/** Historical class name retained; verifies the current 13-table core only on an admitted empty ECS schema. */
+/** Historical class name retained; verifies the current 13-table core only on an admitted empty local schema. */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @EnabledIfSystemProperty(named = "doorhandle.core.mysql.config", matches = ".+")
 class Core12PersistenceMySqlTest {
@@ -50,7 +50,7 @@ class Core12PersistenceMySqlTest {
         var source = LocalIsolatedMysql.open(System.getProperty("doorhandle.core.mysql.config"), "doorhandle_detection_verify_");
         jdbc = new JdbcTemplate(source);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE()", Long.class))
-                .as("this contract requires its own empty ECS schema").isZero();
+                .as("this contract requires its own empty local schema").isZero();
         try (var connection = source.getConnection()) {
             ScriptUtils.executeSqlScript(connection, new FileSystemResource("../sql/mysql/compact/baseline/10-core.sql"));
         }

@@ -47,7 +47,7 @@ final class WorkbenchExecutionFixture implements AutoCloseable {
         var config=json.readTree(mysql.toFile());String database=config.path("database").asText();
         pool=com.ruanzhu.doorhandle.module.ai.LocalIsolatedMysql.pool(mysql.toString(),"doorhandle_wb_live_","localit_",6);
         javax.sql.DataSource dataSource=pool;databaseKind="MYSQL_ISOLATED";jdbc=new JdbcTemplate(dataSource);
-        if(!database.equals(jdbc.queryForObject("SELECT DATABASE()",String.class))||jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE()",Integer.class)!=0)throw new IllegalArgumentException("Use an empty admitted ECS schema");
+        if(!database.equals(jdbc.queryForObject("SELECT DATABASE()",String.class))||jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE()",Integer.class)!=0)throw new IllegalArgumentException("Use an empty admitted local schema");
         try(var connection=dataSource.getConnection()){
             for(String part:com.ruanzhu.doorhandle.module.ai.testsupport.CompactBaselineParts.all()){
                 byte[] bytes=Files.readAllBytes(project.resolve("sql/mysql/compact/baseline").resolve(part));
@@ -56,7 +56,7 @@ final class WorkbenchExecutionFixture implements AutoCloseable {
                 org.springframework.jdbc.datasource.init.ScriptUtils.executeSqlScript(connection,new org.springframework.core.io.support.EncodedResource(resource,java.nio.charset.StandardCharsets.UTF_8),false,false,"--",com.ruanzhu.doorhandle.module.ai.testsupport.CompactBaselineParts.separator(part),"/*","*/");
             }
         }
-        if(jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE()",Integer.class)!=29)throw new IllegalStateException("Workbench fixture must use the actual compact target");
+        if(jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE()",Integer.class)!=27)throw new IllegalStateException("Workbench fixture must use the actual compact target");
         var tx=new DataSourceTransactionManager(dataSource);
         var journalSettings=new AgentJournalProperties();journalSettings.setEnabled(true);
         journal=new JdbcAgentJournal(jdbc,tx,json,journalSettings);journal.verifySchema();

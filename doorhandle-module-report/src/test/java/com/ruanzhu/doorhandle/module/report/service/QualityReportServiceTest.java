@@ -31,7 +31,7 @@ import static org.assertj.core.api.Assertions.*;
 import static com.ruanzhu.doorhandle.module.detection.LocalIsolatedMysql.assertCheckViolation;
 import static org.mockito.Mockito.*;
 
-/** Real report services and active MySQL baseline constraints; executed only in an isolated ECS schema. */
+/** Real report services and active MySQL baseline constraints; executed only in an isolated local schema. */
 @org.junit.jupiter.api.condition.EnabledIfSystemProperty(named="doorhandle.report.mysql.config",matches=".+")
 class QualityReportServiceTest {
     static final Identity alice=new Identity(1,"alice",false),other=new Identity(2,"other",false),boss=new Identity(3,"boss",true),boss2=new Identity(4,"boss2",true);
@@ -194,10 +194,14 @@ class QualityReportServiceTest {
     }
     @Test void incompleteOrUnreviewedTasksCannotPassApprovalGate(){
         var row=submitted();jdbc.update("UPDATE detection_task SET review_status='PENDING' WHERE task_id='task-1'");
-        var withdrawn=service.withdraw(alice,row.reportId(),new Command(row.version(),key()));var draft=service.revise(alice,row.reportId(),new Command(withdrawn.version(),key()));
-        var pending=service.submit(alice,draft.reportId(),new Command(draft.version(),key()));
-        assertThatThrownBy(()->service.preview(boss,pending.reportId(),new DecisionPreview(pending.version(),"APPROVE","意见"))).hasMessageContaining("复检");
-        assertThat(service.preview(boss,pending.reportId(),new DecisionPreview(pending.version(),"REJECT","请先复核")).decision()).isEqualTo("REJECT");
+        assertThatThrownBy(()->service.preview(boss,row.reportId(),new DecisionPreview(row.version(),"APPROVE","意见")))
+                .isInstanceOf(BusinessException.class).hasMessageContaining("依据已变化");
+        assertThat(service.preview(boss,row.reportId(),new DecisionPreview(row.version(),"REJECT","请先复核")).decision()).isEqualTo("REJECT");
+        var withdrawn=service.withdraw(alice,row.reportId(),new Command(row.version(),key()));
+        var draft=service.revise(alice,row.reportId(),new Command(withdrawn.version(),key()));
+        assertThatThrownBy(()->service.submit(alice,draft.reportId(),new Command(draft.version(),key())))
+                .isInstanceOf(BusinessException.class).hasMessageContaining("尚未完成复检核验");
+        assertThat(service.get(alice,draft.reportId()).status()).isEqualTo("DRAFT");
         var initialDraft=service.create(alice,new Create("task-1","【初检报告】task-1 初次检测报告","模型初检已完成，全部图片处理成功，留档待复检后一并提交审批。",key()));
         assertThat(initialDraft.status()).isEqualTo("DRAFT");
         assertThatThrownBy(()->service.submit(alice,initialDraft.reportId(),new Command(initialDraft.version(),key())))

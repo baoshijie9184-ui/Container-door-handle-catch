@@ -14,7 +14,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import static org.assertj.core.api.Assertions.*;
 
-/** Native MySQL: three historical sources in a separate, independently admitted ECS schema. */
+/** Native MySQL: three historical sources in a separate, independently admitted local schema. */
 @EnabledIfSystemProperty(named="doorhandle.action.source.config",matches=".+")
 class ConfirmationMigrationMySqlTest {
     private CompactActionMySqlFixture fixture;

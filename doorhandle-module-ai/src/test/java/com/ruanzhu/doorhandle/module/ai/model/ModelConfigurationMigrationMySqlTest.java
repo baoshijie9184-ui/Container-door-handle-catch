@@ -23,7 +23,7 @@ import org.springframework.jdbc.datasource.init.ScriptUtils;
 import org.springframework.transaction.support.TransactionTemplate;
 import static org.assertj.core.api.Assertions.*;
 
-/** Historical V41 and the real compact copy script; execution is restricted to an admitted ECS fixture. */
+/** Historical V41 and the real compact copy script; execution is restricted to an admitted local fixture. */
 @EnabledIfSystemProperty(named="agent.model-config.mysql-file",matches=".+")
 class ModelConfigurationMigrationMySqlTest {
     DriverManagerDataSource source;

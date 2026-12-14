@@ -10,8 +10,7 @@ cannot authorize them.
 No service change, source deletion, local restore, cloud call or retry exists.
 
 The private env uses the existing DB_USERNAME / DB_PASSWORD dotenv format.
-The output remains private and local until fixed-source Jenkins uploads it and
-independently restores/verifies it on ECS. Nothing here authorizes retirement.
+The output remains private and local pending independent restore verification. Nothing here authorizes retirement.
 
 References: https://dev.mysql.com/doc/refman/8.0/en/mysqldump.html
 https://dev.mysql.com/doc/refman/8.0/en/option-file-options.html
@@ -145,7 +144,7 @@ function Get-ReviewedSource {
     Require-Export ($parent.ExecutablePath -ieq $executable) 'The actual service executable differs from the reviewed installation.'
     Assert-ReviewedServerCommand $service.PathName; Assert-ReviewedServerCommand $parent.CommandLine
     $configuration = Get-ReviewedServerConfiguration
-    # This host reports raw state 0 even for the reachable Jenkins endpoint.
+    # This host reports raw state 0 even for the reachable local endpoint.
     # Preserve UNKNOWN as UNKNOWN. It proves an owner-bound endpoint only;
     # the authorized read-only client must still prove actual server identity.
     $endpoints = @(Get-CimInstance -Namespace root/StandardCimv2 -ClassName MSFT_NetTCPConnection -Filter 'LocalPort=3306' |

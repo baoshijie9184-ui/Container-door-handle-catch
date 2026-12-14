@@ -12,7 +12,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.jdbc.datasource.init.ScriptUtils;
 
-/** Two pre-provisioned EMPTY ECS schemas; no CREATE DATABASE/GRANT and no business-schema fallback. */
+/** Two pre-provisioned EMPTY local schemas; no CREATE DATABASE/GRANT and no business-schema fallback. */
 public final class DualSchemaCopyMySqlFixture implements AutoCloseable {
     private final DriverManagerDataSource source,target;
     private final Set<String> sourceTables,targetTables;

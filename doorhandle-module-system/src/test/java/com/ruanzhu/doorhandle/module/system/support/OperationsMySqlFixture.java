@@ -14,7 +14,7 @@ import java.util.HashSet;
 import java.util.Set;
 import java.util.regex.Pattern;
 
-/** Owns tables only inside existing empty ECS schemas admitted by host, account, port, UUID and datadir. */
+/** Owns tables only inside existing empty local schemas admitted by host, account, port, UUID and datadir. */
 public final class OperationsMySqlFixture implements AutoCloseable {
     private final DriverManagerDataSource target,source;
     private final Set<String> targetTables=new HashSet<>(),sourceTables=new HashSet<>();

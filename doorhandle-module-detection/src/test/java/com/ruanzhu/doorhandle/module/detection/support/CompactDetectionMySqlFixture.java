@@ -13,14 +13,14 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.jdbc.datasource.init.ScriptUtils;
 
-/** Real compact DDL, admitted empty ECS schema, and cleanup restricted to this fixture's tables. */
+/** Real compact DDL, admitted empty local schema, and cleanup restricted to this fixture's tables. */
 public final class CompactDetectionMySqlFixture implements AutoCloseable {
     private final DriverManagerDataSource source;
     private final Set<String> owned=new HashSet<>();
     private boolean admitted;
     public CompactDetectionMySqlFixture(String property) throws Exception {
         org.junit.jupiter.api.Assumptions.assumeTrue(System.getProperty(property)!=null,
-                "An explicit disposable ECS compact-detection fixture is required");
+                "An explicit disposable local compact-detection fixture is required");
         source=LocalIsolatedMysql.open(System.getProperty(property),"doorhandle_detection_verify_");
         source.setUrl(source.getUrl().replace("serverTimezone=Asia/Shanghai","connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true"));
         if(!tables().isEmpty())throw new SecurityException("Compact detection fixture must begin with an empty schema");
@@ -36,7 +36,7 @@ public final class CompactDetectionMySqlFixture implements AutoCloseable {
                             ScriptUtils.DEFAULT_BLOCK_COMMENT_START_DELIMITER,ScriptUtils.DEFAULT_BLOCK_COMMENT_END_DELIMITER);
                 }
             }
-            if(tables().size()!=29)throw new IllegalStateException("Compact detection fixture must contain the reviewed 29-table model");
+            if(owned.size()!=27 || !tables().equals(owned))throw new IllegalStateException("Compact detection fixture must contain the reviewed 27-table model");
             FixtureSourceSnapshot.installLegacyClockGuards(new JdbcTemplate(source),Path.of("../sql/mysql/compact/baseline"));
         }catch(Exception failure){close();throw failure;}
     }

@@ -163,7 +163,7 @@ def migrate(config, identity, config_sha, output, model, model_sha):
               'serverUuid': config['serverUuid'], 'sourceSchema': config['sourceSchema'], 'targetSchema': config['targetSchema'],
               'configSha256': config_sha, 'contractSha256': model_sha, 'sqlSha256': catalog['sqlSha256'],
               'copyPlanSha256': plan_sha, 'reviewedSourceObservationSha256': reviewed_sha,
-              'freezeEvidenceSha256': freeze['sha256'], 'sourceTableCount': 131, 'targetTableCount': 29,
+              'freezeEvidenceSha256': freeze['sha256'], 'sourceTableCount': 131, 'targetTableCount': len(model['expectedTargetTables']),
               'executedSteps': [], 'lifecycle': 'externally-managed',
               'sourceClockPolicy': clocks.evidence(config['sourceOffsets'], config.get('legacyClockPolicy'))}
     context = {name: record[name] for name in ('attempt', host_key, 'scope', 'serverUuid', 'sourceSchema', 'targetSchema',

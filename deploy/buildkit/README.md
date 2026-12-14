@@ -1,8 +1,6 @@
-# Isolated ECS candidate image builds
+# Rootless BuildKit image provenance
 
-The existing Jenkins PrepareTools entry installs or re-admits the official
-Moby BuildKit v0.34.2 rootless image on ECS. No host buildx plugin, Java runtime
-or permanent Jenkins agent is installed. Upstream is Apache-2.0; the original
+Moby BuildKit v0.34.2 rootless image. Upstream is Apache-2.0; the original
 license is retained in this directory.
 
 - Release: https://github.com/moby/buildkit/releases/tag/v0.34.2
