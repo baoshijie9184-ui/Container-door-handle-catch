@@ -15,7 +15,9 @@
 
 [系统功能说明](docs/monolith/系统功能说明.md) 给出页面入口、权限、数据边界和源码位置。已部署版本以本机发布回执为准。
 
-## 开发与验收
+## 本地编辑与构建
+
+Windows 工作站仅用于编辑、编译和打包。前端开发服务器和测试在本机 Ubuntu 隔离环境运行，显式指定测试 API 地址，不连接业务库。
 
 先读 [项目约定](AGENTS.md) 和 [开发总规则](docs/开发规则.md)。业务代码按 [单体开发](docs/monolith/README.md) 与 [Agent 开发](docs/agent/README.md) 维护。[微服务设计](docs/microservices/README.md) 仅供规划。
 
