@@ -16,6 +16,12 @@ def isolate_memory_receipts(request, monkeypatch, tmp_path):
     if not request.node.path.name.startswith("test_memory_"):
         yield
         return
+    import importlib.util, inspect
+    if importlib.util.find_spec("fastapi") is None:
+        if "isolate_memory_receipts" in inspect.signature(request.function).parameters:
+            pytest.importorskip("fastapi")
+        yield
+        return
     import threading
     from memory_service import main
     from memory_service.write_receipts import MemoryWriter

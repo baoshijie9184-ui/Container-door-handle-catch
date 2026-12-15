@@ -480,12 +480,10 @@ class OwnedMemoryUpdateRequest(OwnedMemoryDeleteRequest):
         return value.strip()
 
 
-def public_memory_item(row: dict, protocol="0") -> dict:
-    result={"id": row["id"], "memory": row.get("memory", ""), "sourceSessionId": row.get("run_id"),
-            "createdAt": row.get("created_at"), "updatedAt": row.get("updated_at"), "digest": memory_digest(row)}
-    if protocol == "2":
-        result["lifecycle"] = lifecycle_store().public(row.get("user_id"), row.get("agent_id"), row["id"])
-    return result
+def public_memory_item(row: dict) -> dict:
+    return {"id": row["id"], "memory": row.get("memory", ""), "sourceSessionId": row.get("run_id"),
+            "createdAt": row.get("created_at"), "updatedAt": row.get("updated_at"), "digest": memory_digest(row),
+            "lifecycle": lifecycle_store().public(row.get("user_id"), row.get("agent_id"), row["id"])}
 
 
 def lifecycle_store():
@@ -639,10 +637,10 @@ def verify_memory_cleanup(request: OwnedMemoryGetRequest):
 
 @app.post("/memories/owned/get")
 @trace_memory("mem0.search")
-def get_owned_memory(request: OwnedMemoryGetRequest, protocol: Literal["0","1","2"] = Header("0", alias="X-Doorhandle-Memory-Protocol")):
+def get_owned_memory(request: OwnedMemoryGetRequest, protocol: Literal["2"] = Header("2", alias="X-Doorhandle-Memory-Protocol")):
     try:
         current = get_owned_record(request)
-        return {"code": 200, "data": public_memory_item(current, protocol)}
+        return {"code": 200, "data": public_memory_item(current)}
     except HTTPException:
         raise
     except Exception:
@@ -652,7 +650,7 @@ def get_owned_memory(request: OwnedMemoryGetRequest, protocol: Literal["0","1","
 
 @app.post("/memories/owned/list")
 @trace_memory("mem0.search")
-def list_owned_memories(request: OwnedMemoryListRequest, protocol: Literal["0","1","2"] = Header("0", alias="X-Doorhandle-Memory-Protocol")):
+def list_owned_memories(request: OwnedMemoryListRequest, protocol: Literal["2"] = Header("2", alias="X-Doorhandle-Memory-Protocol")):
     try:
         rows = memory_instance.vector_store.owned_page(request.user_id, request.app_id, request.limit + 1, request.offset)
         items = []
@@ -662,7 +660,7 @@ def list_owned_memories(request: OwnedMemoryListRequest, protocol: Literal["0","
             if payload and payload.get("user_id") == request.user_id and payload.get("agent_id") == request.app_id:
                 row = {key: payload.get(key) for key in ("user_id", "agent_id", "run_id", "created_at", "updated_at")}
                 row.update(id=id, memory=payload.get("data", ""))
-                items.append(public_memory_item(row, protocol))
+                items.append(public_memory_item(row))
         has_more = len(rows) > request.limit
         return {"code": 200, "data": {"items": items, "hasMore": has_more, "nextOffset": request.offset + request.limit if has_more else None}}
     except Exception:

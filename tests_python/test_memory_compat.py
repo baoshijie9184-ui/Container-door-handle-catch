@@ -14,11 +14,8 @@ import tarfile
 from types import SimpleNamespace
 
 import pytest
-from fastapi.testclient import TestClient
-from memory_service import main
 from memory_service.write_receipts import MemoryWriter
 from memory_service.qdrant_store import vector_identity
-from tests_python.test_memory_governance import FakeMemory
 
 SPEC=importlib.util.spec_from_file_location('memory_compat',Path(__file__).resolve().parents[1]/'script/docker/memory-compat.py')
 guard=importlib.util.module_from_spec(SPEC);SPEC.loader.exec_module(guard)
@@ -183,18 +180,6 @@ class Docker:
         raise AssertionError(args)
 
 
-def test_legacy_target_preserves_exact_compatible_container_and_configuration(tmp_path,monkeypatch):
-    docker=Docker(tmp_path);monkeypatch.setattr(guard,'docker',docker)
-    original=copy.deepcopy(docker.rows[MEMORY]['Config'])
-    assert guard.prepare(tmp_path,{'services':{'mem0':{'image':OLD}}})=='preserve'
-    assert docker.rows[MEMORY]['State']['Running'] and not docker.rows[BACKEND]['State']['Running']
-    assert docker.rows[MEMORY]['Config']==original
-    guard.verify(tmp_path)
-    record=json.loads((tmp_path/'memory-transition.json').read_text());assert record['phase']=='VERIFIED' and record['preserved']
-    assert (tmp_path/'memory-activation-images.yml').read_text().endswith(NEW+'\n')
-    assert record['createdAt'].endswith('+08:00')
-
-
 def test_compatible_target_replaces_bridge_before_backend_may_resume(tmp_path,monkeypatch):
     docker=Docker(tmp_path,target=2);monkeypatch.setattr(guard,'docker',docker)
     assert guard.prepare(tmp_path,{'services':{'mem0':{'image':OLD}}})=='replace'
@@ -202,14 +187,6 @@ def test_compatible_target_replaces_bridge_before_backend_may_resume(tmp_path,mo
     docker.rows.pop(MEMORY);docker.rows[REPLACED]=docker.row(REPLACED,'mem0',OLD);docker.health_protocol=2
     guard.verify(tmp_path)
     assert json.loads((tmp_path/'memory-transition.json').read_text())['phase']=='VERIFIED'
-
-
-def test_empty_volume_allows_legacy_rollback_but_persisted_floor_never_decreases(tmp_path,monkeypatch):
-    docker=Docker(tmp_path,floor=0,current=2,target=0);monkeypatch.setattr(guard,'docker',docker)
-    assert guard.prepare(tmp_path,{'services':{'mem0':{'image':OLD}}})=='replace'
-    guard.write_json(tmp_path/'memory-minimum.json',{'requiredProtocol':2,'dataMount':{'name':'project-memory','destination':'/data'}})
-    assert guard.prepare(tmp_path,{'services':{'mem0':{'image':OLD}}})=='preserve'
-    assert json.loads((tmp_path/'memory-minimum.json').read_text())['requiredProtocol']==2
 
 
 @pytest.mark.parametrize('fault',['probe','no_compatible_image','changed_volume','lying_health','changed_identity','backend_resumed'])
@@ -231,21 +208,27 @@ def test_unsafe_recovery_never_resumes_backend_or_accepts_an_unverified_bridge(t
     assert not docker.rows[BACKEND]['State']['Running']
 
 
-def test_protocol_negotiation_keeps_legacy_dtos_and_filters_private_retrieval(monkeypatch,isolate_memory_receipts):
+def test_owned_list_requires_protocol_v2_and_search_filters_excluded_memories(monkeypatch,isolate_memory_receipts):
+    TestClient=pytest.importorskip('fastapi.testclient').TestClient
+    from memory_service import main
+    from tests_python.test_memory_governance import FakeMemory
     fake=FakeMemory();monkeypatch.setattr(main,'memory_instance',fake);monkeypatch.setenv('MEM0_BRIDGE_TOKEN','fixture')
     isolate_memory_receipts.lifecycle.change('doorhandlecatch:user:42','doorhandlecatch','mine',0,main.memory_digest(fake.rows['mine']),'EXCLUDED',None,False)
     http=TestClient(main.app);body={'user_id':'doorhandlecatch:user:42','app_id':'doorhandlecatch'};headers={'X-Doorhandle-Memory-Token':'fixture'}
-    for version in ['0','1','2']:
-        response=http.post('/memories/owned/list',json=body,headers={**headers,'X-Doorhandle-Memory-Protocol':version})
-        item=response.json()['data']['items'][0]
-        assert ('lifecycle' in item)==(version=='2')
-        assert set(item)-{'lifecycle'}=={'id','memory','sourceSessionId','createdAt','updatedAt','digest'}
+    for retired in ['0','1']:
+        assert http.post('/memories/owned/list',json=body,headers={**headers,'X-Doorhandle-Memory-Protocol':retired}).status_code==422
+    response=http.post('/memories/owned/list',json=body,headers={**headers,'X-Doorhandle-Memory-Protocol':'2'})
+    item=response.json()['data']['items'][0]
+    assert 'lifecycle' in item
+    assert set(item)-{'lifecycle'}=={'id','memory','sourceSessionId','createdAt','updatedAt','digest'}
     fake.search=lambda *args,**kwargs:{'results':[{'id':'mine','memory':'not for the assistant'}]}
     response=http.post('/memories/search',json={**body,'run_id':'s','query':'报告','scope':'ACCOUNT'},headers=headers)
     assert response.json()['data']==[]
 
 
-def test_legacy_pending_write_is_not_a_success_and_reconnect_does_not_replay(monkeypatch,isolate_memory_receipts):
+def test_pending_write_is_not_a_success_and_reconnect_does_not_replay(monkeypatch,isolate_memory_receipts):
+    TestClient=pytest.importorskip('fastapi.testclient').TestClient
+    from memory_service import main
     release=threading.Event();calls=[]
     def slow(*args,**kwargs):calls.append(1);assert release.wait(3);return {'results':[]}
     monkeypatch.setattr(main,'memory_instance',SimpleNamespace(add=slow));monkeypatch.setenv('MEM0_BRIDGE_TOKEN','fixture');isolate_memory_receipts.response_wait=.02
@@ -556,32 +539,6 @@ def test_native_state_cli_accepts_stdin_effective_config_without_printing_or_wri
     assert {path.name:path.read_bytes() for path in value.state.iterdir()}==before
 
 
-def test_legacy_chroma_1024_probe_is_readonly_source_not_qdrant_runtime_proof(tmp_path):
-    directory=tmp_path/'native-volume';vector=directory/'chroma/chroma.sqlite3';vector.parent.mkdir(parents=True)
-    with sqlite3.connect(vector) as db:
-        db.execute('CREATE TABLE collections(id TEXT PRIMARY KEY,name TEXT,dimension INTEGER)')
-        db.execute('CREATE TABLE collection_metadata(collection_id TEXT,key TEXT,str_value TEXT,int_value INTEGER)')
-        db.execute('INSERT INTO collections VALUES(?,?,?)',('11111111-2222-3333-4444-555555555555',guard.NATIVE_COLLECTION,1024))
-        for key,value in {'doorhandle_embedding_profile':guard.NATIVE_PROFILE,'doorhandle_embedding_provider':'siliconflow',
-                          'doorhandle_embedding_model':guard.NATIVE_MODEL,'doorhandle_embedding_dimensions':1024}.items():
-            db.execute('INSERT INTO collection_metadata VALUES(?,?,?,?)',('11111111-2222-3333-4444-555555555555',key,
-                        value if isinstance(value,str) else None,value if type(value) is int else None))
-    db.close()
-    before=hashlib.sha256(vector.read_bytes()).hexdigest()
-    environment={**os.environ,'MEM0_DATA_DIR':str(directory),'NATIVE_FULL_INVENTORY':'1','NATIVE_SPACE_REQUIRED':'1'}
-    result=subprocess.run([sys.executable,'-I','-B','-c',guard.NATIVE_PROBE],env=environment,capture_output=True,text=True,timeout=8)
-    assert result.returncode==0
-    observed=json.loads(result.stdout)
-    assert observed['embeddingProfile']==guard.NATIVE_PROFILE and observed['dimensions']==1024 and observed['files']==1
-    assert 'vectorBackend' not in observed and 'vectorSpace' not in observed
-    assert hashlib.sha256(vector.read_bytes()).hexdigest()==before
-    assert json.loads(probe(directory).stdout)['nativeEmbeddingProfile']==guard.NATIVE_PROFILE
-    with sqlite3.connect(vector) as db:db.execute("UPDATE collection_metadata SET str_value='wrong-model' WHERE key='doorhandle_embedding_model'")
-    db.close()
-    result=subprocess.run([sys.executable,'-I','-B','-c',guard.NATIVE_PROBE],env=environment,capture_output=True,text=True,timeout=8)
-    assert result.returncode!=0 and 'Native vector space cannot be verified' in result.stderr
-
-
 def test_real_readonly_qdrant_marker_probe_requires_the_independent_generation_and_uuidv8_floor(tmp_path):
     directory=tmp_path/'qdrant-volume';directory.mkdir()
     marker=directory/'vector-space.json';native_write(marker,native_space());original=marker.read_bytes()
@@ -606,7 +563,7 @@ def test_marker_with_same_dimension_but_foreign_space_cannot_lower_the_rollback_
     assert probe(directory).returncode!=0
 
 
-def test_unbound_qdrant_marker_never_authorizes_activation_or_chroma_rollback(tmp_path,monkeypatch):
+def test_unbound_qdrant_marker_requires_persistent_install_binding(tmp_path,monkeypatch):
     docker=Docker(tmp_path,current=2,target=2);docker.vector_space=native_space();docker.qdrant_capable={OLD,NEW}
     monkeypatch.setattr(guard,'docker',docker)
     with pytest.raises(guard.GuardError,match='persistent.*binding'):

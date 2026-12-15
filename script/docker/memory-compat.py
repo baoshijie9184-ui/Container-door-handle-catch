@@ -79,25 +79,6 @@ try:
      if not required.issubset(tables):raise ValueError()
     for table,version in [('memory_write_receipt',1),('memory_lifecycle',2),('memory_cleanup_event',2)]:
      if table in tables and db.execute('SELECT 1 FROM '+table+' LIMIT 1').fetchone():floor=max(floor,version)
- native=False
- vector=root/'chroma'/'chroma.sqlite3'
- if vector.exists() or vector.is_symlink():
-  if any(p.is_symlink() for p in (vector,*vector.parents)):raise ValueError()
-  with tempfile.TemporaryDirectory(prefix='memory-space-') as scratch:
-   remaining=192*1024*1024
-   for original in (vector,vector.with_name(vector.name+'-wal')):
-    if not original.exists():continue
-    with os.fdopen(os.open(original,os.O_RDONLY|os.O_NOFOLLOW),'rb') as source:
-     before=os.fstat(source.fileno())
-     if not stat.S_ISREG(before.st_mode) or before.st_nlink!=1 or before.st_size>remaining:raise ValueError()
-     remaining-=before.st_size
-     with (Path(scratch)/original.name).open('xb') as target:shutil.copyfileobj(source,target,1024*1024)
-     identity=lambda row:(row.st_dev,row.st_ino,row.st_size,row.st_mtime_ns,row.st_ctime_ns)
-     if identity(before)!=identity(os.fstat(source.fileno())) or identity(before)!=identity(original.stat()):raise ValueError()
-   with closing(sqlite3.connect((Path(scratch)/vector.name).as_uri()+'?mode=ro',uri=True,timeout=2)) as db:
-    db.execute('PRAGMA query_only=ON')
-    if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='collections'").fetchone():
-     native=bool(db.execute("SELECT 1 FROM collections WHERE name='doorhandle_memories_bge_m3_v1' LIMIT 1").fetchone())
  result={'requiredProtocol':floor}
  marker=root/'vector-space.json'
  if marker.exists() or marker.is_symlink():
@@ -107,7 +88,6 @@ try:
   expected={'doorhandle_profile':'siliconflow-bge-m3-v1','doorhandle_model':'BAAI/bge-m3','doorhandle_dimensions':1024,'doorhandle_preprocessing':'utf8-newline-space-v1','doorhandle_storage_generation':'qdrant-bge-m3-v1','doorhandle_metric':'Cosine','doorhandle_id_protocol':'doorhandle-vector-sha256-v8-v1'}
   if set(space)!={'schemaVersion','backend','collection','identity','historyMode'} or space.get('schemaVersion')!=1 or space.get('backend')!='qdrant' or space.get('collection')!='doorhandle_memories_bge_m3_v1' or space.get('historyMode')!='single-writer-sqlite' or identity!=expected:raise ValueError()
   result['vectorSpace']=space
- if native:result['nativeEmbeddingProfile']='siliconflow-bge-m3-v1'
  print(json.dumps(result))
 except Exception:
  raise SystemExit('Memory protocol storage cannot be verified')
@@ -147,30 +127,7 @@ try:
   if set(space)!={'schemaVersion','backend','collection','identity','historyMode'} or space.get('schemaVersion')!=1 or space.get('backend')!='qdrant' or space.get('collection')!='doorhandle_memories_bge_m3_v1' or space.get('historyMode')!='single-writer-sqlite' or identity!=expected:fail()
   result.update(collectionId='qdrant:doorhandle_memories_bge_m3_v1:qdrant-bge-m3-v1:doorhandle-vector-sha256-v8-v1',embeddingProfile='siliconflow-bge-m3-v1',collection='doorhandle_memories_bge_m3_v1',dimensions=1024,vectorSpace=space,vectorBackend='qdrant',storageGeneration='qdrant-bge-m3-v1')
   print(json.dumps(result));raise SystemExit(0)
- vector=root/'chroma'/'chroma.sqlite3'
- if not vector.is_file() or any(p.is_symlink() for p in (vector,*vector.parents)):fail()
- with tempfile.TemporaryDirectory(prefix='native-space-') as scratch:
-  remaining=192*1024*1024
-  for original in (vector,vector.with_name(vector.name+'-wal')):
-   if not original.exists():continue
-   with os.fdopen(os.open(original,os.O_RDONLY|os.O_NOFOLLOW),'rb') as origin:
-    before=os.fstat(origin.fileno())
-    if not stat.S_ISREG(before.st_mode) or before.st_nlink!=1 or before.st_size>remaining:fail()
-    remaining-=before.st_size
-    with (Path(scratch)/original.name).open('xb') as target:shutil.copyfileobj(origin,target,1048576)
-    signature=lambda row:(row.st_dev,row.st_ino,row.st_size,row.st_mtime_ns,row.st_ctime_ns)
-    if signature(before)!=signature(os.fstat(origin.fileno())) or signature(before)!=signature(original.stat()):fail()
-  with sqlite3.connect((Path(scratch)/vector.name).as_uri()+'?mode=ro',uri=True,timeout=2) as db:
-   db.row_factory=sqlite3.Row;db.execute('PRAGMA query_only=ON');db.execute('BEGIN')
-   rows=db.execute("SELECT id,dimension FROM collections WHERE name='doorhandle_memories_bge_m3_v1'").fetchall()
-   if len(rows)!=1 or rows[0]['dimension']!=1024 or not isinstance(rows[0]['id'],str):fail()
-   ident=rows[0]['id'];metadata={row['key']:dict(row) for row in db.execute('SELECT * FROM collection_metadata WHERE collection_id=?',(ident,))}
-   expected={'doorhandle_embedding_profile':'siliconflow-bge-m3-v1','doorhandle_embedding_provider':'siliconflow','doorhandle_embedding_model':'BAAI/bge-m3','doorhandle_embedding_dimensions':1024}
-   for key,value in expected.items():
-    row=metadata.get(key,{})
-    if (row.get('int_value') if type(value) is int else row.get('str_value'))!=value:fail()
- result.update(collectionId=ident,embeddingProfile='siliconflow-bge-m3-v1',collection='doorhandle_memories_bge_m3_v1',dimensions=1024)
- print(json.dumps(result))
+ fail()
 except Exception:raise SystemExit('Native vector space cannot be verified')
 '''
 
@@ -633,12 +590,8 @@ def prepare(state, config, native_transition=None):
             raise GuardError('The independent Qdrant generation floor disappeared or changed')
         if vector_floor is not None and native is None:
             raise GuardError('An existing Qdrant space requires its persistent verified install binding')
-        if vector_floor is not None and native is None and not native_capable(target_id):
-            raise GuardError('Qdrant storage cannot be downgraded to a Chroma-only memory reader')
         if native is None:
             write_json(minimum_path,{'requiredProtocol':floor,'dataMount':mount,'updatedAt':dt.datetime.now(ZONE).isoformat()})
-        if result.get('nativeEmbeddingProfile') is not None and native is None:
-            raise GuardError('An existing native vector space cannot be read without its persistent install proof')
         selected_mount=mount
         if native is not None:
             floor=max(floor,2)
