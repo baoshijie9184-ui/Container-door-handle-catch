@@ -23,7 +23,7 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import static org.assertj.core.api.Assertions.*;
 
-/** Source-stage ECS tests. Spring transaction events use actual JDBC commit/rollback on an isolated in-memory database. */
+/** Source-stage host tests. Spring transaction events use actual JDBC commit/rollback on an isolated in-memory database. */
 class BusinessRealtimeServiceTest {
     final RealtimeProperties properties=new RealtimeProperties();
     final Map<String,LoginSessionAccess.Session> live=new ConcurrentHashMap<>();

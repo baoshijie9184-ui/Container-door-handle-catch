@@ -67,4 +67,4 @@ AGENT_MCP_DURABLE_INSTALL_ENABLED=true
 
 完整 Maven `clean verify` 639 项：616 通过、23 个可选集成检查跳过、0 失败/错误，13 个模块构建成功。新增持久队列及装配测试共 19 项全部通过，包含真实 Spring 调度执行；日志 `work/mcp-durable-install-full-verify.log`。Node、构建、浏览器与登记移除回归日志分别为 `work/mcp-durable-install-vue-node.log`、`work/mcp-durable-install-react-node.log`、`work/mcp-durable-install-vue-build.log`、`work/mcp-durable-install-browser.log`、`work/mcp-durable-install-remove-regression.log`。
 
-V34 两份迁移 SHA-256 相同：`11930dd2f848041c049b1cbcc50c47e1d5efb05414391b44ba96a3ac8fc82471`。`git diff --check` 通过，临时预览已停止，原 ECS 访问隧道保留。本轮未提交、推送，也没有在 ECS/真实 MySQL 执行迁移、开启开关或发布；MySQL 索引执行计划、真实重启和网关联调仍待完成。
+V34 两份迁移 SHA-256 相同：`11930dd2f848041c049b1cbcc50c47e1d5efb05414391b44ba96a3ac8fc82471`。`git diff --check` 通过，临时预览已停止，原 本机 Ubuntu 访问隧道保留。本轮未提交、推送，也没有在 本机 Ubuntu/真实 MySQL 执行迁移、开启开关或发布；MySQL 索引执行计划、真实重启和网关联调仍待完成。

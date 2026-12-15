@@ -32,7 +32,7 @@ import java.util.List;
 import java.util.Map;
 import static org.assertj.core.api.Assertions.*;
 
-/** ECS-only real Spring/Actuator/Micrometer -> owned Prometheus; no business scan or database. */
+/** Linux-host-only real Spring/Actuator/Micrometer -> owned Prometheus; no business scan or database. */
 @EnabledIfEnvironmentVariable(named="DOORHANDLE_REQUIRE_OBSERVABILITY_TESTS",matches="true")
 // SpringBootTest otherwise disables real metric exporters and supplies only SimpleMeterRegistry.
 @AutoConfigureObservability(metrics=true,tracing=false)

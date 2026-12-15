@@ -152,7 +152,7 @@ class ModelConfigurationServiceTest {
     }
     @Test void concurrentMysqlProbeRequestsCannotRepeatThePaidExternalCheck() throws Exception {
         Assumptions.assumeTrue(System.getProperty("agent.model-config.mysql-file")!=null,
-                "The stale-snapshot regression requires an admitted ECS MySQL fixture");
+                "The stale-snapshot regression requires an admitted MySQL fixture");
         var candidate=draft("concurrent-probe",Map.of());
         var firstHoldingLock=new CountDownLatch(1);
         var contenderAtLock=new CountDownLatch(1);

@@ -119,8 +119,7 @@ test('all navigation rails across business, agent hub, plugins, trace, chat and 
     TRACE_HISTORY_DEFAULT_WIDTH,
     TRACE_HISTORY_MIN_WIDTH,
     resolveAgentRailDrag,
-    clampPluginsSidebarWidth,
-    clampTraceHistoryWidth,
+    clampSidebarWidth,
     resolveChatSidebarDrag,
     readStoredBoolean,
     saveStoredBoolean
@@ -130,10 +129,10 @@ test('all navigation rails across business, agent hub, plugins, trace, chat and 
   assert.deepEqual(resolveAgentRailDrag(150, 900), { collapsed: false, width: AGENT_RAIL_MIN_WIDTH })
   assert.deepEqual(resolveAgentRailDrag(240, 900), { collapsed: false, width: 240 })
 
-  assert.equal(clampPluginsSidebarWidth(NaN, 1200), PLUGINS_SIDEBAR_DEFAULT_WIDTH)
-  assert.equal(clampPluginsSidebarWidth(100, 1200), PLUGINS_SIDEBAR_MIN_WIDTH)
-  assert.equal(clampTraceHistoryWidth(NaN, 1200), TRACE_HISTORY_DEFAULT_WIDTH)
-  assert.equal(clampTraceHistoryWidth(100, 1200), TRACE_HISTORY_MIN_WIDTH)
+  assert.equal(clampSidebarWidth(NaN, 1200, { defaultWidth: PLUGINS_SIDEBAR_DEFAULT_WIDTH, minWidth: PLUGINS_SIDEBAR_MIN_WIDTH }), PLUGINS_SIDEBAR_DEFAULT_WIDTH)
+  assert.equal(clampSidebarWidth(100, 1200, { defaultWidth: PLUGINS_SIDEBAR_DEFAULT_WIDTH, minWidth: PLUGINS_SIDEBAR_MIN_WIDTH }), PLUGINS_SIDEBAR_MIN_WIDTH)
+  assert.equal(clampSidebarWidth(NaN, 1200, { defaultWidth: TRACE_HISTORY_DEFAULT_WIDTH, minWidth: TRACE_HISTORY_MIN_WIDTH }), TRACE_HISTORY_DEFAULT_WIDTH)
+  assert.equal(clampSidebarWidth(100, 1200, { defaultWidth: TRACE_HISTORY_DEFAULT_WIDTH, minWidth: TRACE_HISTORY_MIN_WIDTH }), TRACE_HISTORY_MIN_WIDTH)
 
   assert.deepEqual(resolveChatSidebarDrag(80, 900), { collapsed: true, width: CHAT_SIDEBAR_COLLAPSED_WIDTH })
   assert.deepEqual(resolveChatSidebarDrag(150, 900), { collapsed: false, width: CHAT_SIDEBAR_MIN_WIDTH })

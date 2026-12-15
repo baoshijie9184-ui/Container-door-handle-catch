@@ -53,7 +53,7 @@ Langfuse 的 `GENERATION` 和 token 统计只来自实际供应商调用，每�
 
 Prometheus 配置使用只读 token 文件和有界 scrape sample/label 数；不以 run/task/trace/session/user/动态模型编号做 label。指标包括 JVM、HTTP、业务 readiness、有限操作耗时、遥测积压、丢弃和导出失败。规则覆盖应用不可达、worker未就绪、遥测失败/丢弃、JVM堆压力和所在文件系统余量。
 
-运行凭据目录只读挂载到`/run/observability-secrets`，文件为`metrics-token`、`langfuse-public-key`、`langfuse-secret-key`、可选`identity-hmac-key`。ECS上由Jenkins私有凭据准备步骤设置共享只读组（`OBSERVABILITY_SECRET_GID`默认10001）、目录0550和文件0440；Prometheus通过附加组读取，不改变上游默认运行UID。不要将真实凭据、展开后的Compose或带短期URL的夹具加入制品归档。
+运行凭据目录只读挂载到`/run/observability-secrets`，文件为`metrics-token`、`langfuse-public-key`、`langfuse-secret-key`、可选`identity-hmac-key`。本机 Ubuntu上由Jenkins私有凭据准备步骤设置共享只读组（`OBSERVABILITY_SECRET_GID`默认10001）、目录0550和文件0440；Prometheus通过附加组读取，不改变上游默认运行UID。不要将真实凭据、展开后的Compose或带短期URL的夹具加入制品归档。
 
 Prometheus 保存7天并设512MB TSDB保留目标；WAL、head和压缩过程仍需额外空间，512MB**不是整个目录硬限额**。新指标栈建议另留至少3GiB，实际以镜像、WAL和磁盘余量回读为准。
 
@@ -66,9 +66,9 @@ Prometheus 保存7天并设512MB TSDB保留目标；WAL、head和压缩过程仍
 
 ## Langfuse 完整自建需要先过资源门
 
-官方v4列出的各组件生产最低资源合计 **9 vCPU / 21.5GiB内存**，不含对象存储和本项目业务。此处逐项生产容器限制沿用该内存下限，额外预留操作系统、业务和突发余量。当前16GiB ECS不能默认同时承载完整生产栈。
+官方v4列出的各组件生产最低资源合计 **9 vCPU / 21.5GiB内存**，不含对象存储和本项目业务。此处逐项生产容器限制沿用该内存下限，额外预留操作系统、业务和突发余量。当前16GiB 本机 Ubuntu不能默认同时承载完整生产栈。
 
-新增 `deploy/observability/resource_preflight.py` 在 **任何新镜像拉取之前**由 Jenkins 在 ECS 执行，只读取内存和目标文件系统，不购买、扩容或清理资源：
+新增 `deploy/observability/resource_preflight.py` 在 **任何新镜像拉取之前**由 Jenkins 在 本机执行，只读取内存和目标文件系统，不购买、扩容或清理资源：
 
 | 门 | 整机内存 | 当前可用内存 | 额外自由磁盘 |
 | --- | --- | --- | --- |
@@ -77,7 +77,7 @@ Prometheus 保存7天并设512MB TSDB保留目标；WAL、head和压缩过程仍
 
 磁盘是本项目保守启动预算，不是厂商容量保证，包含镜像、各数据目录初期增长和压缩瞬时余量；运行后仍需持续监测。调用必须显式提供业务保留预算和输出回执，并设置匹配的审核值 `LANGFUSE_RESOURCE_APPROVED=production-reviewed` 或 `isolated-smoke-reviewed`。Compose 内第二道 gate 再检查内存/磁盘、私有配置和初始化信息；它不能替代拉镜像前的原生预检。
 
-隔离 smoke 另叠加 `deploy/compose/compose.observability.smoke.yml`，使用完整相同版本组件，只降低资源限制并限制为少量合成事件。它只用于验证接入、异常和恢复，不代表高可用、生产吞吐或性能SLO，更不能暗中取代生产配置。即便设置了 profile，没有独立审核和足够资源也不启动；本轮未授权新增ECS/磁盘/EE/SaaS。
+隔离 smoke 另叠加 `deploy/compose/compose.observability.smoke.yml`，使用完整相同版本组件，只降低资源限制并限制为少量合成事件。它只用于验证接入、异常和恢复，不代表高可用、生产吞吐或性能SLO，更不能暗中取代生产配置。即便设置了 profile，没有独立审核和足够资源也不启动；本轮未授权新增本机 Ubuntu/磁盘/EE/SaaS。
 
 免费自建核心的自动 Data Retention 不可假定存在：官方将自建自动保留策略列为 Enterprise Edition，免费核心默认永久保存。长期启用前须审定可恢复的独立保留/删除流程及增长预算；本实现不填一个7天参数冒充已获得付费能力，也不自动删除既有业务资料。
 
@@ -88,22 +88,22 @@ Langfuse 将 OSS 归为社区支持的 S3-compatible 选项。模板隔离 `lang
 已提供可重复使用的验收夹具：
 
 1. `deploy/observability/oss-compatibility.mjs prepare <私有manifest> <回执>`：在选定的 Langfuse Worker 镜像内复用它随附的 AWS SDK，对随机自有前缀验证服务端写入/读回、签名PUT/GET，生成5分钟的私有浏览器夹具。
-2. ECS既有浏览器工具执行 `oss-browser-compatibility.py`，从真实 Langfuse origin 用原生浏览器 fetch 验证预签名PUT/GET和CORS。不开`disable-web-security`，不拦截替换请求。私有manifest不得归档或打印。
+2. 本机 Ubuntu既有浏览器工具执行 `oss-browser-compatibility.py`，从真实 Langfuse origin 用原生浏览器 fetch 验证预签名PUT/GET和CORS。不开`disable-web-security`，不拦截替换请求。私有manifest不得归档或打印。
 3. `finally`执行同一mjs的`cleanup`，只删除manifest里该UUID的三个固定对象，抹掉短期URL，保留安全回执；准备失败也使用预先写下的归属manifest收尾。
 4. 通过真实OTLP摄入，再从Langfuse项目查询同一TraceID和运行/模型版本，确认Web→Redis→Worker→OSS→ClickHouse路径，而不是只检查Web健康页。
 
 任何步骤未通过，OSS/Langfuse正式接入仍未验收。用户文件、模型数据和已有OSS引用不属于这些夹具的清理范围。
 
-## 构建后统一在 ECS 验收
+## 构建后统一在 本机验收
 
 新代码完成整合后再由固定提交的本地Jenkins执行：
 
 - Java：脱敏、安全快照、异步导出故障/容量释放、Agent原生关联、机器采集鉴权、原ModelCircuit/Redis/额度/路由回归及新增Bulkhead取消/拒绝；Python：真实SDK假HTTP摄入、无敏感内容、队列满、停机、metrics授权、Worker golden/commit顺序、资源门边界。
-- ECS 有限合成验收包括真实 Prometheus 抓取、401/405 拒绝，以及告警规则实际触发和解除。
+- 本机 Ubuntu 有限合成验收包括真实 Prometheus 抓取、401/405 拒绝，以及告警规则实际触发和解除。
 - 全Langfuse需先独立资源审核和预检，随后完整栈健康、项目初始化、跨运行追踪查询、OSS上述完整链路、exporter故障不影响业务、组件重启后历史可读。未满足资源不拉镜像、不删业务缓存凑数。
-- 收集脱敏回执、清理本轮自有夹具；按2026-11-14用户更新，ECS保持开启并由用户自行关闭，助手及流水线不执行启停。Jenkins继续运行，正式并发/容量压测仍按用户决定后置。
+- 收集脱敏回执、清理本轮自有夹具；按2026-11-14用户更新，本机 Ubuntu保持开启并由用户自行关闭，助手及流水线不执行启停。Jenkins继续运行，正式并发/容量压测仍按用户决定后置。
 
-固定提交`7cef30943e928e2fac57001bad2275c23c8faa5a`的#312已在ECS通过指标抓取和下述告警闭环；Windows长路径收证错误已修复，#315完整补收原265份报告，未重跑项目测试，原#312仍为FAILURE。实际OSS兼容性、外部告警送达和真实Langfuse查询仍按上述独立条件验收。
+固定提交`7cef30943e928e2fac57001bad2275c23c8faa5a`的#312已在本机 Ubuntu通过指标抓取和下述告警闭环；Windows长路径收证错误已修复，#315完整补收原265份报告，未重跑项目测试，原#312仍为FAILURE。实际OSS兼容性、外部告警送达和真实Langfuse查询仍按上述独立条件验收。
 
 ### 用真实 Prometheus 验收 Java 和 Python 指标
 
@@ -128,13 +128,13 @@ Langfuse 将 OSS 归为社区支持的 S3-compatible 选项。模板隔离 `lang
 
 Prometheus 使用 512 MiB 内存限额；原四个运行阶段各保留576MiB观测可写增长包络，原磁盘2.25GiB/内存1GiB底线不变。候选将TSDB保留目标缩为2小时/64MB，但该目标不是WAL/head/压缩峰值，也不是实际目录硬限额。资源监视器继续观察真实cgroup和文件系统余量，触底即失败。
 
-业务恢复期间观测卷保持连续运行，不伪称已克隆或恢复TSDB历史；恢复后核对相同卷与新一轮实际抓取。统一收尾只停止本轮owned容器，按原恢复保全合同保留卷，不停止业务服务或ECS。四阶段API原件和镜像准入证据归档到`artifacts/runtime-observability`，新运行回执与资源回执均要求`observabilityRequired=true`；历史回执仍按原合同读取。
+业务恢复期间观测卷保持连续运行，不伪称已克隆或恢复TSDB历史；恢复后核对相同卷与新一轮实际抓取。统一收尾只停止本轮owned容器，按原恢复保全合同保留卷，不停止业务服务或本机 Ubuntu。四阶段API原件和镜像准入证据归档到`artifacts/runtime-observability`，新运行回执与资源回执均要求`observabilityRequired=true`；历史回执仍按原合同读取。
 
-当前这项候选接入为**代码已整合、尚待ECS统一验证**。独立源码指标/告警通过不代替该结果；完整运行仍须先取得同构建整库迁移、双恢复和真实旧档候选回执，并满足实际资源门。
+当前这项候选接入为**代码已整合、尚待本机 Ubuntu统一验证**。独立源码指标/告警通过不代替该结果；完整运行仍须先取得同构建整库迁移、双恢复和真实旧档候选回执，并满足实际资源门。
 
-### ECS统一Python工具镜像包含完整运行依赖
+### 本机 Ubuntu统一Python工具镜像包含完整运行依赖
 
-`script/local/python-test-requirements.txt`现为9个CI包加13个Mem0运行包，共22个固定版本。既有`prepare-ecs-tools.py`从固定源码额外保全`deploy/mem0/requirements.txt`，在创建pip容器前核对13包集合与每个精确版本均包含于22包；真正安装、`pip check`和installed-versions回执覆盖全部22包。sourceFiles与completion原件列表包含第三份`requirements.txt`，read-prepared再次核对；不是给旧工具镜像贴一个新SDK标签。
+`script/local/python-test-requirements.txt`现为9个CI包加13个Mem0运行包，共22个固定版本。既有`prepare-本机 Ubuntu-tools.py`从固定源码额外保全`deploy/mem0/requirements.txt`，在创建pip容器前核对13包集合与每个精确版本均包含于22包；真正安装、`pip check`和installed-versions回执覆盖全部22包。sourceFiles与completion原件列表包含第三份`requirements.txt`，read-prepared再次核对；不是给旧工具镜像贴一个新SDK标签。
 
 原9包缓存只有原版本和原生产recipe、完整安装证据匹配时才可复用。请求新13包闭包的准备不能走该缓存路径，仍使用原2GiB增长上限、真实磁盘保留、容器身份、断线只读观察和最终原件验证；空间不足则拒绝，不扩大预算或启动模型下载。
 
@@ -142,7 +142,7 @@ Prometheus 使用 512 MiB 内存限额；原四个运行阶段各保留576MiB观
 
 ## 版本、来源与许可
 
-Java仅引入OTel小BOM 1.61.0和Reactor instrumentation 2.27.0-alpha，与AgentScope2.0.4对齐，不导入其Boot4/Spring7依赖BOM。Micrometer沿用Boot3.2.4管理版本。固定镜像候选：Langfuse Web/Worker4.79.0、ClickHouse26.3.62.3、PostgreSQL17.12-alpine3.24、Redis7.4.12-alpine3.22、Prometheus3.16.0、Alertmanager0.35.0；ECS实际使用前须核定该版本镜像digest及架构，不改成latest。
+Java仅引入OTel小BOM 1.61.0和Reactor instrumentation 2.27.0-alpha，与AgentScope2.0.4对齐，不导入其Boot4/Spring7依赖BOM。Micrometer沿用Boot3.2.4管理版本。固定镜像候选：Langfuse Web/Worker4.79.0、ClickHouse26.3.62.3、PostgreSQL17.12-alpine3.24、Redis7.4.12-alpine3.22、Prometheus3.16.0、Alertmanager0.35.0；本机 Ubuntu实际使用前须核定该版本镜像digest及架构，不改成latest。
 
 - [AgentScope 2.0.5 原生 OTel 中间件](https://github.com/agentscope-ai/agentscope-java/blob/v2.0.5/agentscope-core/src/main/java/io/agentscope/core/tracing/OtelTracingMiddleware.java)、[该版本依赖BOM](https://github.com/agentscope-ai/agentscope-java/blob/v2.0.5/agentscope-dependencies-bom/pom.xml)：Apache-2.0。
 - [OpenTelemetry1.61.0](https://github.com/open-telemetry/opentelemetry-java/releases/tag/v1.61.0)、[Resilience4j2.4.0](https://github.com/resilience4j/resilience4j/releases/tag/v2.4.0)：Apache-2.0；使用公开SDK API，不复制内部队列实现。

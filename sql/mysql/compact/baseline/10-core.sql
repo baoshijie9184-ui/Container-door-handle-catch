@@ -1,8 +1,8 @@
--- MySQL 8.4: 29-table candidate, thirteen dedicated core business tables; not ECS-verified.
+-- MySQL 8.4: 29-table candidate, thirteen dedicated core business tables; not yet verified.
 -- Empty target only; CREATE refuses pre-existing objects. No source writes or compatibility views.
 -- Retains source IDs, concrete fields and original business lifecycles.
 -- Apply reviewed cross-file relations after all baseline files exist; do not bypass FK checks.
--- Core source variants include the frozen #341 metadata; row/restore acceptance remains ECS-only.
+-- Core source variants include the frozen #341 metadata; row/restore acceptance remains Linux-host-only.
 SET NAMES utf8mb4;
 
 -- 独立部门目录。

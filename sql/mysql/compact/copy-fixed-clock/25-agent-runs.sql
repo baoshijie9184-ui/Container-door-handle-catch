@@ -1,4 +1,4 @@
--- Isolated ECS target only. Source schema and its observed Agent DATETIME offset
+-- Isolated host target only. Source schema and its observed Agent DATETIME offset
 -- are explicit migration inputs. No source writes, seeds or default ownership.
 CREATE TEMPORARY TABLE compact_run_guard(ok TINYINT NOT NULL CHECK(ok=1));
 START TRANSACTION;

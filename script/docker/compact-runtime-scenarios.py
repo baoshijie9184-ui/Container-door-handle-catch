@@ -454,7 +454,15 @@ def skill_scenario(ctx):
         {'text': '本人技能经验已保存为私人草稿，等待规则评测和独立审核'}],
         '请根据本人已授权来源提议私人任务查询经验', model=ctx.model_id,
         marker='runtime-skill-proposal-' + ctx.token)
-    visible = ctx.request('inspector', 'GET', base)
+    def visible_skills(role):
+        cursor = None
+        while True:
+            page = ctx.request(role, 'GET', base + '/page?limit=50' + ('&before=' + cursor if cursor else ''))
+            yield from page['items']
+            cursor = page['nextCursor']
+            if not cursor:
+                break
+    visible = visible_skills('inspector')
     matches = [item for item in visible if item['name'] == name]
     require(len(matches) == 1, 'Actual SDK skill proposal did not create exactly one owned draft')
     view = matches[0]; skill = view['skillId']; path = base + '/' + skill
@@ -463,7 +471,7 @@ def skill_scenario(ctx):
             'A new private draft was published or lost its source relation')
     for other in ('peer', 'supervisor'):
         request(ctx.client(other), 'GET', path, denied=(403, 404))
-        require(all(item['skillId'] != skill for item in ctx.request(other, 'GET', base)),
+        require(all(item['skillId'] != skill for item in visible_skills(other)),
                 'Private skill draft leaked through another account list')
     q = ctx.db.literal; owner = ctx.accounts['inspector']['userId']
     origin = ctx.db.one("SELECT JSON_OBJECT('n',COUNT(*),'run',MAX(run_id),'call',"

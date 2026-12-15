@@ -26,7 +26,8 @@ test('creation workbench links open review for the current owned session in both
  assert.equal(workbenchManagementPath(item,'owned.session-1'),'/agent/actions?sessionId=owned.session-1#creation-review')
  assert.equal(workbenchManagementPath(item,'../foreign'),'')
  assert.equal(workbenchManagementPath(item,''),'')
- assert.equal(workbenchManagementPath({data:{managementPath:'/detection'}},'owned'),'/detection')
+ assert.equal(workbenchManagementPath({data:{managementPath:'/detection'}},'owned'),'')
+ assert.equal(workbenchManagementPath({data:{managementPath:'/inspection/tasks'}},'owned'),'/inspection/tasks')
  assert.equal(workbenchManagementPath({data:{managementPath:'https://example.invalid'}},'owned'),'')
 })
 test('file normalization retains unknown historical civil time without coercing an offset',async()=>{

@@ -36,7 +36,7 @@ test('reader rejects cross-session metadata and ignores responses after switchin
 })
 
 test('only a completed attempt confirms a response, including for parallel agents and context compaction', async () => {
-  const { modelRouteRows, executionSummary } = await import(modulePath)
+  const { modelRouteRows } = await import(modulePath)
   const event = (sequence, type, attempt, modelId, extra = {}) => ({ sequence, type,
     payload:{ agent:'main', modelRequestId:'request1', attempt, modelId, ...extra } })
   const events = [
@@ -59,7 +59,6 @@ test('only a completed attempt confirms a response, including for parallel agent
   const finished=modelRouteRows([...events,event(7,'MODEL_ATTEMPT_COMPLETED',2,'gemini:lite')],'COMPLETED')
   assert.equal(finished[0].recovered,true)
   assert.match(finished[0].text,/备用已响应/)
-  assert.equal(executionSummary(finished,[],'COMPLETED',{}),'备用模型已响应')
 })
 
 test('long histories resume lazily and clear model receipts when account access is lost', async () => {
@@ -108,12 +107,10 @@ test('a missing page cannot produce a successful model receipt before the gap is
   reader.close()
 })
 test('orders reply-process steps by sequence and summarises actions with elapsed time',async()=>{
-  const {toolRows,processSteps,processSummary,processHeading,processElapsed,processDuration}=await import(modulePath)
+  const {toolRows,buildHarnessProcessTree,processHeading,processElapsed,processDuration}=await import(modulePath)
   const rows=toolRows([{type:'TOOL_COMPLETED',sequence:5,payload:{callId:'w',tool:'create_artifact'}},{type:'TOOL_COMPLETED',sequence:3,payload:{callId:'r',tool:'read_workspace_file'}}])
-  const steps=processSteps([{key:'m',text:'gpt（已响应）',seq:1,status:'returned'}],rows)
-  assert.deepEqual(steps.map(step=>step.label),['思考','读取文件','写入'])
-  assert.equal(processSummary(steps),'已读取文件，已写入文件')
-  assert.equal(processSummary(steps.slice(0,1)),'已完成模型推理')
+  const steps=buildHarnessProcessTree([],rows)
+  assert.deepEqual(steps.map(step=>step.id),['r','w'])
   assert.equal(processElapsed(199000),'3分19秒')
   assert.equal(processHeading('COMPLETED',false,199000),'已完成，用时 3分19秒')
   assert.equal(processHeading('RUNNING',true,4000),'正在处理，已用时 4秒')
@@ -121,15 +118,15 @@ test('orders reply-process steps by sequence and summarises actions with elapsed
   assert.equal(processDuration('2026-12-02T00:55:12.104','2026-12-02T00:55:17.411'),5307)
 })
 test('retains redacted argsSummary and resultSummary across durable events and process steps',async()=>{
-  const {toolRows,processSteps}=await import(modulePath)
+  const {toolRows,buildHarnessProcessTree}=await import(modulePath)
   const rows=toolRows([
     {sequence:2,type:'TOOL_STARTED',payload:{callId:'c1',tool:'create_artifact',agent:'main',argsSummary:'{"filename": "note.md", "content": "[正文 12 字]"}'}},
     {sequence:3,type:'TOOL_COMPLETED',payload:{callId:'c1',tool:'create_artifact',agent:'main',durationMs:28,resultSummary:'{"id": "f1", "name": "note.md"}'}}
   ])
   assert.equal(rows[0].args,'{"filename": "note.md", "content": "[正文 12 字]"}')
   assert.equal(rows[0].result,'{"id": "f1", "name": "note.md"}')
-  const steps=processSteps([],rows)
-  assert.equal(steps[0].desc,'note.md')
+  const steps=buildHarnessProcessTree([],rows)
+  assert.equal(steps[0].target,'note.md')
 })
 test('maps employee directory listing tools to query labels',async()=>{
   const {toolTitle,toolKind}=await import(modulePath)

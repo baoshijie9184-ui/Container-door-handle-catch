@@ -2,7 +2,7 @@
 
 > 历史验收设计归档。文中的远端环境和流水线记录仅用于核对旧回执，当前执行方式见[本机单体开发](../../docs/monolith/README.md)。
 
-状态：源码及静态编译。本轮没有启动 ECS、容器、后端、数据库或测试；下述 hook 必须由维护 `compact-runtime-acceptance.py` 的主代理集成到同一固定提交，再交原 Jenkins 完整 verify-runtime 执行。没有生产迁移、人工 SQL 激活或减少原 9 场景的旁路。
+状态：源码及静态编译。本轮没有启动 本机 Ubuntu、容器、后端、数据库或测试；下述 hook 必须由维护 `compact-runtime-acceptance.py` 的主代理集成到同一固定提交，再交原 Jenkins 完整 verify-runtime 执行。没有生产迁移、人工 SQL 激活或减少原 9 场景的旁路。
 
 ## 核心 runtime 的具体 hook
 
@@ -70,6 +70,6 @@ browser = self.browser.run(self)
 
 ## 回归登记与检查
 
-新增 `tests_python/test_compact_runtime_stable_identity.py`，22 条 ECS CI 源码合同用例，已在固定 profile 登记且不允许 skip。覆盖未知历史、同名候选、缺来源、实际开关关闭、假激活响应、源任务数变化、数据库身份不符、旧未知请求、真实 Client 请求头绑定、500 不冒充拒绝、有限缺口、重复 cursor、来源激活版本缺失和同 build 证明防篡改。
+新增 `tests_python/test_compact_runtime_stable_identity.py`，22 条 local CI 源码合同用例，已在固定 profile 登记且不允许 skip。覆盖未知历史、同名候选、缺来源、实际开关关闭、假激活响应、源任务数变化、数据库身份不符、旧未知请求、真实 Client 请求头绑定、500 不冒充拒绝、有限缺口、重复 cursor、来源激活版本缺失和同 build 证明防篡改。
 
 这些 adapter 夹具只验证准入策略，不是实际 HTTP/MySQL 运行证据。真正同 build 的授权结论必须来自上述 runtime hook 的真实目标/真实接口，不把用例构造出的结果文件当验收回执。本轮只执行 Python AST/编译与 JSON/补丁检查，没有执行这些测试；没有 Java 代码变动。

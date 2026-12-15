@@ -1,6 +1,6 @@
 # 131 张源表到 29 张业务表的整库迁移与恢复
 
-当前个人服务器通过独立 Docker MySQL 执行数据恢复、迁移和读回。历史 ECS 切换由 [部署协议](compact-deployment.md) 管理。两种入口的主机与回执身份各自校验。
+当前个人服务器通过独立 Docker MySQL 执行数据恢复、迁移和读回。历史 本机 Ubuntu 切换由 [部署协议](compact-deployment.md) 管理。两种入口的主机与回执身份各自校验。
 
 ## 入口与范围
 
@@ -33,17 +33,17 @@ python3 script/schema/migrate_compact_lab.py \
 
 整库回归使用额外参数 `--prepare-test-source`，只恢复并核对独立源库。返回的 `SOURCE_READY` 仅说明源库就绪。将输出的 `config` 绝对路径设为 `DOORHANDLE_COMPACT_MIGRATION_CONFIG`，指定本轮独立的 `DOORHANDLE_CI_EVIDENCE_DIR` 并设置 `DOORHANDLE_COMPACT_MIGRATION_TESTS=1`，执行 `python -m pytest tests_python/test_compact_migration_orchestration_local.py tests_python/test_legacy_clock_sql.py`。验收仍要求迁移、双恢复、防重放和最终读回全部通过。
 
-## 历史 ECS 入口、连接与私有配置
+## 历史 本机 Ubuntu 入口、连接与私有配置
 
-本节的 ECS scope 要求已启动的单体 ECS `i-2zeieuov2aum486jm1ek`，实际 IMDS 身份及 `/etc/machine-id` 都须与私有配置、执行环境匹配。实例启停由操作者管理。
+本节的 本机 Ubuntu scope 要求已启动的单体 本机 Ubuntu `<HOST_ID>`，实际 IMDS 身份及 `/etc/machine-id` 都须与私有配置、执行环境匹配。实例启停由操作者管理。
 
 私有 JSON 必须为本 checkout 的 `work` 内规范绝对路径、当前 Unix 用户所有且权限 0600。输出目录必须全新。配置没有环境变量中的数据库默认值，不读取旧本机连接。
 
 | 字段 | 要求 |
 | --- | --- |
 | `version` | 整数 `1` |
-| `scope` | `production-migration` 或 `ecs-disposable-migration` |
-| `instanceId`、`machineId` | 实际 ECS 固定身份 |
+| `scope` | `production-migration` 或 `lab-disposable-migration` |
+| `instanceId`、`machineId` | 实际 本机 Ubuntu 固定身份 |
 | `serverUuid`、`sourceSchema` | 已复核的实际 MySQL 8.4 UUID 与旧库名 |
 | `targetSchema` | 全新 `doorhandle_compact_candidate_<10位hex>`，与旧库不同 |
 | `connection` | 明确的 `host`、`port`、`username`、`password` |
@@ -56,7 +56,7 @@ python3 script/schema/migrate_compact_lab.py \
 
 生产容器连接采用 `client={"kind":"docker","executable":"<规范绝对路径docker>","containerId":"<完整64位容器ID>"}`。Python 从该容器内的客户端执行 SQL；Java 使用同一已核对容器的私有 bridge IP 和 3306。两端分别核对容器身份、运行状态、实际 server UUID；不重建 MySQL、不发布公网端口。生产也可以使用原容器已有的本机 loopback 映射。
 
-原生方式为 `client={"kind":"native","executable":"<规范绝对路径mysql>","mysqldump":"<规范绝对路径mysqldump>"}`，仅允许 ECS 本机 loopback。密码只进入 owner-only 配置或通过 stdin 写入容器临时 owner-only options 文件，不进入命令参数或公开日志。
+原生方式为 `client={"kind":"native","executable":"<规范绝对路径mysql>","mysqldump":"<规范绝对路径mysqldump>"}`，仅允许 本机 Ubuntu 本机 loopback。密码只进入 owner-only 配置或通过 stdin 写入容器临时 owner-only options 文件，不进入命令参数或公开日志。
 
 隔离验收 scope 还要求源名 `doorhandle_migration_verify_<10位hex>`、`doorhandle_legacy_verify_<10位hex>` 或 `doorhandle_agent_verify_<10位hex>`、非 3306 的明确 loopback 端口，以及 `dataDirectory` 真实位于配置同目录以下。Docker 的容器内 MySQL 端口、HostPort 和配置端口必须完全相同且非 3306，该 `<port>/tcp` 只准一条 `127.0.0.1:<port>` 映射。数据目录必须按完全相同的规范绝对路径作 RW bind（Source = Destination = `dataDirectory`），实际 `@@datadir`、`@@port` 和 UUID 也须一致；这样 Java 与 Python 可独立核对同一目录和端口。原生夹具同样核对实际数据目录。隔离证明不能当作生产迁移证明。
 
@@ -74,7 +74,7 @@ python3 script/schema/migrate_compact_lab.py \
 {
   "schemaVersion": 1,
   "kind": "doorhandle-source-writer-freeze",
-  "ecs": {"instanceId": "<实际实例>", "machineId": "<实际机器ID>"},
+  "本机 Ubuntu": {"instanceId": "<实际实例>", "machineId": "<实际机器ID>"},
   "serverUuid": "<实际MySQL UUID>",
   "sourceSchema": "<实际旧库>",
   "writerContainers": ["<所有旧writer与入口的完整容器ID>"],
@@ -94,22 +94,22 @@ python3 script/schema/migrate_compact_lab.py \
 
 ## 实际执行阶段
 
-以下为 ECS 上的阶段命令，正式执行由 Jenkins 调度；示例路径需换成该固定提交 checkout 的真实绝对路径。
+以下为 本机 Ubuntu 上的阶段命令，正式执行由 Jenkins 调度；示例路径需换成该固定提交 checkout 的真实绝对路径。
 
 ```bash
 python3 -B script/schema/migrate_compact.py observe \
-  --config /ecs/checkout/work/attempt/config.json \
-  --output /ecs/checkout/work/attempt/observe
+  --config /本机 Ubuntu/checkout/work/attempt/config.json \
+  --output /本机 Ubuntu/checkout/work/attempt/observe
 
 # 将 observe/source-observation.json 的规范路径和实际文件 SHA 写入私有配置。
 python3 -B script/schema/migrate_compact.py migrate \
-  --config /ecs/checkout/work/attempt/config.json \
-  --output /ecs/checkout/work/attempt/migrate
+  --config /本机 Ubuntu/checkout/work/attempt/config.json \
+  --output /本机 Ubuntu/checkout/work/attempt/migrate
 
 python3 -B script/schema/migrate_compact.py verify \
-  --config /ecs/checkout/work/attempt/config.json \
-  --receipt /ecs/checkout/work/attempt/migrate/migration-receipt.json \
-  --output /ecs/checkout/work/attempt/readback
+  --config /本机 Ubuntu/checkout/work/attempt/config.json \
+  --receipt /本机 Ubuntu/checkout/work/attempt/migrate/migration-receipt.json \
+  --output /本机 Ubuntu/checkout/work/attempt/readback
 ```
 
 `observe` 在冻结源锁内读取所有表、所有列、原 NULL、微秒时间、原密文/文本字节、索引、完整 DDL 和 AUTO_INCREMENT，生成逐行 SHA 链及完整源快照。`migrate` 再次读取并要求与已复核观察完全一致，保存可恢复源备份后创建候选，先装表及完整保护触发器，再按依赖实际运行全部 SQL 和 Workbench Java。目标声明的外键统一延后到所有领域复制结束添加，逐条实际校验；始终保持 `FOREIGN_KEY_CHECKS=1`，违反这些关系的孤儿会阻止完成。目标领用历史父 ID 和检测任务历史 `session_id` 不添加父外键；已核实无对应来源外键的历史悬空 ID 原样复制、快照核对并随备份恢复，不能为安装新关系而丢弃或改写。具体来源分支及有外键版本的目标行为变化见 [核心复制契约](compact-core-copy.md)。
@@ -124,7 +124,7 @@ V65 日报固定保存 run 原 15 字段、command 原 5 字段和 audit 全部�
 
 ## 回执、恢复与未知结果
 
-最终回执包含 ECS/UUID/schema、固定契约及 SQL SHA、复制计划及逐段结果、源/目标完整快照、冻结证据 SHA、`foreignKeysValidated`，以及 `evidence` 与两份 `recovery` 的相对文件名和 SHA。恢复证明绑定不可变 COPY_VERIFIED evidence 的 SHA，最终回执再引用证明，避免循环摘要。部署必须验证整条链，不能仅判断 JSON 中有一个成功布尔值。
+最终回执包含 本机 Ubuntu/UUID/schema、固定契约及 SQL SHA、复制计划及逐段结果、源/目标完整快照、冻结证据 SHA、`foreignKeysValidated`，以及 `evidence` 与两份 `recovery` 的相对文件名和 SHA。恢复证明绑定不可变 COPY_VERIFIED evidence 的 SHA，最终回执再引用证明，避免循环摘要。部署必须验证整条链，不能仅判断 JSON 中有一个成功布尔值。
 
 单独恢复仍只准新证明 schema：
 
@@ -132,22 +132,22 @@ V65 日报固定保存 run 原 15 字段、command 原 5 字段和 audit 全部�
 
 ```bash
 python3 -B script/schema/restore_compact.py \
-  --config /ecs/checkout/work/attempt/config.json \
-  --backup-manifest /ecs/checkout/work/attempt/migrate/private/source-backup/manifest.json \
-  --migration-evidence /ecs/checkout/work/attempt/migrate/migration-evidence.json \
+  --config /本机 Ubuntu/checkout/work/attempt/config.json \
+  --backup-manifest /本机 Ubuntu/checkout/work/attempt/migrate/private/source-backup/manifest.json \
+  --migration-evidence /本机 Ubuntu/checkout/work/attempt/migrate/migration-evidence.json \
   --restore-schema doorhandle_legacy_restore_0123456789 \
-  --output /ecs/checkout/work/attempt/additional-restore
+  --output /本机 Ubuntu/checkout/work/attempt/additional-restore
 ```
 
 每个 SQL 段有自己的事务及必要 DDL，会发生已提交段。因此失败后保留源、部分候选、恢复库、备份和私有诊断，写 `FAILED_OR_UNKNOWN_STOPPED`，不能宣称整库事务已成功或盲重放。Workbench 提交未知时保留候选结果并停止，不自动再次复制。程序不删除旧库、不原地恢复、不修改生产连接。是否恢复旧应用或保留新库前向修复，依首次切换 journal 是否已允许候选产生新写入判断，见部署协议。
 
-## ECS 验收与证据限制
+## 本机验收与证据限制
 
-`tests_python/test_compact_migration_orchestration_ecs.py` 仅在 `DOORHANDLE_COMPACT_MIGRATION_TESTS=1` 且显式设置 `DOORHANDLE_COMPACT_MIGRATION_CONFIG` 时执行。夹具应预先准备真实完整且有业务记录的 131 表旧库、对应隔离实例和已构建 Java helper；suite 不加载生产 dump、不创建 MySQL 服务、不改变源记录。它实际运行观察、全量复制、两次恢复、已存在候选的重放拒绝及最终活库读回。Jenkins manifest 的 `migrationConfig` 为私有文件路径，不进入 Java 进程参数或公开报告。
+隔离迁移编排测试仅在 `DOORHANDLE_COMPACT_MIGRATION_TESTS=1` 且显式设置 `DOORHANDLE_COMPACT_MIGRATION_CONFIG` 时执行。夹具应预先准备真实完整且有业务记录的 131 表旧库、对应隔离实例和已构建 Java helper；suite 不加载生产 dump、不创建 MySQL 服务、不改变源记录。它实际运行观察、全量复制、两次恢复、已存在候选的重放拒绝及最终活库读回。`migrationConfig` 为私有文件路径，不进入 Java 进程参数或公开报告。
 
 日报专项类为 `DigestCopyMigrationMySqlTest`，私有 properties 为 `doorhandle.digest.copy.source.config` 与 `doorhandle.digest.copy.mysql.config`，分别指向两个预置空隔离 schema。使用实际 V65 DDL、完整候选 DDL、实际 49 SQL 及真实业务下载，验证原 JSON/哈希、NULL/微秒、claim、高水位、0900 唯一性、源契约漂移和拒绝重放。
 
-只有以上实际执行全部通过后，suite 才向 `DOORHANDLE_CI_EVIDENCE_DIR/migration.json` 写固定十字段公开摘要，包含 source/target 表数、迁移 SHA、两份快照 SHA、两份恢复回执 SHA。私有配置、原始 SQL、行数据、dump、错误诊断和完整迁移 bundle 留在 ECS 的 owner-only work，不归档到 Jenkins。当前尚无这轮真实 PASS；本地 AST 和源码生成只是静态检查。
+只有以上实际执行全部通过后，suite 才向 `DOORHANDLE_CI_EVIDENCE_DIR/migration.json` 写固定十字段公开摘要，包含 source/target 表数、迁移 SHA、两份快照 SHA、两份恢复回执 SHA。私有配置、原始 SQL、行数据、dump、错误诊断和完整迁移 bundle 留在 本机 Ubuntu 的 owner-only work，不归档到 Jenkins。当前尚无这轮真实 PASS；本地 AST 和源码生成只是静态检查。
 
 ### 历史 Windows 非管理员导出凭据核验
 

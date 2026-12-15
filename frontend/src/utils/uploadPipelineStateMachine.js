@@ -97,21 +97,3 @@ export function reconcileDefectiveFiles(uploadedFiles = [], defectiveFiles = [])
     formattedDefects
   }
 }
-
-export function pipelineActionKind(pipelineStage) {
-  switch (pipelineStage) {
-    case 'DRAFT_FAILED':
-      return 'RETRY_DRAFT'
-    case 'PRESIGN_FAILED':
-      return 'RETRY_PRESIGN'
-    case 'TRANSFER_FAILED':
-      return 'RETRY_TRANSFER'
-    case 'INTEGRITY_FAILED':
-      return 'REPAIR_INTEGRITY'
-    case 'CONTENT_VERIFIED':
-    case 'METADATA_FAILED':
-      return 'RETRY_FINALIZE'
-    default:
-      return ''
-  }
-}

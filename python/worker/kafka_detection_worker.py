@@ -434,13 +434,7 @@ def process_folder(task, bucket, detector, expected_model_id, heartbeat, progres
 
 
 def default_detector(image_bytes: bytes, threshold: float) -> Tuple[Any, List[Dict[str, Any]]]:
-    if os.getenv("DETECTION_ENGINE", "deim") == "pth":
-        from pth_detection_engine import run_detection_on_image_bytes
-        return run_detection_on_image_bytes(image_bytes, threshold)
-    if os.getenv("DETECTION_ENGINE", "deim") == "onnx":
-        from onnx_detection_engine import run_detection_on_image_bytes
-        return run_detection_on_image_bytes(image_bytes, threshold)
-    from detection_engine import run_detection_on_image_bytes
+    from pth_detection_engine import run_detection_on_image_bytes
 
     return run_detection_on_image_bytes(image_bytes, threshold)
 
@@ -758,36 +752,18 @@ def publish_finished_and_commit(
     consumer.commit(message=source_message, asynchronous=False)
 
 
-def run_worker() -> None:
-    from confluent_kafka import Consumer, Producer, TopicPartition
+def load_detectors():
+    from pth_detection_engine import PthDetectionEngine, ensure_model_loaded
 
-    settings = load_settings()
-    settings.validate()
-    secret = os.getenv("DETECTION_EVENT_KEY", "")
-    signature(secret, 'dispatch', b'')
-    progress_topic = os.getenv("KAFKA_TASK_PROGRESS_TOPIC", "detection.task.progress")
-    receipts = MysqlDetectionReceipts.from_settings(settings) if settings.receipts_enabled else None
-    if receipts is not None:
-        receipts.validate_schema()
-    from worker_health import write_health
-    write_health(False)
-    expected_model_id = None
-    revisions = {}
-    if os.getenv("DETECTION_ENGINE", "deim") in {"onnx", "pth"}:
-        if os.getenv("DETECTION_ENGINE") == "pth":
-            from pth_detection_engine import ensure_model_loaded
-        else:
-            from onnx_detection_engine import ensure_model_loaded
-        expected_model_id = int(os.environ["DETECTION_MODEL_ID"])
-        if expected_model_id <= 0:
-            raise ValueError("DETECTION_MODEL_ID must identify the deployed model")
-        revisions[expected_model_id] = ensure_model_loaded().sha256
+    expected_model_id = int(os.environ["DETECTION_MODEL_ID"])
+    if expected_model_id <= 0:
+        raise ValueError("DETECTION_MODEL_ID must identify the deployed model")
+    revisions = {expected_model_id: ensure_model_loaded().sha256}
     secondary_id = os.getenv("DETECTION_SECONDARY_MODEL_ID")
     secondary = None
     if secondary_id:
-        from pth_detection_engine import PthDetectionEngine
         secondary_id = int(secondary_id)
-        if os.getenv("DETECTION_ENGINE") != "pth" or secondary_id <= 0 or secondary_id == expected_model_id:
+        if secondary_id <= 0 or secondary_id == expected_model_id:
             raise ValueError("The secondary PTH model requires a distinct positive model ID")
         secondary = PthDetectionEngine(os.environ["DETECTION_SECONDARY_MODEL_MANIFEST"])
         revisions[secondary_id] = secondary.sha256
@@ -806,7 +782,7 @@ def run_worker() -> None:
     if secondary is not None:
         detectors[secondary_id] = serialized(secondary.detect_bytes)
     extra_manifest = os.getenv("DETECTION_EXTRA_MODELS_MANIFEST")
-    if extra_manifest and os.path.isfile(extra_manifest):
+    if extra_manifest:
         from extra_models_engine import ExtraModelRegistry
         extra_registry = ExtraModelRegistry(extra_manifest)
         for extra_id, extra_sha in extra_registry.revisions.items():
@@ -815,6 +791,22 @@ def run_worker() -> None:
             revisions[extra_id] = extra_sha
             detectors[extra_id] = serialized(extra_registry.make_detector(extra_id))
         logging.info("Registered %d extra detection models: %s", len(extra_registry.revisions), sorted(extra_registry.revisions.keys()))
+    return expected_model_id, detectors, revisions
+
+
+def run_worker() -> None:
+    from confluent_kafka import Consumer, Producer, TopicPartition
+
+    settings = load_settings()
+    settings.validate()
+    secret = os.getenv("DETECTION_EVENT_KEY", "")
+    signature(secret, 'dispatch', b'')
+    progress_topic = os.getenv("KAFKA_TASK_PROGRESS_TOPIC", "detection.task.progress")
+    receipts = MysqlDetectionReceipts.from_settings(settings)
+    receipts.validate_schema()
+    from worker_health import write_health
+    write_health(False)
+    expected_model_id, detectors, revisions = load_detectors()
     bucket = create_oss_bucket(settings)
     consumer = Consumer(
         {
@@ -892,7 +884,7 @@ def run_worker() -> None:
 
     def heartbeat_with_lease():
         heartbeat()
-        if receipts is not None and active_lease["task"] is not None and active_lease["owner"]:
+        if active_lease["task"] is not None and active_lease["owner"]:
             now_mono = time.monotonic()
             if now_mono - active_lease["last_touch"] >= 15.0:
                 try:
@@ -945,10 +937,7 @@ def run_worker() -> None:
                     active_lease["owner"] = claim.owner
                     active_lease["last_touch"] = time.monotonic()
                 try:
-                    finished_payload = (
-                        execute_once(task, receipts, operation, on_claimed=on_claimed)
-                        if receipts is not None else operation()
-                    )
+                    finished_payload = execute_once(task, receipts, operation, on_claimed=on_claimed)
                 finally:
                     active_lease["task"] = None
                     active_lease["owner"] = None

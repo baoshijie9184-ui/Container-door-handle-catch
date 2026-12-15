@@ -279,16 +279,3 @@ export function normalizeThinkingPolicy(raw) {
   if (paramValue) out.paramValue = paramValue
   return out
 }
-
-export function formatThinkingBadge(thinking) {
-  const norm = normalizeThinkingPolicy(thinking)
-  if (!norm) return ''
-  if (norm.mode === 'CUSTOM') {
-    return norm.paramName ? `思考: ${norm.paramName}=${norm.paramValue ?? ''}` : '思考: 自定义'
-  }
-  const label = THINKING_MODE_LABELS[norm.mode] || norm.mode
-  if (norm.mode === 'AUTO' && norm.includeThoughts !== undefined) {
-    return norm.includeThoughts ? '思考流: 开' : '思考流: 关'
-  }
-  return `思考: ${label}`
-}

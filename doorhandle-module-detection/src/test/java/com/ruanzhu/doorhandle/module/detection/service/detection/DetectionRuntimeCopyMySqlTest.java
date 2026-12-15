@@ -10,7 +10,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import java.util.Map;
 import static org.assertj.core.api.Assertions.*;
 
-/** Executes the original seven-table copy and every-column comparison against real compact MySQL DDL on ECS. */
+/** Executes the original seven-table copy and every-column comparison against real compact MySQL DDL on the Linux host. */
 @EnabledIfSystemProperty(named="doorhandle.detection.runtime.copy.source.config",matches=".+")
 @Execution(ExecutionMode.SAME_THREAD)
 class DetectionRuntimeCopyMySqlTest {

@@ -9,7 +9,7 @@ import java.util.*;
 import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.*;
 
-/** Pure protocol cases still execute only in the admitted ECS verification reactor. */
+/** Pure protocol cases still execute only in the admitted Linux host verification reactor. */
 class LegacyClockProtocolTest {
     private final ObjectMapper json=new ObjectMapper();
     private String clock(String table,Map<String,?> key,Map<String,String> wall)throws Exception{

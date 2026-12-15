@@ -1,4 +1,4 @@
--- Candidate, NOT EXECUTED. Distinct stopped source/target schemas on one admitted ECS MySQL server.
+-- Candidate, NOT EXECUTED. Distinct stopped source/target schemas on one admitted Linux host MySQL server.
 -- Validated __SOURCE_SCHEMA__ and observed __SOURCE_MODEL_LOG_OFFSET__ are required; never guess a host timezone.
 -- Abort at first error and ROLLBACK on this exact connection. No source mutation or compatibility objects.
 SET NAMES utf8mb4;

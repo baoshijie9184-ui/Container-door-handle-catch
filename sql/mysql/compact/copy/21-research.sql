@@ -1,4 +1,4 @@
--- Isolated ECS target only, after agent_run copy and before application writers.
+-- Isolated host target only, after agent_run copy and before application writers.
 -- A migration runner must validate and replace the source schema identifier and
 -- the observed source research DATETIME offset. Do not guess it from host time.
 -- Original fetched-body hashes are not hashes of the stored scrubbed excerpts.

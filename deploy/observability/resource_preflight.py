@@ -1,4 +1,4 @@
-"""ECS-only, read-only resource gate. Run before image pull, never purchases resources."""
+"""Linux-only, read-only resource gate. Run before image pull, never purchases resources."""
 from __future__ import annotations
 import argparse
 import json
@@ -37,7 +37,7 @@ def main() -> int:
     parser.add_argument("--receipt", required=True)
     args = parser.parse_args()
     if os.name != "posix" or not Path("/proc/meminfo").is_file():
-        raise SystemExit("OBSERVABILITY_PREFLIGHT_REQUIRES_ECS_LINUX")
+        raise SystemExit("OBSERVABILITY_PREFLIGHT_REQUIRES_LINUX")
     memory = {}
     for line in Path("/proc/meminfo").read_text(encoding="ascii").splitlines():
         key, value = line.split(":", 1)

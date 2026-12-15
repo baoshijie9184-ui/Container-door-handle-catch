@@ -1,6 +1,6 @@
 # 单机 AI 网关与隔离 Fetch
 
-当前本机 8080 使用 Nginx → Spring Boot；本目录是按需启用的内网模型/MCP 出口，不是浏览器入口。现有 Stdio 安装不自动迁移，当前入口和观测部署见 [本机入口与可选 AI 网关](../../docs/monolith/observability/local-edge.md)。下列带日期的 ECS 记录为历史验收，不代表本机已经启用网关传输。
+当前本机 8080 使用 Nginx → Spring Boot；本目录是按需启用的内网模型/MCP 出口，不是浏览器入口。现有 Stdio 安装不自动迁移，当前入口和观测部署见 [本机入口与可选 AI 网关](../../docs/monolith/observability/local-edge.md)。
 
 2026-10-22 共享镜像续开发：V59 新增跨账号引用封存、执行镜像编号、法律资料独立归档和一次性删除；新增 `image_lifecycle.py`、主管卡片及默认关闭开关。候选环境仅观察，不删除生产 daemon 镜像。后端协议为 3，runner 镜像须包含生命周期声明；源码未运行，实际升级编排与统一验收仍待完成，见 [共享镜像回收](https://github.com/baoshijie9184-ui/Container-door-handle-catch/blob/d363b7dec2230a4a17f51877bf0bff1f74f1baeb/docs/%E5%9B%BA%E5%AE%9AFetch%E5%85%B1%E4%BA%AB%E9%95%9C%E5%83%8F%E5%9B%9E%E6%94%B6.md)。下方较早的待开发记录保留为历史。
 
@@ -14,7 +14,7 @@
 
 2026-10-22 开发状态：新增默认关闭的持久退出回执开关及 V47，runner 新增 `doorhandle-mcp-executions` 命名卷；旧版运行器没有 pool/回执接口，不能直接启用。当前未编译、测试、迁移或发布。部署、备份、回滚与 Stdio 剩余边界见 [固定 Fetch 执行回执与重启核对](https://github.com/baoshijie9184-ui/Container-door-handle-catch/blob/d363b7dec2230a4a17f51877bf0bff1f74f1baeb/docs/%E5%9B%BA%E5%AE%9AFetch%E6%89%A7%E8%A1%8C%E5%9B%9E%E6%89%A7%E4%B8%8E%E9%87%8D%E5%90%AF%E6%A0%B8%E5%AF%B9.md)。
 
-本配置用于 `java-cloud` 的同一台 Linux ECS，保留模块化单体。Nginx 处理登录、业务 API 和两套页面；Higress 仅在 Docker 内网接收模型及 MCP 请求。没有新增公网端口，也没有把数据库、检测服务改成微服务。
+本配置用于 `java-cloud` 的同一台 Linux 宿主机，保留模块化单体。Nginx 处理登录、业务 API 和两套页面；Higress 仅在 Docker 内网接收模型及 MCP 请求。没有新增公网端口，也没有把数据库、检测服务改成微服务。
 
 ```mermaid
 flowchart LR
@@ -36,7 +36,7 @@ flowchart LR
 - [Fetch](https://pypi.org/project/mcp-server-fetch/2026.10.10/)，MIT。沿用既有固定发布和 SHA-256；所有 wheel、依赖版本、哈希和包内版权文件保存在镜像 `/opt/fetch/`，再以 `--no-index --require-hashes` 安装。
 - Squid 采用 Ubuntu 24.04 包，遵循其 GPL 许可；系统包的 `/usr/share/doc` 版权文件保留在镜像内。不把第三方程序改标为本项目许可证。
 
-构建不修改宿主机 Python 环境。模板沿用已存在的 Ubuntu/Temurin 基础镜像，避免再引入无法从 Docker Hub 获取的新 Python 基础镜像。ECS 构建从阿里云 PyPI 镜像下载，固定 Fetch wheel 仍须匹配原 PyPI 发布摘要；安装器仅允许官方索引及该固定镜像，不接受任意索引。构建后的 Fetch 和出口镜像均使用本机不可变 `sha256:…` ID；包更新需重新构建和验收。
+构建不修改宿主机 Python 环境。模板沿用已存在的 Ubuntu/Temurin 基础镜像，避免再引入无法从 Docker Hub 获取的新 Python 基础镜像。构建可从阿里云 PyPI 镜像下载，固定 Fetch wheel 仍须匹配原 PyPI 发布摘要；安装器仅允许官方索引及该固定镜像，不接受任意索引。构建后的 Fetch 和出口镜像均使用本机不可变 `sha256:…` ID；包更新需重新构建和验收。
 
 ## 权限与执行边界
 
@@ -50,7 +50,7 @@ flowchart LR
 
 Java 对用户、运行、启用状态、版本和 URL 的现有检查保留。发往运行器的 HMAC-SHA256 凭证绑定账号 ID、安装 ID、install/execute 范围、随机调用编号和最长 60 秒有效期；模型不能传入身份、命令、镜像或挂载。Higress 对 MCP 路由额外检查服务密钥，运行器再验证签名；不接受浏览器的账号声明代替后端授权。
 
-每次网页调用启动独立非 root 容器：固定 Python 命令，只读文件系统、临时 `/tmp`、去除 capabilities、禁止提权，限制 CPU、内存、PID 和并发。容器没有用户工作区、数据库、OSS、模型密钥或 Docker socket。执行只连接专用 internal 网络，通过 Squid 访问公网 80/443；出口拒绝私网、回环、元数据、特殊地址和 ECS 自身公网 IP，阻断绕开应用层 DNS 检查的直接出口。调用结束、异常和取消会销毁容器，运行器还定期回收超时容器。
+每次网页调用启动独立非 root 容器：固定 Python 命令，只读文件系统、临时 `/tmp`、去除 capabilities、禁止提权，限制 CPU、内存、PID 和并发。容器没有用户工作区、数据库、OSS、模型密钥或 Docker socket。执行只连接专用 internal 网络，通过 Squid 访问公网 80/443；出口拒绝私网、回环、元数据、特殊地址和宿主机自身公网 IP，阻断绕开应用层 DNS 检查的直接出口。调用结束、异常和取消会销毁容器，运行器还定期回收超时容器。
 
 **运行器属于受信任基础设施**：只有它挂载 Docker socket 和宿主 Docker CLI。Docker socket 等价于宿主机控制权限，固定命令接口和服务鉴权不能替代虚拟机级隔离。因此当前仅支持已审核的 Fetch，不支持任意 shell、用户 Docker 参数或未审核 Skill 脚本。这不是通用沙箱池。
 
@@ -61,25 +61,25 @@ Java 对用户、运行、启用状态、版本和 URL 的现有检查保留。�
 先备份并核对 V25 表、现有服务和数据卷。从当前代码的服务器副本执行，参数分别是已有私有配置目录和当前成功发布目录：
 
 ```bash
-# 在 deploy/cloud.env 中设置经核实的 ECS 公网 IP，不能填整个网段
-MCP_SERVER_PUBLIC_IPS=101.201.227.35
+# 在 deploy/cloud.env 中设置经核实的宿主机公网 IP，不能填整个网段
+MCP_SERVER_PUBLIC_IPS=<HOST_PUBLIC_IP>
 
 bash script/shell/provision-ai-gateway.sh \
-  /home/ecs-user/doorhandle-release-20261014 \
-  "$(cat /home/ecs-user/doorhandle-ci/state/current-directory)"
+  /srv/doorhandle-private \
+  /path/to/doorhandle
 
 python3 deploy/mcp/acceptance.py \
-  /home/ecs-user/doorhandle-release-20261014/deploy/cloud.env
+  /srv/doorhandle-private/deploy/cloud.env
 python3 deploy/mcp/egress-acceptance.py \
-  /home/ecs-user/doorhandle-release-20261014/deploy/cloud.env
+  /srv/doorhandle-private/deploy/cloud.env
 ```
 
-上面的 IP 行是配置内容示例，应写入服务器私有 env 文件。脚本构建两份镜像、生成随机服务密钥和签名密钥，先启动三项新基础服务；不会重启业务后端或替用户启用 MCP。私有配置自动保留一份权限为 0600 的备份，不能加入 Git。验收脚本验证网关鉴权、两个身份的真实 Fetch、内网拒绝、取消后凭证拒绝及容器清理，不调用收费生成模型。
+上面的 IP 行是配置内容示例，应写入宿主机私有 env 文件。脚本构建两份镜像、生成随机服务密钥和签名密钥，先启动三项新基础服务；不会重启业务后端或替用户启用 MCP。私有配置自动保留一份权限为 0600 的备份，不能加入 Git。验收脚本验证网关鉴权、两个身份的真实 Fetch、内网拒绝、取消后凭证拒绝及容器清理，不调用收费生成模型。
 
 通过后创建显式发布标记，再按本机发布流程操作：
 
 ```bash
-touch /home/ecs-user/doorhandle-release-20261014/deploy/ai-gateway.enabled
+touch /srv/doorhandle-private/deploy/ai-gateway.enabled
 ```
 
 `deploy-remote.sh` 在标记和本次源码的 `deploy/compose/compose.ai-gateway.yml` 同时存在时合并 overlay。应用发布仍只替换 backend/nginx；网关、运行器和出口镜像单独按本节升级。没有 overlay 的旧成功发布仍按原直连方式回滚，不自动删除网关资源。
@@ -91,27 +91,3 @@ Higress DNS 注册使用带点的 `mcp-runner.ai.internal` 网络别名，standa
 ## 尚未覆盖
 
 当前只桥接固定 Fetch 的 Stdio→Streamable HTTP；外部 HTTP/SSE 服务的通用注册、任意 MCP 安装、Skill 脚本执行、工作区挂载与配额、多实例任务调度、容器逃逸防护和完整对抗评测仍需开发。停机后 Docker 重启会恢复常驻服务；临时 Fetch 容器无重启策略，由运行器回收。
-
-## 2026-10-15 服务器验收
-
-应用发布为 Jenkins `doorhandle-java` **#11 SUCCESS**，分支 `java-cloud`，代码 `746ff5e2fc98bcfcb261478576d7ed54a583920a`，当前目录 `/home/ecs-user/doorhandle-ci/releases/ci-11-746ff5e2fc98`。JUnit 汇总 565 项：542 通过、23 个可选检查跳过、0 失败；主站 54 项与独立 Agent UI 5 项 Node 测试、双前端生产构建通过。实际部署前另完成两个身份的原生 MCP 抓取和容器边界测试。
-
-| 检查 | 结果 |
-| --- | --- |
-| MCP 服务密钥、签名及 scope | 缺少服务密钥、签名被篡改及不适用范围被拒绝 |
-| 两个独立身份调用 | `100001`、`100002` 均通过实际隔离 Fetch 读取公开页面；属于基础设施测试身份，不替实际用户创建启用配置 |
-| 运行中的调用取消 | 实际观察运行容器后取消，工具返回错误，容器销毁；非 root、只读、无业务挂载与密钥、PID/内存限制通过检查 |
-| 网络出口 | 公开页面经代理成功；元数据、回环、私网、解析为回环的域名及 ECS 公网 IP 均被拒绝；直接公网连接失败 |
-| 主站人工确认及账号隔离 | 测试员工确认迁移后完成实际 SDK 握手；缺少许可确认返回 400，另一账号未安装时探测返回 403 |
-| 真实 Agent 端到端 | 新建会话 `sess_inspector.demo_de6bca70`，经真实模型、原生 Java MCP、Higress 和隔离容器抓取，回答包含 `Example Domain`；运行 `cee88113-5db3-469a-927d-a81262fca524` 完成并保存 CALL 审计 |
-| 回归与数据保留 | 四个演示账号查询通过，原批次仍为 100 成功 / 0 失败，11 项常驻服务健康，临时容器剩余 0 |
-
-测试员工 `inspector.demo` 保留网关模式安装，**保持停用**；其他三个演示账号保持未安装。进入“Agent智能系统 → MCP工具”可自行测试连接，再确认启用。
-
-同时修复了真实部署暴露的运行租约问题：JDBC 连接时区与 JVM/数据库时区不一致时，`Timestamp.toLocalDateTime()` 曾使新租约比数据库当前时间早 8 小时，MCP 因而被运行授权拒绝。日志、租约和运行时间现以 JDBC `LocalDateTime` 读取数据库的原始时间，不改历史记录；回归测试覆盖旧 Timestamp 读取发生 8 小时偏移的情形。真实完成运行的起止租约间隔已核实为 90 秒。
-
-模型网关转发及备用 DeepSeek 已实际响应。北京网络中默认灵算上游仍出现连接失败，现有模型管理自动切换到 DeepSeek；引入 Higress 并未解决该外部供应商的网络可达性。Mem0/Embedding 的独立供应商连接也不属于这次 AgentScope 模型工厂接入范围。通用模型凭证托管、网关 Token 配额及完整可观测性继续按后续任务推进。
-
-基础设施最终运行镜像为 `sha256:dd4ba96542f92d0dddd5772f706b96717fccd84110f40289b334dfc06da18f54`；部署修订补充了 init/运行器变更时的网关及出口重启依赖，并通过真实服务器 Compose 校验。基础设施验收脚本独立执行，不会因普通应用发布而自动调用公网或生成模型。
-
-证据在服务器 `/home/ecs-user/doorhandle-ci/state/`：`gateway-acceptance.log`、`gateway-egress-acceptance.log`、`gateway-app-acceptance.json`、`gateway-chat-trace.json`、`gateway-final-verification.json` 和 `gateway-lease-check.log`。本机保存 Jenkins 归档于 `work/jenkins/build-11-artifacts/`；这些运行证据和私有配置均不加入 Git。

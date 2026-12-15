@@ -1,4 +1,4 @@
--- Clock protocol authored by author_legacy_clock_schema.py; ECS validation required.
+-- Clock protocol authored by author_legacy_clock_schema.py; host validation required.
 CREATE TABLE chat_project (
  id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
  project_id VARCHAR(64) COLLATE utf8mb4_unicode_ci NOT NULL,

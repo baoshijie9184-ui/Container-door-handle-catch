@@ -25,7 +25,7 @@ import org.springframework.jdbc.datasource.init.ScriptStatementFailedException;
 import org.springframework.jdbc.datasource.init.ScriptUtils;
 import static org.assertj.core.api.Assertions.*;
 
-/** Real legacy DDL and copy scripts, enabled only on an admitted disposable ECS MySQL fixture. */
+/** Real legacy DDL and copy scripts, enabled only on an admitted disposable local MySQL fixture. */
 @EnabledIfSystemProperty(named="agent.skill.mysql-file",matches=".+")
 class SkillMigrationMySqlTest {
     private static final String SKILL="skill-11111111-1111-4111-8111-111111111111";
@@ -61,7 +61,7 @@ class SkillMigrationMySqlTest {
     private static Path sourceRoot() {
         for(Path path=Path.of("").toAbsolutePath();path!=null;path=path.getParent())
             if(Files.isRegularFile(path.resolve("sql/mysql/compact/copy/22-skills.sql")))return path;
-        throw new IllegalStateException("The admitted ECS checkout must contain the original skill migrations");
+        throw new IllegalStateException("The admitted checkout must contain the original skill migrations");
     }
 
     private void resetFixture() {

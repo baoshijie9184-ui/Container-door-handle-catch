@@ -35,10 +35,20 @@ with sync_playwright() as p:
     expect(page.get_by_role('button', name='编写技能草稿', exact=True)).to_be_visible()
     passed('upload_removed_and_business_experience_controls_remain')
 
-    for route in ('/api/agent/skills', '/api/agent/skills/sources'):
+    for route in ('/api/agent/skills/page', '/api/agent/skills/sources'):
         response = context.request.get(base + route)
         assert response.ok and response.headers.get('cache-control') == 'no-store'
-    records = context.request.get(base + '/api/agent/skills').json()
+    def all_skills():
+        cursor = None
+        while True:
+            result = context.request.get(base + '/api/agent/skills/page?limit=50' + ('&before=' + cursor if cursor else ''))
+            assert result.ok
+            data = result.json()
+            yield from data['items']
+            cursor = data['nextCursor']
+            if not cursor:
+                break
+    records = list(all_skills())
     passed('authenticated_skill_history_and_source_queries_remain_available')
 
     upload = context.request.post(base + '/api/agent/skills/imports', headers={'X-Skill-Action':'update'}, multipart={'file':{'name':'removed.zip','mimeType':'application/zip','buffer':b'PK\x03\x04'}, 'sourceUrl':'https://example.org/skill','sourceVersion':'v1','requestId':'removed-zip-request','licenseAcknowledged':'true'})
@@ -49,7 +59,7 @@ with sync_playwright() as p:
 
     rejected = context.request.post(base + '/api/agent/skills', headers={'X-Skill-Action':'update'}, data={'name':'blocked-upload','targetRole':'INSPECTOR','description':'查询任务时使用的经验步骤','instructions':'先确认用户提供的任务编号 再调用已授权任务查询工具 核对处理图片数量和复核状态 无数据依据时明确说明 不将查询结果视为审批或放行','tools':['get_task_detail'],'sourceRunId':'source-1','sourceImportId':'import-00000000-0000-0000-0000-000000000000','requestId':'blocked-upload-request'})
     assert rejected.status == 400, rejected.status
-    assert context.request.get(base + '/api/agent/skills').json() == records
+    assert list(all_skills()) == records
     passed('ordinary_draft_endpoint_rejects_external_import_without_data_changes')
 
     legacy = next((row for row in records if row['ownerUserId']==18 and any(v['evidence'].get('sourceType')=='EXTERNAL_UPLOAD' for v in row['versions'])), None)
@@ -83,7 +93,7 @@ with sync_playwright() as p:
     passed('supervisor_page_loads_without_upload_controls')
 
     anonymous = browser.new_context()
-    assert anonymous.request.get(base + '/api/agent/skills').status in (401,403)
+    assert anonymous.request.get(base + '/api/agent/skills/page').status in (401,403)
     passed('anonymous_skill_history_remains_protected')
     assert not errors, errors
     browser.close()

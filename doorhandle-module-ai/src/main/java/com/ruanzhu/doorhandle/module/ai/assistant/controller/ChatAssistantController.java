@@ -101,13 +101,6 @@ public class ChatAssistantController {
         return Result.success(null);
     }
 
-    // ---- 原有接口 ----
-
-    @GetMapping("/session")
-    public Result<ChatSessionResponse> getSessionLegacy(Authentication authentication) {
-        return Result.success(chatSessionService.getOrCreateActiveSession(authentication.getName()));
-    }
-
     @PostMapping("/messages")
     public Result<ChatMessageResponse> sendMessage(Authentication authentication,
                                                    @Valid @RequestBody ChatSendMessageRequest request) {

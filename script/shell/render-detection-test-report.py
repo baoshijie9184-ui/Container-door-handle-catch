@@ -89,11 +89,11 @@ def main():
     sheet.save(out/'contact-sheet.jpg',quality=92)
     rows='\n'.join(f'| {zh} / {name} | {counts[name]} | {image_counts[name]} |' for name,zh in zip(NAMES,ZH))
     validation_notes=(f"- 直接使用 .pth 和原始 EMA 模型，未进行 ONNX 转换或部署融合。严格加载 {report['loadReport']['stateTensors']} 个状态张量，无缺失或额外参数，重复运行检查通过。\n"
-                      f"- 本地 CPU、2 个计算线程，PyTorch 平均 {timings['torch']['meanMs']:.1f} ms/张，P95 {timings['torch']['p95Ms']:.1f} ms/张。仅模型与后处理，不含读图、绘图、上传和网络，不代表 ECS 性能。"
+                      f"- 本地 CPU、2 个计算线程，PyTorch 平均 {timings['torch']['meanMs']:.1f} ms/张，P95 {timings['torch']['p95Ms']:.1f} ms/张。仅模型与后处理，不含读图、绘图、上传和网络，不代表生产端到端性能。"
                       if is_pth else
                       f"- 原始 EMA PyTorch 与 ONNX：全部原始 logits/boxes 数值核对及阈值以上检测集合核对通过 {len(records)} 张。\n"
                       f"- 可见框最大坐标误差 {summary['maxVisibleBoxErrorPixels']:.6f} 像素，置信度最大误差 {summary['maxVisibleScoreError']:.9f}。\n"
-                      f"- PyTorch 平均 {timings['torch']['meanMs']:.1f} ms/张，ONNX 平均 {timings['onnx']['meanMs']:.1f} ms/张；不代表端到端或 ECS 性能。")
+                      f"- PyTorch 平均 {timings['torch']['meanMs']:.1f} ms/张，ONNX 平均 {timings['onnx']['meanMs']:.1f} ms/张；不代表端到端生产性能。")
     markdown=f'''# 100 张门把手图片测试
 
 测试时间：{summary['testedAt']}。从用户目录 2,913 张图片中按 seed=42 抽样，清单见 sample.json。未修改原始图片。

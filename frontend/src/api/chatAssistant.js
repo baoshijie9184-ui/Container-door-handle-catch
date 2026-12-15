@@ -1,8 +1,6 @@
 import { accountFetch as fetch } from '../utils/accountFetch'
 import request from './request'
 
-export const fetchChatSession = () => request.get('/api/chat-assistant/session')
-
 export const fetchSessionList = () => request.get('/api/chat-assistant/sessions')
 
 export const createSession = () => request.post('/api/chat-assistant/sessions')

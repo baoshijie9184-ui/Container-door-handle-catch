@@ -163,7 +163,6 @@ test('界面不暴露数据库人员 ID 与“快照”等开发术语', () => {
 
 test('流程节点与文件清单统一中文化结论、移除严重等级并包含复检标注图', async () => {
   const { normalizeTimelineDescription, taskTimelineGroups } = await importFrontendModule('src', 'utils', 'taskTimelinePresentation.js')
-  const { buildTraceEvidenceRows } = await importFrontendModule('src', 'utils', 'qualityRecords.js')
 
   assert.equal(normalizeTimelineDescription('结论 CONFIRMED_DEFECT，严重等级 MAJOR'), '结论 确认缺陷')
   assert.equal(normalizeTimelineDescription('动作 RELEASE，备注 复核通过'), '动作 正常放行，备注 复核通过')
@@ -176,10 +175,8 @@ test('流程节点与文件清单统一中文化结论、移除严重等级并�
   assert.equal(groups[0].rows[0].name, '开始初次检测')
   assert.equal(groups[0].rows[1].description, '结论 确认缺陷')
 
-  const files = buildTraceEvidenceRows({
-    originalImages: [{ imageName: '0001.jpg', objectKey: 'CDHC/SC/images/0001.jpg' }],
-    previewImages: [{ imageName: '0001.jpg', objectKey: 'CDHC/JC/images/0001.jpg' }],
-    reviewImages: [{ imageName: '0001.jpg', objectKey: 'CDHC/FJ/images/0001.jpg' }]
-  })
-  assert.deepEqual(files.map(item => item.type), ['原图', '初次检测标注图', '复检标注图'])
+  const panel = readFrontendFile('src','components','TaskTracePanel.vue')
+  const review = readFrontendFile('src','views','ImageDetection.vue')
+  assert.match(panel, /:originals="detail.originalImages.*:annotations="detail.previewImages/)
+  assert.match(review, /:originals="reviewImages.originals".*:annotations="reviewImages.annotations"/)
 })

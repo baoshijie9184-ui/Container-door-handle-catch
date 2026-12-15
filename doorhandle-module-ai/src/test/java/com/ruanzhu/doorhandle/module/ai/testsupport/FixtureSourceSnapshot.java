@@ -33,7 +33,7 @@ public final class FixtureSourceSnapshot {
                 if(!ownedTables.containsAll(tables))throw new IllegalStateException("Unowned source object cannot enter a fixture snapshot");
                 MessageDigest digest;
                 try{digest=MessageDigest.getInstance("SHA-256");}catch(java.security.NoSuchAlgorithmException impossible){throw new IllegalStateException(impossible);}
-                piece(digest,"DOORHANDLE_ECS_FIXTURE_DATA_SNAPSHOT_V1");piece(digest,Integer.toString(tables.size()));
+                piece(digest,"DOORHANDLE_FIXTURE_DATA_SNAPSHOT_V1");piece(digest,Integer.toString(tables.size()));
                 for(String table:tables){
                     identifier(table);piece(digest,table);
                     var ddl=jdbc.queryForMap("SHOW CREATE TABLE `"+table+"`").values().stream()

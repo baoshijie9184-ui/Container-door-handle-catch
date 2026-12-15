@@ -1,4 +1,4 @@
-"""Real OpenAI/Mem0 serialization against an in-process transport, on ECS only."""
+"""Real OpenAI/Mem0 serialization against an in-process transport, on the Linux host only."""
 import json
 import threading
 from concurrent.futures import ThreadPoolExecutor

@@ -245,8 +245,3 @@ export function filterModelsByProviderAndQuery(models = [], { provider = 'all', 
     return haystack.includes(needle)
   })
 }
-
-export function fallbackIndexOf(modelId, fallbackModels = []) {
-  if (!Array.isArray(fallbackModels) || !modelId) return -1
-  return fallbackModels.indexOf(modelId)
-}

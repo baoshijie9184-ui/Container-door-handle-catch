@@ -14,7 +14,6 @@ test('ccSwitchProviders normalizes providers, groups summaries, and filters clea
     stripProviderPrefix,
     summarizeProviders,
     filterModelsByProviderAndQuery,
-    fallbackIndexOf
   } = await import(helperUrl)
 
   assert.equal(normalizeProviderKey('openai-official'), 'openai')
@@ -52,8 +51,6 @@ test('ccSwitchProviders normalizes providers, groups summaries, and filters clea
 
   assert.equal(filterModelsByProviderAndQuery(models, { provider: 'dashscope', mode: 'enabled' }).length, 1)
   assert.equal(filterModelsByProviderAndQuery(models, { provider: 'all', query: '百炼' }).length, 2)
-  assert.equal(fallbackIndexOf('gemini:gemini-2.5-flash', ['gemini:gemini-2.5-flash']), 0)
-  assert.equal(fallbackIndexOf('deepseek:deepseek-chat', ['gemini:gemini-2.5-flash']), -1)
 })
 
 test('CC Switch API-Key scope excludes direct/local-routing proxy modes and keeps required hubs', () => {
@@ -101,7 +98,7 @@ test('CC Switch validates custom providers and per-model thinking config', async
   const responseUrl = pathToFileURL(path.resolve(__dirname, '..', 'src', 'utils', 'modelConfigResponse.js')).href
 
   const { summarizeProviders, filterModelsByProviderAndQuery, providerKeyFromModelId } = await import(helperUrl)
-  const { CC_PROVIDER_PRESETS, RETRY_POLICY_OPTIONS, normalizeThinkingPolicy, formatThinkingBadge, customThinkingPlaceholder } = await import(presetsUrl)
+  const { CC_PROVIDER_PRESETS, RETRY_POLICY_OPTIONS, normalizeThinkingPolicy, customThinkingPlaceholder } = await import(presetsUrl)
   const { readModelConfiguration } = await import(responseUrl)
 
   assert.deepEqual(RETRY_POLICY_OPTIONS.map(o => o.value), ['DEFAULT', 'TRANSIENT_RETRY', 'NONE'])
@@ -117,8 +114,6 @@ test('CC Switch validates custom providers and per-model thinking config', async
   assert.equal(providerKeyFromModelId('kimi:kimi-k2'), 'kimi')
   assert.equal(normalizeThinkingPolicy({ mode: 'AUTO' }), null)
   assert.deepEqual(normalizeThinkingPolicy({ mode: 'low', includeThoughts: true }), { mode: 'LOW', includeThoughts: true })
-  assert.equal(formatThinkingBadge({ mode: 'LOW', includeThoughts: true }), '思考: 低')
-  assert.equal(formatThinkingBadge({ mode: 'CUSTOM', paramName: 'enable_thinking', paramValue: 'false' }), '思考: enable_thinking=false')
   assert.ok(customThinkingPlaceholder('GEMINI_NATIVE').name.includes('thinkingLevel'))
 
   const customProviders = [

@@ -1,4 +1,4 @@
--- Generated source mirror; execute only in an admitted ECS database.
+-- Generated source mirror; execute only in an admitted Linux host database.
 CREATE TABLE IF NOT EXISTS runtime_state (
  legacy_clock_json JSON NULL,
  namespace VARCHAR(64) COLLATE utf8mb4_bin NOT NULL,

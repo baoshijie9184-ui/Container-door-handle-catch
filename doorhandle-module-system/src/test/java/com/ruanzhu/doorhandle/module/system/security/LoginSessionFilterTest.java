@@ -19,7 +19,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-/** HTTP credential and page-context boundaries. Executed only by the ECS source test stage. */
+/** HTTP credential and page-context boundaries. Executed only by the Linux host source test stage. */
 class LoginSessionFilterTest {
     final JwtUtil jwt=mock(JwtUtil.class);
     final UserDetailsService users=mock(UserDetailsService.class);

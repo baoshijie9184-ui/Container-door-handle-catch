@@ -69,7 +69,7 @@ AGENT_RESEARCH_EVIDENCE_ENABLED=true
 
 重启后端后仍需账号本人确认安装并启用 Fetch；此开关不会替用户安装或启用工具。缺少运行日志或 V31 表时启动会报明确信息。
 
-回退将 `AGENT_RESEARCH_EVIDENCE_ENABLED=false` 并重启后端。已有表和数据保留，页面显示登记功能未启用。后端与前端应成套发布；现有旧服务器还没有该来源 API。本轮未在 ECS 执行 V31、改写私有配置或发布应用。
+回退将 `AGENT_RESEARCH_EVIDENCE_ENABLED=false` 并重启后端。已有表和数据保留，页面显示登记功能未启用。后端与前端应成套发布；现有旧服务器还没有该来源 API。本轮未在 本机执行 V31、改写私有配置或发布应用。
 
 ## 开源参考
 

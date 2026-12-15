@@ -1,6 +1,6 @@
 # V64 旧模型额度迁移
 
-状态：`AUTHORED_NOT_EXECUTED`。源码和 ECS 双库用例已编写，尚未在 MySQL 执行。本文不代表生产迁移、隔离验收或部署完成。保持 29 张目标表，没有新增旧额度专表。
+状态：`AUTHORED_NOT_EXECUTED`。源码和 本机 Ubuntu 双库用例已编写，尚未在 MySQL 执行。本文不代表生产迁移、隔离验收或部署完成。保持 29 张目标表，没有新增旧额度专表。
 
 ## 来源与字段去向
 
@@ -37,28 +37,28 @@
 
 ## 导入门禁和事务
 
-`script/schema/author_model_budget_copy.py` 仅从实际 V64 DDL 生成 `sql/mysql/compact/copy/38-model-budget.sql`，不连接数据库。生成结果需人工审阅后再进入 ECS 验证。SQL 要求：
+`script/schema/author_model_budget_copy.py` 仅从实际 V64 DDL 生成 `sql/mysql/compact/copy/38-model-budget.sql`，不连接数据库。生成结果需人工审阅后再进入 本机验证。SQL 要求：
 
 1. 源、目标 schema 不同，源已停写；目标启用外键检查与严格 SQL 模式。目标账户必须预先持有源 schema 的 SELECT 和 TRIGGER 元数据可见权限。
 2. 四张来源均为 InnoDB；33 列类型、NULL、默认值、字符排序、生成属性匹配。未知列、缺列、新触发器、外键、唯一键变化或前缀唯一均拒绝。
-3. 每项原 CHECK 必须有且仅有一个已启用的语义组成员。允许列表仅覆盖已知括号输出形式，不能用第二个 total CHECK 替代 warning CHECK。真实 MySQL 对 `CHECK_CLAUSE` 的输出兼容性尚待 ECS 验证；不识别则拒绝，不能静默放宽。
+3. 每项原 CHECK 必须有且仅有一个已启用的语义组成员。允许列表仅覆盖已知括号输出形式，不能用第二个 total CHECK 替代 warning CHECK。真实 MySQL 对 `CHECK_CLAUSE` 的输出兼容性尚待 本机验证；不识别则拒绝，不能静默放宽。
 4. 模型孤儿、非原规范状态、负分量、非法原哈希或 signed BIGINT 分量和/模型总和溢出均拒绝，不忽略异常行。旧 cached 列原本没有 CHECK；存在负值时须先审阅真实来源，不能擅自变成 NULL。
 5. 目标 MODEL 账户、三种来源审计和导入账本必须为空。已有 USER 账户保持不变。第二次执行会拒绝，不重复收费。
 6. 目标已安装 quota 历史保护触发器。插入后逐行 LEFT JOIN 对账，比较来源身份、全部快照、原哈希、UTC 时间、账户计数和账本；固定 kind/scope/period/key 等字段也按字节比较，尾空格不能蒙混通过。
 
 本脚本只有会话临时表 DDL。目标业务表、索引、外键、触发器须在数据导入前单独建立，DDL 不在数据回滚承诺中。数据插入和最终对账处于同一事务，首错在**同一连接**立即 ROLLBACK，然后关闭连接；禁用客户端 `--force`。脚本不更新或删除源表。旧自增 id 完整保存为来源键，目标采用独立审计/账本 id 空间，不续用旧自增序列。
 
-## ECS 验证入口
+## 本机验证入口
 
 `ModelBudgetMigrationMySqlTest` 使用 `ModelBudgetMigrationFixture`，需要两个**已有、已核验、初始为空**的隔离 schema 配置：
 
 - `doorhandle.feature.mysql.config`：目标配置。
 - `doorhandle.model-budget.source.config`：来源配置。
 
-两份配置都经过 `EcsIsolatedMysql`：Linux、实际 machine-id、ECS 实例标识、专属非 3306 端口、限定测试账号及 schema 前缀、真实 server UUID/datadir 全部匹配。随后再核对源目标是同一隔离实例上的不同 schema。配置位于 ECS 项目 work 内绝对路径，口令不写入文档。夹具不 CREATE/DROP DATABASE、不创建账号或授权；目标读取源的最小所需权限必须已经准备好。
+两份配置都经过 `EcsIsolatedMysql`：Linux、实际 machine-id、本机宿主机标识、专属非 3306 端口、限定测试账号及 schema 前缀、真实 server UUID/datadir 全部匹配。随后再核对源目标是同一隔离实例上的不同 schema。配置位于 本机 Ubuntu 项目 work 内绝对路径，口令不写入文档。夹具不 CREATE/DROP DATABASE、不创建账号或授权；目标读取源的最小所需权限必须已经准备好。
 
 每个用例从空 schema 创建原 V64 四表及真实 compact quota 公共 DDL、关系和保护触发器；测试结束只 DROP 此夹具拥有的表。发现不属于夹具的表则拒绝清理。删除测试表是隔离夹具生命周期，不是绕过生产历史删除限制。
 
 用例包含：33 列保留、原 NULL/UTC/哈希/备注/actor、大小写模型别名、匿名账本、个人账户不追扣、FAILED/CANCELLED 未知门禁、无限额准入、旧概览可见、重复导入拒绝、缺规则以重复 CHECK 替代、源列/排序/类型/触发器变化、孤儿、溢出、目标 JSON/哈希/来源尾空格等破坏的整体回滚、来源 FK 与唯一约束，以及真实空来源也执行门禁。
 
-当前仅完成源码静态审阅和 SQL 生成；没有执行上述测试，没有启动 ECS。统一 Java 编译结果由根任务单独记录。待 ECS 实际验证通过前，不得把这份候选脚本用于正式切流。
+当前仅完成源码静态审阅和 SQL 生成；没有执行上述测试，没有启动 本机 Ubuntu。统一 Java 编译结果由根任务单独记录。待 本机 Ubuntu 实际验证通过前，不得把这份候选脚本用于正式切流。

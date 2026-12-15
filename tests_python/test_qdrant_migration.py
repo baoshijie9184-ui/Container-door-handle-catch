@@ -9,7 +9,7 @@ from script.memory import qdrant_migration as target
 from memory_service.qdrant_store import ID_PROTOCOL, point_id
 from tests_python import qdrant_fixture
 
-ecs_memory_qdrant = qdrant_fixture.ecs_memory_qdrant
+local_memory_qdrant = qdrant_fixture.local_memory_qdrant
 
 
 def record(logical='legacy-public-id', owner='doorhandlecatch:user:1'):
@@ -42,8 +42,8 @@ def test_java_manifest_binds_first_stored_vector_and_exact_derived_system_scope(
 
 
 @pytest.fixture
-def remote_memory(ecs_memory_qdrant, monkeypatch):
-    config, client = ecs_memory_qdrant
+def remote_memory(local_memory_qdrant, monkeypatch):
+    config, client = local_memory_qdrant
     owned = 'doorhandle_test_migration_' + uuid.uuid4().hex
     monkeypatch.setitem(target.COLLECTIONS, 'mem0', owned)
     scheme = 'https' if config['https'] else 'http'

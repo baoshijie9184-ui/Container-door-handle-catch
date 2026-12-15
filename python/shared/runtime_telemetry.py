@@ -1,4 +1,4 @@
-"""Opt-in, payload-free telemetry for the ECS Python runtimes.
+"""Opt-in, payload-free telemetry for the Python runtimes.
 
 Importing this module performs no I/O and starts no threads.  The application
 owns ``from_env``/``close``.  Observability never retries a business operation.

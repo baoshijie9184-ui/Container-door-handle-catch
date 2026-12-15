@@ -59,7 +59,7 @@ def inventory():
         'references': dict(sorted(references.items())),
         'limitations': ['Lexical references may occur in comments or documentation strings',
                         'Dynamic SQL, Python workers, initialization and migration scripts are not inspected',
-                        'No live database, application, tests or ECS were accessed'],
+                        'No live database, application, tests or live host were accessed'],
     }
 
 

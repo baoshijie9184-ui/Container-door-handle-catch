@@ -76,7 +76,7 @@ def test_business_backup_excludes_embedding_key_and_its_private_source_path(tmp_
     saved = (snapshot / 'cloud.env').read_text()
     assert 'EMBEDDING_PROFILE=siliconflow-bge-m3-v1' in saved
     assert 'EMBEDDING_API_KEY' not in saved and 'not-archived' not in saved
-    assert manifest['embeddingCredentialPolicy'] == 'EXTERNAL_PRIVATE_ECS_EMBEDDING_CREDENTIAL_REQUIRED'
+    assert manifest['embeddingCredentialPolicy'] == 'EXTERNAL_PRIVATE_EMBEDDING_CREDENTIAL_REQUIRED'
     assert 'sk-fixture-secret' in (runtime / 'deploy/cloud.env').read_text()
 
 

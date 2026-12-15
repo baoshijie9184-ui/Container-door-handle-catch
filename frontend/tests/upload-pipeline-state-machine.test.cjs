@@ -3,26 +3,22 @@ const assert = require('node:assert/strict')
 const { importFrontendModule } = require('./helpers/project-source.cjs')
 
 test('resolves five-stage upload stepper across normal progression and stage-specific error loops', async () => {
-  const { resolveUploadStepper, pipelineActionKind } = await importFrontendModule('src', 'utils', 'uploadPipelineStateMachine.js')
+  const { resolveUploadStepper } = await importFrontendModule('src', 'utils', 'uploadPipelineStateMachine.js')
 
   const draftErr = resolveUploadStepper('DRAFT_FAILED')
   assert.deepEqual(draftErr.map(s => s.status), ['error', 'pending', 'pending', 'pending', 'pending'])
-  assert.equal(pipelineActionKind('DRAFT_FAILED'), 'RETRY_DRAFT')
 
   const presignErr = resolveUploadStepper('PRESIGN_FAILED')
   assert.deepEqual(presignErr.map(s => s.status), ['done', 'error', 'pending', 'pending', 'pending'])
-  assert.equal(pipelineActionKind('PRESIGN_FAILED'), 'RETRY_PRESIGN')
 
   const transferActive = resolveUploadStepper('TRANSFERRING')
   assert.deepEqual(transferActive.map(s => s.status), ['done', 'done', 'active', 'pending', 'pending'])
 
   const integrityErr = resolveUploadStepper('INTEGRITY_FAILED')
   assert.deepEqual(integrityErr.map(s => s.status), ['done', 'done', 'done', 'error', 'pending'])
-  assert.equal(pipelineActionKind('INTEGRITY_FAILED'), 'REPAIR_INTEGRITY')
 
   const metadataErr = resolveUploadStepper('METADATA_FAILED')
   assert.deepEqual(metadataErr.map(s => s.status), ['done', 'done', 'done', 'done', 'error'])
-  assert.equal(pipelineActionKind('METADATA_FAILED'), 'RETRY_FINALIZE')
 
   const completed = resolveUploadStepper('DRAFT_CREATED', 'uploaded')
   assert.deepEqual(completed.map(s => s.status), ['done', 'done', 'done', 'done', 'done'])

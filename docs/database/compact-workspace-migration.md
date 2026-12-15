@@ -1,6 +1,6 @@
 # 工作区持久化与 V38 迁移
 
-状态：`AUTHORED_NOT_EXECUTED`。主链适配、真实 baseline ECS 用例及双 schema 复制候选已编写，未执行数据库测试或正式迁移。保持 29 张表。
+状态：`AUTHORED_NOT_EXECUTED`。主链适配、真实 baseline 本机 Ubuntu 用例及双 schema 复制候选已编写，未执行数据库测试或正式迁移。保持 29 张表。
 
 ## 运行边界
 
@@ -46,12 +46,12 @@ workspace 域选择 `UNRESOLVED` 不会给这些无时间来源制造 `legacy_cl
 
 数据库脚本只迁移私有文件元数据，私有卷复制、实际文件存在性、长度与摘要需要单独核验；本候选未声称已完成这些事项。
 
-`WorkspaceMigrationMySqlTest` 使用 `WorkspaceMigrationFixture`，源配置为 `doorhandle.workspace.source.config`，目标为 `doorhandle.feature.mysql.config`。夹具复用 `DualSchemaCopyMySqlFixture` 与完整 `CompactMySqlFixture`，包含当前公共生成列、保护触发器和全部外键。只允许预先准备且通过 ECS 隔离门禁的两份空 schema，不创建数据库或授权。
+`WorkspaceMigrationMySqlTest` 使用 `WorkspaceMigrationFixture`，源配置为 `doorhandle.workspace.source.config`，目标为 `doorhandle.feature.mysql.config`。夹具复用 `DualSchemaCopyMySqlFixture` 与完整 `CompactMySqlFixture`，包含当前公共生成列、保护触发器和全部外键。只允许预先准备且通过 本机隔离门禁的两份空 schema，不创建数据库或授权。
 
 迁移用例覆盖 39 列、孤儿/不同原 owner、旧 signature 大小写、三项未知时间、源序列、永久回执重放、未知源形状、四种来源的 9999 年错误转换、缺载荷字段、未赋值字段污染、来源尾空格、审计或 fork 投影破坏后的整体回滚。`AgentWorkspaceServiceTest` 已移除 H2 与 003/004 拼装，使用真实 29 表 baseline；覆盖文件权限/配额、并发幂等、确认回滚清理、已提交却丢失回执时保留文件、当前/已撤除引用及业务来源权限变化。
 
-fork 投影专项用例还覆盖旧于当前时刻的创建/更新时间、合法 NULL 时间、完整非 fork 字段保留，以及目标触发器修改标题尾空格、账号大小写、JSON 空白、checkpoint、日期、会话键或行主键时全事务回滚。用例明确要求失败落在迁移前会话快照对账处，避免被无关约束报错伪装成保护已生效；尚未在 ECS 执行。
+fork 投影专项用例还覆盖旧于当前时刻的创建/更新时间、合法 NULL 时间、完整非 fork 字段保留，以及目标触发器修改标题尾空格、账号大小写、JSON 空白、checkpoint、日期、会话键或行主键时全事务回滚。用例明确要求失败落在迁移前会话快照对账处，避免被无关约束报错伪装成保护已生效；尚未在 本机执行。
 
 精确 fork 边界优先使用消息快照，且仅继承目前仍在原会话中的引用。无快照的历史分支保留“严格早于秒级切点”的保守回退与明确的 legacy 标记。代码中的消息时间来自现有 `ChatSessionServiceImpl` 的 JVM `LocalDateTime.now()`；转换至 UTC 时使用同一 JVM zone 并拒绝时区歧义。上线核验仍须确认历史消息生产时区与当前配置一致；不能用文件时间反推消息时间。
 
-`CompactChatFixture` 的旧入口已明确撤回，不再加载 003/004。本轮没有运行 Maven、SQL 或 ECS；实际源形状、权限、MySQL DDL、并发/故障与私有卷仍待 ECS 验收。
+`CompactChatFixture` 的旧入口已明确撤回，不再加载 003/004。本轮没有运行 Maven、SQL 或 本机 Ubuntu；实际源形状、权限、MySQL DDL、并发/故障与私有卷仍待 本机验收。

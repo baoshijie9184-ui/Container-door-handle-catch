@@ -2,11 +2,11 @@
 
 > 历史验收设计归档。文中的远端环境和流水线记录仅用于核对旧回执，当前执行方式见[本机单体开发](../../docs/monolith/README.md)。
 
-状态：仅源码、Python/JSON 语法检查。本轮没有构建工具镜像、下载浏览器、启动容器或执行任何测试。首轮实际 ECS 结果可能暴露页面选择器、代理、资源预算或业务约束问题；这些必须按固定提交修复后重跑，不能改成跳过。
+状态：仅源码、Python/JSON 语法检查。本轮没有构建工具镜像、下载浏览器、启动容器或执行任何测试。首轮实际 本机结果可能暴露页面选择器、代理、资源预算或业务约束问题；这些必须按固定提交修复后重跑，不能改成跳过。
 
 2026-11-11 范围修订：本轮只验收功能、权限、协同与迁移，固定两名 `INSPECTOR`、两名 `SUPERVISOR`，每账号两个标签页、共八页仅用于多标签功能。正式并发容量压测与 P95≤2000ms 性能 SLO 按用户要求延期，后续再使用专用工具；本轮不开发工具、不压测，也不以保存≤2000ms作为通过门。原19项浏览器检查及资源安全边界保留，报告明确 `performanceSloVerified=false`、`loadTestStatus=DEFERRED_BY_USER`。
 
-2026-11-15 增补：现有检查保留，新增员工历史日期保留、日历日期编辑两项，当前必需检查共21项。新增源码待固定提交的 ECS 浏览器验收；历史19项回执不包含这两项。
+2026-11-15 增补：现有检查保留，新增员工历史日期保留、日历日期编辑两项，当前必需检查共21项。新增源码待固定提交的 本机浏览器验收；历史19项回执不包含这两项。
 
 该组件供现有 `compact-runtime-acceptance.py` 完整 `verify-runtime` 的浏览器 hook 调用。它不代替九个真实业务场景，不改变升级/恢复、MySQL、全套测试或发布门。由 runtime 在原九场景通过之后、清理本轮 owned stack 之前调用；该文档没有授权手工发布、启停云实例或绕开 Jenkins。
 
@@ -78,7 +78,7 @@ python /opt/doorhandle/collaboration-browser-runner.py --descriptor /run/doorhan
 
 ## 工具构建与资源准入
 
-`Dockerfile.collaboration-browser` 的 `FROM` 在源码中固定为 `ubuntu:24.04@sha256:78d4744ead1f5b19b04d0df558ab182a5300903900755e515b2ca4d10eb2044d`；该 linux/amd64 manifest/config/layer 元数据已核对，本轮没有下载镜像层或构建镜像。受控构建器按该不可变引用测量和加载基础镜像，只支持当前 ECS 的 linux/amd64、CPython 3.12。锁定 Playwright 1.65.0、greenlet 3.5.6 的二进制 wheel SHA，浏览器使用官方安装器的 `--only-shell chromium`，固定 headless shell 158.0.8127.18/r1254，不安装 Firefox、WebKit 或完整 Chromium。
+`Dockerfile.collaboration-browser` 的 `FROM` 在源码中固定为 `ubuntu:24.04@sha256:78d4744ead1f5b19b04d0df558ab182a5300903900755e515b2ca4d10eb2044d`；该 linux/amd64 manifest/config/layer 元数据已核对，本轮没有下载镜像层或构建镜像。受控构建器按该不可变引用测量和加载基础镜像，只支持当前 本机 Ubuntu 的 linux/amd64、CPython 3.12。锁定 Playwright 1.65.0、greenlet 3.5.6 的二进制 wheel SHA，浏览器使用官方安装器的 `--only-shell chromium`，固定 headless shell 158.0.8127.18/r1254，不安装 Firefox、WebKit 或完整 Chromium。
 
 版本、许可证和兼容性来源记录于 `collaboration-browser-sources.json`。来源为 [Playwright 官方发布](https://github.com/microsoft/playwright-python/releases/tag/v1.65.0)、[固定浏览器清单](https://raw.githubusercontent.com/microsoft/playwright/v1.65.0/packages/playwright-core/browsers.json)、[官方 headless shell 安装说明](https://playwright.dev/python/docs/browsers)、[Ubuntu/Python 支持说明](https://playwright.dev/python/docs/intro) 和 [官方容器说明](https://playwright.dev/python/docs/docker)。Playwright 为 Apache-2.0；Chromium 为 BSD-style 并包含其他第三方许可证；greenlet 为 MIT AND PSF-2.0。镜像保留安装包的 LICENSE/NOTICE/credits 文件，不为压缩大小而删除。
 
@@ -87,10 +87,10 @@ python /opt/doorhandle/collaboration-browser-runner.py --descriptor /run/doorhan
 以下是 runtime 的准入要求，不是已执行命令或资源已够用的结论：
 
 - 为 browser 单独创建 owned 容器、cgroup、PID/IPC namespace；加入已经拥有的 network，仅通过 `ui:80` alias 访问实际 Nginx。禁止 host network、host PID/IPC、privileged、额外 capabilities、Docker socket、宿主业务目录或浏览器缓存挂载。
-- runtime 强制 Docker `--init --read-only --cap-drop ALL --security-opt no-new-privileges --cpus 2 --memory 2g --memory-swap 2g --pids-limit 512 --shm-size 256m`；只读私有输入、可写 `/evidence`，另给受限 `/tmp` tmpfs。实际创建参数为 `--user 1000:1000`，复用已准入 ECS 执行账号拥有的 0700 目录及 0600 私有文件，以非 root 身份读取既有输入和写入证据，不放宽私有权限。镜像的默认用户 10001 被该显式参数覆盖；公开 runner/proxy/source-pin 文件通过 `COPY --chmod=0644` 供实际 UID 读取。`/dev/shm`、`/tmp`、页面和代理线程均计入本轮浏览器内存资源。
+- runtime 强制 Docker `--init --read-only --cap-drop ALL --security-opt no-new-privileges --cpus 2 --memory 2g --memory-swap 2g --pids-limit 512 --shm-size 256m`；只读私有输入、可写 `/evidence`，另给受限 `/tmp` tmpfs。实际创建参数为 `--user 1000:1000`，复用已准入 本机执行账号拥有的 0700 目录及 0600 私有文件，以非 root 身份读取既有输入和写入证据，不放宽私有权限。镜像的默认用户 10001 被该显式参数覆盖；公开 runner/proxy/source-pin 文件通过 `COPY --chmod=0644` 供实际 UID 读取。`/dev/shm`、`/tmp`、页面和代理线程均计入本轮浏览器内存资源。
 - Chromium 仅访问本轮 owned UI，以 `chromium_sandbox=False` 运行，明确记录此事实；容器资源、权限和网络边界由外层约束。没有 `SYS_ADMIN`、`--ipc=host` 或把非安全源伪装安全的启动标志。
 - runner 复核 Docker marker、默认 hostname、无 Docker socket、可读 cgroup v2 有限 memory/CPU/pids 与描述符一致；namespace 内的 cgroup path 可以合法为 `/`。runtime 仍须外部 inspect 实际容器 ID/镜像/labels/network/mounts/资源限制/非 privileged 及非 host namespace，并单列后台 JVM 等资源样本。runner 内部自述不代替这个外部证据。
-- 八个实际 Vue 标签的峰值内存尚未实测。2 GiB 是 runner 的最低准入线，实际不足必须失败并按总 ECS 预算重新评估，不能通过移除 cgroup 限制来“通过”。该限制是资源安全准入，不是并发容量结论。
+- 八个实际 Vue 标签的峰值内存尚未实测。2 GiB 是 runner 的最低准入线，实际不足必须失败并按总 本机预算重新评估，不能通过移除 cgroup 限制来“通过”。该限制是资源安全准入，不是并发容量结论。
 - 额外磁盘暂估：镜像稳态 0.5–1.0 GiB，构建峰值 1.0–1.5 GiB，证据 0.1–0.3 GiB，全部为规划区间。先读回可用空间、原服务/制品保留量、镜像实际 shared layers 和峰值，再做准入；不将估算当测量。
 - 浏览器是第四个独立资源阶段 `runtime-browser`；成功准入保留原启动、备份、恢复三个阶段，并要求外部原始采样实际包含同一 browser container/image 的有限 cgroup peak。browser 自述不替代受控镜像构建和原资源采样。
 
@@ -102,7 +102,7 @@ python /opt/doorhandle/collaboration-browser-runner.py --descriptor /run/doorhan
 
 四个独立 context 各有两张真实设备列表标签。两个主管轮换进行两轮真实UI修改，从原设备表单打开并固定版本后修改型号；每轮三个其他账号的可见标签用 DOM MutationObserver 观察实际行文本，共记录六份观察、覆盖全部四账号。`four-accounts-multi-tab` 检查真实账号/页面拓扑、跨账号更新及后台恢复；`latency-observation` 检查真实匹配事件、时间与DOM。账号缺失、隐藏观察页、没有匹配命名事件或缺时间戳均失败，不要求统计样本量，也不设置P95阈值。
 
-时间观察匹配 `requestId + resourceId + version` 的服务端 `occurredAt` 到实际可见 DOM 更新，浏览器和后端共享 ECS kernel wall clock。该时间是审计创建时刻、位于提交前；同时单列成功响应到 DOM 的时间，不把响应时间、事件到达或仅在测试中拼出的 DOM 当成提交到更新。负延迟、缺 offset 或无法匹配真实事件时 FAIL。若记录P95，使用 nearest-rank，仅为这次功能样本的观察值，报告仍固定 `performanceSloVerified=false`、`loadTestStatus=DEFERRED_BY_USER`，不据此判断性能或容量通过。
+时间观察匹配 `requestId + resourceId + version` 的服务端 `occurredAt` 到实际可见 DOM 更新，浏览器和后端共享 本机 Ubuntu kernel wall clock。该时间是审计创建时刻、位于提交前；同时单列成功响应到 DOM 的时间，不把响应时间、事件到达或仅在测试中拼出的 DOM 当成提交到更新。负延迟、缺 offset 或无法匹配真实事件时 FAIL。若记录P95，使用 nearest-rank，仅为这次功能样本的观察值，报告仍固定 `performanceSloVerified=false`、`loadTestStatus=DEFERRED_BY_USER`，不据此判断性能或容量通过。
 
 每个账号两标签共享一条原生 EventSource 的连接预算；记录实际 CDP 协议、连接数和 heartbeat/resource-changed/resync-required、断开后的 Last-Event-ID 及首帧 resync。后台标签按产品的 visibility 规则不纳入前台 P95，另以真实 focus 验证收敛；不覆盖 `document.visibilityState`。每秒记录浏览器 cgroup memory/cpu/pids、OOM 计数与 runner 线程样本，后台服务资源及慢客户端队列仍需 runtime 单独采证。
 

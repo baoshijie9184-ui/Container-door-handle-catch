@@ -506,12 +506,12 @@
   "gates": [
     "No old-name views or SQL rewriting fallback",
     "All source rows and columns have explicit data-preserving mapping",
-    "Fresh schema and restored real-data migration both pass on ECS MySQL",
+    "Fresh schema and restored real-data migration both pass on the Linux host MySQL",
     "Runtime operates directly on new schema",
     "Permissions, quotas, approvals, retries, fencing and historical totals verified",
     "New-write rollback or recovery validated",
     "Count checks exact object names across all admitted business schemas; service-owned copies count separately",
     "Production still unchanged until verified deployment and data cutover",
-    "Final ECS status must be Stopped and StopCharging"
+    "Final temporary verification resources must be stopped and cleaned up"
   ]
 }

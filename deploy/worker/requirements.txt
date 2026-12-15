@@ -1,6 +1,8 @@
-torch==2.5.1+cpu
-torchvision==0.20.1+cpu
+torch==2.5.1+cu124
+torchvision==0.20.1+cu124
 numpy==1.26.4
+ultralytics==8.4.52
+opencv-python==4.11.0.86
 Pillow==11.3.0
 PyWavelets==1.8.0
 PyYAML==6.0.2

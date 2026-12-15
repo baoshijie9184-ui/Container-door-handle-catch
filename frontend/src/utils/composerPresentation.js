@@ -21,14 +21,6 @@ export function composerDefaultModel(state = {}) {
   return defaultModelLabel({ ...state, models })
 }
 
-export function composerUploadHint(state = {}, disabled = false) {
-  if (!state.filesLoaded && !state.filesEnabled) return '附件工作区尚未就绪，请先核对服务状态'
-  if (!state.filesEnabled) return '当前服务未启用会话文件上传'
-  if (state.busy) return '正在处理附件或模型选择，请稍候'
-  if (disabled) return '当前消息输入暂不可用，请先核对会话与运行状态'
-  return '上传本人会话文件，发送时以文件编号引用'
-}
-
 export function composerModelTitle(state = {}, locked = false, disabled = false) {
   const model=(Array.isArray(state.models) ? state.models : []).find(item=>item?.id===state.modelId)
   const label=state.modelId ? model ? modelLabel(model) : state.modelId+'（已不可用）' : composerDefaultModel(state)

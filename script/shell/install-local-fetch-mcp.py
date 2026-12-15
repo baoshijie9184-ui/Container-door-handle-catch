@@ -1,6 +1,6 @@
 """Build pinned Fetch artifacts in a prevalidated directory; this does not start a service.
 
-Used both by Docker image builds and supervised ECS installation. ECS runtime
+Used both by Docker image builds and supervised host installation. Host runtime
 checks belong to deployment/execution entry points, not this artifact builder.
 """
 import argparse

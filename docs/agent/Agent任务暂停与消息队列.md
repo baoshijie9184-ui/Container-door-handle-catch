@@ -1,6 +1,6 @@
 # Agent 任务暂停、消息排队与运行中引导
 
-2026-10-17，`java-cloud`。主站 Vue 与独立 React/AG-UI 使用同一套后端对话控制。功能默认关闭，本轮未在 ECS 迁移或发布。
+2026-10-17，`java-cloud`。主站 Vue 与独立 React/AG-UI 使用同一套后端对话控制。功能默认关闭，本轮未在 本机迁移或发布。
 
 ## 开源参考及兼容性
 
@@ -60,4 +60,4 @@ AGENT_CONVERSATION_CONTROL_ENABLED=true
 
 证据为 `work/conversation-control-final-verify.log`、`work/conversation-control-node.log`、`work/conversation-control-react-node.log`、`work/conversation-control-*-build.log`、`work/conversation-control/results.json` 及浏览器回归日志；桌面/手机截图在 `work/conversation-control/`。
 
-尚需真实 MySQL/ECS 迁移发布验收、真实模型语义评测、多账号容量及调度公平性、队列/审计保留治理。跨进程 SDK 状态恢复与跨实例实时暂停不在本轮实现范围，继续保留 N06/P17。
+尚需真实 MySQL/本机迁移发布验收、真实模型语义评测、多账号容量及调度公平性、队列/审计保留治理。跨进程 SDK 状态恢复与跨实例实时暂停不在本轮实现范围，继续保留 N06/P17。

@@ -25,7 +25,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-/** Actual V16/V33/V35 source and distinct compact target; both ECS disposable schemas must be pre-provisioned empty. */
+/** Actual V16/V33/V35 source and distinct compact target; both host disposable schemas must be pre-provisioned empty. */
 @EnabledIfSystemProperty(named="agent.research.copy.source-config",matches=".+")
 @EnabledIfSystemProperty(named="agent.research.copy.target-config",matches=".+")
 class ResearchExportMigrationMySqlTest {

@@ -38,7 +38,8 @@ def api(route):
         if mode=='lost-response':return reply(route,{'message':'移除结果尚未核实 请刷新后核对'},status=503)
         return reply(route,state)
     if path=='/api/chat-assistant/agent-health':return reply(route,{'framework':'AgentScope'},wrapped=True)
-    if path=='/api/chat-assistant/session':return reply(route,{'sessionId':'fixture','messages':[]},wrapped=True)
+    if path=='/api/chat-assistant/sessions':return reply(route,[{'sessionId':'fixture'}],wrapped=True)
+    if path=='/api/chat-assistant/sessions/fixture':return reply(route,{'sessionId':'fixture','messages':[]},wrapped=True)
     return reply(route,[],wrapped=True)
 
 def check(name,action):

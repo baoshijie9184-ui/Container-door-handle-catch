@@ -7,20 +7,20 @@ from fastapi.testclient import TestClient
 from memory_service import main
 from memory_service.lifecycle import GovernedVectorStore
 from memory_service.qdrant_store import LogicalQdrantStore
-from tests_python.qdrant_fixture import ecs_memory_qdrant
+from tests_python.qdrant_fixture import local_memory_qdrant
 
 USER,APP='doorhandlecatch:user:42','doorhandlecatch'
 
 
 @pytest.fixture
-def native(tmp_path,monkeypatch,isolate_memory_receipts,ecs_memory_qdrant):
+def native(tmp_path,monkeypatch,isolate_memory_receipts,local_memory_qdrant):
     monkeypatch.setenv('MEM0_TELEMETRY','false');monkeypatch.setenv('ANONYMIZED_TELEMETRY','false');monkeypatch.setenv('MEM0_BRIDGE_TOKEN','fixture');monkeypatch.setenv('MEM0_DUPLICATE_REVIEW_ENABLED','true')
     from mem0 import Memory
     import mem0.memory.main as sdk
     monkeypatch.setattr(sdk,'capture_event',lambda *args,**kwargs:None)
     monkeypatch.setattr(sdk,'lemmatize_for_bm25',lambda text:text)
     monkeypatch.setattr(sdk,'extract_entities_batch',lambda texts:[[] for _ in texts])
-    vector_config, qdrant_client = ecs_memory_qdrant
+    vector_config, qdrant_client = local_memory_qdrant
     memory=Memory.from_config({
         'llm':{'provider':'openai','config':{'api_key':'fixture','model':'fixture','openai_base_url':'http://127.0.0.1:1/v1'}},
         'embedder':{'provider':'openai','config':{'api_key':'fixture','model':'fixture','embedding_dims':32,'openai_base_url':'http://127.0.0.1:1/v1'}},

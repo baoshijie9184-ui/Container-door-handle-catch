@@ -47,17 +47,6 @@ export function workbenchEmpty(tab,state) {
 }
 export function workbenchTime(value) { return value ? beijingDateTime(value) : '' }
 export function taskStepStatus(status) { return typeof status === 'string' ? status.toUpperCase() : '' }
-export function taskListSummary(tasks) {
-  if (!Array.isArray(tasks) || !tasks.length) return ''
-  const completed = tasks.filter(task => ['DONE', 'COMPLETED'].includes(taskStepStatus(task?.status))).length
-  const failed = tasks.filter(task => taskStepStatus(task?.status) === 'FAILED').length
-  return `已完成 ${completed} / ${tasks.length} 个步骤${failed ? `，失败 ${failed} 个` : ''}`
-}
-export function workbenchAnswer(answer) {
-  if (typeof answer === 'string') return answer || '未记录回答内容'
-  if (Array.isArray(answer) && answer.every(value => typeof value === 'string')) return answer.join('、') || '未记录回答内容'
-  return '未记录回答内容'
-}
 
 // Mirror the existing question/feedback input bounds for display and submit state.
 // These checks never grant permission; the original versioned command remains authoritative.
@@ -81,42 +70,12 @@ export function workbenchAnswerReady(data, answer) {
     new Set(answer).size === answer.length && answer.every(value => options.includes(value))
 }
 
-export function workbenchFileGroups(files = [], query = '') {
-  const rows = Array.isArray(files) ? files : []
-  const folders = [
-    { key:'uploads', label:'上传资料', icon:'Upload', note:'本人上传，按文件编号引用' },
-    { key:'artifacts', label:'生成产物', icon:'DocumentChecked', note:'Agent 生成的报告与数据文件' },
-    { key:'context', label:'上下文资料', icon:'Files', note:'执行记录使用的私有资料，暂不提供手动移出' }
-  ]
-  if(rows.some(file => !folders.some(folder => folder.key === file.folder))) folders.push({key:'other',label:'未分类资料',icon:'Files',note:'分类尚未核对，可预览或下载'})
-  return folders.map(folder => ({...folder,readOnly:['context','other'].includes(folder.key),files:rows.filter(file => (folder.key==='other' ? !['uploads','artifacts','context'].includes(file.folder) : file.folder===folder.key) && workbenchFileMatches(file,query))}))
-}
 export function workbenchFileMatches(file, query = '') {
   const needle = query.trim().toLowerCase()
   return !needle || [file?.name,file?.id,file?.resourceId,file?.fileId].filter(value=>typeof value==='string').join(' ').toLowerCase().includes(needle)
 }
 // Group only the references returned for this session. No additional reads or permission inference.
 // Keep first-seen order so workbench refreshes do not reorder the reader's current list.
-export function workbenchBusinessFileGroups(files = [], query = '') {
-  const groups = new Map()
-  for (const file of Array.isArray(files) ? files : []) {
-    if (!file || !['DETECTION','REPORT'].includes(file.kind) || typeof file.resourceId !== 'string') continue
-    const key = JSON.stringify([file.kind,file.resourceId])
-    if (!groups.has(key)) groups.set(key,{
-      key,resourceId:file.resourceId,label:file.kind==='REPORT'?'检测报告':'检测任务',
-      icon:file.kind==='REPORT'?'DocumentChecked':'Picture',total:0,files:[]
-    })
-    const group = groups.get(key)
-    group.total += 1
-    if (workbenchFileMatches(file,query)) group.files.push(file)
-  }
-  return [...groups.values()].filter(group=>group.files.length)
-}
-export function workbenchFileSummary(files = []) {
-  const rows = Array.isArray(files) ? files : []
-  const bytes = rows.every(file => Number.isSafeInteger(file?.bytes) && file.bytes>=0) ? rows.reduce((sum,file)=>sum+file.bytes,0) : null
-  return {count:rows.length,size:composerAttachment({bytes:Number.isSafeInteger(bytes)?bytes:null}).size}
-}
 export function workbenchUsagePurpose(purpose) {
   return ({SESSION_TOTAL:'本会话已记录汇总',CONTEXT_COMPACTION:'上下文摘要',AGENT_REASONING:'Agent 推理'})[purpose] || purpose || '用途未记录'
 }

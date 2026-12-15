@@ -20,7 +20,7 @@ def api(route):
  (OUT/'requests-debug.json').write_text(json.dumps(requests,ensure_ascii=False,indent=2),encoding='utf8')
  if path=='/api/auth/check':return reply(route,{'username':'supervisor.demo','role':'SUPERVISOR'},False)
  if path=='/api/chat-assistant/sessions':return reply(route,[session],False)
- if path.startswith('/api/chat-assistant/sessions/') or path=='/api/chat-assistant/session':return reply(route,session,False)
+ if path.startswith('/api/chat-assistant/sessions/'):return reply(route,session,False)
  if path.endswith('/agent-health'):return reply(route,{'framework':'AgentScope','mode':'CONFIRMABLE','runJournalEnabled':True},False)
  if path=='/api/agent/actions':return reply(route,[])
  if path == '/api/agent/actions/page': return reply(route, {'items': [], 'nextCursor': None})

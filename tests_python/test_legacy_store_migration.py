@@ -1,4 +1,4 @@
-"""Read-only legacy preservation/source checks; new target is Qdrant. Execute on ECS."""
+"""Read-only legacy preservation/source checks; new target is Qdrant. Execute on Linux host."""
 from pathlib import Path
 import importlib.util
 import io
@@ -391,7 +391,7 @@ class LegacyStorePreservationTests(unittest.TestCase):
         bundle["records"][0]["textSha256"] = migration.sha(bundle["records"][0]["document"].encode("utf8"))
         policy = rag_policy(bundle)
         java = os.environ.get("DOORHANDLE_MIGRATION_JAVA") or shutil.which("java")
-        self.assertTrue(java, "ECS verification requires its existing JDK source-file launcher")
+        self.assertTrue(java, "Host verification requires its existing JDK source-file launcher")
         path = self.root / "rag-embeddings.json"
         report = migration.rag_reembed(bundle, policy, ROOT / migration.JAVA_EMBEDDER, java, self.root / "java-work", path)
         self.assertFalse(report["modelCallsPerformed"])

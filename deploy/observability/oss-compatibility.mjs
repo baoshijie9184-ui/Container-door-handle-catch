@@ -1,4 +1,4 @@
-// ECS-only fixture; reuse the pinned Langfuse worker's own AWS SDK dependency.
+// Host-only fixture; reuse the pinned Langfuse worker's own AWS SDK dependency.
 // Never print endpoints, credentials, signed URLs or raw provider errors.
 import { createRequire } from 'node:module';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';

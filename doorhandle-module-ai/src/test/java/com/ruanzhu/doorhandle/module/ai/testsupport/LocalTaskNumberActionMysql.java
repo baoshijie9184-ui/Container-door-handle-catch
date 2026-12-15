@@ -5,7 +5,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import java.nio.file.Path;
 
-/** Explicit local runner for this feature. Existing ECS admission and defaults remain unchanged. */
+/** Explicit local runner for this feature. Existing host admission and defaults remain unchanged. */
 final class LocalTaskNumberActionMysql {
  private LocalTaskNumberActionMysql(){}
  static DriverManagerDataSource open(String file)throws Exception{

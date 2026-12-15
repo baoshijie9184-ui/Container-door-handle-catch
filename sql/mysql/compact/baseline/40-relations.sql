@@ -1,4 +1,4 @@
--- Cross-table relations for the compact 29-table schema; source-only build until ECS validation.
+-- Cross-table relations for the compact 29-table schema; source-only build until host validation.
 
 -- core-relations.sql
 -- Current associations retain the observed source actions. Historical usage

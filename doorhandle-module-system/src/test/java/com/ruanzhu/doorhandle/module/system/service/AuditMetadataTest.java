@@ -5,7 +5,7 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.web.context.request.*;
 import static org.assertj.core.api.Assertions.*;
 
-/** Exact mutation metadata contracts; execute through the existing ECS suite. */
+/** Exact mutation metadata contracts; execute through the existing host suite. */
 class AuditMetadataTest {
     record Claim(String expectedVersion) { }
     record Model(Long rowVersion,String version) { }

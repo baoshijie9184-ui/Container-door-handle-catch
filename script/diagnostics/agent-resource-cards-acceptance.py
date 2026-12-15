@@ -93,7 +93,7 @@ def api(route):
         return reply(route, {'cards': resolved}, raw=True)
     if path == '/api/auth/check': return reply(route, {'username': 'boss.demo', 'role': 'SUPERVISOR', 'identity': {'departmentName': '检测中心'}})
     if path == '/api/chat-assistant/sessions': return reply(route, [session, alert_session, operations_session])
-    if path.startswith('/api/chat-assistant/sessions/') or path == '/api/chat-assistant/session': return reply(route, operations_session if path.endswith('/operations-session') else alert_session if path.endswith('/alert-session') else session)
+    if path.startswith('/api/chat-assistant/sessions/'): return reply(route, operations_session if path.endswith('/operations-session') else alert_session if path.endswith('/alert-session') else session)
     if path == '/api/chat-projects': return reply(route, [])
     if path == '/api/agent/actions': return reply(route, [], raw=True)
     if path == '/api/agent/actions/page': return reply(route, {'items': [], 'nextCursor': None},raw=True)

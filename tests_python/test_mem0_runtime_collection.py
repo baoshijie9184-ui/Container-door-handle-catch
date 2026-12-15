@@ -1,4 +1,4 @@
-"""Configuration-only ECS regressions: no SDK creation, database or provider calls."""
+"""Configuration-only host regressions: no SDK creation, database or provider calls."""
 import copy
 
 import pytest

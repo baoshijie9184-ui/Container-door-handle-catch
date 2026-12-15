@@ -30,7 +30,7 @@ def admitted_clone(runtime, work, docs, proofs, context):
     raw_config = audit.read_control(config_path)
     config, identity, config_sha = runtime.load_config(config_path)
     audit.need(config_sha == audit.digest(raw_config) and identity == context['identity']
-        and owner.get('phase') == 'PREPARED' and config['scope'] == 'ecs-disposable-migration'
+        and owner.get('phase') == 'PREPARED' and config['scope'] == 'lab-disposable-migration'
         and config['client']['kind'] == 'docker' and config['client']['containerId'] == owner.get('containerId')
         and config['client']['containerId'] != owner.get('sourceContainerId')
         and config['serverUuid'] == owner.get('serverUuid') != owner.get('sourceServerUuid')
@@ -58,13 +58,13 @@ def admitted_clone(runtime, work, docs, proofs, context):
     audit.need(audit.digest(observed_raw) == reviewed['reviewedSourceSnapshotSha256'], 'REVIEWED_SOURCE_OBSERVATION_DRIFT')
     observed = audit.decode(observed_raw); source = docs['sourceManifest']
     audit.need(observed.get('kind') == 'doorhandle-compact-source-observation'
-        and observed.get('status') == 'FROZEN_SOURCE_OBSERVED' and observed.get('ecs') == identity
+        and observed.get('status') == 'FROZEN_SOURCE_OBSERVED' and observed.get('host') == identity
         and observed.get('serverUuid') == config['serverUuid'] and observed.get('sourceSchema') == config['sourceSchema']
         and observed.get('sourceTableCount') == 131 and observed.get('sourceSnapshotSha256') == source['snapshotSha256']
         and observed.get('sourceMetadataSha256') == source['metadataSha256']
         and observed.get('contractSha256') == audit.digest((ROOT / 'docs/database/compact-schema-contract.json').read_bytes()),
         'WHOLE_REVIEWED_SOURCE_OBSERVATION_BINDING_DRIFT')
-    receipt = runtime.validate_migration_receipt(receipt_path, {'ecs': identity, 'scope': config['scope'],
+    receipt = runtime.validate_migration_receipt(receipt_path, {'host': identity, 'scope': config['scope'],
         'serverUuid': config['serverUuid'], 'sourceSchema': config['sourceSchema'], 'targetSchema': config['targetSchema']})
     audit.need(receipt == values['wholeReceipt'], 'WHOLE_RECEIPT_CHANGED_DURING_ADMISSION')
     return config, {config_path: config_sha, reviewed_path: audit.digest(reviewed_raw),
@@ -130,12 +130,12 @@ def main(argv=None):
         parser.add_argument('--' + flag + '-sha256', required=True)
     args = parser.parse_args(argv)
     try:
-        audit.need(sys.platform == 'linux', 'ECS_LINUX_COLLECTION_ONLY')
+        audit.need(sys.platform == 'linux', 'HOST_LINUX_COLLECTION_ONLY')
         root = Path(args.root); checkout = root / 'verification' / args.tag / 'checkout'; work = checkout / 'work'
         audit.need(root.is_absolute() and '..' not in root.parts and root.resolve(strict=True) == root
             and checkout == ROOT, 'FIXED_BUILD_CHECKOUT_REQUIRED')
         context = {'release': args.tag, 'commit': args.commit, 'sourceSha256': args.source_sha256,
-            'identity': {'instanceId': args.instance_id, 'machineId': args.machine_id, 'executionLocation': 'ECS'}}
+            'identity': {'instanceId': args.instance_id, 'machineId': args.machine_id, 'executionLocation': 'LOCAL_LINUX'}}
         audit.validate_context(context)
         paths = audit.classification_paths(checkout)
         # This tracked document is fixed by the source archive, not a secret.

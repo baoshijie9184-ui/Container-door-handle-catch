@@ -10,7 +10,7 @@ import pytest
 PROJECT = Path(__file__).resolve().parents[1]
 MISSING = object()
 SERVER_UUID = '11111111-1111-1111-1111-111111111111'
-RECOVERY_SCOPE = 'ecs-disposable-migration'
+RECOVERY_SCOPE = 'lab-disposable-migration'
 RESTORE_SCHEMA = 'doorhandle_legacy_restore_0123456789'
 MIGRATION_CONTEXT = {'kind': 'synthetic-owned-recovery'}
 
@@ -50,7 +50,7 @@ def verified_copy_evidence(source_digest):
     return {'schemaVersion': 1, 'kind': 'doorhandle-compact-migration-evidence', 'status': 'COPY_VERIFIED',
             'migrationContext': MIGRATION_CONTEXT, 'sourceSnapshotSha256': source_digest,
             'scope': RECOVERY_SCOPE, 'serverUuid': SERVER_UUID, 'attempt': 'a' * 32,
-            'ecs': {'instanceId': 'i-test', 'machineId': 'b' * 32}, 'sourceSchema': 'doorhandledb',
+            'host': {'instanceId': 'i-test', 'machineId': 'b' * 32}, 'sourceSchema': 'doorhandledb',
             'targetSchema': 'doorhandle_compact_candidate_0123456789', 'contractSha256': 'c' * 64,
             'sqlSha256': 'd' * 64, 'copyPlanSha256': 'e' * 64, 'targetMetadataSha256': 'f' * 64}
 
@@ -184,5 +184,5 @@ def test_restore_explicitly_uses_the_backup_policy_including_unmarked_legacy(mod
     result = runtime.restore_backup(Mysql(), manifest_path, RESTORE_SCHEMA, modules.root / 'work/recovery', evidence_path)
     assert selected == [None if policy is MISSING else policy]
     assert result['status'] == 'VERIFIED' and result['expectedSnapshotSha256'] == original['snapshotSha256']
-    assert result['ecs'] == evidence['ecs']
+    assert result['host'] == evidence['host']
     assert result['restoredSnapshotSha256'] == original['snapshotSha256'] and original == before

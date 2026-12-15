@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run on the existing Linux ECS, from a reviewed checkout. Does not restart the business app.
+# Run on the Linux host, from a reviewed checkout. Does not restart the business app.
 set -euo pipefail
 umask 077
 runtime=${1:?existing private runtime directory required}
@@ -44,7 +44,7 @@ path=pathlib.Path(sys.argv[1])
 original=path.read_text()
 values=dict(line.split('=',1) for line in original.splitlines() if re.match(r'^[A-Z_][A-Z_0-9]*=',line))
 if not values.get('MCP_SERVER_PUBLIC_IPS'):
-    raise SystemExit('Set MCP_SERVER_PUBLIC_IPS to the verified ECS public IP(s) first')
+    raise SystemExit('Set MCP_SERVER_PUBLIC_IPS to the verified host public IP(s) first')
 updates={'MCP_FETCH_IMAGE':sys.argv[2], 'MCP_EGRESS_IMAGE':sys.argv[3], 'MCP_DOCKER_GID':sys.argv[4],
     'AGENT_LOCAL_MCP_ENABLED':'true', 'AGENT_MCP_GATEWAY_SECRET': values.get('AGENT_MCP_GATEWAY_SECRET') or secrets.token_hex(32),
     'AGENT_MCP_GATEWAY_KEY': values.get('AGENT_MCP_GATEWAY_KEY') or secrets.token_hex(32)}

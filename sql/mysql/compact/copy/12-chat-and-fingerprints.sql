@@ -1,4 +1,4 @@
--- Source artifact only. Run on the admitted ECS against a fresh compact target.
+-- Source artifact only. Run on the admitted Linux host against a fresh compact target.
 -- The orchestrator holds an independent READ lock on the entire frozen source.
 -- Preserve source DATETIME values as recorded; no import clock replaces an unknown source time.
 -- Render __SOURCE_SCHEMA__ only after validating the schema identifier.

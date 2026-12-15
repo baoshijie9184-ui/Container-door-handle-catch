@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Preserve legacy stores and migrate only to an offline, admitted ECS candidate.
+"""Preserve legacy stores and migrate only to an offline, admitted Linux host candidate.
 
 Never loads a workstation Mem0 process or overwrites a live cloud volume. Original
 vectors, text and history stay in private exports and byte-identical snapshots.
@@ -222,9 +222,9 @@ def project(bundle, mapping):
 def verify_accounts(mapping, proof_path, identity=None):
     require(file_sha(proof_path) == mapping.get("currentAccountProofSha256"), "Current account proof differs from mapping")
     proof = read_json(proof_path)
-    require(proof.get("verifiedOnEcs") is True, "Account identities were not verified on ECS")
+    require(proof.get("verifiedOnHost") is True, "Account identities were not verified on host")
     if identity is not None:
-        require(proof.get("identity") == identity, "Account proof is for another ECS")
+        require(proof.get("identity") == identity, "Account proof is for another host")
         verified = dt.datetime.fromisoformat(proof.get("verifiedAtUtc", ""))
         require(verified.tzinfo is not None and 0 <= (dt.datetime.now(dt.timezone.utc) - verified).total_seconds() <= 7200,
                 "Account proof must be refreshed for this migration session")
@@ -475,7 +475,7 @@ def verify_bridge(bundle, mapping, bridge_config, receipt_path, identity):
     parsed = urllib.parse.urlsplit(base)
     require(parsed.scheme in ("http", "https") and parsed.hostname and not parsed.username and not parsed.password and not parsed.query and not parsed.fragment, "Invalid bridge base URL")
     if parsed.hostname != "localhost":
-        require(ipaddress.ip_address(parsed.hostname).is_private, "Bridge verification must use the ECS internal interface")
+        require(ipaddress.ip_address(parsed.hostname).is_private, "Bridge verification must use the host internal interface")
     token = bridge_config.get("token")
     require(isinstance(token, str) and bool(token), "Bridge token is missing")
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
@@ -572,7 +572,7 @@ def admit_candidate(root, scope, bundle, identity):
     proof = read_json(admission.get("restoreProofPath", ""))
     require(proof.get("status") == "RESTORED_VERIFIED" and proof.get("archiveSha256") == admission.get("sourceBackupSha256")
             and proof.get("identity") == identity and proof.get("fullVolume") is True,
-            "Current full-volume backup needs an ECS restore verification proof")
+            "Current full-volume backup needs a host restore verification proof")
     return admission
 
 
@@ -697,7 +697,7 @@ def validate_preservation_plan(manifest):
                     and re.fullmatch(r"[a-f0-9]{64}", row["sha256"])
                     and row["reason"] == "global Mem0 provider configuration outside business-data inventory; raw hash only, no decoding or archive member"
                     for row in excluded), "Only the named unarchived global provider configuration may be described")
-    require(manifest["permissionPolicy"] == "original modes/ownership/NTFS SDDL retained privately; ECS access stays owner-only",
+    require(manifest["permissionPolicy"] == "original modes/ownership/NTFS SDDL retained privately; host access stays owner-only",
             "Unexpected preservation permissions policy")
     business = [row for label in ("personal_chroma", "legacy_history", "rag_chroma") for row in groups[label]]
     require(preservation_member_inventory(business) == LEGACY_MEMBER_INVENTORY_SHA256,
@@ -726,7 +726,7 @@ def preserve_sources(inventory, roots, destination):
     """Byte-only preservation; never opens SQLite/Chroma, even on a workstation.
 
     roots maps the three inventory source names to ORIGINAL, unchanged trees.
-    The resulting private directory is the unit to transfer and retain on ECS.
+    The resulting private directory is the unit to transfer and retain on the host.
     """
     require(set(roots) == set(inventory.get("sources", {})), "Every inventory source needs an explicit root")
     kafka_profile = inventory.get("profile") == PRESERVATION_KAFKA_PROFILE
@@ -769,7 +769,7 @@ def preserve_sources(inventory, roots, destination):
     archive = output / "originals.tar"
     manifest = {"format": FORMAT, "kind": "legacy-stores-byte-preservation", "inventorySha256": sha(canonical(inventory)),
                 "files": planned, "directories": directories, "originalBytes": total, "excludedFiles": excluded,
-                "permissionPolicy": "original modes/ownership/NTFS SDDL retained privately; ECS access stays owner-only"}
+                "permissionPolicy": "original modes/ownership/NTFS SDDL retained privately; host access stays owner-only"}
     if "profile" in inventory:
         manifest.update(profile=inventory["profile"], memberInventorySha256=preservation_member_inventory(planned))
         if kafka_profile:
@@ -798,7 +798,7 @@ def preserve_sources(inventory, roots, destination):
 
 
 def verify_preservation(snapshot, restore=None):
-    """Verify every archive byte; optionally recover into a NEW private ECS tree."""
+    """Verify every archive byte; optionally recover into a NEW private host tree."""
     root = safe_path(snapshot)
     require((root / "snapshot.json").stat().st_size <= PRESERVATION_MAX_MANIFEST, "Private preservation manifest exceeds its bound")
     manifest = read_json(root / "snapshot.json")
@@ -1188,7 +1188,7 @@ def main():
         report = preserve_sources(read_json(args.inventory), read_json(args.roots), args.output)
     elif args.action == "snapshot-verify":
         if args.restore:
-            require(args.expected_instance_id and args.expected_machine_id, "Restoring original stores requires ECS identity arguments")
+            require(args.expected_instance_id and args.expected_machine_id, "Restoring original stores requires host identity arguments")
             retired_remote_identity(args.expected_instance_id, args.expected_machine_id)
         report = verify_preservation(args.snapshot, args.restore)
     elif args.action == "export":

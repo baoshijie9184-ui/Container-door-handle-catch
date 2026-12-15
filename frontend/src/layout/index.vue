@@ -531,15 +531,6 @@ const menuTitleMap = computed(() => Object.fromEntries(visibleNavGroups.value
 
 const activeMenu = computed(() => {
   const path = route.path
-  const tab = route.query.tab ? String(route.query.tab) : ''
-  if (path === '/detection' && tab) {
-    const legacyMap = {
-      workspace: '/inspection/workbench',
-      history: '/inspection/history'
-    }
-    return legacyMap[tab] || '/inspection/workbench'
-  }
-  if (path === '/detection') return '/inspection/workbench'
   if (path.startsWith('/inspection/')) return path
   if (path.startsWith('/quality/')) return path
   if (path === '/device-records') return '/device-records'

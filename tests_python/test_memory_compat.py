@@ -328,7 +328,7 @@ def native_install(tmp_path,monkeypatch):
     candidate={'release':tag,'commit':commit,'sourceSha256':source,'identity':identity,
         'originalVolumes':{'mem0':'project-memory','chroma':'project-chroma'},'originalContainers':{'mem0':MEMORY,'chroma':'f'*64}}
     candidate_sha=native_write(work/'legacy-candidate.json',candidate)
-    freeze={'schemaVersion':1,'kind':'doorhandle-source-writer-freeze','ecs':{**identity,'executionLocation':'ECS'},'writerContainers':[MEMORY,BACKEND,'f'*64]}
+    freeze={'schemaVersion':1,'kind':'doorhandle-source-writer-freeze','host':{**identity,'executionLocation':'LOCAL_LINUX'},'writerContainers':[MEMORY,BACKEND,'f'*64]}
     freeze_sha=native_write(output.parent/'source-freeze.json',freeze)
     phase_dir=work.parent/'runtime-acceptance';references={}
     for phase in ('after-start','after-restart','after-volume-restore'):
@@ -345,7 +345,7 @@ def native_install(tmp_path,monkeypatch):
     activation={**{key:candidate[key] for key in ('release','commit','sourceSha256','identity')},
         'kind':'doorhandle-native-semantic-activation','status':'VERIFIED_AND_ACTIVATED','candidateSha256':candidate_sha,
         'productionDataMaterialized':False,'candidateSemanticVerified':True,'verifications':references}
-    activation['identity']={**identity,'executionLocation':'ECS'}
+    activation['identity']={**identity,'executionLocation':'LOCAL_LINUX'}
     activation_file=phase_dir/'native-semantic-activation.json';activation_sha=native_write(activation_file,activation)
     snapshots={};pristine={};volumes={};labels={}
     for service,key in (('mem0','doorhandle-mem0-qdrant'),('chroma','doorhandle-qdrant')):
@@ -387,7 +387,7 @@ def native_install(tmp_path,monkeypatch):
         'images':{'mem0':OLD,'backend':OLD,'qdrant':NEW},'originalVolumes':candidate['originalVolumes'],
         'candidateSemanticVerified':True,'productionDataMaterialized':True,'runtimeTestVolumesPublished':False,
         'originalVolumesMountedReadOnly':True,'freshIndependentRestoreVerified':True,'sourceDriftDetected':False,
-        'privateCredentialFileCopiedIntoPayload':False,'credentialSource':'EXISTING_PRIVATE_ECS_ENV',
+        'privateCredentialFileCopiedIntoPayload':False,'credentialSource':'EXISTING_PRIVATE_HOST_ENV',
         'embeddingProfile':guard.NATIVE_PROFILE,'embeddingCollection':guard.NATIVE_COLLECTION,'embeddingDimensions':1024,
         'vectorBackend':'qdrant','storageGeneration':guard.VECTOR_GENERATION,
         'ragManifestSha256':'e'*64,'activeRecords':30,'importedHistoryRows':30,'importedMessageRows':25,
@@ -530,17 +530,17 @@ def test_native_overlay_without_binding_or_bge_config_without_proof_is_refused(t
         guard.prepare(tmp_path,{'services':{'mem0':{'image':OLD,'environment':{'EMBEDDING_PROFILE':guard.NATIVE_PROFILE}}}})
 
 
-@pytest.mark.parametrize('damage',['wrong-instance','wrong-machine','non-ecs','two-key-context'])
-def test_freeze_and_semantic_ecs_contexts_require_three_keys_and_match_the_two_key_binding(damage):
+@pytest.mark.parametrize('damage',['wrong-instance','wrong-machine','non-local-linux','two-key-context'])
+def test_freeze_and_semantic_host_contexts_require_three_keys_and_match_the_two_key_binding(damage):
     expected={'instanceId':'i-fixture123','machineId':'c'*32}
-    context={**expected,'executionLocation':'ECS'}
-    assert guard.native_ecs_context(context,expected)
+    context={**expected,'executionLocation':'LOCAL_LINUX'}
+    assert guard.native_host_context(context,expected)
     assert guard.native_identity(expected) and not guard.native_identity(context)
     if damage=='wrong-instance':context['instanceId']='i-other123'
     elif damage=='wrong-machine':context['machineId']='f'*32
-    elif damage=='non-ecs':context['executionLocation']='WORKSTATION'
+    elif damage=='non-local-linux':context['executionLocation']='WORKSTATION'
     else:context.pop('executionLocation')
-    assert not guard.native_ecs_context(context,expected)
+    assert not guard.native_host_context(context,expected)
 
 
 def test_native_state_cli_accepts_stdin_effective_config_without_printing_or_writing_its_credentials(native_install,monkeypatch,capsys):

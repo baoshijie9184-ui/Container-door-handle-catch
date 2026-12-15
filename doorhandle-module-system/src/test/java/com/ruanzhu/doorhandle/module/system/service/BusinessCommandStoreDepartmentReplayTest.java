@@ -11,7 +11,7 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-/** ECS source codec regressions; command identity/digest validation remains in the owning aspect. */
+/** host source codec regressions; command identity/digest validation remains in the owning aspect. */
 class BusinessCommandStoreDepartmentReplayTest {
     private record OtherReply(Long id,String name,Long revision) { }
     private final JdbcTemplate jdbc=mock(JdbcTemplate.class);

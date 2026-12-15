@@ -79,7 +79,7 @@ for route in mapping['tables']:
         rows.append([name,target,source_col,target_col,int(is_optional),*source_meta,*target_meta])
         if is_optional:optional[name].append(source_col)
 
-# The observed ECS source additionally uses id AUTO_INCREMENT PRIMARY KEY and
+# The observed host source additionally uses id AUTO_INCREMENT PRIMARY KEY and
 # model_id UNIQUE. Keep the original no-id source contract, admitting only this
 # reviewed alternative. model_id remains the application's business identity.
 model_route=next(route for route in mapping['tables'] if route['sourceTable']=='model_management')
@@ -294,9 +294,9 @@ with (ROOT/'sql/mysql/compact/copy/10-core.sql').open('w',encoding='utf-8',newli
 # A test source reconstructed from captured SOURCE declarations, not renamed target tables.
 fixture_order=['organization_department','employee','users','account_employee_binding','model_management','device_management','device_usage_record','device_capture_alert','detection_work_unit','chat_session','detection_task','detection_work_unit_image','detection_quality_report','image_detection_data']
 for observed in (False,True):
-    fixture=['-- Historical source fixture from saved inventory and frozen #341 declarations. ECS disposable schemas only.']
+    fixture=['-- Historical source fixture from saved inventory and frozen #341 declarations. host disposable schemas only.']
     for name in fixture_order:
-        table=(parser.parse_table(observed_variants[name]['ddl'],'ecs-341-source-backup')
+        table=(parser.parse_table(observed_variants[name]['ddl'],'historical-341-source-backup')
                if observed and name in observed_variants else sources.get(name) or source_definition(name))
         columns=[c['declaration'] for c in table['columns'].values()]
         constraints=[k for k in table['constraints'] if 'FOREIGN KEY' not in k.upper()]

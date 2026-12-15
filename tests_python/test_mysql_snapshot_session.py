@@ -1,4 +1,4 @@
-"""Verify snapshot query sessions on ECS; no local database or local test run."""
+"""Verify snapshot query sessions on host; no local database or local test run."""
 import importlib.util
 import configparser
 import json

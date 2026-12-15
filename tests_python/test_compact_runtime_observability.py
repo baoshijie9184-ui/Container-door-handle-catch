@@ -1,4 +1,4 @@
-"""Candidate metrics contracts; run only through the ECS verification matrix."""
+"""Candidate metrics contracts; run only through the unified host verification matrix."""
 import copy
 from datetime import datetime, timezone
 import hashlib
@@ -126,7 +126,7 @@ def test_private_install_uses_stdin_owned_volumes_and_never_records_token(tmp_pa
 
 def proof_files(tmp_path):
     context = {'release': 'ci-1-' + 'a' * 12, 'commit': 'a' * 40, 'sourceSha256': 'b' * 64,
-        'identity': {'executionLocation': 'ECS'}, 'project': PROJECT,
+        'identity': {'executionLocation': 'LOCAL_LINUX'}, 'project': PROJECT,
         'acceptanceProfileSha256': 'c' * 64, 'candidateBuildSha256': 'd' * 64}
     proofs = {}; readbacks = {}
     def write(path, value):

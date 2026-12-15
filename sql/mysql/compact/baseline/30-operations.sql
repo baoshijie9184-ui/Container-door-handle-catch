@@ -1,4 +1,4 @@
--- Clock protocol authored by author_legacy_clock_schema.py; ECS validation required.
+-- Clock protocol authored by author_legacy_clock_schema.py; host validation required.
 CREATE TABLE runtime_state (
  legacy_clock_json JSON NULL,
  namespace VARCHAR(64) COLLATE utf8mb4_bin NOT NULL,

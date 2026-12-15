@@ -11,7 +11,7 @@ import java.time.Duration;
 import java.util.*;
 import static org.assertj.core.api.Assertions.*;
 
-/** Execute only through the ECS test runner; no local application or database is needed to compile. */
+/** Execute only through the Linux host test runner; no local application or database is needed to compile. */
 class JdbcWorkflowFencingTest {
     public record Payload(String scheduleId, String scheduledFor, String reportDate) { }
     private JdbcTemplate jdbc; private TransactionTemplate tx;

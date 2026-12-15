@@ -22,7 +22,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-/** Real Spring proxies and admitted ECS MySQL transactions; audits must be atomic with the business write. */
+/** Real Spring proxies and admitted Linux host MySQL transactions; audits must be atomic with the business write. */
 @EnabledIfSystemProperty(named="doorhandle.operations.mysql.config",matches=".+")
 class BusinessMutationAuditTest {
     AnnotationConfigApplicationContext context;

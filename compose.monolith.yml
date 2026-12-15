@@ -1,5 +1,5 @@
 # 应用基础编排：Java 后端 + 托管 Vue/React 的 Nginx。
-# ECS 叠加 deploy/compose/ 下的中间件和检测配置。本文件作为首个 -f，保持相对路径以项目根目录为基准。
+# 叠加 deploy/compose/ 下的中间件和检测配置。本文件作为首个 -f，保持相对路径以项目根目录为基准。
 # 中间件不放入 backend 镜像；服务关系见 docs/monolith/docker-monolith-deployment.md。
 name: doorhandlecatch-monolith
 
@@ -22,13 +22,13 @@ services:
       - doorhandle-uploads:/app/uploads
       - doorhandle-agent-workspace:/app/.agentscope/workspace
       - type: bind
-        source: ${QDRANT_PRIVATE_DIR:?Set ECS private Qdrant config directory}
+        source: ${QDRANT_PRIVATE_DIR:?Set host private Qdrant config directory}
         target: /run/doorhandle-vector
         read_only: true
         bind:
           create_host_path: false
       - type: bind
-        source: ${OBSERVABILITY_SECRETS_DIR:?Set ECS private observability directory (may be empty when disabled)}
+        source: ${OBSERVABILITY_SECRETS_DIR:?Set host private observability directory (may be empty when disabled)}
         target: /run/observability-secrets
         read_only: true
         bind:

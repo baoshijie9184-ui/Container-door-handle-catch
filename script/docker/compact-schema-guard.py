@@ -170,7 +170,7 @@ def validate_migration_receipts(path, *, contract_sha, sql_sha, server_uuid, tar
             and all(evidence.get(name) == value for name, value in expected.items()), 'Migration evidence context differs')
     require(receipt.get('sourceSchema') == evidence.get('sourceSchema')
             and receipt.get('attempt') == evidence.get('attempt')
-            and receipt.get('ecs') == evidence.get('ecs')
+            and receipt.get('host') == evidence.get('host')
             and receipt.get('copyPlanSha256') == evidence.get('copyPlanSha256')
             and receipt.get('freezeEvidenceSha256') == evidence.get('freezeEvidenceSha256')
             and receipt.get('sourceSnapshotSha256') == evidence.get('sourceSnapshotSha256')
@@ -191,7 +191,7 @@ def validate_migration_receipts(path, *, contract_sha, sql_sha, server_uuid, tar
                 and proof['expectedSnapshotSha256'] == receipt.get(purpose + 'SnapshotSha256')
                 and proof.get('restoredTableCount') == (131 if purpose == 'source' else 29), 'Restoration verification is incomplete')
         require(all(proof.get(name) == receipt.get(name) for name in
-                    ('attempt', 'ecs', 'serverUuid', 'sourceSchema', 'targetSchema', 'copyPlanSha256')),
+                    ('attempt', 'host', 'serverUuid', 'sourceSchema', 'targetSchema', 'copyPlanSha256')),
                 'Restoration proof belongs to a different migration provenance')
         if purpose == 'target':
             require(proof.get('restoredMetadataSha256') == live_metadata_sha, 'Restored target structure differs from the admitted compact schema')
@@ -199,7 +199,7 @@ def validate_migration_receipts(path, *, contract_sha, sql_sha, server_uuid, tar
             require(SHA.fullmatch(receipt.get('sourceMetadataSha256', ''))
                     and proof.get('restoredMetadataSha256') == receipt['sourceMetadataSha256'],
                     'Restored source structure differs from the original complete schema')
-    return {'migrationReceiptSha256': receipt_sha, 'attempt': receipt['attempt'], 'ecs': receipt['ecs'],
+    return {'migrationReceiptSha256': receipt_sha, 'attempt': receipt['attempt'], 'host': receipt['host'],
             'sourceSchema': receipt['sourceSchema'], **expected}
 
 

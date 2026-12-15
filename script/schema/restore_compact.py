@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Restore an admitted private source/target backup into a new proof schema on ECS."""
+"""Restore an admitted private source/target backup into a new proof schema on the Linux host."""
 import argparse
 import json
 from pathlib import Path

@@ -34,7 +34,7 @@ import java.util.regex.Pattern;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-/** ECS admitted empty feature schema; real ledgers, V2 store and Spring commit events, zero provider calls. */
+/** host admitted empty feature schema; real ledgers, V2 store and Spring commit events, zero provider calls. */
 @EnabledIfSystemProperty(named="doorhandle.feature.mysql.config",matches=".+")
 class AiCollaborationMySqlTest {
     static final String MODEL="dashscope:qwen-plus";

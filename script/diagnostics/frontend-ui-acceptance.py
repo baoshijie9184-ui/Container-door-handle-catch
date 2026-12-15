@@ -40,7 +40,6 @@ def api(route):
         sid = path.split('/')[4]
         if path.endswith('/trace'): return reply(route, {'events': [], 'status': 'COMPLETED'})
         return reply(route, sessions.get(sid, sessions['demo-empty']))
-    if path == '/api/chat-assistant/session': return reply(route, sessions['demo-empty'])
     if path == '/api/chat-projects': return reply(route, [])
     if path == '/api/agent/actions': return reply(route, [], raw=True)
     if path == '/api/agent/actions/page': return reply(route, {'items': [], 'nextCursor': None},raw=True)

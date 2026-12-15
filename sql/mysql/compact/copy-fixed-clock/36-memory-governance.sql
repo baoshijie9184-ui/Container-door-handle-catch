@@ -1,4 +1,4 @@
--- Candidate, NOT EXECUTED. Distinct source/target schemas on one admitted isolated ECS server.
+-- Candidate, NOT EXECUTED. Distinct source/target schemas on one admitted isolated host server.
 -- Isolated EMPTY domain target only, source writers stopped; never alter or delete source memory.
 -- Closed source metadata contract: actual migration V26. Unknown fields or changed declarations abort.
 -- Render validated __SOURCE_SCHEMA__ and observed __SOURCE_MEMORY_OFFSET__; no host-zone inference.

@@ -2,9 +2,9 @@ import copy
 from types import SimpleNamespace
 from fastapi.testclient import TestClient
 from memory_service import main
-from tests_python.qdrant_fixture import ecs_memory_qdrant
+from tests_python.qdrant_fixture import local_memory_qdrant
 
-__all__ = ['ecs_memory_qdrant']
+__all__ = ['local_memory_qdrant']
 
 
 class FakeMemory:
@@ -134,7 +134,7 @@ def test_edit_validation_and_unknown_outcome_do_not_leak_private_text(monkeypatc
     assert response.status_code==503 and 'PRIVATE_TEXT' not in response.text
 
 
-def test_qdrant_paging_digest_matches_native_mem0_get_and_update(monkeypatch,caplog,ecs_memory_qdrant,request):
+def test_qdrant_paging_digest_matches_native_mem0_get_and_update(monkeypatch,caplog,local_memory_qdrant,request):
     """Real remote Qdrant + native Mem0 read/update; no provider calls or Chroma fallback."""
     from mem0 import Memory
     from mem0.vector_stores.qdrant import Qdrant
@@ -150,7 +150,7 @@ def test_qdrant_paging_digest_matches_native_mem0_get_and_update(monkeypatch,cap
     memory.embedding_model=SimpleNamespace(embed=lambda text,action:embeddings.append((text,action)) or [0.5,0.5]+[0.]*30)
     memory.db=SimpleNamespace(add_history=lambda *a,**k:history.append(a))
     memory._entity_store=None
-    config,_=ecs_memory_qdrant
+    config,_=local_memory_qdrant
     memory.vector_store=LogicalQdrantStore(Qdrant(**config))
     request.addfinalizer(memory.vector_store.client.close)
     memory.vector_store.insert(vectors=[[1.,0.]+[0.]*30,[0.,1.]+[0.]*30],ids=['mine','foreign'],payloads=[

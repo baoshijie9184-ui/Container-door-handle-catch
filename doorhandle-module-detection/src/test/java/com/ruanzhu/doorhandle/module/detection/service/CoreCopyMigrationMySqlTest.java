@@ -14,7 +14,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.*;
 
-/** Actual copy SQL, captured historical source declarations and complete current target DDL; ECS execution only. */
+/** Actual copy SQL, captured historical source declarations and complete current target DDL; 本机 Ubuntu execution only. */
 @EnabledIfSystemProperty(named="doorhandle.core.copy.source.config",matches=".+")
 @Execution(ExecutionMode.SAME_THREAD)
 class CoreCopyMigrationMySqlTest {
@@ -364,7 +364,7 @@ class CoreCopyMigrationMySqlTest {
         fixture=new CoreCopyMySqlFixture(true);source=fixture.source();target=fixture.target();seed();
     }
     private void useInternalModelRowIds() {
-        // Captured ECS alternative: physical id primary key, unique business model_id.
+        // Captured 本机 Ubuntu alternative: physical id primary key, unique business model_id.
         source.execute("ALTER TABLE model_management ADD UNIQUE KEY uk_model_id(model_id)");
         source.execute("ALTER TABLE model_management ADD COLUMN id BIGINT NOT NULL AUTO_INCREMENT FIRST, DROP PRIMARY KEY, ADD PRIMARY KEY(id)");
     }

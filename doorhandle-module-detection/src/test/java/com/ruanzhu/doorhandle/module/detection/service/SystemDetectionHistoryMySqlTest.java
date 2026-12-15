@@ -34,7 +34,7 @@ import static com.ruanzhu.doorhandle.module.detection.LocalIsolatedMysql.assertC
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-/** Actual MyBatis task writes + required V3 audit + commit events on admitted ECS MySQL only. */
+/** Actual MyBatis task writes + required V3 audit + commit events on admitted Linux host MySQL only. */
 @EnabledIfSystemProperty(named="doorhandle.report.mysql.config",matches=".+")
 class SystemDetectionHistoryMySqlTest {
     static final AtomicBoolean reject=new AtomicBoolean();

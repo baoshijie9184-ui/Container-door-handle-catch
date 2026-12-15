@@ -1,6 +1,6 @@
 # 持久上下文六表迁移设计
 
-状态：`SOURCE_IMPLEMENTED_ECS_NOT_RUN`。六表的生产调用已改接明确的runtime/content/audit协议，原始V44复制候选和ECS限定测试源码已编写，公共DDL由主集成阶段统一维护。当前项目保持29张目标表，不增加上下文替身表或旧表fallback。本轮仅编辑、SQL源码生成及静态检查；未执行数据库、应用、任何测试或ECS操作。旧compile08不覆盖本次新增实现，统一Maven结果以主集成最新记录为准。
+状态：`SOURCE_IMPLEMENTED_NOT_RUN`。六表的生产调用已改接明确的runtime/content/audit协议，原始V44复制候选和本机 Ubuntu限定测试源码已编写，公共DDL由主集成阶段统一维护。当前项目保持29张目标表，不增加上下文替身表或旧表fallback。本轮仅编辑、SQL源码生成及静态检查；未执行数据库、应用、任何测试或本机 Ubuntu操作。旧compile08不覆盖本次新增实现，统一Maven结果以主集成最新记录为准。
 
 ## 来源与范围
 
@@ -108,7 +108,7 @@ context 自己负责固定 origin 来源及其摘要、递归展开和每次资�
 
 | 调用者 | 已接入路径与验证边界 |
 | --- | --- |
-| `DurableContextStore` | 启动校验及六表全部访问已改为DurableContextPersistence；保留原hash、来源授权、摘要失效、回执重放与边界规则，需ECS验证。 |
+| `DurableContextStore` | 启动校验及六表全部访问已改为DurableContextPersistence；保留原hash、来源授权、摘要失效、回执重放与边界规则，需本机 Ubuntu验证。 |
 | `PersistentContextMiddleware` | 联调 bootstrap/checkpoint 原子性、head 修订竞争、历史切点、来源继承及恢复前授权。 |
 | `AgentContextDataBridge` | 继续使用已迁移工作区与独立消息证据，核对文件回读、业务来源版本和 fork 消息映射。 |
 | `AgentWorkbenchService` | 工具结果 recordResult/offload、turnSaved、forked、read_context_file、views 联调用新存储；由工作台切片提供真实 ChildProvenanceReader。 |
@@ -116,13 +116,13 @@ context 自己负责固定 origin 来源及其摘要、递归展开和每次资�
 
 主实现应采用 context 域封装的明确读写方法；现有 JdbcContentStore 只提供部分知识内容能力，不能把它当作已经实现摘要和来源 API。共享 runtime/audit DDL、content 的本域窄改、契约附加路由由各文件维护者协调，避免同时覆盖公共 baseline。
 
-## 复制候选与 ECS 验收源码
+## 复制候选与 本机验收源码
 
-`script/schema/author_context_copy.py`读取真实V44声明和当前baseline，生成`sql/mysql/compact/copy/45-context.sql`。源/目标必须是同一已核验ECS MySQL上的不同schema，停止双方业务写入，先建立完整29表baseline、保护触发器与外键；由外层迁移协调器按正式冻结证明设置`@compact_context_source_frozen=1`、`@compact_context_target_frozen=1`，替换`__SOURCE_SCHEMA__`和有证据的`__SOURCE_CONTEXT_OFFSET__`。这两个标志本身不证明源已停写。
+`script/schema/author_context_copy.py`读取真实V44声明和当前baseline，生成`sql/mysql/compact/copy/45-context.sql`。源/目标必须是同一已核验local MySQL上的不同schema，停止双方业务写入，先建立完整29表baseline、保护触发器与外键；由外层迁移协调器按正式冻结证明设置`@compact_context_source_frozen=1`、`@compact_context_target_frozen=1`，替换`__SOURCE_SCHEMA__`和有证据的`__SOURCE_CONTEXT_OFFSET__`。这两个标志本身不证明源已停写。
 
 复制候选核对六表60列的类型、位置、长度、NULL、默认值、排序规则、所有原主键/唯一键/查询索引和源触发器；未知列、额外约束与未经评审的变化会拒绝。源有时间字段须证明精确微秒offset变化，超范围转换不伪装成功。无时间的head/bootstrap/origin保持NULL；summary状态更新时间未知不补猜。旧id保留在原来源字段，目标公共游标独立，源AUTO_INCREMENT元数据前后保持。
 
-bootstrap/summary原SHA仍按原字串保存。SQL不用JSON_ARRAY的格式冒充Java紧凑序列，而使用显式分隔符和JSON_QUOTE构造原序列；ECS专项由Java ContextDigests生成含中文、补充字符、换行、引号、尾空格的原SHA，对照MySQL实际行为。若存在序列化差异则中止核对，不能重算并覆盖旧SHA。
+bootstrap/summary原SHA仍按原字串保存。SQL不用JSON_ARRAY的格式冒充Java紧凑序列，而使用显式分隔符和JSON_QUOTE构造原序列；本机 Ubuntu专项由Java ContextDigests生成含中文、补充字符、换行、引号、尾空格的原SHA，对照MySQL实际行为。若存在序列化差异则中止核对，不能重算并覆盖旧SHA。
 
 复制、asset/revision指针建立及全部普通目标列的NULL-safe尾对账在同连接事务内执行。尾对账使用源LEFT JOIN检出缺失身份，未赋值目标列也核对NULL/明确默认值，防止触发器污染或只保总数。共享baseline新增普通列后必须重新运行生成器。首错同连接ROLLBACK，不允许--force。原有agent_context_turn已由消息证据复制承接，本脚本不重复导入。
 
@@ -130,6 +130,6 @@ bootstrap/summary原SHA仍按原字串保存。SQL不用JSON_ARRAY的格式冒�
 
 - `CompactContextMySqlFixture`：真实完整baseline与V44来源表，双schema、server UUID/实例身份/账号门禁；不创建数据库、不使用本地默认连接。
 - `ContextMigrationMySqlTest`：60列保真、原文/SHA、NULL历史时间、超过INT的修订号、160字符scope、历史孤儿及旧fork、源行/自增不变、未知元数据/坏摘要/溢出时间拒绝、尾对账回滚和严格nullable记录。
-- `ContextStoreMySqlTest`：生产Store在真实目标表上的bootstrap/checkpoint/审计事务回滚、摘要CAS与当前权限撤销、offload首次与重放/变更拒绝、不同账号隔离、ChildProvenanceReader与固定来源快照。仅外部授权/工作区facade为替身，不替代整体ECS功能验收。
+- `ContextStoreMySqlTest`：生产Store在真实目标表上的bootstrap/checkpoint/审计事务回滚、摘要CAS与当前权限撤销、offload首次与重放/变更拒绝、不同账号隔离、ChildProvenanceReader与固定来源快照。仅外部授权/工作区facade为替身，不替代整体本机 Ubuntu功能验收。
 
-运行入口使用明确提供的`doorhandle.context.mysql.config`和（迁移用例）`doorhandle.context.source.config`，环境身份门禁由既有EcsIsolatedMysql继续执行。共享源码构建、MySQL DDL执行、真实源结构对照、文件UNKNOWN COMMIT恢复、fork真实消息/附件切点、并发竞争与完整应用路径仍需统一ECS验收；不得根据静态SQL生成或本地编译将这些能力标成已验证。
+运行入口使用明确提供的`doorhandle.context.mysql.config`和（迁移用例）`doorhandle.context.source.config`，环境身份门禁由既有EcsIsolatedMysql继续执行。共享源码构建、MySQL DDL执行、真实源结构对照、文件UNKNOWN COMMIT恢复、fork真实消息/附件切点、并发竞争与完整应用路径仍需统一本机 Ubuntu验收；不得根据静态SQL生成或本地编译将这些能力标成已验证。

@@ -32,7 +32,7 @@ UUID = re.compile(r'[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\Z')
 SHA = re.compile(r'[a-f0-9]{64}\Z')
 WORKBENCH_SOURCES = {'agent_workbench_item', 'agent_workbench_request', 'agent_workbench_audit'}
 LAB_SCOPE = 'lab-disposable-migration'
-DISPOSABLE_SCOPES = frozenset({'ecs-disposable-migration', LAB_SCOPE})
+DISPOSABLE_SCOPES = frozenset({LAB_SCOPE})
 MAX_PRIVATE_JSON = 16 * 1024 * 1024
 MAX_DUMP_BYTES = 4 * 1024 * 1024 * 1024
 MAX_QUERY_BYTES = 64 * 1024 * 1024
@@ -50,7 +50,7 @@ def require(ok, message):
 
 
 def identity_key(scope):
-    return 'lab' if scope == LAB_SCOPE else 'ecs'
+    return 'lab' if scope == LAB_SCOPE else 'host'
 
 
 def utc_now():
@@ -337,7 +337,7 @@ class Mysql:
                         and connection['host'] in addresses and re.fullmatch(r'[0-9.]+', connection['host']),
                         'Production JDBC endpoint is not the admitted MySQL container bridge address')
         if self.kind == 'native':
-            require(connection['host'] == '127.0.0.1', 'Native client migration is restricted to the same ECS loopback')
+            require(connection['host'] == '127.0.0.1', 'Native client migration is restricted to the local loopback')
 
     @staticmethod
     def environment():
@@ -535,7 +535,7 @@ class Mysql:
                     written += len(block)
                     space = os.statvfs(path.parent)
                     require(written <= MAX_DUMP_BYTES and space.f_bavail * space.f_frsize > len(block) + 64 * 1024 * 1024,
-                            'Private backup exceeds its size budget or the ECS has insufficient remaining disk')
+                            'Private backup exceeds its size budget or the host has insufficient remaining disk')
                     target.write(block)
                 require(process.wait(timeout=30) == 0, 'Private data backup failed; private diagnostics retained')
             finally:
@@ -674,8 +674,8 @@ def freeze_evidence(config, identity):
     require(SHA.fullmatch(config.get('freezeEvidenceSha256', '')) and digest == config['freezeEvidenceSha256'],
             'Writer freeze evidence checksum differs')
     require(evidence.get('schemaVersion') == 1 and evidence.get('kind') == 'doorhandle-source-writer-freeze'
-            and isinstance(evidence.get('ecs'), dict)
-            and all(evidence['ecs'].get(key) == identity[key] for key in ('instanceId', 'machineId'))
+            and isinstance(evidence.get('host'), dict)
+            and all(evidence['host'].get(key) == identity[key] for key in ('instanceId', 'machineId'))
             and evidence.get('serverUuid') == config['serverUuid']
             and evidence.get('sourceSchema') == config['sourceSchema'], 'Writer freeze evidence belongs to another source')
     events = evidence.get('eventCatalog')
@@ -1079,7 +1079,7 @@ def validate_migration_receipt(path, expected_context=None):
     host_key = identity_key(value['scope'])
     if value['scope'] == LAB_SCOPE:
         identity = value.get(host_key, {})
-        require('ecs' not in value and identity.get('executionLocation') == 'LOCAL_LINUX'
+        require(identity.get('executionLocation') == 'LOCAL_LINUX'
                 and re.fullmatch(r'[a-f0-9]{32}', identity.get('machineId', ''))
                 and identity.get('instanceId') == 'lab-' + identity['machineId'], 'Invalid laboratory evidence identity')
     for key in ('configSha256', 'contractSha256', 'sqlSha256', 'copyPlanSha256', 'reviewedSourceObservationSha256',

@@ -248,7 +248,7 @@ def build():
                 columns = set(parse_table(statement, filename)['columns']) | {'legacy_clock_json'}
                 triggers.extend(binding_guards(table, binding, columns))
             generated[ROOT / 'sql/mysql/compact/baseline' / guard_file] = '\n\n'.join(triggers) + '\n'
-        generated[path] = '-- Clock protocol authored by author_legacy_clock_schema.py; ECS validation required.\n' + ';\n\n'.join(rendered) + ';\n'
+        generated[path] = '-- Clock protocol authored by author_legacy_clock_schema.py; host validation required.\n' + ';\n\n'.join(rendered) + ';\n'
     generated[ROOT / 'sql/mysql/compact/baseline/35-legacy-clock-chat-projection.sql'] = chat_projection_guards()
     parents = {
         'model_management': ("EXISTS(SELECT 1 FROM audit_event e WHERE e.detection_model_id=OLD.model_id AND e.legacy_clock_json IS NOT NULL)", 'NOT(NEW.model_id<=>OLD.model_id)'),
@@ -270,7 +270,7 @@ def main():
     generated, bindings = build()
     for path, value in generated.items():
         path.write_bytes(value.encode('utf8'))
-    contract = {'protocol': PROTOCOL, 'status': 'SOURCE_AUTHORED_NOT_ECS_VALIDATED',
+    contract = {'protocol': PROTOCOL, 'status': 'SOURCE_AUTHORED_NOT_HOST_VALIDATED',
         'algorithm': 'MYSQL_JSON_SHA256_V1', 'tables': {table: sorted({name for name, _ in rows}) for table, rows in bindings.items()},
         'guardResources': {path.name: {'table': re.search(r' ON ([a-z_]+) FOR EACH ROW', value)[1],
             'triggers': re.findall(r'CREATE TRIGGER ([a-z_]+)', value)}

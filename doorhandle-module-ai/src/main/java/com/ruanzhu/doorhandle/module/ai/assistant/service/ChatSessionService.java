@@ -9,8 +9,6 @@ import java.util.List;
 
 public interface ChatSessionService {
 
-    ChatSessionResponse getOrCreateActiveSession(String username);
-
     /** 获取用户的所有会话列表（不含消息内容） */
     List<ChatSessionResponse> listUserSessions(String username);
 

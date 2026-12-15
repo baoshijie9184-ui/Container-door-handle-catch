@@ -70,9 +70,8 @@ class PthDetectionEngine:
             from engine.deim.wacga_shrinkage import HybridEncoderWACGAShrinkage as Encoder
         self.torch=torch
         torch.set_num_threads(int(os.getenv('DETECTION_CPU_THREADS','2')))
-        requested=os.getenv('DETECTION_DEVICE','auto').strip().lower()
-        use_cuda=requested!='cpu' and torch.cuda.is_available()
-        self.device=torch.device('cuda' if use_cuda else 'cpu')
+        from inference_device import inference_device
+        self.device = inference_device(torch)
         cfg=YAMLConfig(str(config))
         if cfg.yaml_cfg['PostProcessor']['category_ids']!=[1,2,3,4,5,6]:
             raise ValueError('Unexpected source class mapping')

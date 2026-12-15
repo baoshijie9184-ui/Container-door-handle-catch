@@ -236,7 +236,6 @@ aliyun:
 
 chat-assistant:
   enabled: ${CHAT_ASSISTANT_ENABLED:true}
-  default-session-suffix: ${CHAT_ASSISTANT_DEFAULT_SESSION_SUFFIX:default}
   max-history-messages: ${CHAT_ASSISTANT_MAX_HISTORY_MESSAGES:30}
   max-requests-per-minute: ${CHAT_ASSISTANT_MAX_REQUESTS_PER_MINUTE:30}
   voice-transcribe-url: ${CHAT_ASSISTANT_VOICE_TRANSCRIBE_URL:}

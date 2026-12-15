@@ -15,7 +15,7 @@ import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.*;
 
-/** The mock HTTP server, like every test in this repository, runs on ECS only. */
+/** The mock HTTP server, like every test in this repository, runs on the Linux host only. */
 class MemoryBridgeEmbeddingClientTest {
     @Test void acceptsProtectedDense1024ResponsesAndBatchesUnicodeInputsEightEightOne() throws Exception {
         var json = new ObjectMapper();

@@ -40,7 +40,7 @@ export const detectionPresentation = {
 
 export function pagePresentation(route) {
   const tab = String(route.query?.tab || route.meta?.detectionTab || 'workspace')
-  if (route.path === '/detection' || route.meta?.detectionTab) {
+  if (route.meta?.detectionTab) {
     return { group: '检测与复检', ...(detectionPresentation[tab] || detectionPresentation.workspace) }
   }
   if (route.path === '/agent/model-usage' && route.query?.hub === 'agent') {

@@ -13,7 +13,7 @@ import static org.assertj.core.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-/** Source-level HTTP contracts; execute with the existing ECS test suite. */
+/** Source-level HTTP contracts; execute with the existing 本机 Ubuntu test suite. */
 class CollaborationConcurrencyExceptionHandlerTest {
     @RestController static class Conflicts {
         final AtomicInteger attempts=new AtomicInteger();

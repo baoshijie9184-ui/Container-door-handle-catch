@@ -1,9 +1,9 @@
 -- Six V44 context tables: AUTHORED_NOT_EXECUTED. Original source rows/IDs/SHA/JSON remain unchanged.
--- Run on one admitted ECS connection, distinct schemas, frozen writers, real complete target baseline.
+-- Run on one admitted Linux host connection, distinct schemas, frozen writers, real complete target baseline.
 -- Caller must establish @compact_context_source_frozen=1 and @compact_context_target_frozen=1
 -- from the reviewed migration window; these flags are assertions, not proof of a write freeze.
 -- First SQL error requires same-connection ROLLBACK and close. Never --force.
--- JSON_ARRAY is deliberately not used for original Java digests. Native-MySQL/Java parity is an ECS gate.
+-- JSON_ARRAY is deliberately not used for original Java digests. Native-MySQL/Java parity is a Linux host gate.
 SET NAMES utf8mb4;
 CREATE TEMPORARY TABLE compact_context_guard(valid INT NOT NULL CHECK(valid=1)) ENGINE=InnoDB;
 INSERT INTO compact_context_guard SELECT IF(DATABASE() IS NOT NULL AND BINARY DATABASE()<>BINARY '__SOURCE_SCHEMA__' AND @@FOREIGN_KEY_CHECKS=1 AND @@SESSION.sql_mode REGEXP '(^|,)(STRICT_TRANS_TABLES|STRICT_ALL_TABLES)(,|$)' AND @compact_context_source_frozen=1 AND @compact_context_target_frozen=1 AND '__SOURCE_CONTEXT_OFFSET__' REGEXP '^[+-][0-9]{2}:[0-9]{2}$' AND CONVERT_TZ('2026-01-01 00:00:00','__SOURCE_CONTEXT_OFFSET__','+00:00') IS NOT NULL,1,0);

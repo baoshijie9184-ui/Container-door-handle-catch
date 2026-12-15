@@ -6,7 +6,7 @@ import java.math.BigDecimal;
 import java.util.*;
 import static org.assertj.core.api.Assertions.*;
 
-/** Pure payload contracts; execute with the project's ECS test suite. */
+/** Pure payload contracts; execute with the project's host test suite. */
 class BusinessFieldChangesTest {
     private Snapshot snapshot(Map<String,Object> fields){return new Snapshot("EMPLOYEE","1",0L,fields,Set.of("contact"),Set.of("model_path"));}
     @Test void comparesActualValuesBeforeIrreversibleRedaction(){

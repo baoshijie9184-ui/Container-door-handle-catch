@@ -1,4 +1,4 @@
--- Isolated ECS target only, after 22-skills.sql, with source writers stopped.
+-- Isolated host target only, after 22-skills.sql, with source writers stopped.
 -- Replace __SOURCE_SCHEMA__ only as a validated identifier and supply the observed
 -- __SOURCE_SKILL_OFFSET__. Stop on the first SQL error and ROLLBACK on this connection.
 -- Lease expiry is never converted into proof that an external process exited.

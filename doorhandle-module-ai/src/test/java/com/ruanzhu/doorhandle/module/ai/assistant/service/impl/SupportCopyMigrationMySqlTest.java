@@ -14,7 +14,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import static org.assertj.core.api.Assertions.*;
 
-/** Six actual legacy sources, exact bytes/NULL clocks, independent compact projections and ECS only. */
+/** Six actual legacy sources, exact bytes/NULL clocks, independent compact projections and 本机 Ubuntu only. */
 @EnabledIfSystemProperty(named="doorhandle.support.source.config",matches=".+")
 @EnabledIfSystemProperty(named="doorhandle.support.mysql.config",matches=".+")
 class SupportCopyMigrationMySqlTest {

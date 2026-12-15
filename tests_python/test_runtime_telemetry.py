@@ -1,4 +1,4 @@
-"""Payload-free telemetry contracts. Execute only in the ECS verification job."""
+"""Payload-free telemetry contracts. Execute only in the Linux host verification job."""
 from http.client import HTTPConnection
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import base64

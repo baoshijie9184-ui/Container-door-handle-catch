@@ -1,4 +1,4 @@
-"""Resource-gate contract; executed only by ECS source validation."""
+"""Resource-gate contract; executed only by Linux host source validation."""
 import importlib.util
 from pathlib import Path
 import unittest

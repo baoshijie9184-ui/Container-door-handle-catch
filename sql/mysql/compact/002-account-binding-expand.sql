@@ -1,7 +1,7 @@
 -- Compact schema 002: embed the explicitly recorded account/employee association in users.
 -- Requires the V20 source tables. Execute through the MySQL 8.4 client with stop-on-error,
 -- never --force, after a verified backup and with ALL account/organization writers stopped.
--- First restore the real source into an isolated ECS database and validate there.
+-- First restore the real source into an isolated host database and validate there.
 -- This file does not drop the source table. The whole-schema contract owns that step.
 -- MySQL DDL commits independently. On failure preserve the source and inspect the partial
 -- expansion; do not rerun blindly or assume ROLLBACK reverted ALTER TABLE.

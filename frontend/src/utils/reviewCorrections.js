@@ -4,10 +4,6 @@ export function reviewLabelName(code) {
   return annotationClasses[code]?.[0] || code || '未知类别'
 }
 
-export function reviewLabelColor(code) {
-  return annotationClasses[code]?.[1] || '#475569'
-}
-
 export function hasReviewCorrections(summary) {
   if (!summary || typeof summary !== 'object') return false
   return Number(summary.editedImageCount || 0) > 0 || Number(summary.totalCorrectionCount || 0) > 0

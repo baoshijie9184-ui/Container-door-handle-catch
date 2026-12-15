@@ -160,10 +160,6 @@
   min-width:0;
 }
 
-/* Legacy process-step stability selectors retained alongside Harness row classes */
-.process-step { width:100%; max-width:100%; min-width:0; }
-.process-step > summary { display:flex; align-items:center; gap:6px; width:100%; max-width:100%; min-width:0; box-sizing:border-box; overflow:hidden; height:26px; padding:0 4px; margin:0; border-radius:6px; list-style:none; cursor:pointer; color:var(--dsw-alias-label-tertiary); transition:color 100ms ease, background-color 100ms ease; }
-.process-step > summary::-webkit-details-marker { display:none; }
 .process-step-desc { flex:1 1 0%; min-width:0; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 
 /* ── DeepSeek Harness 26px DisclosureRow ── */

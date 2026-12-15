@@ -1,7 +1,7 @@
 """Compile the compact MySQL schema from reviewed SQL sources without running SQL.
 
 Local use is a source build only. Actual DDL, data migration and application
-verification must run on ECS. The compiler deliberately rejects compatibility
+verification must run on the Linux host. The compiler deliberately rejects compatibility
 views, extra tables, destructive statements and references to legacy tables.
 """
 from __future__ import annotations
@@ -380,7 +380,7 @@ def compile_schema():
                      if re.search(r'\bAUTO_INCREMENT\b', value['declaration'], re.I)}
         if any(check_columns(field, table['columns']) & automatic for field in table['constraints']):
             raise ValueError(name + ' CHECK cannot reference an AUTO_INCREMENT column; use a reviewed AFTER guard')
-    sql = '-- Generated source build. Execute only on an admitted empty ECS candidate database.\n' + '\n'.join(output)
+    sql = '-- Generated source build. Execute only on an admitted empty host candidate database.\n' + '\n'.join(output)
     catalog = {'status': 'SOURCE_COMPILED_MYSQL_EXECUTION_NOT_PROVEN',
                'designStatus': contract['status'],
                'createdAtUtc': datetime.now(timezone.utc).isoformat(), 'tableCount': len(tables),

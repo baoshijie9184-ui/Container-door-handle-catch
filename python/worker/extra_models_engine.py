@@ -97,8 +97,8 @@ class ClassicCnnEngine:
 
         self.torch = torch
         torch.set_num_threads(int(os.getenv("DETECTION_CPU_THREADS", "2")))
-        requested = os.getenv("DETECTION_DEVICE", "auto").strip().lower()
-        self.device = torch.device("cuda" if requested != "cpu" and torch.cuda.is_available() else "cpu")
+        from inference_device import inference_device
+        self.device = inference_device(torch)
         arch = spec["arch"]
         num_classes = int(spec.get("numClasses", 7))
         if arch == "faster_rcnn_r50_c4":
@@ -151,8 +151,8 @@ class YoloEngine:
 
         self.torch = torch
         torch.set_num_threads(int(os.getenv("DETECTION_CPU_THREADS", "2")))
-        requested = os.getenv("DETECTION_DEVICE", "auto").strip().lower()
-        self.device = torch.device("cuda" if requested != "cpu" and torch.cuda.is_available() else "cpu")
+        from inference_device import inference_device
+        self.device = inference_device(torch)
         self.yolo_device = 0 if self.device.type == "cuda" else "cpu"
         ckpt_path = str(Path(spec["checkpointPath"]).resolve())
         self.imgsz = int(spec.get("imgsz", 640))
@@ -201,8 +201,8 @@ class DeimExtraEngine:
 
         self.torch = torch
         torch.set_num_threads(int(os.getenv("DETECTION_CPU_THREADS", "2")))
-        requested = os.getenv("DETECTION_DEVICE", "auto").strip().lower()
-        self.device = torch.device("cuda" if requested != "cpu" and torch.cuda.is_available() else "cpu")
+        from inference_device import inference_device
+        self.device = inference_device(torch)
 
         # Isolate sys.modules['engine*'] so /lunwen1/DEIMv2 does not collide with /opt/model-source.
         saved_modules = {k: v for k, v in sys.modules.items() if k == "engine" or k.startswith("engine.")}

@@ -1,6 +1,6 @@
 -- Thirteen MCP sources: AUTHORED_NOT_EXECUTED. No source DML or compatibility views.
 -- Original DDL and ALTER declarations are the metadata authority; original IDs stay legacy evidence.
--- One admitted ECS connection; both schemas frozen. @compact_mcp_source_frozen/target_frozen=1
+-- One admitted Linux host connection; both schemas frozen. @compact_mcp_source_frozen/target_frozen=1
 -- are reviewed assertions, not standalone proof that writers stopped. Never --force.
 -- Fixed UTC offset must have source evidence. Unsupported CONVERT_TZ ranges fail, never relabel unchanged times.
 -- Snapshot algorithm: MYSQL_JSON_ARRAY_ROW_SHA256_ORDERED_CONCAT_V1, complete original columns/PK order.

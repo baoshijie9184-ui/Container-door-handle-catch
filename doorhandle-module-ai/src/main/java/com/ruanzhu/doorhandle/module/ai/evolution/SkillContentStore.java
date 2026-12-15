@@ -78,10 +78,6 @@ final class SkillContentStore {
     List<Map<String,Object>> imported(long owner,String importId) {
         return jdbc.queryForList("SELECT asset_id AS skill_id FROM content_revision WHERE asset_kind='SKILL' AND source_type='LINK' AND source_import_id=? AND owner_user_id=?",importId,owner);
     }
-    List<Map<String,Object>> visible(long owner,boolean supervisor,String role) {
-        return jdbc.queryForList("SELECT s.asset_id AS skill_id FROM content_asset s WHERE s.asset_kind='SKILL' AND (s.owner_user_id=? OR EXISTS(SELECT 1 FROM content_revision r WHERE r.asset_kind='SKILL' AND r.asset_id=s.asset_id AND "+readableVersion(supervisor)+")) ORDER BY s.id DESC LIMIT 50",
-                owner,supervisor?(Object)owner:role);
-    }
     record PageRow(long id,String skillId) {}
 
     List<PageRow> page(long owner,boolean supervisor,String role,boolean review,Long before,int limit){

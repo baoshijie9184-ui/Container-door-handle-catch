@@ -22,7 +22,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 /**
  * Test-only JSON expressions for H2 business/transaction fixtures. These do not
  * emulate MySQL's storage, triggers, collations or JSON Schema implementation;
- * the admitted ECS MySQL suites remain the database-constraint acceptance gate.
+ * the admitted Linux host MySQL suites remain the database-constraint acceptance gate.
  */
 public final class CompactH2Functions {
     private static final ObjectMapper JSON = new ObjectMapper();

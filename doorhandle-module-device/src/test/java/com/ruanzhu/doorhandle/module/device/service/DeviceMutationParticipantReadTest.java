@@ -9,7 +9,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-/** Actual account directory role refresh and device existence policy; execute in the ECS source suite. */
+/** Actual account directory role refresh and device existence policy; execute in the Linux host source suite. */
 class DeviceMutationParticipantReadTest {
     JdbcTemplate jdbc;UserMapper accounts;User current;DeviceMutationParticipant participant;
     final AgentActor staleSupervisor=new AgentActor(1,"alice",AgentActor.Role.SUPERVISOR);

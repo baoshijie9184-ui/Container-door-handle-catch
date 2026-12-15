@@ -1,4 +1,4 @@
--- Historical source fixture from saved inventory and frozen #341 declarations. ECS disposable schemas only.
+-- Historical source fixture from saved inventory and frozen #341 declarations. 本机 Ubuntu disposable schemas only.
 
 CREATE TABLE `organization_department` (
     id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,

@@ -1,4 +1,4 @@
--- Generated source mirror; execute only in an admitted ECS database.
+-- Generated source mirror; execute only in an admitted Linux host database.
 CREATE TABLE IF NOT EXISTS workflow_instance (
  legacy_clock_json JSON NULL,
  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,

@@ -19,7 +19,7 @@ import static org.assertj.core.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
-/** Pure admission-boundary regressions, executed only by the ECS source verification reactor. */
+/** Pure admission-boundary regressions, executed only by the Linux host source verification reactor. */
 class WorkbenchDispatchClockTest {
     private final AgentActor actor=new AgentActor(1,"fixture-user",AgentActor.Role.INSPECTOR);
     private final WorkbenchStore store=mock(WorkbenchStore.class);

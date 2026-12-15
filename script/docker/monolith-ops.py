@@ -123,7 +123,7 @@ def checked_root(value):
 
 @contextlib.contextmanager
 def maintenance_lock(root, inherited_fd=None):
-    import fcntl  # Host operations run on the Linux ECS, never install a Windows service.
+    import fcntl  # Host operations run on Linux, never install a Windows service.
     if inherited_fd is not None:
         if inherited_fd < 3:
             raise OpsError('Inherited deployment lock does not match')
@@ -349,7 +349,7 @@ def native_backup_metadata(root, target):
     refs.update({'fresh-' + key: Path(value['file']) for key, value in receipt['freshSnapshots'].items()})
     refs.update({'logical-' + key: Path(value['file']) for key, value in receipt['logicalBaselines'].items()})
     refs['accounts'] = Path(receipt['finalAccountProof']['file'])
-    result = {'version': 1, 'credentialPolicy': 'EXTERNAL_PRIVATE_ECS_EMBEDDING_CREDENTIAL_REQUIRED', 'files': {},
+    result = {'version': 1, 'credentialPolicy': 'EXTERNAL_PRIVATE_EMBEDDING_CREDENTIAL_REQUIRED', 'files': {},
               'sourceVolumes': {key: value['name'] for key, value in receipt['volumes'].items()}}
     for key, original in refs.items():
         if not private_config_ok(original) or original.resolve(strict=True) != original or original.stat().st_size > 16 * 1024 ** 2:
@@ -362,7 +362,7 @@ def native_backup_metadata(root, target):
 def verify_native_backup(snapshot, manifest):
     value = manifest.get('nativeData')
     if value is None: return
-    if value.get('version') != 1 or value.get('credentialPolicy') != 'EXTERNAL_PRIVATE_ECS_EMBEDDING_CREDENTIAL_REQUIRED':
+    if value.get('version') != 1 or value.get('credentialPolicy') != 'EXTERNAL_PRIVATE_EMBEDDING_CREDENTIAL_REQUIRED':
         raise OpsError('Native recovery credential policy differs')
     refs = value.get('files', {})
     def get(key):
@@ -517,13 +517,13 @@ def backup(root, runtime, minimum_gib=2):
                     break
                 output_budget(root, reserve);output.write(block)
         raw.unlink()
-        # Embedding credentials are reassembled from the persistent private ECS
+        # Embedding credentials are reassembled from the persistent private host
         # configuration/credential store, never archived with business data.
         lines = private.read_text(encoding='utf-8-sig').splitlines(keepends=True)
         stripped = [line for line in lines if not re.match(r'\s*(?:export\s+)?EMBEDDING_API_KEY(?:_FILE)?\s*=', line)]
         with os.fdopen(os.open(target/'cloud.env', os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600), 'w', encoding='utf8') as stream:
             stream.writelines(stripped)
-        manifest['embeddingCredentialPolicy'] = 'EXTERNAL_PRIVATE_ECS_EMBEDDING_CREDENTIAL_REQUIRED'
+        manifest['embeddingCredentialPolicy'] = 'EXTERNAL_PRIVATE_EMBEDDING_CREDENTIAL_REQUIRED'
         native = native_backup_metadata(root, target)
         if native is not None: manifest['nativeData'] = native
         connection_files=('compact-connection.override.yml','compact-connection.json')
@@ -716,7 +716,7 @@ print(json.dumps(result,sort_keys=True))
 def restore_drill(root, snapshot, helper_image=None, runtime=None):
     manifest = verify(snapshot)
     if manifest.get('nativeData') is not None:
-        if runtime is None: raise OpsError('Native recovery requires the persistent private ECS embedding credential')
+        if runtime is None: raise OpsError('Native recovery requires the persistent private host embedding credential')
         private = runtime / 'deploy/cloud.env'
         if not private_config_ok(private): raise OpsError('Native recovery credential permissions differ')
         selected = {}

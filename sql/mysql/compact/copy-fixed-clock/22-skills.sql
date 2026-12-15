@@ -1,4 +1,4 @@
--- Run only on the isolated EMPTY ECS target with source writers stopped.
+-- Run only on the isolated EMPTY host target with source writers stopped.
 -- Render __SOURCE_SCHEMA__ as a validated identifier and __SOURCE_SKILL_OFFSET__
 -- from the observed source DATETIME convention, never the migration host timezone.
 -- The runner must stop at the first error and ROLLBACK on the same connection.

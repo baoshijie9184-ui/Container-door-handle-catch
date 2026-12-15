@@ -25,12 +25,23 @@ import static org.mockito.Mockito.*;
 
 @EnabledIfSystemProperty(named="agent.skills.local.mysql",matches="true")
 class SkillEvolutionLocalMysqlTest {
+    private List<SkillDtos.View> pages(SkillEvolutionService service, AgentActor actor) {
+        var rows = new ArrayList<SkillDtos.View>();
+        String cursor = null;
+        do {
+            var page = service.page(actor, "all", cursor, 50);
+            rows.addAll(page.items());
+            cursor = page.nextCursor();
+        } while (cursor != null);
+        return rows;
+    }
+
     @Test void nativeProposalEvaluationPublishUseRollbackAndPrivateSourceWorkInActualMysql()throws Exception {
         Path root=Path.of(System.getProperty("agent.report.project","..")).toAbsolutePath();
         try(var context=new AnnotationConfigApplicationContext(Config.class)){
             var users=context.getBean(UserMapper.class);var json=context.getBean(ObjectMapper.class);var service=context.getBean(SkillEvolutionService.class);var journal=context.getBean(JdbcAgentJournal.class);
             var staff=users.findByUsername("inspector.demo");var supervisor=users.findByUsername("supervisor.demo");var actor=new AgentActor(staff.getId(),staff.getUsername(),AgentActor.Role.INSPECTOR);var boss=new AgentActor(supervisor.getId(),supervisor.getUsername(),AgentActor.Role.SUPERVISOR);
-            for(var previous:service.list(actor))if(previous.name().startsWith("fixture-progress-")&&previous.activeVersion()!=null)service.archive(actor,previous.skillId(),new SkillDtos.Command(previous.revision(),"停用此前未完成的验收样本 保留历史"));
+            for(var previous:pages(service,actor))if(previous.name().startsWith("fixture-progress-")&&previous.activeVersion()!=null)service.archive(actor,previous.skillId(),new SkillDtos.Command(previous.revision(),"停用此前未完成的验收样本 保留历史"));
             var fixture=json.readTree(Files.readString(root.resolve("work/agent-cards-local-mysql.json")));String source=fixture.path("runId").asText();service.capture(actor,source);
             String suffix=UUID.randomUUID().toString().substring(0,8),name="fixture-progress-"+suffix;
             var args=Map.<String,Object>of("name",name,"targetRole","INSPECTOR","description","用户询问授权任务进度时使用此经验","instructions","先确认用户明确提供任务编号 再调用已授权的任务详情查询 核对当前图片处理数量与复核状态 仅根据实际返回回答 缺少任务或权限时明确说明 不将查询结果解释为审批通过","tools",List.of("get_task_detail"),"sourceRunId",source);
@@ -39,7 +50,7 @@ class SkillEvolutionLocalMysqlTest {
             var factory=new RoleAgentFactory(settings,new BusinessToolkitFactory(mock(DetectionAgentReadApi.class),mock(ResourceAgentReadApi.class),mock(ModelAgentReadApi.class),json),id->model,service);
             var run=journal.begin(actor,"skill-fixture-"+suffix,"employee-main","CHAT","proposal-"+suffix,"scripted-skill-mysql");
             try(var agent=(io.agentscope.harness.agent.HarnessAgent)factory.create(actor,null,new AgentJournalMiddleware(run,actor))){agent.call("我已经授权来源 请提炼私人技能草稿").block(Duration.ofSeconds(15));}finally{run.finish("COMPLETED");}
-            var skill=service.list(actor).stream().filter(v->v.name().equals(name)).findFirst().orElseThrow();String privateId=skill.skillId();assertThat(skill.activeVersion()).isEqualTo(1);assertThatThrownBy(()->service.get(boss,privateId)).hasMessageContaining("无权限");
+            var skill=pages(service,actor).stream().filter(v->v.name().equals(name)).findFirst().orElseThrow();String privateId=skill.skillId();assertThat(skill.activeVersion()).isEqualTo(1);assertThatThrownBy(()->service.get(boss,privateId)).hasMessageContaining("无权限");
             String id=skill.skillId();var nativeSkill=service.repository(actor).getAllSkills().stream().filter(s->s.getSkillContent().contains(name)).findFirst().orElseThrow();steps.set(0);
             when(model.stream(anyList(),anyList(),any())).thenAnswer(inv->{ContentBlock block=steps.getAndIncrement()==0?ToolUseBlock.builder().id("skill-load-call").name(SkillEvolutionService.LOAD).input(Map.of("skillId",nativeSkill.getSkillId(),"path","SKILL.md")).content(json.writeValueAsString(Map.of("skillId",nativeSkill.getSkillId(),"path","SKILL.md"))).build():TextBlock.builder().text("已读取发布技能 无业务写入").build();return reactor.core.publisher.Flux.just(ChatResponse.builder().content(List.of(block)).build());});
             steps.set(0);

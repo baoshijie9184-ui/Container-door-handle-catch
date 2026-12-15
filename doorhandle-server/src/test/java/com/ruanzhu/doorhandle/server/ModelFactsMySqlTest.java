@@ -18,7 +18,7 @@ import java.time.LocalDateTime;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/** Explicit ECS-owned disposable schema; never uses the application's DB_URL. */
+/** Explicit host-owned disposable schema; never uses the application's DB_URL. */
 @EnabledIfSystemProperty(named = "model.facts.mysql", matches = "true")
 class ModelFactsMySqlTest {
     @Test

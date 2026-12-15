@@ -83,7 +83,7 @@ def main():
     if args.fourband_checkpoint is not None:
         add_fourband_config(source, config, manifest, hashes)
     files=['kafka_detection_worker.py','kafka_event_models.py','kafka_settings.py','detection_worker_receipts.py','oss_result_uploader.py',
-           'pth_detection_engine.py','detection_image.py','worker_health.py','tenant_detection_authority.py','tenant_execution_security.py']
+           'pth_detection_engine.py','extra_models_engine.py','inference_device.py','detection_image.py','worker_health.py','tenant_detection_authority.py','tenant_execution_security.py']
     (target/'fonts').mkdir(exist_ok=True)
     for name in ('annotation-song.otf','OFL.txt'):
         shutil.copyfile(root/'python/worker/fonts'/name,target/'fonts'/name)
@@ -91,7 +91,7 @@ def main():
     shutil.copyfile(root/'python/shared/runtime_telemetry.py',target/'runtime_telemetry.py')
     shutil.copyfile(root/'LICENSE',target/'LICENSE')
     for name in ['Dockerfile','requirements.txt']:shutil.copyfile(root/'deploy/worker'/name,target/name)
-    wheels=target/'cpu-wheels';wheels.mkdir(exist_ok=True)
+    wheels=target/'wheels';wheels.mkdir(exist_ok=True)
     for wheel in args.wheels.glob('*.whl'):
         destination=wheels/wheel.name
         if not destination.exists():

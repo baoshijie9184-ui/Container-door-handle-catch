@@ -11,7 +11,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import static org.assertj.core.api.Assertions.*;
 
-/** Execute only through the ECS source suite; H2 results are not MySQL DDL acceptance. */
+/** Execute only through the Linux host source suite; H2 results are not MySQL DDL acceptance. */
 class CompactH2FunctionsTest {
     private final ObjectMapper json = new ObjectMapper();
     private JdbcTemplate jdbc;

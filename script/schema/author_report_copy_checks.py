@@ -2,7 +2,7 @@
 
 Source semantics remain in copy-fixed-clock/34. This author checks every assigned field against
 its source expression and every unassigned ordinary field against its DDL default.
-It does not prove those projections are semantically correct: the ECS suite exercises
+It does not prove those projections are semantically correct: the Linux host suite exercises
 historical source facts, public API replay and deliberate target corruption separately.
 """
 from pathlib import Path

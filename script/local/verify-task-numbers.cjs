@@ -3,7 +3,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
 const {randomUUID,createHash}=require('node:crypto'),{execFileSync}=require('node:child_process');
 const {chromium}=require('playwright-core');
 const root=path.resolve(__dirname,'../..'),out=path.join(root,'work/task-numbers-8080');
-const base='http://127.0.0.1:8080',sessions='/api/chat-assistant/sessions',skills='/api/agent/skills';
+const base='http://127.0.0.1:8080',sessions='/api/chat-assistant/sessions';
 const creds=Object.fromEntries(fs.readFileSync(path.join(root,'work/test-access/credentials-8080.txt'),'utf8').trim().split(/\r?\n/).map(s=>s.split(/=(.*)/).slice(0,2)));
 const phase=process.argv[2]||'core',file=path.join(out,phase+'-browser.json');
 assert(!fs.existsSync(file),'Existing receipt must be reconciled, never overwritten or blindly replayed');

@@ -41,15 +41,6 @@ export function imageContentType(file) {
   return 'image/' + extension
 }
 
-export function remainingFolderImages(files, receipts) {
-  const paths = new Set(receipts.filter(item => item.relativePath).map(item => item.relativePath))
-  const legacyNames = new Set(receipts.filter(item => !item.relativePath).map(item => item.fileName))
-  const counts = new Map()
-  for (const file of files) counts.set(file.name, (counts.get(file.name) || 0) + 1)
-  return files.filter(file => !paths.has(file.webkitRelativePath || file.name) &&
-    !(legacyNames.has(file.name) && counts.get(file.name) === 1))
-}
-
 export function createFolderMetadata(captureInfo, files, collectionNumber, details) {
   const rootDirectory = folderRoot(files)
   const entries = new Map(details.images.map(image => [image.path, image]))

@@ -3,7 +3,7 @@
 
 The source is never mutated. A partially created candidate is retained after any
 failure or unknown result. The CLI neither activates applications nor starts or
-stops ECS. Deployment uses the verified receipt, not this command's intent.
+stops the host. Deployment uses the verified receipt, not this command's intent.
 """
 from __future__ import annotations
 

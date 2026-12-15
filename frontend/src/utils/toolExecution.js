@@ -67,14 +67,6 @@ export function modelRouteRows(events = [], phase) {
   })
 }
 
-export function executionSummary(routes, tools, phase, options) {
-  if (tools.length) {
-    const summary = toolSummary(tools, phase, options)
-    return routes.some(row => row.recovered) ? '备用模型已响应 · ' + summary : summary
-  }
-  if (routes.some(row => row.recovered)) return '备用模型已响应'
-  return '查看模型与工具记录'
-}
 const labels={read_workspace_file:'读取文件',read_context_file:'读取上下文文件',list_workspace_files:'查看会话文件',create_artifact:'生成文件',get_task_detail:'读取任务',get_my_detection_tasks:'查询检测任务',search_detection_tasks:'检索任务',get_quality_records:'读取复检记录',get_my_quality_records:'读取本人复检记录',get_department_work_metrics:'读取工作统计',get_my_work_metrics:'读取工作统计',get_dashboard_overview:'查询首页总览统计',get_employee_counts:'查询人员统计',list_employees:'查询人员名单',find_employees_by_name:'按姓名查询人员',manage_employee:'管理员工档案',create_employee:'新增人员档案',update_employee:'编辑人员档案',delete_employee:'删除人员档案',list_devices:'查询设备状态',manage_device:'管理采集设备',create_device:'新增采集设备',update_device:'编辑设备信息',delete_device:'删除设备',list_device_usage_records:'查询设备使用记录',list_device_alerts:'查询设备告警',get_device_alert:'读取告警详情',list_models:'查询检测模型',get_model_operations:'读取模型指标',manage_detection_model:'管理检测模型',update_model_lifecycle:'管理检测模型状态',update_model_info:'编辑检测模型信息',record_model_evaluation:'登记模型评估指标',configure_model_rollout:'配置模型发布策略',get_system_health:'查询系统健康',list_field_dispatches:'查询采集/维修派单',dispatch_collection_task:'派发采集任务',dispatch_maintenance_task:'派发设备维修单',update_field_dispatch_status:'更新派单状态',assign_device:'分配设备给员工',release_device:'归还设备',update_device_status:'调整设备状态',handle_device_alert:'处置设备告警',update_employee_status:'更新员工在岗状态',list_upload_batches:'查询上传批次',manage_upload_batch:'处理上传批次',submit_upload_batch:'提交上传批次审批',review_upload_batch:'审批上传批次',dispatch_detection_task:'派发初检任务',operate_detection_task:'操作检测任务',reassign_detection_task:'改派初检任务',start_detection_task:'启动模型检测',retry_detection_task:'重跑检测任务',assign_quality_review:'派发复检任务',submit_quality_stage:'提交复检/处置/返工',submit_quality_review:'提交复检结论',submit_quality_disposition:'提交质量处置',submit_rework_result:'提交返工结果',list_duplicate_tickets:'查询重复图片复查',resolve_duplicate_ticket:'处理重复图片复查',list_quality_reports:'查询质检报告',get_quality_report:'读取质检报告详情',create_report_draft:'保存质检报告',edit_report_draft:'修改质检报告',save_and_submit_review_report:'保存并提交复检报告',spawn_work_report_subagent:'委派报告整理助手',get_report_audit_trail:'查询报告审批历史',submit_quality_report:'提交质检报告',withdraw_quality_report:'撤回质检报告',revise_quality_report:'修订质检报告',decide_quality_report:'审批质检报告',list_departments:'查询部门列表',create_department:'新增部门',list_accounts:'查询登录账号列表',manage_account:'管理登录账号',bind_account_employee:'管理账号员工关联',update_account_access:'调整账号登录权限',get_personal_profile:'查询个人档案',manage_profile_request:'处理个人资料申请',submit_profile_change_request:'提交个人资料修改申请',withdraw_profile_change_request:'撤回资料修改申请',list_profile_change_requests:'查询资料修改申请',decide_profile_change_request:'审批资料修改申请',list_operations_audit:'查询系统审计日志',propose_collection_dispatch:'生成采集派单提议',propose_quality_assignment:'生成复检派单提议',propose_detection_creation:'发起图片检测提议',propose_detection_retry:'发起重跑检测提议',update_task_list:'更新任务清单',submit_plan:'提交计划',ask_user_question:'请求用户补充',start_background_task:'启动专业任务',get_background_task:'读取专业任务',fetch:'读取网页'};
 export const toolTitle=name=>labels[name]||(/^delegate_/.test(name)?'调用专业助手':/report/.test(name)?'处理报告':/knowledge|search/.test(name)?'检索资料':'调用工具');
 export const toolStatus=status=>({calling:'正在调用','awaiting-result':'等待返回',returned:'已返回',failed:'运行失败',cancelled:'已取消',unconfirmed:'未收到返回'})[status]||'状态待核对';
@@ -223,36 +215,6 @@ const stepKinds=[
 const fallbackKind={kind:'tool',label:'运行工具',icon:'Operation',done:'执行了工具'}
 export const toolKind=name=>stepKinds.find(([match])=>match(String(name||'')))?.[1]||fallbackKind
 const firstLine=text=>typeof text==='string'?text.split(/\r?\n/).map(line=>line.trim()).find(Boolean)?.slice(0,160)||'':''
-function stepDesc(tool) {
-  if (tool.args && tool.args !== '{}') {
-    try {
-      const parsed = JSON.parse(tool.args)
-      if (parsed && typeof parsed === 'object') {
-        for (const key of ['filename', 'fileId', 'url', 'taskId', 'reportId', 'keyword', 'name', 'employeeNumber', 'deviceCode', 'portLocation', 'city', 'deviceId', 'modelId', 'alertId', 'skillId']) {
-          if (typeof parsed[key] === 'string' && parsed[key]) return parsed[key]
-        }
-        if (typeof parsed.question === 'string' && parsed.question) return (typeof parsed.specialist === 'string' ? parsed.specialist + ' · ' : '') + parsed.question
-      }
-    } catch { /* truncated JSON args — show tool + args directly */ }
-    return tool.name + ' ' + tool.args
-  }
-  const res = firstLine(tool.result)
-  if (res && res !== GENERIC_RESULT) return tool.name + ' → ' + res
-  return tool.name + (tool.agent ? ' · ' + tool.agent : '')
-}
-export function processSteps(routes=[],tools=[]) {
-  const steps=[]
-  routes.forEach((route,index)=>steps.push({key:'model:'+route.key,kind:'think',label:route.compaction?'压缩上下文':'思考',icon:'MagicStick',
-    desc:(route.agent?route.agent+' · ':'')+route.text,status:route.status||'returned',durationMs:route.durationMs,seq:route.seq??Number.MAX_SAFE_INTEGER,order:index,route}))
-  tools.forEach((tool,index)=>{const kind=toolKind(tool.name);steps.push({key:'tool:'+tool.id,kind:kind.kind,label:kind.label,icon:kind.icon,done:kind.done,
-    desc:stepDesc(tool),status:tool.status,durationMs:tool.durationMs,seq:tool.seq??Number.MAX_SAFE_INTEGER,order:routes.length+index,tool})})
-  return steps.sort((a,b)=>a.seq-b.seq||a.order-b.order)
-}
-export function processSummary(steps=[]) {
-  const done=[...new Set(steps.filter(step=>step.kind!=='think').map(step=>step.done))]
-  if(done.length)return done.join('，')
-  return steps.length?'已完成模型推理':''
-}
 export function processElapsed(ms) {
   if(typeof ms!=='number'||!Number.isFinite(ms)||ms<0)return ''
   const total=Math.max(1,Math.round(ms/1000)),hours=Math.floor(total/3600),minutes=Math.floor(total%3600/60),seconds=total%60

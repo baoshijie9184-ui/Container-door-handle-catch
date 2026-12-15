@@ -15,7 +15,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-/** ECS-only field authorization and operation-time identity checks against persisted V1/V2 rows. */
+/** Linux-host-only field authorization and operation-time identity checks against persisted V1/V2 rows. */
 @EnabledIfSystemProperty(named="doorhandle.operations.mysql.config",matches=".+")
 class OperationsChangeHistoryTest {
     OperationsMySqlFixture fixture;JdbcTemplate jdbc;TransactionTemplate tx;OperationsAuditService service;BusinessUserDirectory users;

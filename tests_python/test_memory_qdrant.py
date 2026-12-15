@@ -1,4 +1,4 @@
-"""New vector runtime contract; run only in the unified ECS test stage."""
+"""New vector runtime contract; run only in the unified host test stage."""
 from contextlib import contextmanager
 import json
 from types import SimpleNamespace
@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 from memory_service import main
 from memory_service.qdrant_store import (point_id, vector_identity, admit_collection, LogicalQdrantStore,
                                          dense_vector, vector_fingerprint, ID_PROTOCOL)
-from tests_python.qdrant_fixture import ecs_memory_qdrant
+from tests_python.qdrant_fixture import local_memory_qdrant
 
 
 def test_public_ids_map_deterministically_to_namespaced_uuid8_without_renaming():
@@ -64,9 +64,9 @@ def test_shared_embedding_endpoint_is_private_bounded_and_uses_the_same_model_ob
     assert len(calls) == 1
 
 
-def test_real_native_qdrant_keeps_public_id_vector_direction_and_account_filters(ecs_memory_qdrant):
+def test_real_native_qdrant_keeps_public_id_vector_direction_and_account_filters(local_memory_qdrant):
     from mem0.vector_stores.qdrant import Qdrant
-    config, client = ecs_memory_qdrant
+    config, client = local_memory_qdrant
     store = LogicalQdrantStore(Qdrant(**config))
     source = [2.] + [0.] * 31
     store.insert([source, source], [{"user_id": "doorhandlecatch:user:42", "agent_id": "doorhandlecatch", "data": "legacy"},

@@ -16,7 +16,6 @@ public class SkillEvolutionController {
     private final SkillEvolutionService service;
     public SkillEvolutionController(SkillEvolutionService service){this.service=service;}
     @ModelAttribute public void noCache(jakarta.servlet.http.HttpServletResponse response){response.setHeader("Cache-Control","no-store");}
-    @GetMapping public Object list(Authentication auth){return service.list(AgentIdentity.from(auth));}
     @GetMapping("/page") public SkillDtos.Page page(Authentication auth,@RequestParam(defaultValue="all") String group,
             @RequestParam(required=false) String before,@RequestParam(defaultValue="20") int limit){
         return service.page(AgentIdentity.from(auth),group,before,limit);

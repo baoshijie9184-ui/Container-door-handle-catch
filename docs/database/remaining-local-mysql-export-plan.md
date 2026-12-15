@@ -15,7 +15,7 @@
 
 这是旧时点的物理目录清单，不能证明库为空、表当前仍相同或可以删除。Agent 库被项目文档明确保留；模型库五个已观察文件涉及配置命令、配置控制、模型配置、JSON 探针和吊销记录，也不能仅据名称认定无价值。
 
-现有获准逻辑导出与 ECS 双恢复只覆盖 `doorhandledb`：`work/data-migration-20261107/local-mysql-export-20261107T112707Z-958ab7d6/public-manifest.json` 的 `sourceSchema=doorhandledb`，封存 profile 为 `local-mysql-export45-v1`。旧源、36 项补充、两批冷存储及 86 项补充 catalog 中，未找到这两个固定库的逻辑 SQL 导出和独立恢复证明；86 项中的三个 `private-data-archive.zip` 也没有这两个库名或 SQL 条目，不能替代它们的逻辑备份。
+现有获准逻辑导出与 本机 Ubuntu 双恢复只覆盖 `doorhandledb`：`work/data-migration-20261107/local-mysql-export-20261107T112707Z-958ab7d6/public-manifest.json` 的 `sourceSchema=doorhandledb`，封存 profile 为 `local-mysql-export45-v1`。旧源、36 项补充、两批冷存储及 86 项补充 catalog 中，未找到这两个固定库的逻辑 SQL 导出和独立恢复证明；86 项中的三个 `private-data-archive.zip` 也没有这两个库名或 SQL 条目，不能替代它们的逻辑备份。
 
 ## 准备的最小执行范围
 
@@ -59,10 +59,10 @@ pwsh -NoProfile -File .\script\jenkins\export-remaining-local-mysql.ps1 `
   -AcknowledgeRemainingSchemasReadOnlyExport
 ```
 
-新导出使用独立 `doorhandle-nonadmin-local-mysql-export` / schemaVersion 2，批次使用 `doorhandle-nonadmin-remaining-local-mysql-export`，始终 `restorePending=true`、`backupRestoreVerified=false`、`retirementAllowed=false`。原 `local-mysql-export45-v1` 接收器不接受此证明；待实际产生固定 SQL、manifest 和摘要后，须单独扩展既有 ECS 独立恢复器的精确三库 profile，不能冒认原 45 表恢复成功。原件和临时失败产物保留，不自动重试或清退。
+新导出使用独立 `doorhandle-nonadmin-local-mysql-export` / schemaVersion 2，批次使用 `doorhandle-nonadmin-remaining-local-mysql-export`，始终 `restorePending=true`、`backupRestoreVerified=false`、`retirementAllowed=false`。原 `local-mysql-export45-v1` 接收器不接受此证明；待实际产生固定 SQL、manifest 和摘要后，须单独扩展既有 本机 Ubuntu 独立恢复器的精确三库 profile，不能冒认原 45 表恢复成功。原件和临时失败产物保留，不自动重试或清退。
 
 ## 导出后的验收与边界
 
-本机成功最多产生 `LOCAL_EXPORTS_COMPLETE_ECS_RESTORE_PENDING`。随后需要由固定提交的本地 Jenkins 将私有包传至 ECS，在新建且隔离的 MySQL 中核验每库表结构、逐表实际行数、内容摘要、约束及独立恢复，并保留原始回执。这两个新 schema 不属于现有仅接受 `doorhandledb` 的 45 表恢复协议，不能冒用其旧回执或把参数改名视为验收完成。
+本机成功最多产生 `LOCAL_EXPORTS_COMPLETE_RESTORE_PENDING`。随后需要在本机 Ubuntu 新建且隔离的 MySQL 中核验每库表结构、逐表实际行数、内容摘要、约束及独立恢复，并保留原始回执。这两个新 schema 不属于现有仅接受 `doorhandledb` 的 45 表恢复协议，不能冒用其旧回执或把参数改名视为验收完成。
 
-只有新鲜原件与 ECS 恢复证据闭合后，才能进一步提出本机对应库的清退。导出脚本始终报告 `backupRestoreVerified=false`、`retirementAllowed=false`，不包含源库删除、共享服务停机、全局 Redis/MySQL 清理或其他项目库操作。
+只有新鲜原件与 本机 Ubuntu 恢复证据闭合后，才能进一步提出本机对应库的清退。导出脚本始终报告 `backupRestoreVerified=false`、`retirementAllowed=false`，不包含源库删除、共享服务停机、全局 Redis/MySQL 清理或其他项目库操作。

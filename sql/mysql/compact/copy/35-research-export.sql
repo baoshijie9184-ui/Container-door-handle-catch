@@ -1,4 +1,4 @@
--- Candidate, NOT EXECUTED. Distinct source/target schemas on one admitted isolated ECS server.
+-- Candidate, NOT EXECUTED. Distinct source/target schemas on one admitted isolated host server.
 -- Isolated EMPTY domain target only, after agent_run copy; source writers must be stopped.
 -- Closed source metadata contract: actual migration V33/V35. Unknown fields or changed declarations abort.
 -- Validate __SOURCE_SCHEMA__ as an identifier and supply the observed source DATETIME

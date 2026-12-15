@@ -25,7 +25,7 @@ import java.util.concurrent.atomic.*;
 
 import static org.assertj.core.api.Assertions.*;
 
-/** Real ECS MySQL + native private Mem0 HTTP/Chroma/SQLite. Synthetic, non-paid model only. */
+/** Real local MySQL + native private Mem0 HTTP/Chroma/SQLite. Synthetic, non-paid model only. */
 @EnabledIfSystemProperty(named="agent.memory.review.mysql",matches="true")
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class MemoryReviewMysqlIntegrationTest {

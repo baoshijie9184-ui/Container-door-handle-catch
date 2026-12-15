@@ -14,7 +14,7 @@ import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-/** Pure admission/type tests; real copy hashes and SQL fences are verified by ECS MySQL tests. */
+/** Pure admission/type tests; real copy hashes and SQL fences are verified by local MySQL tests. */
 class ReportLegacyClockBindingTest {
     private static final String EVENT="11111111-1111-1111-1111-111111111111",REPORT="qr-22222222-2222-2222-2222-222222222222";
     @Test void unresolvedEntryCannotBeginAClaimOrDeferTransaction(){

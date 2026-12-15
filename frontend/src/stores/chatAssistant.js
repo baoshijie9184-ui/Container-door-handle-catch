@@ -7,7 +7,6 @@ import {
   createSession,
   deleteSession as deleteSessionApi,
   fetchAgentHealth,
-  fetchChatSession,
   fetchSessionTrace,
   fetchSessionById,
   fetchSessionList,
@@ -113,24 +112,13 @@ export const useChatAssistantStore = defineStore('chatAssistant', () => {
   const bootstrap = async (force = false) => {
     const account=accountSession.stamp()
     if (bootstrapped.value && !force) return
-    await Promise.all([loadSessionList(), loadProjectList()])
+    const [loaded] = await Promise.all([loadSessionList(), loadProjectList()])
     accountSession.assert(account)
+    if (!loaded) return
     if (sessions.value.length > 0) {
       await loadSession(sessions.value[0].sessionId, force)
     } else {
-      // 没有活跃会话时回退到旧接口创建默认会话
-      try {
-        const response = await fetchChatSession()
-        const data = response.data?.data || {}
-        sessionId.value = data.sessionId || ''
-        sessionTitle.value = data.title || '智能助手'
-        sessionStatus.value = data.status || 'ACTIVE'
-        messages.value = withExecution(data.messages || [],data.sessionId || sessionId.value)
-        bootstrapped.value = true
-        await loadSessionList()
-      } catch (err) {
-        console.error('[chat] 加载默认会话失败:', err)
-      }
+      await createConversation(false)
     }
   }
 
@@ -145,6 +133,7 @@ export const useChatAssistantStore = defineStore('chatAssistant', () => {
       const rows = response.data?.data
       if (!Array.isArray(rows) || rows.some(row => !row || typeof row.sessionId !== 'string')) throw new Error('会话列表格式异常')
       sessions.value = rows
+      return true
     } catch (err) {
       if (request !== sessionListRequest) return
       if ([401, 403].includes(err.response?.status)) sessions.value = []
@@ -245,10 +234,23 @@ export const useChatAssistantStore = defineStore('chatAssistant', () => {
   }
 
   /** 新建会话 */
-  const newSession = async () => {
+  let creatingSession
+  const newSession = () => createConversation(true)
+  const createConversation = notify => {
+    if (creatingSession) return creatingSession
+    const promise = openConversation(notify).finally(() => {
+      if (creatingSession === promise) creatingSession = undefined
+    })
+    creatingSession = promise
+    return promise
+  }
+  const openConversation = async notify => {
+    const account = accountSession.stamp()
     stopPolling()
     try {
       const response = await createSession()
+      accountSession.assert(account)
+      if (!response.data?.data?.sessionId) throw new Error("会话创建结果无效")
       const data = response.data?.data || {}
       sessionId.value = data.sessionId || ''
       sessionTitle.value = data.title || '新对话'
@@ -256,7 +258,7 @@ export const useChatAssistantStore = defineStore('chatAssistant', () => {
       messages.value = withExecution(data.messages || [],data.sessionId || sessionId.value)
       bootstrapped.value = true
       await loadSessionList()
-      ElMessage.success('新对话已创建')
+      if (notify) ElMessage.success('新对话已创建')
     } catch (err) {
       console.error('[chat] 创建会话失败，完整错误:', err)
       console.error('[chat] 错误响应:', err.response?.status, err.response?.data)
@@ -599,7 +601,7 @@ export const useChatAssistantStore = defineStore('chatAssistant', () => {
     projectMenuOpenId.value = null
   }
 
-  const resetAccount=accountSession.onReset(()=>{stopPolling();sessionListRequest++;resetDiagnostics();executionCache.clear();executionSession=''})
+  const resetAccount=accountSession.onReset(()=>{stopPolling();creatingSession = undefined;sessionListRequest++;resetDiagnostics();executionCache.clear();executionSession=''})
   onScopeDispose(resetAccount)
 
   return {

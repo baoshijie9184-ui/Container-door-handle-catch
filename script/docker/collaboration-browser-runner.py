@@ -936,7 +936,7 @@ class Runner:
         occurred = datetime.fromisoformat(event['occurredAt'].replace('Z', '+00:00'))
         require(occurred.tzinfo is not None, 'server_event_clock_must_have_offset')
         elapsed = data['foundAt'] - occurred.timestamp() * 1000
-        require(0 <= elapsed < 60000, 'same_ecs_clock_latency_invalid')
+        require(0 <= elapsed < 60000, 'same_host_clock_latency_invalid')
         sample = {'account': alias, 'tab': tab, 'requestId': request_id,
                   'resourceVersion': str(event.get('resourceVersion', event.get('afterVersion'))),
                   'eventId': str(event['eventId']), 'eventOccurredAt': event['occurredAt'],
@@ -996,7 +996,7 @@ class Runner:
         samples = self.evidence.data['latencySamples']
         values = sorted(item['eventOccurredToDomMs'] for item in samples)
         p95 = values[math.ceil(.95 * len(values)) - 1]
-        self.evidence.data['latency'] = {'definition': 'actual matched server SSE occurredAt to visible DOM marker; same ECS host wall clock',
+        self.evidence.data['latency'] = {'definition': 'actual matched server SSE occurredAt to visible DOM marker; same host wall clock',
             'serverTimestampIsPreCommitAuditTime': True, 'quantile': 'nearest-rank', 'samples': len(samples),
             'accountsWithSamples': len(covered), 'p95Ms': p95, 'performanceSloVerified': False,
             'loadTestStatus': 'DEFERRED_BY_USER',

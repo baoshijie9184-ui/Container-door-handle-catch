@@ -104,14 +104,14 @@ def migration_copy_sessions(tmp_path, monkeypatch):
     monkeypatch.syspath_prepend(str(ROOT / 'script/schema'))
     migration = module('migrate_compact'); model, model_sha = migration.contract()
     plan = migration.copy_plan(model); identity = {'instanceId': 'synthetic', 'machineId': 'synthetic'}
-    config = {'scope': 'ecs-disposable-migration', 'serverUuid': 'synthetic-server',
+    config = {'scope': 'lab-disposable-migration', 'serverUuid': 'synthetic-server',
               'sourceSchema': 'doorhandle_legacy_verify_0123456789',
               'targetSchema': 'doorhandle_compact_candidate_0123456789',
               'sourceOffsets': {name: '+00:00' for name in migration.clocks.DOMAINS},
               'sourceCollations': {name: 'utf8mb4_bin' for name in model['sourceTables']},
               'reviewedSourceSnapshot': 'synthetic-observation', 'reviewedSourceSnapshotSha256': 'e' * 64}
     observed = {'kind': 'doorhandle-compact-source-observation', 'status': 'FROZEN_SOURCE_OBSERVED',
-                'ecs': identity, 'sourceSchema': config['sourceSchema'], 'serverUuid': config['serverUuid'],
+                'host': identity, 'sourceSchema': config['sourceSchema'], 'serverUuid': config['serverUuid'],
                 'contractSha256': model_sha, 'sourceSnapshotSha256': 'a' * 64,
                 'sourceMetadataSha256': 'b' * 64, 'sourceSnapshot': {'tables': {}}}
     rendered = {step['name']: migration.render_copy(
@@ -376,7 +376,7 @@ def test_runtime_guard_resource_cannot_drop_a_protection_or_hide_executable_dml(
         builder.compile_schema()
 
 
-def test_source_compiler_refuses_auto_increment_check_before_ecs_ddl(tmp_path, monkeypatch):
+def test_source_compiler_refuses_auto_increment_check_before_host_ddl(tmp_path, monkeypatch):
     copy_current_schema_sources(tmp_path, monkeypatch)
     path = tmp_path / 'sql/mysql/compact/baseline/25-agent.sql'
     sql = path.read_text('utf8').replace('CREATE TABLE agent_run (',

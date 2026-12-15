@@ -72,7 +72,6 @@ def api(route):
     if path=='/api/auth/check': return reply(route,{'username':'supervisor.demo','role':'SUPERVISOR'},True)
     if path=='/api/chat-assistant/agent-health': return reply(route,{'framework':'AgentScope','runJournalEnabled':True},True)
     if path=='/api/chat-assistant/sessions': return reply(route,[session],True)
-    if path=='/api/chat-assistant/session': return reply(route,session,True)
     if path.startswith('/api/chat-assistant/sessions/'):
         return reply(route,{'events':[],'status':'COMPLETED'} if path.endswith('/trace') else session,True)
     if path=='/api/chat-projects': return reply(route,[],True)

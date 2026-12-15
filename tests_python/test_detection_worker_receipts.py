@@ -298,7 +298,7 @@ def test_explicit_new_dispatch_is_independent_of_previous_receipt(store, task):
 def test_receipt_setting_requires_credentials_without_exposing_password():
     from kafka_settings import KafkaWorkerSettings
     settings = KafkaWorkerSettings('broker', 'created', 'finished', 'group', 'oss', 'bucket', 'key', 'secret',
-                                   receipts_enabled=True, receipt_db_password='private-receipt-password')
+                                   receipt_db_password='private-receipt-password')
     with pytest.raises(ValueError, match='receipt_db_host'):
         settings.validate()
     assert 'private-receipt-password' not in repr(settings)
@@ -377,7 +377,7 @@ def test_worker_pauses_unknown_partition_without_blocking_other_tasks(store, tas
         def flush(self, timeout):
             return 0
     settings = KafkaWorkerSettings('broker', 'created', 'finished', 'group', 'oss', 'private', 'key', 'secret',
-                                   receipts_enabled=True, receipt_db_host='mysql', receipt_db_database='db',
+                                   receipt_db_host='mysql', receipt_db_database='db',
                                    receipt_db_user='worker', receipt_db_password='secret')
     monkeypatch.setitem(sys.modules, 'confluent_kafka', SimpleNamespace(
         Consumer=Consumer, Producer=Producer, TopicPartition=lambda t, p: SimpleNamespace(topic=t, partition=p)))
@@ -387,7 +387,8 @@ def test_worker_pauses_unknown_partition_without_blocking_other_tasks(store, tas
     monkeypatch.setattr(worker.time, 'monotonic', lambda: tick[0])
     monkeypatch.setattr(worker.signal, 'signal', lambda *args: None)
     monkeypatch.setattr(worker_health, 'write_health', lambda *args: None)
-    monkeypatch.setenv('DETECTION_ENGINE', 'deim')
+    # Partition scheduling only. No detector is invoked.
+    monkeypatch.setattr(worker, 'load_detectors', lambda: (task.model_id, {task.model_id: None}, {}))
     def infer(current, *args):
         calls.append(current.task_id)
         return SimpleNamespace(to_dict=lambda: json.loads(finished(current)))

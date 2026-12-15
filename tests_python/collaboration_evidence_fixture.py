@@ -1,4 +1,4 @@
-"""Synthetic public receipt fixture; never a real ECS acceptance result."""
+"""Synthetic public receipt fixture; never a real host acceptance result."""
 import hashlib
 import json
 from pathlib import Path

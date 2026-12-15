@@ -1,4 +1,4 @@
-"""ECS-run unit contracts for release provenance; not migration/DDL acceptance evidence."""
+"""Host-run unit contracts for release provenance; not migration/DDL acceptance evidence."""
 import hashlib
 import importlib.util
 import json
@@ -24,7 +24,7 @@ def migration_fixture(tmp_path):
              'sourceSchema':'old_source','targetSchema':'compact_target','targetMetadataSha256':'3'*64,
              'sourceSnapshotSha256':'4'*64,'targetSnapshotSha256':'5'*64,
              'sourceMetadataSha256':'7'*64,'freezeEvidenceSha256':'8'*64,
-             'attempt':'a'*32,'ecs':{'instanceId':'i-fixture','machineId':'b'*32},'copyPlanSha256':'6'*64}
+             'attempt':'a'*32,'host':{'instanceId':'i-fixture','machineId':'b'*32},'copyPlanSha256':'6'*64}
     evidence={**context,'kind':'doorhandle-compact-migration-evidence','scope':'production-migration','status':'COPY_VERIFIED'}
     reference=private_json(tmp_path/'migration-evidence.json',evidence)
     proofs={}
@@ -83,9 +83,9 @@ def test_restored_target_metadata_must_equal_the_current_admitted_schema(tmp_pat
         validate(file)
 
 
-def test_disposable_admission_requires_the_exact_ecs_disposable_migration_scope(tmp_path):
+def test_disposable_admission_requires_the_exact_lab_disposable_migration_scope(tmp_path):
     file, receipt = migration_fixture(tmp_path)
-    receipt['scope'] = 'ecs-disposable-migration'
+    receipt['scope'] = 'lab-disposable-migration'
     evidence = json.loads((tmp_path / 'migration-evidence.json').read_text()); evidence['scope'] = receipt['scope']
     receipt['evidence'] = private_json(tmp_path / 'migration-evidence.json', evidence)
     for purpose in ('source', 'target'):
@@ -95,7 +95,7 @@ def test_disposable_admission_requires_the_exact_ecs_disposable_migration_scope(
     private_json(file, receipt)
     accepted = guard.validate_migration_receipts(file, contract_sha='1'*64, sql_sha='2'*64,
         server_uuid='server-fixture', target_schema='compact_target', live_metadata_sha='3'*64,
-        scope='ecs-disposable-migration')
+        scope='lab-disposable-migration')
     assert accepted['targetSchema'] == 'compact_target'
     with pytest.raises(ValueError, match='complete source and target scope'):
         guard.validate_migration_receipts(file, contract_sha='1'*64, sql_sha='2'*64,

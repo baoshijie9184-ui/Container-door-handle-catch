@@ -125,12 +125,6 @@ export function verificationStatus(row) {
   return { label: '未开始复检', person: '', progress: '', done: false, muted: true }
 }
 
-export function initialDetectorLabel(row) {
-  if (!hasCompletedInitialDetection(row)) return ''
-  const person = formatPersonParts(row.detectorName, row.detectorEmployeeNumber)
-  return person ? `初次检测：${person}` : ''
-}
-
 export function availabilityLabel(row) {
   if (!row) return '—'
   const listPhase = row.effectiveListPhase || row.listPhase

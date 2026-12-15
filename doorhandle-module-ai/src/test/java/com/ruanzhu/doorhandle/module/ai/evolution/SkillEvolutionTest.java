@@ -64,7 +64,7 @@ class SkillEvolutionTest {
     @Test void sourceConsentIsRequiredPrivateDraftCannotBeReadByBossOrOtherUserAndRequestDeduplicates(){
         assertThatThrownBy(()->service.create(alice,draft("request-one"))).hasMessageContaining("授权");assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM content_asset WHERE asset_kind='SKILL'",Long.class)).isZero();
         var v=create();assertThat(service.create(alice,draft("request-one")).skillId()).isEqualTo(v.skillId());
-        assertThat(service.list(boss)).isEmpty();assertThatThrownBy(()->service.get(bob,v.skillId())).hasMessageContaining("无权限");assertThat(service.repository(alice).getAllSkills()).hasSize(1);
+        assertThat(service.page(boss,"all",null,20).items()).isEmpty();assertThatThrownBy(()->service.get(bob,v.skillId())).hasMessageContaining("无权限");assertThat(service.repository(alice).getAllSkills()).hasSize(1);
         assertThat(v.audit()).extracting(r->r.get("action_name")).containsExactly("PERSONAL_ENABLE","CREATE_DRAFT");
         assertThat(service.repository(bob).getAllSkills()).isEmpty();
     }
@@ -84,7 +84,7 @@ class SkillEvolutionTest {
         service.capture(alice,"source-1");
         jdbc.execute("ALTER TABLE audit_event ADD CONSTRAINT deny_eval CHECK(kind <> 'SKILL_EVALUATION')");
         assertThatThrownBy(() -> service.create(alice,draft("request-one"))).isInstanceOf(org.springframework.dao.DataAccessException.class);
-        assertThat(service.list(alice)).isEmpty();
+        assertThat(service.page(alice,"all",null,20).items()).isEmpty();
         jdbc.execute("ALTER TABLE audit_event DROP CONSTRAINT deny_eval");
         var view=service.create(alice,draft("request-one"));
         assertThat(jdbc.queryForMap("SELECT revision,content_sha256,policy_version,outcome FROM audit_event WHERE kind='SKILL_EVALUATION'"))
@@ -155,7 +155,7 @@ class SkillEvolutionTest {
         service.capture(alice,"source-1");
         jdbc.execute("ALTER TABLE audit_event ADD CONSTRAINT deny_activation CHECK(action <> 'PERSONAL_ENABLE')");
         assertThatThrownBy(()->service.create(alice,draft("request-one"))).isInstanceOf(org.springframework.dao.DataAccessException.class);
-        assertThat(service.list(alice)).isEmpty();
+        assertThat(service.page(alice,"all",null,20).items()).isEmpty();
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM audit_event WHERE kind='SKILL_EVALUATION'",Long.class)).isZero();
     }
     @Test void nativeHarnessLoadsPublishedSkillUsingSdkAndRuntimeCannotGainShellOrApproval() throws Exception {

@@ -1,4 +1,4 @@
-"""ECS CI contracts for the actual admission helper; fixtures are not HTTP/DB runtime proof.
+"""local CI contracts for the actual admission helper; fixtures are not HTTP/DB runtime proof.
 
 Only the full runner's real transport and target DB can emit acceptance evidence.
 These adapter fixtures exercise fail-closed decisions and exact hook semantics.

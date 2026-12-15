@@ -1,6 +1,6 @@
 """Qdrant target contracts with a stateful REST substitute; not real BGE/provider proof.
 
-Old Chroma is read-only source evidence. These fixtures execute only on ECS.
+Old Chroma is read-only source evidence. These fixtures execute only on the Linux host.
 """
 import copy
 import json

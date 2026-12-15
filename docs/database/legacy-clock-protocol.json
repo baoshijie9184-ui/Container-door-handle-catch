@@ -1,6 +1,6 @@
 {
   "protocol": "doorhandle-legacy-clock-v1",
-  "status": "SOURCE_AUTHORED_NOT_ECS_VALIDATED",
+  "status": "SOURCE_AUTHORED_NOT_HOST_VALIDATED",
   "algorithm": "MYSQL_JSON_SHA256_V1",
   "tables": {
     "content_asset": [

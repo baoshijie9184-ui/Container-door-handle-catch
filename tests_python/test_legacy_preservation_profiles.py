@@ -1,4 +1,4 @@
-"""ECS-executed byte-only profile/opaque archive contracts; never run old MCP."""
+"""Host-executed byte-only profile/opaque archive contracts; never run old MCP."""
 import copy
 import gzip
 import importlib.util
@@ -41,7 +41,7 @@ def profile_manifest(monkeypatch, combined=False, kafka=False):
         'profile': migration.PRESERVATION_KAFKA_PROFILE if kafka else migration.PRESERVATION_COMBINED_PROFILE if combined else migration.PRESERVATION_LEGACY_PROFILE,
         'archiveSha256': '9' * 64, 'inventorySha256': '8' * 64, 'files': rows, 'directories': [],
         'excludedFiles': [], 'originalBytes': sum(row['bytes'] for row in rows),
-        'permissionPolicy': 'original modes/ownership/NTFS SDDL retained privately; ECS access stays owner-only'}
+        'permissionPolicy': 'original modes/ownership/NTFS SDDL retained privately; host access stays owner-only'}
     if kafka:
         result['archiveEncoding'] = 'TAR_GZIP'
     return result

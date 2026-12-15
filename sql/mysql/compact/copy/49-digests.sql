@@ -1,4 +1,4 @@
--- Actual V65 five-table/39-column copy. ECS execution and frozen source only.
+-- Actual V65 five-table/39-column copy. host execution and frozen source only.
 -- No source writes, active writers, clock inference, source hash replacement, or FK disabling.
 -- BEGIN/COMMIT are this segment only; the outer migration owns source freeze and quarantine.
 SET NAMES utf8mb4;

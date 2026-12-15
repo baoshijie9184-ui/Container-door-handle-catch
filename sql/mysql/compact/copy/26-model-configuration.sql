@@ -1,4 +1,4 @@
--- Isolated ECS candidate only; source writes must already be fenced by the migration runner.
+-- Isolated host candidate only; source writes must already be fenced by the migration runner.
 -- Render __SOURCE_SCHEMA__ and the observed __SOURCE_MODEL_OFFSET__ explicitly.
 -- Ciphertexts and revision-associated encryption identities are copied byte-for-byte.
 -- Old probe completion times/actors were not stored: keep them unknown, never infer them.

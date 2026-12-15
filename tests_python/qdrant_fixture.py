@@ -5,7 +5,7 @@ import pytest
 
 
 @pytest.fixture
-def ecs_memory_qdrant():
+def local_memory_qdrant():
     from qdrant_client import QdrantClient
     from memory_service.qdrant_store import qdrant_config, admit_collection
     host = os.getenv("DOORHANDLE_TEST_QDRANT_HOST", "")

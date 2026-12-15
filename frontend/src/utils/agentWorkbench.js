@@ -5,7 +5,7 @@ import { isWorkbenchToolReview } from './workbenchToolReview.js'
 export function workbenchManagementPath(item,sessionId){
  const path=item?.data?.managementPath
  if(path==='/agent/actions'&&item.kind==='EXTERNAL_JOB'&&item.data.source==='DETECTION_CREATION')return agentCreationReviewPath(sessionId)
- return ['/detection','/agent/mcp','/agent/actions'].includes(path)?path:''
+ return ['/inspection/tasks','/agent/mcp','/agent/actions'].includes(path)?path:''
 }
 
 export const workbenchTabs=[['PLAN','计划与任务'],['QUESTION','待回答'],['CHILD','子 Agent'],['EXECUTION','后台任务'],['USAGE','用量'],['RECOVERY','恢复'],['FORK','分支']]
@@ -107,5 +107,3 @@ export function workbenchTaskGroups(items, capabilities = {}) {
   return { current:[...attention, ...active], history }
 }
 export function tokenDisplay(value){return Number.isSafeInteger(value)&&value>=0?value.toLocaleString('zh-CN'):'未知'}
-
-export function contextPhaseText(phase){return ({PERSISTED:'已保存摘要',OFFLOADED:'私有工具资料',CONTEXT_STARTED:'正在生成摘要',CONTEXT_COMPLETED:'已应用压缩',CONTEXT_FAILED:'保留原上下文',CONTEXT_CANCELLED:'摘要已取消'})[phase]||phase||'未知'}

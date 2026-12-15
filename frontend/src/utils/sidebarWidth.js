@@ -109,24 +109,6 @@ export function clampModelConfigRailWidth(width, shellWidth) {
   })
 }
 
-export function clampPluginsSidebarWidth(width, shellWidth) {
-  return clampSidebarWidth(width, shellWidth, {
-    defaultWidth: PLUGINS_SIDEBAR_DEFAULT_WIDTH,
-    minWidth: PLUGINS_SIDEBAR_MIN_WIDTH,
-    maxLimit: PLUGINS_SIDEBAR_MAX_WIDTH,
-    minMainWidth: 360
-  })
-}
-
-export function clampTraceHistoryWidth(width, shellWidth) {
-  return clampSidebarWidth(width, shellWidth, {
-    defaultWidth: TRACE_HISTORY_DEFAULT_WIDTH,
-    minWidth: TRACE_HISTORY_MIN_WIDTH,
-    maxLimit: TRACE_HISTORY_MAX_WIDTH,
-    minMainWidth: 360
-  })
-}
-
 export function clampChatSidebarWidth(width, containerWidth) {
   return clampSidebarWidth(width, containerWidth, {
     defaultWidth: CHAT_SIDEBAR_DEFAULT_WIDTH,

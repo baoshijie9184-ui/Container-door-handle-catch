@@ -14,7 +14,7 @@ const { projectRoot, readFrontendFile, readProjectFile } = require('./helpers/pr
     return nextSection === -1 ? remainder : remainder.slice(0, nextSection)
   }
 
-  test('compose declares two private Spring Boot instances with explicit ECS configuration', () => {
+  test('compose declares two private Spring Boot instances with explicit host configuration', () => {
     const compose = readProjectFile('deploy', 'compose', 'compose.nginx.yml')
     assert.match(compose, /^\s{2}backend-1:/m)
     assert.match(compose, /^\s{2}backend-2:/m)
@@ -60,7 +60,7 @@ const { projectRoot, readFrontendFile, readProjectFile } = require('./helpers/pr
     assert.match(compose, /condition:\s*service_healthy/)
   })
 
-  test('deployment environment requires explicit ECS service endpoints and credentials', () => {
+  test('deployment environment requires explicit host service endpoints and credentials', () => {
     const env = readProjectFile('deploy', 'docker.env.example')
     const gitignore = readProjectFile('.gitignore')
     for (const key of ['DB_URL', 'DB_USERNAME', 'DB_PASSWORD', 'REDIS_HOST', 'APP_KAFKA_BOOTSTRAP_SERVERS']) {

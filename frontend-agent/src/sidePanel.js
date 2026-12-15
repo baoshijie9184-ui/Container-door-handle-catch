@@ -1,7 +1,6 @@
 // 右侧栏的纯数据整理：子智能体分组、侧边聊天列表、主会话过滤、拖拽宽度边界、相对时间与头像配色。
 import {businessTimestamp} from '../../frontend/src/utils/beijingTime.js';
 
-export const SUB_AGENT_ACTIVE=new Set(['RUNNING','QUEUED','READY','WAITING_PLAN','WAITING_INPUT','WAITING_CHILD','PENDING','NEEDS_REVIEW']);
 export const SUB_AGENT_DONE=new Set(['COMPLETED','CANCELLED']);
 export const SIDE_PANEL_MIN_WIDTH=300;
 export const SIDE_PANEL_DEFAULT_WIDTH=400;

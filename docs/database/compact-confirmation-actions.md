@@ -1,6 +1,6 @@
 # 人工确认动作迁移
 
-本切片将两套人工确认流程分别存入 `workflow_instance`，将 Agent 原审计及旧聊天动作的新状态变更存入 `audit_event`。不新增业务表，也不合并两套权限或状态机。代码与迁移候选已编写，包含 Unicode 和服务器测试适配的 `work/schema-reduction-20261105/compact29-test-compile-08.log`（历史本地编译日志）于 2026-11-06 02:29:35 通过；ECS MySQL 用例尚未执行，生成 SQL 和编译均不代表迁移已执行。
+本切片将两套人工确认流程分别存入 `workflow_instance`，将 Agent 原审计及旧聊天动作的新状态变更存入 `audit_event`。不新增业务表，也不合并两套权限或状态机。代码与迁移候选已编写，包含 Unicode 和服务器测试适配的 `work/schema-reduction-20261105/compact29-test-compile-08.log`（历史本地编译日志）于 2026-11-06 02:29:35 通过；local MySQL 用例尚未执行，生成 SQL 和编译均不代表迁移已执行。
 
 ## 来源和落点
 
@@ -34,20 +34,20 @@ Agent 原 created/expires/decided 与 audit occurred 转为 UTC，原格式和�
 
 生成器是 `script/schema/author_confirmation_copy.py`，输出 `sql/mysql/compact/copy/44-confirmation-actions.sql` 及 AI 模块 `compact/action-source-evidence.sql`。源夹具直接抽取真实 V19 两表及旧 schema 的聊天表，并使用真实 users/chat_session 父表定义；没有把目标表改名伪装成来源。
 
-执行前须准备同一已准入 ECS MySQL 上两个不同空的隔离 schema，既有目标账号具有源 schema 的 SELECT 和 TRIGGER 元数据读取权限。夹具不创建数据库或授予权限，不提供本地回退。替换参数包括源 schema、实际观测到的两张 V19 表 collation 和来源时间偏移。原 Agent 摘要唯一键的目标 collation 为 `utf8mb4_0900_ai_ci`，来源若不同则拒绝，先补充设计而非猜测等价。
+执行前须准备同一已准入 local MySQL 上两个不同空的隔离 schema，既有目标账号具有源 schema 的 SELECT 和 TRIGGER 元数据读取权限。夹具不创建数据库或授予权限，不提供本地回退。替换参数包括源 schema、实际观测到的两张 V19 表 collation 和来源时间偏移。原 Agent 摘要唯一键的目标 collation 为 `utf8mb4_0900_ai_ci`，来源若不同则拒绝，先补充设计而非猜测等价。
 
 复制核对三来源全部 40 列的顺序、类型、NULL、默认值、collation、生成表达式和唯一键。聊天来源仅接受两种已核实形态：原 `schema.sql` 的单列 `fk_chat_pending_session` 双 CASCADE，或 #341 源备份实际记录的无外键旧表；其他外键、复合引用、额外 CHECK 或触发器仍拒绝。无外键来源也必须逐行找到同一源会话及已迁入目标的精确会话键与 owner，孤儿动作整批拒绝，不丢弃；目标继续使用原双 CASCADE 外键，不修改来源结构。只有时间默认表达式允许无语义差别的大小写/空括号规范化，`PENDING` 等文本默认仍按字节核对。非法用户、摘要、状态或时间不删行绕过，整批中止。字符长度遵循 MySQL utf8mb4 字符数，合法的非 BMP 字符不因 Java UTF-16 长度翻倍而拒绝读取。
 
 三类 INSERT 位于同一事务，所有尾校验在全部 INSERT 之后执行：逐源 LEFT JOIN 查漏，BINARY NULL-safe 核对所有普通目标列，包括明确应为 NULL 的其他域字段。末尾审计触发器若篡改先写入的 workflow 也必须中止。执行器必须首错停止并在同一连接 ROLLBACK；禁止 `--force`。复制不写来源，也不重置其自增序列。
 
-## 待 ECS 执行的验证
+## 待 本机执行的验证
 
 | 测试 | 准入属性 | 验证范围 |
 | --- | --- | --- |
 | `AgentActionServiceTest` | `doorhandle.action.mysql.config` | 实际 29 表；审批幂等、并发、业务与审计回滚、跨账户隔离、版本/策略失效、创建检测未知结果不重放 |
 | `ConfirmationMigrationMySqlTest` | 上述目标属性及 `doorhandle.action.source.config` | 双 schema；40 字段、孤儿审计、原 JSON/任意原文、未知时间、大数字 ID、collation、改键/删除、元数据漂移与触发器破坏整批回滚、源及自增序列不变 |
 | `LegacyChatActionStoreMySqlTest` | `legacy.chat.mysql.config` | 当前会话 owner、原文/NULL、CAS、审计失败回滚、全局旧 ID 唯一、外键与两 guard、410/取消接口边界 |
-| `AgentContractEvalTest` | `doorhandle.action.mysql.config` | 脚本模型/合成业务门面的动作规则评测；使用真实 ECS MySQL，不访问供应商；fixture 标识已更新，旧 H2 基线不能冒充新结果 |
-| `AgentWorkbenchServiceTest` | `workbench.mysql.config` | ECS-only；29 表加仍被 `WorkbenchStore` 使用的 V37 item/request/audit 三表过渡夹具 |
+| `AgentContractEvalTest` | `doorhandle.action.mysql.config` | 脚本模型/合成业务门面的动作规则评测；使用真实 local MySQL，不访问供应商；fixture 标识已更新，旧 H2 基线不能冒充新结果 |
+| `AgentWorkbenchServiceTest` | `workbench.mysql.config` | Linux-host-only；29 表加仍被 `WorkbenchStore` 使用的 V37 item/request/audit 三表过渡夹具 |
 
-WorkbenchStore 的三张旧表属于尚未完成的另一切片。这个过渡测试不证明整个 Workbench 域已落入 29 表，也不能据此宣布全库可切换。上述用例尚未运行；本地只编辑与构建。测试完成后的 ECS 停机由统一流程执行，本切片未操作云资源。
+WorkbenchStore 的三张旧表属于尚未完成的另一切片。这个过渡测试不证明整个 Workbench 域已落入 29 表，也不能据此宣布全库可切换。上述用例尚未运行；本地只编辑与构建。测试完成后的 本机 Ubuntu 停机由统一流程执行，本切片未操作云资源。

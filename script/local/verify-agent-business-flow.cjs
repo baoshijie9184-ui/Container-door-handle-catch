@@ -113,7 +113,13 @@ async function extensions(sup,emp){
   const sh={'X-Skill-Action':'update'};assert(denied(await request(sup,skills+'/sources/'+run+'/consent','POST',undefined,sh)));await api(emp,skills+'/sources/'+run+'/consent','POST',undefined,sh);
   const name='inspection-status-'+emp.s.slice(-8).toLowerCase();const draft={name,targetRole:'INSPECTOR',description:'从本人可读任务回执核对图片数量及检测、校验状态',instructions:'先核对任务在本人可读范围内，再用 get_task_detail 读取真实回执。分别列出图片总数、检测状态、人工校验状态与已记录结论；字段缺失明确标注未记录，不猜测。保持原任务状态。',tools:['get_task_detail'],sourceRunId:run};
   await turn(emp,'沉淀SOP',`请调用 propose_learned_skill 将以下已授权来源生成个人 SOP，参数 ${JSON.stringify(draft)}。按规则校验并告诉我能否使用。`,'propose_learned_skill');
-  let skill=(await api(emp,skills)).find(x=>x.name===name);assert(skill);report.skillId=skill.skillId;save();const url=skills+'/'+skill.skillId;assert(denied(await request(sup,url)));
+  let skill, cursor
+  do {
+    const page = await api(emp, skills + '/page?limit=50' + (cursor ? '&before=' + cursor : ''))
+    skill = page.items.find(x=>x.name===name)
+    cursor = page.nextCursor
+  } while (!skill && cursor)
+  assert(skill);report.skillId=skill.skillId;save();const url=skills+'/'+skill.skillId;assert(denied(await request(sup,url)));
   assert.equal(skill.activeVersion,skill.latestVersion);assert.equal(skill.versions[0].status,'EVALUATED');
   assert(skill.evaluations.some(row=>row.passed&&row.version_no===skill.latestVersion));
   assert(!skill.audit.some(row=>['SUBMIT','PUBLISH'].includes(row.action_name)));

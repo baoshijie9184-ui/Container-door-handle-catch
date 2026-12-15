@@ -31,22 +31,10 @@ test('tests\\quality-records-contract.test.cjs', () => {
   const imageDetectionSource = readFrontendFile('src', 'views', 'ImageDetection.vue')
   const evidenceSource = readFrontendFile('src', 'components', 'TaskTracePanel.vue')
 
-  for (const exportName of [
-    'buildTraceEvidenceRows',
-    'formatEvidenceConfidence',
-    'formatPercentValue'
-  ]) {
-    assert.match(recordsSource, new RegExp(`export const ${exportName}`))
-    if (exportName === 'formatEvidenceConfidence') {
-      assert.match(imageDetectionSource + evidenceSource, new RegExp(exportName))
-    }
-  }
-
-  assert.match(recordsSource, /原图/)
-  assert.match(recordsSource, /标注图/)
-
+  assert.match(recordsSource, /export const formatEvidenceConfidence/)
+  assert.match(imageDetectionSource + evidenceSource, /formatEvidenceConfidence/)
+  assert.match(evidenceSource, /EvidenceComparison/)
   assert.doesNotMatch(imageDetectionSource, /const formatEvidenceConfidence =/)
-  assert.doesNotMatch(imageDetectionSource, /const formatPercentValue =/)
 
   console.log('quality records contract assertions passed')
 })
@@ -67,7 +55,7 @@ test('tests\\quality-workflow-contract.test.cjs', () => {
     assert.match(workflowSource, new RegExp(`export const ${exportName}`))
     assert.match(imageDetectionSource + actionsSource, new RegExp(exportName))
   }
-  for (const exportName of ['flowStatusText', 'reviewStatusText', 'dispositionActionText']) {
+  for (const exportName of ['reviewConclusionText', 'dispositionStatusText', 'dispositionActionText']) {
     assert.match(workflowSource, new RegExp(`export const ${exportName}`))
   }
 
@@ -75,21 +63,17 @@ test('tests\\quality-workflow-contract.test.cjs', () => {
     'PENDING_REVIEW',
     'REWORK_REQUIRED',
     'RECHECK_REQUIRED',
-    'RELEASED',
-    'SCRAPPED',
-    'ARCHIVED'
+    'HOLD',
+    'CONFIRMED'
   ]) {
     assert.match(workflowSource, new RegExp(status))
   }
 
-  assert.match(workflowSource, /TERMINAL_FLOW_STATUSES/)
-  assert.match(workflowSource, /DISPOSABLE_FLOW_STATUSES/)
   assert.match(workflowSource, /RELEASE_ALLOWED_CONCLUSIONS/)
 
   assert.doesNotMatch(imageDetectionSource, /const canDisposeTask =/)
   assert.doesNotMatch(imageDetectionSource, /const canAssignQualityTask =/)
   assert.doesNotMatch(imageDetectionSource, /const canReleaseDisposition =/)
-  assert.doesNotMatch(imageDetectionSource, /const flowStatusText =/)
 
   console.log('quality workflow contract assertions passed')
 })

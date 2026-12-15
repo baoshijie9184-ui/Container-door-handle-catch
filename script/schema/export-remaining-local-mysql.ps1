@@ -222,7 +222,7 @@ try {
 }
 $receipt = [ordered]@{
     kind = 'doorhandle-remaining-local-mysql-export'; schemaVersion = 1;
-    status = if ($failureType) { 'PARTIAL_OR_FAILED' } else { 'LOCAL_EXPORTS_COMPLETE_ECS_RESTORE_PENDING' };
+    status = if ($failureType) { 'PARTIAL_OR_FAILED' } else { 'LOCAL_EXPORTS_COMPLETE_RESTORE_PENDING' };
     sourceSchemas = $schemas; completedSchemas = @($results | ForEach-Object { $_.sourceSchema });
     exports = $results.ToArray(); failedSchema = if ($failureType) { $activeSchema } else { $null };
     errorType = $failureType; userAuthorizationReference = $UserAuthorizationReference;

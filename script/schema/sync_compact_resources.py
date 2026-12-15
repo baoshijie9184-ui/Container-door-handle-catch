@@ -30,7 +30,7 @@ def expected():
                 definitions[match.group(1)] = statement
         if set(names) - set(definitions):
             raise ValueError('A classpath source table is missing: ' + source)
-        result[output] = ('-- Generated source mirror; execute only in an admitted ECS database.\n'
+        result[output] = ('-- Generated source mirror; execute only in an admitted Linux host database.\n'
                           + '\n\n'.join(definitions[name].replace('CREATE TABLE ',
                                 'CREATE TABLE IF NOT EXISTS ', 1) + ';' for name in names) + '\n')
     result['007-runtime-guards.sql'] = (ROOT / 'sql/mysql/compact/baseline/35-runtime-guards.sql').read_text(encoding='utf-8')

@@ -6,7 +6,7 @@ x-backend-service: &backend-service
     context: .
     dockerfile: deploy/backend/Dockerfile
   env_file:
-    - ${DOORHANDLE_ENV_FILE:?Set the absolute ECS environment file path}
+    - ${DOORHANDLE_ENV_FILE:?Set the absolute host environment file path}
   environment:
     SERVER_PORT: 8080
   expose:

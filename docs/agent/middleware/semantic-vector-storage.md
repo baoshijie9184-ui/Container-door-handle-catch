@@ -4,7 +4,7 @@
 
 本轮把系统 RAG、用户知识资料、Mem0 和已发布经验的派生向量统一接入 **Qdrant + BGE-M3 / 1024 维**。MySQL 中的 29 张业务表不增不减；`content_chunk` 继续保存可定位、可授权、可恢复的 SQL 文字段落，向量索引不能替代它。
 
-源码接入与真实数据验收是两件事。实际投用以固定提交对应的本地 Jenkins → ECS 回执为准；本地不运行这些服务或测试。
+源码接入与真实数据验收是两件事。实际投用以固定提交对应的本机 Ubuntu Docker 回执为准；本地不运行这些服务或测试。
 
 ## 四个集合分别授权
 
@@ -45,7 +45,7 @@ Mem0 的提炼 LLM 仍由原有模型配置与凭据治理管理，和 embedding
 
 Mem0 使用 native Qdrant provider 和官方 Python SDK。自定义的 `LogicalQdrantStore` 只负责稳定 ID 兼容、账号分页及向量读取，不重写 Mem0 的提炼算法。
 
-历史、写入回执、生命周期/重复复核、加密模型配置仍放在 ECS 的持久 `/data` 中，由已有操作系统文件锁、单进程、`--workers 1` 约束单写者。它们没有因为 Qdrant 而获得多节点历史高可用。
+历史、写入回执、生命周期/重复复核、加密模型配置仍放在 本机 Ubuntu 的持久 `/data` 中，由已有操作系统文件锁、单进程、`--workers 1` 约束单写者。它们没有因为 Qdrant 而获得多节点历史高可用。
 
 `/data/vector-space.json` 是独立于 memory protocol 的向量回滚下限。旧卷已有 history/Chroma 而没有该文件时，运行启动拒绝直接绑定一个空 Qdrant 集合；必须先走候选迁移与恢复验证。不得把旧 Chroma-only 镜像直接挂载到已启用新代际的数据上。
 
@@ -67,13 +67,13 @@ Qdrant 的 Cosine 上传会归一化向量，因此分开保留：
 
 **真实候选段**保留原 Chroma、旧向量、83 条知识及 32 条记忆档案。只合入 30 条业务记忆、30 条历史和 25 条消息；2 条测试记忆、3 条历史、1 条消息单独归档。真实 BGE 重嵌入、原始/归一化证明、独立恢复和业务合入必须有独立回执；费用和调用授权不足时，不激活生产别名或切库。
 
-本轮沿用用户已明确选择的免费 BGE 路线。2026-11-14 再次核对 [SiliconFlow 官方定价](https://www.siliconflow.cn/pricing)：精确 `BAAI/bge-m3` 仍标为免费，`Pro/BAAI/bge-m3` 为另一个收费模型。全部代码整合、构建后，真实候选只能在 Jenkins/ECS 的封闭阶段使用 `https://api.siliconflow.cn/v1` + `BAAI/bge-m3`、已有批准的凭据机制、零 SDK 重试；LLM 调用数必须为 0，禁止 Pro/付费回退。定价不构成免费限流、可用率或延迟保证。
+本轮沿用用户已明确选择的免费 BGE 路线。2026-11-14 再次核对 [SiliconFlow 官方定价](https://www.siliconflow.cn/pricing)：精确 `BAAI/bge-m3` 仍标为免费，`Pro/BAAI/bge-m3` 为另一个收费模型。全部代码整合、构建后，真实候选只能在 Jenkins/本机 Ubuntu 的封闭阶段使用 `https://api.siliconflow.cn/v1` + `BAAI/bge-m3`、已有批准的凭据机制、零 SDK 重试；LLM 调用数必须为 0，禁止 Pro/付费回退。定价不构成免费限流、可用率或延迟保证。
 
 主要配置由根 Compose/环境模板维护；Java 使用 `app.semantic.*`，桥接复用 `mem0.service-url` / `mem0.bridge-token`。Python 使用 `MEM0_VECTOR_BACKEND=qdrant`、`QDRANT_HOST/PORT/TLS/API_KEY_FILE`、`MEM0_QDRANT_COLLECTION`、`MEM0_STORAGE_GENERATION`。真实密钥和真实环境文件不入库、不归档。
 
 ### 源版本 fence 单独使用空 MySQL 验证
 
-`旧版脚本目录/semantic-mysql-fixture.py` 为现有 `verify/source` 创建一次性的 MySQL，不先克隆旧 131 表或启动整库迁移。它只读取正式 Compose MySQL 的镜像 ID 与归属标签，复用 ECS 已有不可变镜像；不读取正式凭据，不连接或挂载正式库。实际启动必须是 MySQL 8.4.x。
+`旧版脚本目录/semantic-mysql-fixture.py` 为现有 `verify/source` 创建一次性的 MySQL，不先克隆旧 131 表或启动整库迁移。它只读取正式 Compose MySQL 的镜像 ID 与归属标签，复用 本机 Ubuntu 已有不可变镜像；不读取正式凭据，不连接或挂载正式库。实际启动必须是 MySQL 8.4.x。
 
 测试服务器以 UID 1000、1 GiB 内存上限和只读根文件系统运行；数据目录在本轮 checkout 的 `work/semantic-mysql-fixture/data`，容器内外实际路径相同。随机非 3306 端口只发布到本机回环。随机密码通过私有文件传入，FeatureMySql 配置保持 0600，不进入命令行或公开制品。
 

@@ -40,6 +40,6 @@ NULL例外只对完整有效的白名单历史旁证开放；新记录仍按原�
 
 单行旁证只能绑定一个原表。当前未知Agent分支明确要求`agent_research_answer`精确0行，未知Skill分支明确要求`agent_skill_download_lease`精确0行；非空则失败关闭，保留原数据，等待多来源证据协议。已证偏移分支保留原有多来源迁移支持。
 
-生成入口为`script/schema/author_legacy_clock_copy.py`，固定偏移源模板保留在`sql/mysql/compact/copy-fixed-clock/`，生成结果位于原copy目录。源码生成和静态编译不代表ECS迁移验收通过。
+生成入口为`script/schema/author_legacy_clock_copy.py`，固定偏移源模板保留在`sql/mysql/compact/copy-fixed-clock/`，生成结果位于原copy目录。源码生成和静态编译不代表本机 Ubuntu迁移验收通过。
 
 聊天未知分支保持既有审计 payload 键和版本，原偏移为 JSON null，旁证仍在 audit_event 的独立列。chat_message 不增加侧列；execution/workspace 的 UTC 投影为 NULL，并必须引用同账号、消息、会话、run 和原主键的有效审计旁证。两项投影触发器同时拒绝凭空填入绝对时间或换指针。历史关联继续只读展示，正文日期独立保留，旧关联不自动重绑或重放。直接删除消息不会级联删除独立的原审计旁证。

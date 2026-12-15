@@ -28,7 +28,7 @@ SHA = re.compile(r'[a-f0-9]{64}')
 UUID = re.compile(r'[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}')
 IDENT = re.compile(r'[a-z][a-z0-9_]{0,63}')
 TAG = re.compile(r'ci-[1-9][0-9]*-[a-f0-9]{12}')
-INSTANCE = 'i-2zeieuov2aum486jm1ek'
+INSTANCE = 'local-linux-host'
 MACHINE = '1ebe8f77e3104ab6a49a9386e38abd20'
 RAW_SQL_SHA = '6b8bce0cc4da19384d9fc4ce894946c34b9b285dd2e9a150f1211967999e2464'
 GZIP_SHA = '8f0a2e9014233dc20f4e26321eb855846bda0ddb689c39d85db33133e447b627'
@@ -113,8 +113,8 @@ def normalize_ddl(sql, schema):
 def validate_context(context):
     need(type(context) is dict and set(context) == CONTEXT_FIELDS, 'EXACT_EXPECTED_CONTEXT_REQUIRED')
     identity = context['identity']
-    need(type(identity) is dict and identity == {'instanceId': INSTANCE, 'machineId': MACHINE, 'executionLocation': 'ECS'},
-         'FIXED_ECS_IDENTITY_REQUIRED')
+    need(type(identity) is dict and identity == {'instanceId': INSTANCE, 'machineId': MACHINE, 'executionLocation': 'LOCAL_LINUX'},
+         'FIXED_HOST_IDENTITY_REQUIRED')
     need(isinstance(context['release'], str) and TAG.fullmatch(context['release'])
          and isinstance(context['commit'], str) and re.fullmatch(r'[a-f0-9]{40}', context['commit'])
          and context['release'].endswith('-' + context['commit'][:12]) and hash_field(context['sourceSha256']),
@@ -204,7 +204,7 @@ def classify_documents(raw_documents, *, expected_context, anchors):
         ('verification', 'localOwner', 'localPublic', 'fixtureOwner', 'sourceManifest', 'contract'))
     for value in (verification, owner, public, fixture): same_context(value, expected_context)
     need(type(verification.get('schema')) is int and verification['schema'] == 1
-         and verification.get('kind') == 'doorhandle-ecs-ci' and verification.get('status') == 'PASS'
+         and verification.get('kind') == 'doorhandle-local-ci' and verification.get('status') == 'PASS'
          and type(verification.get('verificationExitCode')) is int and verification['verificationExitCode'] == 0
          and verification.get('scope') == 'mysql' and verification.get('finishedAt')
          and verification.get('fixtureManifestProvided') is True and verification.get('fixtureReadinessValidated') is True
@@ -437,11 +437,11 @@ def validate_projection_proofs(proofs, docs, context, contract_sha256):
          and summary.get('migrationReceiptSha256') == digest(proofs['wholeReceipt'])
          and summary.get('sourceSnapshotSha256') == source['snapshotSha256'], 'WHOLE_SOURCE_ANCHOR_DRIFT')
     need(supplied.get('kind') == 'doorhandle-runtime-migration-input' and supplied.get('version') == 1
-         and supplied.get('ecs') == context['identity'] and supplied.get('serverUuid') == owner.get('serverUuid')
+         and supplied.get('host') == context['identity'] and supplied.get('serverUuid') == owner.get('serverUuid')
          and supplied.get('migrationReceiptSha256') == digest(proofs['wholeReceipt']), 'RUNTIME_MIGRATION_INPUT_DRIFT')
     need(receipt.get('kind') == 'doorhandle-compact-migration' and receipt.get('schemaVersion') == 1
-         and receipt.get('status') == 'VERIFIED' and receipt.get('scope') == 'ecs-disposable-migration'
-         and receipt.get('ecs') == context['identity'] and receipt.get('serverUuid') == owner.get('serverUuid')
+         and receipt.get('status') == 'VERIFIED' and receipt.get('scope') == 'lab-disposable-migration'
+         and receipt.get('host') == context['identity'] and receipt.get('serverUuid') == owner.get('serverUuid')
          and receipt.get('sourceSchema') == owner.get('sourceClone')
          and receipt.get('sourceTableCount') == 131 and receipt.get('targetTableCount') == 29
          and receipt.get('sourceSnapshotSha256') == source['snapshotSha256']
@@ -451,7 +451,7 @@ def validate_projection_proofs(proofs, docs, context, contract_sha256):
          and receipt.get('foreignKeysValidated') is True, 'WHOLE_MIGRATION_SOURCE_PROVENANCE_DRIFT')
     need(readback.get('kind') == 'doorhandle-compact-cutover-readback' and readback.get('status') == 'VERIFIED'
          and readback.get('migrationReceiptSha256') == digest(proofs['wholeReceipt'])
-         and all(readback.get(key) == receipt.get(key) for key in ('ecs', 'serverUuid', 'sourceSchema', 'targetSchema',
+         and all(readback.get(key) == receipt.get(key) for key in ('host', 'serverUuid', 'sourceSchema', 'targetSchema',
              'attempt', 'sourceSnapshotSha256', 'targetSnapshotSha256', 'targetMetadataSha256', 'freezeEvidenceSha256')),
          'WHOLE_MIGRATION_FINAL_READBACK_DRIFT')
     return values
@@ -508,7 +508,7 @@ def reconcile_keyed_documents(raw_documents, *, expected_context, anchors, keyed
     The existing complete evidence chain authenticates both recovered local
     indexes and the source index. Key digests come from that fixed collector;
     a matching full row chain alone is never accepted as a trusted key source.
-    Returned differences are private ECS evidence, not the public CI report.
+    Returned differences are private host evidence, not the public CI report.
     """
     base = classify_documents(raw_documents, expected_context=expected_context, anchors=anchors)
     docs = {key: decode(raw) for key, raw in raw_documents.items()}; refs = keyed_references(docs)
@@ -718,12 +718,12 @@ def main(argv=None):
     parser.add_argument('--legacy-projection-sha256')
     args = parser.parse_args(argv)
     try:
-        need(sys.platform == 'linux', 'ECS_LINUX_CONTROL_ONLY')
+        need(sys.platform == 'linux', 'HOST_LINUX_CONTROL_ONLY')
         root = Path(args.root); checkout = root / 'verification' / args.tag / 'checkout'; work = checkout / 'work'
         need(root.is_absolute() and '..' not in root.parts and root.resolve(strict=True) == root
              and Path(__file__).absolute().parents[2] == checkout, 'FIXED_BUILD_CHECKOUT_REQUIRED')
         context = {'release': args.tag, 'commit': args.commit, 'sourceSha256': args.source_sha256,
-            'identity': {'instanceId': args.instance_id, 'machineId': args.machine_id, 'executionLocation': 'ECS'}}
+            'identity': {'instanceId': args.instance_id, 'machineId': args.machine_id, 'executionLocation': 'LOCAL_LINUX'}}
         validate_context(context)
         paths = classification_paths(checkout)
         # Tracked contract permissions follow the fixed checkout, not private

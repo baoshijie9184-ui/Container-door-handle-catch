@@ -24,7 +24,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-/** Admitted ECS MySQL only: real row locks, receipt uniqueness and rollback evidence. */
+/** Admitted local MySQL only: real row locks, receipt uniqueness and rollback evidence. */
 @EnabledIfSystemProperty(named="doorhandle.operations.mysql.config",matches=".+")
 class BusinessMutationCollaborationTest {
     static OperationsMySqlFixture fixture;static BusinessUserDirectory users;

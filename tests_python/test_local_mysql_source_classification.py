@@ -281,7 +281,7 @@ def evolution_bundle(keyed_bundle, monkeypatch):
         'sourceMetadataSha256': source['metadataSha256'], 'cloneMetadataSha256': source['metadataSha256'],
         'snapshotFieldsDifferent': {}, 'businessRowValuesIncluded': False}
     whole = {'schemaVersion': 1, 'kind': 'doorhandle-compact-migration', 'status': 'VERIFIED',
-        'scope': 'ecs-disposable-migration', 'ecs': value.context['identity'], 'serverUuid': owner['serverUuid'],
+        'scope': 'lab-disposable-migration', 'host': value.context['identity'], 'serverUuid': owner['serverUuid'],
         'sourceSchema': owner['sourceClone'], 'targetSchema': 'doorhandle_compact_candidate_0123456789',
         'sourceTableCount': 131, 'targetTableCount': 29, 'sourceSnapshotSha256': source['snapshotSha256'],
         'sourceMetadataSha256': source['metadataSha256'], 'sourceSnapshot': {'tables': source['tables']},
@@ -289,10 +289,10 @@ def evolution_bundle(keyed_bundle, monkeypatch):
         'attempt': 'a' * 32, 'targetSnapshotSha256': 'c' * 64, 'targetMetadataSha256': 'd' * 64,
         'freezeEvidenceSha256': None}
     readback = {'kind': 'doorhandle-compact-cutover-readback', 'status': 'VERIFIED',
-        **{key: whole[key] for key in ('ecs', 'serverUuid', 'sourceSchema', 'targetSchema', 'attempt',
+        **{key: whole[key] for key in ('host', 'serverUuid', 'sourceSchema', 'targetSchema', 'attempt',
             'sourceSnapshotSha256', 'targetSnapshotSha256', 'targetMetadataSha256', 'freezeEvidenceSha256')},
         'migrationReceiptSha256': sha(raw(whole))}
-    supplied = {'version': 1, 'kind': 'doorhandle-runtime-migration-input', 'ecs': value.context['identity'],
+    supplied = {'version': 1, 'kind': 'doorhandle-runtime-migration-input', 'host': value.context['identity'],
         'serverUuid': owner['serverUuid'], 'migrationReceiptSha256': sha(raw(whole))}
     summary = {'kind': 'doorhandle-compact-migration-acceptance', 'status': 'VERIFIED', 'sourceTableCount': 131,
         'targetTableCount': 29, 'migrationReceiptSha256': sha(raw(whole)), 'sourceSnapshotSha256': source['snapshotSha256']}
@@ -462,7 +462,7 @@ def test_collector_reuses_the_exact_existing_whole_migration_connection(evolutio
     contract_path.parent.mkdir(parents=True); contract_path.write_bytes(raw(value.values['contract']))
     monkeypatch.setattr(collector, 'ROOT', tmp_path)
     owner = value.values['fixtureOwner']; owner.update(dataDirectory=str(directory / 'mysql-data'), port=33307)
-    config = {'version': 1, 'scope': 'ecs-disposable-migration', 'serverUuid': owner['serverUuid'],
+    config = {'version': 1, 'scope': 'lab-disposable-migration', 'serverUuid': owner['serverUuid'],
         'sourceSchema': owner['sourceClone'], 'targetSchema': 'doorhandle_compact_candidate_0123456789',
         'dataDirectory': owner['dataDirectory'],
         'client': {'kind': 'docker', 'containerId': owner['containerId'], 'executable': '/usr/bin/docker'},
@@ -473,7 +473,7 @@ def test_collector_reuses_the_exact_existing_whole_migration_connection(evolutio
     parent = directory / 'whole-migration-acceptance-0123456789'
     observed = parent / 'observe/source-observation.json'
     save(observed, raw({'kind': 'doorhandle-compact-source-observation', 'status': 'FROZEN_SOURCE_OBSERVED',
-        'ecs': value.context['identity'], 'serverUuid': owner['serverUuid'], 'sourceSchema': owner['sourceClone'],
+        'host': value.context['identity'], 'serverUuid': owner['serverUuid'], 'sourceSchema': owner['sourceClone'],
         'sourceTableCount': 131, 'sourceSnapshotSha256': value.values['sourceManifest']['snapshotSha256'],
         'sourceMetadataSha256': value.values['sourceManifest']['metadataSha256'],
         'contractSha256': sha(raw(value.values['contract']))}))
@@ -504,8 +504,8 @@ def test_collector_reuses_the_exact_existing_whole_migration_connection(evolutio
 @pytest.fixture
 def bundle():
     context = {'release': 'ci-96-' + 'a' * 12, 'commit': 'a' * 40, 'sourceSha256': 'b' * 64,
-        'identity': {'instanceId': classifier.INSTANCE, 'machineId': classifier.MACHINE, 'executionLocation': 'ECS'}}
-    verification = {**copy.deepcopy(context), 'schema': 1, 'kind': 'doorhandle-ecs-ci', 'status': 'PASS',
+        'identity': {'instanceId': classifier.INSTANCE, 'machineId': classifier.MACHINE, 'executionLocation': 'LOCAL_LINUX'}}
+    verification = {**copy.deepcopy(context), 'schema': 1, 'kind': 'doorhandle-local-ci', 'status': 'PASS',
         'scope': 'mysql', 'verificationExitCode': 0, 'finishedAt': '2026-11-08T08:30:00Z',
         'fixtureManifestProvided': True, 'fixtureReadinessValidated': True, 'evidenceOmissions': []}
     local = snapshot(['table_' + str(i).zfill(3) for i in range(45)])

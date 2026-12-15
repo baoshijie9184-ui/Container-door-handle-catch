@@ -40,7 +40,7 @@ if __package__ or __name__ == "__main__":
 else:
     from runtime_telemetry import RuntimeTelemetry
 
-# Runtime settings are injected by the ECS deployment. Never load a workstation .env.
+# Runtime settings are injected by the Docker deployment. Never load a workstation .env.
 
 # 优先加载指定的本地 Mem0 源码仓库，便于与项目内的服务封装联调。
 mem0_source_path = os.getenv("MEM0_SOURCE_PATH")
@@ -265,7 +265,7 @@ async def lifespan(app: FastAPI):
     try:
         data_dir = os.getenv("MEM0_DATA_DIR", "")
         if not data_dir or not Path(data_dir).is_absolute():
-            raise ValueError("Persistent absolute ECS MEM0_DATA_DIR is required")
+            raise ValueError("Persistent absolute MEM0_DATA_DIR is required")
         directory = Path(data_dir) / "bridge_receipts"
         writer = MemoryWriter(directory, lambda: memory_instance, memory_write_lock,
                                      response_wait=bounded_setting("MEM0_WRITE_RESPONSE_SECONDS", 3, 0.01, 4),
@@ -273,7 +273,7 @@ async def lifespan(app: FastAPI):
         from mem0 import Memory
         config = get_memory_config()
         if not os.getenv("MEM0_DATA_DIR") or not Path(os.environ["MEM0_DATA_DIR"]).is_absolute():
-            raise ValueError("Persistent absolute ECS MEM0_DATA_DIR is required")
+            raise ValueError("Persistent absolute MEM0_DATA_DIR is required")
         storage = Path(os.environ["MEM0_DATA_DIR"])
         if not (storage / "vector-space.json").exists() and ((storage / "history.db").exists() or (storage / "chroma" / "chroma.sqlite3").exists()):
             raise ValueError("Legacy memory volume requires verified Qdrant migration before runtime activation")

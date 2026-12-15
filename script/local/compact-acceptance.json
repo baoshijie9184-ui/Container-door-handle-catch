@@ -1469,9 +1469,9 @@
         "allowedSkippedTests": []
       },
       {
-        "module": "tests_python.test_onnx_detection_engine",
+        "module": "tests_python.test_inference_device",
         "minimumTests": 4,
-        "source": "tests_python/test_onnx_detection_engine.py",
+        "source": "tests_python/test_inference_device.py",
         "allowedSkippedTests": []
       },
       {

@@ -246,9 +246,9 @@ def native_identity(value):
             and re.fullmatch(r'[a-f0-9]{32}',value.get('machineId','')))
 
 
-def native_ecs_context(value,expected):
+def native_host_context(value,expected):
     return (isinstance(value,dict) and set(value)=={'instanceId','machineId','executionLocation'}
-            and value['executionLocation']=='ECS' and {key:value[key] for key in ('instanceId','machineId')}==expected)
+            and value['executionLocation']=='LOCAL_LINUX' and {key:value[key] for key in ('instanceId','machineId')}==expected)
 
 
 def native_host_identity(expected):
@@ -333,7 +333,7 @@ def validate_native_state(state,config=None,allow_pending=False):
     falsehoods=('runtimeTestVolumesPublished','sourceDriftDetected','privateCredentialFileCopiedIntoPayload')
     if any(receipt.get(key) is not True for key in truths) or any(receipt.get(key) is not False for key in falsehoods) \
             or receipt.get('embeddingProfile')!=NATIVE_PROFILE or receipt.get('embeddingCollection')!=NATIVE_COLLECTION \
-            or receipt.get('embeddingDimensions')!=1024 or receipt.get('credentialSource')!='EXISTING_PRIVATE_ECS_ENV' \
+            or receipt.get('embeddingDimensions')!=1024 or receipt.get('credentialSource')!='EXISTING_PRIVATE_HOST_ENV' \
             or any(receipt.get(key)!=value for key,value in {'activeRecords':30,'importedHistoryRows':30,'importedMessageRows':25,
                 'archivedRecords':2,'archivedHistoryRows':3,'archivedMessageRows':1,'paidModelCalls':0,'llmCalls':0}.items()):
         raise GuardError('Candidate semantics alone cannot authorize production native materialization')
@@ -413,10 +413,10 @@ def verify_native_install(binding,state):
     output=Path(binding['installReceiptFile']).parent;checkout=root/'verification'/tag/'checkout'
     work=checkout/'work/legacy-candidate'
     freeze=native_reference(receipt.get('sourceFreezeFile',''),output.parent/'source-freeze.json',receipt.get('sourceFreezeSha256'),state)
-    if freeze.get('schemaVersion')!=1 or freeze.get('kind')!='doorhandle-source-writer-freeze' or not native_ecs_context(freeze.get('ecs'),binding['identity']) \
+    if freeze.get('schemaVersion')!=1 or freeze.get('kind')!='doorhandle-source-writer-freeze' or not native_host_context(freeze.get('host'),binding['identity']) \
             or not isinstance(freeze.get('writerContainers'),list) or not freeze['writerContainers'] \
             or any(not CID.fullmatch(value) for value in freeze['writerContainers']):
-        raise GuardError('Native source writer freeze is not bound to this ECS')
+        raise GuardError('Native source writer freeze is not bound to this host')
     candidate=native_reference(work/'legacy-candidate.json',work/'legacy-candidate.json',receipt.get('candidateSha256'),state)
     if any(candidate.get(key)!=binding[key] for key in ('release','commit','sourceSha256','identity')) \
             or candidate.get('originalVolumes')!=receipt['originalVolumes'] \
@@ -432,7 +432,7 @@ def verify_native_install(binding,state):
     phases={'after-start','after-restart','after-volume-restore'}
     if activation.get('kind')!='doorhandle-native-semantic-activation' or activation.get('status')!='VERIFIED_AND_ACTIVATED' \
             or any(activation.get(key)!=binding[key] for key in ('release','commit','sourceSha256')) \
-            or not native_ecs_context(activation.get('identity'),binding['identity']) \
+            or not native_host_context(activation.get('identity'),binding['identity']) \
             or activation.get('candidateSha256')!=receipt['candidateSha256'] or activation.get('productionDataMaterialized') is not False \
             or activation.get('candidateSemanticVerified') is not True or set(activation.get('verifications',{}))!=phases:
         raise GuardError('Native candidate has no complete independent semantic activation evidence')

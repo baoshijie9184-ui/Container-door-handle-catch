@@ -1,8 +1,8 @@
 # Workbench 持久化迁移设计
 
-**状态：源码已实现，未运行测试、未迁移ECS。** WorkbenchStore/Service已直接访问workflow_instance、audit_event和runtime_state，SDK写入绑定持久claim/fence；旧三表只在显式离线迁移器中读取。新增ECS-only真实29表工作台及双schema迁移用例源码。共享DDL由统一baseline维护，最终可运行性须以完整构建和ECS验收为准。
+**状态：源码已实现，未运行测试、未迁移本机 Ubuntu。** WorkbenchStore/Service已直接访问workflow_instance、audit_event和runtime_state，SDK写入绑定持久claim/fence；旧三表只在显式离线迁移器中读取。新增Linux-host-only真实29表工作台及双schema迁移用例源码。共享DDL由统一baseline维护，最终可运行性须以完整构建和本机 Ubuntu验收为准。
 
-本轮不启动数据库、应用或ECS，不在本地执行测试。没有把源码完成或旧测试历史当作新结构通过验收。
+本轮不启动数据库、应用或本机 Ubuntu，不在本地执行测试。没有把源码完成或旧测试历史当作新结构通过验收。
 
 ## 1. 实际来源与边界
 
@@ -73,7 +73,7 @@ ItemV1包含schemaVersion=1、固定多态data record、presentFields和可空le
 
 因此这两类不能照搬通用“COMPLETED 永远终态、完成后禁止变化”的协议。新开始要清除上一轮 finished 标记并更新尝试身份，历史完成事实由不可变审计保留。PLAN/QUESTION 和 TOOL 等类型才分别使用自身的不可逆终态规则。
 
-原实现只有owner锁、revision、runId与本机心跳。当前源码改为90秒数据库UTC租约和独立token/fence，local liveExecutions仅记录本进程尝试；它不能替代数据库执行权。源码完成以下边界，仍须ECS故障与竞争验收：
+原实现只有owner锁、revision、runId与本机心跳。当前源码改为90秒数据库UTC租约和独立token/fence，local liveExecutions仅记录本进程尝试；它不能替代数据库执行权。源码完成以下边界，仍须本机 Ubuntu故障与竞争验收：
 
 - owner 锁后对工作项做当前读，再按 revision、当前逻辑任务、run、claim token/fence CAS 抢占或完成。主 prepare 和子 dispatch 都必须持有明确尝试身份。
 - 心跳仅续当前 claim 的 `lease_expires_at`，不能让旧进程续活新的尝试，也不能让已取消 worker 写回结果。
@@ -115,7 +115,7 @@ item 的原 created/updated 和 audit 的 created 是独立已知时间，使用
 
 旧 payload/result LONGTEXT 没有数据库 JSON 约束。复制前须逐类型检验原始数据并明确报告不支持的事实，不准跳过失败行。最终在全部 DML 后对全部目标普通列及固定载荷进行 BINARY NULL-safe 对账，包含原字节文本、未知时间、应为 NULL 的异域字段；目标触发器篡改早先已插入项也应使整批回滚。
 
-必须补的 ECS 用例包括：
+必须补的 本机 Ubuntu 用例包括：
 
 - 同 request 并发只产生一个变更；同 key 异内容 409；CAS/审计失败整事务回滚。
 - 主任务完成后开始新逻辑任务、子任务完成后追加、排队上限、计划/问题等待保存、父子取消与唤醒。
@@ -123,7 +123,7 @@ item 的原 created/updated 和 audit 的 created 是独立已知时间，使用
 - 真实模型配置重选、权限撤销、SDK checkpoint 版本关系保持；CHILD reader 跨账户/会话拒绝，并与 context 固定来源配合。
 - 原 item ID 跨全部类型唯一、两种命令结果幂等、原23列/NULL时间/大数字ID/原JSON文本/审计摘要保真，以及目标破坏回滚与 source 未变。
 
-当前AgentWorkbenchServiceTest已移除V37过渡表，只安装真实29表baseline。原WorkbenchExecutionFixture的H2回退也已移除，要求显式ECS隔离MySQL配置；构建/测试代码编译不等于测试执行。
+当前AgentWorkbenchServiceTest已移除V37过渡表，只安装真实29表baseline。原WorkbenchExecutionFixture的H2回退也已移除，要求显式本机 Ubuntu隔离MySQL配置；构建/测试代码编译不等于测试执行。
 
 ## 8. 当前实现接口与落地边界
 
@@ -146,7 +146,7 @@ var receipt = migrator.copy(admission);
 var verification = migrator.verifyCommitted(admission, receipt);
 ```
 
-Admission要求显式源/目标schema、同一MySQL UUID、三张源表实际collation、有证据的ZoneOffset；运行端强制Linux、/etc/machine-id、DOORHANDLE_ECS_*及阿里云IMDSv2实例ID一致。没有默认连接、本地库回退或环境推断。
+Admission要求显式源/目标schema、同一MySQL UUID、三张源表实际collation、有证据的ZoneOffset；运行端强制Linux及`/etc/machine-id`一致。没有默认连接、本地库回退或环境推断。
 
 复制器拥有独立RR事务，固定顺序对源三表完整主键范围FOR SHARE，核对23原列、类型、NULL、默认值、原唯一键、无额外FK/CHECK/触发器、SHOW CREATE与AUTO_INCREMENT。读源仅需SELECT和明确TRIGGER元数据可见性，不写源。源范围锁只保护本切片，整库仍须统一停写/备份及源身份门禁。[MySQL锁定读](https://dev.mysql.com/doc/refman/8.4/en/innodb-locking-reads.html)、[范围与间隙锁](https://dev.mysql.com/doc/refman/8.4/en/innodb-locks-set.html)
 
@@ -158,8 +158,8 @@ Admission要求显式源/目标schema、同一MySQL UUID、三张源表实际col
 
 copy返回的Receipt包含完整目标快照SHA及源元数据/行摘要。若COMMIT后端结果无法确认，抛CommitOutcomeUnknown并携带candidate；保留候选和来源，调用只读verifyCommitted检查当前完整快照。它不会重试复制、删库或清理唯一副本。应用仍未开放写入时验证才有意义；一旦已有合法新写入，差异应单独核对，不应自动宣告复制失败。
 
-### 8.2 新增但未运行的ECS用例
+### 8.2 新增但未运行的本机 Ubuntu用例
 
-WorkbenchMigrationMySqlTest使用workbench.migration.target/source两份已绑定ECS的配置，真正分离V37三表来源与完整29表目标，覆盖23列与未知时间、精确JSON、uint64 ID、高水位、孤儿、原命令幂等、目标后续触发器篡改回滚、未知字段/额外列拒绝，以及只读提交后回读。
+WorkbenchMigrationMySqlTest使用workbench.migration.target/source两份已绑定本机 Ubuntu的配置，真正分离V37三表来源与完整29表目标，覆盖23列与未知时间、精确JSON、uint64 ID、高水位、孤儿、原命令幂等、目标后续触发器篡改回滚、未知字段/额外列拒绝，以及只读提交后回读。
 
-AgentWorkbenchServiceTest补充逻辑任务保留、旧scope晚到SDK保存/续租拒绝、CHILD reader跨账号/会话拒绝和超过200个用量事件的完整汇总；原计划、问答、子任务、SDK及进程中断源码已改读新表。所有数据库与进程场景只允许ECS执行，当前仅写完源码。
+AgentWorkbenchServiceTest补充逻辑任务保留、旧scope晚到SDK保存/续租拒绝、CHILD reader跨账号/会话拒绝和超过200个用量事件的完整汇总；原计划、问答、子任务、SDK及进程中断源码已改读新表。所有数据库与进程场景只允许本机 Ubuntu执行，当前仅写完源码。

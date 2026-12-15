@@ -1,6 +1,6 @@
 # 消息证据独立保留
 
-状态：`AUTHORED_NOT_EXECUTED`。主代码、双 schema 复制和 ECS 用例已编写，尚未运行数据库测试。保持 29 表；没有添加聊天证据专表。
+状态：`AUTHORED_NOT_EXECUTED`。主代码、双 schema 复制和 本机 Ubuntu 用例已编写，尚未运行数据库测试。保持 29 表；没有添加聊天证据专表。
 
 ## 已落实的存储边界
 
@@ -38,12 +38,12 @@ context 的原复合键同时保留为有类型字段和可读长度前缀来源
 
 数据插入、投影和最终 NULL-safe 字节对账在同一连接事务中。最终逐行 LEFT JOIN 对账包含所有原字段及载荷、原时间/offset/摘要、来源键；当前投影先固定符合条件的消息集合，避免变更或删除后被 INNER JOIN 漏掉。首错同连接 ROLLBACK，禁止 `--force`。目标 DDL/关系先独立建立；临时表随连接清理；脚本不写源表。
 
-## ECS 验证入口与未完成项
+## 本机验证入口与未完成项
 
 `CompactChatMigrationMySqlTest` 使用 `ChatEvidenceMigrationFixture`：目标配置 `doorhandle.feature.mysql.config`，源配置 `doorhandle.chat-evidence.source.config`。两份配置须预先存在且通过 `EcsIsolatedMysql` 身份、Linux 主机、专属实例/端口/目录、限定账号和空 schema 门禁。夹具不建数据库、不授权；目标对源的 SELECT/TRIGGER 元数据权限须已准备。目标使用真实 29 表 baseline、公共生成列、保护触发器和全部外键。
 
-`MessageExecutionLinksTest` 已切到同一 ECS baseline，不再用 H2 模拟这些约束。新增场景包括原消息/run 全局唯一保留、直接删除消息/会话/用户、session 改键后的指针回读、证据或投影失败整体回滚、跨账号指针拒绝，以及 `WorkspaceTurnSnapshotService.copy` 生成独立证据。迁移场景包括孤儿、多原 owner 对同 message 的合法历史、18 列/原 SHA/未知时间/源序列保留、重复导入拒绝和源/目标破坏回滚。
+`MessageExecutionLinksTest` 已切到同一 本机 Ubuntu baseline，不再用 H2 模拟这些约束。新增场景包括原消息/run 全局唯一保留、直接删除消息/会话/用户、session 改键后的指针回读、证据或投影失败整体回滚、跨账号指针拒绝，以及 `WorkspaceTurnSnapshotService.copy` 生成独立证据。迁移场景包括孤儿、多原 owner 对同 message 的合法历史、18 列/原 SHA/未知时间/源序列保留、重复导入拒绝和源/目标破坏回滚。
 
 另已编写 `NON_NULL` 应用 mapper 注入后的三类证据严格写读与幂等重放、快照服务新副本再次回读，以及 V45/V66 各自含 9999 年时间时的拒绝用例。日期门禁失败时迁移执行器在同连接回滚，目标不得新增证据或改动原消息，源行及序列必须保持不变。这些用例尚未执行。
 
-当前未运行 SQL 或 ECS。实际源元数据、MySQL DDL、事务/并发与级联行为仍待 ECS 验证。后续工作区候选已将旧文件/业务引用、永久 fork 回执及快照剩余查询切至共享实体，详见 [工作区迁移](compact-workspace-migration.md)；它同样尚未通过 ECS 验收。其他上下文旧表仍有独立适配工作，本修复不宣称全部服务已可在 29 表环境整体启动。
+当前未运行 SQL 或 本机 Ubuntu。实际源元数据、MySQL DDL、事务/并发与级联行为仍待 本机验证。后续工作区候选已将旧文件/业务引用、永久 fork 回执及快照剩余查询切至共享实体，详见 [工作区迁移](compact-workspace-migration.md)；它同样尚未通过 本机验收。其他上下文旧表仍有独立适配工作，本修复不宣称全部服务已可在 29 表环境整体启动。

@@ -39,7 +39,7 @@ import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 
-/** Actual admitted ECS MySQL, managed bytes, HTTP retry, Spring proxy and BUSINESS_COMMAND receipts together. */
+/** Actual admitted Linux host MySQL, managed bytes, HTTP retry, Spring proxy and BUSINESS_COMMAND receipts together. */
 @EnabledIfSystemProperty(named="model.file.copy.source-config",matches=".+")
 @EnabledIfSystemProperty(named="model.file.copy.target-config",matches=".+")
 class ModelUploadIdempotencyMySqlTest {

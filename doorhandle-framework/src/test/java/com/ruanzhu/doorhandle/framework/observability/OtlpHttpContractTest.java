@@ -14,7 +14,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import static org.assertj.core.api.Assertions.*;
 
-/** 只在ECS测试环境启动私有假接收端，不调用模型或外部摄入服务。 */
+/** 只在本机 Ubuntu测试环境启动私有假接收端，不调用模型或外部摄入服务。 */
 class OtlpHttpContractTest {
     @TempDir Path temporary;
     @Test void pinnedSdkSendsProtobufBasicAndV4ToExactPathWithoutSensitiveBody()throws Exception{

@@ -167,7 +167,8 @@ public class AgentScopeChatServiceImpl implements ChatConversationService, Agent
         var api = api();
         if (request == null || request.getContent() == null || request.getContent().isBlank() || request.getContent().length() > 8000)
             throw new BusinessException(400, "消息长度必须在 1 到 8000 字符之间");
-        if (request.getSessionId() == null || request.getSessionId().isBlank()) request.setSessionId(sessions.getOrCreateActiveSession(actor.username()).getSessionId());
+        if (request.getSessionId() == null || request.getSessionId().isBlank())
+            throw new BusinessException(400, "请选择会话");
         String sessionId = request.getSessionId();
         sessions.verifySessionOwner(actor.username(), sessionId);
         String key = actor.userId() + ":" + sessionId;

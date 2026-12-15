@@ -26,7 +26,7 @@ import org.springframework.jdbc.datasource.init.ScriptStatementFailedException;
 import org.springframework.web.server.ResponseStatusException;
 import static org.assertj.core.api.Assertions.*;
 
-/** Original V26 and distinct compact target, admitted ECS MySQL only; both schemas pre-provisioned empty. */
+/** Original V26 and distinct compact target, admitted Linux host MySQL only; both schemas pre-provisioned empty. */
 @EnabledIfSystemProperty(named="agent.memory.copy.source-config",matches=".+")
 @EnabledIfSystemProperty(named="agent.memory.copy.target-config",matches=".+")
 class MemoryGovernanceMigrationMySqlTest {

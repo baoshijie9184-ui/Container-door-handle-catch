@@ -73,7 +73,6 @@ class ChatSessionServiceImplTest {
         pendingActionStore = mock(LegacyChatActionStore.class);
 
         ChatAssistantProperties properties = new ChatAssistantProperties();
-        properties.setDefaultSessionSuffix("default");
         properties.setMaxHistoryMessages(30);
 
         chatSessionService = new ChatSessionServiceImpl(
@@ -123,12 +122,11 @@ class ChatSessionServiceImplTest {
     }
 
     @Test
-    void shouldCreateDefaultSessionWhenMissing() {
-        when(chatSessionMapper.selectList(any())).thenReturn(Collections.emptyList());
-        when(chatSessionMapper.selectOne(any())).thenReturn(null);
+    void shouldCreateNewSessionWithoutRevivingArchivedSessions() {
         when(chatMessageMapper.findBySessionId(anyString())).thenReturn(Collections.emptyList());
 
-        ChatSessionResponse response = chatSessionService.getOrCreateActiveSession("admin");
+        ChatSessionResponse response = chatSessionService.createSession("admin");
+        verify(chatSessionMapper, never()).updateById(any(ChatSession.class));
 
         assertThat(response.getSessionId()).startsWith("sess_admin_");
         verify(chatSessionMapper).insert(any(ChatSession.class));
@@ -167,23 +165,6 @@ class ChatSessionServiceImplTest {
         assertThat(captor.getValue().getSqlSegment()).contains("user_id").doesNotContain("username");
     }
 
-    @Test
-    void activeSessionLookupFiltersByImmutableTenantUserId() {
-        SecurityContextHolder.getContext().setAuthentication(
-                new UsernamePasswordAuthenticationToken(
-                        new TenantPrincipal(42L, "alice", "N/A", List.of()), null, List.of()));
-        ArgumentCaptor<LambdaQueryWrapper<ChatSession>> captor = ArgumentCaptor.forClass(LambdaQueryWrapper.class);
-        ChatSession active = new ChatSession();
-        active.setSessionId("sess_alice_001");
-        active.setUserId(42L);
-        active.setUsername("alice");
-        when(chatSessionMapper.selectList(captor.capture())).thenReturn(List.of(active));
-        when(chatMessageMapper.findBySessionId(active.getSessionId())).thenReturn(List.of());
-
-        chatSessionService.getOrCreateActiveSession("alice");
-
-        assertThat(captor.getValue().getSqlSegment()).contains("user_id").doesNotContain("username");
-    }
 
     @Test
     void shouldAppendAssistantMessage() {

@@ -73,7 +73,7 @@ import org.apache.tomcat.util.net.NioEndpoint;
 import org.apache.tomcat.util.net.SocketWrapperBase;
 import static org.assertj.core.api.Assertions.*;
 
-/** ECS only. Real loopback Tomcat, JDK CookieManager/HTTP streams and admitted MySQL; no Agent/Redis/Kafka/LLM context. */
+/** host only. Real loopback Tomcat, JDK CookieManager/HTTP streams and admitted MySQL; no Agent/Redis/Kafka/LLM context. */
 @EnabledIfSystemProperty(named="doorhandle.operations.mysql.config",matches=".+")
 @Execution(ExecutionMode.SAME_THREAD)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)

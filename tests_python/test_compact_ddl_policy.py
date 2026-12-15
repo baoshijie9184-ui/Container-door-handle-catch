@@ -1,4 +1,4 @@
-"""Exact charset canonicalization and high-water policy tests for ECS CI."""
+"""Exact charset canonicalization and high-water policy tests for local CI."""
 import importlib.util
 from pathlib import Path
 

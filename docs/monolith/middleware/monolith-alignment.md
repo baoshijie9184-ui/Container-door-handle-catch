@@ -44,13 +44,13 @@ Langfuse 的内部表不是 29 张业务表的一部分，但必须纳入实际�
 
 - Qdrant 由固定源码配方准入官方 1.20.0 Linux/amd64 镜像，消费实际不可变 engine image ID；Docker containerd 的 manifest ID 与 config ID分别核实。
 - 新 Qdrant 卷挂 `/data`，包含 `storage/` 与 `snapshots/`。新 Mem0 目标卷为 `doorhandle-mem0-qdrant`；旧 `doorhandle-mem0`、`doorhandle-chroma` 保留为只读恢复来源，不直接挂新运行容器。
-- `QDRANT_PRIVATE_DIR` 是 ECS 私有目录，含 `api-key` 与 `server.json`。服务配置的 storage/snapshots 路径分别为 `/data/storage`、`/data/snapshots`；UID/GID 为 `10001:10001`，配置只读挂到 `/run/doorhandle-vector`。
+- `QDRANT_PRIVATE_DIR` 是 本机 Ubuntu 私有目录，含 `api-key` 与 `server.json`。服务配置的 storage/snapshots 路径分别为 `/data/storage`、`/data/snapshots`；UID/GID 为 `10001:10001`，配置只读挂到 `/run/doorhandle-vector`。
 - 可观测秘密目录只读挂 `/run/observability-secrets`；目录组 `10001`、权限 `0550`，文件 `0440`。文件名为 `metrics-token`、`langfuse-public-key`、`langfuse-secret-key`、`identity-hmac-key`。关闭遥测时目录可为空；启用时缺必要文件应拒绝连接，不采用默认令牌。
 - Actuator 健康检查仍在后端私网 `8080`。Prometheus 使用独立机器令牌；Nginx 不转发 `/actuator`，不另开管理端口。
 
 ## 构建和验收顺序
 
-全部源码整合后，本地仅跳测试构建；固定提交推送后，由现有本地 Jenkins `已退役的历史流水线` 调度 ECS。既有 `verify/source` 增加真实 Qdrant 专属夹具，分别通过 Java gRPC 与 Python SDK 验证，不依赖尚未完成的正式数据库切库。
+全部源码整合后，本地仅跳测试构建；固定提交推送后，由现有本地 Jenkins `已退役的历史流水线` 调度 本机 Ubuntu。既有 `verify/source` 增加真实 Qdrant 专属夹具，分别通过 Java gRPC 与 Python SDK 验证，不依赖尚未完成的正式数据库切库。
 
 夹具只接收合成数据，使用随机私网端口、独立密钥和独立集合；要求原生 SDK 用例实际运行且零跳过。失败时保留原件，收尾先停止工具、保存容器状态和日志，再清理本轮夹具。提供方调用数为零，不能把这一段写成 BGE 生产激活证明。
 
@@ -60,13 +60,13 @@ Langfuse 的内部表不是 29 张业务表的一部分，但必须纳入实际�
 
 2026-11-14实际源码验收：固定`7cef3094`的#312完成真实MySQL14、普通Java949、Python4,968、主站203及Agent前端20项，两套前端构建通过；Qdrant原生SDK、真实Prometheus抓取和Alertmanager触发/分组/解除通过，提供方调用0次。Windows收证长路径错误由固定collector`9fdee33d`的#315完整补收265份原报告解决，原#312 Jenkins FAILURE保留。该结果完成隔离接入验收，不替代前述真实BGE候选、业务合入与正式迁移。详见[当前CI/CD回执](../README.md#本机统一验收与发布)。
 
-## 固定镜像由本地 Jenkins 中继，不依赖 ECS 访问 Docker Hub
+## 固定镜像由本地 Jenkins 中继，不依赖 本机 Ubuntu 访问 Docker Hub
 
-`#297` 在启动测试前访问 Docker Hub 失败；当次镜像尚未下载、导入或创建容器。ECS 到认证和 registry 两个官方域均不可达，而本地既有网络可以到达。后续沿用已有 BuildKit 公共构建输入链：本地 Python 只下载官方固定 OCI 字节，受管 SCP 发布到 ECS，ECS 原量测器验证后才导入。没有增加代理、镜像平台、常驻服务或本地容器。
+`#297` 在启动测试前访问 Docker Hub 失败；当次镜像尚未下载、导入或创建容器。本机 Ubuntu 到认证和 registry 两个官方域均不可达，而本地既有网络可以到达。后续沿用已有 BuildKit 公共构建输入链：本地 Python 只下载官方固定 OCI 字节，受管 SCP 发布到 本机 Ubuntu，本机 Ubuntu 原量测器验证后才导入。没有增加代理、镜像平台、常驻服务或本地容器。
 
 固定镜像的官方 linux/amd64 manifest、config 和版本仍由固定提交的 `compact-build-resources.py` 决定。`fetch-buildkit-build-input.py --component` 只允许 `buildkit`、`qdrant`、`prometheus`；省略参数继续原 BuildKit 入口和缓存契约。Qdrant 官方重复空层保留原有顺序与每一位置的 DiffID，仅对相同 digest、大小、media type 的 blob 去重下载和传输；重复 tar 成员、冲突 descriptor 或额外未引用数据仍拒绝。
 
-代码提交后，可在 ECS 开机前用既有本地 Python 预取（不是运行测试）：
+代码提交后，可在 本机 Ubuntu 开机前用既有本地 Python 预取（不是运行测试）：
 
 ```powershell
 Set-Location D:/AI/lunwen1/DoorHandleCatch
@@ -79,12 +79,12 @@ foreach ($component in 'qdrant','prometheus') {
 }
 ```
 
-本地缓存位于该组件目录下的完整 manifest digest 子目录，保留原始 manifest、blob 和 `<component>-oci.tar`。已有完整包会重新核验固定图和字节后复用，不再访问 registry。真实下载和完整 DiffID/导入验收各有回执，不能用预取成功代替 ECS 测试。
+本地缓存位于该组件目录下的完整 manifest digest 子目录，保留原始 manifest、blob 和 `<component>-oci.tar`。已有完整包会重新核验固定图和字节后复用，不再访问 registry。真实下载和完整 DiffID/导入验收各有回执，不能用预取成功代替 本机测试。
 
-现有 `PrepareTools` 步骤在固定 source 上传后调用同一下载及传输接口，不增加 Jenkins stage。ECS 共享输入为 `<CI_ROOT>/build-inputs/<component>/<archive-sha256>.tar`；每次发布只写一个本 release 的 `<component>-image-input.json`，绑定 release、commit、sourceSha256、实际 ECS identity 和闭合的 `{file, sha256, bytes}`。组件 fixture 必须消费该指针；缺失或不匹配直接失败，不退回 ECS 下载路线。原 BuildKit `buildkit-v0.34.2` 路径、`buildkitArchive` 回执及原请求前提保留。
+现有 `PrepareTools` 步骤在固定 source 上传后调用同一下载及传输接口，不增加 Jenkins stage。本机 Ubuntu 共享输入为 `<CI_ROOT>/build-inputs/<component>/<archive-sha256>.tar`；每次发布只写一个本 release 的 `<component>-image-input.json`，绑定 release、commit、sourceSha256、实际 本机 Ubuntu identity 和闭合的 `{file, sha256, bytes}`。组件 fixture 必须消费该指针；缺失或不匹配直接失败，不退回 本机 Ubuntu 下载路线。原 BuildKit `buildkit-v0.34.2` 路径、`buildkitArchive` 回执及原请求前提保留。
 
-磁盘不按“镜像已下载”视为零成本。三镜像层的声明压缩大小合计 **232,888,217 B**，完整 OCI 包还包含配置、manifest 与 tar 块；每包仍不超过原128MiB，三个共享包的上界为384MiB。传输按顺序测实际剩余空间，预留2.25GiB主机底线、当前完整上传大小和元数据；先前缓存和另外两包已反映在实际余量中。ECS 从同一个受持有 FD 校验的不可变包直接量测和导入，不为每次构建再复制全部 layer 或生成第二份导入 tar；daemon ingest 和实际新层展开仍按原 Supervisor 阶段预算准入。
+磁盘不按“镜像已下载”视为零成本。三镜像层的声明压缩大小合计 **232,888,217 B**，完整 OCI 包还包含配置、manifest 与 tar 块；每包仍不超过原128MiB，三个共享包的上界为384MiB。传输按顺序测实际剩余空间，预留2.25GiB主机底线、当前完整上传大小和元数据；先前缓存和另外两包已反映在实际余量中。本机 Ubuntu 从同一个受持有 FD 校验的不可变包直接量测和导入，不为每次构建再复制全部 layer 或生成第二份导入 tar；daemon ingest 和实际新层展开仍按原 Supervisor 阶段预算准入。
 
 成功导入后保留共享原始包、官方原始 manifest、层量测、engine config/manifest ID、资源采样和安全传输回执，仅清理本轮拥有的上传暂存及派生拷贝。导入终态未知时保全原件并阻止完成。原始 OCI 包不放入 Jenkins `artifacts`，三个有界的 `<component>-image-input-transport.json` 记录下载、同文件传输、发布和清理结果。
 
-当前单体 ECS 为 16 GiB 内存；完整生产 Langfuse 栈的资源预检必须先于其任何镜像拉取，当前主机达不到既定生产内存门槛。2026-11-14用户更新：ECS保持开启，由用户自行关闭；验收结束仅收证和清理本轮临时资源，不自动启停ECS。
+当前单体 本机 Ubuntu 为 16 GiB 内存；完整生产 Langfuse 栈的资源预检必须先于其任何镜像拉取，当前主机达不到既定生产内存门槛。2026-11-14用户更新：本机 Ubuntu保持开启，由用户自行关闭；验收结束仅收证和清理本轮临时资源，不自动启停本机 Ubuntu。

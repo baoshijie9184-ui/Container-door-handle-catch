@@ -13,7 +13,6 @@ import java.util.List;
 public class ChatAssistantProperties {
 
     private Boolean enabled = true;
-    private String defaultSessionSuffix = "default";
     private Integer maxHistoryMessages = 30;
     private Integer maxRequestsPerMinute = 30;
     private String voiceTranscribeUrl = "";

@@ -32,7 +32,8 @@ def api(route):
         state.update(status='CANCELLED',revision=2,audit=[{'action_name':'CANCEL_INSTALL','outcome':'SUCCEEDED','created_at':'2026-10-16T20:00:00'}])
         return reply(route,state)
     if path=='/api/chat-assistant/agent-health':return reply(route,{'framework':'AgentScope','runJournalEnabled':True},wrapped=True)
-    if path=='/api/chat-assistant/session':return reply(route,{'sessionId':'fixture','messages':[]},wrapped=True)
+    if path=='/api/chat-assistant/sessions':return reply(route,[{'sessionId':'fixture'}],wrapped=True)
+    if path=='/api/chat-assistant/sessions/fixture':return reply(route,{'sessionId':'fixture','messages':[]},wrapped=True)
     return reply(route,[],wrapped=True)
 
 def check(name,action):

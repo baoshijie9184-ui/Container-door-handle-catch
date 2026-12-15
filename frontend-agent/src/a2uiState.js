@@ -3,7 +3,6 @@ export const A2UI_VERSION='v0.9.1';
 export const A2UI_CATALOG='urn:doorhandle:a2ui:workspace:1';
 const forbidden=new Set(['__proto__','prototype','constructor']);
 const fields={Text:['text','variant'],Column:['children'],Row:['children'],Card:['child','title'],Metric:['label','value','note'],DataTable:['columns','rows'],BarChart:['title','points'],TextField:['label','value','placeholder','required'],Form:['children'],Button:['label','action'],Tabs:['tabs'],Progress:['label','value','total'],Status:['label','tone']};
-export const A2UI_COMPONENTS=Object.freeze(Object.keys(fields));
 const object=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
 const assert=(condition,message)=>{if(!condition)throw Error(message);};
 const identifier=value=>typeof value==='string'&&/^[A-Za-z0-9_.:-]{1,128}$/.test(value)&&!forbidden.has(value);

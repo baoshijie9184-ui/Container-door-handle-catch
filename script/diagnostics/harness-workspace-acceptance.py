@@ -25,7 +25,7 @@ def api(route):
     if path.endswith('/trace'):
         if trace_mode=='failed':return reply(route,{'message':'记录读取失败'},raw=True,status=503)
         return reply(route,trace)
-    if path.startswith('/api/chat-assistant/sessions/') or path=='/api/chat-assistant/session':return reply(route,session)
+    if path.startswith('/api/chat-assistant/sessions/'):return reply(route,session)
     if path.endswith('/agent-health'):return reply(route,{'framework':'AgentScope','mode':'CONFIRMABLE','runJournalEnabled':True,'defaultModel':'configured-default'})
     if path=='/api/agent/workbench/capabilities':return reply(route,{'enabled':True,'detectionCreationReviews':False},True)
     if path.endswith('/workbench'):return reply(route,{'items':[],'files':[]},True)

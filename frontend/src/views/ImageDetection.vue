@@ -689,7 +689,7 @@ const syncTabFromRoute = async () => {
   const completedResults = route.query.completedResults === '1'
   const routeStage = normalizeRecordStage(text(route.query.reviewStage || route.query.phase))
   const configuredTab = String(route.query.tab || route.meta?.detectionTab || '')
-  if (!validTabs.includes(configuredTab) && route.path !== '/detection') return
+  if (!validTabs.includes(configuredTab)) return
   const routeTab = routeKeyword ? 'history' : configuredTab
   if (!validTabs.includes(routeTab)) return
   const changed = activeTab.value !== routeTab

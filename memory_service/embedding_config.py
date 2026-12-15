@@ -35,7 +35,7 @@ def profile(settings=None):
 
 
 def api_key(settings):
-    """Allow a read-only ECS secret mount; never fall back to the LLM key."""
+    """Allow a read-only host secret mount; never fall back to the LLM key."""
     value, filename = settings.get("EMBEDDING_API_KEY", ""), settings.get("EMBEDDING_API_KEY_FILE", "")
     if bool(value) == bool(filename):
         raise ValueError("Configure exactly one embedding credential source")

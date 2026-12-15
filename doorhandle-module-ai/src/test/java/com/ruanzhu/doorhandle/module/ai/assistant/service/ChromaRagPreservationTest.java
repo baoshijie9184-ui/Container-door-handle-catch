@@ -24,7 +24,7 @@ import org.springframework.core.io.ResourceLoader;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-/** Actual loopback HTTP and private-file checks, executed only by the ECS source suite. */
+/** Actual loopback HTTP and private-file checks, executed only by the Linux host source suite. */
 class ChromaRagPreservationTest {
     private static final String COLLECTION = "door_handle_assistant_knowledge", COLLECTION_ID = "existing-collection";
     @TempDir Path directory;

@@ -1,4 +1,4 @@
--- Clock protocol authored by author_legacy_clock_schema.py; ECS validation required.
+-- Clock protocol authored by author_legacy_clock_schema.py; host validation required.
 CREATE TABLE content_asset (
  legacy_clock_json JSON NULL,
  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,

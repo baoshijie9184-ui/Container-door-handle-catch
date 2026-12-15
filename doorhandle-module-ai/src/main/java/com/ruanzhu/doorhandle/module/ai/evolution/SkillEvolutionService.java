@@ -295,15 +295,6 @@ public class SkillEvolutionService {
         if(!personalOwner(current,skill,version(id,num(skill,"latest_version"))))boss(current);
         store.archive(id);invalidateSemantic(id);
         var candidate=version(id,num(skill,"latest_version"));audit(id,num(skill,"latest_version"),current.userId(),"ARCHIVE",command.expectedRevision()+1,(String)candidate.get("content_sha256"),command.reason(),null,null);return get(current,id);});}
-    public List<SkillDtos.View> list(AgentActor actor){
-        var current=fresh(actor);
-        var visible=new ArrayList<SkillDtos.View>();
-        for(var row:store.visible(current.userId(),current.supervisor(),current.role().name())){
-            try{visible.add(get(current,(String)row.get("skill_id")));}
-            catch(ResponseStatusException changed){if(changed.getStatusCode().value()!=404)throw changed;}
-        }
-        return List.copyOf(visible);
-    }
     public SkillDtos.Page page(AgentActor actor,String group,String before,int limit){
         var current=fresh(actor);
         if((!"all".equals(group)&&!"review".equals(group))||limit<1||limit>50)throw fail(400,"技能分页范围不合法");

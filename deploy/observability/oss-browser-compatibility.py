@@ -1,4 +1,4 @@
-"""ECS browser step; run between OSS prepare and finally cleanup. No signed URLs in reports."""
+"""Linux browser step; run between OSS prepare and finally cleanup. No signed URLs in reports."""
 from __future__ import annotations
 import argparse
 import json
@@ -15,7 +15,7 @@ def main() -> int:
     report = {"schemaVersion": 1, "browserCors": "FAIL", "presignedBrowserPut": False, "presignedBrowserGet": False}
     try:
         if os.name != "posix":
-            raise ValueError("ECS only")
+            raise ValueError("Linux host only")
         origin = urlsplit(args.origin)
         if origin.scheme not in {"http", "https"} or not origin.hostname or origin.username or origin.password or origin.query or origin.fragment:
             raise ValueError("origin")

@@ -47,39 +47,6 @@ public class ChatSessionServiceImpl implements ChatSessionService {
     @org.springframework.beans.factory.annotation.Autowired public void setTurnSnapshots(org.springframework.beans.factory.ObjectProvider<WorkspaceTurnSnapshotService> snapshots){turnSnapshots=snapshots;}
 
     @Override
-    public ChatSessionResponse getOrCreateActiveSession(String username) {
-        // 优先查找最近的 ACTIVE 会话
-        LambdaQueryWrapper<ChatSession> activeQuery = new LambdaQueryWrapper<>();
-        Long userId = currentUserId();
-        if (userId != null) activeQuery.eq(ChatSession::getUserId, userId);
-        else activeQuery.eq(ChatSession::getUsername, username);
-        List<ChatSession> activeSessions = chatSessionMapper.selectList(activeQuery
-                .eq(ChatSession::getStatus, "ACTIVE")
-                .orderByDesc(ChatSession::getUpdatedAt)
-                .last("limit 1"));
-        if (activeSessions != null && !activeSessions.isEmpty()) {
-            return buildSessionResponse(activeSessions.get(0), true);
-        }
-
-        // 检查默认会话是否存在（向后兼容）
-        String defaultId = buildDefaultSessionId(username);
-        LambdaQueryWrapper<ChatSession> defaultQuery = new LambdaQueryWrapper<ChatSession>()
-                .eq(ChatSession::getSessionId, defaultId);
-        if (userId != null) defaultQuery.eq(ChatSession::getUserId, userId);
-        else defaultQuery.eq(ChatSession::getUsername, username);
-        ChatSession defaultSession = chatSessionMapper.selectOne(defaultQuery.last("limit 1"));
-        if (defaultSession != null) {
-            defaultSession.setStatus("ACTIVE");
-            defaultSession.setUpdatedAt(LocalDateTime.now());
-            chatSessionMapper.updateById(defaultSession);
-            return buildSessionResponse(defaultSession, true);
-        }
-
-        // 创建新会话
-        return createSessionInternal(username, "智能助手对话");
-    }
-
-    @Override
     public List<ChatSessionResponse> listUserSessions(String username) {
         LambdaQueryWrapper<ChatSession> query = new LambdaQueryWrapper<>();
         Long userId = currentUserId();
@@ -302,9 +269,6 @@ public class ChatSessionServiceImpl implements ChatSessionService {
         return session;
     }
 
-    private String buildDefaultSessionId(String username) {
-        return "sess_" + username + "_" + chatAssistantProperties.getDefaultSessionSuffix();
-    }
 
     private ChatMessageResponse saveMessage(String sessionId, String role, String messageType, String content, String intent, String actionId) {
         ChatMessage message = new ChatMessage();
