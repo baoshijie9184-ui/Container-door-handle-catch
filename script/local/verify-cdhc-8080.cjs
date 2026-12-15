@@ -26,13 +26,26 @@ async function upload(owner,role,number){
  const source=path.join(root,'work/employee-claim-agent-20');
  const manifest=JSON.parse(fs.readFileSync(path.join(source,'二十张样图来源.json'))).selection.slice(0,2);
  const label='门把手资料-'+Date.now();
+ const {collectionNumber,captureInfo}=JSON.parse(fs.readFileSync(path.join(dir,'collection-orders.json'),'utf8'))[role];
+ assert.match(collectionNumber,/^CJ-[0-9]{3,}$/);
+ assert(captureInfo.captureTime && captureInfo.storageDevice && captureInfo.storageFolder);
  const files=manifest.map(photo=>{const bytes=fs.readFileSync(path.join(source,'联调样图',photo.file));assert.equal(crypto.createHash('sha256').update(bytes).digest('hex'),photo.sha256);return {photo,bytes};});
- const task=await ok(owner,'/api/detection/tasks','POST',{taskType:'BATCH',captureInfo:{captureDate:'unknown-date',region:'未知',collector:'unknown-collector',deviceName:'unknown-device',imageFolderName:label},metadata:{rootDirectory:label,notes:'门把手数据集原图；采集日期、地点、人员、设备未随图片提供。',images:manifest.map(photo=>({path:photo.file,attributes:{'数据集标注':photo.labelZh,'文件 SHA-256':photo.sha256}}))},files:files.map(({photo,bytes})=>({fileName:photo.file,contentType:'image/jpeg',relativePath:label+'/'+photo.file,fileSize:bytes.length}))});
+ const task=await ok(owner,'/api/detection/tasks','POST',{taskType:'BATCH',collectionNumber,captureInfo:{...captureInfo,imageCount:files.length,imageFolderName:label},metadata:{rootDirectory:label,notes:'门把手数据集原图；采集日期、地点、人员、设备未随图片提供。',images:manifest.map(photo=>({path:photo.file,attributes:{'数据集标注':photo.labelZh,'文件 SHA-256':photo.sha256}}))},files:files.map(({photo,bytes})=>({fileName:photo.file,contentType:'image/jpeg',relativePath:label+'/'+photo.file,fileSize:bytes.length}))});
  assert.match(task.uploadPrefix,new RegExp('^CDHC/'+role+'/'+number+'/SC/SC-[0-9]{3,}/images/$'));
  const record={uploadTask:task.taskId,sourcePrefix:task.uploadPrefix,originalKeys:task.uploadUrls.map(x=>x.objectKey)};report.cases.push(record);persist();
  const uploadedFiles=[];
- for(const item of task.uploadUrls){const url=new URL(item.putUrl);const response=await owner.page.request.put(base+'/oss-upload'+url.pathname+url.search,{data:files.find(x=>x.photo.file===item.fileName).bytes,headers:{'Content-Type':'image/jpeg'},timeout:45000});assert(response.ok(),'OSS '+response.status());uploadedFiles.push({fileName:item.fileName,objectKey:item.objectKey});}
- await ok(owner,'/api/detection/tasks/'+task.taskId+'/mark-uploaded','POST',{uploadedFiles},await version(owner,task.taskId));
+ for(const item of task.uploadUrls){
+  const bytes=files.find(x=>x.photo.file===item.fileName).bytes;
+  const policy=task.postPolicy;
+  assert(policy && policy.proxyPath.startsWith('/') && !policy.proxyPath.startsWith('//'));
+  const target=new URL(policy.proxyPath,base);
+  assert.equal(target.origin,new URL(base).origin);
+  const response=await owner.page.request.post(target.href,{maxRedirects:0,multipart:{
+   key:item.objectKey,OSSAccessKeyId:policy.accessKeyId,policy:policy.policy,signature:policy.signature,
+   success_action_status:String(policy.successActionStatus || '200'),file:{name:item.fileName,mimeType:'image/jpeg',buffer:bytes}}});
+  assert(response.ok());uploadedFiles.push({fileName:item.fileName,objectKey:item.objectKey});
+ }
+ await ok(owner,'/api/detection/tasks/'+task.taskId+'/finalize-upload','POST',{uploadedFiles},await version(owner,task.taskId));
  return record;
 }
 async function run(){

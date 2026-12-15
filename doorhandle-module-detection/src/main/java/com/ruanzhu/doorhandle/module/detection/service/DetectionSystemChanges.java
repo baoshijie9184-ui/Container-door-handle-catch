@@ -63,21 +63,6 @@ public class DetectionSystemChanges {
         catch(RuntimeException failure){throw new HistoryFailure("System execution audit rejected the transaction",failure);}
         if(returned!=null)returned.setVersion(next);
     }
-    @Transactional(propagation=Propagation.MANDATORY)
-    public void createdCompleted(DetectionTask task){
-        if(!enabled())return;
-        var current=read(task.getTaskId(),true);
-        if(!"COMPLETED".equals(current.fields().get("status")))throw new IllegalStateException("New inference result is not complete");
-        var changes=new ArrayList<ChangeHistory.Change>();
-        for(String field:FIELDS){Object value=current.fields().get(field);if(value!=null)changes.add(new ChangeHistory.Change(field,LABELS.get(field),"ADD",null,value,null,false));}
-        String identity=eventId(SystemChangeAuditApi.Component.IMAGE_DETECTION,current.taskId(),current.dispatchId(),"SYSTEM_COMPLETED");
-        if(audit==null)throw new HistoryFailure("System execution change audit is required",null);
-        try{audit.appendSystemChange(new SystemChangeAuditApi.Event(SystemChangeAuditApi.Component.IMAGE_DETECTION,identity,current.initiator(),
-                "DETECTION","DETECTION_TASK",current.taskId(),"SYSTEM_COMPLETED",identity,null,current.version(),changes));}
-        catch(RuntimeException failure){throw new HistoryFailure("System execution audit rejected the transaction",failure);}
-        task.setVersion(current.version());
-    }
-
     private Snapshot read(String taskId,boolean lock){
         if(taskId==null||!taskId.matches("[A-Za-z0-9_-]{1,128}"))throw new IllegalArgumentException("Invalid system task identity");
         var rows=jdbc.queryForList(SELECT+(lock?" FOR UPDATE":""),taskId);
@@ -94,33 +79,6 @@ public class DetectionSystemChanges {
         return new Snapshot(taskId,version.longValue(),(String)row.get("dispatch_id"),fields,initiator);
     }
 
-    @Transactional
-    public boolean startLocal(DetectionTask original){
-        var before=read(original.getTaskId(),true);
-        if(!Objects.equals(before.dispatchId(),original.getDispatchId())||!"QUEUED".equals(before.fields().get("status")))return false;
-        jdbc.update("UPDATE detection_task SET status='PROCESSING',stage='PROCESSING',started_at=COALESCE(started_at,CURRENT_TIMESTAMP),updated_at=CURRENT_TIMESTAMP WHERE task_id=?",before.taskId());
-        record(enabled()?before:null,SystemChangeAuditApi.Component.IMAGE_DETECTION_ASYNC,null,"SYSTEM_STARTED",original);
-        return true;
-    }
-
-    @Transactional
-    public boolean finishLocal(DetectionTask output){
-        var before=read(output.getTaskId(),true);
-        if(!Objects.equals(before.dispatchId(),output.getDispatchId())||!"PROCESSING".equals(before.fields().get("status")))return false;
-        jdbc.update("UPDATE detection_task SET status='COMPLETED',stage='COMPLETED',statistics_json=?,processed_images=?,successful_images=?,failed_images=?,finished_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP WHERE task_id=?",
-                output.getStatisticsJson(),output.getProcessedImages(),output.getSuccessfulImages(),output.getFailedImages(),before.taskId());
-        record(enabled()?before:null,SystemChangeAuditApi.Component.IMAGE_DETECTION_ASYNC,null,"SYSTEM_COMPLETED",output);
-        return true;
-    }
-
-    @Transactional
-    public boolean failLocal(DetectionTask original,String error){
-        var before=read(original.getTaskId(),true);
-        if(!Objects.equals(before.dispatchId(),original.getDispatchId())||TERMINAL.contains(Objects.toString(before.fields().get("status"),"")))return false;
-        jdbc.update("UPDATE detection_task SET status='FAILED',stage='FAILED',flow_status='FAILED',error_message=?,finished_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP WHERE task_id=?",error,before.taskId());
-        record(enabled()?before:null,SystemChangeAuditApi.Component.IMAGE_DETECTION_ASYNC,null,"SYSTEM_FAILED",original);
-        return true;
-    }
     public static String eventId(SystemChangeAuditApi.Component component,String taskId,String dispatch,String action){return "system:"+digest(component.name()+"\n"+taskId+"\n"+Objects.toString(dispatch,"")+"\n"+action);}
     private static String digest(String value){try{return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8)));}catch(java.security.NoSuchAlgorithmException impossible){throw new IllegalStateException(impossible);}}
 }

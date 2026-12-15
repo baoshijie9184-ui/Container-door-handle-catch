@@ -68,8 +68,6 @@ public class SecurityConfig implements WebMvcConfigurer {
                         .requestMatchers("/api/files/models/**").authenticated()
                         .requestMatchers("/api/direct/images/**").authenticated()
                         .requestMatchers("/api/direct/annotated/**").authenticated()
-                        .requestMatchers("/api/image-detection/upload").authenticated()
-                        .requestMatchers("/api/detection/upload", "/api/detection/upload-and-detect").authenticated()
                         .requestMatchers("/api/detection/tasks/**").authenticated()
                         .requestMatchers("/api/chat-assistant/**").authenticated()
                         .requestMatchers("/api/oss/preview").authenticated()

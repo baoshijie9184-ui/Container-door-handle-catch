@@ -9,7 +9,6 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.ruanzhu.doorhandle.contracts.agent.*;
 import com.ruanzhu.doorhandle.contracts.collaboration.*;
 import com.ruanzhu.doorhandle.contracts.security.BusinessUserDirectory;
-import com.ruanzhu.doorhandle.module.detection.entity.DetectionTask;
 import com.ruanzhu.doorhandle.module.detection.mapper.DetectionTaskMapper;
 import com.ruanzhu.doorhandle.module.detection.security.DetectionTaskAccessPolicy;
 import com.ruanzhu.doorhandle.module.detection.service.impl.DetectionTaskServiceImpl;
@@ -84,14 +83,14 @@ class SystemDetectionHistoryMySqlTest {
                 new com.ruanzhu.doorhandle.module.infra.config.properties.OssProperties(),mock(DetectionTaskDispatchService.class),mock(DetectionNotificationPort.class),json,policy);
         }
     }
-    AnnotationConfigApplicationContext context;JdbcTemplate jdbc;DetectionTaskServiceImpl worker;DetectionSystemChanges changes;OperationsAuditService history;Committed committed;
+    AnnotationConfigApplicationContext context;JdbcTemplate jdbc;DetectionTaskServiceImpl worker;OperationsAuditService history;Committed committed;
     final AgentActor boss=new AgentActor(2,"boss",AgentActor.Role.SUPERVISOR),outsider=new AgentActor(3,"outsider",AgentActor.Role.INSPECTOR);
     @BeforeEach void setup(){
         SecurityContextHolder.clearContext();reject.set(false);context=new AnnotationConfigApplicationContext();
         context.getEnvironment().getPropertySources().addFirst(new MapPropertySource("system-history",Map.of("operations.audit.enabled","true",
             "collaboration.mutations.enabled","true","collaboration.change-history.enabled","true")));
         context.register(Config.class);context.refresh();jdbc=context.getBean(JdbcTemplate.class);worker=context.getBean(DetectionTaskServiceImpl.class);
-        changes=context.getBean(DetectionSystemChanges.class);history=context.getBean(OperationsAuditService.class);committed=context.getBean(Committed.class);
+        history=context.getBean(OperationsAuditService.class);committed=context.getBean(Committed.class);
         jdbc.update("INSERT INTO users(id,username,password,role) VALUES(1,'origin','fixture','INSPECTOR'),(2,'boss','fixture','SUPERVISOR'),(3,'outsider','fixture','INSPECTOR')");
         seed("worker-task","dispatch-a");
     }
@@ -149,20 +148,31 @@ class SystemDetectionHistoryMySqlTest {
         assertThat(version()).isEqualTo(1);assertThat(count()).isEqualTo(1);assertThat(payload().path("component").asText()).isEqualTo("DETECTION_WORKER");
         assertThat(payload().toString()).doesNotContain("fixture.invalid","not-in-history","late-failure");
     }
-    @Test void localWorkerStartsAndFinishesThroughRealTransactionalWriters(){
-        var task=new DetectionTask();task.setTaskId("worker-task");task.setDispatchId("dispatch-a");
-        assertThat(changes.startLocal(task)).isTrue();assertThat(version()).isEqualTo(1);assertThat(count()).isEqualTo(1);
-        task.setProcessedImages(1);task.setSuccessfulImages(1);task.setFailedImages(0);task.setStatisticsJson("{\"private\":\"body-not-for-history\"}");
-        assertThat(changes.finishLocal(task)).isTrue();assertThat(version()).isEqualTo(2);assertThat(count()).isEqualTo(2);assertThat(committed.events).hasSize(2);
-        assertThat(changes.finishLocal(task)).isFalse();assertThat(changes.startLocal(task)).isFalse();assertThat(version()).isEqualTo(2);
+    @Test void historicalBatchAuditRemainsReadable() {
+        verifyHistoricalAudit("BATCH_DIRECT", SystemChangeAuditApi.Component.IMAGE_DETECTION_ASYNC);
     }
-    @Test void localCompletionAuditFailurePreservesProcessingVersionAndCanRetry(){
-        var task=new DetectionTask();task.setTaskId("worker-task");task.setDispatchId("dispatch-a");changes.startLocal(task);
-        task.setProcessedImages(1);task.setSuccessfulImages(1);task.setFailedImages(0);reject.set(true);
-        assertThatThrownBy(()->changes.finishLocal(task)).isInstanceOf(DetectionSystemChanges.HistoryFailure.class);
-        assertThat(version()).isEqualTo(1);assertThat(jdbc.queryForObject("SELECT status FROM detection_task WHERE task_id='worker-task'",String.class)).isEqualTo("PROCESSING");assertThat(count()).isEqualTo(1);
-        reject.set(false);assertThat(changes.finishLocal(task)).isTrue();assertThat(version()).isEqualTo(2);assertThat(count()).isEqualTo(2);
+
+    @Test void historicalSingleAuditRemainsReadable() {
+        verifyHistoricalAudit("SINGLE", SystemChangeAuditApi.Component.IMAGE_DETECTION);
     }
+
+    private void verifyHistoricalAudit(String type, SystemChangeAuditApi.Component component) {
+        jdbc.update("UPDATE detection_task SET task_type=?,status='COMPLETED',version=1 WHERE task_id='worker-task'", type);
+        var event = new SystemChangeAuditApi.Event(component,"historical-completion",
+                new SystemChangeAuditApi.Initiator(1L,"origin"),"DETECTION","DETECTION_TASK","worker-task",
+                "SYSTEM_COMPLETED","historical-completion",0L,1L,
+                List.of(new ChangeHistory.Change("status","检测状态","REPLACE","QUEUED","COMPLETED",null,false)));
+        var tx = new org.springframework.transaction.support.TransactionTemplate(context.getBean(PlatformTransactionManager.class));
+        tx.executeWithoutResult(status -> context.getBean(SystemChangeAuditApi.class).appendSystemChange(event));
+        var item = history.changes(boss,Long.MAX_VALUE,50,filter()).items().get(0);
+        assertThat(item.source().component()).isEqualTo(component.name());
+        assertThat(item.source().initiator().userId()).isEqualTo("1");
+        assertThat(history.change(boss,item.id()).changes()).hasSize(1);
+        assertThat(history.latest(outsider,List.of(new ChangeHistory.ResourceKey("DETECTION","DETECTION_TASK","worker-task")))).isEmpty();
+        assertThat(count()).isEqualTo(1);
+        assertThat(version()).isEqualTo(1);
+    }
+
     @Test void schemaRejectsUserExecutorInSystemPayloadAndNullExecutorInV2() throws Exception {
         worker.applyFinishedEvent(event("event-one","dispatch-a"));var value=(ObjectNode)payload();value.put("sourceEventId","guard-event");value.put("causationRequestId","guard-event");
         String rows="SELECT * FROM audit_event WHERE kind='OPERATIONS' ORDER BY id";

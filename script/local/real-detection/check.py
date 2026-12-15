@@ -171,6 +171,18 @@ assert ready(base+"/actuator/health")["status"] == "UP"
 session.headers["Origin"] = base
 auth = api("auth/login", dict(username="inspector.demo", password=os.environ["LOGIN"]))
 session.headers["X-Account-Context"] = auth["accountContext"]
+retired = {}
+for method, path in (
+    ("POST", "detection/upload"), ("POST", "detection/upload-and-detect"),
+    ("POST", "image-detection/upload"), ("POST", "image-detection/batch"),
+    ("POST", "detection/tasks/retired/mark-uploaded"), ("POST", "detection/tasks/retired/uploaded"),
+    ("GET", "detection"), ("GET", "detection/123"), ("DELETE", "detection/123"),
+):
+    headers = {"X-XSRF-TOKEN": unquote(session.cookies["XSRF-TOKEN"]), "X-Request-ID": str(uuid.uuid4())}
+    response = session.request(method, base + "/api/" + path, headers=headers, timeout=10, allow_redirects=False)
+    assert response.status_code == 404 or (response.status_code == 200 and response.json()["code"] == 404), (
+        method, path, response.status_code, response.text[:250])
+    retired[method + " " + path] = response.status_code
 assert {m["modelId"] for m in api("models/single-test-models")} == set(models)
 def evidence():
     lines = Path("gpu.jsonl").read_text().splitlines()
@@ -197,6 +209,6 @@ for mid in models:
     batches.append(result)
 assert query("vision_test","SELECT COUNT(*) FROM detection_receipt") == ((len(models),),)
 assert query("acceptance","SELECT COUNT(*) FROM detection_task") == ((len(models),),)
-Path("verified.json").write_text(json.dumps(dict(sampleSha256=digest, models=models, previews=previews, batches=batches),
+Path("verified.json").write_text(json.dumps(dict(retired=retired, sampleSha256=digest, models=models, previews=previews, batches=batches),
                                           ensure_ascii=False, indent=2))
 print("Verified",len(batches),"tasks")

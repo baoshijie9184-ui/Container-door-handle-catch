@@ -7,6 +7,18 @@ git diff --quiet "$JAR_REV" HEAD -- 'doorhandle-*' pom.xml
 git diff --quiet HEAD -- script/local/real-detection sql/mysql/compact/baseline sql/mysql/vision python
 test "$(sha256sum "$JAR"|cut -d' ' -f1)" = "$JAR_SHA256"
 test "$(docker inspect -f '{{index .Config.Labels "worker.tree"}}' "$WORKER_IMAGE")" = "$(git rev-parse HEAD:python)"
+python3 - "$JAR" <<'PYTHON'
+import io, sys, zipfile
+with zipfile.ZipFile(sys.argv[1]) as jar:
+    assert not any(name.startswith("BOOT-INF/lib/opencv-") for name in jar.namelist())
+    module, = [name for name in jar.namelist() if name.startswith("BOOT-INF/lib/doorhandle-module-detection-")]
+    with zipfile.ZipFile(io.BytesIO(jar.read(module))) as detection:
+        classes = {name.split("/")[-1] for name in detection.namelist()}
+        assert "SingleImageDetectionController.class" in classes
+        retired = {"ImageDetectionController.class", "ImageInferenceServiceImpl.class",
+                   "ImageDetectionAsyncService.class", "OnnxImageDetectionUtil.class"}
+        assert not classes & retired, classes & retired
+PYTHON
 out=$(mktemp -d "$PWD/work/real-detection.XXXXXXXX")
 echo "$out"
 git rev-parse HEAD >"$out/revision"

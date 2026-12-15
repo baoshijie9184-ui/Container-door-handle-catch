@@ -24,7 +24,6 @@ import com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionTraceImage
 import com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionTaskProgressResponse;
 import com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionTaskResultResponse;
 import com.ruanzhu.doorhandle.module.detection.dto.detection.ModelMaintenance;
-import com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionTaskUploadedRequest;
 import com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionUploadContentCheckResponse;
 import com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionUploadDefectiveFile;
 import com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionUploadFileRequest;
@@ -858,74 +857,6 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
                 .build();
     }
 
-    @Override
-    @CacheEvict(cacheNames = {"detection-task", "dashboard", "model"}, allEntries = true)
-    @com.ruanzhu.doorhandle.contracts.agent.BusinessMutation(domain="DETECTION",action="confirmUploaded")
-    public DetectionTaskProgressResponse confirmUploaded(String taskId, DetectionTaskUploadedRequest request) {
-        DetectionTask task = getTaskForSystemLocked(taskId);
-        accessPolicy.assertCanMutate(task,SecurityContextHolder.getContext().getAuthentication());
-        if ("OSS_FOLDER".equals(task.getTaskType())) throw new BusinessException(409, "请由受派员工从任务列表启动检测");
-        if (Set.of("BATCH","BATCH_DIRECT").contains(task.getTaskType())) {
-            diskUploader();
-            if ("UPLOADED".equals(task.getStatus())) return buildProgressResponse(task,"批次已上传，请查看当前状态");
-            if (!"UPLOADING".equals(task.getStatus())) throw new BusinessException(409,"此批次不支持重新确认上传");
-            if(request==null || request.getUploadedFiles()==null || request.getUploadedFiles().isEmpty())throw new BusinessException(400,"上传文件不能为空");
-            var keys=validateUploadedKeys(task,request.getUploadedFiles());
-            boolean usable=uploadApproval.completeUpload(taskId,keys,maxImageBytes);
-            stageLedger.confirmCollectionUpload(task);
-            storeUploadMetadata(task);
-            task.setStatus("UPLOADED");task.setStage("UPLOADED");task.setFlowStatus("PENDING_DETECTION");
-            return buildProgressResponse(task,usable?"批次已上传，可用于检测派单":"批次已上传，请提交使用申请");
-        }
-        if (!Set.of("UPLOADING", "FAILED").contains(task.getStatus())) {
-            if (AFTER_UPLOAD.contains(task.getStatus())) storeUploadMetadata(task);
-            return buildProgressResponse(task, "任务已进入检测阶段");
-        }
-        if (request == null || request.getUploadedFiles() == null || request.getUploadedFiles().isEmpty()) {
-            throw new BusinessException("上传文件不能为空");
-        }
-        List<String> uploadedKeys = validateUploadedKeys(task, request.getUploadedFiles());
-        String uploadedKeysJson = writeJson(uploadedKeys);
-        Integer modelId = request.getModelId() != null ? request.getModelId() : task.getModelId();
-        ModelInfo modelInfo = resolveModelInfo(modelId);
-        String modelVersion = modelInfo != null ? modelInfo.getVersion() : null;
-        BigDecimal threshold = request.getThreshold() == null ? task.getThreshold() : request.getThreshold();
-        String dispatchId = UUID.randomUUID().toString();
-        LocalDateTime now = LocalDateTime.now();
-
-        boolean repeatedAttempt="FAILED".equals(task.getStatus());
-        DetectionTask claim = new DetectionTask();
-        claim.setTaskId(taskId);
-        claim.setOriginalImageKeysJson(uploadedKeysJson);
-        claim.setModelId(modelId);
-        claim.setModelVersion(modelVersion);
-        claim.setThreshold(threshold);
-        claim.setTotalImages(uploadedKeys.size());
-        claim.setDispatchId(dispatchId);
-        claim.setUpdatedAt(now);
-        if (detectionTaskMapper.claimUploaded(claim) != 1) {
-            return buildProgressResponse(getTask(taskId), "任务已进入检测阶段");
-        }
-
-        storeUploadMetadata(task);
-
-        task.setOriginalImageKeysJson(uploadedKeysJson);
-        task.setModelId(modelId);
-        task.setModelVersion(modelVersion);
-        task.setThreshold(threshold);
-        task.setTotalImages(uploadedKeys.size());
-        task.setStatus("UPLOADED");
-        task.setStage("UPLOADED");
-        task.setFlowStatus("PENDING_DETECTION");
-        task.setDispatchId(dispatchId);
-        task.setLastFinishedEventId(null);
-        task.setErrorMessage(null);
-        task.setUpdatedAt(now);
-
-        dispatch(task,null,null,repeatedAttempt);
-        return buildProgressResponse(task, "原图上传完成，已开始提交远程检测任务");
-    }
-
     private void storeUploadMetadata(DetectionTask task) {
         if (uploadMetadata != null) {
             uploadMetadata.storeInOss(task.getTaskId(), task.getSourceOssPrefix());
@@ -1538,15 +1469,6 @@ public class DetectionTaskServiceImpl implements DetectionTaskService {
 
         dispatch(task,actor,requestId,!newRound);
         return buildProgressResponse(task, "重新检测任务已提交");
-    }
-
-    @Override
-    @CacheEvict(cacheNames = {"detection-task", "dashboard"}, allEntries = true)
-    @com.ruanzhu.doorhandle.contracts.agent.BusinessMutation(domain="DETECTION",action="markUploaded")
-    public void markUploaded(String taskId, List<DetectionUploadedFileItem> uploadedFiles) {
-        DetectionTaskUploadedRequest request = new DetectionTaskUploadedRequest();
-        request.setUploadedFiles(uploadedFiles);
-        confirmUploaded(taskId, request);
     }
 
     public DetectionCaptureInfo buildCaptureInfo(DetectionTask task) {

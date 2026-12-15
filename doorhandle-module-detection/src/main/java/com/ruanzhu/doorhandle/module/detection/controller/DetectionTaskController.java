@@ -12,13 +12,11 @@ import com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionTaskResult
 import com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionReviewRequest;
 import com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionTaskAssignmentRequest;
 import com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionTaskTraceResponse;
-import com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionTaskUploadedRequest;
 import com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionUploadContentCheckResponse;
 import com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionUploadFinalizeRequest;
 import com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionUploadPipelineResponse;
 import com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionUploadPresignRequest;
 import com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionUploadPresignResponse;
-import com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionUploadedFileItem;
 import com.ruanzhu.doorhandle.module.detection.dto.detection.ResumeUploadRequest;
 import com.ruanzhu.doorhandle.module.detection.dto.detection.ResumeUploadResponse;
 import com.ruanzhu.doorhandle.module.detection.service.DetectionTaskService;
@@ -140,15 +138,6 @@ public class DetectionTaskController {
         return Result.success(detectionTaskService.resumeUpload(taskId, request));
     }
 
-    @PostMapping("/{taskId}/uploaded")
-    public Result<DetectionTaskProgressResponse> confirmUploaded(
-            @PathVariable String taskId,
-            @Valid @RequestBody DetectionTaskUploadedRequest request
-    ) {
-        log.info("确认检测任务上传完成: taskId={}, files={}", taskId, request.getUploadedFiles().size());
-        return Result.success(detectionTaskService.confirmUploaded(taskId, request));
-    }
-
     @GetMapping("/{taskId}")
     public Result<DetectionTaskProgressResponse> getTaskProgress(@PathVariable String taskId) {
         return Result.success(detectionTaskService.getTaskProgress(taskId));
@@ -255,14 +244,5 @@ public class DetectionTaskController {
     @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('SUPERVISOR','ADMIN')")
     public Result<Map<String, Object>> reconcileWorkerReceipt(@PathVariable String taskId) {
         return Result.success(detectionTaskService.reconcileWorkerReceipt(taskId));
-    }
-
-    @PostMapping("/{taskId}/mark-uploaded")
-    public Result<Void> markUploaded(
-            @PathVariable String taskId,
-            @Valid @RequestBody DetectionTaskUploadedRequest request
-    ) {
-        detectionTaskService.markUploaded(taskId, request.getUploadedFiles());
-        return Result.success(null);
     }
 }

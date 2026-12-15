@@ -190,20 +190,18 @@ class TaskStageMySqlTest {
   var diskUploader = new BusinessUserDirectory.Identity(28,"DET-001",false);
   when(actors.authenticated()).thenReturn(diskUploader);
   var storage = mock(com.ruanzhu.doorhandle.module.infra.service.OssStorageService.class);
-  var approval = new DetectionUploadApproval(db,actors,mock(DetectionWorkUnitAudit.class),storage,json);
+  var approval = new DetectionUploadApproval(db,actors,mock(DetectionWorkUnitAudit.class),storage);
   String prefix = "CDHC/员工/DET-001/SC/"+winner.getUploadNumber()+"/images/";
   var manifest = List.of(prefix+"front.jpg",prefix+"back.jpg");
   db.update("UPDATE detection_task SET created_by=?,source_oss_prefix=?,original_image_keys_json=? WHERE id=?",
       diskUploader.username(),prefix,json.writeValueAsString(manifest),winner.getId());
   when(storage.objectSize(manifest.get(0))).thenReturn(120L);
-  assertThatThrownBy(() -> tx.execute(s -> {
-      approval.completeUpload(winner.getTaskId(),manifest,1024);
-      ledger.confirmCollectionUpload(winner);return null;
-  })).hasMessageContaining("原图缺失");
+  assertThat(approval.inspectManifestObjects(prefix,manifest,Map.of(),1024).verified()).isFalse();
   assertThat(uploads.records().get(cj).get("uploadNumber")).isNull();
   when(storage.objectSize(manifest.get(1))).thenReturn(180L);
   tx.executeWithoutResult(s -> {
-      assertThat(approval.completeUpload(winner.getTaskId(),manifest,1024)).isFalse();
+      assertThat(approval.inspectManifestObjects(prefix,manifest,Map.of(),1024).verified()).isTrue();
+      assertThat(approval.markVerifiedUploadComplete(winner.getTaskId())).isFalse();
       ledger.confirmCollectionUpload(winner);
   });
   assertThat(db.queryForObject("SELECT upload_approval_status FROM detection_task WHERE id=?",String.class,winner.getId())).isEqualTo("DRAFT");

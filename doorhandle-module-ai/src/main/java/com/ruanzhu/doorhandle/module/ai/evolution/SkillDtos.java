@@ -13,9 +13,11 @@ public final class SkillDtos {
             @NotBlank @Size(min=40,max=6000) String instructions,
             @NotEmpty @Size(max=12) List<@NotBlank String> tools,
             @NotBlank @Pattern(regexp="[A-Za-z0-9_-]{1,128}") String sourceRunId,
-            @NotBlank @Pattern(regexp="[A-Za-z0-9_-]{8,64}") String requestId,
-            @Null(message="外部 Skill 上传已移除") String sourceImportId) {
-        public Draft(String name,String targetRole,String description,String instructions,List<String> tools,String sourceRunId,String requestId){this(name,targetRole,description,instructions,tools,sourceRunId,requestId,null);}
+            @NotBlank @Pattern(regexp="[A-Za-z0-9_-]{8,64}") String requestId) {
+        @com.fasterxml.jackson.annotation.JsonAnySetter
+        public void rejectUnknownField(String field, Object value) {
+            throw new IllegalArgumentException("技能草稿包含未定义字段");
+        }
     }
     public record Command(@Min(1) int expectedRevision,@NotBlank @Size(max=500) String reason) {}
     public record Decision(@Min(1) int expectedRevision,@Pattern(regexp="APPROVE|REJECT") String decision,

@@ -16,7 +16,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, Callable, Dict, List, Optional, Tuple
 from urllib.parse import parse_qs, urlsplit
 
-# Runtime settings are injected by the ECS deployment, never a working-directory .env.
+# Runtime settings are injected by the deployment environment, never a working-directory .env.
 
 from kafka_event_models import DetectionTaskCreatedEvent, DetectionTaskFinishedEvent
 from kafka_settings import KafkaWorkerSettings

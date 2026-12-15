@@ -49,12 +49,12 @@ LABEL io.doorhandle.rag-preservation-protocol="2"
 LABEL io.doorhandle.semantic-vector-backend="qdrant"
 LABEL io.doorhandle.semantic-storage-generation="qdrant-bge-m3-v1"
 ARG UBUNTU_MIRROR=""
-# ONNX/OpenCV 使用 glibc；Python 仅供已受控的 Skill 下载和本地 Stdio MCP 安装器。
+# ONNX Runtime 使用 glibc；Python 仅供已受控的 Skill 下载和本地 Stdio MCP 安装器。
 RUN if [ -n "$UBUNTU_MIRROR" ]; then \
       sed -i "s|http://archive.ubuntu.com/ubuntu|$UBUNTU_MIRROR|g; s|http://security.ubuntu.com/ubuntu|$UBUNTU_MIRROR|g" /etc/apt/sources.list.d/ubuntu.sources; \
     fi \
     && apt-get update && apt-get install -y --no-install-recommends \
-    ca-certificates curl libgomp1 libgl1 libglib2.0-0t64 \
+    ca-certificates curl libgomp1 \
     python3 python3-venv python3-pip python3-requests python3-yaml \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --gid 10001 app && useradd --uid 10001 --gid app --create-home app

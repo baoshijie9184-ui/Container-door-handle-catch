@@ -50,41 +50,6 @@ public class DetectionUploadApproval {
     private final BusinessUserDirectory users;
     private final DetectionWorkUnitAudit audit;
     private final com.ruanzhu.doorhandle.module.infra.service.OssStorageService storage;
-    private final com.fasterxml.jackson.databind.ObjectMapper json;
-
-    /** Confirmation freezes the original manifest and never enqueues inference. */
-    @Transactional
-    public boolean completeUpload(String id, java.util.List<String> keys, long maxBytes) {
-        var actor=users.authenticated();
-        var rows=jdbc.queryForList("SELECT "+COLUMNS+",t.status FROM detection_task t WHERE "+UPLOAD_TYPES+" AND t.task_id=? FOR UPDATE",id);
-        if(rows.isEmpty())throw new BusinessException(404,"上传批次不存在");
-        var row=rows.get(0);
-        if(!owner(row,actor))throw new BusinessException(403,"仅上传人可确认批次");
-        if(!"UPLOADING".equals(row.get("status")))throw new BusinessException(409,"批次已经确认，请刷新记录");
-        try {
-            var expected=json.readValue((String)row.get("manifest"),new com.fasterxml.jackson.core.type.TypeReference<java.util.List<String>>(){});
-            if(keys.size()!=((Number)row.get("totalImages")).intValue() || expected.size()!=keys.size()
-                    || new java.util.HashSet<>(keys).size()!=keys.size()
-                    || !new java.util.HashSet<>(keys).equals(new java.util.HashSet<>(expected)))
-                throw new BusinessException(409,"原图尚未完整上传，请续传全部图片后确认");
-            String prefix = (String) row.get("prefix");
-            var snapshot = storage.listObjectSizeSnapshot(prefix);
-            java.util.Map<String, Long> listedSizes = snapshot == null ? null : snapshot.sizes();
-            for(String key:expected){
-                if(!key.startsWith(prefix))throw new BusinessException(409,"批次原图清单无效");
-                long bytes;
-                if (listedSizes != null) {
-                    Long found = listedSizes.get(key);
-                    if (found == null) throw new BusinessException(409,"原图缺失、为空或超过上传大小限制，请重新上传");
-                    bytes = found;
-                } else {
-                    bytes = storage.objectSize(key);
-                }
-                if(bytes<1 || bytes>maxBytes)throw new BusinessException(409,"原图缺失、为空或超过上传大小限制，请重新上传");
-            }
-        } catch(com.fasterxml.jackson.core.JsonProcessingException invalid){throw new BusinessException(409,"批次原图清单无效");}
-        return markRowUploaded(id, actor);
-    }
 
     public record IntegrityReport(
             boolean verified,

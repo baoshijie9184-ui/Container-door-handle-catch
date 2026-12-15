@@ -68,23 +68,4 @@ public interface DetectionTaskMapper extends BaseMapper<DetectionTask> {
             WHERE task_id=#{task.taskId}
             """)
     int resetForRetry(@Param("task") DetectionTask task);
-
-    @Update("""
-            UPDATE detection_task
-            SET original_image_keys_json = #{task.originalImageKeysJson},
-                model_id = #{task.modelId},
-                model_version = #{task.modelVersion},
-                threshold = #{task.threshold},
-                total_images = #{task.totalImages},
-                status = 'UPLOADED',
-                stage = 'UPLOADED',
-                flow_status = 'PENDING_DETECTION',
-                dispatch_id = #{task.dispatchId},
-                last_finished_event_id = NULL,
-                error_message = NULL,
-                updated_at = #{task.updatedAt}
-            WHERE task_id = #{task.taskId}
-              AND status IN ('UPLOADING', 'FAILED')
-            """)
-    int claimUploaded(@Param("task") DetectionTask task);
 }

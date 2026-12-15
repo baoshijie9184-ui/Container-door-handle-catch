@@ -9,13 +9,11 @@ import com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionTaskResult
 import com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionTaskAssignmentRequest;
 import com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionTaskTraceResponse;
 import com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionReviewRequest;
-import com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionTaskUploadedRequest;
 import com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionUploadContentCheckResponse;
 import com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionUploadFinalizeRequest;
 import com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionUploadPipelineResponse;
 import com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionUploadPresignRequest;
 import com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionUploadPresignResponse;
-import com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionUploadedFileItem;
 import com.ruanzhu.doorhandle.module.detection.dto.detection.ResumeUploadRequest;
 import com.ruanzhu.doorhandle.module.detection.dto.detection.ResumeUploadResponse;
 
@@ -42,8 +40,6 @@ public interface DetectionTaskService {
     }
 
     ResumeUploadResponse resumeUpload(String taskId, ResumeUploadRequest request);
-
-    DetectionTaskProgressResponse confirmUploaded(String taskId, DetectionTaskUploadedRequest request);
 
     DetectionTaskProgressResponse getTaskProgress(String taskId);
 
@@ -87,8 +83,6 @@ public interface DetectionTaskService {
 
     /** Only called by the confirmed command facade inside its receipt transaction. */
     DetectionTaskProgressResponse retryTaskForAgent(com.ruanzhu.doorhandle.contracts.agent.AgentActor actor, String taskId, String requestId);
-
-    void markUploaded(String taskId, List<DetectionUploadedFileItem> uploadedFiles);
 
     /** 主管/管理员手动解锁因 Worker 异常中断悬挂的 RUNNING/NEEDS_REVIEW 执行回执，由在线 Worker 自动接管续跑。 */
     default Map<String, Object> reconcileWorkerReceipt(String taskId) {

@@ -2,7 +2,6 @@ import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import request, { captureAccountRequest } from '../api/request'
 import { accountSession } from '../utils/accountContext'
-import { resourceVersion, mutationHeaders, responseResourceVersion } from '../utils/mutationVersion'
 import { ElMessage, ElNotification } from 'element-plus'
 import { useTaskStore } from './taskStore'
 import { knownCount } from '../utils/countPresentation'
@@ -336,49 +335,6 @@ export const usePollingStore = defineStore('polling', () => {
     }
   }
 
-  // ==================== 检测任务启动 ====================
-
-  const startTaskDetection = async (task, modelId, threshold) => {
-    const account=accountSession.stamp(),lifetimeRequest=captureAccountRequest(),expectedVersion=resourceVersion(task)
-    const taskStore = useTaskStore()
-
-    if (!task.uploadedFiles || !task.uploadedFiles.length) {
-      ElMessage.error('请先完成 OSS 原图上传')
-      return
-    }
-
-    const taskId = task.taskId
-    taskStore.updateTask(taskId, { stage: 'queued', message: `任务 ${taskId} 已提交，等待检测调度。`, progressPercent: 40 })
-    taskStore.pushTaskLog(taskId, `任务 ${taskId} 已提交到 Kafka，等待检测服务消费。`)
-    taskStore.saveTaskList()
-
-    try {
-      const response = await lifetimeRequest.post(`/api/detection/tasks/${taskId}/uploaded`, {
-        modelId: modelId || null,
-        threshold: threshold,
-        uploadedFiles: task.uploadedFiles
-      },{headers:mutationHeaders(expectedVersion)})
-      if (!response.data || response.data.code !== 200) {
-        throw new Error(response.data?.message || '提交检测任务失败')
-      }
-
-      lifetimeRequest.assert()
-      const version=responseResourceVersion(response);if(version!==null)taskStore.updateTask(taskId,{version,mutationVersion:version})
-      // 立即轮询一次
-      await pollTaskForId(taskId)
-
-      lifetimeRequest.assert()
-      // 启动全局轮询（如果还没启动）
-      startGlobalPolling()
-    } catch (error) {
-      if(!accountSession.current(account))return
-      console.error('远程检测失败:', error)
-      taskStore.updateTask(taskId, { stage: 'failed', message: '检测任务执行失败。', error: error.message || '未知错误' })
-      taskStore.saveTaskList()
-      ElMessage.error(`检测失败: ${error.message || '未知错误'}`)
-    }
-  }
-
   // ==================== 从后端同步任务列表 ====================
 
   const fetchTaskList = async (page = 1, size = 50, keyword = '', status = '', filters = {}) => {
@@ -630,7 +586,6 @@ export const usePollingStore = defineStore('polling', () => {
     trackBackgroundDetection,
     dismissBackgroundDetection,
     pollTaskForId,
-    startTaskDetection,
     fetchTaskList,
     fetchTaskResults,
     restoreFromSession,

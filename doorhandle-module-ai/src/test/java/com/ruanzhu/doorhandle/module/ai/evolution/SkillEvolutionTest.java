@@ -286,12 +286,10 @@ class SkillEvolutionTest {
         assertThatThrownBy(()->service.assertReadable(boss,args)).hasMessageContaining("无权");
         service.archive(alice,v.skillId(),new SkillDtos.Command(v.revision(),"暂停技能"));assertThatThrownBy(()->service.assertReadable(alice,args)).hasMessageContaining("停用");
     }
-    @Test void externalSourcesCannotCreateDraftsEvenWithAValidConsentedRun(){
-        service.capture(alice,"source-1");var d=draft("removed-import-request");
-        for(String run:java.util.Arrays.asList(null,"source-1")){
-            var external=new SkillDtos.Draft(d.name(),d.targetRole(),d.description(),d.instructions(),d.tools(),run,d.requestId(),"import-00000000-0000-0000-0000-000000000000");
-            assertThatThrownBy(()->service.create(alice,external)).hasMessageContaining("外部 Skill 上传已移除");
-        }
+    @Test void draftRequiresAnAuthorizedRun(){
+        var d=draft("missing-source-request");
+        var invalid=new SkillDtos.Draft(d.name(),d.targetRole(),d.description(),d.instructions(),d.tools(),null,d.requestId());
+        assertThatThrownBy(()->service.create(alice,invalid)).hasMessageContaining("必须选择已授权");
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM content_asset WHERE asset_kind='SKILL'",Long.class)).isZero();
     }
     @Test void historicalUploadedVersionsRemainVisibleButCannotBeEvaluatedPublishedRevisedOrLoaded(){

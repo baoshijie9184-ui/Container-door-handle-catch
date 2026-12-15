@@ -362,9 +362,9 @@ class DetectionTaskUploadTest {
     }
 
     @Test
-    void confirmUploadedRejectsObjectKeyOutsideTaskPrefix() {
+    void finalizeUploadRejectsObjectKeyOutsideTaskPrefix() {
         DetectionTask task = new DetectionTask();
-        task.setTaskType("SINGLE");
+        task.setTaskType("BATCH");
         task.setTaskId("det_001");
         task.setStatus("UPLOADING");
         task.setSourceOssPrefix("detection/2026/Original/");
@@ -374,22 +374,22 @@ class DetectionTaskUploadTest {
         item.setFileName("img001.jpg");
         item.setObjectKey("other/2026/Original/img001.jpg");
 
-        com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionTaskUploadedRequest request =
-                new com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionTaskUploadedRequest();
+        com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionUploadFinalizeRequest request =
+                new com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionUploadFinalizeRequest();
         request.setUploadedFiles(List.of(item));
 
         BusinessException exception = assertThrows(
                 BusinessException.class,
-                () -> fixture.service.confirmUploaded("det_001", request)
+                () -> fixture.service.finalizeUpload("det_001", request)
         );
 
         assertEquals("上传文件对象 Key 不属于当前任务", exception.getMessage());
     }
 
     @Test
-    void confirmUploadedRejectsBlankUploadedObjectKeys() {
+    void finalizeUploadRejectsBlankUploadedObjectKeys() {
         DetectionTask task = new DetectionTask();
-        task.setTaskType("SINGLE");
+        task.setTaskType("BATCH");
         task.setTaskId("det_001");
         task.setStatus("UPLOADING");
         task.setSourceOssPrefix("detection/2026/Original/");
@@ -399,50 +399,48 @@ class DetectionTaskUploadTest {
         blankItem.setFileName("img001.jpg");
         blankItem.setObjectKey(" ");
 
-        com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionTaskUploadedRequest request =
-                new com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionTaskUploadedRequest();
+        com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionUploadFinalizeRequest request =
+                new com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionUploadFinalizeRequest();
         request.setUploadedFiles(Arrays.asList(null, blankItem));
 
         BusinessException exception = assertThrows(
                 BusinessException.class,
-                () -> fixture.service.confirmUploaded("det_001", request)
+                () -> fixture.service.finalizeUpload("det_001", request)
         );
 
         assertEquals("上传文件对象 Key 不能为空", exception.getMessage());
     }
 
     @Test
-    void confirmUploadedDoesNotDispatchTaskAlreadyClaimed() {
+    void finalizeUploadDoesNotDispatchTaskAlreadyClaimed() {
         DetectionTask task = new DetectionTask();
-        task.setTaskType("SINGLE");
+        task.setTaskType("BATCH");
         task.setTaskId("det_uploaded");
         task.setStatus("UPLOADED");
         task.setDispatchId("dispatch-existing");
         when(fixture.detectionTaskMapper.selectOne(any())).thenReturn(task);
 
-        fixture.service.confirmUploaded("det_uploaded", new com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionTaskUploadedRequest());
+        fixture.service.finalizeUpload("det_uploaded", new com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionUploadFinalizeRequest());
 
         verify(fixture.detectionTaskDispatchService, Mockito.never()).dispatchTaskAsync(any());
     }
 
     @Test
-    void confirmUploadedDispatchesOnlyWhenConditionalClaimSucceeds() {
-        DetectionTask task = new DetectionTask();
-        task.setTaskType("SINGLE");
-        task.setId(1L);
-        task.setTaskId("det_claim");
+    void finalizeUploadRejectsMismatchedManifestBeforeCompletion() {
+        var task = new DetectionTask();
+        task.setTaskType("BATCH");
+        task.setTaskId("manifest");
         task.setStatus("UPLOADING");
-        task.setSourceOssPrefix("detection/task/Original/");
+        task.setSourceOssPrefix("detection/a/");
+        task.setOriginalImageKeysJson("[\"detection/a/one.jpg\"]");
         when(fixture.detectionTaskMapper.selectOne(any())).thenReturn(task);
-        when(fixture.detectionTaskMapper.claimUploaded(any())).thenReturn(0);
-        DetectionUploadedFileItem item = new DetectionUploadedFileItem();
-        item.setFileName("a.jpg");
-        item.setObjectKey("detection/task/Original/a.jpg");
-        var request = new com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionTaskUploadedRequest();
+        var item = new DetectionUploadedFileItem();
+        item.setObjectKey("detection/a/other.jpg");
+        var request = new com.ruanzhu.doorhandle.module.detection.dto.detection.DetectionUploadFinalizeRequest();
         request.setUploadedFiles(List.of(item));
-
-        fixture.service.confirmUploaded("det_claim", request);
-
+        var error = assertThrows(BusinessException.class, () -> fixture.service.finalizeUpload("manifest", request));
+        assertEquals(409, error.getCode());
+        assertEquals("UPLOADING", task.getStatus());
         verify(fixture.detectionTaskDispatchService, Mockito.never()).dispatchTaskAsync(any());
     }
 
@@ -515,51 +513,15 @@ class DetectionTaskUploadTest {
     }
 
     @Test
-    void singleImageConfirmationPreservesExistingDispatch() {
-        DetectionTask task = new DetectionTask();
+    void historicalSingleCannotBeSubmittedForDetection() {
+        var task = new DetectionTask();
         task.setTaskType("SINGLE");
-        task.setTaskId("det_mark_uploaded");
+        task.setTaskId("historical");
         task.setStatus("UPLOADING");
-        task.setStage("UPLOADING");
-        task.setFlowStatus("UPLOADING");
-        task.setOriginalImageKeysJson("[\"old/key.jpg\"]");
-        task.setTotalImages(1);
-
-        DetectionUploadedFileItem uploaded = new DetectionUploadedFileItem();
-        uploaded.setFileName("img001.jpg");
-        uploaded.setObjectKey("detection/source/img001.jpg");
-
         when(fixture.detectionTaskMapper.selectOne(any())).thenReturn(task);
-        when(fixture.detectionTaskMapper.claimUploaded(any())).thenReturn(1);
-
-        fixture.service.markUploaded("det_mark_uploaded", List.of(uploaded));
-
-        verify(fixture.detectionTaskMapper).claimUploaded(any());
-        DetectionTask updatedTask = task;
-
-        assertEquals("UPLOADED", updatedTask.getStatus());
-        assertEquals("UPLOADED", updatedTask.getStage());
-        assertEquals("PENDING_DETECTION", updatedTask.getFlowStatus());
-        assertEquals(1, updatedTask.getTotalImages());
-        assertTrue(updatedTask.getOriginalImageKeysJson().contains("detection/source/img001.jpg"));
-        assertNotNull(updatedTask.getDispatchId());
-        verify(fixture.detectionTaskDispatchService).dispatchTaskAsync("det_mark_uploaded");
-    }
-    @Test
-    void batchConfirmationStoresAvailabilityWithoutDispatch() {
-        var task=new DetectionTask();task.setTaskId("batch-upload");task.setTaskType("BATCH");
-        task.setStatus("UPLOADING");task.setSourceOssPrefix("detection/a/");
-        task.setOriginalImageKeysJson("[\"detection/a/one.jpg\"]");task.setTotalImages(1);
-        when(fixture.detectionTaskMapper.selectOne(any())).thenReturn(task);
-        var uploaded=new DetectionUploadedFileItem();uploaded.setObjectKey("detection/a/one.jpg");
-        fixture.service.markUploaded(task.getTaskId(),List.of(uploaded));
-        assertEquals("UPLOADED",task.getStatus());
-        org.junit.jupiter.api.Assertions.assertNull(task.getDispatchId());
-        verify(fixture.detectionTaskMapper,Mockito.never()).claimUploaded(any());
-        verify(fixture.detectionTaskDispatchService,Mockito.never()).dispatchTaskAsync(any());
-        var approvals=(com.ruanzhu.doorhandle.module.detection.service.DetectionUploadApproval)
-            ReflectionTestUtils.getField(fixture.service,"uploadApproval");
-        verify(approvals).completeUpload("batch-upload",List.of("detection/a/one.jpg"),10L*1024L*1024L);
+        var error = assertThrows(BusinessException.class, () -> fixture.service.finalizeUpload("historical", null));
+        assertEquals(400, error.getCode());
+        verify(fixture.detectionTaskDispatchService, Mockito.never()).dispatchTaskAsync(any());
     }
 
     @Test

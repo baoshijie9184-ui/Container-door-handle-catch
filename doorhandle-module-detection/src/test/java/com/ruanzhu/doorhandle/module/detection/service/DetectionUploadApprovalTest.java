@@ -1,6 +1,5 @@
 package com.ruanzhu.doorhandle.module.detection.service;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ruanzhu.doorhandle.common.BusinessException;
 import com.ruanzhu.doorhandle.contracts.security.BusinessUserDirectory;
 import com.ruanzhu.doorhandle.module.infra.service.OssStorageService;
@@ -18,7 +17,7 @@ class DetectionUploadApprovalTest {
     final BusinessUserDirectory users=mock(BusinessUserDirectory.class);
     final DetectionWorkUnitAudit audit=mock(DetectionWorkUnitAudit.class);
     final OssStorageService storage=mock(OssStorageService.class);
-    final DetectionUploadApproval service=new DetectionUploadApproval(jdbc,users,audit,storage,new ObjectMapper());
+    final DetectionUploadApproval service=new DetectionUploadApproval(jdbc,users,audit,storage);
     final BusinessUserDirectory.Identity employee=new BusinessUserDirectory.Identity(2,"DET-0001",false);
     final BusinessUserDirectory.Identity boss=new BusinessUserDirectory.Identity(1,"SUP-0001",true);
     Map<String,Object> row(String state){
@@ -71,20 +70,18 @@ class DetectionUploadApprovalTest {
     @Test void prefixWithoutRegisteredBatchIsRejected(){
         assertEquals(409,assertThrows(BusinessException.class,()->service.requireDispatchable("detection/a/sub/",null)).getCode());
     }
-    @Test void exactManifestAndRealObjectsAreRequired(){
-        load(row("DRAFT"));when(users.authenticated()).thenReturn(employee);
-        for(var keys:List.of(List.<String>of(),List.of("detection/a/other.jpg"),List.of("detection/a/one.jpg","detection/a/one.jpg")))
-            assertThrows(BusinessException.class,()->service.completeUpload("upload-1",keys,1024));
-        assertThrows(BusinessException.class,()->service.completeUpload("upload-1",List.of("detection/a/one.jpg"),1024));
+    @Test void foreignUploaderCannotSealVerifiedImages(){
+        load(row("DRAFT"));
+        when(users.authenticated()).thenReturn(boss);
+        assertThrows(BusinessException.class,()->service.markVerifiedUploadComplete("upload-1"));
         verifyNoInteractions(audit);
     }
     @Test void completedEmployeeUploadStaysUnavailableAndSupervisorUploadIsUsable(){
         var row=row("DRAFT");load(row);when(users.authenticated()).thenReturn(employee);
-        when(storage.objectSize("detection/a/one.jpg")).thenReturn(100L);
         when(jdbc.update(contains("SET status='UPLOADED'"),any(Object[].class))).thenReturn(1);
-        assertFalse(service.completeUpload("upload-1",List.of("detection/a/one.jpg"),1024));
+        assertFalse(service.markVerifiedUploadComplete("upload-1"));
         row.put("ownerId",boss.userId());row.put("ownerName",boss.username());when(users.authenticated()).thenReturn(boss);
-        assertTrue(service.completeUpload("upload-1",List.of("detection/a/one.jpg"),1024));
+        assertTrue(service.markVerifiedUploadComplete("upload-1"));
     }
 
     @Test void inspectManifestObjectsPinpointsMissingEmptyOversizeAndSizeMismatchWithoutDroppingValidFiles(){

@@ -2,6 +2,8 @@
 
 当前开发主线是 `java-cloud`，直接在此分支维护本机 8080 主站。主站使用经过 033 退役迁移的 27 表业务库与项目独立 Redis；后续变更继续按固定提交验收。微服务方案不进入本轮实现。通用约定见 [开发总规则](../开发规则.md)。
 
+单图预览通过 `POST /api/image-detection/preview` 调用 Python Worker，批量任务通过 `/api/detection/tasks` 完成上传清单确认后由 Worker 消费检测任务。Java 仅校验 ONNX 模型文件，不执行推理。历史任务类型和来源标识保留供查询、报表和审计使用。运行 `script/local/real-detection/run.sh` 时同步检查制品和已退役的接口。
+
 ## 代码放在哪里
 
 | 任务 | 修改入口 |

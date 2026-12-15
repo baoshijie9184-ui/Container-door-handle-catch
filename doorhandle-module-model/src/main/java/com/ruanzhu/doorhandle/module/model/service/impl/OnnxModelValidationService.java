@@ -3,7 +3,7 @@ package com.ruanzhu.doorhandle.module.model.service.impl;
 import ai.onnxruntime.OrtException;
 import ai.onnxruntime.OrtSession;
 import com.ruanzhu.doorhandle.module.model.service.ModelValidationService;
-import com.ruanzhu.doorhandle.module.model.util.OnnxImageDetectionUtil;
+import ai.onnxruntime.OrtEnvironment;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
@@ -20,7 +20,8 @@ public class OnnxModelValidationService implements ModelValidationService {
             return new ValidationResult("FAILED", "模型文件不存在");
         }
 
-        try (OrtSession session = OnnxImageDetectionUtil.loadModel(modelPath.toString())) {
+        try (var options = new OrtSession.SessionOptions();
+             OrtSession session = OrtEnvironment.getEnvironment().createSession(modelPath.toString(), options)) {
             int inputCount = session.getInputNames().size();
             int outputCount = session.getOutputNames().size();
             if (inputCount == 0 || outputCount == 0) {

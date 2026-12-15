@@ -138,7 +138,7 @@
       "source": "doorhandle-module-detection/src/test/java/com/ruanzhu/doorhandle/module/detection/service/SystemDetectionHistoryMySqlTest.java",
       "minimumTests": 11,
       "coverage": [
-        "actual MyBatis worker completion/failure and local start, V3 system provenance, null-actor identity, current resource authorization, concurrent replay and mandatory audit rollback"
+        "actual MyBatis worker completion/failure and historical single/batch audit reads, V3 system provenance, null-actor identity, current resource authorization, concurrent replay and mandatory audit rollback"
       ]
     },
     {

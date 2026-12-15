@@ -12,8 +12,8 @@ import java.util.*;
 /** Task revisions are independent from assignee identity revisions and model business versions. */
 @Component
 public class DetectionMutationParticipant implements BusinessMutationParticipant, BusinessResourceAccess {
-    private static final Set<String> ACTIONS = Set.of("createTask", "presignUpload", "resumeUpload", "finalizeUpload", "confirmUploaded", "advanceTaskFlow",
-            "assignQualityTask", "reviewTask", "disposeTask", "submitReworkResult", "retryTask", "markUploaded", "claimTask", "authorizeClaimCandidates");
+    private static final Set<String> ACTIONS = Set.of("createTask", "presignUpload", "resumeUpload", "finalizeUpload", "advanceTaskFlow",
+            "assignQualityTask", "reviewTask", "disposeTask", "submitReworkResult", "retryTask", "claimTask", "authorizeClaimCandidates");
     private static final List<String> FIELDS = List.of("workflow_uuid", "batch_no", "work_order_no", "flow_status", "quality_station",
             "assignee", "assignment_remark", "due_at", "status", "stage", "model_id", "model_version", "threshold",
             "total_images", "processed_images", "successful_images", "failed_images", "defect_count", "primary_defect_type",

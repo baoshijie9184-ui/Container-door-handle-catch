@@ -16,7 +16,7 @@ spring:
       matching-strategy: ant_path_matcher
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
-    # Runtime configuration is supplied explicitly by the ECS deployment.
+    # Runtime configuration is supplied explicitly by the deployment environment.
     url: ${DB_URL}
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
@@ -467,7 +467,7 @@ operations:
     enabled: ${OPERATIONS_AUDIT_ENABLED:false}
     file-delivery-enabled: ${OPERATIONS_FILE_DELIVERY_AUDIT_ENABLED:false}
 
-# Enable together only after compact-schema migration and the ECS collaboration acceptance pass.
+# Enable together only after compact-schema migration and the collaboration acceptance pass.
 collaboration:
   sessions:
     enabled: ${COLLABORATION_SESSIONS_ENABLED:false}
