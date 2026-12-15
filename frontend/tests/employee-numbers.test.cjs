@@ -1,6 +1,6 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { importFrontendModule } = require('./helpers/project-source.cjs')
+const { importFrontendModule, readFrontendFile } = require('./helpers/project-source.cjs')
 
 test('new personnel choices exclude supervisor and bind each prefix to a three-digit serial', async () => {
   const { creatableEmployeeTypeOptions, employeeIdentityOptions, validStaffEmployeeNumber } = await importFrontendModule('src','utils','employeeNumbers.js')
@@ -41,4 +41,12 @@ test('serial shortening preserves significant digits and longer personnel number
   for (const [input, expected] of [['0010','DET-010'],['0100','DET-100'],['0999','DET-999'],['1000','DET-1000'],['202602','DET-202602'],['001','DET-001']]) {
     assert.equal(employeeNumberFor('DETECTION',input),expected)
   }
+})
+
+test('personnel directory uses the same current route in navigation and the router', () => {
+  const router = readFrontendFile('src', 'router', 'index.js')
+  const navigation = readFrontendFile('src', 'layout', 'index.vue')
+  assert.match(router, /path:\s*['"]employees['"]/)
+  assert.match(navigation, /path:\s*['"]\/employees['"]/)
+  assert.doesNotMatch(router, /path:\s*['"]\/?personnel['"]/)
 })
