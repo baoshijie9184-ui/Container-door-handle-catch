@@ -20,7 +20,7 @@ public class WebMvcConfig implements WebMvcConfigurer {
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
-        // Both preview endpoints read models and return the result within the request.
+        // Single-image preview returns the Worker result without creating a task.
         registry.addInterceptor(operationAuditInterceptor).addPathPatterns("/api/**")
                 .excludePathPatterns("/api/image-detection/preview");
     }
@@ -34,11 +34,13 @@ public class WebMvcConfig implements WebMvcConfigurer {
 
     @Override
     public void addViewControllers(ViewControllerRegistry registry) {
-        registry.addViewController("/{spring:\\w+}")
+        // Unknown API paths must reach the resource 404 handler, including non-GET requests.
+        String page = "/{section:(?!api$)\\w+}";
+        registry.addViewController(page)
                 .setViewName("forward:/");
-        registry.addViewController("/**/{spring:\\w+}")
+        registry.addViewController("/{section:(?!api$).+}/**/{spring:\\w+}")
                 .setViewName("forward:/");
-        registry.addViewController("/{spring:\\w+}/**{spring:?!(\\.js|\\.css|\\.png|\\.jpg|\\.jpeg|\\.gif|\\.svg)$}")
+        registry.addViewController(page + "/**{spring:?!(\\.js|\\.css|\\.png|\\.jpg|\\.jpeg|\\.gif|\\.svg)$}")
                 .setViewName("forward:/");
     }
 }

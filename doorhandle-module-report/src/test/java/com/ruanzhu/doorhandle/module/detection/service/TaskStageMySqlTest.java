@@ -63,7 +63,8 @@ class TaskStageMySqlTest {
   var factory=new MybatisSqlSessionFactoryBean();factory.setDataSource(source);factory.setConfiguration(cfg);mapper=new SqlSessionTemplate(factory.getObject()).getMapper(DetectionTaskMapper.class);
  }
  @AfterAll static void close(){if(context!=null)context.close();}
- private DetectionTask task(){var t=new DetectionTask();t.setTaskId("stage_"+UUID.randomUUID().toString().replace("-",""));t.setTaskType("BATCH");t.setStatus("UPLOADED");t.setCreatedBy("stage-owner");t.setTotalImages(2);t.setProcessedImages(0);t.setCreatedAt(LocalDateTime.now());t.setUpdatedAt(t.getCreatedAt());mapper.insert(t);return t;}
+ private DetectionTask task(){return insertTask("stage_"+UUID.randomUUID().toString().replace("-",""),"UPLOADED");}
+ private DetectionTask insertTask(String id,String status){var t=new DetectionTask();t.setTaskId(id);t.setTaskType("BATCH");t.setStatus(status);t.setCreatedBy("stage-owner");t.setTotalImages(2);t.setProcessedImages(0);t.setCreatedAt(LocalDateTime.now());t.setUpdatedAt(t.getCreatedAt());mapper.insert(t);return t;}
  @Test void modelRegistrationFollowsWorkerMappingAndThresholdBelongsToEachCall() {
   var actors = mock(BusinessUserDirectory.class);
   var actor = new BusinessUserDirectory.Identity(19L, "SUP-001", true);
@@ -168,8 +169,10 @@ class TaskStageMySqlTest {
       ready.countDown();ready.await(5,TimeUnit.SECONDS);
       try {
           return tx.execute(s -> {
-              var t = task(); t.setStatus("UPLOADING");mapper.updateById(t);
-              ledger.reserveForCollection(t.getTaskId(),cj,"COL-731","CAM-731","上海市");
+              // Match the web flow's lock order. Reserve the collection before inserting its task.
+              String id = "stage_"+UUID.randomUUID().toString().replace("-","");
+              ledger.reserveForCollection(id,cj,"COL-731","CAM-731","上海市");
+              var t = insertTask(id,"UPLOADING");
               ledger.upload(t);return t;
           });
       } catch(com.ruanzhu.doorhandle.common.BusinessException used) {
