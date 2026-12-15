@@ -50,7 +50,7 @@ def verified_copy_evidence(source_digest):
     return {'schemaVersion': 1, 'kind': 'doorhandle-compact-migration-evidence', 'status': 'COPY_VERIFIED',
             'migrationContext': MIGRATION_CONTEXT, 'sourceSnapshotSha256': source_digest,
             'scope': RECOVERY_SCOPE, 'serverUuid': SERVER_UUID, 'attempt': 'a' * 32,
-            'host': {'instanceId': 'i-test', 'machineId': 'b' * 32}, 'sourceSchema': 'doorhandledb',
+            'lab': {'instanceId': 'i-test', 'machineId': 'b' * 32}, 'sourceSchema': 'doorhandledb',
             'targetSchema': 'doorhandle_compact_candidate_0123456789', 'contractSha256': 'c' * 64,
             'sqlSha256': 'd' * 64, 'copyPlanSha256': 'e' * 64, 'targetMetadataSha256': 'f' * 64}
 
@@ -184,5 +184,5 @@ def test_restore_explicitly_uses_the_backup_policy_including_unmarked_legacy(mod
     result = runtime.restore_backup(Mysql(), manifest_path, RESTORE_SCHEMA, modules.root / 'work/recovery', evidence_path)
     assert selected == [None if policy is MISSING else policy]
     assert result['status'] == 'VERIFIED' and result['expectedSnapshotSha256'] == original['snapshotSha256']
-    assert result['host'] == evidence['host']
+    assert result['lab'] == evidence['lab']
     assert result['restoredSnapshotSha256'] == original['snapshotSha256'] and original == before

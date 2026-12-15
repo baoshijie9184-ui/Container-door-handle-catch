@@ -111,7 +111,7 @@ def migration_copy_sessions(tmp_path, monkeypatch):
               'sourceCollations': {name: 'utf8mb4_bin' for name in model['sourceTables']},
               'reviewedSourceSnapshot': 'synthetic-observation', 'reviewedSourceSnapshotSha256': 'e' * 64}
     observed = {'kind': 'doorhandle-compact-source-observation', 'status': 'FROZEN_SOURCE_OBSERVED',
-                'host': identity, 'sourceSchema': config['sourceSchema'], 'serverUuid': config['serverUuid'],
+                'lab': identity, 'sourceSchema': config['sourceSchema'], 'serverUuid': config['serverUuid'],
                 'contractSha256': model_sha, 'sourceSnapshotSha256': 'a' * 64,
                 'sourceMetadataSha256': 'b' * 64, 'sourceSnapshot': {'tables': {}}}
     rendered = {step['name']: migration.render_copy(
