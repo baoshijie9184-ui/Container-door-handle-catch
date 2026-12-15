@@ -78,16 +78,27 @@ public class CollectionDispatchUploads implements CollectionUploadRegister {
     }
 
     /** Called within batch creation. Keep the manual order locked until its SC is registered. */
+    private List<Map<String, Object>> lockCollection(String number) {
+        // A namespace range lock also blocks the winning transaction's stage insert.
+        // Resolve the owner first, then re-read the current order under its full primary key.
+        var owners = db.queryForList("""
+                SELECT owner_id FROM runtime_state WHERE namespace='FIELD_DISPATCH_TASK'
+                  AND scope_key=? AND payload_json->>'$.taskType'='COLLECTION'
+                """, Long.class, number);
+        if (owners.size() != 1) return List.of();
+        return db.queryForList("""
+                SELECT owner_id, state_code, payload_json->>'$.city' AS city, payload_json->>'$.employeeNumber' AS employeeNumber,
+                       payload_json->>'$.employeeName' AS employeeName, payload_json->>'$.deviceCode' AS deviceCode
+                FROM runtime_state WHERE namespace='FIELD_DISPATCH_TASK' AND owner_id=? AND scope_key=?
+                  AND payload_json->>'$.taskType'='COLLECTION' FOR UPDATE
+                """, owners.get(0), number);
+    }
+
     @Override
     public String claim(String collection, String collector, String device, String city) {
         String upload = TaskNumbers.uploadForCollection(collection);
         if (upload == null) throw new BusinessException(400, "请输入有效的采集派单编号，例如 CJ-001");
-        var rows = db.queryForList("""
-                SELECT owner_id, state_code, payload_json->>'$.city' AS city, payload_json->>'$.employeeNumber' AS employeeNumber,
-                       payload_json->>'$.employeeName' AS employeeName, payload_json->>'$.deviceCode' AS deviceCode
-                FROM runtime_state WHERE namespace='FIELD_DISPATCH_TASK' AND scope_key=?
-                  AND payload_json->>'$.taskType'='COLLECTION' FOR UPDATE
-                """, TaskNumbers.collectionForUpload(upload));
+        var rows = lockCollection(TaskNumbers.collectionForUpload(upload));
         if (rows.size() != 1) throw new BusinessException(404, "采集派单不存在或已随批次登记");
         var order = rows.get(0);
         if ("CANCELLED".equals(order.get("state_code"))) throw new BusinessException(409, "采集派单已取消");
@@ -115,12 +126,7 @@ public class CollectionDispatchUploads implements CollectionUploadRegister {
         if (expectedUpload == null || !expectedUpload.equals(upload)) {
             throw new BusinessException(400, "采集派单编号与当前上传草稿不匹配");
         }
-        var rows = db.queryForList("""
-                SELECT owner_id, state_code, payload_json->>'$.city' AS city, payload_json->>'$.employeeNumber' AS employeeNumber,
-                       payload_json->>'$.employeeName' AS employeeName, payload_json->>'$.deviceCode' AS deviceCode
-                FROM runtime_state WHERE namespace='FIELD_DISPATCH_TASK' AND scope_key=?
-                  AND payload_json->>'$.taskType'='COLLECTION' FOR UPDATE
-                """, TaskNumbers.collectionForUpload(expectedUpload));
+        var rows = lockCollection(TaskNumbers.collectionForUpload(expectedUpload));
         if (rows.size() != 1) throw new BusinessException(404, "采集派单不存在");
         var order = rows.get(0);
         if ("CANCELLED".equals(order.get("state_code"))) throw new BusinessException(409, "采集派单已取消");
